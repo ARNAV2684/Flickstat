@@ -1,0 +1,333 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { BackLink } from "@/components/match/back-link";
+import {
+  getMatchBySlug,
+  getAllMatchSlugs,
+  getMatchKeyEvents,
+  getMatchShots,
+  getMatchMomentumEvents,
+  getMatchTeamStats,
+  getMatchFlankStats,
+  getMatchHeatmap,
+  getMatchPassNetwork,
+  getMatchPlayerStats,
+} from "@/lib/queries/match";
+import {
+  getTeamBySlug,
+  getTeamFormation,
+  getTeamSquad,
+  getLeagueStandings,
+  getTeamFormTable,
+} from "@/lib/queries/team";
+import { MatchHeader } from "@/components/match/match-header";
+import { MatchTabs } from "@/components/match/match-tabs";
+import { MatchPreview } from "@/components/match/match-preview";
+import { XgBar } from "@/components/match/xg-bar";
+import { KeyEventsTimeline } from "@/components/match/key-events-timeline";
+import { ShotMap } from "@/components/match/shot-map";
+import { MatchMomentum } from "@/components/match/match-momentum";
+import { StatBars } from "@/components/match/stat-bars";
+import { FormationDisplay } from "@/components/match/formation-display";
+import { FlankAttack } from "@/components/match/flank-attack";
+import { MatchHeatmap } from "@/components/match/match-heatmap";
+import { MatchPassNetwork } from "@/components/match/match-pass-network";
+import { PlayerScatter } from "@/components/match/player-scatter";
+
+export const revalidate = 3600;
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateStaticParams() {
+  const slugs = await getAllMatchSlugs();
+  return slugs.map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const match = await getMatchBySlug(slug);
+
+  if (!match) {
+    return { title: "Match Not Found | FlickStat" };
+  }
+
+  const played = match.home_score !== null && match.away_score !== null;
+  const scoreText = played
+    ? `${match.home_team} ${match.home_score}-${match.away_score} ${match.away_team}`
+    : `${match.home_team} vs ${match.away_team}`;
+  const description = `${scoreText} · ${match.competition ?? "Premier League"} · ${match.match_date}`;
+
+  return {
+    title: `${scoreText} | FlickStat`,
+    description,
+    openGraph: {
+      title: `${scoreText} | FlickStat`,
+      description,
+    },
+  };
+}
+
+export default async function MatchPage({ params }: PageProps) {
+  const { slug } = await params;
+  const match = await getMatchBySlug(slug);
+
+  if (!match) {
+    notFound();
+  }
+
+  const homeColour = match.home_colour ?? "#2e2b2c";
+  const awayColour = match.away_colour ?? "#2e2b2c";
+  const played = match.home_score !== null && match.away_score !== null;
+
+  /* ── UPCOMING MATCH: fetch preview data ── */
+  if (!played) {
+    const [homeTeamProfile, awayTeamProfile, standings, formTable] = await Promise.all([
+      getTeamBySlug(match.home_team_slug),
+      getTeamBySlug(match.away_team_slug),
+      getLeagueStandings(),
+      getTeamFormTable(),
+    ]);
+
+    // Fetch formations and squads in parallel (need lens_team_id first)
+    const homeId = homeTeamProfile?.lens_team_id;
+    const awayId = awayTeamProfile?.lens_team_id;
+
+    const [homeFormation, awayFormation, homeSquad, awaySquad] = await Promise.all([
+      homeId ? getTeamFormation(homeId) : Promise.resolve(null),
+      awayId ? getTeamFormation(awayId) : Promise.resolve(null),
+      homeId ? getTeamSquad(homeId) : Promise.resolve([]),
+      awayId ? getTeamSquad(awayId) : Promise.resolve([]),
+    ]);
+
+    const homeStanding = standings.find((s) => s.normalized_name === homeTeamProfile?.normalized_name) ?? null;
+    const awayStanding = standings.find((s) => s.normalized_name === awayTeamProfile?.normalized_name) ?? null;
+    const homeForm = formTable.find((f) => f.normalized_name === homeTeamProfile?.normalized_name) ?? null;
+    const awayForm = formTable.find((f) => f.normalized_name === awayTeamProfile?.normalized_name) ?? null;
+
+    return (
+      <div className="min-h-screen relative">
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: `linear-gradient(135deg, ${homeColour}15 0%, transparent 40%, transparent 60%, ${awayColour}15 100%)`,
+          }}
+        />
+
+        <div className="relative max-w-lg mx-auto px-4 py-4">
+          <BackLink />
+
+          <div className="space-y-6">
+            <MatchHeader match={match} />
+
+            <MatchPreview
+              homeStanding={homeStanding}
+              awayStanding={awayStanding}
+              homeForm={homeForm}
+              awayForm={awayForm}
+              homeFormation={homeFormation}
+              awayFormation={awayFormation}
+              homeSquad={homeSquad}
+              awaySquad={awaySquad}
+              homeColour={homeColour}
+              awayColour={awayColour}
+              homeTeam={match.home_team}
+              awayTeam={match.away_team}
+              homeBadge={match.home_badge_url}
+              awayBadge={match.away_badge_url}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── PLAYED MATCH: fetch stats data ── */
+  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats] = await Promise.all([
+    match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
+    match.us_match_id ? getMatchShots(match.us_match_id) : Promise.resolve([]),
+    match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
+    match.ws_match_id ? getMatchTeamStats(match.ws_match_id) : Promise.resolve(null),
+    match.ws_match_id ? getMatchFlankStats(match.ws_match_id) : Promise.resolve(null),
+    match.ws_match_id ? getMatchHeatmap(match.ws_match_id) : Promise.resolve(null),
+    match.ws_match_id ? getMatchPassNetwork(match.ws_match_id) : Promise.resolve(null),
+    match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
+  ]);
+
+  return (
+    <div className="min-h-screen relative">
+      {/* Dual-team ambient glow */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: `linear-gradient(135deg, ${homeColour}15 0%, transparent 40%, transparent 60%, ${awayColour}15 100%)`,
+        }}
+      />
+
+      <div className="relative max-w-lg mx-auto px-4 py-4">
+        {/* Back link — uses browser history when available */}
+        <BackLink />
+
+        <div className="space-y-6">
+          {/* Match header */}
+          <MatchHeader match={match} keyEvents={keyEvents} />
+
+          {/* Tabs */}
+          <MatchTabs
+            summaryTab={
+              <div className="space-y-6">
+                {/* Key events timeline */}
+                {keyEvents.length > 0 && (
+                  <KeyEventsTimeline
+                    events={keyEvents}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Formation / Lineups (conditional — ~50 matches) */}
+                {match.lineups && match.lineups.length > 0 && (
+                  <FormationDisplay
+                    lineups={match.lineups}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Key stats — condensed 6-row subset; full version lives in Stats tab */}
+                {teamStats && (
+                  <StatBars
+                    variant="compact"
+                    stats={teamStats}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Shot map */}
+                {shots.length > 0 && (
+                  <ShotMap
+                    shots={shots}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Match momentum */}
+                {(shots.length > 0 || keyEvents.length > 0) && (
+                  <MatchMomentum
+                    shots={shots}
+                    keyEvents={keyEvents}
+                    momentumEvents={momentumEvents}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* xG bar */}
+                {shots.length > 0 && (
+                  <XgBar
+                    shots={shots}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeScore={match.home_score}
+                    awayScore={match.away_score}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+              </div>
+            }
+            statsTab={
+              <div className="space-y-6">
+                {/* Broadcast-style stat bars */}
+                {teamStats && (
+                  <StatBars
+                    stats={teamStats}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Flank attack breakdown */}
+                {flankStats && (
+                  <FlankAttack
+                    flankStats={flankStats}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Team heatmaps */}
+                {heatmap && (
+                  <MatchHeatmap
+                    heatmap={heatmap}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Pass networks */}
+                {passNetwork && (
+                  <MatchPassNetwork
+                    passNetwork={passNetwork}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {/* Player comparison scatter */}
+                {playerStats.length > 0 && (
+                  <PlayerScatter
+                    players={playerStats}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                    homeScore={match.home_score}
+                    awayScore={match.away_score}
+                  />
+                )}
+              </div>
+            }
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,911 @@
+"use client";
+
+import { useState, useRef, useCallback, useMemo } from "react";
+import type { SeasonScatterPlayer } from "@/types/player";
+
+interface Props {
+  players: SeasonScatterPlayer[];
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Stat axis options
+   ══════════════════════════════════════════════════════════════════════ */
+type StatKey =
+  | "goals"
+  | "npg"
+  | "assists"
+  | "npxg"
+  | "xa"
+  | "key_passes"
+  | "xg_chain"
+  | "xg_buildup"
+  | "rating"
+  | "minutes"
+  | "market_value";
+
+const STAT_OPTIONS: { value: StatKey; label: string; per90: boolean }[] = [
+  { value: "goals", label: "Goals", per90: true },
+  { value: "npg", label: "Non-Pen Goals", per90: true },
+  { value: "assists", label: "Assists", per90: true },
+  { value: "npxg", label: "Non-Pen xG", per90: true },
+  { value: "xa", label: "Expected Assists", per90: true },
+  { value: "key_passes", label: "Key Passes", per90: true },
+  { value: "xg_chain", label: "xG Chain", per90: true },
+  { value: "xg_buildup", label: "xG Buildup", per90: true },
+  { value: "rating", label: "Rating (WS)", per90: false },
+  { value: "minutes", label: "Minutes", per90: false },
+  { value: "market_value", label: "Market Value", per90: false },
+];
+
+const LABELS: Record<StatKey, string> = {
+  goals: "Goals",
+  npg: "NP Goals",
+  assists: "Assists",
+  npxg: "NP xG",
+  xa: "xA",
+  key_passes: "Key Passes",
+  xg_chain: "xG Chain",
+  xg_buildup: "xG Buildup",
+  rating: "Rating",
+  minutes: "Minutes",
+  market_value: "Market Value",
+};
+
+/** Extract the raw numeric value (total, not per-90) for a player + stat */
+function rawValue(p: SeasonScatterPlayer, k: StatKey): number {
+  switch (k) {
+    case "goals":        return Number(p.goals_us ?? 0);
+    case "npg":          return Number(p.npg_us ?? 0);
+    case "assists":      return Number(p.assists_us ?? 0);
+    case "npxg":         return Number(p.npxg_us ?? 0);
+    case "xa":           return Number(p.xa_us ?? 0);
+    case "key_passes":   return Number(p.key_passes_us ?? 0);
+    case "xg_chain":     return Number(p.xg_chain_us ?? 0);
+    case "xg_buildup":   return Number(p.xg_buildup_us ?? 0);
+    case "rating":       return Number(p.overall_rating_ws ?? 0);
+    case "minutes":      return Number(p.minutes_us ?? 0);
+    case "market_value": return Number(p.market_value_eur ?? 0);
+  }
+}
+
+/** Per-90 or total, depending on toggle and stat type */
+function statValue(p: SeasonScatterPlayer, k: StatKey, per90: boolean): number {
+  const raw = rawValue(p, k);
+  const opt = STAT_OPTIONS.find((o) => o.value === k);
+  if (!per90 || !opt?.per90) return raw;
+  const mins = Number(p.minutes_us ?? 0);
+  if (mins <= 0) return 0;
+  return (raw / mins) * 90;
+}
+
+/** Format the value for display: 2 decimals for per-90 + floats, integers otherwise */
+function fmtValue(v: number, k: StatKey, per90: boolean): string {
+  if (k === "market_value") {
+    // €123.5m / €500k
+    if (v >= 1_000_000) return `€${(v / 1_000_000).toFixed(1)}m`;
+    if (v >= 1_000)      return `€${(v / 1_000).toFixed(0)}k`;
+    return `€${v}`;
+  }
+  if (k === "rating")  return v.toFixed(2);
+  if (k === "minutes") return Math.round(v).toString();
+  const opt = STAT_OPTIONS.find((o) => o.value === k);
+  if (per90 && opt?.per90) return v.toFixed(2);
+  // Totals: integers for counting stats, 2dp for xG-family floats
+  if (["goals", "npg", "assists", "key_passes"].includes(k)) return Math.round(v).toString();
+  return v.toFixed(2);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Story presets
+   ══════════════════════════════════════════════════════════════════════ */
+interface StoryPreset {
+  label: string;
+  x: StatKey;
+  y: StatKey;
+  per90: boolean;
+  position?: PositionFilter;
+  quadrants: [string, string, string, string]; // [TR, TL, BR, BL]
+}
+
+const PRESETS: StoryPreset[] = [
+  {
+    label: "Golden Boot",
+    x: "npxg",
+    y: "npg",
+    per90: false,
+    quadrants: ["Clinical Star", "Overachievers", "Wasteful Striker", "Peripheral"],
+  },
+  {
+    label: "Creators",
+    x: "key_passes",
+    y: "xa",
+    per90: false,
+    quadrants: ["Elite Creator", "Quality Over Quantity", "Volume Passer", "Low Impact"],
+  },
+  {
+    label: "Clinical",
+    x: "npxg",
+    y: "goals",
+    per90: true,
+    quadrants: ["Elite Scorer", "Overachievers", "Wasteful", "Low Threat"],
+  },
+  {
+    label: "Complete",
+    x: "xg_chain",
+    y: "rating",
+    per90: false,
+    quadrants: ["Superstar", "Steady", "Involved", "Rotation"],
+  },
+  {
+    label: "Value",
+    x: "market_value",
+    y: "goals",
+    per90: false,
+    quadrants: ["Rightly Priced", "Bargain", "Overvalued", "Cheap & Quiet"],
+  },
+];
+
+/* ══════════════════════════════════════════════════════════════════════
+   Filters
+   ══════════════════════════════════════════════════════════════════════ */
+type PositionFilter = "ALL" | "GK" | "DEF" | "MID" | "FWD";
+
+const POSITION_OPTIONS: { value: PositionFilter; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "FWD", label: "FWD" },
+  { value: "MID", label: "MID" },
+  { value: "DEF", label: "DEF" },
+  { value: "GK",  label: "GK" },
+];
+
+/* ══════════════════════════════════════════════════════════════════════
+   SVG layout
+   ══════════════════════════════════════════════════════════════════════ */
+const CW = 420;
+const CH = 340;
+const ML = 46;
+const MR = 18;
+const MT = 14;
+const MB = 38;
+const PW = CW - ML - MR;
+const PH = CH - MT - MB;
+
+const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='rgba(255,255,255,0.15)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
+
+/* ══════════════════════════════════════════════════════════════════════
+   Component
+   ══════════════════════════════════════════════════════════════════════ */
+export function SeasonPlayerScatter({ players }: Props) {
+  const [xKey, setXKey] = useState<StatKey>("npxg");
+  const [yKey, setYKey] = useState<StatKey>("npg");
+  const [per90, setPer90] = useState<boolean>(false);
+  const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
+  const [teamFilter, setTeamFilter] = useState<string | null>(null); // team_name, null = all
+  const [minMinutes, setMinMinutes] = useState<number>(450);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [tipPos, setTipPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
+  const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [compareMode, setCompareMode] = useState<boolean>(false);
+  const [pinned, setPinned] = useState<string[]>([]); // lens_player_ids, max 2
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  /* ── Team list (derived from full player pool, not filtered set) ── */
+  const teamOptions = useMemo(() => {
+    const seen = new Map<string, { name: string; badge_url: string | null; colour_primary: string | null }>();
+    for (const p of players) {
+      if (!p.team_name) continue;
+      if (!seen.has(p.team_name)) {
+        seen.set(p.team_name, {
+          name: p.team_name,
+          badge_url: p.badge_url,
+          colour_primary: p.colour_primary,
+        });
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [players]);
+
+  /* ── Filtering (position + team + minutes) ── */
+  const filtered = useMemo(() => {
+    return players.filter((p) => {
+      if ((p.minutes_us ?? 0) < minMinutes) return false;
+      if (positionFilter !== "ALL" && p.position_cat !== positionFilter) return false;
+      if (teamFilter !== null && p.team_name !== teamFilter) return false;
+      return true;
+    });
+  }, [players, positionFilter, teamFilter, minMinutes]);
+
+  /* ── Axis scales — computed from filtered set ── */
+  const xMax = useMemo(() => {
+    const vals = filtered.map((p) => statValue(p, xKey, per90));
+    return Math.max(0.1, ...vals) * 1.12;
+  }, [filtered, xKey, per90]);
+
+  const yMax = useMemo(() => {
+    const vals = filtered.map((p) => statValue(p, yKey, per90));
+    return Math.max(0.1, ...vals) * 1.12;
+  }, [filtered, yKey, per90]);
+
+  const sx = useCallback((v: number) => ML + (v / xMax) * PW, [xMax]);
+  const sy = useCallback((v: number) => MT + PH - (v / yMax) * PH, [yMax]);
+
+  const xMean = useMemo(
+    () => (filtered.length ? filtered.reduce((s, p) => s + statValue(p, xKey, per90), 0) / filtered.length : 0),
+    [filtered, xKey, per90],
+  );
+  const yMean = useMemo(
+    () => (filtered.length ? filtered.reduce((s, p) => s + statValue(p, yKey, per90), 0) / filtered.length : 0),
+    [filtered, yKey, per90],
+  );
+
+  /* ── Outlier threshold for label display ── */
+  const xThresh = useMemo(() => {
+    const raw = Math.max(0.1, ...filtered.map((p) => statValue(p, xKey, per90)));
+    return raw * 0.78;
+  }, [filtered, xKey, per90]);
+  const yThresh = useMemo(() => {
+    const raw = Math.max(0.1, ...filtered.map((p) => statValue(p, yKey, per90)));
+    return raw * 0.78;
+  }, [filtered, yKey, per90]);
+
+  const maxMinutes = useMemo(
+    () => Math.max(1, ...filtered.map((p) => p.minutes_us ?? 0)),
+    [filtered],
+  );
+
+  /* ── Layout outlier labels with vertical collision avoidance ──
+     We compute a desired label position for every outlier, then sweep
+     top→bottom and nudge any label that would overlap the previous one. */
+  const labelPositions = useMemo(() => {
+    type Pos = { id: string; cx: number; cy: number; labelY: number };
+    const out: Pos[] = [];
+    filtered.forEach((p) => {
+      const xv = statValue(p, xKey, per90);
+      const yv = statValue(p, yKey, per90);
+      if (xv < xThresh && yv < yThresh) return;
+      out.push({ id: p.lens_player_id, cx: sx(xv), cy: sy(yv), labelY: sy(yv) - 8 });
+    });
+    // Sort by cy ascending (top-to-bottom on screen)
+    out.sort((a, b) => a.cy - b.cy);
+    // Sweep and push down labels that overlap on the Y axis (when X is close)
+    const MIN_GAP = 11;
+    for (let i = 1; i < out.length; i++) {
+      const prev = out[i - 1];
+      const cur = out[i];
+      if (Math.abs(cur.cx - prev.cx) < 40 && cur.labelY - prev.labelY < MIN_GAP) {
+        cur.labelY = prev.labelY + MIN_GAP;
+      }
+    }
+    return new Map(out.map((p) => [p.id, p.labelY]));
+  }, [filtered, sx, sy, xKey, yKey, per90, xThresh, yThresh]);
+
+  /* ── Hit-target ordering: higher-minutes players claim overlapping taps ── */
+  const hitOrder = useMemo(() => {
+    return [...filtered]
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => (a.p.minutes_us ?? 0) - (b.p.minutes_us ?? 0))
+      .map((entry) => entry.p.lens_player_id);
+  }, [filtered]);
+
+  /* ── Render order: selected + pinned on top ── */
+  const renderOrder = useMemo(() => {
+    return [...filtered].sort((a, b) => {
+      const aSel = a.lens_player_id === selected ? 2 : pinned.includes(a.lens_player_id) ? 1 : 0;
+      const bSel = b.lens_player_id === selected ? 2 : pinned.includes(b.lens_player_id) ? 1 : 0;
+      return aSel - bSel;
+    });
+  }, [filtered, selected, pinned]);
+
+  const currentPreset = PRESETS.find(
+    (p) => p.label === activePreset && p.x === xKey && p.y === yKey && p.per90 === per90,
+  );
+
+  /* ── Handlers ── */
+  const handleHover = useCallback(
+    (id: string, _e: React.MouseEvent) => {
+      setHovered(id);
+      const wrap = wrapRef.current;
+      const svgEl = svgRef.current;
+      if (!wrap || !svgEl) return;
+
+      const wrapR = wrap.getBoundingClientRect();
+      const svgR = svgEl.getBoundingClientRect();
+      const scX = svgR.width / CW;
+      const scY = svgR.height / CH;
+      const p = filtered.find((pl) => pl.lens_player_id === id);
+      if (!p) return;
+      const cx = sx(statValue(p, xKey, per90));
+      const cy = sy(statValue(p, yKey, per90));
+
+      let left = (svgR.left - wrapR.left) + cx * scX + 16;
+      const top = (svgR.top - wrapR.top) + cy * scY - 20;
+      if (left > wrapR.width - 160) left = (svgR.left - wrapR.left) + cx * scX - 175;
+
+      setTipPos({ left, top });
+    },
+    [filtered, xKey, yKey, per90, sx, sy],
+  );
+
+  const handleDotClick = (id: string) => {
+    if (compareMode) {
+      setPinned((prev) => {
+        if (prev.includes(id)) return prev.filter((x) => x !== id); // un-pin
+        if (prev.length >= 2) return [prev[1], id]; // drop oldest
+        return [...prev, id];
+      });
+      return;
+    }
+    setSelected(selected === id ? null : id);
+  };
+
+  const handlePreset = (preset: StoryPreset) => {
+    setXKey(preset.x);
+    setYKey(preset.y);
+    setPer90(preset.per90);
+    setActivePreset(preset.label);
+    setSelected(null);
+    if (preset.position) setPositionFilter(preset.position);
+  };
+
+  const handleAxisChange = (axis: "x" | "y", val: StatKey) => {
+    if (axis === "x") setXKey(val);
+    else setYKey(val);
+    setActivePreset(null);
+    setSelected(null);
+  };
+
+  const toggleCompareMode = () => {
+    setCompareMode((m) => {
+      if (m) setPinned([]);
+      return !m;
+    });
+    setSelected(null);
+  };
+
+  const handleTeamSelect = (team: string | null) => {
+    setTeamFilter(team);
+    setSelected(null);
+    // Drop any pinned players whose team no longer matches
+    if (team !== null) {
+      setPinned((prev) => prev.filter((id) => players.find((p) => p.lens_player_id === id)?.team_name === team));
+    }
+    setActivePreset(null);
+  };
+
+  /* ── Derived: selected and pinned players for overlays ── */
+  const selectedPlayer = useMemo(
+    () => (selected ? filtered.find((p) => p.lens_player_id === selected) : null),
+    [filtered, selected],
+  );
+  const hoveredPlayer = useMemo(
+    () => (hovered ? filtered.find((p) => p.lens_player_id === hovered) : null),
+    [filtered, hovered],
+  );
+  const pinnedPlayers = useMemo(
+    () => pinned.map((id) => filtered.find((p) => p.lens_player_id === id)).filter(Boolean) as SeasonScatterPlayer[],
+    [filtered, pinned],
+  );
+
+  /* ── Insight line ── */
+  const insightPlayer = selectedPlayer ?? (pinnedPlayers.length === 1 ? pinnedPlayers[0] : null);
+
+  /* ── Early empty guard (after all hooks) ── */
+  if (!players.length) return null;
+
+  return (
+    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+      {/* Glass sheen */}
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+
+      {/* ── Header ── */}
+      <div className="px-5 pt-5 relative z-[1]">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-3.5">
+          Season Player Comparison &middot; EPL 2025/26
+        </p>
+
+        <p className="text-[12.5px] text-white/55 font-medium leading-snug mb-1">
+          Compare every player on any two metrics. Tap a story preset to jump to a narrative, or pick your own axes.
+        </p>
+        <p className="font-mono text-[9px] text-white/25 font-medium tracking-[1px] mb-2">
+          {filtered.length} of {players.length} players &middot; min {minMinutes}&apos;
+          {teamFilter ? ` · ${teamFilter} only` : ""}
+          {positionFilter !== "ALL" ? ` · ${positionFilter}` : ""}
+        </p>
+      </div>
+
+      {/* ── Preset pills ── */}
+      <div className="flex gap-1.5 px-5 pb-2.5 pt-1 relative z-10 flex-wrap">
+        {PRESETS.map((preset) => {
+          const isActive =
+            activePreset === preset.label && xKey === preset.x && yKey === preset.y && per90 === preset.per90;
+          return (
+            <button
+              key={preset.label}
+              onClick={() => handlePreset(preset)}
+              className="px-2.5 py-1.5 rounded-full text-[9.5px] font-bold uppercase tracking-[1px] border transition-all"
+              style={{
+                background: isActive ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
+                borderColor: isActive ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)",
+                color: isActive ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.5)",
+              }}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Axis selectors ── */}
+      <div className="flex gap-2 px-5 pb-2.5 relative z-10">
+        <div className="flex-1 flex flex-col gap-1">
+          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">X Axis</span>
+          <select
+            value={xKey}
+            onChange={(e) => handleAxisChange("x", e.target.value as StatKey)}
+            className="w-full px-2.5 py-2 rounded-[10px] bg-white/[0.025] border border-white/[0.05] text-white/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-white/[0.1] transition-all"
+            style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
+          >
+            {STAT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value} className="bg-[#141418] text-white/70">{o.label}</option>
+            ))}
+          </select>
+        </div>
+        <div className="flex-1 flex flex-col gap-1">
+          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">Y Axis</span>
+          <select
+            value={yKey}
+            onChange={(e) => handleAxisChange("y", e.target.value as StatKey)}
+            className="w-full px-2.5 py-2 rounded-[10px] bg-white/[0.025] border border-white/[0.05] text-white/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-white/[0.1] transition-all"
+            style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
+          >
+            {STAT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value} className="bg-[#141418] text-white/70">{o.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* ── Per-90 toggle + Compare toggle ── */}
+      <div className="flex gap-2 px-5 pb-2.5 relative z-10">
+        <button
+          onClick={() => { setPer90((p) => !p); setActivePreset(null); }}
+          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
+          style={{
+            background: per90 ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
+            borderColor: per90 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.05)",
+            color: per90 ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.5)",
+          }}
+        >
+          {per90 ? "PER 90 ON" : "TOTALS"}
+        </button>
+        <button
+          onClick={toggleCompareMode}
+          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
+          style={{
+            background: compareMode ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
+            borderColor: compareMode ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.05)",
+            color: compareMode ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)",
+          }}
+        >
+          {compareMode ? `COMPARE · ${pinned.length}/2` : "COMPARE"}
+        </button>
+      </div>
+
+      {/* ── Position filter pills ── */}
+      <div className="flex gap-1 px-5 pb-2.5 relative z-10">
+        {POSITION_OPTIONS.map((opt) => {
+          const isActive = positionFilter === opt.value;
+          return (
+            <button
+              key={opt.value}
+              onClick={() => { setPositionFilter(opt.value); setSelected(null); }}
+              className="flex-1 py-1.5 rounded-[7px] text-[10px] font-bold border transition-all"
+              style={{
+                background: isActive ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.02)",
+                borderColor: isActive ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.05)",
+                color: isActive ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.45)",
+              }}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Team filter rail (horizontally scrollable) ── */}
+      <div className="pb-2.5 relative z-10">
+        <div className="flex items-center justify-between px-5 mb-1.5">
+          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">Team</span>
+          {teamFilter && (
+            <button
+              onClick={() => handleTeamSelect(null)}
+              className="font-mono text-[9px] font-bold tracking-[1px] text-white/55 hover:text-white/85 transition-colors uppercase"
+            >
+              clear
+            </button>
+          )}
+        </div>
+        <div
+          className="flex gap-1.5 overflow-x-auto pl-5 pr-5 pb-1 [&::-webkit-scrollbar]:hidden"
+          style={{
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+          }}
+        >
+          {/* "All" pill */}
+          <button
+            onClick={() => handleTeamSelect(null)}
+            className="shrink-0 h-9 px-3 rounded-[9px] border text-[10px] font-bold uppercase tracking-[1px] transition-all flex items-center justify-center"
+            style={{
+              background: teamFilter === null ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.02)",
+              borderColor: teamFilter === null ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.05)",
+              color: teamFilter === null ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)",
+            }}
+          >
+            All
+          </button>
+          {teamOptions.map((t) => {
+            const isActive = teamFilter === t.name;
+            const col = t.colour_primary ?? "#888";
+            return (
+              <button
+                key={t.name}
+                onClick={() => handleTeamSelect(t.name)}
+                title={t.name}
+                className="shrink-0 h-9 w-9 rounded-[9px] border transition-all flex items-center justify-center relative"
+                style={{
+                  background: isActive ? `${col}22` : "rgba(255,255,255,0.02)",
+                  borderColor: isActive ? col : "rgba(255,255,255,0.05)",
+                  boxShadow: isActive ? `0 0 0 1px ${col}55, 0 4px 14px ${col}33` : "none",
+                }}
+              >
+                {t.badge_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={t.badge_url}
+                    alt={t.name}
+                    className="w-6 h-6 object-contain"
+                    style={{ opacity: isActive ? 1 : 0.72, filter: isActive ? "none" : "saturate(0.85)" }}
+                  />
+                ) : (
+                  <span className="font-mono text-[9px] font-extrabold text-white/70">
+                    {t.name.slice(0, 3).toUpperCase()}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Min minutes slider ── */}
+      <div className="px-5 pb-3.5 relative z-10">
+        <div className="flex items-center justify-between mb-1.5">
+          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">Min Minutes</span>
+          <span className="font-mono text-[10px] font-extrabold text-white/70">{minMinutes}&apos;</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={2700}
+          step={90}
+          value={minMinutes}
+          onChange={(e) => { setMinMinutes(Number(e.target.value)); setSelected(null); }}
+          className="w-full h-1 rounded-full appearance-none cursor-pointer accent-white/70"
+          style={{ background: "rgba(255,255,255,0.08)" }}
+        />
+      </div>
+
+      {/* ── Chart ── */}
+      <div
+        ref={wrapRef}
+        className="mx-2.5 rounded-xl overflow-visible relative bg-white/[0.012] border border-white/[0.04] p-1.5"
+        style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.015)" }}
+      >
+        <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
+
+        <svg ref={svgRef} viewBox={`0 0 ${CW} ${CH}`} className="w-full block relative z-[1]" style={{ overflow: "visible" }}>
+          <defs>
+            <filter id="seasonDotGlow">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
+          </defs>
+
+          {/* Grid */}
+          {Array.from({ length: 6 }, (_, i) => {
+            const v = (yMax / 5) * i;
+            const y = sy(v);
+            return (
+              <g key={`yg-${i}`}>
+                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" />
+                <text x={ML - 6} y={y + 3} textAnchor="end" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(255,255,255,0.45)">
+                  {fmtValue(v, yKey, per90)}
+                </text>
+              </g>
+            );
+          })}
+          {Array.from({ length: 6 }, (_, i) => {
+            const v = (xMax / 5) * i;
+            const x = sx(v);
+            return (
+              <g key={`xg-${i}`}>
+                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" />
+                <text x={x} y={MT + PH + 14} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(255,255,255,0.45)">
+                  {fmtValue(v, xKey, per90)}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Axis lines */}
+          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(255,255,255,0.12)" strokeWidth="0.7" />
+          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(255,255,255,0.12)" strokeWidth="0.7" />
+
+          {/* Axis labels */}
+          <text x={ML + PW / 2} y={CH - 4} textAnchor="middle" fontFamily="monospace" fontSize="9.5" fontWeight="700" fill="rgba(255,255,255,0.55)" letterSpacing="1.2">
+            {LABELS[xKey].toUpperCase()}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " / 90" : ""}
+          </text>
+          <text
+            x="10"
+            y={MT + PH / 2}
+            textAnchor="middle"
+            fontFamily="monospace"
+            fontSize="9.5"
+            fontWeight="700"
+            fill="rgba(255,255,255,0.55)"
+            letterSpacing="1.2"
+            transform={`rotate(-90 10 ${MT + PH / 2})`}
+          >
+            {LABELS[yKey].toUpperCase()}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " / 90" : ""}
+          </text>
+
+          {/* Mean crosshair */}
+          <line x1={sx(xMean)} y1={MT} x2={sx(xMean)} y2={MT + PH} stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
+          <line x1={ML} y1={sy(yMean)} x2={ML + PW} y2={sy(yMean)} stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
+          <text x={sx(xMean) + 4} y={MT + 11} fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(255,255,255,0.45)">avg</text>
+          <text x={ML + PW - 3} y={sy(yMean) - 4} textAnchor="end" fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(255,255,255,0.45)">avg</text>
+
+          {/* Quadrant labels */}
+          {currentPreset && (
+            <>
+              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+                {currentPreset.quadrants[0]}
+              </text>
+              <text x={ML + (sx(xMean) - ML) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+                {currentPreset.quadrants[1]}
+              </text>
+              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+                {currentPreset.quadrants[2]}
+              </text>
+              <text x={ML + (sx(xMean) - ML) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+                {currentPreset.quadrants[3]}
+              </text>
+            </>
+          )}
+
+          {/* Compare mode connector */}
+          {compareMode && pinnedPlayers.length === 2 && (() => {
+            const a = pinnedPlayers[0];
+            const b = pinnedPlayers[1];
+            const ax = sx(statValue(a, xKey, per90));
+            const ay = sy(statValue(a, yKey, per90));
+            const bx = sx(statValue(b, xKey, per90));
+            const by = sy(statValue(b, yKey, per90));
+            return (
+              <line
+                x1={ax} y1={ay} x2={bx} y2={by}
+                stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" strokeDasharray="3 3"
+              />
+            );
+          })()}
+
+          {/* Player dots */}
+          {renderOrder.map((p) => {
+            const id = p.lens_player_id;
+            const xv = statValue(p, xKey, per90);
+            const yv = statValue(p, yKey, per90);
+            const cx = sx(xv);
+            const cy = sy(yv);
+            const col = p.colour_primary ?? "#888";
+            const isSel = id === selected;
+            const isPin = pinned.includes(id);
+
+            const minNorm = (p.minutes_us ?? 0) / maxMinutes;
+            const baseR = 2.5 + minNorm * 4.5;
+            const r = isSel || isPin ? baseR + 4 : baseR;
+
+            const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
+            const labelY = labelPositions.get(id);
+
+            return (
+              <g key={id}>
+                {(isSel || isPin) && (
+                  <>
+                    <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#seasonDotGlow)" />
+                    <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(255,255,255,0.5)" strokeWidth={2} />
+                    <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(255,255,255,0.92)">
+                      {p.name}
+                    </text>
+                  </>
+                )}
+                {!isSel && !isPin && (
+                  <>
+                    <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.58} stroke="rgba(0,0,0,0.28)" strokeWidth={0.5} />
+                    {labelY !== undefined && (
+                      <text x={cx} y={labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.62)">
+                        {surname}
+                      </text>
+                    )}
+                  </>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Hit areas (drawn last, iterated in hit-priority order so higher-minute player wins) */}
+          {hitOrder.map((id) => {
+            const p = filtered.find((pl) => pl.lens_player_id === id);
+            if (!p) return null;
+            const cx = sx(statValue(p, xKey, per90));
+            const cy = sy(statValue(p, yKey, per90));
+            return (
+              <circle
+                key={`hit-${id}`}
+                cx={cx} cy={cy} r={14} fill="transparent" className="cursor-pointer"
+                onClick={() => handleDotClick(id)}
+                onMouseEnter={(e) => handleHover(id, e)}
+                onMouseLeave={() => setHovered(null)}
+              />
+            );
+          })}
+        </svg>
+
+        {/* Tooltip */}
+        {hoveredPlayer && hovered && (
+          <div
+            className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-white/[0.07] max-w-[230px] whitespace-nowrap"
+            style={{
+              left: tipPos.left,
+              top: tipPos.top,
+              background: "rgba(8,8,12,0.94)",
+              backdropFilter: "blur(14px)",
+              boxShadow: "0 8px 28px rgba(0,0,0,0.6)",
+            }}
+          >
+            <p className="text-[12px] font-extrabold text-white/90 mb-0.5">{hoveredPlayer.name}</p>
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <span className="font-mono text-[9.5px] font-bold" style={{ color: (hoveredPlayer.colour_primary ?? "#888") + "ee" }}>
+                {hoveredPlayer.team_name ?? ""}
+              </span>
+              <span className="font-mono text-[9px] font-semibold text-white/45">
+                {hoveredPlayer.position_cat ?? ""} &middot; {hoveredPlayer.minutes_us ?? 0}&apos;
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="text-center">
+                <p className="font-mono text-[13px] font-extrabold text-white/85">
+                  {fmtValue(statValue(hoveredPlayer, xKey, per90), xKey, per90)}
+                </p>
+                <p className="text-[8px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
+                  {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
+                </p>
+              </div>
+              <div className="text-center">
+                <p className="font-mono text-[13px] font-extrabold text-white/85">
+                  {fmtValue(statValue(hoveredPlayer, yKey, per90), yKey, per90)}
+                </p>
+                <p className="text-[8px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
+                  {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Compare strip (only when 2 pinned) ── */}
+      {compareMode && pinnedPlayers.length === 2 && (() => {
+        const [a, b] = pinnedPlayers;
+        const ax = statValue(a, xKey, per90);
+        const bx = statValue(b, xKey, per90);
+        const ay = statValue(a, yKey, per90);
+        const by = statValue(b, yKey, per90);
+        const xWinner = ax > bx ? "a" : ax < bx ? "b" : null;
+        const yWinner = ay > by ? "a" : ay < by ? "b" : null;
+        return (
+          <div className="mx-5 mt-3.5 mb-1 rounded-[12px] border border-white/[0.07] bg-white/[0.03] p-3 relative z-[1]">
+            <div className="grid grid-cols-2 gap-3">
+              {[a, b].map((p, idx) => {
+                const key = idx === 0 ? "a" : "b";
+                const xW = xWinner === key;
+                const yW = yWinner === key;
+                return (
+                  <div key={p.lens_player_id} className="flex flex-col">
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <div className="w-2 h-2 rounded-full shrink-0" style={{ background: p.colour_primary ?? "#888" }} />
+                      <p className="text-[11px] font-extrabold text-white/90 truncate">{p.name}</p>
+                    </div>
+                    <p className="font-mono text-[8.5px] font-semibold text-white/40 mb-1.5 truncate">
+                      {p.team_name} &middot; {p.position_cat ?? ""}
+                    </p>
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <p className="text-[8px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
+                          {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
+                        </p>
+                        <p className={`font-mono text-[13px] font-extrabold ${xW ? "text-white/95" : "text-white/50"}`}>
+                          {xW && "▲ "}{fmtValue(idx === 0 ? ax : bx, xKey, per90)}
+                        </p>
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-[8px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
+                          {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
+                        </p>
+                        <p className={`font-mono text-[13px] font-extrabold ${yW ? "text-white/95" : "text-white/50"}`}>
+                          {yW && "▲ "}{fmtValue(idx === 0 ? ay : by, yKey, per90)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── Compare-mode helper line (when pinned < 2) ── */}
+      {compareMode && pinnedPlayers.length < 2 && (
+        <div className="mx-5 mt-3 mb-1 rounded-[10px] border border-dashed border-white/[0.08] bg-white/[0.015] px-3 py-2 text-[10px] font-medium text-white/45 text-center relative z-[1]">
+          {pinnedPlayers.length === 0
+            ? "Tap any two players to compare them head-to-head."
+            : `1 player pinned — pick one more to compare (currently: ${pinnedPlayers[0].name}).`}
+        </div>
+      )}
+
+      {/* ── Legend ── */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center px-5 pt-3 pb-1.5 relative z-[1]">
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
+          <div className="w-2.5 h-2.5 rounded-full bg-white/50" />
+          Player (team colour)
+        </div>
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
+          <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(255,255,255,0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(255,255,255,0.5)" /></svg>
+          Size = Minutes
+        </div>
+      </div>
+
+      {/* ── Insight bar ── */}
+      <div className="mx-5 mb-4.5 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
+        {insightPlayer ? (
+          <span>
+            <strong className="text-white/85 font-extrabold">{insightPlayer.name}</strong>
+            {" "}
+            ({insightPlayer.team_name ?? ""}, {insightPlayer.minutes_us ?? 0}&apos;) &mdash;{" "}
+            <span className="font-mono font-bold text-[10.5px] text-white/85">
+              {fmtValue(statValue(insightPlayer, xKey, per90), xKey, per90)}
+            </span>{" "}
+            {LABELS[xKey]}
+            {per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? "/90" : ""}
+            ,{" "}
+            <span className="font-mono font-bold text-[10.5px] text-white/85">
+              {fmtValue(statValue(insightPlayer, yKey, per90), yKey, per90)}
+            </span>{" "}
+            {LABELS[yKey]}
+            {per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? "/90" : ""}
+            .
+          </span>
+        ) : compareMode ? (
+          "Compare Mode — pin two players to see their stats head-to-head."
+        ) : (
+          "Pick a story preset, or choose your own X/Y metrics. Toggle Per 90 for rate stats. Filter by position, team or minutes."
+        )}
+      </div>
+
+      {/* Bottom accent */}
+      <div className="h-[2px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+    </div>
+  );
+}

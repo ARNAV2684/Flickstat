@@ -1,0 +1,198 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import type { TeamSquadPlayer } from "@/types/team";
+
+interface Props {
+  players: TeamSquadPlayer[];
+  teamColour: string | null;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SORT CONFIG
+   ═══════════════════════════════════════════════════════════ */
+type SortKey = "apps" | "minutes" | "goals" | "assists";
+
+const SORT_OPTIONS: { key: SortKey; label: string; headerLabel: string }[] = [
+  { key: "apps", label: "Apps", headerLabel: "By Appearances" },
+  { key: "minutes", label: "Minutes", headerLabel: "By Minutes" },
+  { key: "goals", label: "Goals", headerLabel: "By Goals" },
+  { key: "assists", label: "Assists", headerLabel: "By Assists" },
+];
+
+/**
+ * Which 3 stat columns to render for a given sort.
+ * The active sort column is always the rightmost — it's the column the list
+ * is ordered by, so keeping it adjacent to the right edge makes the sort
+ * visually unambiguous. Other columns are the two next-most-relevant stats.
+ */
+const COLUMN_MAP: Record<SortKey, SortKey[]> = {
+  apps: ["goals", "assists", "apps"],
+  minutes: ["apps", "goals", "minutes"],
+  goals: ["apps", "assists", "goals"],
+  assists: ["apps", "goals", "assists"],
+};
+
+const COLUMN_LABEL: Record<SortKey, string> = {
+  apps: "Apps",
+  minutes: "Mins",
+  goals: "Goals",
+  assists: "Assists",
+};
+
+/* ═══════════════════════════════════════════════════════════
+   VALUE ACCESSORS — format per column type
+   ═══════════════════════════════════════════════════════════ */
+function getValue(p: TeamSquadPlayer, key: SortKey): number {
+  switch (key) {
+    case "apps":
+      return p.apps;
+    case "minutes":
+      return p.minutes;
+    case "goals":
+      return p.goals;
+    case "assists":
+      return p.assists;
+  }
+}
+
+function formatValue(p: TeamSquadPlayer, key: SortKey): string {
+  switch (key) {
+    case "apps":
+      return String(p.apps);
+    case "minutes":
+      return p.minutes.toLocaleString("en-GB");
+    case "goals":
+      return String(p.goals);
+    case "assists":
+      return String(p.assists);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN COMPONENT
+   ═══════════════════════════════════════════════════════════ */
+export function SquadList({ players, teamColour }: Props) {
+  const colour = teamColour ?? "#888888";
+  const [sortKey, setSortKey] = useState<SortKey>("apps");
+
+  const sorted = useMemo(() => {
+    return [...players].sort((a, b) => getValue(b, sortKey) - getValue(a, sortKey));
+  }, [players, sortKey]);
+
+  const columns = COLUMN_MAP[sortKey];
+  const headerLabel =
+    SORT_OPTIONS.find((o) => o.key === sortKey)?.headerLabel ?? "By Appearances";
+
+  return (
+    <div>
+      {/* Section label — updates with active sort */}
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-3">
+        Squad &middot; {headerLabel}
+      </p>
+
+      {/* Sort pills — mirrors pass-map filter style */}
+      <div className="flex gap-2 overflow-x-auto pb-3 -mx-0.5 px-0.5">
+        {SORT_OPTIONS.map((opt) => (
+          <button
+            key={opt.key}
+            onClick={() => setSortKey(opt.key)}
+            className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
+              sortKey === opt.key
+                ? "bg-white/[0.07] border-white/20 text-white/70"
+                : "bg-transparent border-white/[0.08] text-white/25"
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-col">
+        {sorted.map((p) => {
+          const href = p.normalized_name
+            ? `/player/${p.normalized_name.replace(/ /g, "-")}`
+            : "#";
+
+          return (
+            <div
+              key={p.lens_player_id}
+              className="flex items-center gap-[10px] py-[10px] border-b border-white/[0.03]"
+            >
+              {/* Photo */}
+              <div
+                className="w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center"
+                style={{ backgroundColor: `${colour}22` }}
+              >
+                {p.cutout_url || p.photo_url ? (
+                  <img
+                    src={p.cutout_url ?? p.photo_url!}
+                    alt={p.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span
+                    className="text-[11px] font-bold"
+                    style={{ color: colour }}
+                  >
+                    {p.name.charAt(0)}
+                  </span>
+                )}
+              </div>
+
+              {/* Info */}
+              <div className="flex flex-col min-w-0 flex-1">
+                <Link
+                  href={href}
+                  className="text-[11px] font-semibold text-white/65 truncate hover:text-white/90 transition-colors"
+                >
+                  {p.name}
+                </Link>
+                <span className="text-[8px] font-mono text-white/18">
+                  {p.position ?? "Unknown"}
+                </span>
+              </div>
+
+              {/* Stats — dynamic columns, active sort stat is rightmost & tinted */}
+              <div className="flex items-center gap-3 shrink-0">
+                {columns.map((colKey) => {
+                  const isActive = colKey === sortKey;
+                  return (
+                    <div
+                      key={colKey}
+                      className={`text-center ${
+                        colKey === "minutes" ? "min-w-[40px]" : "min-w-[32px]"
+                      }`}
+                    >
+                      <p
+                        className="text-[11px] font-mono font-bold leading-none tabular-nums"
+                        style={
+                          isActive
+                            ? {
+                                color: colour,
+                                textShadow: `0 0 8px ${colour}50`,
+                              }
+                            : { color: "rgba(255,255,255,0.4)" }
+                        }
+                      >
+                        {formatValue(p, colKey)}
+                      </p>
+                      <p
+                        className={`text-[6px] uppercase mt-0.5 ${
+                          isActive ? "text-white/35" : "text-white/12"
+                        }`}
+                      >
+                        {COLUMN_LABEL[colKey]}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

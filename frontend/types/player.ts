@@ -1,0 +1,215 @@
+export interface Player {
+  lens_player_id: string;
+  name: string;
+  normalized_name?: string;
+  position: string | null;
+  photo_url: string | null;
+  cutout_url: string | null;
+}
+
+export interface PlayerWithStats extends Player {
+  // Understat
+  player_id_us: string | null;
+  goals_us: number | null;
+  assists_us: number | null;
+  games_us: number | null;
+  minutes_us: number | null;
+  npxg_us: number | null;
+  xa_us: number | null;
+  npg_us: number | null;
+  xg_chain_us: number | null;
+  xg_buildup_us: number | null;
+  key_passes_us: number | null;
+  // WhoScored
+  player_id_ws: string | null;
+  overall_rating_ws: number | null;
+  team_name_ws: string | null;
+  season_stats_ws: SeasonStatWs[] | null;
+  nationality_ws: string | null;
+  age_ws: number | null;
+  height_ws: string | null;
+  positions_ws: string | null;
+  dob_ws: string | null;
+  // Transfermarkt
+  market_value_tm: string | null;
+  // Team
+  badge_url: string | null;
+  logo_url?: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+  team_name: string | null;
+}
+
+/** Row from get_top_dribblers RPC — PlayerWithStats plus dribble counts */
+export interface TopDribbler extends PlayerWithStats {
+  dribbles_successful: number | null;
+  dribbles_attempted: number | null;
+  dribbles_success_pct: number | null;
+}
+
+/** Row from get_top_defensive_workhorses RPC — PlayerWithStats plus defensive breakdown */
+export interface TopDefensiveWorkhorse extends PlayerWithStats {
+  def_actions_total: number | null;
+  tackles: number | null;
+  interceptions: number | null;
+  ball_recoveries: number | null;
+  clearances: number | null;
+  blocks: number | null;
+  aerials_won: number | null;
+}
+
+/** Full player profile returned by get_player_by_slug */
+export interface PlayerProfile extends PlayerWithStats {
+  date_of_birth: string | null;
+  nationality: string | null;
+  height: string | null;
+  current_international: string | null;
+  team_slug: string | null;
+  logo_url: string | null;
+  yellow_cards_us: number | null;
+  red_cards_us: number | null;
+  strengths_ws: string[] | null;
+  weaknesses_ws: string[] | null;
+  style_of_play_ws: string[] | null;
+  citizenship_tm: string | null;
+}
+
+export interface SeasonStatWs {
+  tournament: string;
+  season_id: number;
+  apps: string;
+  goals: number | null;
+  assists: number | null;
+  yc: number | null;
+  rc: number | null;
+  spg: number | null;
+  rating: number | null;
+}
+
+export interface DerivedPlayerStats {
+  goalsPerNinety: number | null;
+  assistsPerNinety: number | null;
+  xgPerShot: number | null;
+  shotAccuracy: number | null;
+  conversionRate: number | null;
+  xgDifference: number | null;
+  minutesPerGoal: number | null;
+}
+
+export type PositionCategory = "Forward" | "Midfielder" | "Defender" | "Goalkeeper";
+
+export interface HeatmapCell {
+  grid_x: number;
+  grid_y: number;
+  count: number;
+}
+
+export interface TouchEvent {
+  x: number;
+  y: number;
+  event_type: string;
+  outcome: string | null;
+  minute: number;
+  is_key_pass: boolean | null;
+  is_progressive: boolean | null;
+}
+
+export type HeatmapFilter = "all" | "pass" | "carry" | "shot" | "dribble" | "defensive";
+
+export interface PassEvent {
+  x: number;
+  y: number;
+  end_x: number;
+  end_y: number;
+  minute: number;
+  outcome: string;
+  is_key_pass: boolean;
+  is_progressive: boolean;
+}
+
+export type PassFilter = "all" | "progressive" | "key" | "corner";
+
+export interface DefensiveAction {
+  x: number;
+  y: number;
+  event_type: string; // Tackle | Interception | BallRecovery | Aerial | Clearance
+  outcome: string;
+  minute: number;
+}
+
+export type DefensiveFilter = "all" | "Tackle" | "Interception" | "BallRecovery" | "Aerial" | "Clearance";
+
+export interface GoalkeeperEvent {
+  x: number;
+  y: number;
+  event_type: string; // Save | Claim | KeeperSweeper | Punch | KeeperPickup | Smother
+  outcome: string;
+  minute: number;
+}
+
+export interface RadarData {
+  position_category: PositionCategory;
+  outfield_count: number;
+  peer_count: number;
+  full: Record<string, number>;        // vs all outfield players
+  percentiles: Record<string, number>; // vs position peers
+}
+
+export type RadarProfile = "full" | "offense" | "defense";
+
+export interface PlayerEventStats {
+  total_passes: number;
+  successful_passes: number;
+  key_passes_event: number;
+  progressive_passes: number;
+  total_tackles: number;
+  successful_tackles: number;
+  total_aerials: number;
+  successful_aerials: number;
+  clearances: number;
+  interceptions: number;
+  ball_recoveries: number;
+  saves: number;
+  claims: number;
+  keeper_sweeper: number;
+  punches: number;
+  smothers: number;
+  keeper_pickups: number;
+  total_take_ons: number;
+  successful_take_ons: number;
+  total_shots_event: number;
+}
+
+/**
+ * Row returned by the `get_season_player_scatter` RPC.
+ * One row per qualifying player (minutes >= min_minutes AND
+ * normalize_position(position) IS NOT NULL).
+ * Frontend picks X/Y axes client-side from these columns.
+ */
+export interface SeasonScatterPlayer {
+  lens_player_id: string;
+  name: string;
+  photo_url: string | null;
+  cutout_url: string | null;
+  position_raw: string | null;
+  position_cat: "GK" | "DEF" | "MID" | "FWD" | null;
+  team_name: string | null;
+  badge_url: string | null;
+  logo_url: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+  market_value_eur: number | null;
+  games_us: number | null;
+  minutes_us: number | null;
+  goals_us: number | null;
+  npg_us: number | null;
+  assists_us: number | null;
+  npxg_us: number | null;
+  xa_us: number | null;
+  key_passes_us: number | null;
+  xg_chain_us: number | null;
+  xg_buildup_us: number | null;
+  yellow_cards_us: number | null;
+  red_cards_us: number | null;
+  overall_rating_ws: number | null;
+}

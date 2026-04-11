@@ -1,0 +1,67 @@
+import type { PlayerWithStats } from "./player";
+import type { Match } from "./match";
+
+export type CardType =
+  | "stat-spark"
+  | "shot-map"
+  | "h2h"
+  | "did-you-know"
+  | "match-result";
+
+export interface StatSparkCard {
+  type: "stat-spark";
+  player: PlayerWithStats;
+  stat: "goals" | "assists" | "rating" | "xg";
+  value: number;
+  label: string;
+  rank: number;
+}
+
+export interface ShotMapCard {
+  type: "shot-map";
+  player: PlayerWithStats;
+  shots: Shot[];
+}
+
+export interface Shot {
+  x: number;
+  y: number;
+  xg: number;
+  result: string;
+  situation: string;
+  shot_type: string;
+  last_action: string | null;
+  minute: number;
+  player_id_us: string;
+}
+
+export interface HeadToHeadCard {
+  type: "h2h";
+  stat: string;
+  playerA: PlayerWithStats;
+  playerB: PlayerWithStats;
+  valueA: number;
+  valueB: number;
+}
+
+export interface DidYouKnowCard {
+  type: "did-you-know";
+  fact: string;
+  player: PlayerWithStats;
+}
+
+export interface MatchResultCard {
+  type: "match-result";
+  match: Match;
+  homeBadge: string | null;
+  awayBadge: string | null;
+  homeSlug: string | null;
+  awaySlug: string | null;
+}
+
+export type FeedCard =
+  | StatSparkCard
+  | ShotMapCard
+  | HeadToHeadCard
+  | DidYouKnowCard
+  | MatchResultCard;

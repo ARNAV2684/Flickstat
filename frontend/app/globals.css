@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Backgrounds */
+  --color-bg-primary: #1A1819;
+  --color-bg-card: #242122;
+  --color-bg-elevated: #2e2b2c;
+  --color-bg-pitch: #1a472a;
+
+  /* Accent — Electric Coral */
+  --color-accent: #FF4F38;
+  --color-accent-muted: #FF4F3844;
+
+  /* Text */
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #A0A0B8;
+  --color-text-muted: #606078;
+
+  /* Shot map */
+  --color-shot-goal: #FF4F38;
+  --color-shot-saved: #4A90D9;
+  --color-shot-missed: #606078;
+  --color-shot-blocked: #E8A838;
+  --color-shot-post: #D4637A;
+
+  /* Match result */
+  --color-result-win: #4CAF50;
+  --color-result-draw: #FFC107;
+  --color-result-loss: #F44336;
+
+  /* Spacing */
+  --spacing-card-padding: 16px;
+  --spacing-card-gap: 12px;
+  --spacing-section-gap: 32px;
+  --spacing-bottom-nav: 64px;
+  --spacing-header: 48px;
+
+  /* Radius */
+  --radius-card: 12px;
+  --radius-badge: 8px;
+  --radius-pill: 999px;
+
+  /* Fonts — Outfit (headings/body) + Geist Mono (data labels) */
+  --font-sans: var(--font-outfit), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), "SF Mono", "Fira Code", "Cascadia Code", monospace;
+}
+
+body {
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar styling for dark theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-text-muted);
+  border-radius: var(--radius-pill);
+}
+
+/* Hide scrollbar for horizontal scroll strips */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Animations */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.4s ease-out both;
+}
+
+/* Staggered children animation */
+.stagger-children > * {
+  animation: fade-in 0.4s ease-out both;
+}
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 80ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 160ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 240ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 320ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 400ms; }

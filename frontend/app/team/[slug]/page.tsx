@@ -1,0 +1,209 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import type { Metadata } from "next";
+import {
+  getTeamBySlug,
+  getTeamSquad,
+  getTeamFormation,
+  getTeamMatches,
+  getLeagueStandings,
+  getTeamAnalytics,
+} from "@/lib/queries/team";
+import { TeamHeader } from "@/components/team/team-header";
+import { TeamTabs } from "@/components/team/team-tabs";
+import { FormationPitch } from "@/components/team/formation-pitch";
+import { SquadList } from "@/components/team/squad-list";
+import { MatchList } from "@/components/team/match-list";
+import { StandingsTable } from "@/components/team/standings-table";
+import { ChanceHeatmap } from "@/components/team/chance-heatmap";
+import { PassNetwork } from "@/components/team/pass-network";
+import { GoalTimingChart } from "@/components/team/goal-timing-chart";
+import { PressHeightTable } from "@/components/team/press-height-table";
+import { FoulMatrix } from "@/components/team/foul-matrix";
+import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
+
+export const revalidate = 3600;
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const team = await getTeamBySlug(slug);
+
+  if (!team) {
+    return { title: "Team Not Found | FlickStat" };
+  }
+
+  const description = `${team.wins}W ${team.draws}D ${team.losses}L · ${team.goals_for} Goals · ${team.league ?? "Premier League"}`;
+
+  return {
+    title: `${team.name} — ${description} | FlickStat`,
+    description: `Squad, formation, fixtures, and analytics for ${team.name}`,
+    openGraph: {
+      title: `${team.name} — ${description} | FlickStat`,
+      description: `Squad, formation, fixtures, and analytics for ${team.name}`,
+    },
+  };
+}
+
+export default async function TeamPage({ params }: PageProps) {
+  const { slug } = await params;
+  const team = await getTeamBySlug(slug);
+
+  if (!team) {
+    notFound();
+  }
+
+  const teamColour = team.colour_primary ?? "#2e2b2c";
+
+  // Fetch all data in parallel
+  const [squad, formation, matches, standings, analytics] = await Promise.all([
+    getTeamSquad(team.lens_team_id),
+    getTeamFormation(team.lens_team_id),
+    getTeamMatches(team.lens_team_id),
+    getLeagueStandings(),
+    getTeamAnalytics(team.lens_team_id),
+  ]);
+
+  return (
+    <div className="min-h-screen relative">
+      {/* Team-colour ambient glow */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: `linear-gradient(to bottom, ${teamColour}20 0%, ${teamColour}0A 50%, ${teamColour}06 100%)`,
+        }}
+      />
+
+      <div className="relative max-w-lg mx-auto px-4 py-4">
+        {/* Back link */}
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
+            <path
+              d="M10 12L6 8L10 4"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Back
+        </Link>
+
+        <div className="space-y-6">
+          {/* Team header */}
+          <TeamHeader team={team} />
+
+          {/* Tabs */}
+          <TeamTabs
+            teamColour={teamColour}
+            formationSquadTab={
+              <div className="space-y-6">
+                {/* Formation pitch */}
+                {formation && formation.players.length > 0 && (
+                  <div>
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-3.5">
+                      Latest Match Formation
+                    </p>
+                    <FormationPitch
+                      formation={formation.formation}
+                      players={formation.players}
+                      teamColour={teamColour}
+                    />
+                  </div>
+                )}
+
+                {/* Squad list */}
+                {squad.length > 0 && (
+                  <SquadList players={squad} teamColour={teamColour} />
+                )}
+              </div>
+            }
+            fixturesStandingsTab={
+              <div className="space-y-6">
+                {/* Match list with standings between upcoming & results */}
+                <MatchList
+                  matches={matches}
+                  teamName={team.name}
+                  teamMatchNames={team.match_names ?? [team.name]}
+                  standingsSlot={
+                    standings.length > 0 ? (
+                      <StandingsTable
+                        standings={standings}
+                        currentTeamId={team.lens_team_id}
+                      />
+                    ) : undefined
+                  }
+                />
+              </div>
+            }
+            analyticsTab={
+              <div className="space-y-6">
+                {/* 1. Pass network */}
+                {analytics && analytics.pass_network.players.length > 0 && (
+                  <PassNetwork
+                    players={analytics.pass_network.players}
+                    connections={analytics.pass_network.connections}
+                    teamName={team.name}
+                    teamColour={teamColour}
+                  />
+                )}
+
+                {/* 2. Pressing zone heatmap */}
+                {analytics && analytics.pressing_zones.length > 0 && (
+                  <PressingZoneHeatmap
+                    actions={analytics.pressing_zones}
+                    teamName={team.name}
+                    teamColour={teamColour}
+                    pressRank={analytics.press_rank}
+                  />
+                )}
+
+                {/* 3. League pressing table */}
+                {analytics && analytics.press_height.length > 0 && (
+                  <PressHeightTable
+                    rows={analytics.press_height}
+                    currentTeamName={team.name}
+                    teamColour={teamColour}
+                  />
+                )}
+
+                {/* 4. Goal timing */}
+                {analytics && analytics.goal_timing.length > 0 && (
+                  <GoalTimingChart
+                    bands={analytics.goal_timing}
+                    teamName={team.name}
+                    teamColour={teamColour}
+                  />
+                )}
+
+                {/* 5. Chance creation heatmap */}
+                {analytics && analytics.chance_creation.length > 0 && (
+                  <ChanceHeatmap
+                    chances={analytics.chance_creation}
+                    teamName={team.name}
+                    teamColour={teamColour}
+                  />
+                )}
+
+                {/* 6. Foul character matrix */}
+                {analytics && analytics.foul_data.length > 0 && (
+                  <FoulMatrix
+                    data={analytics.foul_data}
+                    currentTeamName={team.name}
+                    teamColour={teamColour}
+                  />
+                )}
+              </div>
+            }
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,90 @@
+import Link from "next/link";
+import type { MatchResultCard } from "@/types/feed";
+
+/** Build match page slug from match data */
+function matchSlug(match: { home_team: string; away_team: string; match_date: string }): string {
+  const home = match.home_team.toLowerCase().replace(/\s+/g, "-");
+  const away = match.away_team.toLowerCase().replace(/\s+/g, "-");
+  return `${home}-vs-${away}-${match.match_date}`;
+}
+
+export function MatchResult({ card }: { card: MatchResultCard }) {
+  const { match, homeBadge, awayBadge, homeSlug, awaySlug } = card;
+  const homeWin =
+    match.home_score != null &&
+    match.away_score != null &&
+    match.home_score > match.away_score;
+  const awayWin =
+    match.home_score != null &&
+    match.away_score != null &&
+    match.away_score > match.home_score;
+  const mSlug = matchSlug(match);
+
+  return (
+    <div className="bg-bg-card rounded-[var(--radius-card)] p-4 border border-white/[0.06]">
+      <p className="text-text-muted text-[10px] uppercase tracking-wider mb-2">
+        {new Date(match.match_date).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+        })}
+      </p>
+      <div className="flex items-center justify-between gap-3">
+        {/* Home */}
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          {homeSlug ? (
+            <Link href={`/team/${homeSlug}`} className="flex items-center gap-2 min-w-0 group">
+              {homeBadge && <img src={homeBadge} alt="" className="w-6 h-6 shrink-0" />}
+              <span
+                className={`text-sm truncate group-hover:text-accent transition-colors ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+              >
+                {match.home_team}
+              </span>
+            </Link>
+          ) : (
+            <>
+              {homeBadge && <img src={homeBadge} alt="" className="w-6 h-6 shrink-0" />}
+              <span className={`text-sm truncate ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}>
+                {match.home_team}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Score — links to match page */}
+        <Link
+          href={`/match/${mSlug}`}
+          className="flex items-center gap-1 px-3 py-1 rounded-[var(--radius-badge)] bg-bg-elevated hover:bg-white/[0.06] transition-colors"
+        >
+          <span className="text-base font-bold tabular-nums text-text-primary">
+            {match.home_score}
+          </span>
+          <span className="text-text-muted text-xs">-</span>
+          <span className="text-base font-bold tabular-nums text-text-primary">
+            {match.away_score}
+          </span>
+        </Link>
+
+        {/* Away */}
+        <div className="flex items-center gap-2 flex-1 min-w-0 justify-end">
+          {awaySlug ? (
+            <Link href={`/team/${awaySlug}`} className="flex items-center gap-2 min-w-0 justify-end group">
+              <span
+                className={`text-sm truncate group-hover:text-accent transition-colors ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+              >
+                {match.away_team}
+              </span>
+              {awayBadge && <img src={awayBadge} alt="" className="w-6 h-6 shrink-0" />}
+            </Link>
+          ) : (
+            <>
+              <span className={`text-sm truncate ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}>
+                {match.away_team}
+              </span>
+              {awayBadge && <img src={awayBadge} alt="" className="w-6 h-6 shrink-0" />}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

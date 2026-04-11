@@ -1,0 +1,138 @@
+import Link from "next/link";
+import type { MatchWithTeams } from "@/types/team";
+
+function formatDate(iso: string): string {
+  const d = new Date(iso + "T12:00:00Z");
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+}
+
+function matchSlug(m: MatchWithTeams): string {
+  const home = m.home_team.toLowerCase().replace(/\s+/g, "-");
+  const away = m.away_team.toLowerCase().replace(/\s+/g, "-");
+  return `${home}-vs-${away}-${m.match_date}`;
+}
+
+/* ── Upcoming fixture row ── */
+function UpcomingRow({ match }: { match: MatchWithTeams }) {
+  return (
+    <Link href={`/match/${matchSlug(match)}`} className="block">
+      <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
+        {/* Date */}
+        <span className="font-mono text-[9px] text-white/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
+
+        {/* Home */}
+        <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
+          <span className="text-[11px] font-semibold text-white/50 truncate">{match.home_team}</span>
+          {match.home_badge ? (
+            <img src={match.home_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+          ) : (
+            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.home_colour ?? "#333" }} />
+          )}
+        </div>
+
+        {/* VS */}
+        <span className="font-mono text-[8px] font-bold text-white/10 w-6 text-center shrink-0">vs</span>
+
+        {/* Away */}
+        <div className="flex-1 flex items-center gap-1.5 min-w-0">
+          {match.away_badge ? (
+            <img src={match.away_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+          ) : (
+            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.away_colour ?? "#333" }} />
+          )}
+          <span className="text-[11px] font-semibold text-white/50 truncate">{match.away_team}</span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/* ── Result row ── */
+function ResultRow({ match }: { match: MatchWithTeams }) {
+  const homeWin = (match.home_score ?? 0) > (match.away_score ?? 0);
+  const awayWin = (match.away_score ?? 0) > (match.home_score ?? 0);
+
+  return (
+    <Link href={`/match/${matchSlug(match)}`} className="block">
+      <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
+        {/* Date */}
+        <span className="font-mono text-[9px] text-white/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
+
+        {/* Home */}
+        <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
+          <span className={`text-[11px] font-semibold truncate ${homeWin ? "text-white/70" : "text-white/35"}`}>
+            {match.home_team}
+          </span>
+          {match.home_badge ? (
+            <img src={match.home_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+          ) : (
+            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.home_colour ?? "#333" }} />
+          )}
+        </div>
+
+        {/* Score */}
+        <div className="font-mono text-[13px] font-black text-white/60 w-[52px] text-center shrink-0 tracking-wider whitespace-nowrap">
+          {match.home_score} - {match.away_score}
+        </div>
+
+        {/* Away */}
+        <div className="flex-1 flex items-center gap-1.5 min-w-0">
+          {match.away_badge ? (
+            <img src={match.away_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+          ) : (
+            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.away_colour ?? "#333" }} />
+          )}
+          <span className={`text-[11px] font-semibold truncate ${awayWin ? "text-white/70" : "text-white/35"}`}>
+            {match.away_team}
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/* ── Section wrapper ── */
+interface Props {
+  upcoming: MatchWithTeams[];
+  results: MatchWithTeams[];
+}
+
+export function FixturesSection({ upcoming, results }: Props) {
+  return (
+    <div className="space-y-5">
+      {/* Upcoming */}
+      {upcoming.length > 0 && (
+        <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+          <div className="px-4 pt-4 pb-1 relative">
+            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-0.5">Upcoming Fixtures</p>
+          </div>
+          <div className="px-1 pb-2 relative">
+            {upcoming.map((m, i) => (
+              <UpcomingRow key={i} match={m} />
+            ))}
+          </div>
+          <div className="h-[1px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+        </div>
+      )}
+
+      {/* Recent Results */}
+      {results.length > 0 && (
+        <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+          <div className="px-4 pt-4 pb-1 relative">
+            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-0.5">Recent Results</p>
+          </div>
+          <div className="px-1 pb-2 relative">
+            {results.map((m, i) => (
+              <ResultRow key={i} match={m} />
+            ))}
+          </div>
+          <div className="h-[1px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+        </div>
+      )}
+    </div>
+  );
+}

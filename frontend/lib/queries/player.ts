@@ -1,0 +1,185 @@
+import { supabase } from "@/lib/supabase/client";
+import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData } from "@/types/player";
+import type { Shot } from "@/types/feed";
+
+/**
+ * Get full player profile by URL slug (e.g. "erling-haaland")
+ */
+export async function getPlayerBySlug(
+  slug: string
+): Promise<PlayerProfile | null> {
+  const { data, error } = await supabase.rpc("get_player_by_slug", {
+    player_slug: slug,
+  });
+
+  if (error) {
+    console.error("getPlayerBySlug error:", error);
+    return null;
+  }
+
+  return data?.[0] ?? null;
+}
+
+/**
+ * Get all shots for a player (for the full shot map)
+ */
+export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
+  const { data, error } = await supabase
+    .from("raw_understat_shots_players")
+    .select("x, y, xg, result, situation, shot_type, last_action, minute, player_id_us")
+    .eq("player_id_us", playerIdUs)
+    .order("minute", { ascending: true });
+
+  if (error) {
+    console.error("getPlayerShots error:", error);
+    return [];
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Get aggregated event-based stats for a player (passes, tackles, aerials, GK events, etc.)
+ */
+export async function getPlayerEventStats(
+  lensPlayerId: string
+): Promise<PlayerEventStats | null> {
+  const { data, error } = await supabase.rpc("get_player_event_stats", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) {
+    console.error("getPlayerEventStats error:", error);
+    return null;
+  }
+
+  return data?.[0] ?? null;
+}
+
+/**
+ * Get heatmap grid data (5×5 cells, WhoScored events aggregated)
+ */
+export async function getPlayerHeatmap(
+  lensPlayerId: string
+): Promise<HeatmapCell[]> {
+  const { data, error } = await supabase.rpc("get_player_heatmap", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) {
+    console.error("getPlayerHeatmap error:", error);
+    return [];
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Get individual touch events for heatmap interaction (up to 2500)
+ */
+export async function getPlayerTouchEvents(
+  lensPlayerId: string
+): Promise<TouchEvent[]> {
+  const { data, error } = await supabase.rpc("get_player_touch_events", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) {
+    console.error("getPlayerTouchEvents error:", error);
+    return [];
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Get all passes for a player (for pass map arrows)
+ */
+export async function getPlayerPasses(
+  lensPlayerId: string
+): Promise<PassEvent[]> {
+  const { data, error } = await supabase.rpc("get_player_passes", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) {
+    console.error("getPlayerPasses error:", error);
+    return [];
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Get defensive actions for a player (tackles, interceptions, recoveries, aerials, clearances)
+ */
+export async function getPlayerDefensiveActions(
+  lensPlayerId: string
+): Promise<DefensiveAction[]> {
+  const { data, error } = await supabase.rpc("get_player_defensive_actions", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) {
+    console.error("getPlayerDefensiveActions error:", error);
+    return [];
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Get goalkeeper-specific events (saves, claims, sweepers, punches, pickups, smothers)
+ */
+export async function getGoalkeeperEvents(
+  lensPlayerId: string
+): Promise<GoalkeeperEvent[]> {
+  const { data, error } = await supabase.rpc("get_goalkeeper_events", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) {
+    console.error("getGoalkeeperEvents error:", error);
+    return [];
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Get radar chart percentile data for a player (compared against position peers)
+ */
+export async function getPlayerRadar(
+  lensPlayerId: string
+): Promise<RadarData | null> {
+  const { data, error } = await supabase.rpc("get_player_radar", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) {
+    console.error("getPlayerRadar error:", error);
+    return null;
+  }
+
+  return data ?? null;
+}
+
+/**
+ * Get filtered heatmap grid (server-side filter by event category)
+ */
+export async function getPlayerHeatmapFiltered(
+  lensPlayerId: string,
+  filter: HeatmapFilter = "all"
+): Promise<HeatmapCell[]> {
+  const { data, error } = await supabase.rpc("get_player_heatmap_filtered", {
+    p_lens_player_id: lensPlayerId,
+    p_filter: filter,
+  });
+
+  if (error) {
+    console.error("getPlayerHeatmapFiltered error:", error);
+    return [];
+  }
+
+  return data ?? [];
+}

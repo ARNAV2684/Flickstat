@@ -1,0 +1,99 @@
+import Link from "next/link";
+import type { PlayerWithStats } from "@/types/player";
+
+/**
+ * Golden Boot Race — top 5 scorers in a compact leaderboard.
+ * Inline bar shows goals relative to leader. npxG as secondary stat.
+ */
+
+const TOP_N = 5;
+
+interface Props {
+  scorers: PlayerWithStats[];
+}
+
+export function GoldenBootRace({ scorers }: Props) {
+  const top = scorers.slice(0, TOP_N);
+  if (top.length === 0) return null;
+
+  const maxGoals = top[0].goals_us ?? 1;
+
+  return (
+    <div>
+      <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-3">
+        Golden Boot Race
+      </p>
+
+      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+        {top.map((player, i) => {
+          const goals = player.goals_us ?? 0;
+          const npxg = Number(player.npxg_us ?? 0).toFixed(1);
+          const colour = player.colour_primary ?? "#555";
+          const pct = maxGoals > 0 ? (goals / maxGoals) * 100 : 0;
+          const slug = player.normalized_name?.replace(/ /g, "-") ?? "";
+
+          return (
+            <Link key={player.lens_player_id} href={`/player/${slug}`} className="block">
+              <div
+                className="relative px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
+                style={{
+                  ...(i === 0
+                    ? { background: `linear-gradient(90deg, ${colour}0c, transparent 50%)` }
+                    : {}),
+                }}
+              >
+                <div className="flex items-center gap-2.5">
+                  {/* Rank */}
+                  <span className="w-4 font-mono text-[10px] font-bold text-white/25 text-center shrink-0">
+                    {i + 1}
+                  </span>
+
+                  {/* Photo */}
+                  <div className="w-8 h-8 rounded-md overflow-hidden bg-white/[0.03] border border-white/[0.04] shrink-0">
+                    {player.photo_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={player.photo_url} alt={player.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-white/15 text-sm font-bold">
+                        {player.name.charAt(0)}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Name + team */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[11px] font-semibold text-white/70 truncate">{player.name}</p>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      {player.badge_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={player.badge_url} alt="" className="w-3 h-3 object-contain" />
+                      )}
+                      <span className="text-[8px] text-white/25">{player.team_name}</span>
+                    </div>
+                  </div>
+
+                  {/* Goals + npxG */}
+                  <div className="text-right shrink-0">
+                    <p className="font-mono text-[16px] font-black text-white/80 leading-none">{goals}</p>
+                    <p className="font-mono text-[8px] text-white/20 mt-0.5">{npxg} npxG</p>
+                  </div>
+                </div>
+
+                {/* Inline bar */}
+                <div className="mt-1.5 ml-[26px] h-[3px] rounded-full bg-white/[0.04] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${pct}%`,
+                      background: `linear-gradient(90deg, ${colour}88, ${colour}44)`,
+                    }}
+                  />
+                </div>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

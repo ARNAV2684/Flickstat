@@ -1,0 +1,229 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar } from "@/lib/queries/player";
+import { calculateDerivedStats } from "@/lib/utils/stats";
+import { classifyPosition } from "@/lib/utils/position";
+import { PlayerHeader } from "@/components/player/player-header";
+import { SeasonStatsTable } from "@/components/player/season-stats-table";
+import { KeyStatsStrip } from "@/components/player/key-stats-strip";
+import { ShotMapFull } from "@/components/player/shot-map-full";
+import { AdvancedStats } from "@/components/player/advanced-stats";
+import { TouchHeatmap } from "@/components/player/touch-heatmap";
+import { PassMap } from "@/components/player/pass-map";
+import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
+import { GkSaveMap } from "@/components/player/gk-save-map";
+import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
+import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
+import { RadarChart } from "@/components/player/radar-chart";
+
+export const revalidate = 3600; // ISR: rebuild every 1 hour
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const player = await getPlayerBySlug(slug);
+
+  if (!player) {
+    return { title: "Player Not Found | FlickStat" };
+  }
+
+  const description = [
+    player.goals_us != null ? `${player.goals_us} Goals` : null,
+    player.overall_rating_ws != null
+      ? `${player.overall_rating_ws.toFixed(2)} Rating`
+      : null,
+    player.team_name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const ogDescription = `Shot map, xG analysis, season stats for ${player.name}`;
+
+  return {
+    title: `${player.name} — ${description} | FlickStat`,
+    description: ogDescription,
+    openGraph: {
+      title: `${player.name} — ${description} | FlickStat`,
+      description: ogDescription,
+      images: [`/api/og/player/${slug}`],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${player.name} — ${description} | FlickStat`,
+      description: ogDescription,
+      images: [`/api/og/player/${slug}`],
+    },
+  };
+}
+
+export default async function PlayerPage({ params }: PageProps) {
+  const { slug } = await params;
+  const player = await getPlayerBySlug(slug);
+
+  if (!player) {
+    notFound();
+  }
+
+  const positionCategory = classifyPosition(player.positions_ws, player.position);
+
+  // Fetch shots, event stats, heatmap grid, touch events, passes, and defensive actions in parallel
+  const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData] = await Promise.all([
+    player.player_id_us ? getPlayerShots(player.player_id_us) : Promise.resolve([]),
+    getPlayerEventStats(player.lens_player_id),
+    getPlayerHeatmap(player.lens_player_id),
+    getPlayerTouchEvents(player.lens_player_id),
+    getPlayerPasses(player.lens_player_id),
+    getPlayerDefensiveActions(player.lens_player_id),
+    getPlayerRadar(player.lens_player_id),
+  ]);
+
+  // Fetch GK events only for goalkeepers
+  const gkEvents = positionCategory === "Goalkeeper"
+    ? await getGoalkeeperEvents(player.lens_player_id)
+    : [];
+
+  const gkSaves = gkEvents.filter((e) => e.event_type === "Save");
+  const gkSweepers = gkEvents.filter((e) => e.event_type === "KeeperSweeper");
+
+  const derivedStats = calculateDerivedStats(player, shots);
+
+  // Shot map visibility rules per position
+  const showShotMap =
+    positionCategory === "Forward" ||
+    (positionCategory === "Midfielder" && (eventStats?.total_shots_event ?? 0) >= 15) ||
+    (positionCategory === "Defender" && (eventStats?.total_shots_event ?? 0) >= 15);
+  // Goalkeepers: never show shot map
+
+  // Defensive actions map visibility rules per position
+  const totalDefensive =
+    (eventStats?.total_tackles ?? 0) +
+    (eventStats?.interceptions ?? 0) +
+    (eventStats?.ball_recoveries ?? 0) +
+    (eventStats?.total_aerials ?? 0) +
+    (eventStats?.clearances ?? 0);
+
+  const showDefensiveMap =
+    positionCategory === "Defender" ||
+    (positionCategory === "Midfielder" && totalDefensive >= 30) ||
+    (positionCategory === "Forward" && totalDefensive >= 20);
+  // Goalkeepers: never show defensive map
+
+  const teamColour = player.colour_primary ?? "#2e2b2c";
+
+  return (
+    <div className="min-h-screen relative">
+      {/* Team-colour ambient glow */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: `linear-gradient(to bottom, ${teamColour}20 0%, ${teamColour}0A 50%, ${teamColour}06 100%)`,
+        }}
+      />
+
+      <div className="relative max-w-lg mx-auto px-4 py-4">
+      {/* Back link */}
+      <Link
+        href="/"
+        className="inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          className="shrink-0"
+        >
+          <path
+            d="M10 12L6 8L10 4"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        Back
+      </Link>
+
+      <div className="space-y-6 stagger-children">
+        {/* Player header with gradient */}
+        <PlayerHeader player={player} />
+
+        {/* Key numbers strip — position-aware */}
+        <KeyStatsStrip
+          player={player}
+          positionCategory={positionCategory}
+          eventStats={eventStats}
+          teamColour={player.colour_primary}
+        />
+
+        {/* Radar chart — shown for all positions when data available */}
+        {radarData && (radarData.full || radarData.percentiles) && (
+          <RadarChart
+            radarData={radarData}
+            playerName={player.name}
+            positionCategory={positionCategory}
+            teamColour={player.colour_primary}
+          />
+        )}
+
+        {/* Goalkeeper report — 3 separate cards */}
+        {positionCategory === "Goalkeeper" && gkSaves.length > 0 && (
+          <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} />
+        )}
+        {positionCategory === "Goalkeeper" && eventStats && (
+          <GkActionBreakdown eventStats={eventStats} />
+        )}
+        {positionCategory === "Goalkeeper" && gkSweepers.length > 0 && (
+          <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} />
+        )}
+
+        {/* Shot map — conditional based on position */}
+        {showShotMap && shots.length > 0 && (
+          <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} />
+        )}
+
+        {/* Touch heatmap — shown for all positions */}
+        <TouchHeatmap
+          initialCells={heatmapCells}
+          touchEvents={touchEvents}
+          playerName={player.name}
+          lensPlayerId={player.lens_player_id}
+        />
+
+        {/* Pass map — shown for all outfield positions */}
+        {passes.length > 0 && (
+          <PassMap
+            passes={passes}
+            playerName={player.name}
+            teamColour={player.colour_primary}
+          />
+        )}
+
+        {/* Defensive actions map — conditional based on position + threshold */}
+        {showDefensiveMap && defensiveActions.length > 0 && (
+          <DefensiveActionsMap
+            actions={defensiveActions}
+            playerName={player.name}
+            teamColour={player.colour_primary}
+            eventStats={eventStats}
+          />
+        )}
+
+        {/* Advanced derived stats — position-aware, per-90 normalised, with percentile bars */}
+        <AdvancedStats
+          stats={derivedStats}
+          positionCategory={positionCategory}
+          eventStats={eventStats}
+          minutes={player.minutes_us}
+          radarData={radarData}
+          teamColour={player.colour_primary}
+        />
+      </div>
+      </div>
+    </div>
+  );
+}

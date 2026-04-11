@@ -1,0 +1,864 @@
+"use client";
+
+import { useState, useCallback, useRef, useEffect, useId } from "react";
+import type { Shot } from "@/types/feed";
+import {
+  COL,
+  resultLabel,
+  classifyZone,
+  toSvgX as _toSvgX,
+  toSvgY as _toSvgY,
+  splitLayers,
+  SITUATION_LABELS,
+  BODY_LABELS,
+} from "@/lib/utils/shot-map";
+
+/* ─── Filter config ─── */
+type ShotFilter = "all" | "goals" | "on_target";
+
+const FILTERS: { key: ShotFilter; label: string }[] = [
+  { key: "all", label: "All shots" },
+  { key: "goals", label: "Goals" },
+  { key: "on_target", label: "On target" },
+];
+
+/* ─── SVG dimensions ─── */
+const VB_W = 400;
+const VB_H = 440;
+const PAD_X = 16;
+const PAD_Y = 15;
+const PITCH_W = VB_W - PAD_X * 2;
+const PITCH_H = VB_H - PAD_Y * 2;
+
+const GOAL_H_SVG = 94;
+const GOAL_TOP = PAD_Y + (PITCH_H - GOAL_H_SVG) / 2;
+const GOAL_NET_W = 20;
+
+/* ─── Zoom constants ─── */
+const MIN_SCALE = 1;
+const MAX_SCALE = 4;
+const TAP_MOVE_THRESHOLD = 6;
+const TAP_HIT_RADIUS = 18; // viewBox units around a tap to find nearest shot
+
+function toSvgX(ux: number): number {
+  return _toSvgX(ux, PAD_X, PITCH_W);
+}
+function toSvgY(uy: number): number {
+  return _toSvgY(uy, PAD_Y, PITCH_H);
+}
+
+/* ─── Transform types ─── */
+interface Transform {
+  scale: number;
+  tx: number;
+  ty: number;
+}
+
+const IDENTITY: Transform = { scale: 1, tx: 0, ty: 0 };
+
+function clampTransform(t: Transform): Transform {
+  const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, t.scale));
+  const minTx = VB_W * (1 - scale);
+  const minTy = VB_H * (1 - scale);
+  return {
+    scale,
+    tx: Math.max(minTx, Math.min(0, t.tx)),
+    ty: Math.max(minTy, Math.min(0, t.ty)),
+  };
+}
+
+interface Gesture {
+  mode: "none" | "pinch" | "tap" | "pan";
+  startTouch?: { x: number; y: number };
+  startTransform?: Transform;
+  startDist?: number;
+  startCenterWorld?: { x: number; y: number };
+  totalMove: number;
+}
+
+/* ─── Zone summary grid ─── */
+function ZoneSummary({ shots }: { shots: Shot[] }) {
+  const zones: Record<string, { shots: number; goals: number }> = {};
+  for (const s of shots) {
+    const z = classifyZone(s.x, s.y);
+    if (!zones[z]) zones[z] = { shots: 0, goals: 0 };
+    zones[z].shots++;
+    if (s.result === "Goal") zones[z].goals++;
+  }
+
+  const entries = Object.entries(zones)
+    .filter(([, v]) => v.shots > 0)
+    .sort((a, b) => b[1].shots - a[1].shots);
+
+  if (entries.length === 0) return null;
+
+  return (
+    <div className="mt-3">
+      <p className="text-white/20 text-[9px] uppercase tracking-wider mb-1.5 px-1">
+        Shot Zones
+      </p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {entries.map(([zone, data]) => (
+          <div
+            key={zone}
+            className="bg-white/[0.03] rounded-[var(--radius-badge)] px-2.5 py-1.5 flex items-center justify-between"
+          >
+            <span className="text-white/40 text-[10px]">{zone}</span>
+            <span className="text-white/70 text-[10px] font-medium tabular-nums">
+              {data.goals > 0 && (
+                <>
+                  <span style={{ color: COL.Goal }}>{data.goals}G</span>
+                  <span className="text-white/20"> / </span>
+                </>
+              )}
+              {data.shots}S
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN COMPONENT
+   ═══════════════════════════════════════════════════════════ */
+interface ShotMapProps {
+  shots: Shot[];
+  playerName: string;
+  teamColour: string | null;
+}
+
+export function ShotMapFull({ shots, playerName, teamColour }: ShotMapProps) {
+  const uid = useId();
+  const [selectedShot, setSelectedShot] = useState<Shot | null>(null);
+  const [activeFilter, setActiveFilter] = useState<ShotFilter>("all");
+  const [transform, setTransform] = useState<Transform>(IDENTITY);
+  const transformRef = useRef<Transform>(IDENTITY);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const gestureRef = useRef<Gesture>({ mode: "none", totalMove: 0 });
+  const mouseDragRef = useRef<{
+    startX: number;
+    startY: number;
+    startT: Transform;
+    moving: boolean;
+  } | null>(null);
+
+  const colour = teamColour || "#ffffff";
+
+  if (shots.length === 0) return null;
+
+  /* ─── Stats ─── */
+  const goals = shots.filter((s) => s.result === "Goal").length;
+  const onTarget = shots.filter(
+    (s) => s.result === "Goal" || s.result === "SavedShot",
+  ).length;
+  const totalXg = shots.reduce((sum, s) => sum + Number(s.xg), 0);
+  const conversion =
+    shots.length > 0 ? ((goals / shots.length) * 100).toFixed(0) : "0";
+
+  /* ─── Filter shots ─── */
+  const filtered = shots.filter((s) => {
+    if (activeFilter === "goals") return s.result === "Goal";
+    if (activeFilter === "on_target") return s.result === "Goal" || s.result === "SavedShot";
+    return true;
+  });
+
+  const { missedBlocked, saved, posts, goalShots } = splitLayers(filtered);
+
+  /* ─── Legend ─── */
+  const legend = [
+    { key: "Goal", label: "Goal", count: goalShots.length, colour: colour, filled: true },
+    { key: "Save", label: "Saved", count: saved.length, colour: COL.SavedShot, filled: false },
+    { key: "Post", label: "Post", count: posts.length, colour: COL.ShotOnPost, filled: false },
+    { key: "Miss", label: "Missed", count: missedBlocked.length, colour: "rgba(150,150,160,0.5)", filled: true },
+  ].filter((l) => l.count > 0);
+
+  /* ─── Penalty area geometry ─── */
+  const goalLineX = PAD_X + PITCH_W;
+  const paW = (16.5 / 52.5) * PITCH_W;
+  const paH = (40.32 / 68) * PITCH_H;
+  const paX = goalLineX - paW;
+  const paTop = PAD_Y + (PITCH_H - paH) / 2;
+  const syW = (5.5 / 52.5) * PITCH_W;
+  const syH = (18.32 / 68) * PITCH_H;
+  const syX = goalLineX - syW;
+  const syTop = PAD_Y + (PITCH_H - syH) / 2;
+  const penSpotX = goalLineX - (11 / 52.5) * PITCH_W;
+  const penSpotY = PAD_Y + PITCH_H / 2;
+  const arcR = (9.15 / 52.5) * PITCH_W;
+  const goalPostTop = GOAL_TOP;
+  const goalPostBot = GOAL_TOP + GOAL_H_SVG;
+  const goalNetRight = goalLineX + GOAL_NET_W;
+
+  const s = transform.scale; // shorthand for stroke/radius scaling
+  const isZoomed = s > 1.001;
+  const clipId = `player-shot-clip-${uid}`;
+  const glowId = `goalGlow-${uid}`;
+  const tintId = `shotGlassTint-${uid}`;
+
+  return (
+    <div>
+      <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+        Shot Map
+      </h2>
+      <div
+        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4"
+        style={{ background: "#0a0a0a" }}
+      >
+        {/* ── Header ── */}
+        <div className="flex justify-between items-start mb-3">
+          <div>
+            <p className="text-[#e8e8e8] text-[15px] font-medium">
+              {playerName}
+            </p>
+            <p className="text-white/20 text-xs mt-0.5">
+              2025/26 · Premier League
+            </p>
+          </div>
+          <div className="flex gap-4">
+            <div className="text-center">
+              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{shots.length}</p>
+              <p className="text-white/25 text-[11px]">shots</p>
+            </div>
+            <div className="text-center">
+              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{onTarget}</p>
+              <p className="text-white/25 text-[11px]">on target</p>
+            </div>
+            <div className="text-center">
+              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{totalXg.toFixed(1)}</p>
+              <p className="text-white/25 text-[11px]">xG</p>
+            </div>
+            <div className="text-center">
+              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{conversion}%</p>
+              <p className="text-white/25 text-[11px]">conv.</p>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Zoom indicator ── */}
+        <div className="flex items-center justify-end mb-2">
+          {isZoomed ? (
+            <ResetButton transform={transform} onReset={() => {
+              const next = IDENTITY;
+              transformRef.current = next;
+              setTransform(next);
+              setSelectedShot(null);
+            }} />
+          ) : (
+            <span className="font-mono text-[9px] font-medium text-white/25 tracking-wide">
+              Pinch to zoom
+            </span>
+          )}
+        </div>
+
+        {/* ── Pitch container ── */}
+        <div
+          className="relative w-full overflow-hidden rounded-lg"
+          style={{
+            aspectRatio: `${VB_W} / ${VB_H}`,
+            background: "rgba(255,255,255,0.018)",
+            border: "1px solid rgba(255,255,255,0.045)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03), 0 0 30px rgba(0,0,0,0.3)",
+          }}
+        >
+          <div
+            className="absolute top-0 left-0 w-1/2 h-1/2 pointer-events-none z-10"
+            style={{
+              background: "linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%)",
+              borderRadius: "8px 0 0 0",
+            }}
+          />
+
+          <ShotMapSvg
+            svgRef={svgRef}
+            transform={transform}
+            transformRef={transformRef}
+            setTransform={setTransform}
+            gestureRef={gestureRef}
+            mouseDragRef={mouseDragRef}
+            isZoomed={isZoomed}
+            s={s}
+            colour={colour}
+            clipId={clipId}
+            glowId={glowId}
+            tintId={tintId}
+            missedBlocked={missedBlocked}
+            saved={saved}
+            posts={posts}
+            goalShots={goalShots}
+            filtered={filtered}
+            selectedShot={selectedShot}
+            setSelectedShot={setSelectedShot}
+            goalLineX={goalLineX}
+            paX={paX}
+            paTop={paTop}
+            paW={paW}
+            paH={paH}
+            syX={syX}
+            syTop={syTop}
+            syW={syW}
+            syH={syH}
+            penSpotX={penSpotX}
+            penSpotY={penSpotY}
+            arcR={arcR}
+            goalPostTop={goalPostTop}
+            goalPostBot={goalPostBot}
+            goalNetRight={goalNetRight}
+          />
+        </div>
+
+        {/* ── Legend ── */}
+        <div className="flex items-center gap-3 mt-3 px-1 flex-wrap">
+          {legend.map((l) => (
+            <div key={l.key} className="flex items-center gap-1.5">
+              <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0">
+                {l.key === "Goal" ? (
+                  <>
+                    <circle cx="6" cy="6" r="5.5" fill={l.colour} opacity="0.12" />
+                    <circle cx="6" cy="6" r="4" fill={l.colour} opacity="0.9" />
+                  </>
+                ) : l.key === "Save" ? (
+                  <>
+                    <circle cx="6" cy="6" r="5" fill="none" stroke={l.colour} strokeWidth="0.8" opacity="0.4" />
+                    <circle cx="6" cy="6" r="3" fill={l.colour} opacity="0.55" />
+                  </>
+                ) : l.key === "Post" ? (
+                  <>
+                    <circle cx="6" cy="6" r="4.5" fill="none" stroke={l.colour} strokeWidth="0.9" opacity="0.6" />
+                    <circle cx="6" cy="6" r="2.5" fill={l.colour} opacity="0.65" />
+                  </>
+                ) : (
+                  <circle cx="6" cy="6" r="3.5" fill={l.colour} opacity="0.5" />
+                )}
+              </svg>
+              <span className="text-white/25 text-[10px]">
+                {l.label}{" "}
+                <span className="text-white/50 font-medium">{l.count}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* ── Filter pills ── */}
+        <div className="flex gap-1.5 mt-3 overflow-x-auto hide-scrollbar pb-0.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => {
+                setActiveFilter(f.key);
+                setSelectedShot(null);
+              }}
+              className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
+                activeFilter === f.key
+                  ? "bg-white/[0.07] border-white/20 text-white/70"
+                  : "bg-transparent border-white/[0.08] text-white/25"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Info bar (on tap) ── */}
+        {selectedShot && (
+          <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
+            <p className="text-white/80 text-[13px] font-medium mb-1.5">
+              {resultLabel(selectedShot.result)} · {selectedShot.minute}&apos;
+            </p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+              <div className="flex justify-between">
+                <span className="text-white/25 text-xs">xG</span>
+                <span className="text-white/60 text-xs font-medium tabular-nums">{Number(selectedShot.xg).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/25 text-xs">Zone</span>
+                <span className="text-white/60 text-xs font-medium">{classifyZone(selectedShot.x, selectedShot.y)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/25 text-xs">Situation</span>
+                <span className="text-white/60 text-xs font-medium">{SITUATION_LABELS[selectedShot.situation] ?? selectedShot.situation}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/25 text-xs">Body part</span>
+                <span className="text-white/60 text-xs font-medium">{BODY_LABELS[selectedShot.shot_type] ?? selectedShot.shot_type}</span>
+              </div>
+              {selectedShot.last_action && (
+                <div className="flex justify-between col-span-2">
+                  <span className="text-white/25 text-xs">Assist type</span>
+                  <span className="text-white/60 text-xs font-medium">{selectedShot.last_action}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── Zone summary ── */}
+        <ZoneSummary shots={shots} />
+
+        {/* ── Direction indicator ── */}
+        <div className="flex items-center justify-end mt-3 gap-1.5 text-white/15 text-[11px]">
+          <span>Attack</span>
+          <div className="flex items-center gap-0.5">
+            <div className="w-8 h-[1.5px] bg-white/15" />
+            <div
+              className="w-0 h-0"
+              style={{
+                borderTop: "4px solid transparent",
+                borderBottom: "4px solid transparent",
+                borderLeft: "6px solid rgba(255,255,255,0.15)",
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Reset button (extracted so hooks aren't conditional) ─── */
+function ResetButton({ transform, onReset }: { transform: Transform; onReset: () => void }) {
+  return (
+    <button
+      onClick={onReset}
+      className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/55 hover:text-white/85 px-2 py-0.5 rounded border border-white/10 hover:border-white/25 transition-colors"
+    >
+      Reset · {transform.scale.toFixed(1)}×
+    </button>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SVG with pinch-to-zoom, pan, and wheel zoom
+   ═══════════════════════════════════════════════════════════ */
+interface ShotMapSvgProps {
+  svgRef: React.RefObject<SVGSVGElement | null>;
+  transform: Transform;
+  transformRef: React.RefObject<Transform>;
+  setTransform: React.Dispatch<React.SetStateAction<Transform>>;
+  gestureRef: React.RefObject<Gesture>;
+  mouseDragRef: React.RefObject<{
+    startX: number;
+    startY: number;
+    startT: Transform;
+    moving: boolean;
+  } | null>;
+  isZoomed: boolean;
+  s: number;
+  colour: string;
+  clipId: string;
+  glowId: string;
+  tintId: string;
+  missedBlocked: Shot[];
+  saved: Shot[];
+  posts: Shot[];
+  goalShots: Shot[];
+  filtered: Shot[];
+  selectedShot: Shot | null;
+  setSelectedShot: (s: Shot | null) => void;
+  goalLineX: number;
+  paX: number;
+  paTop: number;
+  paW: number;
+  paH: number;
+  syX: number;
+  syTop: number;
+  syW: number;
+  syH: number;
+  penSpotX: number;
+  penSpotY: number;
+  arcR: number;
+  goalPostTop: number;
+  goalPostBot: number;
+  goalNetRight: number;
+}
+
+function ShotMapSvg({
+  svgRef,
+  transform,
+  transformRef,
+  setTransform,
+  gestureRef,
+  mouseDragRef,
+  isZoomed,
+  s,
+  colour,
+  clipId,
+  glowId,
+  tintId,
+  missedBlocked,
+  saved,
+  posts,
+  goalShots,
+  filtered,
+  selectedShot,
+  setSelectedShot,
+  goalLineX,
+  paX,
+  paTop,
+  paW,
+  paH,
+  syX,
+  syTop,
+  syW,
+  syH,
+  penSpotX,
+  penSpotY,
+  arcR,
+  goalPostTop,
+  goalPostBot,
+  goalNetRight,
+}: ShotMapSvgProps) {
+  const setT = useCallback(
+    (next: Transform) => {
+      const c = clampTransform(next);
+      (transformRef as React.MutableRefObject<Transform>).current = c;
+      setTransform(c);
+    },
+    [setTransform, transformRef],
+  );
+
+  /** Convert client coords → SVG viewBox coords */
+  const clientToViewBox = useCallback(
+    (clientX: number, clientY: number) => {
+      const svg = svgRef.current;
+      if (!svg) return { x: 0, y: 0 };
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * VB_W,
+        y: ((clientY - rect.top) / rect.height) * VB_H,
+      };
+    },
+    [svgRef],
+  );
+
+  /** Find nearest shot to a tap point (accounting for transform) */
+  const findNearestShot = useCallback(
+    (vx: number, vy: number): Shot | null => {
+      const t = transformRef.current;
+      let best: Shot | null = null;
+      let bestDist = TAP_HIT_RADIUS;
+      for (const shot of filtered) {
+        const sx = toSvgX(shot.x);
+        const sy = toSvgY(shot.y);
+        const screenX = t.tx + t.scale * sx;
+        const screenY = t.ty + t.scale * sy;
+        const d = Math.hypot(screenX - vx, screenY - vy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = shot;
+        }
+      }
+      return best;
+    },
+    [filtered, transformRef],
+  );
+
+  /* ── Native touch + wheel listeners ── */
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const a = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        const b = clientToViewBox(e.touches[1].clientX, e.touches[1].clientY);
+        const dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        const cur = transformRef.current;
+        (gestureRef as React.MutableRefObject<Gesture>).current = {
+          mode: "pinch",
+          startDist: dist,
+          startTransform: cur,
+          startCenterWorld: {
+            x: (cx - cur.tx) / cur.scale,
+            y: (cy - cur.ty) / cur.scale,
+          },
+          totalMove: 0,
+        };
+      } else if (e.touches.length === 1) {
+        const t = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        (gestureRef as React.MutableRefObject<Gesture>).current = {
+          mode: "tap",
+          startTouch: t,
+          startTransform: transformRef.current,
+          totalMove: 0,
+        };
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      const g = gestureRef.current;
+      if (g.mode === "none") return;
+      e.preventDefault();
+
+      if (
+        g.mode === "pinch" &&
+        e.touches.length === 2 &&
+        g.startTransform &&
+        g.startDist &&
+        g.startCenterWorld
+      ) {
+        const a = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        const b = clientToViewBox(e.touches[1].clientX, e.touches[1].clientY);
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        const newScale = g.startTransform.scale * (dist / g.startDist);
+        const clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+        setT({
+          scale: clamped,
+          tx: cx - g.startCenterWorld.x * clamped,
+          ty: cy - g.startCenterWorld.y * clamped,
+        });
+      } else if (
+        (g.mode === "tap" || g.mode === "pan") &&
+        e.touches.length === 1 &&
+        g.startTouch &&
+        g.startTransform
+      ) {
+        const t = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        const dx = t.x - g.startTouch.x;
+        const dy = t.y - g.startTouch.y;
+        const moved = Math.hypot(dx, dy);
+        if (moved > g.totalMove) g.totalMove = moved;
+        if (g.mode === "tap" && moved > TAP_MOVE_THRESHOLD && g.startTransform.scale > 1) {
+          g.mode = "pan";
+        }
+        if (g.mode === "pan") {
+          setT({
+            scale: g.startTransform.scale,
+            tx: g.startTransform.tx + dx,
+            ty: g.startTransform.ty + dy,
+          });
+        }
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      const g = gestureRef.current;
+      if (
+        g.mode === "tap" &&
+        g.totalMove < TAP_MOVE_THRESHOLD &&
+        g.startTouch &&
+        e.touches.length === 0
+      ) {
+        const shot = findNearestShot(g.startTouch.x, g.startTouch.y);
+        setSelectedShot(shot);
+      }
+      if (e.touches.length === 0) {
+        (gestureRef as React.MutableRefObject<Gesture>).current = { mode: "none", totalMove: 0 };
+      }
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const v = clientToViewBox(e.clientX, e.clientY);
+      const cur = transformRef.current;
+      const worldX = (v.x - cur.tx) / cur.scale;
+      const worldY = (v.y - cur.ty) / cur.scale;
+      const newScale = cur.scale * (1 - e.deltaY * 0.0025);
+      const clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+      setT({
+        scale: clamped,
+        tx: v.x - worldX * clamped,
+        ty: v.y - worldY * clamped,
+      });
+    };
+
+    svg.addEventListener("touchstart", handleTouchStart, { passive: false });
+    svg.addEventListener("touchmove", handleTouchMove, { passive: false });
+    svg.addEventListener("touchend", handleTouchEnd);
+    svg.addEventListener("touchcancel", handleTouchEnd);
+    svg.addEventListener("wheel", handleWheel, { passive: false });
+
+    return () => {
+      svg.removeEventListener("touchstart", handleTouchStart);
+      svg.removeEventListener("touchmove", handleTouchMove);
+      svg.removeEventListener("touchend", handleTouchEnd);
+      svg.removeEventListener("touchcancel", handleTouchEnd);
+      svg.removeEventListener("wheel", handleWheel);
+    };
+  }, [clientToViewBox, findNearestShot, setT, svgRef, gestureRef, transformRef, setSelectedShot]);
+
+  /* ── Desktop mouse-drag pan ── */
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      if (transformRef.current.scale <= 1) return;
+      const v = clientToViewBox(e.clientX, e.clientY);
+      (mouseDragRef as React.MutableRefObject<typeof mouseDragRef.current>).current = {
+        startX: v.x,
+        startY: v.y,
+        startT: transformRef.current,
+        moving: false,
+      };
+    },
+    [clientToViewBox, transformRef, mouseDragRef],
+  );
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      const drag = mouseDragRef.current;
+      if (!drag) return;
+      const v = clientToViewBox(e.clientX, e.clientY);
+      const dx = v.x - drag.startX;
+      const dy = v.y - drag.startY;
+      if (Math.hypot(dx, dy) > 3) drag.moving = true;
+      if (drag.moving) {
+        setT({
+          scale: drag.startT.scale,
+          tx: drag.startT.tx + dx,
+          ty: drag.startT.ty + dy,
+        });
+      }
+    },
+    [clientToViewBox, setT, mouseDragRef],
+  );
+
+  const handleMouseUp = useCallback(() => {
+    (mouseDragRef as React.MutableRefObject<typeof mouseDragRef.current>).current = null;
+  }, [mouseDragRef]);
+
+  const handleBackgroundClick = useCallback(() => {
+    if (mouseDragRef.current?.moving) return;
+    setSelectedShot(null);
+  }, [setSelectedShot, mouseDragRef]);
+
+  return (
+    <svg
+      ref={svgRef}
+      viewBox={`0 0 ${VB_W} ${VB_H}`}
+      preserveAspectRatio="none"
+      className="absolute inset-0 w-full h-full"
+      style={{
+        touchAction: "none",
+        cursor: isZoomed ? (mouseDragRef.current?.moving ? "grabbing" : "grab") : "default",
+      }}
+      onClick={handleBackgroundClick}
+      onMouseLeave={() => {
+        setSelectedShot(null);
+        (mouseDragRef as React.MutableRefObject<typeof mouseDragRef.current>).current = null;
+      }}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect x={0} y={0} width={VB_W} height={VB_H} />
+        </clipPath>
+        <linearGradient id={tintId} x1="0.3" y1="0" x2="0.7" y2="1">
+          <stop offset="0%" stopColor={colour} stopOpacity="0.04" />
+          <stop offset="100%" stopColor={colour} stopOpacity="0.008" />
+        </linearGradient>
+        <filter id={glowId} x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="1.5" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      <g clipPath={`url(#${clipId})`}>
+        <g transform={`translate(${transform.tx} ${transform.ty}) scale(${transform.scale})`}>
+          <rect x="0" y="0" width={VB_W} height={VB_H} fill={`url(#${tintId})`} />
+
+          {/* Pitch markings — strokes scale inversely */}
+          <rect x={PAD_X} y={PAD_Y} width={PITCH_W} height={PITCH_H} rx="2" fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth={1.2 / s} />
+          <rect x={paX} y={paTop} width={paW} height={paH} fill="none" stroke="rgba(255,255,255,0.035)" strokeWidth={0.8 / s} />
+          <rect x={syX} y={syTop} width={syW} height={syH} fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth={0.8 / s} />
+          <circle cx={penSpotX} cy={penSpotY} r={2 / s} fill="rgba(255,255,255,0.06)" />
+          <path d={`M ${paX} ${paTop + 12} A ${arcR} ${arcR} 0 0 0 ${paX} ${paTop + paH - 12}`} fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth={0.8 / s} />
+
+          {/* Half-way arc */}
+          {(() => {
+            const hR = PITCH_H * 0.12;
+            const cx = PAD_X;
+            const cy = PAD_Y + PITCH_H / 2;
+            return (
+              <path d={`M ${cx} ${cy - hR} A ${hR} ${hR} 0 0 1 ${cx} ${cy + hR}`} fill="none" stroke="rgba(255,255,255,0.025)" strokeWidth={0.8 / s} />
+            );
+          })()}
+
+          {/* Goal net */}
+          <rect x={goalLineX} y={goalPostTop} width={GOAL_NET_W} height={GOAL_H_SVG} rx="1.5" fill="rgba(255,255,255,0.012)" />
+          {[1, 2, 3, 4, 5].map((i) => (
+            <line key={`nv-${i}`} x1={goalLineX + (i * GOAL_NET_W) / 6} y1={goalPostTop} x2={goalLineX + (i * GOAL_NET_W) / 6} y2={goalPostBot} stroke="rgba(255,255,255,0.035)" strokeWidth={0.25 / s} />
+          ))}
+          {[1, 2].map((i) => (
+            <line key={`nh-${i}`} x1={goalLineX} y1={goalPostTop + (i * GOAL_H_SVG) / 3} x2={goalNetRight} y2={goalPostTop + (i * GOAL_H_SVG) / 3} stroke="rgba(255,255,255,0.025)" strokeWidth={0.25 / s} />
+          ))}
+          <line x1={goalLineX} y1={goalPostTop} x2={goalLineX + 0.5} y2={goalPostBot} stroke="rgba(255,255,255,0.18)" strokeWidth={1.4 / s} strokeLinecap="round" />
+          <line x1={goalLineX} y1={goalPostTop} x2={goalNetRight + 0.3} y2={goalPostTop} stroke="rgba(255,255,255,0.18)" strokeWidth={1.4 / s} strokeLinecap="round" />
+          <line x1={goalLineX} y1={goalPostBot} x2={goalNetRight + 0.3} y2={goalPostBot} stroke="rgba(255,255,255,0.18)" strokeWidth={1.4 / s} strokeLinecap="round" />
+
+          {/* Layer 1: Missed + Blocked */}
+          <g>
+            {missedBlocked.map((shot, i) => (
+              <circle key={`m-${i}`} cx={toSvgX(shot.x)} cy={toSvgY(shot.y)} r={3 / s} fill="rgba(150,150,160,0.30)" />
+            ))}
+          </g>
+
+          {/* Layer 2: Saved */}
+          <g>
+            {saved.map((shot, i) => {
+              const cx = toSvgX(shot.x);
+              const cy = toSvgY(shot.y);
+              return (
+                <g key={`s-${i}`}>
+                  <circle cx={cx} cy={cy} r={4.5 / s} fill="none" stroke={COL.SavedShot} strokeWidth={0.7 / s} opacity="0.30" />
+                  <circle cx={cx} cy={cy} r={2.5 / s} fill={COL.SavedShot} opacity="0.45" />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Layer 3: Post */}
+          <g>
+            {posts.map((shot, i) => {
+              const cx = toSvgX(shot.x);
+              const cy = toSvgY(shot.y);
+              return (
+                <g key={`p-${i}`}>
+                  <circle cx={cx} cy={cy} r={4 / s} fill="none" stroke={COL.ShotOnPost} strokeWidth={0.8 / s} opacity="0.50" />
+                  <circle cx={cx} cy={cy} r={2 / s} fill={COL.ShotOnPost} opacity="0.55" />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Layer 4: Goals */}
+          <g>
+            {goalShots.map((shot, i) => {
+              const cx = toSvgX(shot.x);
+              const cy = toSvgY(shot.y);
+              return (
+                <g key={`g-${i}`}>
+                  <circle cx={cx} cy={cy} r={8 / s} fill={colour} opacity="0.04" />
+                  <circle cx={cx} cy={cy} r={5.5 / s} fill={colour} opacity="0.07" />
+                  <circle cx={cx} cy={cy} r={4 / s} fill={colour} opacity="0.88" filter={`url(#${glowId})`} />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Selection highlight ring */}
+          {selectedShot && (
+            <circle
+              cx={toSvgX(selectedShot.x)}
+              cy={toSvgY(selectedShot.y)}
+              r={7 / s}
+              fill="none"
+              stroke="rgba(255,255,255,0.7)"
+              strokeWidth={1.5 / s}
+              strokeDasharray={`${3 / s} ${2 / s}`}
+            />
+          )}
+        </g>
+      </g>
+    </svg>
+  );
+}

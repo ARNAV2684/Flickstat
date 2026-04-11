@@ -1,0 +1,488 @@
+-- ============================================================
+-- Lens Data Platform — Reference Schema (Supabase Postgres 17)
+-- ============================================================
+-- This file is for DOCUMENTATION ONLY — not executed by scripts.
+-- The actual tables live in Supabase and were created via the dashboard.
+-- Keep this in sync if you modify tables.
+-- ============================================================
+
+-- ─── RAW LAYER (no FK relationships) ────────────────────
+
+CREATE TABLE IF NOT EXISTS raw_transfermarkt_teams (
+    club_id_tm   TEXT PRIMARY KEY,
+    name_tm      TEXT NOT NULL,
+    league_tm    TEXT NOT NULL,
+    country_tm   TEXT NOT NULL DEFAULT 'England',
+    scraped_at   TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_transfermarkt_players (
+    player_id_tm    TEXT PRIMARY KEY,
+    name_tm         TEXT NOT NULL,
+    dob_tm          DATE,
+    age_tm          INT4,
+    market_value_tm TEXT,
+    position_tm     TEXT,
+    club_id_tm      TEXT,
+    citizenship_tm  TEXT,
+    current_international_tm TEXT,
+    height_tm       TEXT,
+    scraped_at      TIMESTAMPTZ DEFAULT now()
+);
+
+
+CREATE TABLE IF NOT EXISTS raw_whoscored_events_players (
+    whoscored_event_id TEXT PRIMARY KEY,
+    match_id_ws     TEXT,
+    player_id_ws    TEXT,
+    team_name_ws    TEXT,
+    minute          INT4,
+    second          INT4,
+    period          TEXT,
+    event_type      TEXT,
+    outcome         TEXT,
+    x               FLOAT8,
+    y               FLOAT8,
+    end_x           FLOAT8,
+    end_y           FLOAT8,
+    is_goal         BOOLEAN DEFAULT false,
+    card_type       TEXT,
+    is_key_pass     BOOLEAN DEFAULT false,
+    is_progressive  BOOLEAN DEFAULT false,
+    is_shot_assist  BOOLEAN DEFAULT false,
+    scraped_at      TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_whoscored_player_profiles (
+  player_id_ws text not null,
+  name_ws text not null,
+  full_name_ws text null,
+  team_name_ws text null,
+  shirt_number_ws integer null,
+  dob_ws date null,
+  age_ws integer null,
+  height_ws text null,
+  nationality_ws text null,
+  positions_ws text null,
+  season_stats_ws jsonb null,
+  position_stats_ws jsonb null,
+  strengths_ws jsonb null,
+  weaknesses_ws jsonb null,
+  style_of_play_ws jsonb null,
+  overall_rating_ws double precision null,
+  scraped_at timestamp with time zone not null default now(),
+  constraint raw_whoscored_player_profiles_pkey primary key (player_id_ws)
+)TABLESPACE pg_default;
+
+
+CREATE TABLE IF NOT EXISTS whoscored_matches (
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    whoscored_match_id    INTEGER UNIQUE NOT NULL,
+    competition           TEXT,
+    season                TEXT,
+    match_date            DATE,
+    home_team             TEXT,
+    away_team             TEXT
+);
+
+CREATE TABLE IF NOT EXISTS raw_understat_shots_players (
+    understat_shot_id TEXT PRIMARY KEY,
+    match_id_us     TEXT,
+    player_id_us    TEXT,
+    assisted_by_id_us TEXT,
+    minute          INT4,
+    x               FLOAT8,
+    y               FLOAT8,
+    xg              FLOAT8,
+    result          TEXT,
+    situation       TEXT,
+    shot_type       TEXT,
+    last_action     TEXT,
+    side            TEXT,
+    scraped_at      TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_understat_matches (
+    match_id_us     TEXT PRIMARY KEY,
+    home_team_us    TEXT,
+    away_team_us    TEXT,
+    home_goals_us   INT4,
+    away_goals_us   INT4,
+    match_date_us   DATE,
+    season_us       TEXT,
+    scraped_at      TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_understat_player_profiles (
+    player_id_us    TEXT PRIMARY KEY,
+    name_us         TEXT NOT NULL,
+    team_name_us    TEXT,
+    position_us     TEXT,
+    games_us        INT4,
+    minutes_us      INT4,
+    goals_us        INT4,
+    assists_us      INT4,
+    xa_us           FLOAT8,
+    key_passes_us   INT4,
+    yellow_cards_us INT4,
+    red_cards_us    INT4,
+    npg_us          INT4,
+    npxg_us         FLOAT8,
+    xg_chain_us     FLOAT8,
+    xg_buildup_us   FLOAT8,
+    scraped_at      TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_thesportsdb_players (
+    thesportsdb_id      TEXT PRIMARY KEY,
+    name_tsdb           TEXT NOT NULL,
+    team_name_tsdb      TEXT,
+    nationality_tsdb    TEXT,
+    date_born_tsdb      DATE,
+    position_tsdb       TEXT,
+    original_thumb_url      TEXT,
+    original_cutout_url     TEXT,
+    original_cartoon_url    TEXT,
+    creative_commons_tsdb   TEXT,
+    scraped_at              TIMESTAMPTZ DEFAULT now()
+);
+
+-- ─── CANONICAL LAYER (FK-linked) ───────────────────────
+
+CREATE TABLE IF NOT EXISTS teams (
+    lens_team_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name                TEXT NOT NULL,
+    normalized_name     TEXT NOT NULL,
+    country             TEXT,
+    league              TEXT,
+    badge_url           TEXT,
+    created_at          TIMESTAMPTZ DEFAULT now(),
+    updated_at          TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS team_external_ids (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_team_id    UUID NOT NULL REFERENCES teams(lens_team_id) ON DELETE CASCADE,
+    provider        TEXT NOT NULL,       -- 'transfermarkt', 'whoscored', 'understat'
+    external_id     TEXT NOT NULL,
+    provider_name   TEXT,
+    last_synced     TIMESTAMPTZ DEFAULT now(),
+    UNIQUE (provider, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS players (
+    lens_player_id      UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name                TEXT NOT NULL,
+    normalized_name     TEXT NOT NULL,
+    first_name          TEXT,
+    last_name           TEXT,
+    date_of_birth       DATE,
+    nationality         TEXT,
+    position            TEXT,
+    height              TEXT,
+    current_international TEXT,
+    photo_url           TEXT,
+    cutout_url          TEXT,
+    cartoon_url         TEXT,
+    created_at          TIMESTAMPTZ DEFAULT now(),
+    updated_at          TIMESTAMPTZ DEFAULT now(),
+    deleted_at          TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS player_external_ids (
+    id              UUID PRIMARY KEY,
+    lens_player_id  UUID NOT NULL REFERENCES players(lens_player_id) ON DELETE CASCADE,
+    provider        TEXT NOT NULL,       -- 'transfermarkt', 'whoscored', 'understat', 'thesportsdb'
+    external_id     TEXT NOT NULL,
+    provider_player_name TEXT,
+    provider_team_name   TEXT,
+    last_synced     TIMESTAMPTZ DEFAULT now(),
+    UNIQUE (provider, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS player_aliases (
+    id              UUID PRIMARY KEY,
+    lens_player_id  UUID NOT NULL REFERENCES players(lens_player_id) ON DELETE CASCADE,
+    alias           TEXT NOT NULL,
+    source          TEXT
+);
+-- CANONICAL MATCHES
+CREATE TABLE IF NOT EXISTS matches (
+    lens_match_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    match_date        DATE,
+    home_team         TEXT,
+    away_team         TEXT,
+    competition       TEXT,
+    season            TEXT,
+    home_score        INTEGER,
+    away_score        INTEGER,
+    created_at        TIMESTAMPTZ DEFAULT now(),
+    updated_at        TIMESTAMPTZ DEFAULT now()
+);
+
+-- MATCH EXTERNAL IDs (bridges providers to canonical)
+CREATE TABLE IF NOT EXISTS match_external_ids (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_match_id     UUID REFERENCES matches(lens_match_id) ON DELETE CASCADE,
+    provider          TEXT NOT NULL,    -- 'whoscored' | 'understat'
+    external_id       TEXT NOT NULL,
+    provider_home     TEXT,             -- home team name as provider calls it
+    provider_away     TEXT,             -- away team name as provider calls it
+    last_synced       TIMESTAMPTZ DEFAULT now(),
+    UNIQUE(provider, external_id)
+);
+
+-- ─── INDEXES ───────────────────────────────────────────
+
+CREATE INDEX IF NOT EXISTS idx_player_external_ids_lens_player_id
+    ON player_external_ids(lens_player_id);
+
+CREATE INDEX IF NOT EXISTS idx_player_external_ids_provider_external
+    ON player_external_ids(provider, external_id);
+
+CREATE INDEX IF NOT EXISTS idx_player_aliases_lens_player_id
+    ON player_aliases(lens_player_id);
+
+CREATE INDEX IF NOT EXISTS idx_players_normalized_name
+    ON players(normalized_name);
+
+CREATE INDEX IF NOT EXISTS idx_players_last_name
+    ON players(last_name);
+
+CREATE INDEX IF NOT EXISTS idx_whoscored_player_id
+    ON raw_whoscored_events_players(player_id_ws);
+
+CREATE INDEX IF NOT EXISTS idx_understat_player_id
+    ON raw_understat_shots_players(player_id_us);
+
+CREATE INDEX IF NOT EXISTS idx_understat_profile_name
+    ON raw_understat_player_profiles(name_us);
+
+CREATE INDEX IF NOT EXISTS idx_understat_match_date
+    ON raw_understat_matches(match_date_us);
+
+CREATE INDEX IF NOT EXISTS idx_thesportsdb_name
+    ON raw_thesportsdb_players(name_tsdb);
+CREATE INDEX idx_match_external_ids_lens_match ON match_external_ids(lens_match_id);
+CREATE INDEX idx_match_external_ids_provider   ON match_external_ids(provider, external_id);
+create index IF not exists idx_ws_profiles_name on raw_whoscored_player_profiles using btree (name_ws) TABLESPACE pg_default;
+
+create index IF not exists idx_ws_profiles_team on raw_whoscored_player_profiles using btree (team_name_ws) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS idx_team_external_ids_lens_team ON team_external_ids(lens_team_id);
+CREATE INDEX IF NOT EXISTS idx_team_external_ids_provider ON team_external_ids(provider, external_id);
+CREATE INDEX IF NOT EXISTS idx_teams_normalized_name ON teams(normalized_name);
+CREATE INDEX IF NOT EXISTS idx_raw_tm_teams_league ON raw_transfermarkt_teams(league_tm);
+
+-- ============================================================
+-- RPCs used by the frontend landing stat cards
+-- (DOCUMENTATION MIRROR — actual deploys happen via Supabase migrations)
+-- ============================================================
+
+-- get_top_scorers / get_top_creators
+-- Signature now includes npg_us, key_passes_us, xg_chain_us, xg_buildup_us,
+-- player_id_ws and positions_ws (previously omitted — caused Bruno's card
+-- to display key passes = 0 and xG chain = 0).
+
+DROP FUNCTION IF EXISTS public.get_top_scorers(integer);
+CREATE OR REPLACE FUNCTION public.get_top_scorers(lim integer DEFAULT 20)
+RETURNS TABLE(
+  lens_player_id uuid,
+  name text,
+  normalized_name text,
+  "position" text,
+  nationality text,
+  photo_url text,
+  player_id_us text,
+  player_id_ws text,
+  positions_ws text,
+  team_name text,
+  badge_url text,
+  logo_url text,
+  colour_primary text,
+  colour_secondary text,
+  goals_us integer,
+  npg_us integer,
+  assists_us integer,
+  npxg_us numeric,
+  xa_us numeric,
+  key_passes_us integer,
+  xg_chain_us numeric,
+  xg_buildup_us numeric,
+  minutes_us integer,
+  overall_rating_ws numeric,
+  market_value_tm text
+)
+LANGUAGE sql STABLE AS $function$
+  SELECT
+    p.lens_player_id, p.name, p.normalized_name, p."position", p.nationality, p.photo_url,
+    pei_us.external_id AS player_id_us,
+    pei_ws.external_id AS player_id_ws,
+    ws.positions_ws,
+    t.name AS team_name, t.badge_url, t.logo_url, t.colour_primary, t.colour_secondary,
+    us.goals_us::int, us.npg_us::int, us.assists_us::int,
+    us.npxg_us::numeric, us.xa_us::numeric,
+    us.key_passes_us::int, us.xg_chain_us::numeric, us.xg_buildup_us::numeric,
+    us.minutes_us::int, ws.overall_rating_ws::numeric, tm.market_value_tm
+  FROM players p
+  JOIN player_external_ids pei_us
+    ON pei_us.lens_player_id = p.lens_player_id AND pei_us.provider = 'understat'
+  JOIN raw_understat_player_profiles us ON us.player_id_us = pei_us.external_id
+  LEFT JOIN teams t ON t.lens_team_id = p.current_team_id
+  LEFT JOIN player_external_ids pei_ws
+    ON pei_ws.lens_player_id = p.lens_player_id AND pei_ws.provider = 'whoscored'
+  LEFT JOIN raw_whoscored_player_profiles ws ON ws.player_id_ws = pei_ws.external_id
+  LEFT JOIN player_external_ids pei_tm
+    ON pei_tm.lens_player_id = p.lens_player_id AND pei_tm.provider = 'transfermarkt'
+  LEFT JOIN raw_transfermarkt_players tm ON tm.player_id_tm = pei_tm.external_id
+  WHERE us.goals_us IS NOT NULL
+  ORDER BY us.goals_us DESC, us.npxg_us DESC
+  LIMIT lim;
+$function$;
+
+DROP FUNCTION IF EXISTS public.get_top_creators(integer);
+CREATE OR REPLACE FUNCTION public.get_top_creators(lim integer DEFAULT 5)
+RETURNS TABLE(
+  lens_player_id uuid, name text, normalized_name text, "position" text, nationality text, photo_url text,
+  player_id_us text, player_id_ws text, positions_ws text,
+  team_name text, badge_url text, logo_url text, colour_primary text, colour_secondary text,
+  goals_us integer, npg_us integer, assists_us integer, npxg_us numeric, xa_us numeric,
+  key_passes_us integer, xg_chain_us numeric, xg_buildup_us numeric,
+  minutes_us integer, overall_rating_ws numeric, market_value_tm text
+)
+LANGUAGE sql STABLE AS $function$
+  SELECT
+    p.lens_player_id, p.name, p.normalized_name, p."position", p.nationality, p.photo_url,
+    pei_us.external_id AS player_id_us, pei_ws.external_id AS player_id_ws, ws.positions_ws,
+    t.name AS team_name, t.badge_url, t.logo_url, t.colour_primary, t.colour_secondary,
+    us.goals_us::int, us.npg_us::int, us.assists_us::int,
+    us.npxg_us::numeric, us.xa_us::numeric,
+    us.key_passes_us::int, us.xg_chain_us::numeric, us.xg_buildup_us::numeric,
+    us.minutes_us::int, ws.overall_rating_ws::numeric, tm.market_value_tm
+  FROM players p
+  JOIN player_external_ids pei_us
+    ON pei_us.lens_player_id = p.lens_player_id AND pei_us.provider = 'understat'
+  JOIN raw_understat_player_profiles us ON us.player_id_us = pei_us.external_id
+  LEFT JOIN teams t ON t.lens_team_id = p.current_team_id
+  LEFT JOIN player_external_ids pei_ws
+    ON pei_ws.lens_player_id = p.lens_player_id AND pei_ws.provider = 'whoscored'
+  LEFT JOIN raw_whoscored_player_profiles ws ON ws.player_id_ws = pei_ws.external_id
+  LEFT JOIN player_external_ids pei_tm
+    ON pei_tm.lens_player_id = p.lens_player_id AND pei_tm.provider = 'transfermarkt'
+  LEFT JOIN raw_transfermarkt_players tm ON tm.player_id_tm = pei_tm.external_id
+  WHERE us.xa_us IS NOT NULL
+  ORDER BY us.xa_us DESC
+  LIMIT lim;
+$function$;
+
+-- get_top_dribblers
+-- Counts successful TakeOn events from raw_whoscored_events_players,
+-- ranked by successful dribbles with a minimum-minutes floor.
+
+DROP FUNCTION IF EXISTS public.get_top_dribblers(integer, integer);
+CREATE OR REPLACE FUNCTION public.get_top_dribblers(
+  lim integer DEFAULT 5,
+  min_minutes integer DEFAULT 900
+)
+RETURNS TABLE(
+  lens_player_id uuid, name text, normalized_name text, "position" text, nationality text, photo_url text,
+  player_id_us text, player_id_ws text, positions_ws text,
+  team_name text, badge_url text, logo_url text, colour_primary text, colour_secondary text,
+  goals_us integer, assists_us integer, minutes_us integer,
+  overall_rating_ws numeric, market_value_tm text,
+  dribbles_successful integer, dribbles_attempted integer, dribbles_success_pct numeric
+)
+LANGUAGE sql STABLE AS $function$
+  WITH dribble_counts AS (
+    SELECT
+      ev.player_id_ws,
+      COUNT(*) FILTER (WHERE ev.outcome = 'Successful')::int AS dribbles_successful,
+      COUNT(*)::int AS dribbles_attempted
+    FROM raw_whoscored_events_players ev
+    WHERE ev.event_type = 'TakeOn'
+    GROUP BY ev.player_id_ws
+  )
+  SELECT
+    p.lens_player_id, p.name, p.normalized_name, p."position", p.nationality, p.photo_url,
+    pei_us.external_id, pei_ws.external_id, ws.positions_ws,
+    t.name, t.badge_url, t.logo_url, t.colour_primary, t.colour_secondary,
+    us.goals_us::int, us.assists_us::int, us.minutes_us::int,
+    ws.overall_rating_ws::numeric, tm.market_value_tm,
+    dc.dribbles_successful, dc.dribbles_attempted,
+    CASE WHEN dc.dribbles_attempted > 0
+      THEN ROUND((dc.dribbles_successful::numeric / dc.dribbles_attempted::numeric) * 100, 1)
+      ELSE 0
+    END
+  FROM players p
+  JOIN player_external_ids pei_ws
+    ON pei_ws.lens_player_id = p.lens_player_id AND pei_ws.provider = 'whoscored'
+  JOIN dribble_counts dc ON dc.player_id_ws = pei_ws.external_id
+  LEFT JOIN player_external_ids pei_us
+    ON pei_us.lens_player_id = p.lens_player_id AND pei_us.provider = 'understat'
+  LEFT JOIN raw_understat_player_profiles us ON us.player_id_us = pei_us.external_id
+  LEFT JOIN raw_whoscored_player_profiles ws ON ws.player_id_ws = pei_ws.external_id
+  LEFT JOIN teams t ON t.lens_team_id = p.current_team_id
+  LEFT JOIN player_external_ids pei_tm
+    ON pei_tm.lens_player_id = p.lens_player_id AND pei_tm.provider = 'transfermarkt'
+  LEFT JOIN raw_transfermarkt_players tm ON tm.player_id_tm = pei_tm.external_id
+  WHERE COALESCE(us.minutes_us, 0) >= min_minutes
+  ORDER BY dc.dribbles_successful DESC, dc.dribbles_attempted DESC
+  LIMIT lim;
+$function$;
+
+-- get_top_defensive_workhorses
+-- Sum of tackles + interceptions + recoveries + clearances + blocks from WS events,
+-- with a minimum-minutes floor. Returns a breakdown for card display.
+
+DROP FUNCTION IF EXISTS public.get_top_defensive_workhorses(integer, integer);
+CREATE OR REPLACE FUNCTION public.get_top_defensive_workhorses(
+  lim integer DEFAULT 5,
+  min_minutes integer DEFAULT 1200
+)
+RETURNS TABLE(
+  lens_player_id uuid, name text, normalized_name text, "position" text, nationality text, photo_url text,
+  player_id_us text, player_id_ws text, positions_ws text,
+  team_name text, badge_url text, logo_url text, colour_primary text, colour_secondary text,
+  goals_us integer, assists_us integer, minutes_us integer,
+  overall_rating_ws numeric, market_value_tm text,
+  def_actions_total integer, tackles integer, interceptions integer,
+  ball_recoveries integer, clearances integer, blocks integer, aerials_won integer
+)
+LANGUAGE sql STABLE AS $function$
+  WITH def_counts AS (
+    SELECT
+      ev.player_id_ws,
+      COUNT(*) FILTER (WHERE ev.event_type = 'Tackle' AND ev.outcome = 'Successful')::int AS tackles,
+      COUNT(*) FILTER (WHERE ev.event_type = 'Interception')::int AS interceptions,
+      COUNT(*) FILTER (WHERE ev.event_type = 'BallRecovery')::int AS ball_recoveries,
+      COUNT(*) FILTER (WHERE ev.event_type = 'Clearance')::int AS clearances,
+      COUNT(*) FILTER (WHERE ev.event_type = 'BlockedPass')::int AS blocks,
+      COUNT(*) FILTER (WHERE ev.event_type = 'Aerial' AND ev.outcome = 'Successful')::int AS aerials_won
+    FROM raw_whoscored_events_players ev
+    WHERE ev.event_type IN ('Tackle','Interception','BallRecovery','Clearance','BlockedPass','Aerial')
+    GROUP BY ev.player_id_ws
+  )
+  SELECT
+    p.lens_player_id, p.name, p.normalized_name, p."position", p.nationality, p.photo_url,
+    pei_us.external_id, pei_ws.external_id, ws.positions_ws,
+    t.name, t.badge_url, t.logo_url, t.colour_primary, t.colour_secondary,
+    us.goals_us::int, us.assists_us::int, us.minutes_us::int,
+    ws.overall_rating_ws::numeric, tm.market_value_tm,
+    (dc.tackles + dc.interceptions + dc.ball_recoveries + dc.clearances + dc.blocks)::int,
+    dc.tackles, dc.interceptions, dc.ball_recoveries, dc.clearances, dc.blocks, dc.aerials_won
+  FROM players p
+  JOIN player_external_ids pei_ws
+    ON pei_ws.lens_player_id = p.lens_player_id AND pei_ws.provider = 'whoscored'
+  JOIN def_counts dc ON dc.player_id_ws = pei_ws.external_id
+  LEFT JOIN player_external_ids pei_us
+    ON pei_us.lens_player_id = p.lens_player_id AND pei_us.provider = 'understat'
+  LEFT JOIN raw_understat_player_profiles us ON us.player_id_us = pei_us.external_id
+  LEFT JOIN raw_whoscored_player_profiles ws ON ws.player_id_ws = pei_ws.external_id
+  LEFT JOIN teams t ON t.lens_team_id = p.current_team_id
+  LEFT JOIN player_external_ids pei_tm
+    ON pei_tm.lens_player_id = p.lens_player_id AND pei_tm.provider = 'transfermarkt'
+  LEFT JOIN raw_transfermarkt_players tm ON tm.player_id_tm = pei_tm.external_id
+  WHERE COALESCE(us.minutes_us, 0) >= min_minutes
+  ORDER BY (dc.tackles + dc.interceptions + dc.ball_recoveries + dc.clearances + dc.blocks) DESC
+  LIMIT lim;
+$function$;

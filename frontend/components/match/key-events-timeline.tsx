@@ -1,0 +1,156 @@
+import Link from "next/link";
+import type { MatchKeyEvent } from "@/types/match";
+
+interface Props {
+  events: MatchKeyEvent[];
+  homeTeam: string;
+  awayTeam: string;
+  homeColour: string;
+  awayColour: string;
+}
+
+function PlayerLink({ name, slug }: { name: string; slug: string | null }) {
+  if (!slug) return <span className="text-white/75 font-semibold text-[12px]">{name}</span>;
+  return (
+    <Link
+      href={`/player/${slug}`}
+      className="text-white/75 font-semibold text-[12px] hover:text-white/95 transition-colors"
+    >
+      {name}
+    </Link>
+  );
+}
+
+function EventIcon({ event }: { event: MatchKeyEvent }) {
+  if (event.event_type === "Goal") {
+    return (
+      <div className="w-[22px] h-[22px] rounded-full bg-white/[0.08] flex items-center justify-center text-[11px] shrink-0">
+        ⚽
+      </div>
+    );
+  }
+  if (event.event_type === "Card") {
+    const isRed = event.card_type === "Red";
+    return (
+      <div
+        className="w-[14px] h-[18px] rounded-[2px] shrink-0"
+        style={{
+          background: isRed ? "#E53935" : "#FDD835",
+          boxShadow: isRed ? "0 0 6px #E5393550" : "0 0 6px #FDD83540",
+        }}
+      />
+    );
+  }
+  // Substitution
+  return (
+    <div className="w-[22px] h-[22px] rounded-full bg-white/[0.06] flex items-center justify-center shrink-0">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <path d="M3 9L6 6L3 3" stroke="#4ADE80" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 3L6 6L9 9" stroke="#F87171" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+function EventContent({ event }: { event: MatchKeyEvent }) {
+  if (event.event_type === "Goal") {
+    return (
+      <div className="flex items-center gap-1">
+        <PlayerLink name={event.player_name} slug={event.player_slug} />
+        {event.is_own_goal && (
+          <span className="text-[10px] font-mono font-bold text-red-400/85">(OG)</span>
+        )}
+      </div>
+    );
+  }
+  if (event.event_type === "Card") {
+    return <PlayerLink name={event.player_name} slug={event.player_slug} />;
+  }
+  // Substitution: ON player (green) ← OFF player (red)
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex items-center gap-1">
+        <span className="text-[#4ADE80]/80 text-[10px] font-mono font-bold">▲</span>
+        <PlayerLink name={event.player_name} slug={event.player_slug} />
+      </div>
+      {event.secondary_name && (
+        <div className="flex items-center gap-1">
+          <span className="text-[#F87171]/80 text-[10px] font-mono font-bold">▼</span>
+          <PlayerLink name={event.secondary_name} slug={event.secondary_slug} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function KeyEventsTimeline({
+  events,
+  homeTeam,
+  awayTeam,
+  homeColour,
+  awayColour,
+}: Props) {
+  if (events.length === 0) return null;
+
+  return (
+    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
+      {/* Glass sheen */}
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-4 relative">
+        Key Events
+      </p>
+
+      <div className="relative">
+        {/* Center line */}
+        <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.04] -translate-x-1/2" />
+
+        <div className="flex flex-col gap-1">
+          {events.map((event, i) => {
+            const isHome = event.side === "home";
+            const teamColour = isHome ? homeColour : awayColour;
+            const minuteLabel = event.minute >= 90 ? `90+${event.minute - 90}'` : `${event.minute}'`;
+
+            return (
+              <div key={i} className="flex items-start gap-0 min-h-[32px]">
+                {/* Home side (left) */}
+                <div className="flex-1 flex items-start justify-end gap-2 pr-3">
+                  {isHome && (
+                    <>
+                      <EventContent event={event} />
+                      <EventIcon event={event} />
+                    </>
+                  )}
+                </div>
+
+                {/* Center minute marker */}
+                <div className="w-[44px] shrink-0 flex flex-col items-center relative">
+                  <div
+                    className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
+                    style={{
+                      borderColor: `${teamColour}80`,
+                      background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
+                    }}
+                  />
+                  <span className="font-mono text-[9px] font-semibold text-white/45 mt-0.5">
+                    {minuteLabel}
+                  </span>
+                </div>
+
+                {/* Away side (right) */}
+                <div className="flex-1 flex items-start gap-2 pl-3">
+                  {!isHome && (
+                    <>
+                      <EventIcon event={event} />
+                      <EventContent event={event} />
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,517 @@
+# Lens Data Platform — Project Context
+
+## Overview
+Football data platform that aggregates data from multiple providers (Transfermarkt, WhoScored, Understat, TheSportsDB) while resolving player/team/match identity across providers using canonical Lens IDs.
+
+## Architecture
+
+### Core Principle
+Raw provider data → Resolver (Python, in-memory) → Canonical Lens entities + Mapping tables
+
+- Scrapers ONLY store raw untouched data
+- Resolver handles ALL identity creation, matching, and mapping
+- Downstream APIs/frontend ONLY use Lens IDs, never provider IDs
+
+### Data Flow
+```
+Script 1: TM Scraper        → raw_transfermarkt_players + raw_transfermarkt_teams
+Script 2a: WS Profiles      → raw_whoscored_player_profiles
+Script 2b: WS Events        → raw_whoscored_matches + raw_whoscored_events_players
+Script 3: Understat Scraper → raw_understat_player_profiles + raw_understat_matches + raw_understat_shots_players
+Script 4: Resolver          → players + player_external_ids + player_aliases
+                              + teams + team_external_ids
+                              + matches + match_external_ids
+  - Phase 4a: Resolve TM players (creates canonical players since TM is master)
+  - Phase 4b: Resolve WhoScored players (matches against existing canonical)
+  - Phase 4c: Resolve Understat players (matches against existing canonical)
+  - Phase 4d: Resolve teams (creates canonical teams from TM/TSDB)
+Script 5: TheSportsDB Enrichment → raw_thesportsdb_players + raw_thesportsdb_teams
+                                   + photos to Supabase Storage
+                                   + updates players.photo_url/cutout_url
+                                   + updates teams.badge_url/logo_url
+```
+
+### Execution Order
+- Scripts 1, 2, 3 can run in any order (or parallel)
+- Script 4 must run after 1, 2, 3
+- Script 5 must run after 4
+
+## Database (Supabase Postgres)
+
+### Project Details
+- **Project name:** Lens_EU
+- **Project ID:** oesmqklbdslpxfhsuwcv
+- **Organization:** azeem
+- **Region:** eu-central-1 (Frankfurt)
+- **Connection:** Python + supabase-py client library
+
+### Tables (17 total)
+
+#### Raw Layer (10 tables — untouched provider data, no FK relationships)
+
+**raw_transfermarkt_players** (master source)
+- player_id_tm (text, PK)
+- name_tm (text, NOT NULL)
+- dob_tm (date)
+- age_tm (int4)
+- market_value_tm (text)
+- position_tm (text)
+- club_id_tm (text)
+- citizenship_tm (text)
+- current_international_tm (text)
+- height_tm (text)
+- scraped_at (timestamptz, DEFAULT now())
+
+**raw_whoscored_player_profiles** (player bio + aggregated stats from WhoScored)
+- player_id_ws (text, PK)
+- name_ws (text)
+- full_name_ws (text)
+- team_name_ws (text)
+- shirt_number_ws (int4)
+- dob_ws (date)
+- age_ws (int4)
+- height_ws (text)
+- nationality_ws (text)
+- positions_ws (text)
+- season_stats_ws (jsonb) — e.g. [{"tournament":"LaLiga","apps":"22(2)","mins":1963,"goals":14,...,"rating":8.24}]
+- position_stats_ws (jsonb) — e.g. [{"position":"AMR","apps":21,"goals":11,"assists":9,"rating":8.06}]
+- strengths_ws (jsonb) — e.g. [{"trait":"Key passes","level":"Very Strong"}]
+- weaknesses_ws (jsonb) — e.g. [{"trait":"Aerial duels","level":"Weak"}]
+- style_of_play_ws (jsonb) — e.g. ["Likes to cut inside","Likes to dribble"]
+- overall_rating_ws (float8)
+- scraped_at (timestamptz, DEFAULT now())
+
+**raw_whoscored_events_players** (event-level data, one row per event)
+- whoscored_event_id (text, PK)
+- match_id_ws (text)
+- player_id_ws (text)
+- team_name_ws (text)
+- minute (int4)
+- second (int4)
+- period (text)
+- event_type (text)
+- outcome (text)
+- x (float8)
+- y (float8)
+- end_x (float8)
+- end_y (float8)
+- is_goal (boolean, DEFAULT false)
+- card_type (text)
+- is_key_pass (boolean, DEFAULT false)
+- is_progressive (boolean, DEFAULT false)
+- is_shot_assist (boolean, DEFAULT false)
+- scraped_at (timestamptz, DEFAULT now())
+
+**raw_understat_shots_players** (shot-level data, one row per shot)
+- understat_shot_id (text, PK)
+- match_id_us (text)
+- player_id_us (text)
+- assisted_by_id_us (text)
+- minute (int4)
+- x (float8)
+- y (float8)
+- xg (float8)
+- result (text)
+- situation (text)
+- shot_type (text)
+- last_action (text)
+- side (text)
+- scraped_at (timestamptz, DEFAULT now())
+
+**raw_thesportsdb_players** (photos + metadata)
+- thesportsdb_id (text, PK)
+- name_tsdb (text, NOT NULL)
+- team_name_tsdb (text)
+- nationality_tsdb (text)
+- date_born_tsdb (date)
+- position_tsdb (text)
+- original_thumb_url (text)
+- original_cutout_url (text)
+- scraped_at (timestamptz, DEFAULT now())
+
+**raw_thesportsdb_teams** (team badges + colours from TheSportsDB)
+- thesportsdb_id (text, PK)
+- name_tsdb (text, NOT NULL)
+- league_tsdb (text)
+- country_tsdb (text)
+- colour1_tsdb (text)
+- colour2_tsdb (text)
+- colour3_tsdb (text)
+- badge_url_tsdb (text)
+- logo_url_tsdb (text)
+- equipment_url_tsdb (text)
+- scraped_at (timestamptz, DEFAULT now())
+
+**raw_transfermarkt_teams** (TM team metadata)
+- club_id_tm (text, PK)
+- name_tm (text, NOT NULL)
+- league_tm (text)
+- country_tm (text, DEFAULT 'England')
+- scraped_at (timestamptz, DEFAULT now())
+
+**raw_whoscored_matches** (raw WhoScored match registry — populated by Script 2b)
+- id (uuid, PK, DEFAULT gen_random_uuid())
+- whoscored_match_id (integer, UNIQUE NOT NULL)
+- competition (text)
+- season (text)
+- match_date (date)
+- home_team (text)
+- away_team (text)
+
+#### Canonical Layer (7 tables — FK-linked)
+
+**players** (single source of truth)
+- lens_player_id (uuid, PK, DEFAULT uuid_generate_v4())
+- name (text, NOT NULL)
+- normalized_name (text, NOT NULL)
+- first_name (text)
+- last_name (text)
+- date_of_birth (date)
+- nationality (text)
+- position (text)
+- height (text)
+- current_international (text)
+- photo_url (text) — Supabase Storage URL for headshot
+- cutout_url (text) — Supabase Storage URL for transparent PNG
+- created_at (timestamptz, DEFAULT now())
+- updated_at (timestamptz, DEFAULT now())
+- deleted_at (timestamptz)
+
+**player_external_ids** (mapping table — bridges providers to Lens IDs)
+- id (uuid, PK)
+- lens_player_id (uuid, FK → players, ON DELETE CASCADE)
+- provider (text, NOT NULL) — 'transfermarkt', 'whoscored', 'understat', 'thesportsdb'
+- external_id (text, NOT NULL)
+- provider_player_name (text)
+- provider_team_name (text)
+- last_synced (timestamptz, DEFAULT now())
+- UNIQUE (provider, external_id)
+
+**player_aliases** (alternate name forms)
+- id (uuid, PK)
+- lens_player_id (uuid, FK → players, ON DELETE CASCADE)
+- alias (text, NOT NULL)
+- source (text)
+
+**matches** (canonical match table — populated by resolver)
+- lens_match_id (uuid, PK, DEFAULT gen_random_uuid())
+- match_date (date)
+- home_team (text)
+- away_team (text)
+- competition (text)
+- season (text)
+- home_score (integer)
+- away_score (integer)
+- created_at (timestamptz, DEFAULT now())
+- updated_at (timestamptz, DEFAULT now())
+
+**match_external_ids** (bridges provider match IDs to lens_match_id)
+- id (uuid, PK, DEFAULT gen_random_uuid())
+- lens_match_id (uuid, FK → matches, ON DELETE CASCADE)
+- provider (text, NOT NULL) — 'whoscored' | 'understat'
+- external_id (text, NOT NULL)
+- provider_home (text)
+- provider_away (text)
+- last_synced (timestamptz, DEFAULT now())
+- UNIQUE (provider, external_id)
+
+**teams** (canonical team table)
+- lens_team_id (uuid, PK, DEFAULT gen_random_uuid())
+- name (text, NOT NULL)
+- normalized_name (text, NOT NULL)
+- country (text)
+- league (text)
+- badge_url (text) — Supabase Storage URL for team badge
+- logo_url (text) — Supabase Storage URL for team logo
+- colour_primary (text)
+- colour_secondary (text)
+- created_at (timestamptz, DEFAULT now())
+- updated_at (timestamptz, DEFAULT now())
+
+**team_external_ids** (mapping table — bridges provider team IDs to Lens team IDs)
+- id (uuid, PK, DEFAULT gen_random_uuid())
+- lens_team_id (uuid, FK → teams, ON DELETE CASCADE)
+- provider (text, NOT NULL) — 'transfermarkt', 'whoscored', 'understat', 'thesportsdb'
+- external_id (text, NOT NULL)
+- provider_name (text)
+- last_synced (timestamptz, DEFAULT now())
+- UNIQUE (provider, external_id)
+
+### Indexes
+- idx_player_external_ids_lens_player_id ON player_external_ids(lens_player_id)
+- idx_player_external_ids_provider_external ON player_external_ids(provider, external_id)
+- idx_player_aliases_lens_player_id ON player_aliases(lens_player_id)
+- idx_players_normalized_name ON players(normalized_name)
+- idx_players_last_name ON players(last_name)
+- idx_whoscored_profile_name ON raw_whoscored_player_profiles(name_ws)
+- idx_whoscored_event_player_id ON raw_whoscored_events_players(player_id_ws)
+- idx_understat_player_id ON raw_understat_shots_players(player_id_us)
+- idx_understat_profile_name ON raw_understat_player_profiles(name_us)
+- idx_understat_match_date ON raw_understat_matches(match_date_us)
+- idx_thesportsdb_name ON raw_thesportsdb_players(name_tsdb)
+- idx_match_external_ids_lens_match ON match_external_ids(lens_match_id)
+- idx_match_external_ids_provider ON match_external_ids(provider, external_id)
+
+### Triggers
+- set_updated_at: auto-updates players.updated_at on row modification
+
+## Resolver Logic (Script 4)
+
+### Pipeline Order (each step is a progressively expensive filter)
+1. **Mapping table lookup** — O(1), check if (provider, external_id) already mapped
+2. **Name normalization** — lowercase, remove accents (unicode NFKD), remove punctuation, trim
+3. **Exact match** — normalized_name equality against canonical players
+4. **Deterministic rules** — last_name + first_initial match, alias table check
+5. **Candidate filtering** — narrow by team/league/position
+6. **Fuzzy matching** — rapidfuzz on filtered candidates, threshold > 0.85
+7. **Decision** — match found → create mapping; no match → create new canonical player
+
+### Key Rules
+- Transfermarkt is the master source (Phase 4a creates canonical players)
+- WhoScored/Understat only MAP to existing canonical players (Phase 4b/4c)
+- Provider IDs are suffixed: _tm, _ws, _us, _tsdb
+- Extract WS players from profiles table: SELECT player_id_ws, name_ws, full_name_ws, team_name_ws FROM raw_whoscored_player_profiles
+- Extract US players via: SELECT DISTINCT player_id_us FROM raw_understat_shots_players
+
+## TheSportsDB Integration
+
+### API Details
+- Free API with key '3': https://www.thesportsdb.com/api/v1/json/3/
+- Search players: /searchplayers.php?p=Player_Name
+- Returns: idPlayer, strPlayer, strTeam, strNationality, dateBorn, strPosition, strThumb, strCutout
+- Free tier: 2 results per search, rate limited (add 1-2s delay between requests)
+
+### Photo Pipeline
+1. Query canonical players WHERE photo_url IS NULL
+2. Search TheSportsDB API by player name
+3. Match result to confirm correct player
+4. Download image bytes from TheSportsDB CDN
+5. Auto-name file: {lens_player_id}_thumb.jpg / {lens_player_id}_cutout.png
+6. Upload to Supabase Storage bucket "player-photos"
+7. Update players.photo_url and cutout_url with Supabase Storage URLs
+
+## Tech Stack
+- **Database:** Supabase (Postgres 17)
+- **Scrapers:** Python + Playwright (async) for TM; seleniumbase UC mode for WhoScored
+- **Resolver:** Python + rapidfuzz for fuzzy matching
+- **DB Client:** supabase-py
+- **Storage:** Supabase Storage for player/team photos
+
+## Current Phase
+All raw tables populated. Resolver + enrichment complete. Daily pipeline operational.
+
+### Progress
+- ✅ Script 1 — Transfermarkt scraper DONE (`raw_transfermarkt_players` + `raw_transfermarkt_teams`)
+- ✅ Script 2a — WhoScored player profiles scraper DONE (`scrapers/whoscored_profiles.py`)
+  - ✅ 521 unique EPL players — rating, dob, positions, nationality, height, season_stats_ws populated
+  - ⚠️  strengths_ws, weaknesses_ws, style_of_play_ws — NULL (not available on profile page, backfill later)
+- ✅ Script 2b — WhoScored events scraper DONE (`scrapers/whoscored_events.py`)
+  - ✅ 380 EPL matches → `raw_whoscored_matches` + `raw_whoscored_events_players` (471,884 events)
+- ✅ Script 3 — Understat scraper DONE (`scrapers/understat.py`)
+  - ✅ `raw_understat_player_profiles` (521), `raw_understat_matches` (306), `raw_understat_shots_players` (7,583)
+- ✅ Script 4 — Resolver DONE
+  - ✅ `players` (590), `player_external_ids` (2,128), `player_aliases` (87)
+  - ✅ `teams` (20), `team_external_ids` (81)
+  - ✅ `matches` (380), `match_external_ids` (686)
+- ✅ Script 5 — TheSportsDB enrichment DONE
+  - ✅ `raw_thesportsdb_players` (559), `raw_thesportsdb_teams` (20)
+  - ✅ Player photos + team badges uploaded to Supabase Storage
+- ✅ Daily pipeline — `scripts/run_pipeline.py --daily` operational
+  - Step 1: WhoScored stats update (whoscored_stats_update.py)
+  - Step 2: WhoScored new match events (whoscored_events.py --since)
+  - Step 3: Understat stats update (understat_stats_update.py)
+  - Step 4: Understat new shots (understat.py --matches-only --since)
+  - Step 5: Match resolver (match_resolver.py)
+
+## WhoScored Scraper — Technical Notes
+
+### Cloudflare Bypass
+WhoScored is behind Cloudflare. Must use seleniumbase with UC mode (`Driver(uc=True)`).
+Playwright gets blocked. soccerdata uses the same seleniumbase UC driver internally.
+Always warm up session on WhoScored homepage before scraping pages.
+
+### Player Discovery — How it works
+WhoScored does NOT put player links in the initial HTML. Player data loads via XHR.
+Regex on page source returns 0 results. The working approach:
+
+1. Visit team page → extract `stageId` from `require.config.params['args']` JS object
+   (EPL 2025/26 stageId = 24533, same for all teams)
+2. Call WhoScored's internal StatisticsFeed JSON API:
+```
+   https://www.whoscored.com/StatisticsFeed/1/GetPlayerStatistics
+     ?category=summary&subcategory=all&statsAccumulationType=0
+     &isCurrent=true&teamIds={team_id}&stageId={stage_id}
+     &sortBy=Rating&page={page}&includeZeroValues=true&numberOfPlayersToPick=10
+```
+3. Parse `playerTableStats` array — gives `playerId` + `name` directly
+4. Paginate via `paging.totalPages`
+
+### EPL 2025/26 Team IDs (all verified March 2026)
+```python
+EPL_TEAMS_2526 = [
+    {"team_id_ws": "13",  "team_name_ws": "Arsenal"},
+    {"team_id_ws": "24",  "team_name_ws": "Aston Villa"},
+    {"team_id_ws": "183", "team_name_ws": "Bournemouth"},
+    {"team_id_ws": "189", "team_name_ws": "Brentford"},
+    {"team_id_ws": "211", "team_name_ws": "Brighton"},
+    {"team_id_ws": "184", "team_name_ws": "Burnley"},       # promoted 25/26
+    {"team_id_ws": "15",  "team_name_ws": "Chelsea"},
+    {"team_id_ws": "162", "team_name_ws": "Crystal Palace"},
+    {"team_id_ws": "31",  "team_name_ws": "Everton"},
+    {"team_id_ws": "170", "team_name_ws": "Fulham"},
+    {"team_id_ws": "19",  "team_name_ws": "Leeds United"},  # promoted 25/26
+    {"team_id_ws": "26",  "team_name_ws": "Liverpool"},
+    {"team_id_ws": "167", "team_name_ws": "Manchester City"},
+    {"team_id_ws": "32",  "team_name_ws": "Manchester United"},
+    {"team_id_ws": "23",  "team_name_ws": "Newcastle"},
+    {"team_id_ws": "174", "team_name_ws": "Nottingham Forest"},
+    {"team_id_ws": "16",  "team_name_ws": "Sunderland"},    # promoted 25/26
+    {"team_id_ws": "30",  "team_name_ws": "Tottenham"},
+    {"team_id_ws": "29",  "team_name_ws": "West Ham"},
+    {"team_id_ws": "161", "team_name_ws": "Wolves"},
+]
+```
+
+### Profile Data Extraction — What's populated vs NULL
+`require.config.params['args']` on the player profile page has 3 keys:
+`currentTeamId`, `playerId`, `tournaments[]`
+
+**Populated:** `player_id_ws`, `name_ws`, `team_name_ws`, `dob_ws`, `age_ws`,
+`height_ws`, `nationality_ws`, `positions_ws`, `overall_rating_ws`, `season_stats_ws`
+
+**NULL (not available on profile page):** `strengths_ws`, `weaknesses_ws`,
+`style_of_play_ws`, `position_stats_ws`, `shirt_number_ws`, `full_name_ws`
+
+Strengths/weaknesses/style are loaded from a separate WhoScored internal endpoint
+not yet reverse-engineered. Backfill task for later.
+
+### season_stats_ws JSONB structure
+```json
+[
+  {
+    "tournament": "Premier League",
+    "season_id": 10743,
+    "apps": "28(3)",
+    "goals": 5,
+    "assists": 8,
+    "yc": 3,
+    "rc": 0,
+    "spg": 0.71,
+    "key_passes": 42,
+    "total_passes": 1847,
+    "accurate_passes": 1601,
+    "total_tackles": 89,
+    "aerial_won": 34,
+    "aerial_lost": 28,
+    "dribbles": 12,
+    "rating": 7.31
+  }
+]
+```
+Multiple entries if player appeared in multiple competitions.
+
+### Resume Protection
+`_get_already_scraped()` paginates `raw_whoscored_player_profiles` (handles >1000 rows).
+Re-running the script is always safe — skips already scraped player IDs.
+If table has bad/empty data: `TRUNCATE TABLE raw_whoscored_player_profiles;` then re-run.
+
+## File Structure
+lens-data-platform/
+├── .gitignore
+├── .env.example
+├── .env                          # git-ignored
+├── CLAUDE.md                     # this file
+├── requirements.txt
+│
+├── config/
+│   └── settings.py
+│
+├── scrapers/
+│   ├── transfermarkt.py          # Script 1: TM raw data ✅
+│   ├── whoscored_profiles.py     # Script 2a: WS player profiles ✅
+│   ├── whoscored_events.py       # Script 2b: WS match events ✅
+│   ├── whoscored_stats_update.py # Daily: WS league stats page (fast) ✅
+│   ├── understat.py              # Script 3: Understat full scrape ✅
+│   ├── understat_stats_update.py # Daily: Understat league JSON (fast) ✅
+│   ├── debug_ws_squad.py         # Debug utility (can delete)
+│   └── debug_ws_player.py        # Debug utility (can delete)
+│
+├── resolver/
+│   ├── resolver.py               # Script 4: Player/team entity resolution ✅
+│   └── match_resolver.py         # Script 4b: Match entity resolution ✅
+│
+├── enrichment/
+│   └── thesportsdb.py            # Script 5: Photos + metadata ✅
+│
+├── db/
+│   ├── client.py
+│   └── schemas.sql
+│
+├── utils/
+│   ├── helpers.py
+│   └── logger.py
+│
+├── tests/
+│   └── test_helpers.py
+│
+└── scripts/
+└── run_pipeline.py
+
+## WhoScored Events Scraper — Technical Notes
+
+### Library
+Uses `soccerdata` library (UC browser, bypasses Cloudflare) — same approach as Script 2a.
+
+### Config
+- COMPETITION = "Premier League", SEASON = "2025", LEAGUE = "ENG-Premier League"
+- Sleep 4-7s between matches, 90s retry on rate limit
+
+### Key Architecture
+- No player mapping at scrape time — stores raw `player_id_ws` only
+- Writes to `raw_whoscored_matches` (match registry) + `raw_whoscored_events_players` (events)
+- `match_id_ws` is raw WhoScored integer stored as text — no UUID FK
+- soccerdata re-fetches full 10-page schedule per match (~2-3 min/match)
+- 380 EPL matches × ~2-3 min = ~12-15 hours total runtime
+- Future fixtures return 0 events → skipped automatically
+- Resume protection: checks `raw_whoscored_matches` before processing each match
+
+### Derived Fields
+- `is_key_pass` — detected from qualifiers array (`KeyPass` displayName)
+- `is_progressive` — pass that moves ball 75%+ closer to goal (geometry calc)
+- `is_shot_assist` — same as `is_key_pass` (alias)
+
+## Understat Scraper — Technical Notes
+
+### Season URL
+`https://understat.com/league/EPL/2025` (2025 = starting year of 2025/26 season)
+
+### Data Extraction
+Understat embeds all data as hex-encoded JSON strings in inline `<script>` tags:
+- `var playersData = JSON.parse('...')` — season stats for all EPL players
+- `var datesData = JSON.parse('...')` — all fixtures with isResult flag
+- `var shotsData = JSON.parse('...')` — per-match shot data (on match pages)
+
+Extraction strategy: try direct JS variable access first (`typeof X !== 'undefined'`), then regex fallback on script tag source. Use `wait_for_function` guard before evaluating.
+
+### Three-Phase Pipeline
+- **Phase 1** (`scrape_player_profiles`) — league page → `raw_understat_player_profiles`
+- **Phase 2** (`discover_and_store_matches`) — league page → `raw_understat_matches` + returns match ID list
+- **Phase 3** (per-match loop) — each match page → `raw_understat_shots_players`
+
+Run modes:
+```
+python -m scrapers.understat                # Full run (all 3 phases)
+python -m scrapers.understat --profiles-only  # Phase 1 + 2 only
+```
+
+### Key Design Decisions
+- Raw IDs only — no player/match resolution at this stage (Script 4 handles that)
+- `assisted_by_id_us` = NULL when `assist_player_id` is missing, empty, "0", or 0
+- Batch upsert in chunks of 500, `on_conflict="understat_shot_id"` for idempotency
+- Resume protection: queries existing `match_id_us` values before scraping
+- Adaptive pause after 3 consecutive timeouts (5 min pause + fresh browser)
+- Proactive browser restart every 40 matches for stability
+- `US_HEADLESS = False` for debugging, set `True` for production
+
+### venv Fix (March 2026)
+venv was broken — pointed to `C:\Python312` (deleted). Fixed `venv/pyvenv.cfg` to use `C:\Users\arnav\AppData\Local\Programs\Python\Python312\python.exe`.

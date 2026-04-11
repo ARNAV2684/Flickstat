@@ -1,0 +1,707 @@
+"""
+Lens Data Platform — Script 2a: WhoScored Player Profiles Scraper
+==================================================================
+Target:  Premier League player profiles
+Output:  raw_whoscored_player_profiles table ONLY
+
+Method:
+  Phase 1 — seleniumbase UC mode → scrape 20 EPL team squad pages → collect player IDs
+  Phase 2 — seleniumbase UC mode → scrape each player profile page
+
+Why not Playwright:
+  WhoScored is behind Cloudflare. seleniumbase with undetected-chromedriver
+  bypasses it. Playwright gets blocked immediately.
+
+Usage:
+    python -m scrapers.whoscored_profiles
+
+Notes:
+  - Bio data lives in span.info-label siblings in the DOM
+  - DOB is inside <i> tag: "26 years old (<i>11-06-1999</i>)"
+  - require.config.params['args'] keys: currentTeamId, playerId, tournaments
+  - tournaments[] contains per-tournament stats (Rating, Goals, Assists, etc.)
+  - Strengths/weaknesses/style_of_play are NOT available on the profile page
+"""
+
+import json
+import re
+import time
+import random
+
+from seleniumbase import Driver
+
+from db.client import supabase
+
+from utils.logger import get_logger
+
+logger = get_logger("scrapers.whoscored")
+
+# ─── CONFIG ─────────────────────────────────────────────────────────────────
+
+WS_BASE_URL     = "https://www.whoscored.com"
+WS_PLAYER_URL   = "https://www.whoscored.com/Players/{player_id}/Show/"
+WS_TEAM_URL     = "https://www.whoscored.com/Teams/{team_id}/Show/"
+
+# Delay ranges (seconds) — be polite, WhoScored bans fast scrapers
+DELAY_BETWEEN_PLAYERS = (4, 7)
+DELAY_BETWEEN_TEAMS   = (6, 10)
+
+# How many players to scrape before a longer cooldown
+BATCH_SIZE    = 20
+BATCH_COOLDOWN = 30  # seconds
+
+HEADLESS = False  # UC mode works better headless=False; set True only if stable
+
+
+# ─── PHASE 1: EPL TEAM LIST (2025/26 SEASON) ────────────────────────────────
+
+# WhoScored team IDs for 2025/26 Premier League
+# Sunderland / Leeds / Burnley are promoted; Ipswich / Leicester / Southampton relegated
+# ✅ All 20 team IDs verified March 2026
+#     driver.get("https://www.whoscored.com/Teams/356/Show/") → title should say Sunderland
+EPL_TEAMS_2526 = [
+    {"team_id_ws": "13",  "team_name_ws": "Arsenal"},
+    {"team_id_ws": "24",  "team_name_ws": "Aston Villa"},
+    {"team_id_ws": "183", "team_name_ws": "Bournemouth"},
+    {"team_id_ws": "189", "team_name_ws": "Brentford"},
+    {"team_id_ws": "211", "team_name_ws": "Brighton"},
+    {"team_id_ws": "184", "team_name_ws": "Burnley"},
+    {"team_id_ws": "15",  "team_name_ws": "Chelsea"},
+    {"team_id_ws": "162", "team_name_ws": "Crystal Palace"},
+    {"team_id_ws": "31",  "team_name_ws": "Everton"},
+    {"team_id_ws": "170", "team_name_ws": "Fulham"},
+    {"team_id_ws": "19",  "team_name_ws": "Leeds United"},
+    {"team_id_ws": "26",  "team_name_ws": "Liverpool"},
+    {"team_id_ws": "167", "team_name_ws": "Manchester City"},
+    {"team_id_ws": "32",  "team_name_ws": "Manchester United"},
+    {"team_id_ws": "23",  "team_name_ws": "Newcastle"},
+    {"team_id_ws": "174", "team_name_ws": "Nottingham Forest"},
+    {"team_id_ws": "16",  "team_name_ws": "Sunderland"},
+    {"team_id_ws": "30",  "team_name_ws": "Tottenham"},
+    {"team_id_ws": "29",  "team_name_ws": "West Ham"},
+    {"team_id_ws": "161", "team_name_ws": "Wolves"},
+]
+
+
+# ─── PHASE 1b: SCRAPE TEAM SQUAD PAGE FOR PLAYER IDs ────────────────────────
+
+def scrape_team_squad(driver, team: dict) -> list[dict]:
+    """
+    Extract player IDs by calling WhoScored's internal stats API.
+    First visits team page to get stageId from require.config.params['args'],
+    then calls the StatisticsFeed API which returns JSON directly.
+    """
+    url = WS_TEAM_URL.format(team_id=team["team_id_ws"])
+    logger.info(f"  Scraping squad: {team['team_name_ws']} → {url}")
+
+    try:
+        driver.get(url)
+        time.sleep(random.uniform(5, 7))
+
+        # ── Step 1: Extract stageId from the embedded JS config ──
+        stage_id = None
+        try:
+            args = driver.execute_script(
+                "return require.config.params['args'] || null;"
+            )
+            if args:
+                stage_id = args.get("stageId")
+        except Exception:
+            pass
+
+        # Fallback: regex on page source
+        if not stage_id:
+            match = re.search(r'stageId["\s:]+(\d+)', driver.page_source)
+            if match:
+                stage_id = match.group(1)
+
+        if not stage_id:
+            logger.warning(f"  Could not find stageId for {team['team_name_ws']}")
+            return []
+
+        logger.info(f"  Got stageId: {stage_id}")
+
+        # ── Step 2: Call the StatisticsFeed API page by page ──
+        players = []
+        seen = set()
+        page = 1
+
+        while True:
+            api_url = (
+                f"https://www.whoscored.com/StatisticsFeed/1/GetPlayerStatistics"
+                f"?category=summary&subcategory=all&statsAccumulationType=0"
+                f"&isCurrent=true&playerId=&teamIds={team['team_id_ws']}"
+                f"&matchId=&stageId={stage_id}&s=&sortBy=Rating&sortAscending="
+                f"&age=&ageComparisonType=&appearances=&appearancesComparisonType="
+                f"&field=Overall&nationality=&positionOptions=&timeOfTheGameEnd="
+                f"&timeOfTheGameStart=&isMinApp=false&page={page}"
+                f"&includeZeroValues=true&numberOfPlayersToPick=10"
+            )
+
+            driver.get(api_url)
+            time.sleep(random.uniform(2, 3))
+
+            # Response is JSON rendered as plain text in the browser
+            try:
+                raw = driver.find_element("css selector", "pre, body").text
+                data = json.loads(raw)
+            except Exception as e:
+                logger.warning(f"  JSON parse failed on page {page}: {e}")
+                break
+
+            player_rows = data.get("playerTableStats", [])
+            if not player_rows:
+                break
+
+            for row in player_rows:
+                pid = str(row.get("playerId", "")).strip()
+                name = row.get("name", "").strip()
+                if pid and pid not in seen:
+                    seen.add(pid)
+                    players.append({
+                        "player_id_ws": pid,
+                        "name_ws":      name,
+                        "team_name_ws": team["team_name_ws"],
+                    })
+
+            # Check if more pages
+            total = data.get("paging", {}).get("totalPages", 1)
+            logger.info(f"  Page {page}/{total} — {len(player_rows)} players")
+            if page >= total:
+                break
+            page += 1
+            time.sleep(random.uniform(2, 3))
+
+        logger.info(f"  Found {len(players)} players for {team['team_name_ws']}")
+        return players
+
+    except Exception as e:
+        logger.error(f"  Squad scrape failed for {team['team_name_ws']}: {e}")
+        return []
+
+
+# ─── PHASE 2: EXTRACT PROFILE DATA FROM PLAYER PAGE ─────────────────────────
+
+def extract_profile_data(driver, player: dict) -> dict | None:
+    """
+    Visit a player's WhoScored profile page and extract:
+    - full_name_ws, dob_ws, age_ws, height_ws, nationality_ws
+    - positions_ws, overall_rating_ws
+    - season_stats_ws (JSONB)
+    - position_stats_ws (JSONB)
+    - strengths_ws, weaknesses_ws, style_of_play_ws (JSONB)
+
+    WhoScored embeds all data as a JS object. We extract it via
+    execute_script() rather than DOM parsing.
+    """
+    url = WS_PLAYER_URL.format(player_id=player["player_id_ws"])
+
+    try:
+        driver.get(url)
+        time.sleep(random.uniform(3, 5))
+
+        # ── Check for Cloudflare block ──
+        if _is_blocked(driver):
+            logger.warning(f"  Cloudflare block detected for player {player['player_id_ws']}")
+            return None
+
+        page_source = driver.page_source
+
+        # ── Extract bio fields from DOM ──
+        bio = _extract_bio(driver)
+
+        # ── Extract stats/strengths from embedded JS object ──
+        js_data = _extract_js_data(driver, page_source)
+
+        
+
+        rating       = js_data.get("overallRating")
+        season_stats = js_data.get("season_stats", [])
+
+        return {
+            "player_id_ws":      player["player_id_ws"],
+            "name_ws":           player["name_ws"],
+            "full_name_ws":      bio.get("full_name"),
+            "team_name_ws":      player.get("team_name_ws"),
+            "shirt_number_ws":   bio.get("shirt_number"),
+            "dob_ws":            bio.get("dob"),
+            "age_ws":            bio.get("age"),
+            "height_ws":         bio.get("height"),
+            "nationality_ws":    bio.get("nationality"),
+            "positions_ws":      bio.get("positions"),
+            "season_stats_ws":   json.dumps(season_stats)   if season_stats   else None,
+            "position_stats_ws": None,   # not available on profile page
+            "strengths_ws":      None,   # not available on profile page
+            "weaknesses_ws":     None,   # not available on profile page
+            "style_of_play_ws":  None,   # not available on profile page
+            "overall_rating_ws": rating,
+        }
+
+    except Exception as e:
+        logger.warning(f"  Profile extraction failed for {player.get('name_ws')} "
+                       f"(ID: {player['player_id_ws']}): {e}")
+        return None
+
+
+def _is_blocked(driver) -> bool:
+    """Check if we've hit a Cloudflare challenge page."""
+    title = driver.title.lower()
+    source = driver.page_source.lower()
+    return (
+        "just a moment" in title
+        or "checking your browser" in source
+        or "cloudflare" in source and "challenge" in source
+    )
+
+
+def _extract_bio(driver) -> dict:
+    """
+    Extract bio fields using span.info-label siblings.
+ 
+    Page structure:
+      <span class="info-label">Age: </span>26 years old (<i>11-06-1999</i>)
+      <span class="info-label">Height: </span>193cm
+      <span class="info-label">Nationality: </span>
+        <span class="iconize iconize-icon-left">Germany ...</span>
+      <span class="info-label">Positions: </span>
+        <span><span style="display:inline-block;">Midfielder,</span>...</span>
+      <span class="info-label">Shirt Number: </span>29
+      <span class="info-label">Current Team: </span>Arsenal
+    """
+    bio = {}
+ 
+    try:
+        labels = driver.find_elements("css selector", "span.info-label")
+ 
+        for label in labels:
+            label_text = label.text.strip().lower().rstrip(":")
+ 
+            try:
+                # Get the parent div of this label, then extract sibling text
+                parent = label.find_element("xpath", "..")
+                # Full text of parent div minus the label text itself
+                full_text = parent.text.strip()
+                # Remove the label portion from the front
+                value = full_text[len(label.text):].strip()
+ 
+                if "age" in label_text:
+                    # value: "26 years old (11-06-1999)"
+                    # DOB is inside <i> tag — extract via inner_html
+                    try:
+                        i_el = parent.find_element("css selector", "i")
+                        dob_raw = i_el.text.strip()  # "11-06-1999"
+                        # Parse DD-MM-YYYY → YYYY-MM-DD
+                        parts = dob_raw.split("-")
+                        if len(parts) == 3:
+                            bio["dob"] = f"{parts[2]}-{parts[1]}-{parts[0]}"
+                    except Exception:
+                        pass
+                    # Extract age number
+                    age_match = re.search(r"(\d+)\s+years", value)
+                    if age_match:
+                        bio["age"] = int(age_match.group(1))
+ 
+                elif "height" in label_text:
+                    # value: "193cm"
+                    bio["height"] = value if value else None
+ 
+                elif "nationality" in label_text:
+                    # value comes from iconize span — get just the text before the flag icon
+                    try:
+                        nat_span = parent.find_element(
+                            "css selector", "span.iconize"
+                        )
+                        # text includes "Germany" + icon text (usually empty)
+                        nat_text = nat_span.text.strip()
+                        bio["nationality"] = nat_text if nat_text else None
+                    except Exception:
+                        bio["nationality"] = value if value else None
+ 
+                elif "position" in label_text:
+                    # Collect all inline-block spans
+                    try:
+                        pos_spans = parent.find_elements(
+                            "css selector",
+                            "span[style*='inline-block']"
+                        )
+                        if pos_spans:
+                            pos_parts = [
+                                s.text.strip().rstrip(",")
+                                for s in pos_spans
+                                if s.text.strip()
+                            ]
+                            bio["positions"] = ", ".join(pos_parts)
+                        else:
+                            bio["positions"] = value if value else None
+                    except Exception:
+                        bio["positions"] = value if value else None
+ 
+                elif "shirt" in label_text or "number" in label_text:
+                    try:
+                        bio["shirt_number"] = int(value)
+                    except Exception:
+                        bio["shirt_number"] = None
+ 
+                elif "name" in label_text and "current" not in label_text:
+                    bio["full_name"] = value if value else None
+ 
+            except Exception:
+                continue
+ 
+    except Exception as e:
+        logger.debug(f"Bio extraction error: {e}")
+ 
+    return bio
+
+
+def _extract_js_data(driver, page_source: str) -> dict:
+    """
+    Extract stats and rating from require.config.params['args'].tournaments[].
+ 
+    Structure confirmed from debug:
+    {
+      "currentTeamId": 13,
+      "playerId": 326413,
+      "tournaments": [
+        {
+          "TournamentName": "Premier League",
+          "SeasonId": 10743,
+          "Rating": 6.58,
+          "Goals": 0,
+          "Assists": 1,
+          "GameStarted": 3,
+          "TotalPasses": 66,
+          "AccuratePasses": 42,
+          "KeyPasses": 4,
+          "TotalShots": 5,
+          "ShotsOnTarget": 1,
+          "TotalTackles": 3,
+          "AerialWon": 9,
+          "AerialLost": 13,
+          "Dribbles": 3,
+          "Yellow": 0,
+          "Red": 0,
+          "PositionText": null,   ← often null, use bio instead
+          "PlayedPositionsRaw": null,
+          ... etc
+        },
+        { second tournament entry... }
+      ]
+    }
+ 
+    NOTE: DOB, FirstName, LastName, Height are null in JS object.
+          Strengths/weaknesses/style_of_play do NOT exist on this page.
+          These columns will remain NULL — that is acceptable raw data.
+    """
+    try:
+        args = driver.execute_script(
+            "return require.config.params['args'] || null;"
+        )
+        if args and isinstance(args, dict):
+            return _parse_js_player_object(args)
+    except Exception:
+        pass
+ 
+    # Fallback: regex on page source
+    match = re.search(
+        r"require\.config\.params\[.args.\]\s*=\s*(\{.*?\});\s*\n",
+        page_source,
+        re.DOTALL
+    )
+    if match:
+        try:
+            data = json.loads(match.group(1))
+            return _parse_js_player_object(data)
+        except Exception:
+            pass
+ 
+    logger.debug("JS data extraction: no pattern matched")
+    return {}
+
+
+def _parse_js_player_object(data: dict) -> dict:
+    """
+    Parse require.config.params['args'] into our schema fields.
+ 
+    tournaments[] → season_stats_ws (one entry per competition)
+    Rating        → overall_rating_ws (average across all tournaments,
+                    or the primary league entry)
+    """
+    result = {
+        "overallRating": None,
+        "season_stats":  [],
+        "strengths":     [],   # not available on WhoScored profile page
+        "weaknesses":    [],   # not available on WhoScored profile page
+        "styleOfPlay":   [],   # not available on WhoScored profile page
+    }
+ 
+    tournaments = data.get("tournaments", [])
+    if not tournaments:
+        return result
+ 
+    season_stats = []
+    ratings = []
+ 
+    for t in tournaments:
+        if not isinstance(t, dict):
+            continue
+ 
+        rating = t.get("Rating")
+        if rating and float(rating) > 0:
+            ratings.append(float(rating))
+ 
+        apps_started = t.get("GameStarted", 0) or 0
+        apps_sub     = t.get("SubOn", 0) or 0
+        apps_total   = apps_started + apps_sub
+ 
+        stat = {
+            "tournament":    t.get("TournamentName"),
+            "season_id":     t.get("SeasonId"),
+            "apps":          f"{apps_started}({apps_sub})" if apps_sub else str(apps_started),
+            "mins":          None,  # not in this endpoint
+            "goals":         t.get("Goals"),
+            "assists":       t.get("Assists"),
+            "yc":            t.get("Yellow"),
+            "rc":            t.get("Red"),
+            "spg":           round(t.get("TotalShots", 0) / apps_total, 2)
+                             if apps_total else None,
+            "key_passes":    t.get("KeyPasses"),
+            "total_passes":  t.get("TotalPasses"),
+            "accurate_passes": t.get("AccuratePasses"),
+            "total_tackles": t.get("TotalTackles"),
+            "aerial_won":    t.get("AerialWon"),
+            "aerial_lost":   t.get("AerialLost"),
+            "dribbles":      t.get("Dribbles"),
+            "rating":        rating,
+        }
+        season_stats.append(stat)
+ 
+    result["season_stats"] = season_stats
+ 
+    # Overall rating = rating from primary tournament (first entry, usually the league)
+    # Fallback to average across all tournaments
+    if season_stats and season_stats[0].get("rating"):
+        result["overallRating"] = season_stats[0]["rating"]
+    elif ratings:
+        result["overallRating"] = round(sum(ratings) / len(ratings), 3)
+ 
+    return result
+
+
+# ─── PHASE 3: STORE IN SUPABASE ─────────────────────────────────────────────
+
+def store_profiles(profiles: list[dict]) -> int:
+    """Upsert a batch of player profiles into raw_whoscored_player_profiles."""
+    if not profiles:
+        return 0
+
+    rows = []
+    for p in profiles:
+        rows.append({
+            "player_id_ws":      p["player_id_ws"],
+            "name_ws":           p.get("name_ws"),
+            "full_name_ws":      p.get("full_name_ws"),
+            "team_name_ws":      p.get("team_name_ws"),
+            "shirt_number_ws":   p.get("shirt_number_ws"),
+            "dob_ws":            p.get("dob_ws"),
+            "age_ws":            p.get("age_ws"),
+            "height_ws":         p.get("height_ws"),
+            "nationality_ws":    p.get("nationality_ws"),
+            "positions_ws":      p.get("positions_ws"),
+            "season_stats_ws":   p.get("season_stats_ws"),
+            "position_stats_ws": p.get("position_stats_ws"),
+            "strengths_ws":      p.get("strengths_ws"),
+            "weaknesses_ws":     p.get("weaknesses_ws"),
+            "style_of_play_ws":  p.get("style_of_play_ws"),
+            "overall_rating_ws": p.get("overall_rating_ws"),
+        })
+
+    supabase.table("raw_whoscored_player_profiles").upsert(
+        rows, on_conflict="player_id_ws"
+    ).execute()
+
+    return len(rows)
+
+
+# ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+def _safe_int(val) -> int | None:
+    try:
+        return int(str(val).strip().replace(",", ""))
+    except Exception:
+        return None
+
+
+def _safe_float(val) -> float | None:
+    try:
+        return float(str(val).strip().replace(",", ""))
+    except Exception:
+        return None
+
+
+def _get_already_scraped() -> set:
+    """Return set of player_id_ws already in DB — for resume protection."""
+    existing = set()
+    offset = 0
+    while True:
+        res = supabase.table("raw_whoscored_player_profiles") \
+            .select("player_id_ws") \
+            .range(offset, offset + 999) \
+            .execute()
+        if not res.data:
+            break
+        for row in res.data:
+            existing.add(str(row["player_id_ws"]))  # type: ignore
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    return existing
+
+
+# ─── MAIN PIPELINE ───────────────────────────────────────────────────────────
+
+def main():
+    logger.info("=" * 60)
+    logger.info("  LENS SCRAPER — WhoScored Player Profiles (Premier League)")
+    logger.info("=" * 60)
+
+    # ── Resume protection ──
+    already_done = _get_already_scraped()
+    logger.info(f"Already scraped: {len(already_done)} players")
+
+    # ── Launch UC browser ──
+    logger.info("Launching UC browser...")
+    driver = Driver(uc=True, headless=HEADLESS)
+    batch_buffer = []
+    try:
+        # Warm up on homepage
+        logger.info("Warming up on WhoScored homepage...")
+        driver.get(WS_BASE_URL)
+        time.sleep(random.uniform(3, 5))
+
+        if _is_blocked(driver):
+            logger.error(
+                "Cloudflare block on homepage. "
+                "Try: 1) Toggle Warp off/on  2) Ensure HEADLESS=False  3) Wait and retry"
+            )
+            return
+
+        logger.info("Session warm ✓")
+
+        # ── Phase 1: Scrape all 20 squad pages to collect player IDs ──
+        logger.info("Phase 1: Scraping squad pages for all 20 EPL teams...")
+        all_players = []
+        for idx, team in enumerate(EPL_TEAMS_2526, 1):
+            logger.info(f"  [{idx}/20] {team['team_name_ws']}")
+            found = scrape_team_squad(driver, team)
+            all_players.extend(found)
+            time.sleep(random.uniform(*DELAY_BETWEEN_TEAMS))
+
+        # Deduplicate (players on loan may appear in multiple squad pages)
+        seen = set()
+        unique_players = []
+        for p in all_players:
+            if p["player_id_ws"] not in seen:
+                seen.add(p["player_id_ws"])
+                unique_players.append(p)
+
+        logger.info(f"Phase 1 complete — {len(unique_players)} unique players discovered")
+
+        # Filter out already done
+        remaining = [
+            p for p in unique_players
+            if str(p["player_id_ws"]) not in already_done
+        ]
+        logger.info(f"Remaining to scrape: {len(remaining)}")
+
+        if not remaining:
+            logger.info("All players already scraped. Nothing to do.")
+            return
+
+        # ── Phase 2: Scrape individual profile pages ──
+        total_saved   = 0
+        batch_buffer  = []
+        failed        = []
+
+        for idx, player in enumerate(remaining, 1):
+            logger.info(
+                f"[{idx}/{len(remaining)}] "
+                f"{player.get('name_ws', 'Unknown')} "
+                f"(ID: {player['player_id_ws']})"
+            )
+
+            profile = extract_profile_data(driver, player)
+
+            if profile:
+                batch_buffer.append(profile)
+                logger.info(
+                    f"  ✓ rating={profile.get('overall_rating_ws')} "
+                    f"dob={profile.get('dob_ws')} "
+                    f"positions={profile.get('positions_ws')}"
+                )
+            else:
+                failed.append(player)
+                logger.warning(f"  ✗ Failed — will retry at end")
+
+            # Sleep between players
+            sleep_time = random.uniform(*DELAY_BETWEEN_PLAYERS)
+            logger.info(f"  Sleeping {sleep_time:.1f}s...")
+            time.sleep(sleep_time)
+
+            # Flush batch to DB every BATCH_SIZE players
+            if len(batch_buffer) >= BATCH_SIZE:
+                saved = store_profiles(batch_buffer)
+                total_saved += saved
+                logger.info(f"  Flushed {saved} profiles to DB (total: {total_saved})")
+                batch_buffer = []
+
+                # Longer cooldown between batches
+                logger.info(f"  Batch cooldown {BATCH_COOLDOWN}s...")
+                time.sleep(BATCH_COOLDOWN)
+
+        # Flush remaining
+        if batch_buffer:
+            saved = store_profiles(batch_buffer)
+            total_saved += saved
+            logger.info(f"Flushed final {saved} profiles (total: {total_saved})")
+
+        # ── Retry failed players once ──
+        if failed:
+            logger.info(f"\nRetrying {len(failed)} failed players...")
+            time.sleep(15)
+
+            retry_buffer = []
+            for player in failed:
+                logger.info(f"  Retry: {player.get('name_ws')} (ID: {player['player_id_ws']})")
+                profile = extract_profile_data(driver, player)
+                if profile:
+                    retry_buffer.append(profile)
+                time.sleep(random.uniform(6, 10))
+
+            if retry_buffer:
+                saved = store_profiles(retry_buffer)
+                total_saved += saved
+                logger.info(f"  Retry saved {saved} profiles")
+
+            still_failed = len(failed) - len(retry_buffer)
+            if still_failed:
+                logger.warning(
+                    f"  {still_failed} players could not be scraped after retry. "
+                    f"Re-run script to pick them up."
+                )
+
+        logger.info("=" * 60)
+        logger.info(f"  DONE — {total_saved} profiles saved to raw_whoscored_player_profiles")
+        logger.info("=" * 60)
+
+    except KeyboardInterrupt:
+        logger.info("\nInterrupted by user. Flushing buffer before exit...")
+        if batch_buffer:
+            store_profiles(batch_buffer)
+
+    finally:
+        driver.quit()
+
+
+if __name__ == "__main__":
+    main()

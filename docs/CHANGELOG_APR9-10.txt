@@ -1,0 +1,203 @@
+LENS DATA PLATFORM — CHANGELOG (9-10 April 2026)
+==================================================
+
+STAGE 4b: STAT CARDS (Complete)
+-------------------------------
+Files changed:
+  frontend/lib/utils/card-rotation.ts
+  frontend/components/home/stat-card.tsx
+  frontend/components/home/viz/radar-chart-thumb.tsx
+  frontend/components/home/viz/defensive-actions-thumb.tsx
+  frontend/app/page.tsx
+
+- Renamed "highest-rated" variant to "most-complete" (radar completeness scoring)
+- Most Complete player selected by averaging percentiles across 8 full-profile radar axes
+- Removed rating display from all stat cards
+- Added axis labels (Goals, Ast, KP, Prog, etc.) to radar chart thumbnail spokes
+- Changed all stat labels from abbreviated to full words (Assists not Asts, Key Passes not Key Ps, etc.)
+- Reduced label letter-spacing from 1.5px to 0.8px for readability
+- Fixed defensive workhorse card lag: capped SVG markers at 150 with stride-based sampling
+- Fixed 404 when tapping stat cards: added normalized_name to all 4 landing RPCs
+
+RPCs updated (via Supabase apply_migration):
+  - get_top_scorers: added normalized_name to RETURNS TABLE
+  - get_top_creators: added normalized_name to RETURNS TABLE
+  - get_top_dribblers: added normalized_name to RETURNS TABLE
+  - get_top_defensive_workhorses: added normalized_name to RETURNS TABLE
+
+
+STAGE 5: LANDING STORYTELLING SECTIONS (Complete)
+-------------------------------------------------
+Files created:
+  frontend/components/home/title-race.tsx
+  frontend/components/home/golden-boot-race.tsx
+  frontend/components/home/form-table.tsx
+  frontend/components/home/xg-splits.tsx
+  frontend/components/home/this-month.tsx (created then removed from page)
+  frontend/types/team.ts (added FormTableRow, XgTableRow interfaces)
+  frontend/lib/queries/team.ts (added getTeamFormTable, getTeamXgTable)
+
+Files changed:
+  frontend/app/page.tsx (added storytelling sections + data fetches)
+
+RPCs created (via Supabase apply_migration):
+  - get_team_form_table(): last 5 results per team, W/D/L form string, form points
+  - get_team_xg_table(): season xG for/against per team from shot-level data
+
+Title Race:
+  - Top 6 teams, compact table with P/W/GD/Pts columns
+  - Team colour accent border, leader glow, bigger fonts
+  - Gap-from-leader display removed per user feedback
+
+Golden Boot Race:
+  - Top 5 scorers with photo, team badge, goals (big number), npxG, inline bar
+
+Form Guide:
+  - Top 8 teams by last-5 form with colour-coded W/D/L tiles (green/grey/red)
+
+xG Performance:
+  - Two-row card: team + big xG diff, then For/Against breakdown
+  - Format: "54.2 xG → 58 actual +3.8" (no mental math needed)
+  - "use client" with Show More/Less toggle (8 initially, all 20 expanded)
+  - Explanatory one-liner subtitle
+  - "Agst" label changed to "Against"
+
+Removed from page:
+  - TopPerformers component (import removed)
+  - ThisMonth component (import removed)
+
+
+STAGE 6: MATCHES TAB & LEAGUES TAB (Complete)
+----------------------------------------------
+Files created:
+  frontend/app/matches/page.tsx
+  frontend/app/leagues/page.tsx
+
+Files changed:
+  frontend/components/layout/bottom-nav.tsx
+
+Matches Page (/matches):
+  - Client component with month picker (left/right arrows)
+  - Fetches via supabase.rpc("get_matches_by_month") on client side
+  - Matches grouped by date with full date headers
+  - Score shown for played matches, "TBD" for upcoming
+  - Winner name brighter, loser dimmed
+  - Loading spinner, empty state for months with no matches
+  - Each row clickable → /match/[slug]
+
+Leagues Page (/leagues):
+  - "Premier League 2025/26" live badge with View link
+  - 6 Coming Soon cards with SVG flags (no emoji):
+    1. La Liga 2025/26 — red/yellow accent — "Coming Q3 2026"
+    2. Bundesliga 2025/26 — gold accent (fixed from black) — "Coming Q3 2026"
+    3. Ligue 1 2025/26 — red accent (fixed from dark navy) — "Coming Q4 2026"
+    4. Serie A 2025/26 — green accent — "Coming Q4 2026"
+    5. Cross-League Comparison — purple split icon — "In design"
+    6. European Competitions — gold trophy outline — "Researching"
+  - Fixed: Bundesliga/Ligue 1 badge text was unreadable (dark accent on dark bg)
+
+Bottom Nav:
+  - Matches tab: now active, points to /matches (was "#" with Coming Soon toast)
+  - Stats tab: renamed to "Leagues", now active, points to /leagues, globe icon
+
+
+UPCOMING MATCH PREVIEW (Complete)
+---------------------------------
+Files created:
+  frontend/components/match/match-preview.tsx
+
+Files changed:
+  frontend/app/match/[slug]/page.tsx
+
+- Match page now detects unplayed fixtures (home_score === null)
+- Shows MatchPreview component instead of empty stats tabs
+- Preview sections:
+  1. Recent Form: W/D/L colour-coded tiles for both teams with badges
+  2. Season Comparison: side-by-side stats (Position, Points, Won, GF, GA, GD)
+     Better value highlighted brighter for instant comparison
+  3. Expected Lineups: each team's most recent starting XI on FormationPitch
+     Reuses existing formation-pitch.tsx component with player photos and links
+  4. Players to Watch: top scorer + top assister per team
+     Photo, name, position, stat count. Deduplication (skip assister if same as scorer)
+- Data flow: getTeamBySlug → lens_team_id → parallel fetch formations, squads, standings, form
+
+
+PLAYER SHOT MAP ZOOM (Complete)
+-------------------------------
+Files changed:
+  frontend/components/player/shot-map-full.tsx
+
+- Ported full pinch-to-zoom system from match shot map
+- Pinch gesture (2-finger) with scale 1x-4x centered on pinch point
+- Pan when zoomed (single finger drag)
+- Mouse wheel zoom (desktop) centered on cursor
+- Mouse drag pan (desktop) when zoomed
+- "Pinch to zoom" hint at 1x, "Reset · 2.4x" button when zoomed
+- All stroke widths and marker radii scale inversely (constant screen size)
+- Clip path prevents overflow
+- useId() for unique SVG filter/gradient IDs
+- Selection highlight ring (dashed) around tapped shot
+- Tap-to-select still works through zoom transform
+
+
+LANDING PAGE RE-ORDER (Complete)
+--------------------------------
+Files changed:
+  frontend/app/page.tsx
+
+New section order:
+  1. Stat Cards (carousel)
+  2. Recent Results (FixturesSection with upcoming=[])
+  3. Title Race
+  4. Upcoming Fixtures (FixturesSection with results=[])
+  5. Form Guide
+  6. Golden Boot Race
+  7. Season Player Comparison (scatter)
+  8. xG Performance
+  9. Featured Match In-Depth
+
+Previous order was: Scatter → Stat Cards → Fixtures (both) → Featured Match → Title Race → Golden Boot → Form Guide → xG
+
+
+PRESSING ZONE HEATMAP CLEANUP
+------------------------------
+Files changed:
+  frontend/components/team/pressing-zone-heatmap.tsx
+
+- Removed unnecessary icon SVGs from filter pills
+- Pills now show clean text only: "All actions", "Tackles", "Interceptions", "Recoveries"
+- Icons did not correspond to anything on the heatmap visualization
+
+
+SUMMARY OF ALL NEW/CHANGED FILES
+=================================
+Created:
+  frontend/app/matches/page.tsx
+  frontend/app/leagues/page.tsx
+  frontend/components/match/match-preview.tsx
+  frontend/components/home/title-race.tsx
+  frontend/components/home/golden-boot-race.tsx
+  frontend/components/home/form-table.tsx
+  frontend/components/home/xg-splits.tsx
+  frontend/components/home/this-month.tsx (exists but not rendered)
+
+Modified:
+  frontend/app/page.tsx
+  frontend/app/match/[slug]/page.tsx
+  frontend/components/layout/bottom-nav.tsx
+  frontend/components/home/stat-card.tsx
+  frontend/components/home/viz/radar-chart-thumb.tsx
+  frontend/components/home/viz/defensive-actions-thumb.tsx
+  frontend/components/player/shot-map-full.tsx
+  frontend/components/team/pressing-zone-heatmap.tsx
+  frontend/lib/utils/card-rotation.ts
+  frontend/lib/queries/team.ts
+  frontend/types/team.ts
+
+RPCs deployed to Supabase (not in schemas.sql):
+  - get_team_form_table()
+  - get_team_xg_table()
+  - get_top_scorers (updated: +normalized_name)
+  - get_top_creators (updated: +normalized_name)
+  - get_top_dribblers (updated: +normalized_name)
+  - get_top_defensive_workhorses (updated: +normalized_name)

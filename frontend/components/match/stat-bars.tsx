@@ -1,0 +1,151 @@
+import type { MatchTeamStats } from "@/types/match";
+
+interface Props {
+  stats: MatchTeamStats;
+  homeTeam: string;
+  awayTeam: string;
+  homeBadge: string | null;
+  awayBadge: string | null;
+  homeColour: string;
+  awayColour: string;
+  /** "full" = all 12 rows (Stats tab). "compact" = 6 essentials (Summary tab). */
+  variant?: "full" | "compact";
+}
+
+interface StatRow {
+  label: string;
+  home: number;
+  away: number;
+  /** If true, display values with one decimal + "%" */
+  isPercent?: boolean;
+}
+
+/** The 6 stats every fan checks first — used by the compact Summary-tab variant. */
+const COMPACT_LABELS = new Set([
+  "Possession",
+  "Total Shots",
+  "Shots on Target",
+  "Pass Accuracy",
+  "Corners",
+  "Fouls",
+]);
+
+function buildRows(s: MatchTeamStats, variant: "full" | "compact"): StatRow[] {
+  const all: StatRow[] = [
+    { label: "Possession", home: s.possession_home, away: s.possession_away, isPercent: true },
+    { label: "Total Shots", home: s.shots_home, away: s.shots_away },
+    { label: "Shots on Target", home: s.shots_on_target_home, away: s.shots_on_target_away },
+    { label: "Passes", home: s.passes_home, away: s.passes_away },
+    { label: "Pass Accuracy", home: s.pass_accuracy_home, away: s.pass_accuracy_away, isPercent: true },
+    { label: "Key Passes", home: s.key_passes_home, away: s.key_passes_away },
+    { label: "Corners", home: s.corners_home, away: s.corners_away },
+    { label: "Tackles", home: s.tackles_home, away: s.tackles_away },
+    { label: "Interceptions", home: s.interceptions_home, away: s.interceptions_away },
+    { label: "Fouls", home: s.fouls_home, away: s.fouls_away },
+    { label: "Aerials Won", home: s.aerials_won_home, away: s.aerials_won_away },
+    { label: "Clearances", home: s.clearances_home, away: s.clearances_away },
+  ];
+  if (variant === "compact") return all.filter((r) => COMPACT_LABELS.has(r.label));
+  return all;
+}
+
+function formatVal(val: number, isPercent?: boolean): string {
+  if (isPercent) return `${val.toFixed(1)}%`;
+  return String(val);
+}
+
+export function StatBars({
+  stats,
+  homeTeam,
+  awayTeam,
+  homeBadge,
+  awayBadge,
+  homeColour,
+  awayColour,
+  variant = "full",
+}: Props) {
+  const rows = buildRows(stats, variant);
+  const heading = variant === "compact" ? "Key Stats" : "Match Stats";
+
+  return (
+    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
+      {/* Glass sheen */}
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-4 relative">
+        {heading}
+      </p>
+
+      {/* Team badges header */}
+      <div className="flex items-center justify-between mb-4">
+        {homeBadge ? (
+          <img src={homeBadge} alt={homeTeam} className="w-6 h-6 object-contain" />
+        ) : (
+          <span className="text-[10px] font-medium" style={{ color: `${homeColour}CC` }}>
+            {homeTeam}
+          </span>
+        )}
+        {awayBadge ? (
+          <img src={awayBadge} alt={awayTeam} className="w-6 h-6 object-contain" />
+        ) : (
+          <span className="text-[10px] font-medium" style={{ color: `${awayColour}CC` }}>
+            {awayTeam}
+          </span>
+        )}
+      </div>
+
+      {/* Stat rows */}
+      <div className="flex flex-col gap-3">
+        {rows.map((row) => {
+          const total = row.home + row.away || 1;
+          const homePct = (row.home / total) * 100;
+          const homeHigher = row.home > row.away;
+          const awayHigher = row.away > row.home;
+
+          return (
+            <div key={row.label}>
+              {/* Values + label */}
+              <div className="flex items-center justify-between mb-1">
+                <span
+                  className={`font-mono text-[12px] ${
+                    homeHigher ? "text-white/70 font-bold" : "text-white/35"
+                  }`}
+                >
+                  {formatVal(row.home, row.isPercent)}
+                </span>
+                <span className="text-[10px] text-white/50 font-semibold uppercase tracking-wide">
+                  {row.label}
+                </span>
+                <span
+                  className={`font-mono text-[12px] ${
+                    awayHigher ? "text-white/70 font-bold" : "text-white/35"
+                  }`}
+                >
+                  {formatVal(row.away, row.isPercent)}
+                </span>
+              </div>
+
+              {/* Bar */}
+              <div className="flex h-[5px] rounded-full overflow-hidden bg-white/[0.04] gap-[1px]">
+                <div
+                  className="rounded-full transition-all duration-500"
+                  style={{
+                    width: `${homePct}%`,
+                    background: homeHigher ? `${homeColour}AA` : `${homeColour}40`,
+                  }}
+                />
+                <div
+                  className="rounded-full transition-all duration-500"
+                  style={{
+                    width: `${100 - homePct}%`,
+                    background: awayHigher ? `${awayColour}AA` : `${awayColour}40`,
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

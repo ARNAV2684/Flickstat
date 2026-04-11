@@ -1,0 +1,129 @@
+export interface Team {
+  lens_team_id: string;
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+  logo_url: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+}
+
+/** Extended team profile returned by get_team_by_slug */
+export interface TeamProfile extends Team {
+  country: string | null;
+  league: string | null;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals_for: number;
+  goals_against: number;
+  league_position: number;
+  points: number;
+  played: number;
+  match_names: string[];
+}
+
+export interface TeamSquadPlayer {
+  lens_player_id: string;
+  name: string;
+  position: string | null;
+  photo_url: string | null;
+  cutout_url: string | null;
+  apps: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+  minutes: number;
+  normalized_name: string | null;
+}
+
+export interface FormationPlayer {
+  lens_player_id: string | null;
+  name: string;
+  short_name: string;
+  normalized_name: string | null;
+  position_ws: string;
+  shirt_number: number | null;
+  photo_url: string | null;
+  cutout_url: string | null;
+  goals: number;
+  assists: number;
+  rating: number | null;
+}
+
+export interface TeamFormationData {
+  formation: string;
+  match_date: string;
+  opponent: string;
+  is_home: boolean;
+  players: FormationPlayer[];
+}
+
+export interface MatchWithTeams {
+  lens_match_id: string;
+  match_date: string;
+  home_team: string;
+  away_team: string;
+  home_score: number | null;
+  away_score: number | null;
+  competition: string | null;
+  home_badge: string | null;
+  away_badge: string | null;
+  home_colour: string | null;
+  away_colour: string | null;
+}
+
+export interface StandingsRow {
+  team_name: string;
+  lens_team_id: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  normalized_name: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  points: number;
+  position: number;
+}
+
+export interface FormTableRow {
+  team_name: string;
+  lens_team_id: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  normalized_name: string;
+  form: string;        // e.g. "WWDLW" (most recent first)
+  form_points: number; // points from last 5
+}
+
+export interface XgTableRow {
+  team_name: string;
+  lens_team_id: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  normalized_name: string;
+  xg_for: number;
+  xg_against: number;
+  xg_diff: number;
+  goals_for: number;
+  goals_against: number;
+  goals_diff: number;
+  matches_played: number;
+}
+
+export interface TeamAnalytics {
+  chance_creation: { x: number; y: number; event_type: string }[];
+  goal_timing: { band: string; goals_for: number; goals_against: number }[];
+  press_height: { team_name: string; avg_x: number; badge_url: string | null }[];
+  foul_data: { team_name: string; fouls: number; avg_x: number; badge_url: string | null }[];
+  pass_network: {
+    players: { player_id: string; name: string; short_name: string; avg_x: number; avg_y: number; passes: number }[];
+    connections: { from_id: string; to_id: string; count: number }[];
+  };
+  pressing_zones: { x: number; y: number; event_type: string }[];
+  press_rank: number;
+}

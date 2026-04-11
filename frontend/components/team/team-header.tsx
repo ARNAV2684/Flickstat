@@ -1,0 +1,177 @@
+import type { TeamProfile } from "@/types/team";
+
+/** "1st", "2nd", "3rd", "4th" ... */
+function ordinal(n: number): string {
+  const rem = n % 100;
+  if (rem >= 11 && rem <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
+
+/** Signed goal difference — "+24", "-7", "0" */
+function formatGD(gf: number, ga: number): string {
+  const gd = gf - ga;
+  if (gd > 0) return `+${gd}`;
+  return String(gd);
+}
+
+interface Props {
+  team: TeamProfile;
+}
+
+export function TeamHeader({ team }: Props) {
+  const colour = team.colour_primary ?? "#ffffff";
+
+  /* ─── Stats strip ───
+   * Order: Position first, then Wins, Draws, Losses, then Goal Difference.
+   * Labels are the full words, not single letters.
+   */
+  const stats: { value: string; label: string; accent?: boolean }[] = [
+    { value: ordinal(team.league_position), label: "Position", accent: true },
+    { value: String(team.wins), label: "Wins" },
+    { value: String(team.draws), label: "Draws" },
+    { value: String(team.losses), label: "Losses" },
+    { value: formatGD(team.goals_for, team.goals_against), label: "GD" },
+  ];
+
+  return (
+    <div
+      className="relative rounded-[var(--radius-card)] overflow-hidden p-5 pb-5"
+      style={{
+        border: `1px solid ${colour}28`,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 32px ${colour}20, 0 0 60px ${colour}10`,
+      }}
+    >
+      {/* ─── Layer 1: Solid team-colour base ─── */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: colour }}
+      />
+
+      {/* ─── Layer 2: Dark glass overlay —
+           lighter on the left (badge side, colour shows through)
+           heavier on the right (text/stats side, stays readable) ─── */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: `linear-gradient(110deg,
+            rgba(10,10,15,0.40) 0%,
+            rgba(10,10,15,0.72) 28%,
+            rgba(10,10,15,0.88) 55%,
+            rgba(10,10,15,0.93) 100%
+          )`,
+        }}
+      />
+
+      {/* ─── Layer 3: Frost sheen — the "glass texture" ─── */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: `
+            radial-gradient(ellipse 60% 80% at 18% 0%, rgba(255,255,255,0.10) 0%, transparent 55%),
+            linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.01) 30%, transparent 60%)
+          `,
+        }}
+      />
+
+      {/* ─── Layer 4: Subtle grain for frosted feel ─── */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-[0.04] mix-blend-overlay"
+        style={{
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+        }}
+      />
+
+      {/* ─── Layer 5: Bottom team colour glow line ─── */}
+      <div
+        className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
+        style={{
+          background: `linear-gradient(90deg, transparent 0%, ${colour}80 50%, transparent 100%)`,
+        }}
+      />
+
+      {/* ═══ CONTENT ═══ */}
+      <div className="relative">
+        {/* Badge + Team name */}
+        <div className="flex items-center gap-3">
+          {team.badge_url ? (
+            <img
+              src={team.badge_url}
+              alt={team.name}
+              className="w-[52px] h-[52px] shrink-0 object-contain"
+              style={{ filter: `drop-shadow(0 0 12px ${colour}50)` }}
+            />
+          ) : (
+            <div
+              className="w-[52px] h-[52px] shrink-0 rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-xl font-bold"
+              style={{
+                borderColor: `${colour}50`,
+                boxShadow: `0 0 20px ${colour}30`,
+              }}
+            >
+              {team.name.charAt(0)}
+            </div>
+          )}
+
+          <h1 className="text-2xl font-bold text-white whitespace-pre-line leading-tight">
+            {team.name}
+          </h1>
+        </div>
+
+        {/* Meta line */}
+        <p className="text-white/60 text-sm mt-2">
+          {team.league ?? "League"}
+          {" \u00B7 2025/26"}
+        </p>
+
+        {/* Quick stats strip — position first, glass pills */}
+        <div className="flex items-center gap-2 mt-4">
+          {stats.map((s) => (
+            <div
+              key={s.label}
+              className="flex-1 rounded-xl px-2 py-2 text-center relative overflow-hidden"
+              style={
+                s.accent
+                  ? {
+                      background: `${colour}1f`,
+                      border: `1px solid ${colour}38`,
+                      boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 18px ${colour}20`,
+                    }
+                  : {
+                      background: "rgba(255,255,255,0.035)",
+                      border: "1px solid rgba(255,255,255,0.06)",
+                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
+                    }
+              }
+            >
+              <p
+                className="text-[15px] tabular-nums font-mono font-bold"
+                style={
+                  s.accent
+                    ? {
+                        color: colour,
+                        textShadow: `0 0 12px ${colour}60`,
+                      }
+                    : { color: "#e8e8e8" }
+                }
+              >
+                {s.value}
+              </p>
+              <p className="text-[8px] uppercase tracking-wide text-white/45 mt-0.5 font-semibold">
+                {s.label}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

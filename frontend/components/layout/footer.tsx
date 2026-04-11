@@ -1,0 +1,67 @@
+import Link from "next/link";
+
+export function Footer() {
+  return (
+    <footer className="relative mt-12 border-t border-white/[0.04]">
+      {/* Subtle gradient top edge */}
+      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/20 to-transparent" />
+
+      <div className="max-w-lg mx-auto px-4 py-8">
+        {/* Brand + tagline */}
+        <div className="flex items-center gap-1.5 mb-4">
+          <span className="text-accent font-black text-sm tracking-tight">
+            flick
+          </span>
+          <span className="text-text-primary font-black text-sm tracking-tight -ml-1.5">
+            stat
+          </span>
+        </div>
+        <p className="text-text-muted text-xs leading-relaxed max-w-[280px]">
+          Stats that hit different. Advanced Premier League data
+          visualisations and storytelling.
+        </p>
+
+        {/* Links row */}
+        <div className="flex flex-wrap gap-x-6 gap-y-2 mt-6">
+          <Link
+            href="/about"
+            className="text-text-secondary text-xs hover:text-accent transition-colors"
+          >
+            About Us
+          </Link>
+          <a
+            href="mailto:flickstat.dev@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
+            className="text-text-secondary text-xs hover:text-accent transition-colors"
+          >
+            Report a Data Issue
+          </a>
+        </div>
+
+        {/* Data correction callout */}
+        <div className="mt-6 p-3 rounded-[var(--radius-card)] bg-white/[0.02] border border-white/[0.04]">
+          <p className="text-text-secondary text-[11px] leading-relaxed">
+            Spotted a mistake? We take data accuracy seriously.
+            If you find any discrepancies in player stats, match data, or profiles,{" "}
+            <a
+              href="mailto:flickstat.dev@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
+              className="text-accent hover:underline"
+            >
+              let us know
+            </a>{" "}
+            and we&apos;ll fix it.
+          </p>
+        </div>
+
+        {/* Source attribution */}
+        <div className="mt-6 pt-4 border-t border-white/[0.03]">
+          <p className="font-mono text-[8px] text-white/[0.08] tracking-[1.5px] uppercase">
+            Data sourced from Transfermarkt, WhoScored, Understat &amp; TheSportsDB
+          </p>
+          <p className="font-mono text-[7px] text-white/[0.06] tracking-[1px] mt-1.5">
+            &copy; {new Date().getFullYear()} FlickStat. Not affiliated with the Premier League.
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,566 @@
+"""
+Lens Data Platform — Master Pipeline Runner
+=============================================
+Runs all scrapers, resolvers, and enrichment in the correct dependency order.
+
+FULL PIPELINE ORDER:
+  Step 1  → Transfermarkt scraper        (raw_transfermarkt_teams, raw_transfermarkt_players)
+  Step 2  → WhoScored profiles scraper   (raw_whoscored_player_profiles)
+  Step 3  → WhoScored events scraper     (raw_whoscored_matches, raw_whoscored_events_players)
+  Step 4  → Understat scraper            (raw_understat_player_profiles, raw_understat_matches, raw_understat_shots_players)
+  Step 5  → Team resolver                (teams, team_external_ids)
+  Step 6  → Player resolver              (players, player_external_ids, player_aliases)
+  Step 7  → WS duplicate cleanup         (players, player_external_ids, player_aliases)
+  Step 8  → Manual nickname merges       (players, player_external_ids, player_aliases)
+  Step 9  → Match resolver               (matches, match_external_ids)
+  Step 10 → TheSportsDB enrichment       (teams+players: badges, photos)
+
+DAILY UPDATE PIPELINE (--daily):
+  Step 1  → WhoScored stats update   → UPSERT goals, assists, rating totals
+  Step 2  → WhoScored events         → INSERT new match events (since last date)
+  Step 3  → Understat stats update   → UPSERT xG, xA totals
+  Step 4  → Understat shots          → INSERT new match shots (since last date)
+  Step 5  → Match resolver           → INSERT only new unresolved matches
+
+Usage:
+  python -m scripts.run_pipeline                          Full pipeline (all steps)
+  python -m scripts.run_pipeline --steps 1,2,3,4          Scrapers only
+  python -m scripts.run_pipeline --steps 5,6,7,8,9        Resolvers only
+  python -m scripts.run_pipeline --steps 10               Re-run TSDB enrichment
+  python -m scripts.run_pipeline --steps 6 --phase 4b     Player resolver WS phase only
+  python -m scripts.run_pipeline --dry-run                Preview (no DB writes)
+  python -m scripts.run_pipeline --stats                  Table counts only
+
+  python -m scripts.run_pipeline --daily                  Daily update (auto-detects cutoff date)
+  python -m scripts.run_pipeline --daily --league La_Liga  Daily update for La Liga (future)
+"""
+
+import argparse
+import asyncio
+import sys
+import time
+from datetime import datetime
+
+from db.client import supabase
+from utils.logger import get_logger
+
+log = get_logger("pipeline")
+
+STEP_NAMES = {
+    1:  "Transfermarkt Scraper",
+    2:  "WhoScored Profiles Scraper",
+    3:  "WhoScored Events Scraper",
+    4:  "Understat Scraper",
+    5:  "Team Resolver",
+    6:  "Player Resolver",
+    7:  "WS Duplicate Cleanup",
+    8:  "Manual Nickname Merges",
+    9:  "Match Resolver",
+    10: "TheSportsDB Enrichment",
+}
+
+DAILY_STEP_NAMES = {
+    1: "WhoScored Stats Update   (UPSERT season totals)",
+    2: "WhoScored Events         (INSERT new matches only)",
+    3: "Understat Stats Update   (UPSERT xG/xA totals)",
+    4: "Understat Shots          (INSERT new matches only)",
+    5: "Match Resolver           (INSERT unresolved matches)",
+}
+
+DEPENDENCIES = {
+    5:  [1, 2, 3, 4],
+    6:  [1, 2, 4],
+    7:  [6],
+    8:  [7],
+    9:  [3, 4, 5],
+    10: [5, 6, 7, 8],
+}
+
+
+# ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+def _banner(step: int, names: dict = STEP_NAMES):
+    log.info("")
+    log.info("=" * 60)
+    log.info(f"  STEP {step}: {names[step]}")
+    log.info("=" * 60)
+
+
+def _success(step: int, elapsed: float):
+    log.info(f"  OK Step {step} completed in {elapsed:.1f}s")
+
+
+def _check_dependencies(steps: list[int]):
+    for step in steps:
+        missing = [d for d in DEPENDENCIES.get(step, []) if d not in steps]
+        if missing:
+            missing_names = ", ".join(f"{d} ({STEP_NAMES[d]})" for d in missing)
+            log.warning(
+                f"Step {step} ({STEP_NAMES[step]}) depends on: {missing_names} "
+                f"— proceeding anyway (ensure raw data already exists in DB)"
+            )
+
+
+def _latest_date(table: str, date_col: str, filter_col: str | None = None) -> str | None:
+    """
+    Generic helper: returns the MAX date from a table's date column.
+    Optional filter_col: if given, only rows where that column IS NOT NULL are considered.
+    Returns ISO date string "YYYY-MM-DD" or None.
+    """
+    try:
+        q = supabase.table(table).select(date_col).order(date_col, desc=True).limit(1)
+        if filter_col:
+            q = q.not_.is_(filter_col, "null")
+        res = q.execute()
+        if res.data:
+            return str(res.data[0][date_col])[:10]
+    except Exception as e:
+        log.warning(f"Could not read latest date from {table}.{date_col}: {e}")
+    return None
+
+
+def get_ws_events_cutoff() -> str | None:
+    """
+    Latest match date already scraped into raw_whoscored_matches.
+    Used as --since for the WhoScored events scraper so it only fetches
+    matches played AFTER the last one already in the DB.
+    """
+    return _latest_date("raw_whoscored_matches", "match_date")
+
+
+def get_us_shots_cutoff() -> str | None:
+    """
+    Latest match date for which Understat shots have been scraped.
+    Looks up the date from raw_understat_matches for the latest scraped_at
+    entry in raw_understat_shots_players — avoids re-scraping completed matches.
+    """
+    try:
+        # Find the most recently scraped match_id_us in shots table
+        res = (
+            supabase.table("raw_understat_shots_players")
+            .select("match_id_us")
+            .order("scraped_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+        if not res.data:
+            return None
+        match_id = res.data[0]["match_id_us"]
+        # Resolve that match_id to a date
+        date_res = (
+            supabase.table("raw_understat_matches")
+            .select("match_date_us")
+            .eq("match_id_us", match_id)
+            .limit(1)
+            .execute()
+        )
+        if date_res.data:
+            return str(date_res.data[0]["match_date_us"])[:10]
+    except Exception as e:
+        log.warning(f"Could not detect Understat shots cutoff: {e}")
+    return None
+
+
+def get_latest_match_date() -> str | None:
+    """
+    Latest PLAYED match date in the canonical matches table (home_score IS NOT NULL).
+    Used only for the --stats display; individual daily steps use their own cutoffs.
+    """
+    return _latest_date("matches", "match_date", filter_col="home_score")
+
+
+# ─── FULL PIPELINE STEP RUNNERS ──────────────────────────────────────────────
+
+async def run_step_1():
+    from scrapers.transfermarkt import main as tm_main
+    await tm_main()
+
+
+def run_step_2():
+    from scrapers.whoscored_profiles import main as ws_profiles_main
+    ws_profiles_main()
+
+
+def run_step_3(since_date: str | None = None):
+    from scrapers.whoscored_events import main as ws_events_main
+    ws_events_main(since_date=since_date)
+
+
+async def run_step_4(matches_only: bool = False, since_date: str | None = None):
+    from scrapers.understat import main as us_main
+    await us_main(matches_only=matches_only, since_date=since_date)
+
+
+def run_step_5(dry_run: bool = False):
+    from resolver.team_resolver import resolve_teams
+    resolve_teams(dry_run=dry_run)
+
+
+def run_step_6(phase: str | None = None):
+    from resolver.resolver_players import run as resolve_players
+    resolve_players(phase=phase)
+
+
+def run_step_7():
+    from resolver.cleanup_ws_dupes import run as cleanup_dupes
+    cleanup_dupes()
+
+
+def run_step_8():
+    from resolver.manual_merges import run as manual_merges
+    manual_merges()
+
+
+def run_step_9(dry_run: bool = False):
+    from resolver.match_resolver import resolve_matches
+    resolve_matches(dry_run=dry_run)
+
+
+def run_step_10(dry_run: bool = False):
+    from enrichment.thesportsdb import enrich_teams, enrich_players
+    enrich_teams(dry_run=dry_run)
+    enrich_players(dry_run=dry_run)
+
+
+# ─── DAILY UPDATE STEP RUNNERS ───────────────────────────────────────────────
+
+def run_daily_step_1(league: str = "EPL"):
+    """WhoScored stats update — UPSERT all player season totals."""
+    from scrapers.whoscored_stats_update import main as ws_stats_main
+    ws_stats_main(league=league)
+
+
+def run_daily_step_2(since_date: str | None = None):
+    """WhoScored events — INSERT new matches since cutoff date."""
+    from scrapers.whoscored_events import main as ws_events_main
+    ws_events_main(since_date=since_date)
+
+
+async def run_daily_step_3(league: str = "EPL"):
+    """Understat stats update — UPSERT all player xG/xA totals."""
+    from scrapers.understat_stats_update import run_async as us_stats_run
+    await us_stats_run(league=league)
+
+
+async def run_daily_step_4(since_date: str | None = None):
+    """Understat shots — INSERT new match shots since cutoff date."""
+    from scrapers.understat import main as us_main
+    await us_main(matches_only=True, since_date=since_date)
+
+
+def run_daily_step_5(dry_run: bool = False):
+    """Match resolver — INSERT only unresolved raw matches."""
+    from resolver.match_resolver import resolve_matches
+    resolve_matches(dry_run=dry_run)
+
+
+# ─── STATS ───────────────────────────────────────────────────────────────────
+
+def show_stats():
+    tables = [
+        ("raw_transfermarkt_teams",       "RAW"),
+        ("raw_transfermarkt_players",     "RAW"),
+        ("raw_whoscored_player_profiles", "RAW"),
+        ("raw_whoscored_matches",         "RAW"),
+        ("raw_whoscored_events_players",  "RAW"),
+        ("raw_understat_player_profiles", "RAW"),
+        ("raw_understat_matches",         "RAW"),
+        ("raw_understat_shots_players",   "RAW"),
+        ("teams",                         "CANONICAL"),
+        ("team_external_ids",             "CANONICAL"),
+        ("players",                       "CANONICAL"),
+        ("player_external_ids",           "CANONICAL"),
+        ("player_aliases",                "CANONICAL"),
+        ("matches",                       "CANONICAL"),
+        ("match_external_ids",            "CANONICAL"),
+        ("raw_thesportsdb_teams",         "ENRICHMENT"),
+        ("raw_thesportsdb_players",       "ENRICHMENT"),
+    ]
+
+    log.info("")
+    log.info("=" * 60)
+    log.info("  PIPELINE TABLE STATS")
+    log.info("=" * 60)
+
+    current_group = None
+    for table, group in tables:
+        if group != current_group:
+            log.info(f"\n  [{group}]")
+            current_group = group
+        try:
+            res = supabase.table(table).select("*", count="exact", head=True).execute()
+            count = res.count if res.count is not None else "?"
+        except Exception:
+            count = "ERROR"
+        log.info(f"    {table:<40} {count:>8} rows")
+
+    try:
+        res = (supabase.table("players")
+               .select("*", count="exact", head=True)
+               .not_.is_("photo_url", "null")
+               .execute())
+        log.info(f"\n  Players with photo_url: {res.count}")
+    except Exception:
+        pass
+
+    try:
+        res = (supabase.table("teams")
+               .select("*", count="exact", head=True)
+               .not_.is_("badge_url", "null")
+               .execute())
+        log.info(f"  Teams with badge_url:   {res.count}")
+    except Exception:
+        pass
+
+    latest = get_latest_match_date()
+    log.info(f"  Latest match date:      {latest or 'none'}")
+    log.info("")
+
+
+# ─── FULL PIPELINE ───────────────────────────────────────────────────────────
+
+async def run_pipeline(
+    steps: list[int],
+    dry_run: bool = False,
+    phase: str | None = None,
+):
+    started_at = datetime.now()
+    log.info("")
+    log.info("╔══════════════════════════════════════════════════════════╗")
+    log.info("║          LENS DATA PLATFORM — MASTER PIPELINE           ║")
+    log.info(f"║  Started:  {started_at.strftime('%Y-%m-%d %H:%M:%S')}                           ║")
+    log.info(f"║  Steps:    {', '.join(str(s) for s in steps):<48} ║")
+    log.info(f"║  Dry-run:  {'YES' if dry_run else 'NO':<48} ║")
+    log.info("╚══════════════════════════════════════════════════════════╝")
+
+    _check_dependencies(steps)
+
+    total_start = time.time()
+
+    for step in sorted(steps):
+        _banner(step)
+        t0 = time.time()
+
+        try:
+            if step == 1:
+                await run_step_1()
+            elif step == 2:
+                run_step_2()
+            elif step == 3:
+                run_step_3()
+            elif step == 4:
+                await run_step_4()
+            elif step == 5:
+                run_step_5(dry_run=dry_run)
+            elif step == 6:
+                run_step_6(phase=phase)
+            elif step == 7:
+                if dry_run:
+                    log.info("  [dry-run] Skipping WS duplicate cleanup")
+                else:
+                    run_step_7()
+            elif step == 8:
+                if dry_run:
+                    log.info("  [dry-run] Skipping manual merges")
+                else:
+                    run_step_8()
+            elif step == 9:
+                run_step_9(dry_run=dry_run)
+            elif step == 10:
+                run_step_10(dry_run=dry_run)
+            else:
+                log.warning(f"  Unknown step {step} — skipping")
+                continue
+
+            _success(step, time.time() - t0)
+
+        except KeyboardInterrupt:
+            log.warning(f"\n  Pipeline interrupted at Step {step}.")
+            sys.exit(1)
+
+        except Exception as exc:
+            log.error(f"  FAILED Step {step} ({STEP_NAMES[step]}) FAILED: {exc}")
+            log.error(f"  Resume with:  python -m scripts.run_pipeline --steps {step}")
+            sys.exit(1)
+
+    total = time.time() - total_start
+    log.info("")
+    log.info("╔══════════════════════════════════════════════════════════╗")
+    log.info("║                  PIPELINE COMPLETE OK                   ║")
+    log.info(f"║  Total time: {total:.1f}s{' ' * (44 - len(f'{total:.1f}'))}║")
+    log.info("╚══════════════════════════════════════════════════════════╝")
+
+    if sorted(steps) == list(range(1, 11)):
+        show_stats()
+
+
+# ─── DAILY PIPELINE ──────────────────────────────────────────────────────────
+
+async def run_daily(league: str = "EPL", dry_run: bool = False):
+    """
+    Daily incremental update pipeline.
+
+    Automatically detects the latest match date in the DB and only
+    scrapes match events/shots for matches played after that date.
+    Player season totals (goals, assists, xG etc.) are always fully
+    upserted since they accumulate with every gameweek.
+
+    Tables updated:
+      raw_whoscored_player_profiles  ← UPSERT (season totals)
+      raw_whoscored_matches          ← INSERT new matches
+      raw_whoscored_events_players   ← INSERT new match events
+      raw_understat_player_profiles  ← UPSERT (xG/xA totals)
+      raw_understat_matches          ← INSERT new matches
+      raw_understat_shots_players    ← INSERT new match shots
+      matches                        ← INSERT new canonical matches
+      match_external_ids             ← INSERT new mappings
+    """
+    started_at = datetime.now()
+
+    # Each step detects its own cutoff independently from its own source table.
+    # This prevents one stale/future date from blocking all steps.
+    ws_events_since  = get_ws_events_cutoff()   # latest date in raw_whoscored_matches
+    us_shots_since   = get_us_shots_cutoff()    # latest date shots were scraped for
+    display_since    = get_latest_match_date()  # for display only (latest played match)
+
+    log.info("")
+    log.info("╔══════════════════════════════════════════════════════════╗")
+    log.info("║         LENS DATA PLATFORM — DAILY UPDATE               ║")
+    log.info(f"║  Started:      {started_at.strftime('%Y-%m-%d %H:%M:%S')}                       ║")
+    log.info(f"║  League:       {league:<45} ║")
+    log.info(f"║  Latest played:{display_since or 'none':<45} ║")
+    log.info(f"║  WS events since: {ws_events_since or 'none (full scrape)':<42} ║")
+    log.info(f"║  US shots since:  {us_shots_since or 'none (full scrape)':<42} ║")
+    log.info(f"║  Dry-run:      {'YES' if dry_run else 'NO':<45} ║")
+    log.info("╚══════════════════════════════════════════════════════════╝")
+
+    total_start = time.time()
+
+    for step in range(1, 6):
+        _banner(step, DAILY_STEP_NAMES)
+        t0 = time.time()
+
+        try:
+            if step == 1:
+                if dry_run:
+                    log.info("  [dry-run] Skipping WhoScored stats update")
+                else:
+                    run_daily_step_1(league=league)
+
+            elif step == 2:
+                if dry_run:
+                    log.info(f"  [dry-run] Would scrape WS events since {ws_events_since}")
+                else:
+                    run_daily_step_2(since_date=ws_events_since)
+
+            elif step == 3:
+                if dry_run:
+                    log.info("  [dry-run] Skipping Understat stats update")
+                else:
+                    await run_daily_step_3(league=league)
+
+            elif step == 4:
+                if dry_run:
+                    log.info(f"  [dry-run] Would scrape US shots since {us_shots_since}")
+                else:
+                    await run_daily_step_4(since_date=us_shots_since)
+
+            elif step == 5:
+                run_daily_step_5(dry_run=dry_run)
+
+            _success(step, time.time() - t0)
+
+        except KeyboardInterrupt:
+            log.warning(f"\n  Daily update interrupted at Step {step}.")
+            sys.exit(1)
+
+        except Exception as exc:
+            log.error(f"  FAILED Daily Step {step} ({DAILY_STEP_NAMES[step]}) FAILED: {exc}")
+            log.error("  Fix the error above and re-run --daily")
+            sys.exit(1)
+
+    total = time.time() - total_start
+    log.info("")
+    log.info("╔══════════════════════════════════════════════════════════╗")
+    log.info("║               DAILY UPDATE COMPLETE OK                  ║")
+    log.info(f"║  Total time: {total:.1f}s{' ' * (44 - len(f'{total:.1f}'))}║")
+    log.info("╚══════════════════════════════════════════════════════════╝")
+
+    show_stats()
+
+
+# ─── CLI ─────────────────────────────────────────────────────────────────────
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Lens Data Platform — Master Pipeline Runner",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python -m scripts.run_pipeline                      Full pipeline
+  python -m scripts.run_pipeline --steps 1,2,3,4      Scrapers only
+  python -m scripts.run_pipeline --steps 5,6,7,8,9    Resolvers only
+  python -m scripts.run_pipeline --steps 10           Re-run TSDB enrichment
+  python -m scripts.run_pipeline --steps 6 --phase 4b WS player resolution only
+  python -m scripts.run_pipeline --dry-run            Preview (no DB writes)
+  python -m scripts.run_pipeline --stats              Table counts only
+
+  python -m scripts.run_pipeline --daily              Daily update (EPL, auto-detect date)
+  python -m scripts.run_pipeline --daily --league La_Liga  Daily update for La Liga
+        """,
+    )
+    parser.add_argument(
+        "--steps",
+        type=str,
+        default=",".join(str(i) for i in range(1, 11)),
+        help="Comma-separated step numbers for full pipeline (default: 1-10)",
+    )
+    parser.add_argument(
+        "--daily",
+        action="store_true",
+        help="Run daily incremental update (auto-detects cutoff date)",
+    )
+    parser.add_argument(
+        "--league",
+        type=str,
+        default="EPL",
+        help="League to update in --daily mode (default: EPL)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview without writing to DB",
+    )
+    parser.add_argument(
+        "--phase",
+        type=str,
+        choices=["4a", "4b", "4c"],
+        default=None,
+        help="Player resolver phase (only when step 6 is selected)",
+    )
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="Print current table row counts and exit",
+    )
+    args = parser.parse_args()
+
+    if args.stats:
+        show_stats()
+        return
+
+    if args.daily:
+        asyncio.run(run_daily(league=args.league, dry_run=args.dry_run))
+        return
+
+    steps = [int(s.strip()) for s in args.steps.split(",")]
+    invalid = [s for s in steps if s not in STEP_NAMES]
+    if invalid:
+        log.error(f"Invalid step numbers: {invalid}. Valid steps: 1–10")
+        sys.exit(1)
+
+    asyncio.run(run_pipeline(steps, dry_run=args.dry_run, phase=args.phase))
+
+
+if __name__ == "__main__":
+    main()

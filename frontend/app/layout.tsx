@@ -1,0 +1,56 @@
+import type { Metadata, Viewport } from "next";
+import { Outfit } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
+import "./globals.css";
+import { Header } from "@/components/layout/header";
+import { Footer } from "@/components/layout/footer";
+import { BottomNav } from "@/components/layout/bottom-nav";
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
+  display: "swap",
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "FlickStat — Stats that hit different.",
+  description:
+    "Shot maps, xG analysis, heatmaps, and advanced stats for the Premier League 2025/26 season.",
+  openGraph: {
+    title: "FlickStat — Stats that hit different.",
+    description: "Advanced EPL stats and visualizations.",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  themeColor: "#202020",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className={`h-full ${outfit.variable} ${geistMono.variable}`}>
+      <body className="min-h-full flex flex-col">
+        <Header />
+        <main className="flex-1 pb-[var(--spacing-bottom-nav)]">
+          {children}
+          <Footer />
+        </main>
+        <BottomNav />
+      </body>
+    </html>
+  );
+}
