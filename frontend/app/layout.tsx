@@ -20,9 +20,8 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-export const metadataBase = new URL("https://www.flickstat.com");
-
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.flickstat.com"),
   title: "FlickStat — Stats that hit different.",
   description:
     "Shot maps, xG analysis, heatmaps and advanced stats for the Premier League 2025/26 season.",
