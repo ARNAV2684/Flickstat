@@ -178,9 +178,6 @@ export async function HomeContent() {
         <p className="text-[12px] text-white/30 font-medium">
           Stats that hit different.
         </p>
-        <p className="font-mono text-[8px] text-white/[0.1] mt-1 tracking-[2px] uppercase">
-          EPL 2025/26 &middot; {scorers.length} players tracked
-        </p>
       </div>
 
       <div className="space-y-8">

@@ -12,6 +12,7 @@ import {
   SITUATION_LABELS,
   BODY_LABELS,
 } from "@/lib/utils/shot-map";
+import { formatMatchLabel } from "@/lib/utils/match-label";
 
 /* ─── Filter config ─── */
 type ShotFilter = "all" | "goals" | "on_target";
@@ -127,9 +128,10 @@ interface ShotMapProps {
   shots: Shot[];
   playerName: string;
   teamColour: string | null;
+  teamName: string | null;
 }
 
-export function ShotMapFull({ shots, playerName, teamColour }: ShotMapProps) {
+export function ShotMapFull({ shots, playerName, teamColour, teamName }: ShotMapProps) {
   const uid = useId();
   const [selectedShot, setSelectedShot] = useState<Shot | null>(null);
   const [activeFilter, setActiveFilter] = useState<ShotFilter>("all");
@@ -137,6 +139,7 @@ export function ShotMapFull({ shots, playerName, teamColour }: ShotMapProps) {
   const transformRef = useRef<Transform>(IDENTITY);
   const svgRef = useRef<SVGSVGElement>(null);
   const gestureRef = useRef<Gesture>({ mode: "none", totalMove: 0 });
+  const lastTouchRef = useRef(0);
   const mouseDragRef = useRef<{
     startX: number;
     startY: number;
@@ -276,6 +279,7 @@ export function ShotMapFull({ shots, playerName, teamColour }: ShotMapProps) {
             transformRef={transformRef}
             setTransform={setTransform}
             gestureRef={gestureRef}
+            lastTouchRef={lastTouchRef}
             mouseDragRef={mouseDragRef}
             isZoomed={isZoomed}
             s={s}
@@ -365,6 +369,9 @@ export function ShotMapFull({ shots, playerName, teamColour }: ShotMapProps) {
           <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
             <p className="text-white/80 text-[13px] font-medium mb-1.5">
               {resultLabel(selectedShot.result)} · {selectedShot.minute}&apos;
+              <span className="text-white/35 font-normal ml-1.5">
+                {formatMatchLabel(selectedShot.home_team, selectedShot.away_team, selectedShot.match_date, teamName)}
+              </span>
             </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               <div className="flex justify-between">
@@ -437,6 +444,7 @@ interface ShotMapSvgProps {
   transformRef: React.RefObject<Transform>;
   setTransform: React.Dispatch<React.SetStateAction<Transform>>;
   gestureRef: React.RefObject<Gesture>;
+  lastTouchRef: React.RefObject<number>;
   mouseDragRef: React.RefObject<{
     startX: number;
     startY: number;
@@ -479,6 +487,7 @@ function ShotMapSvg({
   transformRef,
   setTransform,
   gestureRef,
+  lastTouchRef,
   mouseDragRef,
   isZoomed,
   s,
@@ -647,6 +656,7 @@ function ShotMapSvg({
       ) {
         const shot = findNearestShot(g.startTouch.x, g.startTouch.y);
         setSelectedShot(shot);
+        (lastTouchRef as React.MutableRefObject<number>).current = Date.now();
       }
       if (e.touches.length === 0) {
         (gestureRef as React.MutableRefObject<Gesture>).current = { mode: "none", totalMove: 0 };
@@ -681,7 +691,7 @@ function ShotMapSvg({
       svg.removeEventListener("touchcancel", handleTouchEnd);
       svg.removeEventListener("wheel", handleWheel);
     };
-  }, [clientToViewBox, findNearestShot, setT, svgRef, gestureRef, transformRef, setSelectedShot]);
+  }, [clientToViewBox, findNearestShot, setT, svgRef, gestureRef, transformRef, lastTouchRef, setSelectedShot]);
 
   /* ── Desktop mouse-drag pan ── */
   const handleMouseDown = useCallback(
@@ -721,10 +731,21 @@ function ShotMapSvg({
     (mouseDragRef as React.MutableRefObject<typeof mouseDragRef.current>).current = null;
   }, [mouseDragRef]);
 
-  const handleBackgroundClick = useCallback(() => {
+  const handleBackgroundClick = useCallback((e: React.MouseEvent) => {
+    if (Date.now() - lastTouchRef.current < 400) return;
     if (mouseDragRef.current?.moving) return;
-    setSelectedShot(null);
-  }, [setSelectedShot, mouseDragRef]);
+    // Try to find a shot near the click point
+    const svg = svgRef.current;
+    if (svg) {
+      const rect = svg.getBoundingClientRect();
+      const vx = ((e.clientX - rect.left) / rect.width) * VB_W;
+      const vy = ((e.clientY - rect.top) / rect.height) * VB_H;
+      const shot = findNearestShot(vx, vy);
+      setSelectedShot(shot); // null if no shot nearby → clears selection
+    } else {
+      setSelectedShot(null);
+    }
+  }, [setSelectedShot, mouseDragRef, lastTouchRef, svgRef, findNearestShot]);
 
   return (
     <svg
@@ -738,6 +759,7 @@ function ShotMapSvg({
       }}
       onClick={handleBackgroundClick}
       onMouseLeave={() => {
+        if (Date.now() - lastTouchRef.current < 400) return;
         setSelectedShot(null);
         (mouseDragRef as React.MutableRefObject<typeof mouseDragRef.current>).current = null;
       }}

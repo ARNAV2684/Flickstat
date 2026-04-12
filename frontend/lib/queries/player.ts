@@ -48,11 +48,9 @@ export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
   cacheLife("hours");
   cacheTag("player");
 
-  const { data, error } = await supabase
-    .from("raw_understat_shots_players")
-    .select("x, y, xg, result, situation, shot_type, last_action, minute, player_id_us")
-    .eq("player_id_us", playerIdUs)
-    .order("minute", { ascending: true });
+  const { data, error } = await supabase.rpc("get_player_shots", {
+    p_player_id_us: playerIdUs,
+  });
 
   if (error) {
     console.error("getPlayerShots error:", error);

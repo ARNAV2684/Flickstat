@@ -27,7 +27,7 @@ export function XgSplits({ xgTable }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-1">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-1">
         xG Performance
       </p>
       <p className="text-[10px] text-white/25 mb-3">

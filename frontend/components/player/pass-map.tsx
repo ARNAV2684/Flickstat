@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useRef, useEffect, useId } from "react";
 import type { PassEvent, PassFilter } from "@/types/player";
+import { formatMatchLabel } from "@/lib/utils/match-label";
 
 /* ─── Filter config ───
  *
@@ -30,6 +31,8 @@ function isCorner(p: PassEvent): boolean {
 const CORNER_TAB_THRESHOLD = 5;
 
 /* ─── SVG coordinate system (horizontal pitch, 680×440 viewBox) ─── */
+const VB_W = 680;
+const VB_H = 440;
 const PAD_X = 20;
 const PAD_Y = 15;
 const PITCH_W = 640;
@@ -44,6 +47,12 @@ function toSvgX(wsX: number) {
 function toSvgY(wsY: number) {
   return PAD_Y + ((100 - wsY) / 100) * PITCH_H;
 }
+
+/* ─── Zoom constants ─── */
+const MIN_SCALE = 1;
+const MAX_SCALE = 4;
+const TAP_MOVE_THRESHOLD = 6;
+const TAP_HIT_RADIUS_WS = 15; // WhoScored coordinate units
 
 /* ─── Zone labels for info bar ─── */
 function classifyZone(x: number, y: number): string {
@@ -104,6 +113,35 @@ function getArrowStyle(
   }
 }
 
+/* ─── Transform types ─── */
+interface Transform {
+  scale: number;
+  tx: number;
+  ty: number;
+}
+
+const IDENTITY: Transform = { scale: 1, tx: 0, ty: 0 };
+
+function clampTransform(t: Transform): Transform {
+  const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, t.scale));
+  const minTx = VB_W * (1 - scale);
+  const minTy = VB_H * (1 - scale);
+  return {
+    scale,
+    tx: Math.max(minTx, Math.min(0, t.tx)),
+    ty: Math.max(minTy, Math.min(0, t.ty)),
+  };
+}
+
+interface Gesture {
+  mode: "none" | "pinch" | "tap" | "pan";
+  startTouch?: { x: number; y: number };
+  startTransform?: Transform;
+  startDist?: number;
+  startCenterWorld?: { x: number; y: number };
+  totalMove: number;
+}
+
 /* ═══════════════════════════════════════════════════════════
    MAIN COMPONENT
    ═══════════════════════════════════════════════════════════ */
@@ -111,11 +149,24 @@ interface PassMapProps {
   passes: PassEvent[];
   playerName: string;
   teamColour: string | null;
+  teamName: string | null;
 }
 
-export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
+export function PassMap({ passes, playerName, teamColour, teamName }: PassMapProps) {
+  const uid = useId();
   const [activeFilter, setActiveFilter] = useState<PassFilter>("all");
   const [selectedPass, setSelectedPass] = useState<PassEvent | null>(null);
+  const [transform, setTransform] = useState<Transform>(IDENTITY);
+  const transformRef = useRef<Transform>(IDENTITY);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const gestureRef = useRef<Gesture>({ mode: "none", totalMove: 0 });
+  const lastTouchRef = useRef(0);
+  const mouseDragRef = useRef<{
+    startX: number;
+    startY: number;
+    startT: Transform;
+    moving: boolean;
+  } | null>(null);
 
   const colour = teamColour || "#ffffff";
 
@@ -178,51 +229,274 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
     regularPasses = successful.filter((p) => !p.is_key_pass);
   }
 
-  /* ─── Tap/click handler — find nearest pass ─── */
-  function handleInteraction(
-    e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>,
-  ) {
-    const svg = e.currentTarget;
+  /* ─── All visible passes for hit detection ─── */
+  const allVisible = useMemo(
+    () => [...regularPasses, ...progressivePasses, ...keyPasses],
+    [regularPasses, progressivePasses, keyPasses],
+  );
+
+  /* ─── Zoom helpers ─── */
+  const setT = useCallback((next: Transform) => {
+    const c = clampTransform(next);
+    transformRef.current = c;
+    setTransform(c);
+  }, []);
+
+  const clientToViewBox = useCallback((clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
     const rect = svg.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * VB_W,
+      y: ((clientY - rect.top) / rect.height) * VB_H,
+    };
+  }, []);
 
-    let clientX: number, clientY: number;
-    if ("touches" in e) {
-      if (e.touches.length === 0) return;
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
-    } else {
-      clientX = e.clientX;
-      clientY = e.clientY;
-    }
+  /** Squared distance from point (px,py) to line segment (ax,ay)→(bx,by) */
+  const distToSegmentSq = useCallback(
+    (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return (px - ax) ** 2 + (py - ay) ** 2; // zero-length segment
+      // Clamp projection parameter to [0,1] so we stay on the segment
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+      const projX = ax + t * dx;
+      const projY = ay + t * dy;
+      return (px - projX) ** 2 + (py - projY) ** 2;
+    },
+    [],
+  );
 
-    // Map screen → viewBox (680×440)
-    const svgX = ((clientX - rect.left) / rect.width) * 680;
-    const svgY = ((clientY - rect.top) / rect.height) * 440;
+  /** Find nearest pass LINE to a tap point in viewBox coords (accounting for transform).
+   *  Searches regular → progressive → key so key passes win ties (rendered on top). */
+  const findNearestPass = useCallback(
+    (vx: number, vy: number): PassEvent | null => {
+      const t = transformRef.current;
+      // Convert viewBox tap → world SVG coords
+      const worldX = (vx - t.tx) / t.scale;
+      const worldY = (vy - t.ty) / t.scale;
+      // Convert world SVG → WhoScored coords
+      const wsX = ((worldX - PAD_X) / PITCH_W) * 100;
+      const wsY = 100 - ((worldY - PAD_Y) / PITCH_H) * 100;
 
-    // Convert SVG → WS coords
-    const wsX = ((svgX - PAD_X) / PITCH_W) * 100;
-    const wsY = 100 - ((svgY - PAD_Y) / PITCH_H) * 100;
-
-    const pool = [...keyPasses, ...progressivePasses, ...regularPasses];
-
-    let best: PassEvent | null = null;
-    let bestDist = Infinity;
-    for (const p of pool) {
-      const dx = wsX - p.x;
-      const dy = wsY - p.y;
-      const d = dx * dx + dy * dy;
-      if (d < bestDist) {
-        bestDist = d;
-        best = p;
+      let best: PassEvent | null = null;
+      let bestDist = TAP_HIT_RADIUS_WS * TAP_HIT_RADIUS_WS;
+      // Iterate regular → progressive → key so that key passes (on top visually)
+      // win ties via <= (later entries overwrite at equal distance)
+      for (const p of allVisible) {
+        const d = distToSegmentSq(wsX, wsY, p.x, p.y, p.end_x, p.end_y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = p;
+        }
       }
-    }
+      return best;
+    },
+    [allVisible, distToSegmentSq],
+  );
 
-    if (best && bestDist < 225) {
-      setSelectedPass(best);
-    } else {
-      setSelectedPass(null);
-    }
-  }
+  /* ── Native touch + wheel listeners (passive: false to preventDefault) ── */
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const a = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        const b = clientToViewBox(e.touches[1].clientX, e.touches[1].clientY);
+        const dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        const cur = transformRef.current;
+        gestureRef.current = {
+          mode: "pinch",
+          startDist: dist,
+          startTransform: cur,
+          startCenterWorld: {
+            x: (cx - cur.tx) / cur.scale,
+            y: (cy - cur.ty) / cur.scale,
+          },
+          totalMove: 0,
+        };
+      } else if (e.touches.length === 1) {
+        const t = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        gestureRef.current = {
+          mode: "tap",
+          startTouch: t,
+          startTransform: transformRef.current,
+          totalMove: 0,
+        };
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      const g = gestureRef.current;
+      if (g.mode === "none") return;
+      e.preventDefault();
+
+      if (
+        g.mode === "pinch" &&
+        e.touches.length === 2 &&
+        g.startTransform &&
+        g.startDist &&
+        g.startCenterWorld
+      ) {
+        const a = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        const b = clientToViewBox(e.touches[1].clientX, e.touches[1].clientY);
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        const newScale = g.startTransform.scale * (dist / g.startDist);
+        const clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+        setT({
+          scale: clamped,
+          tx: cx - g.startCenterWorld.x * clamped,
+          ty: cy - g.startCenterWorld.y * clamped,
+        });
+      } else if (
+        (g.mode === "tap" || g.mode === "pan") &&
+        e.touches.length === 1 &&
+        g.startTouch &&
+        g.startTransform
+      ) {
+        const t = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
+        const dx = t.x - g.startTouch.x;
+        const dy = t.y - g.startTouch.y;
+        const moved = Math.hypot(dx, dy);
+        if (moved > g.totalMove) g.totalMove = moved;
+        if (g.mode === "tap" && moved > TAP_MOVE_THRESHOLD && g.startTransform.scale > 1) {
+          g.mode = "pan";
+        }
+        if (g.mode === "pan") {
+          setT({
+            scale: g.startTransform.scale,
+            tx: g.startTransform.tx + dx,
+            ty: g.startTransform.ty + dy,
+          });
+        }
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      const g = gestureRef.current;
+      if (
+        g.mode === "tap" &&
+        g.totalMove < TAP_MOVE_THRESHOLD &&
+        g.startTouch &&
+        e.touches.length === 0
+      ) {
+        const pass = findNearestPass(g.startTouch.x, g.startTouch.y);
+        setSelectedPass(pass);
+        lastTouchRef.current = Date.now();
+      }
+      if (e.touches.length === 0) {
+        gestureRef.current = { mode: "none", totalMove: 0 };
+      }
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const v = clientToViewBox(e.clientX, e.clientY);
+      const cur = transformRef.current;
+      const worldX = (v.x - cur.tx) / cur.scale;
+      const worldY = (v.y - cur.ty) / cur.scale;
+      const newScale = cur.scale * (1 - e.deltaY * 0.0025);
+      const clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+      setT({
+        scale: clamped,
+        tx: v.x - worldX * clamped,
+        ty: v.y - worldY * clamped,
+      });
+    };
+
+    svg.addEventListener("touchstart", handleTouchStart, { passive: false });
+    svg.addEventListener("touchmove", handleTouchMove, { passive: false });
+    svg.addEventListener("touchend", handleTouchEnd);
+    svg.addEventListener("touchcancel", handleTouchEnd);
+    svg.addEventListener("wheel", handleWheel, { passive: false });
+
+    return () => {
+      svg.removeEventListener("touchstart", handleTouchStart);
+      svg.removeEventListener("touchmove", handleTouchMove);
+      svg.removeEventListener("touchend", handleTouchEnd);
+      svg.removeEventListener("touchcancel", handleTouchEnd);
+      svg.removeEventListener("wheel", handleWheel);
+    };
+  }, [clientToViewBox, findNearestPass, setT]);
+
+  /* ── Desktop mouse-drag pan (only when zoomed) ── */
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      if (transformRef.current.scale <= 1) return;
+      const v = clientToViewBox(e.clientX, e.clientY);
+      mouseDragRef.current = {
+        startX: v.x,
+        startY: v.y,
+        startT: transformRef.current,
+        moving: false,
+      };
+    },
+    [clientToViewBox],
+  );
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      const drag = mouseDragRef.current;
+      if (!drag) return;
+      const v = clientToViewBox(e.clientX, e.clientY);
+      const dx = v.x - drag.startX;
+      const dy = v.y - drag.startY;
+      if (Math.hypot(dx, dy) > 3) drag.moving = true;
+      if (drag.moving) {
+        setT({
+          scale: drag.startT.scale,
+          tx: drag.startT.tx + dx,
+          ty: drag.startT.ty + dy,
+        });
+      }
+    },
+    [clientToViewBox, setT],
+  );
+
+  const handleMouseUp = useCallback(() => {
+    mouseDragRef.current = null;
+  }, []);
+
+  /* ── Desktop click-to-select (suppressed after touch) ── */
+  const handleSvgClick = useCallback(
+    (e: React.MouseEvent) => {
+      if (Date.now() - lastTouchRef.current < 400) return;
+      if (mouseDragRef.current?.moving) return;
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const vx = ((e.clientX - rect.left) / rect.width) * VB_W;
+      const vy = ((e.clientY - rect.top) / rect.height) * VB_H;
+      const pass = findNearestPass(vx, vy);
+      setSelectedPass(pass);
+    },
+    [findNearestPass],
+  );
+
+  const s = transform.scale;
+  const isZoomed = s > 1.001;
+
+  // Unique SVG IDs to avoid collisions
+  const clipId = `passmap-clip-${uid}`;
+  const tintId = `passGlassTint-${uid}`;
+  const glowId = `kpGlow-${uid}`;
+  const arrRegId = `arrReg-${uid}`;
+  const arrProgId = `arrProg-${uid}`;
+  const arrKeyId = `arrKey-${uid}`;
+
+  // Map marker names to unique IDs
+  const markerIds: Record<string, string> = {
+    arrReg: arrRegId,
+    arrProg: arrProgId,
+    arrKey: arrKeyId,
+  };
 
   if (passes.length === 0) return null;
 
@@ -287,6 +561,25 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
           </div>
         </div>
 
+        {/* ── Zoom indicator ── */}
+        <div className="flex items-center justify-end mb-2">
+          {isZoomed ? (
+            <button
+              onClick={() => {
+                setT(IDENTITY);
+                setSelectedPass(null);
+              }}
+              className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/55 hover:text-white/85 px-2 py-0.5 rounded border border-white/10 hover:border-white/25 transition-colors"
+            >
+              Reset · {transform.scale.toFixed(1)}×
+            </button>
+          ) : (
+            <span className="font-mono text-[9px] font-medium text-white/25 tracking-wide">
+              Pinch to zoom
+            </span>
+          )}
+        </div>
+
         {/* ── Pitch container — glassmorphism ── */}
         <div
           className="relative w-full overflow-hidden rounded-lg"
@@ -310,55 +603,65 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
 
           {/* SVG — pitch lines + pass arrows */}
           <svg
-            viewBox="0 0 680 440"
+            ref={svgRef}
+            viewBox={`0 0 ${VB_W} ${VB_H}`}
             preserveAspectRatio="none"
             className="absolute inset-0 w-full h-full"
-            onClick={handleInteraction}
-            onTouchStart={handleInteraction}
+            style={{
+              touchAction: "none",
+              cursor: isZoomed ? (mouseDragRef.current?.moving ? "grabbing" : "grab") : "default",
+            }}
+            onClick={handleSvgClick}
+            onMouseLeave={() => {
+              if (Date.now() - lastTouchRef.current < 400) return;
+              setSelectedPass(null);
+              mouseDragRef.current = null;
+            }}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
           >
             <defs>
+              <clipPath id={clipId}>
+                <rect x={0} y={0} width={VB_W} height={VB_H} />
+              </clipPath>
+
               {/* Team-colour glass tint */}
-              <linearGradient
-                id="passGlassTint"
-                x1="0.6"
-                y1="0"
-                x2="0.2"
-                y2="1"
-              >
+              <linearGradient id={tintId} x1="0.6" y1="0" x2="0.2" y2="1">
                 <stop offset="0%" stopColor={colour} stopOpacity="0.035" />
                 <stop offset="100%" stopColor={colour} stopOpacity="0.008" />
               </linearGradient>
 
-              {/* Arrow markers — team colour at different intensities */}
+              {/* Arrow markers — scaled inversely so arrowheads stay consistent */}
               <marker
-                id="arrReg"
+                id={arrRegId}
                 viewBox="0 0 8 6"
                 refX="7"
                 refY="3"
-                markerWidth="3.5"
-                markerHeight="2.5"
+                markerWidth={3.5 / s}
+                markerHeight={2.5 / s}
                 orient="auto"
               >
                 <path d="M0,0.5 L7,3 L0,5.5Z" fill={colour} opacity="0.3" />
               </marker>
               <marker
-                id="arrProg"
+                id={arrProgId}
                 viewBox="0 0 8 6"
                 refX="7"
                 refY="3"
-                markerWidth="4"
-                markerHeight="3"
+                markerWidth={4 / s}
+                markerHeight={3 / s}
                 orient="auto"
               >
                 <path d="M0,0.5 L7,3 L0,5.5Z" fill={colour} opacity="0.5" />
               </marker>
               <marker
-                id="arrKey"
+                id={arrKeyId}
                 viewBox="0 0 8 6"
                 refX="7"
                 refY="3"
-                markerWidth="5.5"
-                markerHeight="4"
+                markerWidth={5.5 / s}
+                markerHeight={4 / s}
                 orient="auto"
               >
                 <path
@@ -369,14 +672,8 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
               </marker>
 
               {/* Glow filter for key passes */}
-              <filter
-                id="kpGlow"
-                x="-20%"
-                y="-20%"
-                width="140%"
-                height="140%"
-              >
-                <feGaussianBlur stdDeviation="2.5" result="blur" />
+              <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation={2.5 / s} result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
@@ -384,237 +681,173 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
               </filter>
             </defs>
 
-            {/* Glass tint overlay */}
-            <rect
-              x="0"
-              y="0"
-              width="680"
-              height="440"
-              fill="url(#passGlassTint)"
-            />
+            <g clipPath={`url(#${clipId})`}>
+              <g transform={`translate(${transform.tx} ${transform.ty}) scale(${transform.scale})`}>
+                {/* Glass tint overlay */}
+                <rect x="0" y="0" width={VB_W} height={VB_H} fill={`url(#${tintId})`} />
 
-            {/* ═══ PITCH MARKINGS — ultra-subtle white ═══ */}
-            {/* Outline */}
-            <rect
-              x="20"
-              y="15"
-              width="640"
-              height="410"
-              rx="2"
-              fill="none"
-              stroke="rgba(255,255,255,0.045)"
-              strokeWidth="1.2"
-            />
-            {/* Centre line */}
-            <line
-              x1="340"
-              y1="15"
-              x2="340"
-              y2="425"
-              stroke="rgba(255,255,255,0.035)"
-              strokeWidth="1"
-            />
-            {/* Centre circle */}
-            <circle
-              cx="340"
-              cy="220"
-              r="56"
-              fill="none"
-              stroke="rgba(255,255,255,0.03)"
-              strokeWidth="0.8"
-            />
-            <circle cx="340" cy="220" r="2" fill="rgba(255,255,255,0.05)" />
-
-            {/* Left penalty area (defending) */}
-            <rect
-              x="20"
-              y="130"
-              width="88"
-              height="180"
-              fill="none"
-              stroke="rgba(255,255,255,0.035)"
-              strokeWidth="0.8"
-            />
-            {/* Left six-yard box */}
-            <rect
-              x="20"
-              y="173"
-              width="40"
-              height="94"
-              fill="none"
-              stroke="rgba(255,255,255,0.03)"
-              strokeWidth="0.8"
-            />
-            {/* Left penalty spot + arc */}
-            <circle cx="108" cy="220" r="2" fill="rgba(255,255,255,0.04)" />
-            <path
-              d="M108 173 Q158 220 108 267"
-              fill="none"
-              stroke="rgba(255,255,255,0.025)"
-              strokeWidth="0.8"
-            />
-            {/* Left goal */}
-            <rect
-              x="4"
-              y="193"
-              width="16"
-              height="54"
-              rx="1"
-              fill="none"
-              stroke="rgba(255,255,255,0.08)"
-              strokeWidth="1.4"
-            />
-            <line
-              x1="4"
-              y1="193"
-              x2="4"
-              y2="247"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-            <line
-              x1="20"
-              y1="193"
-              x2="20"
-              y2="247"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-
-            {/* Right penalty area (attacking) */}
-            <rect
-              x="572"
-              y="130"
-              width="88"
-              height="180"
-              fill="none"
-              stroke="rgba(255,255,255,0.035)"
-              strokeWidth="0.8"
-            />
-            {/* Right six-yard box */}
-            <rect
-              x="620"
-              y="173"
-              width="40"
-              height="94"
-              fill="none"
-              stroke="rgba(255,255,255,0.03)"
-              strokeWidth="0.8"
-            />
-            {/* Right penalty spot + arc */}
-            <circle cx="572" cy="220" r="2" fill="rgba(255,255,255,0.04)" />
-            <path
-              d="M572 173 Q522 220 572 267"
-              fill="none"
-              stroke="rgba(255,255,255,0.025)"
-              strokeWidth="0.8"
-            />
-            {/* Right goal */}
-            <rect
-              x="660"
-              y="193"
-              width="16"
-              height="54"
-              rx="1"
-              fill="none"
-              stroke="rgba(255,255,255,0.08)"
-              strokeWidth="1.4"
-            />
-            <line
-              x1="660"
-              y1="193"
-              x2="660"
-              y2="247"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-            <line
-              x1="676"
-              y1="193"
-              x2="676"
-              y2="247"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-
-            {/* ═══ PASS ARROWS — layered bottom-to-top ═══ */}
-
-            {/* Layer 1: Regular passes (faintest) */}
-            <g>
-              {regularPasses.map((p, i) => {
-                const s = getArrowStyle("regular", activeFilter);
-                return (
-                  <line
-                    key={`r-${i}`}
-                    x1={toSvgX(p.x)}
-                    y1={toSvgY(p.y)}
-                    x2={toSvgX(p.end_x)}
-                    y2={toSvgY(p.end_y)}
-                    stroke={colour}
-                    strokeWidth={s.strokeWidth}
-                    opacity={s.opacity}
-                    markerEnd={`url(#${s.marker})`}
-                  />
-                );
-              })}
-            </g>
-
-            {/* Layer 2: Progressive passes (medium) */}
-            <g>
-              {progressivePasses.map((p, i) => {
-                const s = getArrowStyle("progressive", activeFilter);
-                return (
-                  <line
-                    key={`p-${i}`}
-                    x1={toSvgX(p.x)}
-                    y1={toSvgY(p.y)}
-                    x2={toSvgX(p.end_x)}
-                    y2={toSvgY(p.end_y)}
-                    stroke={colour}
-                    strokeWidth={s.strokeWidth}
-                    opacity={s.opacity}
-                    markerEnd={`url(#${s.marker})`}
-                  />
-                );
-              })}
-            </g>
-
-            {/* Layer 3: Key passes (brightest + glow) */}
-            <g filter="url(#kpGlow)">
-              {keyPasses.map((p, i) => {
-                const s = getArrowStyle("key", activeFilter);
-                return (
-                  <line
-                    key={`k-${i}`}
-                    x1={toSvgX(p.x)}
-                    y1={toSvgY(p.y)}
-                    x2={toSvgX(p.end_x)}
-                    y2={toSvgY(p.end_y)}
-                    stroke={colour}
-                    strokeWidth={s.strokeWidth}
-                    opacity={s.opacity}
-                    markerEnd={`url(#${s.marker})`}
-                  />
-                );
-              })}
-            </g>
-
-            {/* Origin dots — only for progressive + key passes (not regular, too many) */}
-            <g>
-              {[...progressivePasses, ...keyPasses].map((p, i) => (
-                <circle
-                  key={`d-${i}`}
-                  cx={toSvgX(p.x)}
-                  cy={toSvgY(p.y)}
-                  r={p.is_key_pass ? 2.5 : 2}
-                  fill={colour}
-                  opacity="0.35"
+                {/* ═══ PITCH MARKINGS — strokes scale inversely ═══ */}
+                {/* Outline */}
+                <rect
+                  x={PAD_X} y={PAD_Y} width={PITCH_W} height={PITCH_H}
+                  rx="2" fill="none"
+                  stroke="rgba(255,255,255,0.045)" strokeWidth={1.2 / s}
                 />
-              ))}
+                {/* Centre line */}
+                <line
+                  x1="340" y1="15" x2="340" y2="425"
+                  stroke="rgba(255,255,255,0.035)" strokeWidth={1 / s}
+                />
+                {/* Centre circle */}
+                <circle
+                  cx="340" cy="220" r="56"
+                  fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth={0.8 / s}
+                />
+                <circle cx="340" cy="220" r={2 / s} fill="rgba(255,255,255,0.05)" />
+
+                {/* Left penalty area (defending) */}
+                <rect
+                  x="20" y="130" width="88" height="180"
+                  fill="none" stroke="rgba(255,255,255,0.035)" strokeWidth={0.8 / s}
+                />
+                {/* Left six-yard box */}
+                <rect
+                  x="20" y="173" width="40" height="94"
+                  fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth={0.8 / s}
+                />
+                {/* Left penalty spot + arc */}
+                <circle cx="108" cy="220" r={2 / s} fill="rgba(255,255,255,0.04)" />
+                <path
+                  d="M108 173 Q158 220 108 267"
+                  fill="none" stroke="rgba(255,255,255,0.025)" strokeWidth={0.8 / s}
+                />
+                {/* Left goal */}
+                <rect
+                  x="4" y="193" width="16" height="54" rx="1"
+                  fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={1.4 / s}
+                />
+                <line
+                  x1="4" y1="193" x2="4" y2="247"
+                  stroke="rgba(255,255,255,0.12)" strokeWidth={1.5 / s} strokeLinecap="round"
+                />
+                <line
+                  x1="20" y1="193" x2="20" y2="247"
+                  stroke="rgba(255,255,255,0.12)" strokeWidth={1.5 / s} strokeLinecap="round"
+                />
+
+                {/* Right penalty area (attacking) */}
+                <rect
+                  x="572" y="130" width="88" height="180"
+                  fill="none" stroke="rgba(255,255,255,0.035)" strokeWidth={0.8 / s}
+                />
+                {/* Right six-yard box */}
+                <rect
+                  x="620" y="173" width="40" height="94"
+                  fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth={0.8 / s}
+                />
+                {/* Right penalty spot + arc */}
+                <circle cx="572" cy="220" r={2 / s} fill="rgba(255,255,255,0.04)" />
+                <path
+                  d="M572 173 Q522 220 572 267"
+                  fill="none" stroke="rgba(255,255,255,0.025)" strokeWidth={0.8 / s}
+                />
+                {/* Right goal */}
+                <rect
+                  x="660" y="193" width="16" height="54" rx="1"
+                  fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={1.4 / s}
+                />
+                <line
+                  x1="660" y1="193" x2="660" y2="247"
+                  stroke="rgba(255,255,255,0.12)" strokeWidth={1.5 / s} strokeLinecap="round"
+                />
+                <line
+                  x1="676" y1="193" x2="676" y2="247"
+                  stroke="rgba(255,255,255,0.12)" strokeWidth={1.5 / s} strokeLinecap="round"
+                />
+
+                {/* ═══ PASS ARROWS — layered bottom-to-top, strokes scaled ═══ */}
+
+                {/* Layer 1: Regular passes (faintest) */}
+                <g>
+                  {regularPasses.map((p, i) => {
+                    const st = getArrowStyle("regular", activeFilter);
+                    return (
+                      <line
+                        key={`r-${i}`}
+                        x1={toSvgX(p.x)} y1={toSvgY(p.y)}
+                        x2={toSvgX(p.end_x)} y2={toSvgY(p.end_y)}
+                        stroke={colour}
+                        strokeWidth={st.strokeWidth / s}
+                        opacity={st.opacity}
+                        markerEnd={`url(#${markerIds[st.marker]})`}
+                      />
+                    );
+                  })}
+                </g>
+
+                {/* Layer 2: Progressive passes (medium) */}
+                <g>
+                  {progressivePasses.map((p, i) => {
+                    const st = getArrowStyle("progressive", activeFilter);
+                    return (
+                      <line
+                        key={`p-${i}`}
+                        x1={toSvgX(p.x)} y1={toSvgY(p.y)}
+                        x2={toSvgX(p.end_x)} y2={toSvgY(p.end_y)}
+                        stroke={colour}
+                        strokeWidth={st.strokeWidth / s}
+                        opacity={st.opacity}
+                        markerEnd={`url(#${markerIds[st.marker]})`}
+                      />
+                    );
+                  })}
+                </g>
+
+                {/* Layer 3: Key passes (brightest + glow) */}
+                <g filter={`url(#${glowId})`}>
+                  {keyPasses.map((p, i) => {
+                    const st = getArrowStyle("key", activeFilter);
+                    return (
+                      <line
+                        key={`k-${i}`}
+                        x1={toSvgX(p.x)} y1={toSvgY(p.y)}
+                        x2={toSvgX(p.end_x)} y2={toSvgY(p.end_y)}
+                        stroke={colour}
+                        strokeWidth={st.strokeWidth / s}
+                        opacity={st.opacity}
+                        markerEnd={`url(#${markerIds[st.marker]})`}
+                      />
+                    );
+                  })}
+                </g>
+
+                {/* Origin dots — only for progressive + key passes (not regular, too many) */}
+                <g>
+                  {[...progressivePasses, ...keyPasses].map((p, i) => (
+                    <circle
+                      key={`d-${i}`}
+                      cx={toSvgX(p.x)}
+                      cy={toSvgY(p.y)}
+                      r={(p.is_key_pass ? 2.5 : 2) / s}
+                      fill={colour}
+                      opacity="0.35"
+                    />
+                  ))}
+                </g>
+
+                {/* Selection highlight — ring around selected pass origin */}
+                {selectedPass && (
+                  <circle
+                    cx={toSvgX(selectedPass.x)}
+                    cy={toSvgY(selectedPass.y)}
+                    r={7 / s}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.7)"
+                    strokeWidth={1.5 / s}
+                    strokeDasharray={`${3 / s} ${2 / s}`}
+                  />
+                )}
+              </g>
             </g>
           </svg>
         </div>
@@ -644,6 +877,9 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
           <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
             <p className="text-white/80 text-[13px] font-medium mb-1.5">
               {isCorner(selectedPass) ? "Corner" : "Pass"} · {selectedPass.minute}&apos;
+              <span className="text-white/35 font-normal ml-1.5">
+                {formatMatchLabel(selectedPass.home_team, selectedPass.away_team, selectedPass.match_date, teamName)}
+              </span>
             </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               <div className="flex justify-between">
@@ -670,7 +906,7 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
                   {selectedPass.minute}&apos;
                 </span>
               </div>
-              {selectedPass.is_key_pass && (
+              {selectedPass.is_key_pass && activeFilter !== "key" && (
                 <div className="flex justify-between col-span-2">
                   <span className="text-white/25 text-xs">Key pass</span>
                   <span
@@ -681,7 +917,7 @@ export function PassMap({ passes, playerName, teamColour }: PassMapProps) {
                   </span>
                 </div>
               )}
-              {selectedPass.is_progressive && (
+              {selectedPass.is_progressive && activeFilter !== "progressive" && (
                 <div className="flex justify-between col-span-2">
                   <span className="text-white/25 text-xs">Progressive</span>
                   <span

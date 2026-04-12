@@ -1,15 +1,12 @@
 import Link from "next/link";
+import Image from "next/image";
 
 export function Header() {
   return (
     <header className="sticky top-0 z-50 flex items-center justify-between h-[var(--spacing-header)] px-4 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
-      <Link href="/" className="flex items-center gap-1.5">
-        <span className="text-accent font-black text-base tracking-tight">
-          flick
-        </span>
-        <span className="text-text-primary font-black text-base tracking-tight -ml-1.5">
-          stat
-        </span>
+      <Link href="/" className="flex items-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="FlickStat" width={38} height={38} className="object-contain" />
       </Link>
 
       <Link

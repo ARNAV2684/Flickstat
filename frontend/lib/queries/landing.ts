@@ -76,7 +76,13 @@ export async function getShotsForPlayers(
     return [];
   }
 
-  return data ?? [];
+  // Landing page shots don't need match context — fill defaults for type compatibility
+  return (data ?? []).map((s) => ({
+    ...s,
+    home_team: "",
+    away_team: "",
+    match_date: "",
+  })) as Shot[];
 }
 
 /**
