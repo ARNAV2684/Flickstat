@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  /* Enable Next.js 16 Cache Components + 'use cache' directive.
+     Supabase client keeps cache:'no-store' (prevents POST body dedup bugs),
+     but we cache at the function level via 'use cache' + cacheLife(). */
+  cacheComponents: true,
+
   images: {
     remotePatterns: [
       {
@@ -13,7 +18,6 @@ const nextConfig: NextConfig = {
         hostname: "www.thesportsdb.com",
       },
     ],
-    unoptimized: process.env.NODE_ENV === "development",
   },
 };
 

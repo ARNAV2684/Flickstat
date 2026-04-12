@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar } from "@/lib/queries/player";
+import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar } from "@/lib/queries/player";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { classifyPosition } from "@/lib/utils/position";
 import { PlayerHeader } from "@/components/player/player-header";
@@ -17,10 +17,13 @@ import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
 
-export const revalidate = 3600; // ISR: rebuild every 1 hour
-
 interface PageProps {
   params: Promise<{ slug: string }>;
+}
+
+export async function generateStaticParams() {
+  const slugs = await getAllPlayerSlugs();
+  return slugs.map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

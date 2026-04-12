@@ -2,8 +2,6 @@ import { ImageResponse } from "@vercel/og";
 import { getPlayerBySlug } from "@/lib/queries/player";
 import { formatMarketValue } from "@/lib/utils/stats";
 
-export const runtime = "nodejs";
-
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ slug: string }> }

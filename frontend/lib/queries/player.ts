@@ -1,6 +1,22 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData } from "@/types/player";
 import type { Shot } from "@/types/feed";
+
+/**
+ * Get all player slugs for static generation (generateStaticParams).
+ * Returns normalized_name which is used as the URL slug.
+ */
+export async function getAllPlayerSlugs(): Promise<string[]> {
+  const { data, error } = await supabase.rpc("get_all_player_slugs");
+
+  if (error) {
+    console.error("getAllPlayerSlugs error:", error);
+    return [];
+  }
+
+  return (data ?? []).map((row: { slug: string }) => row.slug);
+}
 
 /**
  * Get full player profile by URL slug (e.g. "erling-haaland")
@@ -8,6 +24,10 @@ import type { Shot } from "@/types/feed";
 export async function getPlayerBySlug(
   slug: string
 ): Promise<PlayerProfile | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player", `player-${slug}`);
+
   const { data, error } = await supabase.rpc("get_player_by_slug", {
     player_slug: slug,
   });
@@ -24,6 +44,10 @@ export async function getPlayerBySlug(
  * Get all shots for a player (for the full shot map)
  */
 export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase
     .from("raw_understat_shots_players")
     .select("x, y, xg, result, situation, shot_type, last_action, minute, player_id_us")
@@ -44,6 +68,10 @@ export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
 export async function getPlayerEventStats(
   lensPlayerId: string
 ): Promise<PlayerEventStats | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_player_event_stats", {
     p_lens_player_id: lensPlayerId,
   });
@@ -57,11 +85,15 @@ export async function getPlayerEventStats(
 }
 
 /**
- * Get heatmap grid data (5×5 cells, WhoScored events aggregated)
+ * Get heatmap grid data (5x5 cells, WhoScored events aggregated)
  */
 export async function getPlayerHeatmap(
   lensPlayerId: string
 ): Promise<HeatmapCell[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_player_heatmap", {
     p_lens_player_id: lensPlayerId,
   });
@@ -80,6 +112,10 @@ export async function getPlayerHeatmap(
 export async function getPlayerTouchEvents(
   lensPlayerId: string
 ): Promise<TouchEvent[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_player_touch_events", {
     p_lens_player_id: lensPlayerId,
   });
@@ -98,6 +134,10 @@ export async function getPlayerTouchEvents(
 export async function getPlayerPasses(
   lensPlayerId: string
 ): Promise<PassEvent[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_player_passes", {
     p_lens_player_id: lensPlayerId,
   });
@@ -116,6 +156,10 @@ export async function getPlayerPasses(
 export async function getPlayerDefensiveActions(
   lensPlayerId: string
 ): Promise<DefensiveAction[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_player_defensive_actions", {
     p_lens_player_id: lensPlayerId,
   });
@@ -134,6 +178,10 @@ export async function getPlayerDefensiveActions(
 export async function getGoalkeeperEvents(
   lensPlayerId: string
 ): Promise<GoalkeeperEvent[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_goalkeeper_events", {
     p_lens_player_id: lensPlayerId,
   });
@@ -152,6 +200,10 @@ export async function getGoalkeeperEvents(
 export async function getPlayerRadar(
   lensPlayerId: string
 ): Promise<RadarData | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_player_radar", {
     p_lens_player_id: lensPlayerId,
   });
@@ -171,6 +223,10 @@ export async function getPlayerHeatmapFiltered(
   lensPlayerId: string,
   filter: HeatmapFilter = "all"
 ): Promise<HeatmapCell[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("player");
+
   const { data, error } = await supabase.rpc("get_player_heatmap_filtered", {
     p_lens_player_id: lensPlayerId,
     p_filter: filter,

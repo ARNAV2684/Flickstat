@@ -58,7 +58,7 @@ export function Footer() {
             Data sourced from Transfermarkt, WhoScored, Understat &amp; TheSportsDB
           </p>
           <p className="font-mono text-[7px] text-white/[0.06] tracking-[1px] mt-1.5">
-            &copy; {new Date().getFullYear()} FlickStat. Not affiliated with the Premier League.
+            &copy; 2026 FlickStat. Not affiliated with the Premier League.
           </p>
         </div>
       </div>

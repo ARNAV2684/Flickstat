@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import type {
   PlayerWithStats,
@@ -15,6 +16,10 @@ export async function getMatchesByMonth(
   year: number,
   month: number,
 ): Promise<MatchWithTeams[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_matches_by_month", {
     yr: year,
     mo: month,
@@ -31,9 +36,13 @@ import type { Shot } from "@/types/feed";
 
 /**
  * Query 1: Top scorers with full context
- * Canonical → external IDs → raw tables
+ * Canonical -> external IDs -> raw tables
  */
 export async function getTopScorers(limit = 20): Promise<PlayerWithStats[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_top_scorers", {
     lim: limit,
   });
@@ -52,6 +61,10 @@ export async function getTopScorers(limit = 20): Promise<PlayerWithStats[]> {
 export async function getShotsForPlayers(
   playerIds: string[]
 ): Promise<Shot[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase
     .from("raw_understat_shots_players")
     .select("x, y, xg, result, situation, shot_type, last_action, minute, player_id_us")
@@ -70,6 +83,10 @@ export async function getShotsForPlayers(
  * Query 3: Recent matches with scores
  */
 export async function getRecentMatches(limit = 20): Promise<Match[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase
     .from("matches")
     .select(
@@ -92,6 +109,10 @@ export async function getRecentMatches(limit = 20): Promise<Match[]> {
  * Separate from top scorers — different ordering
  */
 export async function getTopCreators(limit = 5): Promise<PlayerWithStats[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_top_creators", {
     lim: limit,
   });
@@ -108,6 +129,10 @@ export async function getTopCreators(limit = 5): Promise<PlayerWithStats[]> {
  * Query 5: All teams (for badges + colours on all cards)
  */
 export async function getAllTeams(): Promise<Team[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase
     .from("teams")
     .select(
@@ -126,6 +151,10 @@ export async function getAllTeams(): Promise<Team[]> {
  * Query 6: Upcoming fixtures (future matches with badges)
  */
 export async function getUpcomingFixtures(limit = 5): Promise<MatchWithTeams[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_upcoming_fixtures", {
     lim: limit,
   });
@@ -142,6 +171,10 @@ export async function getUpcomingFixtures(limit = 5): Promise<MatchWithTeams[]> 
  * Query 7: Recent results with badges and colours
  */
 export async function getRecentResults(limit = 6): Promise<MatchWithTeams[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_recent_results", {
     lim: limit,
   });
@@ -162,6 +195,10 @@ export async function getTopDribblers(
   limit = 5,
   minMinutes = 900,
 ): Promise<TopDribbler[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_top_dribblers", {
     lim: limit,
     min_minutes: minMinutes,
@@ -183,6 +220,10 @@ export async function getTopDefensiveWorkhorses(
   limit = 5,
   minMinutes = 1200,
 ): Promise<TopDefensiveWorkhorse[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_top_defensive_workhorses", {
     lim: limit,
     min_minutes: minMinutes,
@@ -205,6 +246,10 @@ export async function getTopDefensiveWorkhorses(
 export async function getSeasonScatter(
   minMinutes = 450,
 ): Promise<SeasonScatterPlayer[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase.rpc("get_season_player_scatter", {
     min_minutes: minMinutes,
   });
@@ -221,6 +266,10 @@ export async function getSeasonScatter(
  * Query 8: Featured match profile (most recent played match with full data)
  */
 export async function getFeaturedMatchSlug(): Promise<string | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing");
+
   const { data, error } = await supabase
     .from("matches")
     .select("home_team, away_team, match_date")

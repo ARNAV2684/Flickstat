@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import type { MatchProfile, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
 
@@ -7,6 +8,10 @@ import type { MatchProfile, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchT
 export async function getMatchBySlug(
   slug: string
 ): Promise<MatchProfile | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match", `match-${slug}`);
+
   const { data, error } = await supabase.rpc("get_match_by_slug", {
     p_slug: slug,
   });
@@ -24,17 +29,14 @@ export async function getMatchBySlug(
  * Returns slugs in format: "home-team-vs-away-team-YYYY-MM-DD"
  */
 export async function getAllMatchSlugs(): Promise<string[]> {
-  const { data, error } = await supabase
-    .from("matches")
-    .select("home_team, away_team, match_date")
-    .order("match_date", { ascending: false });
+  const { data, error } = await supabase.rpc("get_all_match_slugs");
 
   if (error) {
     console.error("getAllMatchSlugs error:", error);
     return [];
   }
 
-  return (data ?? []).map((m) => {
+  return (data ?? []).map((m: { home_team: string; away_team: string; match_date: string }) => {
     const home = m.home_team.toLowerCase().replace(/\s+/g, "-");
     const away = m.away_team.toLowerCase().replace(/\s+/g, "-");
     return `${home}-vs-${away}-${m.match_date}`;
@@ -47,6 +49,10 @@ export async function getAllMatchSlugs(): Promise<string[]> {
 export async function getMatchKeyEvents(
   wsMatchId: string
 ): Promise<MatchKeyEvent[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase.rpc("get_match_key_events", {
     p_ws_match_id: wsMatchId,
   });
@@ -65,6 +71,10 @@ export async function getMatchKeyEvents(
 export async function getMatchMomentumEvents(
   wsMatchId: string
 ): Promise<MatchMomentumEvent[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase.rpc("get_match_momentum_events", {
     p_ws_match_id: wsMatchId,
   });
@@ -83,6 +93,10 @@ export async function getMatchMomentumEvents(
 export async function getMatchFlankStats(
   wsMatchId: string
 ): Promise<MatchFlankStats | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase.rpc("get_match_flank_stats", {
     p_ws_match_id: wsMatchId,
   });
@@ -101,6 +115,10 @@ export async function getMatchFlankStats(
 export async function getMatchTeamStats(
   wsMatchId: string
 ): Promise<MatchTeamStats | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase.rpc("get_match_team_stats", {
     p_ws_match_id: wsMatchId,
   });
@@ -114,11 +132,15 @@ export async function getMatchTeamStats(
 }
 
 /**
- * Get heatmap grid data (20×20 cells per team) for a match
+ * Get heatmap grid data (20x20 cells per team) for a match
  */
 export async function getMatchHeatmap(
   wsMatchId: string
 ): Promise<MatchHeatmapData | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase.rpc("get_match_heatmap", {
     p_ws_match_id: wsMatchId,
   });
@@ -137,6 +159,10 @@ export async function getMatchHeatmap(
 export async function getMatchPassNetwork(
   wsMatchId: string
 ): Promise<MatchPassNetwork | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase.rpc("get_match_pass_network", {
     p_ws_match_id: wsMatchId,
   });
@@ -155,6 +181,10 @@ export async function getMatchPassNetwork(
 export async function getMatchPlayerStats(
   wsMatchId: string
 ): Promise<MatchPlayerStat[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase.rpc("get_match_player_stats", {
     p_ws_match_id: wsMatchId,
   });
@@ -173,6 +203,10 @@ export async function getMatchPlayerStats(
 export async function getMatchShots(
   usMatchId: string
 ): Promise<MatchShot[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("match");
+
   const { data, error } = await supabase
     .from("raw_understat_shots_players")
     .select("player_id_us, side, minute, x, y, xg, result, situation, shot_type, last_action")
