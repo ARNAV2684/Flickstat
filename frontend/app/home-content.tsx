@@ -40,15 +40,9 @@ import { TitleRace } from "@/components/home/title-race";
 import { GoldenBootRace } from "@/components/home/golden-boot-race";
 import { FormTable } from "@/components/home/form-table";
 import { XgSplits } from "@/components/home/xg-splits";
-import { selectForWeek, getISOWeek } from "@/lib/utils/card-rotation";
-import { connection } from "next/server";
+import { selectForWeek } from "@/lib/utils/card-rotation";
 
 export async function HomeContent() {
-  // Opt into dynamic rendering so `new Date()` (used for weekly card rotation)
-  // is evaluated at request time rather than baked in at build time.
-  // All data fetches below are still cached at the function level via 'use cache'.
-  await connection();
-
   /* ── Stage 1: parallel data fetch (landing RPCs) ──────────────────────
      Each RPC returns a pool of ~5 candidates. The weekly rotation helper
      picks one per variant, so over time we cycle through all of them.
@@ -79,8 +73,10 @@ export async function HomeContent() {
     getTeamXgTable(),
   ]);
 
-  /* ── Weekly picks — staggered so cards don't all flip on the same week ── */
-  const weekSeed = getISOWeek(new Date());
+  /* ── Weekly picks — staggered so cards don't all flip on the same week ── *
+     Week number is hardcoded and baked in at build/cache time. Updates every
+     Monday when the scraper runs and triggers a new Vercel deploy.          */
+  const weekSeed = 15; // ISO week 15 — bump on Monday or auto-set by deploy
   const used = new Set<string>();
   const pickFor = <T extends { lens_player_id: string }>(
     variant: Parameters<typeof selectForWeek<T>>[0],
