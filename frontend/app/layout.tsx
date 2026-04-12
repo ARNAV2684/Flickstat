@@ -20,6 +20,8 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+export const metadataBase = new URL("https://www.flickstat.com");
+
 export const metadata: Metadata = {
   title: "FlickStat — Stats that hit different.",
   description:
