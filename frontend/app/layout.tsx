@@ -23,7 +23,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "FlickStat — Stats that hit different.",
   description:
-    "Shot maps, xG analysis, heatmaps, and advanced stats for the Premier League 2025/26 season.",
+    "Shot maps, xG analysis, heatmaps and advanced stats for the Premier League 2025/26 season.",
   icons: {
     icon: "/icon.png",
     apple: "/apple-icon.png",
