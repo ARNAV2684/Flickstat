@@ -1,4 +1,4 @@
-import { ImageResponse } from "@vercel/og";
+import { ImageResponse } from "next/og";
 import { getPlayerBySlug } from "@/lib/queries/player";
 import { formatMarketValue } from "@/lib/utils/stats";
 
