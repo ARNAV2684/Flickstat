@@ -25,8 +25,8 @@ export const metadata: Metadata = {
   description:
     "Shot maps, xG analysis, heatmaps and advanced stats for the Premier League 2025/26 season.",
   icons: {
-    icon: "/icon.png",
-    apple: "/apple-icon.png",
+    icon: "/icon.jpeg",
+    apple: "/apple-icon.jpeg",
   },
   openGraph: {
     title: "FlickStat — Stats that hit different.",
