@@ -34,8 +34,6 @@ import { MatchHeatmap } from "@/components/match/match-heatmap";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
 
-export const revalidate = 3600;
-
 interface PageProps {
   params: Promise<{ slug: string }>;
 }

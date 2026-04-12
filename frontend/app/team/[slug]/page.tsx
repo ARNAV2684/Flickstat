@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
+  getAllTeamSlugs,
   getTeamBySlug,
   getTeamSquad,
   getTeamFormation,
@@ -22,10 +23,13 @@ import { PressHeightTable } from "@/components/team/press-height-table";
 import { FoulMatrix } from "@/components/team/foul-matrix";
 import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
 
-export const revalidate = 3600;
-
 interface PageProps {
   params: Promise<{ slug: string }>;
+}
+
+export async function generateStaticParams() {
+  const slugs = await getAllTeamSlugs();
+  return slugs.map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
