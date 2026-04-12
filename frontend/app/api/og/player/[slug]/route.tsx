@@ -13,8 +13,20 @@ export async function GET(
     return new Response("Player not found", { status: 404 });
   }
 
-  const gradientFrom = player.colour_primary ?? "#2e2b2c";
+  const colour = player.colour_primary ?? "#2e2b2c";
+  const colourSecondary = player.colour_secondary ?? "#ffffff";
   const rating = player.overall_rating_ws;
+  const firstName = player.name.split(" ").slice(0, -1).join(" ") || player.name;
+  const lastName = player.name.split(" ").slice(-1)[0];
+  const position = player.position ?? "";
+  const teamName = player.team_name ?? "";
+  const marketValue = formatMarketValue(player.market_value_tm);
+
+  // Build stat items
+  const stats: { value: string; label: string }[] = [];
+  if (player.goals_us != null) stats.push({ value: `${player.goals_us}`, label: "GOALS" });
+  if (player.npxg_us != null) stats.push({ value: Number(player.npxg_us).toFixed(1), label: "NPXG" });
+  if (player.assists_us != null) stats.push({ value: `${player.assists_us}`, label: "ASSISTS" });
 
   return new ImageResponse(
     (
@@ -24,148 +36,236 @@ export async function GET(
           height: "630px",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
-          padding: "60px 80px",
-          background: `linear-gradient(135deg, ${gradientFrom}60 0%, #202020 50%, #1A1819 100%)`,
-          fontFamily: "system-ui, sans-serif",
+          background: "#0a0a0a",
+          fontFamily: "system-ui, -apple-system, sans-serif",
+          position: "relative",
+          overflow: "hidden",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "40px" }}>
-          {/* Player photo */}
-          {player.photo_url && (
-            <img
-              src={player.photo_url}
-              width={160}
-              height={160}
-              style={{
-                borderRadius: "50%",
-                objectFit: "cover",
-                border: "3px solid rgba(255,255,255,0.15)",
-              }}
-            />
-          )}
-
-          {/* Text content */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div
-              style={{
-                fontSize: "48px",
-                fontWeight: 700,
-                color: "#FFFFFF",
-                lineHeight: 1.1,
-              }}
-            >
-              {player.name}
-            </div>
-            <div
-              style={{
-                fontSize: "24px",
-                color: "#A0A0B8",
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-              }}
-            >
-              {player.team_name}
-              {player.position ? ` · ${player.position}` : ""}
-            </div>
-
-            {/* Stats row */}
-            <div
-              style={{
-                display: "flex",
-                gap: "32px",
-                marginTop: "16px",
-              }}
-            >
-              {player.goals_us != null && (
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span
-                    style={{
-                      fontSize: "40px",
-                      fontWeight: 700,
-                      color: "#FF4F38",
-                    }}
-                  >
-                    {player.goals_us}
-                  </span>
-                  <span style={{ fontSize: "16px", color: "#606078" }}>
-                    Goals
-                  </span>
-                </div>
-              )}
-              {player.assists_us != null && (
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span
-                    style={{
-                      fontSize: "40px",
-                      fontWeight: 700,
-                      color: "#FFFFFF",
-                    }}
-                  >
-                    {player.assists_us}
-                  </span>
-                  <span style={{ fontSize: "16px", color: "#606078" }}>
-                    Assists
-                  </span>
-                </div>
-              )}
-              {rating != null && (
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span
-                    style={{
-                      fontSize: "40px",
-                      fontWeight: 700,
-                      color: rating >= 7.5 ? "#FF4F38" : "#FFFFFF",
-                    }}
-                  >
-                    {rating.toFixed(2)}
-                  </span>
-                  <span style={{ fontSize: "16px", color: "#606078" }}>
-                    Rating
-                  </span>
-                </div>
-              )}
-              {player.market_value_tm && (
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span
-                    style={{
-                      fontSize: "40px",
-                      fontWeight: 700,
-                      color: "#FFFFFF",
-                    }}
-                  >
-                    {formatMarketValue(player.market_value_tm)}
-                  </span>
-                  <span style={{ fontSize: "16px", color: "#606078" }}>
-                    Value
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* FlickStat watermark */}
+        {/* Team colour accent glow — top-left */}
         <div
           style={{
             position: "absolute",
-            bottom: "40px",
-            right: "60px",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: `linear-gradient(135deg, ${colour}30 0%, transparent 50%)`,
+          }}
+        />
+
+        {/* Subtle card border */}
+        <div
+          style={{
+            position: "absolute",
+            top: "24px",
+            left: "24px",
+            right: "24px",
+            bottom: "24px",
+            borderRadius: "24px",
+            border: "1px solid rgba(255,255,255,0.06)",
+            background: "rgba(255,255,255,0.018)",
             display: "flex",
-            alignItems: "center",
-            gap: "4px",
+            flexDirection: "column",
+            overflow: "hidden",
           }}
         >
-          <span style={{ fontSize: "20px", fontWeight: 800, color: "#FF4F38" }}>
-            flick
-          </span>
-          <span style={{ fontSize: "20px", fontWeight: 800, color: "#FFFFFF" }}>
-            stat
-          </span>
-          <span style={{ fontSize: "16px", color: "#606078", marginLeft: "8px" }}>
-            Stats that hit different.
-          </span>
+          {/* Glass sheen */}
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "50%",
+              height: "50%",
+              background: "linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%)",
+              borderRadius: "24px 0 0 0",
+            }}
+          />
+
+          {/* Main content area */}
+          <div
+            style={{
+              display: "flex",
+              flex: 1,
+              padding: "48px 56px 32px",
+              gap: "48px",
+              alignItems: "center",
+            }}
+          >
+            {/* Left: Player image */}
+            <div
+              style={{
+                width: "440px",
+                height: "280px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              {(player.cutout_url || player.photo_url) && (
+                <img
+                  src={player.cutout_url || player.photo_url || ""}
+                  width={260}
+                  height={260}
+                  style={{
+                    objectFit: "contain",
+                    objectPosition: "bottom",
+                    opacity: 0.9,
+                    filter: "drop-shadow(0 4px 24px rgba(0,0,0,0.5))",
+                  }}
+                />
+              )}
+            </div>
+
+            {/* Right: Player info + stats */}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: 1,
+                minWidth: 0,
+                justifyContent: "center",
+              }}
+            >
+              {/* Name */}
+              <div style={{ display: "flex", flexDirection: "column", marginBottom: "12px" }}>
+                <span
+                  style={{
+                    fontSize: "22px",
+                    fontWeight: 500,
+                    color: "rgba(255,255,255,0.4)",
+                    letterSpacing: "1px",
+                  }}
+                >
+                  {firstName}
+                </span>
+                <span
+                  style={{
+                    fontSize: "56px",
+                    fontWeight: 900,
+                    color: "rgba(255,255,255,0.92)",
+                    lineHeight: 1.05,
+                    letterSpacing: "-1px",
+                  }}
+                >
+                  {lastName}
+                </span>
+              </div>
+
+              {/* Position + team */}
+              <span
+                style={{
+                  fontSize: "18px",
+                  color: "rgba(255,255,255,0.28)",
+                  marginBottom: "28px",
+                }}
+              >
+                {position}{position && teamName ? " · " : ""}{teamName}
+              </span>
+
+              {/* Stats row */}
+              <div style={{ display: "flex", gap: "40px" }}>
+                {stats.map((s) => (
+                  <div key={s.label} style={{ display: "flex", flexDirection: "column" }}>
+                    <span
+                      style={{
+                        fontSize: "44px",
+                        fontWeight: 900,
+                        color: "rgba(255,255,255,0.88)",
+                        lineHeight: 1,
+                        fontFamily: "ui-monospace, monospace",
+                      }}
+                    >
+                      {s.value}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        color: "rgba(255,255,255,0.2)",
+                        letterSpacing: "2px",
+                        marginTop: "6px",
+                        fontFamily: "ui-monospace, monospace",
+                      }}
+                    >
+                      {s.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Market value + badge */}
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "24px" }}>
+                {player.market_value_tm && (
+                  <span
+                    style={{
+                      padding: "4px 12px",
+                      borderRadius: "9999px",
+                      fontSize: "14px",
+                      fontWeight: 700,
+                      background: `${colour}30`,
+                      color: `${colour}ee`,
+                    }}
+                  >
+                    {marketValue}
+                  </span>
+                )}
+                {player.badge_url && (
+                  <img
+                    src={player.badge_url}
+                    width={28}
+                    height={28}
+                    style={{ objectFit: "contain", opacity: 0.5 }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom bar: watermark + accent line */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "0 56px 20px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <span style={{ fontSize: "16px", fontWeight: 800, color: "#FF4F38" }}>flick</span>
+              <span style={{ fontSize: "16px", fontWeight: 800, color: "rgba(255,255,255,0.85)" }}>stat</span>
+              <span
+                style={{
+                  fontSize: "11px",
+                  color: "rgba(255,255,255,0.12)",
+                  marginLeft: "8px",
+                  fontFamily: "ui-monospace, monospace",
+                  letterSpacing: "2px",
+                  textTransform: "uppercase",
+                }}
+              >
+                EPL 2025/26
+              </span>
+            </div>
+            <span
+              style={{
+                fontSize: "13px",
+                color: "rgba(255,255,255,0.2)",
+              }}
+            >
+              flickstat.com
+            </span>
+          </div>
+
+          {/* Bottom accent line */}
+          <div
+            style={{
+              height: "3px",
+              background: `linear-gradient(90deg, transparent, ${colour}50, transparent)`,
+            }}
+          />
         </div>
       </div>
     ),

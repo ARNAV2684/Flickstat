@@ -20,7 +20,7 @@ export function GoldenBootRace({ scorers }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-3">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3">
         Golden Boot Race
       </p>
 

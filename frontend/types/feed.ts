@@ -33,6 +33,9 @@ export interface Shot {
   last_action: string | null;
   minute: number;
   player_id_us: string;
+  home_team: string;
+  away_team: string;
+  match_date: string;
 }
 
 export interface HeadToHeadCard {

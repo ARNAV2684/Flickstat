@@ -19,7 +19,7 @@ export function TitleRace({ standings }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-3">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3">
         Title Race
       </p>
 

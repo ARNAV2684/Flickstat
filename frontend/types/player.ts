@@ -125,6 +125,9 @@ export interface PassEvent {
   outcome: string;
   is_key_pass: boolean;
   is_progressive: boolean;
+  home_team: string;
+  away_team: string;
+  match_date: string;
 }
 
 export type PassFilter = "all" | "progressive" | "key" | "corner";
@@ -135,6 +138,9 @@ export interface DefensiveAction {
   event_type: string; // Tackle | Interception | BallRecovery | Aerial | Clearance
   outcome: string;
   minute: number;
+  home_team: string;
+  away_team: string;
+  match_date: string;
 }
 
 export type DefensiveFilter = "all" | "Tackle" | "Interception" | "BallRecovery" | "Aerial" | "Clearance";

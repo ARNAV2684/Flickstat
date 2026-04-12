@@ -81,11 +81,13 @@ export function ShotMap({
   awayColour,
 }: Props) {
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [pinned, setPinned] = useState(false); // click-to-stick on desktop
   const [transform, setTransform] = useState<Transform>(IDENTITY);
   const transformRef = useRef<Transform>(IDENTITY);
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture>({ mode: "none", totalMove: 0 });
+  const lastTouchRef = useRef(0); // suppress synthetic mouse events after touch
   const mouseDragRef = useRef<{
     startX: number;
     startY: number;
@@ -111,6 +113,7 @@ export function ShotMap({
   const resetTransform = useCallback(() => {
     setT(IDENTITY);
     setActiveIdx(null);
+    setPinned(false);
   }, [setT]);
 
   /** Convert client (browser) coords → SVG viewBox coords. */
@@ -240,6 +243,8 @@ export function ShotMap({
       ) {
         const idx = findNearestShot(g.startTouch.x, g.startTouch.y);
         setActiveIdx(idx);
+        setPinned(idx !== null);
+        lastTouchRef.current = Date.now();
       }
       if (e.touches.length === 0) {
         gestureRef.current = { mode: "none", totalMove: 0 };
@@ -314,16 +319,18 @@ export function ShotMap({
     mouseDragRef.current = null;
   }, []);
 
-  // Dismiss tooltip when clicking the SVG background (desktop)
+  // Dismiss tooltip when clicking the SVG background (desktop only)
   const handleBackgroundClick = useCallback(() => {
+    if (Date.now() - lastTouchRef.current < 400) return;
     if (mouseDragRef.current?.moving) return;
     setActiveIdx(null);
+    setPinned(false);
   }, []);
 
   // Dismiss on scroll
   useEffect(() => {
     if (activeIdx === null) return;
-    const dismiss = () => setActiveIdx(null);
+    const dismiss = () => { setActiveIdx(null); setPinned(false); };
     window.addEventListener("scroll", dismiss, { passive: true });
     return () => window.removeEventListener("scroll", dismiss);
   }, [activeIdx]);
@@ -377,7 +384,9 @@ export function ShotMap({
           }}
           onClick={handleBackgroundClick}
           onMouseLeave={() => {
+            if (Date.now() - lastTouchRef.current < 400) return;
             setActiveIdx(null);
+            setPinned(false);
             mouseDragRef.current = null;
           }}
           onMouseDown={handleMouseDown}
@@ -496,17 +505,28 @@ export function ShotMap({
                     strokeWidth={sw}
                     className="cursor-pointer transition-[fill,stroke] duration-150"
                     onMouseEnter={() => {
+                      if (Date.now() - lastTouchRef.current < 400) return;
                       if (mouseDragRef.current?.moving) return;
+                      if (pinned) return;
                       setActiveIdx(i);
                     }}
                     onMouseLeave={() => {
+                      if (Date.now() - lastTouchRef.current < 400) return;
                       if (mouseDragRef.current) return;
+                      if (pinned) return;
                       setActiveIdx(null);
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (Date.now() - lastTouchRef.current < 400) return;
                       if (mouseDragRef.current?.moving) return;
-                      setActiveIdx(activeIdx === i ? null : i);
+                      if (activeIdx === i && pinned) {
+                        setActiveIdx(null);
+                        setPinned(false);
+                      } else {
+                        setActiveIdx(i);
+                        setPinned(true);
+                      }
                     }}
                   />
                 );

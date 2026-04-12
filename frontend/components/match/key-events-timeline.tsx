@@ -90,7 +90,10 @@ export function KeyEventsTimeline({
   homeColour,
   awayColour,
 }: Props) {
-  if (events.length === 0) return null;
+  // Filter out events for unknown players (e.g. manager cards)
+  const filtered = events.filter((e) => e.player_name && e.player_name !== "Unknown");
+
+  if (filtered.length === 0) return null;
 
   return (
     <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
@@ -106,7 +109,7 @@ export function KeyEventsTimeline({
         <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.04] -translate-x-1/2" />
 
         <div className="flex flex-col gap-1">
-          {events.map((event, i) => {
+          {filtered.map((event, i) => {
             const isHome = event.side === "home";
             const teamColour = isHome ? homeColour : awayColour;
             const minuteLabel = event.minute >= 90 ? `90+${event.minute - 90}'` : `${event.minute}'`;

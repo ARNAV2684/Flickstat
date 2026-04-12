@@ -108,9 +108,9 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
           </div>
 
           {/* ── 2-column: viz-dominant (55% / 45%) ── */}
-          <div className="flex gap-3 items-stretch">
+          <div className="flex gap-3 items-start">
             {/* Left: Hero viz (wider) */}
-            <div className="flex-[1.25] min-w-0 min-h-[150px]">
+            <div className="flex-[1.25] min-w-0" style={{ aspectRatio: "360 / 220" }}>
               {hero}
             </div>
 

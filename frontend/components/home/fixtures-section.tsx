@@ -107,7 +107,7 @@ export function FixturesSection({ upcoming, results }: Props) {
         <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
           <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-1 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-0.5">Upcoming Fixtures</p>
+            <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-0.5">Upcoming Fixtures</p>
           </div>
           <div className="px-1 pb-2 relative">
             {upcoming.map((m, i) => (
@@ -123,7 +123,7 @@ export function FixturesSection({ upcoming, results }: Props) {
         <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
           <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-1 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-0.5">Recent Results</p>
+            <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-0.5">Recent Results</p>
           </div>
           <div className="px-1 pb-2 relative">
             {results.map((m, i) => (

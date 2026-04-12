@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { DefensiveAction, DefensiveFilter, PlayerEventStats } from "@/types/player";
+import { formatMatchLabel } from "@/lib/utils/match-label";
 
 /* ─── Colour palette (muted, premium) ─── */
 const COL: Record<string, string> = {
@@ -184,6 +185,7 @@ interface DefensiveActionsMapProps {
   actions: DefensiveAction[];
   playerName: string;
   teamColour: string | null;
+  teamName: string | null;
   eventStats: PlayerEventStats | null;
 }
 
@@ -191,6 +193,7 @@ export function DefensiveActionsMap({
   actions,
   playerName,
   teamColour,
+  teamName,
   eventStats,
 }: DefensiveActionsMapProps) {
   const [activeFilter, setActiveFilter] = useState<DefensiveFilter>("all");
@@ -399,6 +402,9 @@ export function DefensiveActionsMap({
               <PillIcon type={selectedAction.event_type as DefensiveFilter} />
               <p className="text-white/80 text-[13px] font-medium">
                 {EVENT_LABELS[selectedAction.event_type] ?? selectedAction.event_type} · {selectedAction.minute}&apos;
+                <span className="text-white/35 font-normal ml-1.5">
+                  {formatMatchLabel(selectedAction.home_team, selectedAction.away_team, selectedAction.match_date, teamName)}
+                </span>
               </p>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1">

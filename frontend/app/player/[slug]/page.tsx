@@ -186,7 +186,7 @@ export default async function PlayerPage({ params }: PageProps) {
 
         {/* Shot map — conditional based on position */}
         {showShotMap && shots.length > 0 && (
-          <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} />
+          <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} />
         )}
 
         {/* Touch heatmap — shown for all positions */}
@@ -203,6 +203,7 @@ export default async function PlayerPage({ params }: PageProps) {
             passes={passes}
             playerName={player.name}
             teamColour={player.colour_primary}
+            teamName={player.team_name}
           />
         )}
 
@@ -212,6 +213,7 @@ export default async function PlayerPage({ params }: PageProps) {
             actions={defensiveActions}
             playerName={player.name}
             teamColour={player.colour_primary}
+            teamName={player.team_name}
             eventStats={eventStats}
           />
         )}

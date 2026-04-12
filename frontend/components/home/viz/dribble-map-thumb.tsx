@@ -65,7 +65,7 @@ export function DribbleMapThumb({ takeOns, colour }: Props) {
 
       <svg
         viewBox={`0 0 ${VB_W} ${VB_H}`}
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid meet"
         className="absolute inset-0 w-full h-full"
       >
         <defs>
