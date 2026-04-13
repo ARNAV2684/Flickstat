@@ -579,7 +579,7 @@ async def _revalidate_frontend():
         return
 
     url = f"{base_url}/api/revalidate"
-    tags = ["player", "match", "standings", "landing"]
+    tags = ["player", "match", "standings", "landing", "team"]
 
     log.info("")
     log.info("  Revalidating frontend cache...")

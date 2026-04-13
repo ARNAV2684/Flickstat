@@ -9,7 +9,7 @@ export async function getMatchBySlug(
   slug: string
 ): Promise<MatchProfile | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match", `match-${slug}`);
 
   const { data, error } = await supabase.rpc("get_match_by_slug", {
@@ -50,7 +50,7 @@ export async function getMatchKeyEvents(
   wsMatchId: string
 ): Promise<MatchKeyEvent[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase.rpc("get_match_key_events", {
@@ -72,7 +72,7 @@ export async function getMatchMomentumEvents(
   wsMatchId: string
 ): Promise<MatchMomentumEvent[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase.rpc("get_match_momentum_events", {
@@ -94,7 +94,7 @@ export async function getMatchFlankStats(
   wsMatchId: string
 ): Promise<MatchFlankStats | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase.rpc("get_match_flank_stats", {
@@ -116,7 +116,7 @@ export async function getMatchTeamStats(
   wsMatchId: string
 ): Promise<MatchTeamStats | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase.rpc("get_match_team_stats", {
@@ -138,7 +138,7 @@ export async function getMatchHeatmap(
   wsMatchId: string
 ): Promise<MatchHeatmapData | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase.rpc("get_match_heatmap", {
@@ -160,7 +160,7 @@ export async function getMatchPassNetwork(
   wsMatchId: string
 ): Promise<MatchPassNetwork | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase.rpc("get_match_pass_network", {
@@ -182,7 +182,7 @@ export async function getMatchPlayerStats(
   wsMatchId: string
 ): Promise<MatchPlayerStat[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase.rpc("get_match_player_stats", {
@@ -204,7 +204,7 @@ export async function getMatchShots(
   usMatchId: string
 ): Promise<MatchShot[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("match");
 
   const { data, error } = await supabase
