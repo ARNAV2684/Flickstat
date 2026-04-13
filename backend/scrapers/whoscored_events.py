@@ -29,6 +29,7 @@ Notes:
 
 import time
 import random
+from datetime import date
 
 import pandas as pd
 import soccerdata as sd
@@ -175,6 +176,15 @@ def process_match(game_id: int, match_row) -> None:
     logger.info(f"Processing match {game_id} "
                 f"({match_row.get('home_team', '?')} vs {match_row.get('away_team', '?')})")
 
+    # ── Always record match metadata (so upcoming fixtures section works) ──
+    insert_match(match_row)
+
+    # ── Skip future fixtures: don't waste 2-3 min loading an empty page ──
+    match_date = match_row.get("date")
+    if pd.notna(match_date) and match_date.date() > date.today():
+        logger.info(f"Future fixture {game_id} — metadata saved, skipping event fetch")
+        return
+
     # ── Fetch events with retry ──
     try:
         events = ws.read_events(match_id=[game_id]).reset_index(drop=True)
@@ -187,21 +197,15 @@ def process_match(game_id: int, match_row) -> None:
             logger.error(f"Failed to fetch events for {game_id} — skipping")
             return
 
-    # ── Skip future fixtures ──
-    # soccerdata may return a small DataFrame with all-null fields for
-    # unplayed matches.  Treat any result with no real player IDs as a
-    # future fixture.
+    # ── Skip if events came back empty (safety net for edge cases) ──
     if len(events) == 0:
-        logger.info(f"No events for {game_id} — future fixture, skipping")
+        logger.info(f"No events for {game_id} — skipping")
         return
 
     has_real_events = events["player_id"].notna().any() if "player_id" in events.columns else False
     if not has_real_events:
-        logger.info(f"No real events for {game_id} — future fixture (all player_id null), skipping")
+        logger.info(f"No real events for {game_id} — all player_id null, skipping")
         return
-
-    # ── Insert match row ──
-    insert_match(match_row)
 
     # ── Build events payload ──
     payload = []
