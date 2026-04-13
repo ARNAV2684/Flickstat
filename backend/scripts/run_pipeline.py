@@ -528,8 +528,37 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
 
     show_stats()
 
+    # Refresh materialized views + team analytics cache in Supabase
+    _refresh_db_caches()
+
     # Bust the frontend cache so visitors see fresh data
     await _revalidate_frontend()
+
+
+# ─── DATABASE CACHE REFRESH ─────────────────────────────────────────────────
+
+def _refresh_db_caches():
+    """
+    Refresh all materialized views and pre-computed caches in Supabase.
+
+    This updates:
+      - mv_player_radar        (player radar chart percentiles)
+      - mv_team_press_height   (league-wide press height ranking)
+      - mv_team_foul_data      (league-wide foul stats)
+      - team_analytics_cache   (full team analytics JSONB per team)
+
+    Must run AFTER scrapers finish and BEFORE frontend cache revalidation,
+    so that when Next.js re-renders pages it reads fresh pre-computed data.
+    """
+    log.info("")
+    log.info("  Refreshing database caches (materialized views + team analytics)...")
+
+    try:
+        supabase.rpc("refresh_all_caches").execute()
+        log.info("  OK Database caches refreshed successfully")
+    except Exception as e:
+        log.warning(f"  Database cache refresh failed: {e}")
+        log.warning("  Pages may show stale radar/analytics data until next refresh")
 
 
 # ─── FRONTEND CACHE REVALIDATION ────────────────────────────────────────────
