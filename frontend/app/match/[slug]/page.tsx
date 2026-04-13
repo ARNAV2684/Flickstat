@@ -79,6 +79,25 @@ export default async function MatchPage({ params }: PageProps) {
   const awayColour = match.away_colour ?? "#2e2b2c";
   const played = match.home_score !== null && match.away_score !== null;
 
+  // JSON-LD structured data for search engines
+  const scoreText = played
+    ? `${match.home_team} ${match.home_score}-${match.away_score} ${match.away_team}`
+    : `${match.home_team} vs ${match.away_team}`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SportsEvent",
+    name: scoreText,
+    url: `https://www.flickstat.com/match/${slug}`,
+    startDate: match.match_date,
+    description: `${scoreText} — Premier League 2025/26 match stats, shot map, and analysis.`,
+    homeTeam: { "@type": "SportsTeam", name: match.home_team },
+    awayTeam: { "@type": "SportsTeam", name: match.away_team },
+    location: {
+      "@type": "Place",
+      name: "Premier League Stadium",
+    },
+  };
+
   /* ── UPCOMING MATCH: fetch preview data ── */
   if (!played) {
     const [homeTeamProfile, awayTeamProfile, standings, formTable] = await Promise.all([
@@ -106,6 +125,10 @@ export default async function MatchPage({ params }: PageProps) {
 
     return (
       <div className="min-h-screen relative">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <div
           className="absolute inset-0 pointer-events-none"
           style={{

@@ -38,9 +38,12 @@ Usage:
 
 import argparse
 import asyncio
+import os
 import sys
 import time
 from datetime import datetime
+
+import httpx
 
 from db.client import supabase
 from utils.logger import get_logger
@@ -524,6 +527,50 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
     log.info("╚══════════════════════════════════════════════════════════╝")
 
     show_stats()
+
+    # Bust the frontend cache so visitors see fresh data
+    await _revalidate_frontend()
+
+
+# ─── FRONTEND CACHE REVALIDATION ────────────────────────────────────────────
+
+async def _revalidate_frontend():
+    """
+    Call the Next.js on-demand revalidation endpoint to bust stale caches
+    after the daily pipeline finishes. Uses stale-while-revalidate ("max")
+    so visitors get instant pages while fresh data loads in the background.
+
+    Requires REVALIDATE_SECRET env var (same value as in Vercel env vars).
+    """
+    secret = os.environ.get("REVALIDATE_SECRET")
+    base_url = os.environ.get("FRONTEND_URL", "https://www.flickstat.com")
+
+    if not secret:
+        log.warning("  REVALIDATE_SECRET not set — skipping frontend cache revalidation")
+        return
+
+    url = f"{base_url}/api/revalidate"
+    tags = ["player", "match", "standings", "landing"]
+
+    log.info("")
+    log.info("  Revalidating frontend cache...")
+    log.info(f"  URL:  {url}")
+    log.info(f"  Tags: {', '.join(tags)}")
+
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.post(
+                url,
+                json={"tags": tags},
+                headers={"Authorization": f"Bearer {secret}"},
+            )
+        if resp.status_code == 200:
+            data = resp.json()
+            log.info(f"  OK Revalidated: {data.get('revalidated', [])}")
+        else:
+            log.warning(f"  Revalidation failed ({resp.status_code}): {resp.text}")
+    except Exception as e:
+        log.warning(f"  Revalidation request failed: {e}")
 
 
 # ─── CLI ─────────────────────────────────────────────────────────────────────

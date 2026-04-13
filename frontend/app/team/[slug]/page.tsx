@@ -62,6 +62,21 @@ export default async function TeamPage({ params }: PageProps) {
 
   const teamColour = team.colour_primary ?? "#2e2b2c";
 
+  // JSON-LD structured data for search engines
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SportsTeam",
+    name: team.name,
+    url: `https://www.flickstat.com/team/${slug}`,
+    sport: "Football",
+    description: `${team.name} squad, formation, fixtures, and analytics — Premier League 2025/26.`,
+    memberOf: {
+      "@type": "SportsOrganization",
+      name: "Premier League",
+    },
+    ...(team.badge_url && { logo: team.badge_url }),
+  };
+
   // Fetch all data in parallel
   const [squad, formation, matches, standings, analytics] = await Promise.all([
     getTeamSquad(team.lens_team_id),
@@ -73,6 +88,10 @@ export default async function TeamPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen relative">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* Team-colour ambient glow */}
       <div
         className="absolute inset-0 pointer-events-none"
