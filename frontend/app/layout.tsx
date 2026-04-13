@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     type: "website",
   },
   verification: {
-    google: "googleba15c9601844a912",
+    google: "qVUKCKQde1j20wIoGRbyAjBY-4J7tRyWy8caVJX83QA",
   },
 };
 
