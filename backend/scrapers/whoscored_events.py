@@ -188,8 +188,16 @@ def process_match(game_id: int, match_row) -> None:
             return
 
     # ── Skip future fixtures ──
+    # soccerdata may return a small DataFrame with all-null fields for
+    # unplayed matches.  Treat any result with no real player IDs as a
+    # future fixture.
     if len(events) == 0:
         logger.info(f"No events for {game_id} — future fixture, skipping")
+        return
+
+    has_real_events = events["player_id"].notna().any() if "player_id" in events.columns else False
+    if not has_real_events:
+        logger.info(f"No real events for {game_id} — future fixture (all player_id null), skipping")
         return
 
     # ── Insert match row ──

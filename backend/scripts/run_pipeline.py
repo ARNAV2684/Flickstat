@@ -21,6 +21,7 @@ DAILY UPDATE PIPELINE (--daily):
   Step 3  → Understat stats update   → UPSERT xG, xA totals
   Step 4  → Understat shots          → INSERT new match shots (since last date)
   Step 5  → Match resolver           → INSERT only new unresolved matches
+  Step 6  → WhoScored lineups        → INSERT lineups for newly scraped matches
 
 Usage:
   python -m scripts.run_pipeline                          Full pipeline (all steps)
@@ -65,6 +66,7 @@ DAILY_STEP_NAMES = {
     3: "Understat Stats Update   (UPSERT xG/xA totals)",
     4: "Understat Shots          (INSERT new matches only)",
     5: "Match Resolver           (INSERT unresolved matches)",
+    6: "WhoScored Lineups        (INSERT new match lineups)",
 }
 
 DEPENDENCIES = {
@@ -121,11 +123,34 @@ def _latest_date(table: str, date_col: str, filter_col: str | None = None) -> st
 
 def get_ws_events_cutoff() -> str | None:
     """
-    Latest match date already scraped into raw_whoscored_matches.
-    Used as --since for the WhoScored events scraper so it only fetches
-    matches played AFTER the last one already in the DB.
+    Latest match date with REAL events in raw_whoscored_matches.
+    Ignores future fixtures that may have been inserted with only
+    placeholder (null) events.  Joins through raw_whoscored_events_players
+    to find the most recent match that has at least one event with a
+    non-null player_id_ws.
     """
-    return _latest_date("raw_whoscored_matches", "match_date")
+    try:
+        # Find the latest match_id that has real events (player_id_ws IS NOT NULL)
+        ev = (supabase.table("raw_whoscored_events_players")
+              .select("match_id_ws")
+              .not_.is_("player_id_ws", "null")
+              .order("scraped_at", desc=True)
+              .limit(1)
+              .execute())
+        if not ev.data:
+            return None
+        match_id = ev.data[0]["match_id_ws"]
+        # Resolve to a date
+        m = (supabase.table("raw_whoscored_matches")
+             .select("match_date")
+             .eq("whoscored_match_id", int(match_id))
+             .limit(1)
+             .execute())
+        if m.data:
+            return str(m.data[0]["match_date"])[:10]
+    except Exception as e:
+        log.warning(f"Could not detect WS events cutoff: {e}")
+    return None
 
 
 def get_us_shots_cutoff() -> str | None:
@@ -252,6 +277,12 @@ def run_daily_step_5(dry_run: bool = False):
     """Match resolver — INSERT only unresolved raw matches."""
     from resolver.match_resolver import resolve_matches
     resolve_matches(dry_run=dry_run)
+
+
+def run_daily_step_6():
+    """WhoScored lineups — INSERT lineups for newly scraped matches."""
+    from scrapers.whoscored_lineups import main as ws_lineups_main
+    ws_lineups_main()
 
 
 # ─── STATS ───────────────────────────────────────────────────────────────────
@@ -436,7 +467,7 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
 
     total_start = time.time()
 
-    for step in range(1, 6):
+    for step in range(1, 7):
         _banner(step, DAILY_STEP_NAMES)
         t0 = time.time()
 
@@ -467,6 +498,12 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
 
             elif step == 5:
                 run_daily_step_5(dry_run=dry_run)
+
+            elif step == 6:
+                if dry_run:
+                    log.info("  [dry-run] Skipping WhoScored lineups")
+                else:
+                    run_daily_step_6()
 
             _success(step, time.time() - t0)
 
