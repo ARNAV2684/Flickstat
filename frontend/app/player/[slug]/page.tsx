@@ -117,8 +117,26 @@ export default async function PlayerPage({ params }: PageProps) {
 
   const teamColour = player.colour_primary ?? "#2e2b2c";
 
+  // JSON-LD structured data for search engines
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: player.name,
+    url: `https://www.flickstat.com/player/${slug}`,
+    description: `${player.name} stats, shot map, heatmap, and advanced analytics for ${player.team_name} — Premier League 2025/26.`,
+    memberOf: {
+      "@type": "SportsTeam",
+      name: player.team_name,
+    },
+    ...(player.badge_url && { image: player.badge_url }),
+  };
+
   return (
     <div className="min-h-screen relative">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* Team-colour ambient glow */}
       <div
         className="absolute inset-0 pointer-events-none"
