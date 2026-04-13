@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { MatchTeamStats } from "@/types/match";
 
 interface Props {
@@ -79,14 +80,14 @@ export function StatBars({
       {/* Team badges header */}
       <div className="flex items-center justify-between mb-4">
         {homeBadge ? (
-          <img src={homeBadge} alt={homeTeam} className="w-6 h-6 object-contain" />
+          <Image src={homeBadge} alt={homeTeam} width={24} height={24} className="object-contain" />
         ) : (
           <span className="text-[10px] font-medium" style={{ color: `${homeColour}CC` }}>
             {homeTeam}
           </span>
         )}
         {awayBadge ? (
-          <img src={awayBadge} alt={awayTeam} className="w-6 h-6 object-contain" />
+          <Image src={awayBadge} alt={awayTeam} width={24} height={24} className="object-contain" />
         ) : (
           <span className="text-[10px] font-medium" style={{ color: `${awayColour}CC` }}>
             {awayTeam}

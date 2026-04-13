@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { FormTableRow } from "@/types/team";
 
@@ -48,8 +49,7 @@ export function FormTable({ formTable }: Props) {
                 {/* Badge + Name */}
                 <div className="flex-1 flex items-center gap-2 pl-1.5 min-w-0">
                   {row.badge_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={row.badge_url} alt="" className="w-4 h-4 object-contain shrink-0" />
+                    <Image src={row.badge_url} alt="" width={16} height={16} className="object-contain shrink-0" />
                   )}
                   <span className="text-[11px] font-semibold text-white/70 truncate">
                     {row.team_name}

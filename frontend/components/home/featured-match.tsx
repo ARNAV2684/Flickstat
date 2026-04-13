@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { MatchProfile, MatchPassNetwork as PassNetworkType, MatchPlayerStat, MatchShot } from "@/types/match";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
@@ -42,7 +43,7 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
               {/* Home */}
               <div className="flex-1 flex flex-col items-center gap-1.5">
                 {match.home_badge_url ? (
-                  <img src={match.home_badge_url} alt={match.home_team} className="w-10 h-10 object-contain" />
+                  <Image src={match.home_badge_url} alt={match.home_team} width={40} height={40} className="object-contain" />
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-white/10" />
                 )}
@@ -66,7 +67,7 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
               {/* Away */}
               <div className="flex-1 flex flex-col items-center gap-1.5">
                 {match.away_badge_url ? (
-                  <img src={match.away_badge_url} alt={match.away_team} className="w-10 h-10 object-contain" />
+                  <Image src={match.away_badge_url} alt={match.away_team} width={40} height={40} className="object-contain" />
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-white/10" />
                 )}

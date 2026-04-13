@@ -21,7 +21,7 @@ export interface TeamSearchResult {
 }
 
 export async function searchPlayers(query: string): Promise<SearchResult[]> {
-  if (!query || query.trim().length < 2) return [];
+  if (!query || query.trim().length < 3) return [];
 
   const { data, error } = await supabase.rpc("search_players", {
     query: query.trim(),
@@ -37,7 +37,7 @@ export async function searchPlayers(query: string): Promise<SearchResult[]> {
 }
 
 export async function searchTeams(query: string): Promise<TeamSearchResult[]> {
-  if (!query || query.trim().length < 2) return [];
+  if (!query || query.trim().length < 3) return [];
 
   const { data, error } = await supabase.rpc("search_teams", {
     query: query.trim(),

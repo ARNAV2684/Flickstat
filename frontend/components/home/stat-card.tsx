@@ -8,6 +8,7 @@ import type {
   TopDefensiveWorkhorse,
 } from "@/types/player";
 import type { Shot } from "@/types/feed";
+import Image from "next/image";
 import Link from "next/link";
 
 import { ShareButton } from "@/components/ui/share-button";
@@ -118,10 +119,9 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
             <div className="flex-1 min-w-0 flex flex-col">
               {/* Photo + Name */}
               <div className="flex items-start gap-2 mb-2">
-                <div className="w-[48px] h-[48px] shrink-0 rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.05]">
+                <div className="relative w-[48px] h-[48px] shrink-0 rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.05]">
                   {player.photo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={player.photo_url} alt={player.name} className="w-full h-full object-cover" />
+                    <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-white/25 text-lg font-bold">
                       {player.name.charAt(0)}
@@ -159,8 +159,7 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                   </span>
                 )}
                 {player.badge_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={player.badge_url} alt="" className="w-3.5 h-3.5 object-contain opacity-50" />
+                  <Image src={player.badge_url} alt="" width={14} height={14} className="object-contain opacity-50" />
                 )}
               </div>
             </div>

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { MatchWithTeams } from "@/types/team";
 
@@ -26,7 +27,7 @@ function UpcomingRow({ match }: { match: MatchWithTeams }) {
         <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
           <span className="text-[11px] font-semibold text-white/50 truncate">{match.home_team}</span>
           {match.home_badge ? (
-            <img src={match.home_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+            <Image src={match.home_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
           ) : (
             <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.home_colour ?? "#333" }} />
           )}
@@ -38,7 +39,7 @@ function UpcomingRow({ match }: { match: MatchWithTeams }) {
         {/* Away */}
         <div className="flex-1 flex items-center gap-1.5 min-w-0">
           {match.away_badge ? (
-            <img src={match.away_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+            <Image src={match.away_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
           ) : (
             <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.away_colour ?? "#333" }} />
           )}
@@ -66,7 +67,7 @@ function ResultRow({ match }: { match: MatchWithTeams }) {
             {match.home_team}
           </span>
           {match.home_badge ? (
-            <img src={match.home_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+            <Image src={match.home_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
           ) : (
             <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.home_colour ?? "#333" }} />
           )}
@@ -80,7 +81,7 @@ function ResultRow({ match }: { match: MatchWithTeams }) {
         {/* Away */}
         <div className="flex-1 flex items-center gap-1.5 min-w-0">
           {match.away_badge ? (
-            <img src={match.away_badge} alt="" className="w-5 h-5 object-contain shrink-0" />
+            <Image src={match.away_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
           ) : (
             <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.away_colour ?? "#333" }} />
           )}

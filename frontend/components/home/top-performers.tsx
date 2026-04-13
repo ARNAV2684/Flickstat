@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { PlayerWithStats } from "@/types/player";
 
@@ -26,9 +27,9 @@ function PerformerCard({ label, tag, player, statValue, statLabel, secondaryValu
 
           <div className="flex items-center gap-3">
             {/* Photo */}
-            <div className="w-11 h-11 rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.04] shrink-0">
+            <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.04] shrink-0">
               {player.photo_url ? (
-                <img src={player.photo_url} alt={player.name} className="w-full h-full object-cover" />
+                <Image src={player.photo_url} alt={player.name} fill sizes="44px" className="object-cover" />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-white/15 text-lg font-bold">
                   {player.name.charAt(0)}

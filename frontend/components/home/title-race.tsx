@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { StandingsRow } from "@/types/team";
 
@@ -58,8 +59,7 @@ export function TitleRace({ standings }: Props) {
                 {/* Badge + Name */}
                 <div className="flex-1 flex items-center gap-2.5 pl-2 min-w-0">
                   {row.badge_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={row.badge_url} alt="" className="w-5 h-5 object-contain shrink-0" />
+                    <Image src={row.badge_url} alt="" width={20} height={20} className="object-contain shrink-0" />
                   )}
                   <span className="text-[13px] font-bold text-white/80 truncate">
                     {row.team_name}

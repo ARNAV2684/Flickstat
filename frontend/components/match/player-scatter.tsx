@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useRef, useCallback, useMemo } from "react";
 import type { MatchPlayerStat } from "@/types/match";
 
@@ -240,7 +241,7 @@ export function PlayerScatter({
         <div className="flex items-center justify-center gap-3.5 mb-1">
           <div className="flex-1 text-center">
             <div className="flex items-center justify-center gap-1.5">
-              {homeBadge && <img src={homeBadge} alt={homeTeam} className="w-4 h-4 object-contain" />}
+              {homeBadge && <Image src={homeBadge} alt={homeTeam} width={16} height={16} className="object-contain" />}
               <span className="text-[13px] font-extrabold tracking-tight" style={{ color: homeColour + "a8" }}>
                 {homeTeam}
               </span>
@@ -249,7 +250,7 @@ export function PlayerScatter({
           <span className="font-mono text-[10px] font-extrabold text-white/[0.12] w-8 text-center shrink-0">vs</span>
           <div className="flex-1 text-center">
             <div className="flex items-center justify-center gap-1.5">
-              {awayBadge && <img src={awayBadge} alt={awayTeam} className="w-4 h-4 object-contain" />}
+              {awayBadge && <Image src={awayBadge} alt={awayTeam} width={16} height={16} className="object-contain" />}
               <span className="text-[13px] font-extrabold tracking-tight" style={{ color: awayColour + "a8" }}>
                 {awayTeam}
               </span>

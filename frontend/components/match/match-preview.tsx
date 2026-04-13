@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { StandingsRow, FormTableRow, TeamFormationData, TeamSquadPlayer } from "@/types/team";
 import { FormationPitch } from "@/components/team/formation-pitch";
@@ -104,15 +105,16 @@ function PlayerCard({
   const inner = (
     <div className="flex items-center gap-2.5">
       <div
-        className="w-10 h-10 rounded-full overflow-hidden border border-white/[0.06] shrink-0"
+        className="relative w-10 h-10 rounded-full overflow-hidden border border-white/[0.06] shrink-0"
         style={{ backgroundColor: `${teamColour}15` }}
       >
         {player.cutout_url || player.photo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={player.cutout_url ?? player.photo_url!}
             alt={player.name}
-            className="w-full h-full object-cover"
+            fill
+            sizes="40px"
+            className="object-cover"
           />
         ) : (
           <span
@@ -188,16 +190,14 @@ export function MatchPreview({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 {homeBadge && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={homeBadge} alt="" className="w-5 h-5 object-contain shrink-0" />
+                  <Image src={homeBadge} alt="" width={20} height={20} className="object-contain shrink-0" />
                 )}
                 <FormTiles form={homeForm!.form} />
               </div>
               <div className="flex items-center gap-2.5">
                 <FormTiles form={awayForm!.form} />
                 {awayBadge && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={awayBadge} alt="" className="w-5 h-5 object-contain shrink-0" />
+                  <Image src={awayBadge} alt="" width={20} height={20} className="object-contain shrink-0" />
                 )}
               </div>
             </div>
@@ -218,16 +218,14 @@ export function MatchPreview({
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
                 {homeBadge && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={homeBadge} alt="" className="w-5 h-5 object-contain" />
+                  <Image src={homeBadge} alt="" width={20} height={20} className="object-contain" />
                 )}
                 <span className="text-[11px] font-bold text-white/50">{homeTeam}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-bold text-white/50">{awayTeam}</span>
                 {awayBadge && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={awayBadge} alt="" className="w-5 h-5 object-contain" />
+                  <Image src={awayBadge} alt="" width={20} height={20} className="object-contain" />
                 )}
               </div>
             </div>
@@ -298,8 +296,7 @@ export function MatchPreview({
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     {homeBadge && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={homeBadge} alt="" className="w-5 h-5 object-contain" />
+                      <Image src={homeBadge} alt="" width={20} height={20} className="object-contain" />
                     )}
                     <span className="text-[12px] font-bold text-white/60">{homeTeam}</span>
                     <span className="font-mono text-[10px] text-white/25">{homeFormation.formation}</span>
@@ -317,8 +314,7 @@ export function MatchPreview({
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     {awayBadge && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={awayBadge} alt="" className="w-5 h-5 object-contain" />
+                      <Image src={awayBadge} alt="" width={20} height={20} className="object-contain" />
                     )}
                     <span className="text-[12px] font-bold text-white/60">{awayTeam}</span>
                     <span className="font-mono text-[10px] text-white/25">{awayFormation.formation}</span>
