@@ -25,7 +25,7 @@ export async function getPlayerBySlug(
   slug: string
 ): Promise<PlayerProfile | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player", `player-${slug}`);
 
   const { data, error } = await supabase.rpc("get_player_by_slug", {
@@ -45,7 +45,7 @@ export async function getPlayerBySlug(
  */
 export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_shots", {
@@ -67,7 +67,7 @@ export async function getPlayerEventStats(
   lensPlayerId: string
 ): Promise<PlayerEventStats | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_event_stats", {
@@ -89,7 +89,7 @@ export async function getPlayerHeatmap(
   lensPlayerId: string
 ): Promise<HeatmapCell[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_heatmap", {
@@ -111,7 +111,7 @@ export async function getPlayerTouchEvents(
   lensPlayerId: string
 ): Promise<TouchEvent[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_touch_events", {
@@ -133,7 +133,7 @@ export async function getPlayerPasses(
   lensPlayerId: string
 ): Promise<PassEvent[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_passes", {
@@ -155,7 +155,7 @@ export async function getPlayerDefensiveActions(
   lensPlayerId: string
 ): Promise<DefensiveAction[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_defensive_actions", {
@@ -177,7 +177,7 @@ export async function getGoalkeeperEvents(
   lensPlayerId: string
 ): Promise<GoalkeeperEvent[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_goalkeeper_events", {
@@ -199,7 +199,7 @@ export async function getPlayerRadar(
   lensPlayerId: string
 ): Promise<RadarData | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_radar", {
@@ -222,7 +222,7 @@ export async function getPlayerHeatmapFiltered(
   filter: HeatmapFilter = "all"
 ): Promise<HeatmapCell[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_player_heatmap_filtered", {

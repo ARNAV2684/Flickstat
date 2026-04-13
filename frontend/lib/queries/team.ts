@@ -33,7 +33,7 @@ export async function getTeamBySlug(
   slug: string
 ): Promise<TeamProfile | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("team", `team-${slug}`);
 
   const { data, error } = await supabase.rpc("get_team_by_slug", {
@@ -55,7 +55,7 @@ export async function getTeamSquad(
   lensTeamId: string
 ): Promise<TeamSquadPlayer[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("team");
 
   const { data, error } = await supabase.rpc("get_team_squad", {
@@ -77,7 +77,7 @@ export async function getTeamFormation(
   lensTeamId: string
 ): Promise<TeamFormationData | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("team");
 
   const { data, error } = await supabase.rpc("get_team_latest_formation", {
@@ -99,7 +99,7 @@ export async function getTeamMatches(
   lensTeamId: string
 ): Promise<MatchWithTeams[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("team");
 
   const { data, error } = await supabase.rpc("get_team_matches", {
@@ -119,7 +119,7 @@ export async function getTeamMatches(
  */
 export async function getLeagueStandings(): Promise<StandingsRow[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("standings");
 
   const { data, error } = await supabase.rpc("get_league_standings");
@@ -137,7 +137,7 @@ export async function getLeagueStandings(): Promise<StandingsRow[]> {
  */
 export async function getTeamFormTable(): Promise<FormTableRow[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("standings");
 
   const { data, error } = await supabase.rpc("get_team_form_table");
@@ -155,7 +155,7 @@ export async function getTeamFormTable(): Promise<FormTableRow[]> {
  */
 export async function getTeamXgTable(): Promise<XgTableRow[]> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("standings");
 
   const { data, error } = await supabase.rpc("get_team_xg_table");
@@ -175,7 +175,7 @@ export async function getTeamAnalytics(
   lensTeamId: string
 ): Promise<TeamAnalytics | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("max");
   cacheTag("team");
 
   const { data, error } = await supabase.rpc("get_team_analytics", {
