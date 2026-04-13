@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { MatchWithTeams } from "@/types/team";
 
@@ -115,8 +116,7 @@ function HighlightRow({ label, match }: { label: string; match: MatchWithTeams }
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           {match.home_badge && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={match.home_badge} alt="" className="w-4 h-4 object-contain shrink-0" />
+            <Image src={match.home_badge} alt="" width={16} height={16} className="object-contain shrink-0" />
           )}
           <span className="text-[10px] text-white/50 truncate">{match.home_team}</span>
         </div>
@@ -126,8 +126,7 @@ function HighlightRow({ label, match }: { label: string; match: MatchWithTeams }
         <div className="flex items-center gap-1.5 flex-1 min-w-0 justify-end">
           <span className="text-[10px] text-white/50 truncate text-right">{match.away_team}</span>
           {match.away_badge && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={match.away_badge} alt="" className="w-4 h-4 object-contain shrink-0" />
+            <Image src={match.away_badge} alt="" width={16} height={16} className="object-contain shrink-0" />
           )}
         </div>
       </div>
@@ -141,8 +140,7 @@ function MatchRow({ match }: { match: MatchWithTeams }) {
       <span className="text-[8px] text-white/20 w-10 shrink-0">{formatDate(match.match_date)}</span>
       <div className="flex items-center gap-1 flex-1 min-w-0">
         {match.home_badge && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={match.home_badge} alt="" className="w-3 h-3 object-contain shrink-0" />
+          <Image src={match.home_badge} alt="" width={12} height={12} className="object-contain shrink-0" />
         )}
         <span className="text-[9px] text-white/40 truncate">{match.home_team}</span>
       </div>
@@ -152,8 +150,7 @@ function MatchRow({ match }: { match: MatchWithTeams }) {
       <div className="flex items-center gap-1 flex-1 min-w-0 justify-end">
         <span className="text-[9px] text-white/40 truncate text-right">{match.away_team}</span>
         {match.away_badge && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={match.away_badge} alt="" className="w-3 h-3 object-contain shrink-0" />
+          <Image src={match.away_badge} alt="" width={12} height={12} className="object-contain shrink-0" />
         )}
       </div>
     </div>

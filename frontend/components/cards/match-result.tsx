@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { MatchResultCard } from "@/types/feed";
 
@@ -33,7 +34,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
         <div className="flex items-center gap-2 flex-1 min-w-0">
           {homeSlug ? (
             <Link href={`/team/${homeSlug}`} className="flex items-center gap-2 min-w-0 group">
-              {homeBadge && <img src={homeBadge} alt="" className="w-6 h-6 shrink-0" />}
+              {homeBadge && <Image src={homeBadge} alt="" width={24} height={24} className="shrink-0" />}
               <span
                 className={`text-sm truncate group-hover:text-accent transition-colors ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
               >
@@ -42,7 +43,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
             </Link>
           ) : (
             <>
-              {homeBadge && <img src={homeBadge} alt="" className="w-6 h-6 shrink-0" />}
+              {homeBadge && <Image src={homeBadge} alt="" width={24} height={24} className="shrink-0" />}
               <span className={`text-sm truncate ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}>
                 {match.home_team}
               </span>
@@ -73,14 +74,14 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
               >
                 {match.away_team}
               </span>
-              {awayBadge && <img src={awayBadge} alt="" className="w-6 h-6 shrink-0" />}
+              {awayBadge && <Image src={awayBadge} alt="" width={24} height={24} className="shrink-0" />}
             </Link>
           ) : (
             <>
               <span className={`text-sm truncate ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}>
                 {match.away_team}
               </span>
-              {awayBadge && <img src={awayBadge} alt="" className="w-6 h-6 shrink-0" />}
+              {awayBadge && <Image src={awayBadge} alt="" width={24} height={24} className="shrink-0" />}
             </>
           )}
         </div>

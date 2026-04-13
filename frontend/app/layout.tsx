@@ -34,6 +34,9 @@ export const metadata: Metadata = {
     description: "Advanced EPL stats and visualizations.",
     type: "website",
   },
+  verification: {
+    google: "googleba15c9601844a912",
+  },
 };
 
 export const viewport: Viewport = {

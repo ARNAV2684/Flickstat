@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ShotMapCard } from "@/types/feed";
 import { slugify } from "@/lib/utils";
@@ -63,17 +64,19 @@ export function MiniShotMap({ card }: { card: ShotMapCard }) {
         {/* Player header */}
         <div className="flex items-center gap-2 mb-3">
           {card.player.photo_url && (
-            <img
+            <Image
               src={card.player.photo_url}
               alt={card.player.name}
-              className="w-6 h-6 rounded-full object-cover bg-white/5"
+              width={24}
+              height={24}
+              className="rounded-full object-cover bg-white/5"
             />
           )}
           <p className="text-[#e8e8e8] text-sm font-medium">
             {card.player.name}
           </p>
           {card.player.badge_url && (
-            <img src={card.player.badge_url} alt="" className="w-4 h-4 ml-auto" />
+            <Image src={card.player.badge_url} alt="" width={16} height={16} className="ml-auto" />
           )}
         </div>
 

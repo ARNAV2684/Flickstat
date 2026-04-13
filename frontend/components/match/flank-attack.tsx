@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import type { MatchFlankStats, FlankZone } from "@/types/match";
 
 interface Props {
@@ -184,7 +185,7 @@ export function FlankAttack({
       <div className="flex justify-around px-3.5 pb-2 relative z-[1]">
         <div className="flex items-center gap-1.5">
           {homeBadge ? (
-            <img src={homeBadge} alt={homeTeam} className="w-5 h-5 object-contain" />
+            <Image src={homeBadge} alt={homeTeam} width={20} height={20} className="object-contain" />
           ) : (
             <div className="w-2 h-2 rounded-full opacity-90" style={{ background: homeColour }} />
           )}
@@ -194,7 +195,7 @@ export function FlankAttack({
         </div>
         <div className="flex items-center gap-1.5">
           {awayBadge ? (
-            <img src={awayBadge} alt={awayTeam} className="w-5 h-5 object-contain" />
+            <Image src={awayBadge} alt={awayTeam} width={20} height={20} className="object-contain" />
           ) : (
             <div className="w-2 h-2 rounded-full opacity-90" style={{ background: awayColour }} />
           )}

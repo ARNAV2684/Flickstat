@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
 import type { MatchWithTeams } from "@/types/team";
@@ -180,8 +181,7 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
             {match.home_team}
           </span>
           {match.home_badge ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={match.home_badge} alt="" className="w-6 h-6 object-contain shrink-0" />
+            <Image src={match.home_badge} alt="" width={24} height={24} className="object-contain shrink-0" />
           ) : (
             <div
               className="w-6 h-6 rounded-full shrink-0"
@@ -206,8 +206,7 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
         {/* Away team */}
         <div className="flex-1 flex items-center gap-2 min-w-0">
           {match.away_badge ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={match.away_badge} alt="" className="w-6 h-6 object-contain shrink-0" />
+            <Image src={match.away_badge} alt="" width={24} height={24} className="object-contain shrink-0" />
           ) : (
             <div
               className="w-6 h-6 rounded-full shrink-0"

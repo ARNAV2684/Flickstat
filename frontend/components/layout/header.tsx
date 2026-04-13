@@ -5,8 +5,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 flex items-center justify-between h-[var(--spacing-header)] px-4 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
       <Link href="/" className="flex items-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="FlickStat" width={38} height={38} className="object-contain" />
+        <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority />
       </Link>
 
       <Link

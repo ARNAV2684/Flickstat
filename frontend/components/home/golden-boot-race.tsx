@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { PlayerWithStats } from "@/types/player";
 
@@ -49,10 +50,9 @@ export function GoldenBootRace({ scorers }: Props) {
                   </span>
 
                   {/* Photo */}
-                  <div className="w-8 h-8 rounded-md overflow-hidden bg-white/[0.03] border border-white/[0.04] shrink-0">
+                  <div className="relative w-8 h-8 rounded-md overflow-hidden bg-white/[0.03] border border-white/[0.04] shrink-0">
                     {player.photo_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={player.photo_url} alt={player.name} className="w-full h-full object-cover" />
+                      <Image src={player.photo_url} alt={player.name} fill sizes="32px" className="object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-white/15 text-sm font-bold">
                         {player.name.charAt(0)}
@@ -65,8 +65,7 @@ export function GoldenBootRace({ scorers }: Props) {
                     <p className="text-[11px] font-semibold text-white/70 truncate">{player.name}</p>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {player.badge_url && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={player.badge_url} alt="" className="w-3 h-3 object-contain" />
+                        <Image src={player.badge_url} alt="" width={12} height={12} className="object-contain" />
                       )}
                       <span className="text-[8px] text-white/25">{player.team_name}</span>
                     </div>

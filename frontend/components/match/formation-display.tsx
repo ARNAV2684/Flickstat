@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { MatchLineupPlayer } from "@/types/match";
 import Link from "next/link";
 
@@ -116,7 +117,7 @@ function TeamFormation({
       {/* Team header */}
       <div className="flex items-center justify-center gap-2 mb-3">
         {badge && (
-          <img src={badge} alt={teamName} className="w-5 h-5 object-contain" />
+          <Image src={badge} alt={teamName} width={20} height={20} className="object-contain" />
         )}
         <span className="text-[12px] text-white/75 font-semibold">{teamName}</span>
         <span className="text-[10px] text-white/45 font-mono font-bold">{formation}</span>

@@ -22,7 +22,7 @@ export function SearchInput() {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
 
       timeoutRef.current = setTimeout(() => {
-        if (value.trim().length >= 2) {
+        if (value.trim().length >= 3) {
           router.replace(`/search?q=${encodeURIComponent(value.trim())}`);
         } else if (value.trim().length === 0) {
           router.replace("/search");
