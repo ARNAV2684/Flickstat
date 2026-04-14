@@ -423,52 +423,99 @@ export function PlayerScatter({
           )}
 
           {/* Player dots — size scaled by minutes played */}
-          {sortedIndices.map((idx) => {
-            const p = filtered[idx];
-            const cx = sx(p[xKey]);
-            const cy = sy(p[yKey]);
-            const col = colourMap[p.team] ?? "#888";
-            const isSel = idx === selected;
+          {(() => {
+            // Pre-compute label positions with collision avoidance
+            const LABEL_H = 11; // approximate text height
+            const LABEL_MIN_GAP = 2;
+            type LabelEntry = { idx: number; cx: number; cy: number; r: number; labelY: number; surname: string };
+            const outlierLabels: LabelEntry[] = [];
 
-            // Dot radius: base 3 + up to 5 based on minutes, selected = bigger
-            const minNorm = p.minutes_played / maxMinutes;
-            const baseR = 2.5 + minNorm * 4.5;
-            const r = isSel ? baseR + 4 : baseR;
+            for (const idx of sortedIndices) {
+              const p = filtered[idx];
+              const cx = sx(p[xKey]);
+              const cy = sy(p[yKey]);
+              const minNorm = p.minutes_played / maxMinutes;
+              const baseR = 2.5 + minNorm * 4.5;
+              const isOutlier = p[xKey] >= xThresh || p[yKey] >= yThresh;
+              if (isOutlier && idx !== selected) {
+                const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
+                outlierLabels.push({ idx, cx, cy, r: baseR, labelY: cy - baseR - 5, surname });
+              }
+            }
 
-            const isOutlier = p[xKey] >= xThresh || p[yKey] >= yThresh;
-            const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
+            // Sort labels top-to-bottom for nudging
+            outlierLabels.sort((a, b) => a.labelY - b.labelY);
 
-            return (
-              <g key={`${p.name}-${idx}`}>
-                {isSel && (
-                  <>
-                    <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#dotGlow)" />
-                    <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(255,255,255,0.5)" strokeWidth={2} />
-                    <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(255,255,255,0.92)">
-                      {p.name}
-                    </text>
-                  </>
-                )}
-                {!isSel && (
-                  <>
-                    <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.55} stroke="rgba(0,0,0,0.25)" strokeWidth={0.5} />
-                    {isOutlier && (
-                      <text x={cx} y={cy - r - 4} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.62)">
-                        {surname}
+            // Nudge overlapping labels apart
+            for (let i = 1; i < outlierLabels.length; i++) {
+              for (let j = 0; j < i; j++) {
+                const a = outlierLabels[j];
+                const b = outlierLabels[i];
+                // Check horizontal proximity (labels within ~50px of each other)
+                if (Math.abs(a.cx - b.cx) < 50) {
+                  const overlap = (a.labelY + LABEL_H + LABEL_MIN_GAP) - b.labelY;
+                  if (overlap > 0) {
+                    // Push b down, a up
+                    outlierLabels[j] = { ...a, labelY: a.labelY - overlap / 2 };
+                    outlierLabels[i] = { ...b, labelY: b.labelY + overlap / 2 };
+                  }
+                }
+              }
+            }
+
+            const labelMap = new Map(outlierLabels.map((l) => [l.idx, l]));
+
+            return sortedIndices.map((idx) => {
+              const p = filtered[idx];
+              const cx = sx(p[xKey]);
+              const cy = sy(p[yKey]);
+              const col = colourMap[p.team] ?? "#888";
+              const isSel = idx === selected;
+
+              const minNorm = p.minutes_played / maxMinutes;
+              const baseR = 2.5 + minNorm * 4.5;
+              const r = isSel ? baseR + 4 : baseR;
+
+              const label = labelMap.get(idx);
+
+              return (
+                <g key={`${p.name}-${idx}`}>
+                  {isSel && (
+                    <>
+                      <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#dotGlow)" />
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(255,255,255,0.5)" strokeWidth={2} />
+                      <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(255,255,255,0.92)">
+                        {p.name}
                       </text>
-                    )}
-                  </>
-                )}
-                {/* Hit area */}
-                <circle
-                  cx={cx} cy={cy} r={14} fill="transparent" className="cursor-pointer"
-                  onClick={() => setSelected(selected === idx ? null : idx)}
-                  onMouseEnter={(e) => handleHover(idx, e)}
-                  onMouseLeave={() => setHovered(null)}
-                />
-              </g>
-            );
-          })}
+                    </>
+                  )}
+                  {!isSel && (
+                    <>
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.55} stroke="rgba(0,0,0,0.25)" strokeWidth={0.5} />
+                      {label && (
+                        <>
+                          {/* Connector line from dot to nudged label */}
+                          {Math.abs(label.labelY - (cy - baseR - 5)) > 3 && (
+                            <line x1={cx} y1={cy - baseR - 1} x2={cx} y2={label.labelY + 3} stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
+                          )}
+                          <text x={cx} y={label.labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.62)">
+                            {label.surname}
+                          </text>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {/* Hit area */}
+                  <circle
+                    cx={cx} cy={cy} r={14} fill="transparent" className="cursor-pointer"
+                    onClick={() => setSelected(selected === idx ? null : idx)}
+                    onMouseEnter={(e) => handleHover(idx, e)}
+                    onMouseLeave={() => setHovered(null)}
+                  />
+                </g>
+              );
+            });
+          })()}
         </svg>
 
         {/* Tooltip */}

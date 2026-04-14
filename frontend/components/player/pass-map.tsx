@@ -3,6 +3,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect, useId } from "react";
 import type { PassEvent, PassFilter } from "@/types/player";
 import { formatMatchLabel } from "@/lib/utils/match-label";
+import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
 
 /* ─── Filter config ───
  *
@@ -150,12 +151,14 @@ interface PassMapProps {
   playerName: string;
   teamColour: string | null;
   teamName: string | null;
+  teams?: TeamBadge[];
 }
 
-export function PassMap({ passes, playerName, teamColour, teamName }: PassMapProps) {
+export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }: PassMapProps) {
   const uid = useId();
   const [activeFilter, setActiveFilter] = useState<PassFilter>("all");
   const [selectedPass, setSelectedPass] = useState<PassEvent | null>(null);
+  const [matchSelection, setMatchSelection] = useState<MatchSelection>("all");
   const [transform, setTransform] = useState<Transform>(IDENTITY);
   const transformRef = useRef<Transform>(IDENTITY);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -170,16 +173,22 @@ export function PassMap({ passes, playerName, teamColour, teamName }: PassMapPro
 
   const colour = teamColour || "#ffffff";
 
+  /* ─── Match filter options ─── */
+  const matchOptions = useMemo(() => extractMatches(passes, teamName, teams), [passes, teamName, teams]);
+
+  /* ─── Apply match filter first ─── */
+  const matchFiltered = useMemo(() => filterByMatch(passes, matchSelection), [passes, matchSelection]);
+
   /* ─── Partition corners from open play (memoised) ─── */
   const { corners, openPlay } = useMemo(() => {
     const c: PassEvent[] = [];
     const op: PassEvent[] = [];
-    for (const p of passes) {
+    for (const p of matchFiltered) {
       if (isCorner(p)) c.push(p);
       else op.push(p);
     }
     return { corners: c, openPlay: op };
-  }, [passes]);
+  }, [matchFiltered]);
 
   /* ─── Corner tab visibility — only for real corner-takers ─── */
   const showCornerTab = corners.length >= CORNER_TAB_THRESHOLD;
@@ -500,6 +509,12 @@ export function PassMap({ passes, playerName, teamColour, teamName }: PassMapPro
 
   if (passes.length === 0) return null;
 
+  /* ─── Subtitle for selected match ─── */
+  const selectedMatch = matchSelection !== "all" ? matchOptions.find((m) => m.key === matchSelection) : null;
+  const subtitleText = selectedMatch
+    ? `vs ${selectedMatch.opponent} (${selectedMatch.venue}) · ${selectedMatch.dateLabel}`
+    : "2025/26 · Premier League";
+
   return (
     <div>
       <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
@@ -516,7 +531,7 @@ export function PassMap({ passes, playerName, teamColour, teamName }: PassMapPro
               {playerName}
             </p>
             <p className="text-white/20 text-xs mt-0.5">
-              2025/26 · Premier League
+              {subtitleText}
               {!isCornerView && showCornerTab && (
                 <span className="text-white/15"> · excl. corners</span>
               )}
@@ -931,6 +946,13 @@ export function PassMap({ passes, playerName, teamColour, teamName }: PassMapPro
             </div>
           </div>
         )}
+
+        {/* ── Match filter ── */}
+        <MatchFilterStrip
+          matches={matchOptions}
+          selected={matchSelection}
+          onChange={(next) => { setMatchSelection(next); setSelectedPass(null); }}
+        />
 
         {/* ── Direction indicator ── */}
         <div className="flex items-center justify-end mt-3 gap-1.5 text-white/15 text-[11px]">

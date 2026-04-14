@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, useId } from "react";
+import { useState, useCallback, useRef, useEffect, useId, useMemo } from "react";
 import type { Shot } from "@/types/feed";
 import {
   COL,
@@ -13,6 +13,7 @@ import {
   BODY_LABELS,
 } from "@/lib/utils/shot-map";
 import { formatMatchLabel } from "@/lib/utils/match-label";
+import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
 
 /* ─── Filter config ─── */
 type ShotFilter = "all" | "goals" | "on_target";
@@ -129,12 +130,14 @@ interface ShotMapProps {
   playerName: string;
   teamColour: string | null;
   teamName: string | null;
+  teams?: TeamBadge[];
 }
 
-export function ShotMapFull({ shots, playerName, teamColour, teamName }: ShotMapProps) {
+export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [] }: ShotMapProps) {
   const uid = useId();
   const [selectedShot, setSelectedShot] = useState<Shot | null>(null);
   const [activeFilter, setActiveFilter] = useState<ShotFilter>("all");
+  const [matchSelection, setMatchSelection] = useState<MatchSelection>("all");
   const [transform, setTransform] = useState<Transform>(IDENTITY);
   const transformRef = useRef<Transform>(IDENTITY);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -149,25 +152,37 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName }: ShotMap
 
   const colour = teamColour || "#ffffff";
 
+  /* ─── Match filter options ─── */
+  const matchOptions = useMemo(() => extractMatches(shots, teamName, teams), [shots, teamName, teams]);
+
   if (shots.length === 0) return null;
 
-  /* ─── Stats ─── */
-  const goals = shots.filter((s) => s.result === "Goal").length;
-  const onTarget = shots.filter(
+  /* ─── Apply match filter first ─── */
+  const matchFiltered = filterByMatch(shots, matchSelection);
+
+  /* ─── Stats (reflect match filter) ─── */
+  const goals = matchFiltered.filter((s) => s.result === "Goal").length;
+  const onTarget = matchFiltered.filter(
     (s) => s.result === "Goal" || s.result === "SavedShot",
   ).length;
-  const totalXg = shots.reduce((sum, s) => sum + Number(s.xg), 0);
+  const totalXg = matchFiltered.reduce((sum, s) => sum + Number(s.xg), 0);
   const conversion =
-    shots.length > 0 ? ((goals / shots.length) * 100).toFixed(0) : "0";
+    matchFiltered.length > 0 ? ((goals / matchFiltered.length) * 100).toFixed(0) : "0";
 
-  /* ─── Filter shots ─── */
-  const filtered = shots.filter((s) => {
+  /* ─── Filter shots by type ─── */
+  const filtered = matchFiltered.filter((s) => {
     if (activeFilter === "goals") return s.result === "Goal";
     if (activeFilter === "on_target") return s.result === "Goal" || s.result === "SavedShot";
     return true;
   });
 
   const { missedBlocked, saved, posts, goalShots } = splitLayers(filtered);
+
+  /* ─── Subtitle for selected match ─── */
+  const selectedMatch = matchSelection !== "all" ? matchOptions.find((m) => m.key === matchSelection) : null;
+  const subtitle = selectedMatch
+    ? `vs ${selectedMatch.opponent} (${selectedMatch.venue}) · ${selectedMatch.dateLabel}`
+    : "2025/26 · Premier League";
 
   /* ─── Legend ─── */
   const legend = [
@@ -216,12 +231,12 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName }: ShotMap
               {playerName}
             </p>
             <p className="text-white/20 text-xs mt-0.5">
-              2025/26 · Premier League
+              {subtitle}
             </p>
           </div>
           <div className="flex gap-4">
             <div className="text-center">
-              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{shots.length}</p>
+              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{matchFiltered.length}</p>
               <p className="text-white/25 text-[11px]">shots</p>
             </div>
             <div className="text-center">
@@ -400,8 +415,15 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName }: ShotMap
           </div>
         )}
 
+        {/* ── Match filter ── */}
+        <MatchFilterStrip
+          matches={matchOptions}
+          selected={matchSelection}
+          onChange={(next) => { setMatchSelection(next); setSelectedShot(null); }}
+        />
+
         {/* ── Zone summary ── */}
-        <ZoneSummary shots={shots} />
+        <ZoneSummary shots={matchFiltered} />
 
         {/* ── Direction indicator ── */}
         <div className="flex items-center justify-end mt-3 gap-1.5 text-white/15 text-[11px]">
