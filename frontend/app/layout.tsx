@@ -5,6 +5,7 @@ import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
+import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -25,9 +26,15 @@ export const metadata: Metadata = {
   title: "FlickStat — Stats that hit different.",
   description:
     "Shot maps, xG analysis, heatmaps and advanced stats for the Premier League 2025/26 season.",
+  manifest: "/manifest.json",
   icons: {
-    icon: "/icon.jpeg",
-    apple: "/apple-icon.jpeg",
+    icon: "/icon.png",
+    apple: "/icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "FlickStat",
   },
   openGraph: {
     title: "FlickStat — Stats that hit different.",
@@ -60,8 +67,21 @@ export default function RootLayout({
           <Footer />
         </main>
         <BottomNav />
+        <PwaInstallBanner />
         <Analytics />
         <SpeedInsights />
+        {/* Service worker registration */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js');
+                });
+              }
+            `,
+          }}
+        />
       </body>
     </html>
   );
