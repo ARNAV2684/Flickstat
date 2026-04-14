@@ -25,7 +25,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const totalResults = players.length + teams.length;
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-4">
+    <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-4">
       <h1 className="text-lg font-bold text-text-primary mb-4">Search</h1>
 
       <Suspense>

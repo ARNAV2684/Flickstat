@@ -5,7 +5,7 @@ export default function MatchesPage() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-lg mx-auto px-4 py-5">
+        <div className="max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-5">
           <div className="text-center mb-5">
             <h1 className="text-[18px] font-black tracking-tight text-white/90 mb-0.5">
               Matches

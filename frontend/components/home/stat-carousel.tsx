@@ -70,12 +70,12 @@ export function StatCarousel({ children }: Props) {
       {/* Scroll container */}
       <div
         ref={scrollRef}
-        className="flex gap-3 overflow-x-auto snap-x snap-mandatory hide-scrollbar px-4 -mx-4"
+        className="flex gap-3 overflow-x-auto snap-x snap-mandatory hide-scrollbar px-4 -mx-4 md:gap-5 md:px-8 md:-mx-8"
         onTouchStart={handleInteraction}
         onMouseDown={handleInteraction}
       >
         {children.map((child, i) => (
-          <div key={i} className="snap-center shrink-0 w-full">
+          <div key={i} className="snap-center shrink-0 w-full md:w-[420px] lg:w-[480px]">
             {child}
           </div>
         ))}

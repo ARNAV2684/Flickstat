@@ -1,16 +1,24 @@
 import Link from "next/link";
 import Image from "next/image";
+import { DesktopNavLinks } from "./desktop-nav-links";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 flex items-center justify-between h-[var(--spacing-header)] px-4 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
+    <header className="sticky top-0 z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
+      {/* Logo */}
       <Link href="/" className="flex items-center">
         <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority />
       </Link>
 
+      {/* Desktop nav — hidden on mobile, shown md+ */}
+      <nav className="hidden md:flex items-center gap-1">
+        <DesktopNavLinks />
+      </nav>
+
+      {/* Mobile search icon — hidden on md+ (desktop nav has search) */}
       <Link
         href="/search"
-        className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors"
+        className="flex md:hidden items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors"
         aria-label="Search players"
       >
         <svg

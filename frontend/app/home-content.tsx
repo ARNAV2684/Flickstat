@@ -168,19 +168,19 @@ export async function HomeContent() {
   const takeOns = dribblerTouches.filter((t) => t.event_type === "TakeOn");
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-5">
+    <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
       {/* ── Hero ── */}
-      <div className="text-center mb-6">
-        <h1 className="text-[22px] font-black tracking-tight mb-0.5">
+      <div className="text-center mb-6 md:mb-10">
+        <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
           <span className="text-accent">flick</span>
           <span className="text-white/90">stat</span>
         </h1>
-        <p className="text-[12px] text-white/30 font-medium">
+        <p className="text-[12px] md:text-[13px] text-white/30 font-medium">
           Stats that hit different.
         </p>
       </div>
 
-      <div className="space-y-8">
+      <div className="space-y-8 md:space-y-10">
         {/* 1 ── Stat Carousel ── */}
         {topScorer && (
           <StatCarousel>
@@ -234,37 +234,41 @@ export async function HomeContent() {
           </StatCarousel>
         )}
 
-        {/* 2 ── Recent Results ── */}
-        <FixturesSection upcoming={[]} results={results} />
+        {/* 2+3 ── Recent Results + Upcoming Fixtures (same component, symmetric) ── */}
+        <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
+          <FixturesSection upcoming={[]} results={results} />
+          <FixturesSection upcoming={upcoming} results={[]} />
+        </div>
 
-        {/* 3 ── Title Race ── */}
-        {standings.length > 0 && <TitleRace standings={standings} />}
+        {/* 4+5 ── Title Race + Form Guide (both team tables, symmetric) ── */}
+        <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
+          {standings.length > 0 && <TitleRace standings={standings} />}
+          {formTable.length > 0 && <FormTable formTable={formTable} />}
+        </div>
 
-        {/* 4 ── Upcoming Fixtures ── */}
-        <FixturesSection upcoming={upcoming} results={[]} />
+        {/* 6+7 ── Golden Boot + xG Performance (both leaderboards, symmetric) ── */}
+        <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
+          <GoldenBootRace scorers={scorers} />
+          {xgTable.length > 0 && <XgSplits xgTable={xgTable} />}
+        </div>
 
-        {/* 5 ── Form Guide ── */}
-        {formTable.length > 0 && <FormTable formTable={formTable} />}
-
-        {/* 6 ── Golden Boot Race ── */}
-        <GoldenBootRace scorers={scorers} />
-
-        {/* 7 ── Season Player Comparison ── */}
+        {/* 8 ── Season Player Comparison (constrained width on desktop) ── */}
         {seasonScatter.length > 0 && (
-          <SeasonPlayerScatter players={seasonScatter} />
+          <div className="lg:max-w-3xl lg:mx-auto">
+            <SeasonPlayerScatter players={seasonScatter} />
+          </div>
         )}
 
-        {/* 8 ── xG Performance ── */}
-        {xgTable.length > 0 && <XgSplits xgTable={xgTable} />}
-
-        {/* 9 ── Featured Match In-Depth ── */}
+        {/* 9 ── Featured Match In-Depth (constrained width on desktop) ── */}
         {featuredMatch && (
-          <FeaturedMatch
-            match={featuredMatch}
-            passNetwork={passNetwork}
-            playerStats={playerStats}
-            shots={matchShots}
-          />
+          <div className="lg:max-w-3xl lg:mx-auto">
+            <FeaturedMatch
+              match={featuredMatch}
+              passNetwork={passNetwork}
+              playerStats={playerStats}
+              shots={matchShots}
+            />
+          </div>
         )}
       </div>
     </div>

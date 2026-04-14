@@ -55,7 +55,7 @@ export default function RootLayout({
     <html lang="en" className={`h-full ${outfit.variable} ${geistMono.variable}`}>
       <body className="min-h-full flex flex-col">
         <Header />
-        <main className="flex-1 pb-[var(--spacing-bottom-nav)]">
+        <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
           {children}
           <Footer />
         </main>

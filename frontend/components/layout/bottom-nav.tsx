@@ -53,7 +53,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 h-[var(--spacing-bottom-nav)] bg-bg-primary/90 backdrop-blur-md border-t border-bg-elevated">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 h-[var(--spacing-bottom-nav)] bg-bg-primary/90 backdrop-blur-md border-t border-bg-elevated md:hidden">
       <div className="flex items-center justify-around h-full max-w-lg mx-auto">
         {navItems.map((item) => {
           const isCurrentPage =

@@ -100,7 +100,7 @@ export default async function TeamPage({ params }: PageProps) {
         }}
       />
 
-      <div className="relative max-w-lg mx-auto px-4 py-4">
+      <div className="relative max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4">
         {/* Back link */}
         <Link
           href="/"
@@ -167,61 +167,70 @@ export default async function TeamPage({ params }: PageProps) {
             }
             analyticsTab={
               <div className="space-y-6">
-                {/* 1. Pass network */}
-                {analytics && analytics.pass_network.players.length > 0 && (
-                  <PassNetwork
-                    players={analytics.pass_network.players}
-                    connections={analytics.pass_network.connections}
-                    teamName={team.name}
-                    teamColour={teamColour}
-                  />
-                )}
+                {/* Pass network + Pressing zone (side-by-side on lg+) */}
+                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
+                  {/* 1. Pass network */}
+                  {analytics && analytics.pass_network.players.length > 0 && (
+                    <PassNetwork
+                      players={analytics.pass_network.players}
+                      connections={analytics.pass_network.connections}
+                      teamName={team.name}
+                      teamColour={teamColour}
+                    />
+                  )}
 
-                {/* 2. Pressing zone heatmap */}
-                {analytics && analytics.pressing_zones.length > 0 && (
-                  <PressingZoneHeatmap
-                    actions={analytics.pressing_zones}
-                    teamName={team.name}
-                    teamColour={teamColour}
-                    pressRank={analytics.press_rank}
-                  />
-                )}
+                  {/* 2. Pressing zone heatmap */}
+                  {analytics && analytics.pressing_zones.length > 0 && (
+                    <PressingZoneHeatmap
+                      actions={analytics.pressing_zones}
+                      teamName={team.name}
+                      teamColour={teamColour}
+                      pressRank={analytics.press_rank}
+                    />
+                  )}
+                </div>
 
-                {/* 3. League pressing table */}
-                {analytics && analytics.press_height.length > 0 && (
-                  <PressHeightTable
-                    rows={analytics.press_height}
-                    currentTeamName={team.name}
-                    teamColour={teamColour}
-                  />
-                )}
+                {/* Goal timing + Chance creation (side-by-side on lg+) */}
+                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
+                  {/* 4. Goal timing */}
+                  {analytics && analytics.goal_timing.length > 0 && (
+                    <GoalTimingChart
+                      bands={analytics.goal_timing}
+                      teamName={team.name}
+                      teamColour={teamColour}
+                    />
+                  )}
 
-                {/* 4. Goal timing */}
-                {analytics && analytics.goal_timing.length > 0 && (
-                  <GoalTimingChart
-                    bands={analytics.goal_timing}
-                    teamName={team.name}
-                    teamColour={teamColour}
-                  />
-                )}
+                  {/* 5. Chance creation heatmap */}
+                  {analytics && analytics.chance_creation.length > 0 && (
+                    <ChanceHeatmap
+                      chances={analytics.chance_creation}
+                      teamName={team.name}
+                      teamColour={teamColour}
+                    />
+                  )}
+                </div>
 
-                {/* 5. Chance creation heatmap */}
-                {analytics && analytics.chance_creation.length > 0 && (
-                  <ChanceHeatmap
-                    chances={analytics.chance_creation}
-                    teamName={team.name}
-                    teamColour={teamColour}
-                  />
-                )}
+                {/* Pressing table + Foul matrix (side-by-side on lg+) */}
+                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
+                  {/* 3. League pressing table */}
+                  {analytics && analytics.press_height.length > 0 && (
+                    <PressHeightTable
+                      rows={analytics.press_height}
+                      currentTeamName={team.name}
+                      teamColour={teamColour}
+                    />
+                  )}
 
-                {/* 6. Foul character matrix */}
-                {analytics && analytics.foul_data.length > 0 && (
-                  <FoulMatrix
-                    data={analytics.foul_data}
-                    currentTeamName={team.name}
-                    teamColour={teamColour}
-                  />
-                )}
+                  {/* 6. Foul character matrix */}
+                  {analytics && analytics.foul_data.length > 0 && (
+                    <FoulMatrix
+                      data={analytics.foul_data}
+                      currentTeamName={team.name}
+                      teamColour={teamColour}
+                    />
+                  )}
+                </div>
               </div>
             }
           />

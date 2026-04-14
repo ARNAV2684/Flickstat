@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function MatchNotFound() {
   return (
     <div className="min-h-screen relative">
-      <div className="relative max-w-lg mx-auto px-4 py-4">
+      <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
         {/* Back link */}
         <Link
           href="/"
