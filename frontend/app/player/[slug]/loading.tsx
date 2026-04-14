@@ -1,6 +1,6 @@
 export default function PlayerLoading() {
   return (
-    <div className="max-w-lg mx-auto px-4 py-4 animate-pulse">
+    <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4 animate-pulse">
       {/* Back link placeholder */}
       <div className="h-4 w-12 bg-bg-elevated rounded mb-4" />
 

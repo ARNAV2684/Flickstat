@@ -5,13 +5,13 @@ export default function Home() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-lg mx-auto px-4 py-5">
-          <div className="text-center mb-6">
-            <h1 className="text-[22px] font-black tracking-tight mb-0.5">
+        <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
+          <div className="text-center mb-6 md:mb-10">
+            <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
               <span className="text-accent">flick</span>
               <span className="text-white/90">stat</span>
             </h1>
-            <p className="text-[12px] text-white/30 font-medium">
+            <p className="text-[12px] md:text-[13px] text-white/30 font-medium">
               Stats that hit different.
             </p>
           </div>

@@ -136,7 +136,7 @@ export default async function MatchPage({ params }: PageProps) {
           }}
         />
 
-        <div className="relative max-w-lg mx-auto px-4 py-4">
+        <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
           <BackLink />
 
           <div className="space-y-6">
@@ -186,7 +186,7 @@ export default async function MatchPage({ params }: PageProps) {
         }}
       />
 
-      <div className="relative max-w-lg mx-auto px-4 py-4">
+      <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
         {/* Back link — uses browser history when available */}
         <BackLink />
 

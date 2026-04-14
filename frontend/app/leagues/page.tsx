@@ -92,7 +92,7 @@ const LEAGUES = [
 
 export default function LeaguesPage() {
   return (
-    <div className="max-w-lg mx-auto px-4 py-5">
+    <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-5">
       {/* Header */}
       <div className="text-center mb-6">
         <h1 className="text-[18px] font-black tracking-tight text-white/90 mb-0.5">

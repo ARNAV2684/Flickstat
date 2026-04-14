@@ -67,7 +67,7 @@ export default function AboutPage() {
         }}
       />
 
-      <div className="relative max-w-lg mx-auto px-4 py-4">
+      <div className="relative max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-4">
         {/* Back */}
         <Link
           href="/"

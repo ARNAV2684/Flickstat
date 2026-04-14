@@ -146,7 +146,7 @@ export default async function PlayerPage({ params }: PageProps) {
         }}
       />
 
-      <div className="relative max-w-lg mx-auto px-4 py-4">
+      <div className="relative max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4">
       {/* Back link */}
       <Link
         href="/"
@@ -203,41 +203,44 @@ export default async function PlayerPage({ params }: PageProps) {
           <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} />
         )}
 
-        {/* Shot map — conditional based on position */}
-        {showShotMap && shots.length > 0 && (
-          <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} />
-        )}
+        {/* Visualizations — flowing 2-col grid on lg+ so items fill without gaps */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Shot map — conditional based on position */}
+          {showShotMap && shots.length > 0 && (
+            <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} />
+          )}
 
-        {/* Touch heatmap — shown for all positions */}
-        <TouchHeatmap
-          initialCells={heatmapCells}
-          touchEvents={touchEvents}
-          playerName={player.name}
-          lensPlayerId={player.lens_player_id}
-        />
-
-        {/* Pass map — shown for all outfield positions */}
-        {passes.length > 0 && (
-          <PassMap
-            passes={passes}
+          {/* Touch heatmap — shown for all positions */}
+          <TouchHeatmap
+            initialCells={heatmapCells}
+            touchEvents={touchEvents}
             playerName={player.name}
-            teamColour={player.colour_primary}
-            teamName={player.team_name}
-            teams={teams}
+            lensPlayerId={player.lens_player_id}
           />
-        )}
 
-        {/* Defensive actions map — conditional based on position + threshold */}
-        {showDefensiveMap && defensiveActions.length > 0 && (
-          <DefensiveActionsMap
-            actions={defensiveActions}
-            playerName={player.name}
-            teamColour={player.colour_primary}
-            teamName={player.team_name}
-            eventStats={eventStats}
-            teams={teams}
-          />
-        )}
+          {/* Pass map — shown for all outfield positions */}
+          {passes.length > 0 && (
+            <PassMap
+              passes={passes}
+              playerName={player.name}
+              teamColour={player.colour_primary}
+              teamName={player.team_name}
+              teams={teams}
+            />
+          )}
+
+          {/* Defensive actions map — conditional based on position + threshold */}
+          {showDefensiveMap && defensiveActions.length > 0 && (
+            <DefensiveActionsMap
+              actions={defensiveActions}
+              playerName={player.name}
+              teamColour={player.colour_primary}
+              teamName={player.team_name}
+              eventStats={eventStats}
+              teams={teams}
+            />
+          )}
+        </div>
 
         {/* Advanced derived stats — position-aware, per-90 normalised, with percentile bars */}
         <AdvancedStats

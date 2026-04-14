@@ -1,7 +1,7 @@
 export default function TeamLoading() {
   return (
     <div className="min-h-screen">
-      <div className="max-w-lg mx-auto px-4 py-4 space-y-6">
+      <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4 space-y-6">
         {/* Back link placeholder */}
         <div className="h-5 w-12 bg-white/5 rounded animate-pulse" />
 

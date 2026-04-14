@@ -1,6 +1,6 @@
 export default function SearchLoading() {
   return (
-    <div className="max-w-lg mx-auto px-4 py-4 animate-pulse">
+    <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-4 animate-pulse">
       <div className="h-5 w-16 bg-bg-elevated rounded mb-4" />
       <div className="h-12 bg-bg-card rounded-[var(--radius-card)] mb-4" />
       <div className="space-y-1">
