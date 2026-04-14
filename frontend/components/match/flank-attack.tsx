@@ -28,13 +28,13 @@ function HalfPitch({
   zones: FlankZone[];
   colour: string;
 }) {
-  const maxXg = Math.max(...zones.map((z) => z.xg), 0.01);
+  const maxXg = Math.max(...zones.map((z) => z.xg ?? 0), 0.01);
 
   // ── Zone fills ──
   // Brightness driven by xG (goal threat), not raw attack count.
   // Low xG = nearly invisible. High xG = bright glow.
   const zoneFills = zones.map((z, i) => {
-    const norm = z.xg / maxXg;
+    const norm = (z.xg ?? 0) / maxXg;
     const baseOp = 0.04 + norm * 0.22;   // team colour tint: subtle
     const whiteOp = 0.01 + norm * 0.32;  // white: 0.01 → 0.33 (drives brightness)
     const glowOp = norm * 0.40;          // ambient glow
@@ -125,7 +125,7 @@ function HalfPitch({
       <div className="absolute bottom-3 left-0 right-0 flex pointer-events-none z-10">
         {zones.map((z) => {
           // When zone is bright (high xG), flip text to dark for readability
-          const norm = z.xg / maxXg;
+          const norm = (z.xg ?? 0) / maxXg;
           const bright = norm > 0.6;
           const textMain = bright ? "rgba(0,0,0,0.78)" : "rgba(255,255,255,0.85)";
           const textSub = bright ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.5)";
@@ -144,7 +144,7 @@ function HalfPitch({
                 {z.shots} shots
               </span>
               <span className="font-mono text-[9.5px] font-semibold" style={{ color: textDim }}>
-                {z.xg.toFixed(2)} xG
+                {(z.xg ?? 0).toFixed(2)} xG
               </span>
             </div>
           );

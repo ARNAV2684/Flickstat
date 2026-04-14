@@ -32,6 +32,8 @@ function shortName(name: string): string {
 export function FoulMatrix({ data, currentTeamName, teamColour }: Props) {
   const colour = teamColour ?? "#DA291C";
 
+  if (!data || data.length === 0) return null;
+
   // Chart dimensions
   const W = 340, H = 280;
   const PL = 40, PR = 30, PT = 15, PB = 35;

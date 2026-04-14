@@ -18,6 +18,8 @@ export function ChanceHeatmap({ chances, teamName, teamColour }: Props) {
   const colour = teamColour ?? "#DA291C";
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  if (!chances || chances.length === 0) return null;
+
   const totalChances = chances.length;
 
   // Count right channel (y < 50 in WS coords = right side)

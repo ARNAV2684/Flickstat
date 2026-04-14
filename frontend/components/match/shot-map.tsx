@@ -551,7 +551,7 @@ export function ShotMap({
             <p className="text-white/70 font-medium">
               xG{" "}
               <span className="text-white/90 font-bold">
-                {activeShot.xg.toFixed(2)}
+                {(activeShot.xg ?? 0).toFixed(2)}
               </span>
             </p>
             <p className="text-white/40 mt-0.5">
