@@ -50,7 +50,8 @@ function buildRows(s: MatchTeamStats, variant: "full" | "compact"): StatRow[] {
   return all;
 }
 
-function formatVal(val: number, isPercent?: boolean): string {
+function formatVal(val: number | null | undefined, isPercent?: boolean): string {
+  if (val == null) return "—";
   if (isPercent) return `${val.toFixed(1)}%`;
   return String(val);
 }
@@ -98,10 +99,12 @@ export function StatBars({
       {/* Stat rows */}
       <div className="flex flex-col gap-3">
         {rows.map((row) => {
-          const total = row.home + row.away || 1;
-          const homePct = (row.home / total) * 100;
-          const homeHigher = row.home > row.away;
-          const awayHigher = row.away > row.home;
+          const h = row.home ?? 0;
+          const a = row.away ?? 0;
+          const total = h + a || 1;
+          const homePct = (h / total) * 100;
+          const homeHigher = h > a;
+          const awayHigher = a > h;
 
           return (
             <div key={row.label}>

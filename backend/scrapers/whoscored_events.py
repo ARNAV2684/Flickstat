@@ -139,9 +139,23 @@ def insert_match(match_row) -> None:
 
 def get_existing_matches() -> set[int]:
     """
-    Return set of whoscored_match_ids already in raw_whoscored_matches table.
-    Paginated to handle >1000 rows safely.
+    Return set of whoscored_match_ids that have EVENTS in raw_whoscored_events_players.
+    A match is only "done" if it has events — not just metadata in raw_whoscored_matches.
+    This ensures half-processed matches (metadata saved, events empty) are retried.
+
+    Uses an RPC to get distinct match IDs efficiently (avoids pulling 400K+ rows).
+    Falls back to checking raw_whoscored_matches if the RPC doesn't exist yet.
     """
+    # Fast path: get distinct match IDs from the events table
+    try:
+        res = supabase.rpc("get_scraped_match_ids").execute()
+        existing = {int(m["match_id_ws"]) for m in res.data}
+        logger.info(f"Already processed: {len(existing)} matches (with events)")
+        return existing
+    except Exception:
+        logger.warning("RPC get_scraped_match_ids not found — falling back to metadata check")
+
+    # Fallback: check raw_whoscored_matches (old behavior)
     existing = set()
     offset = 0
 
@@ -162,7 +176,7 @@ def get_existing_matches() -> set[int]:
 
         offset += 1000
 
-    logger.info(f"Already processed: {len(existing)} matches")
+    logger.info(f"Already processed: {len(existing)} matches (metadata only — fallback)")
     return existing
 
 

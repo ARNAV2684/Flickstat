@@ -14,6 +14,9 @@ interface Props {
 
 export function GoalTimingChart({ bands, teamName, teamColour }: Props) {
   const colour = teamColour ?? "#DA291C";
+
+  if (!bands || bands.length === 0) return null;
+
   const maxGoals = Math.max(...bands.map((b) => Math.max(b.goals_for, b.goals_against)), 1);
   const totalFor = bands.reduce((s, b) => s + b.goals_for, 0);
   const peakBand = bands.reduce((best, b) => (b.goals_for > best.goals_for ? b : best), bands[0]);

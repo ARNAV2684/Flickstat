@@ -12,6 +12,9 @@ interface Props {
 
 export function PressHeightTable({ rows, currentTeamName, teamColour }: Props) {
   const colour = teamColour ?? "#DA291C";
+
+  if (!rows || rows.length === 0) return null;
+
   const values = rows.map((r) => r.avg_x);
   const minV = Math.min(...values);
   const maxV = Math.max(...values);
