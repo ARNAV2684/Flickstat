@@ -237,3 +237,32 @@ export async function getPlayerHeatmapFiltered(
 
   return data ?? [];
 }
+
+/** Minimal team info needed for opponent badge matching */
+export interface TeamBadgeInfo {
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+}
+
+/**
+ * Get all teams for opponent badges (uses standings RPC to bypass table RLS)
+ */
+export async function getTeamsForBadges(): Promise<TeamBadgeInfo[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_league_standings");
+
+  if (error) {
+    console.error("getTeamsForBadges error:", error);
+    return [];
+  }
+
+  return (data ?? []).map((row: { team_name: string; normalized_name: string; badge_url: string | null }) => ({
+    name: row.team_name,
+    normalized_name: row.normalized_name,
+    badge_url: row.badge_url,
+  }));
+}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { DefensiveAction, DefensiveFilter, PlayerEventStats } from "@/types/player";
 import { formatMatchLabel } from "@/lib/utils/match-label";
+import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
 
 /* ─── Colour palette (muted, premium) ─── */
 const COL: Record<string, string> = {
@@ -187,6 +188,7 @@ interface DefensiveActionsMapProps {
   teamColour: string | null;
   teamName: string | null;
   eventStats: PlayerEventStats | null;
+  teams?: TeamBadge[];
 }
 
 export function DefensiveActionsMap({
@@ -195,27 +197,43 @@ export function DefensiveActionsMap({
   teamColour,
   teamName,
   eventStats,
+  teams = [],
 }: DefensiveActionsMapProps) {
   const [activeFilter, setActiveFilter] = useState<DefensiveFilter>("all");
   const [selectedAction, setSelectedAction] = useState<DefensiveAction | null>(null);
+  const [matchSelection, setMatchSelection] = useState<MatchSelection>("all");
 
   const colour = teamColour || "#ffffff";
 
+  /* ─── Match filter options ─── */
+  const matchOptions = useMemo(() => extractMatches(actions, teamName, teams), [actions, teamName, teams]);
+
   if (actions.length === 0) return null;
 
-  /* ─── Stats from eventStats (already aggregated) ─── */
-  const stats = [
-    { label: "Tackles", value: eventStats?.total_tackles ?? 0 },
-    { label: "Intercept.", value: eventStats?.interceptions ?? 0 },
-    { label: "Recoveries", value: eventStats?.ball_recoveries ?? 0 },
-    { label: "Aerials", value: eventStats?.total_aerials ?? 0 },
-    { label: "Clearances", value: eventStats?.clearances ?? 0 },
-  ];
+  /* ─── Apply match filter first ─── */
+  const matchFiltered = filterByMatch(actions, matchSelection);
 
-  /* ─── Filter actions ─── */
+  /* ─── Stats — from eventStats for season, from events for match filter ─── */
+  const stats = matchSelection === "all"
+    ? [
+        { label: "Tackles", value: eventStats?.total_tackles ?? 0 },
+        { label: "Intercept.", value: eventStats?.interceptions ?? 0 },
+        { label: "Recoveries", value: eventStats?.ball_recoveries ?? 0 },
+        { label: "Aerials", value: eventStats?.total_aerials ?? 0 },
+        { label: "Clearances", value: eventStats?.clearances ?? 0 },
+      ]
+    : [
+        { label: "Tackles", value: matchFiltered.filter((a) => a.event_type === "Tackle").length },
+        { label: "Intercept.", value: matchFiltered.filter((a) => a.event_type === "Interception").length },
+        { label: "Recoveries", value: matchFiltered.filter((a) => a.event_type === "BallRecovery").length },
+        { label: "Aerials", value: matchFiltered.filter((a) => a.event_type === "Aerial").length },
+        { label: "Clearances", value: matchFiltered.filter((a) => a.event_type === "Clearance").length },
+      ];
+
+  /* ─── Filter actions by type ─── */
   const filtered = activeFilter === "all"
-    ? actions
-    : actions.filter((a) => a.event_type === activeFilter);
+    ? matchFiltered
+    : matchFiltered.filter((a) => a.event_type === activeFilter);
 
   /* ─── Tap handler ─── */
   function handleInteraction(
@@ -289,7 +307,12 @@ export function DefensiveActionsMap({
         {/* ── Header ── */}
         <div className="mb-3">
           <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-          <p className="text-white/20 text-xs mt-0.5">2025/26 · Premier League</p>
+          <p className="text-white/20 text-xs mt-0.5">
+            {matchSelection !== "all" && (() => {
+              const m = matchOptions.find((mo) => mo.key === matchSelection);
+              return m ? `vs ${m.opponent} (${m.venue}) · ${m.dateLabel}` : null;
+            })() || "2025/26 · Premier League"}
+          </p>
         </div>
 
         {/* ── Stats row ── */}
@@ -441,6 +464,13 @@ export function DefensiveActionsMap({
             </button>
           ))}
         </div>
+
+        {/* ── Match filter ── */}
+        <MatchFilterStrip
+          matches={matchOptions}
+          selected={matchSelection}
+          onChange={(next) => { setMatchSelection(next); setSelectedAction(null); }}
+        />
 
         {/* ── Outcome legend — mirrors the pitch marker styling ── */}
         <div className="flex items-center gap-5 mt-3 px-0.5 text-[10px] tracking-wide">

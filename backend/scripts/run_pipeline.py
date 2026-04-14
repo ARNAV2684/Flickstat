@@ -20,8 +20,9 @@ DAILY UPDATE PIPELINE (--daily):
   Step 2  → WhoScored events         → INSERT new match events (since last date)
   Step 3  → Understat stats update   → UPSERT xG, xA totals
   Step 4  → Understat shots          → INSERT new match shots (since last date)
-  Step 5  → Match resolver           → INSERT only new unresolved matches
-  Step 6  → WhoScored lineups        → INSERT lineups for newly scraped matches
+  Step 5  → Player resolver (WS+US)  → MAP new player IDs to canonical players
+  Step 6  → Match resolver           → INSERT only new unresolved matches
+  Step 7  → WhoScored lineups        → INSERT new match lineups
 
 Usage:
   python -m scripts.run_pipeline                          Full pipeline (all steps)
@@ -68,8 +69,9 @@ DAILY_STEP_NAMES = {
     2: "WhoScored Events         (INSERT new matches only)",
     3: "Understat Stats Update   (UPSERT xG/xA totals)",
     4: "Understat Shots          (INSERT new matches only)",
-    5: "Match Resolver           (INSERT unresolved matches)",
-    6: "WhoScored Lineups        (INSERT new match lineups)",
+    5: "Player Resolver (WS+US)  (MAP new player IDs)",
+    6: "Match Resolver           (INSERT unresolved matches)",
+    7: "WhoScored Lineups        (INSERT new match lineups)",
 }
 
 DEPENDENCIES = {
@@ -276,13 +278,23 @@ async def run_daily_step_4(since_date: str | None = None):
     await us_main(matches_only=True, since_date=since_date)
 
 
-def run_daily_step_5(dry_run: bool = False):
+def run_daily_step_5():
+    """Player resolver — MAP any new WS/US player IDs to canonical players."""
+    from resolver.resolver_players import run as resolve_players
+    # Run phases 4b (WhoScored) and 4c (Understat) only.
+    # Phase 4a (Transfermarkt) is skipped — it creates canonical players,
+    # which only happens during a full pipeline run.
+    resolve_players(phase="4b")
+    resolve_players(phase="4c")
+
+
+def run_daily_step_6(dry_run: bool = False):
     """Match resolver — INSERT only unresolved raw matches."""
     from resolver.match_resolver import resolve_matches
     resolve_matches(dry_run=dry_run)
 
 
-def run_daily_step_6():
+def run_daily_step_7():
     """WhoScored lineups — INSERT lineups for newly scraped matches."""
     from scrapers.whoscored_lineups import main as ws_lineups_main
     ws_lineups_main()
@@ -470,7 +482,7 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
 
     total_start = time.time()
 
-    for step in range(1, 7):
+    for step in range(1, 8):
         _banner(step, DAILY_STEP_NAMES)
         t0 = time.time()
 
@@ -500,13 +512,19 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
                     await run_daily_step_4(since_date=us_shots_since)
 
             elif step == 5:
-                run_daily_step_5(dry_run=dry_run)
+                if dry_run:
+                    log.info("  [dry-run] Skipping player resolver")
+                else:
+                    run_daily_step_5()
 
             elif step == 6:
+                run_daily_step_6(dry_run=dry_run)
+
+            elif step == 7:
                 if dry_run:
                     log.info("  [dry-run] Skipping WhoScored lineups")
                 else:
-                    run_daily_step_6()
+                    run_daily_step_7()
 
             _success(step, time.time() - t0)
 

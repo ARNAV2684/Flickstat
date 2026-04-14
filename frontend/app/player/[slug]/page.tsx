@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar } from "@/lib/queries/player";
+import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getTeamsForBadges } from "@/lib/queries/player";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { classifyPosition } from "@/lib/utils/position";
 import { PlayerHeader } from "@/components/player/player-header";
@@ -74,7 +74,7 @@ export default async function PlayerPage({ params }: PageProps) {
   const positionCategory = classifyPosition(player.positions_ws, player.position);
 
   // Fetch shots, event stats, heatmap grid, touch events, passes, and defensive actions in parallel
-  const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData] = await Promise.all([
+  const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, teams] = await Promise.all([
     player.player_id_us ? getPlayerShots(player.player_id_us) : Promise.resolve([]),
     getPlayerEventStats(player.lens_player_id),
     getPlayerHeatmap(player.lens_player_id),
@@ -82,6 +82,7 @@ export default async function PlayerPage({ params }: PageProps) {
     getPlayerPasses(player.lens_player_id),
     getPlayerDefensiveActions(player.lens_player_id),
     getPlayerRadar(player.lens_player_id),
+    getTeamsForBadges(),
   ]);
 
   // Fetch GK events only for goalkeepers
@@ -204,7 +205,7 @@ export default async function PlayerPage({ params }: PageProps) {
 
         {/* Shot map — conditional based on position */}
         {showShotMap && shots.length > 0 && (
-          <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} />
+          <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} />
         )}
 
         {/* Touch heatmap — shown for all positions */}
@@ -222,6 +223,7 @@ export default async function PlayerPage({ params }: PageProps) {
             playerName={player.name}
             teamColour={player.colour_primary}
             teamName={player.team_name}
+            teams={teams}
           />
         )}
 
@@ -233,6 +235,7 @@ export default async function PlayerPage({ params }: PageProps) {
             teamColour={player.colour_primary}
             teamName={player.team_name}
             eventStats={eventStats}
+            teams={teams}
           />
         )}
 

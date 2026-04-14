@@ -41,15 +41,8 @@ function EventIcon({ event }: { event: MatchKeyEvent }) {
       />
     );
   }
-  // Substitution
-  return (
-    <div className="w-[22px] h-[22px] rounded-full bg-white/[0.06] flex items-center justify-center shrink-0">
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-        <path d="M3 9L6 6L3 3" stroke="#4ADE80" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M9 3L6 6L9 9" stroke="#F87171" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </div>
-  );
+  // Substitution — no icon; arrows shown inline via EventContent
+  return null;
 }
 
 function EventContent({ event }: { event: MatchKeyEvent }) {
