@@ -2,29 +2,27 @@ import type { Shot } from "@/types/feed";
 import { COL, splitLayers } from "@/lib/utils/shot-map";
 
 /**
- * Compact shot map for the landing-page stat card.
+ * Compact shot map for the Shot King stat card.
  *
- * Rendered as a full horizontal pitch (360×220) to match the pass,
- * dribble and defensive thumbs — visual consistency across the carousel
- * was more important than giving the attacking half the whole viewBox.
- *
- * Understat shot coords live in the attacking half (x ∈ [0.5, 1.0]) so
- * shots are mapped into the right half of the pitch with the opponent
- * goal on the right-hand edge.
+ * Visually mirrors components/player/shot-map-full.tsx — only the attacking
+ * half is rendered, with the goal on the right edge. Shots from Understat
+ * (x ∈ [0.5, 1.0]) are re-mapped to span the full canvas width, so the viz
+ * matches what the user sees on a forward's profile instead of wasting the
+ * left half on an empty defensive pitch.
  */
 
 const VB_W = 360;
 const VB_H = 220;
-const PAD_X = 14;
+const PAD_X = 10;
 const PAD_Y = 10;
 const PITCH_W = VB_W - PAD_X * 2;
 const PITCH_H = VB_H - PAD_Y * 2;
 
-/** Understat x (0.5=centre, 1.0=goal line) → SVG x in the right half */
+/** Understat x (0.5=centre, 1.0=goal line) → SVG x across the full width */
 function toSvgX(ux: number): number {
-  const midX = PAD_X + PITCH_W / 2;
-  return midX + (ux - 0.5) * PITCH_W;
+  return PAD_X + ((ux - 0.5) / 0.5) * PITCH_W;
 }
+
 /** Understat y (0=top touchline, 1=bottom touchline) → SVG y */
 function toSvgY(uy: number): number {
   return PAD_Y + uy * PITCH_H;
@@ -38,22 +36,22 @@ interface Props {
 export function ShotMapThumb({ shots, colour }: Props) {
   const { missedBlocked, saved, posts, goalShots } = splitLayers(shots);
 
-  // Pitch geometry
-  const midX = PAD_X + PITCH_W / 2;
-  const boxW = PITCH_W * (16.5 / 105);
-  const boxH = PITCH_H * (40.32 / 68);
-  const boxTop = PAD_Y + (PITCH_H - boxH) / 2;
-  const sixW = PITCH_W * (5.5 / 105);
-  const sixH = PITCH_H * (18.32 / 68);
-  const sixTop = PAD_Y + (PITCH_H - sixH) / 2;
-  const goalH = PITCH_H * (7.32 / 68);
-  const goalTop = PAD_Y + (PITCH_H - goalH) / 2;
-  const circleR = PITCH_H * 0.13;
-  // Penalty arc on the right (attacking) box
-  const penSpotX = PAD_X + PITCH_W - (11 / 105) * PITCH_W;
+  // Penalty-area + six-yard + arc + goal geometry (attacking half only)
+  const goalLineX = PAD_X + PITCH_W;
+  const paW = (16.5 / 52.5) * PITCH_W;
+  const paH = (40.32 / 68) * PITCH_H;
+  const paX = goalLineX - paW;
+  const paTop = PAD_Y + (PITCH_H - paH) / 2;
+  const syW = (5.5 / 52.5) * PITCH_W;
+  const syH = (18.32 / 68) * PITCH_H;
+  const syX = goalLineX - syW;
+  const syTop = PAD_Y + (PITCH_H - syH) / 2;
+  const penSpotX = goalLineX - (11 / 52.5) * PITCH_W;
   const penSpotY = PAD_Y + PITCH_H / 2;
-  const arcR = (9.15 / 105) * PITCH_W;
-  const paLeftX = PAD_X + PITCH_W - boxW;
+  const arcR = (9.15 / 52.5) * PITCH_W;
+  const goalH = (7.32 / 68) * PITCH_H;
+  const goalTop = PAD_Y + (PITCH_H - goalH) / 2;
+  const goalNetW = Math.min(paW * 0.18, 10); // small net flourish beyond goal
 
   return (
     <div
@@ -94,7 +92,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
 
         <rect x="0" y="0" width={VB_W} height={VB_H} fill="url(#shotThumbTint)" />
 
-        {/* Pitch outline */}
+        {/* Pitch outline (attacking half only) */}
         <rect
           x={PAD_X}
           y={PAD_Y}
@@ -105,47 +103,98 @@ export function ShotMapThumb({ shots, colour }: Props) {
           stroke="rgba(255,255,255,0.06)"
           strokeWidth="0.8"
         />
-        {/* Centre line + centre circle */}
-        <line
-          x1={midX}
-          y1={PAD_Y}
-          x2={midX}
-          y2={PAD_Y + PITCH_H}
-          stroke="rgba(255,255,255,0.045)"
+
+        {/* Halfway arc on the left edge */}
+        {(() => {
+          const hR = PITCH_H * 0.12;
+          const cx = PAD_X;
+          const cy = PAD_Y + PITCH_H / 2;
+          return (
+            <path
+              d={`M ${cx} ${cy - hR} A ${hR} ${hR} 0 0 1 ${cx} ${cy + hR}`}
+              fill="none"
+              stroke="rgba(255,255,255,0.035)"
+              strokeWidth="0.5"
+            />
+          );
+        })()}
+
+        {/* Penalty area */}
+        <rect
+          x={paX}
+          y={paTop}
+          width={paW}
+          height={paH}
+          fill="none"
+          stroke="rgba(255,255,255,0.05)"
           strokeWidth="0.6"
         />
-        <circle
-          cx={midX}
-          cy={PAD_Y + PITCH_H / 2}
-          r={circleR}
+        {/* Six-yard box */}
+        <rect
+          x={syX}
+          y={syTop}
+          width={syW}
+          height={syH}
           fill="none"
           stroke="rgba(255,255,255,0.04)"
           strokeWidth="0.5"
         />
-        <circle cx={midX} cy={PAD_Y + PITCH_H / 2} r="1.2" fill="rgba(255,255,255,0.06)" />
-
-        {/* Left box + goal (defensive half, kept muted) */}
-        <rect x={PAD_X} y={boxTop} width={boxW} height={boxH} fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" />
-        <rect x={PAD_X} y={sixTop} width={sixW} height={sixH} fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="0.5" />
-        <line x1={PAD_X} y1={goalTop} x2={PAD_X} y2={goalTop + goalH} stroke="rgba(255,255,255,0.12)" strokeWidth="1.1" strokeLinecap="round" />
-
-        {/* Right box + six-yard + penalty spot + arc + goal (attacking) */}
-        <rect x={paLeftX} y={boxTop} width={boxW} height={boxH} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="0.55" />
-        <rect x={PAD_X + PITCH_W - sixW} y={sixTop} width={sixW} height={sixH} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="0.5" />
+        {/* Penalty spot */}
         <circle cx={penSpotX} cy={penSpotY} r="1.2" fill="rgba(255,255,255,0.08)" />
+        {/* Penalty arc — draw only the portion outside the PA */}
         <path
-          d={`M ${paLeftX} ${penSpotY - 6} A ${arcR} ${arcR} 0 0 0 ${paLeftX} ${penSpotY + 6}`}
+          d={`M ${paX} ${penSpotY - 8} A ${arcR} ${arcR} 0 0 0 ${paX} ${penSpotY + 8}`}
           fill="none"
           stroke="rgba(255,255,255,0.04)"
           strokeWidth="0.5"
         />
+
+        {/* Goal net flourish — beyond the goal line */}
+        <rect
+          x={goalLineX}
+          y={goalTop}
+          width={goalNetW}
+          height={goalH}
+          rx="1"
+          fill="rgba(255,255,255,0.012)"
+        />
+        {[1, 2, 3].map((i) => (
+          <line
+            key={`nv-${i}`}
+            x1={goalLineX + (i * goalNetW) / 4}
+            y1={goalTop}
+            x2={goalLineX + (i * goalNetW) / 4}
+            y2={goalTop + goalH}
+            stroke="rgba(255,255,255,0.035)"
+            strokeWidth="0.25"
+          />
+        ))}
+        {/* Posts + crossbar */}
         <line
-          x1={PAD_X + PITCH_W}
+          x1={goalLineX}
           y1={goalTop}
-          x2={PAD_X + PITCH_W}
+          x2={goalLineX}
           y2={goalTop + goalH}
           stroke="rgba(255,255,255,0.22)"
           strokeWidth="1.3"
+          strokeLinecap="round"
+        />
+        <line
+          x1={goalLineX}
+          y1={goalTop}
+          x2={goalLineX + goalNetW}
+          y2={goalTop}
+          stroke="rgba(255,255,255,0.18)"
+          strokeWidth="1"
+          strokeLinecap="round"
+        />
+        <line
+          x1={goalLineX}
+          y1={goalTop + goalH}
+          x2={goalLineX + goalNetW}
+          y2={goalTop + goalH}
+          stroke="rgba(255,255,255,0.18)"
+          strokeWidth="1"
           strokeLinecap="round"
         />
 
@@ -156,8 +205,8 @@ export function ShotMapThumb({ shots, colour }: Props) {
               key={`m-${i}`}
               cx={toSvgX(s.x)}
               cy={toSvgY(s.y)}
-              r="2"
-              fill="rgba(150,150,160,0.32)"
+              r="3.8"
+              fill="rgba(150,150,160,0.36)"
             />
           ))}
         </g>
@@ -169,8 +218,8 @@ export function ShotMapThumb({ shots, colour }: Props) {
             const cy = toSvgY(s.y);
             return (
               <g key={`s-${i}`}>
-                <circle cx={cx} cy={cy} r="2.8" fill="none" stroke={COL.SavedShot} strokeWidth="0.6" opacity="0.35" />
-                <circle cx={cx} cy={cy} r="1.6" fill={COL.SavedShot} opacity="0.55" />
+                <circle cx={cx} cy={cy} r="5" fill="none" stroke={COL.SavedShot} strokeWidth="1" opacity="0.5" />
+                <circle cx={cx} cy={cy} r="3" fill={COL.SavedShot} opacity="0.7" />
               </g>
             );
           })}
@@ -183,8 +232,8 @@ export function ShotMapThumb({ shots, colour }: Props) {
             const cy = toSvgY(s.y);
             return (
               <g key={`p-${i}`}>
-                <circle cx={cx} cy={cy} r="2.6" fill="none" stroke={COL.ShotOnPost} strokeWidth="0.7" opacity="0.55" />
-                <circle cx={cx} cy={cy} r="1.3" fill={COL.ShotOnPost} opacity="0.6" />
+                <circle cx={cx} cy={cy} r="4.8" fill="none" stroke={COL.ShotOnPost} strokeWidth="1.1" opacity="0.7" />
+                <circle cx={cx} cy={cy} r="2.5" fill={COL.ShotOnPost} opacity="0.75" />
               </g>
             );
           })}
@@ -197,9 +246,9 @@ export function ShotMapThumb({ shots, colour }: Props) {
             const cy = toSvgY(s.y);
             return (
               <g key={`g-${i}`}>
-                <circle cx={cx} cy={cy} r="5" fill={colour} opacity="0.05" />
-                <circle cx={cx} cy={cy} r="3.4" fill={colour} opacity="0.09" />
-                <circle cx={cx} cy={cy} r="2.5" fill={colour} opacity="0.92" filter="url(#shotThumbGlow)" />
+                <circle cx={cx} cy={cy} r="9" fill={colour} opacity="0.07" />
+                <circle cx={cx} cy={cy} r="6" fill={colour} opacity="0.12" />
+                <circle cx={cx} cy={cy} r="4.3" fill={colour} opacity="0.95" filter="url(#shotThumbGlow)" />
               </g>
             );
           })}

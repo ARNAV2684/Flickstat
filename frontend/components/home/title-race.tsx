@@ -1,43 +1,49 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { StandingsRow } from "@/types/team";
 
 /**
- * Title Race — compact top-6 mini-table showing the teams
- * competing for the league title. Focused on the key numbers:
- * Played, Won, GD, Points. Team colour accent + leader glow.
+ * Table — league standings at a glance. Shows the top 6 by default
+ * with a "Show All" toggle to expand to all 20 teams. Focused on
+ * Played / Won / GD / Points with team colour accents and a leader glow.
  */
 
-const TOP_N = 6;
+const INITIAL = 6;
 
 interface Props {
   standings: StandingsRow[];
 }
 
 export function TitleRace({ standings }: Props) {
-  const top = standings.slice(0, TOP_N);
-  if (top.length === 0) return null;
+  const [expanded, setExpanded] = useState(false);
+  if (standings.length === 0) return null;
+
+  const visible = expanded ? standings : standings.slice(0, INITIAL);
+  const hasMore = standings.length > INITIAL;
 
   return (
     <div>
       <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3">
-        Title Race
+        Table
       </p>
 
       <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
         {/* Header */}
         <div className="flex items-center px-4 py-2.5 border-b border-white/[0.05]">
-          <span className="w-6 font-mono text-[8px] uppercase tracking-[1px] text-white/20 text-center">#</span>
-          <span className="flex-1 font-mono text-[8px] uppercase tracking-[1px] text-white/20 pl-2">Team</span>
-          <span className="w-8 font-mono text-[8px] uppercase tracking-[1px] text-white/20 text-center">P</span>
-          <span className="w-8 font-mono text-[8px] uppercase tracking-[1px] text-white/20 text-center">W</span>
-          <span className="w-10 font-mono text-[8px] uppercase tracking-[1px] text-white/20 text-center">GD</span>
-          <span className="w-12 font-mono text-[8px] uppercase tracking-[1px] text-white/20 text-right">Pts</span>
+          <span className="w-6 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">#</span>
+          <span className="flex-1 font-mono text-[10px] uppercase tracking-[1px] text-white/20 pl-2">Team</span>
+          <span className="w-8 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">P</span>
+          <span className="w-8 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">W</span>
+          <span className="w-10 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">GD</span>
+          <span className="w-12 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-right">Pts</span>
         </div>
 
-        {top.map((row, i) => {
+        {visible.map((row) => {
           const colour = row.colour_primary ?? "#555";
-          const isLeader = i === 0;
+          const isLeader = row.position === 1;
           const slug = row.normalized_name.replace(/ /g, "-");
 
           return (
@@ -89,6 +95,16 @@ export function TitleRace({ standings }: Props) {
             </Link>
           );
         })}
+
+        {/* Show more / less */}
+        {hasMore && (
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="w-full py-2.5 font-mono text-[10px] font-semibold text-white/30 hover:text-white/50 transition-colors border-t border-white/[0.04]"
+          >
+            {expanded ? "Show Less" : `Show All ${standings.length} Teams`}
+          </button>
+        )}
       </div>
     </div>
   );

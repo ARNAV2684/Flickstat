@@ -1,11 +1,13 @@
 import type {
-  PlayerWithStats,
   PassEvent,
   TouchEvent,
   DefensiveAction,
-  RadarData,
-  TopDribbler,
-  TopDefensiveWorkhorse,
+  GameweekTopShooter,
+  GameweekTopCreator,
+  GameweekTopDribbler,
+  GameweekTopGoalkeeper,
+  GameweekTopDefender,
+  GameweekLeaderBase,
 } from "@/types/player";
 import type { Shot } from "@/types/feed";
 import Image from "next/image";
@@ -15,42 +17,69 @@ import { ShareButton } from "@/components/ui/share-button";
 import { ShotMapThumb } from "./viz/shot-map-thumb";
 import { PassMapThumb } from "./viz/pass-map-thumb";
 import { DribbleMapThumb } from "./viz/dribble-map-thumb";
-import { RadarChartThumb } from "./viz/radar-chart-thumb";
+import { SaveMapThumb } from "./viz/save-map-thumb";
 import { DefensiveActionsThumb } from "./viz/defensive-actions-thumb";
 
 /* ══════════════════════════════════════════════════════════════════════
-   Variant config
+   Variant config — one per gameweek leader card
    ══════════════════════════════════════════════════════════════════════ */
 export type StatCardVariant =
   | "golden-boot"
   | "creative-king"
   | "dribble-king"
-  | "most-complete"
+  | "save-king"
   | "defensive-workhorse";
 
-const VARIANT_CONFIG: Record<StatCardVariant, { tag: string; title: string }> = {
-  "golden-boot":         { tag: "Golden Boot Race",    title: "TOP SCORER" },
-  "creative-king":       { tag: "Creative King",       title: "TOP CREATOR" },
-  "dribble-king":        { tag: "Dribble King",        title: "TOP DRIBBLER" },
-  "most-complete":       { tag: "Most Complete",       title: "COMPLETE PLAYER" },
-  "defensive-workhorse": { tag: "Defensive Workhorse", title: "DEFENSIVE KING" },
+const VARIANT_CONFIG: Record<StatCardVariant, { tag: string }> = {
+  "golden-boot":         { tag: "Shot King · This Week" },
+  "creative-king":       { tag: "Creative King · This Week" },
+  "dribble-king":        { tag: "Dribble King · This Week" },
+  "save-king":           { tag: "Save King · This Week" },
+  "defensive-workhorse": { tag: "Defensive King · This Week" },
 };
 
 /* ══════════════════════════════════════════════════════════════════════
    Per-variant viz payload — parent passes whichever one matches.
-   Keeps the prop surface narrow and fully typed per variant.
    ══════════════════════════════════════════════════════════════════════ */
 export interface StatCardVizPayload {
-  /** Golden Boot — pre-filtered shots for this player (attacking half) */
+  /** Shot King — pre-filtered shots for this player in the gameweek */
   shots?: Shot[];
-  /** Creative King — pre-filtered key passes for this player */
+  /** Creative King — pre-filtered key passes for this player in the gameweek */
   keyPasses?: PassEvent[];
-  /** Dribble King — pre-filtered TakeOn events for this player */
+  /** Dribble King — pre-filtered successful TakeOn events */
   takeOns?: TouchEvent[];
-  /** Highest Rated — radar percentile data */
-  radarData?: RadarData | null;
-  /** Defensive Workhorse — full defensive actions */
+  /** Save King — pre-filtered save events (rendered as a dribble/heat map style for now) */
+  saves?: TouchEvent[];
+  /** Defensive Workhorse — tackles + interceptions in the gameweek */
   defensiveActions?: DefensiveAction[];
+}
+
+/** Union of every leader shape a StatCard can display. */
+export type StatCardPlayer =
+  | GameweekTopShooter
+  | GameweekTopCreator
+  | GameweekTopDribbler
+  | GameweekTopGoalkeeper
+  | GameweekTopDefender;
+
+/* ══════════════════════════════════════════════════════════════════════
+   Match-context subtitle — "vs Chelsea · Sat 12 Apr" or "2 matches this week"
+   ══════════════════════════════════════════════════════════════════════ */
+function formatMatchContext(p: GameweekLeaderBase): string | null {
+  if (p.match_count > 1) return `${p.match_count} matches this week`;
+  if (!p.match_home || !p.match_away || !p.match_date) return null;
+  const playerTeam = p.team_name ?? "";
+  // Figure out whether the player was home or away for "vs X" phrasing.
+  // Fall back to the away team if we can't match.
+  const opponent = p.match_home === playerTeam ? p.match_away
+                  : p.match_away === playerTeam ? p.match_home
+                  : p.match_away;
+  const venue = p.match_home === playerTeam ? "(H)" : p.match_away === playerTeam ? "(A)" : "";
+  const d = new Date(p.match_date + "T00:00:00");
+  const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const label = `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+  return `vs ${opponent} ${venue} · ${label}`.trim().replace(/\s+/g, " ");
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -60,7 +89,7 @@ function StatValue({ value, label }: { value: string | number; label: string }) 
   return (
     <div>
       <p className="font-mono text-[20px] font-black text-white/85 leading-none">{value}</p>
-      <p className="font-mono text-[7px] uppercase tracking-[0.8px] text-white/25 mt-1">{label}</p>
+      <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-white/25 mt-1">{label}</p>
     </div>
   );
 }
@@ -70,7 +99,7 @@ function StatValue({ value, label }: { value: string | number; label: string }) 
    ══════════════════════════════════════════════════════════════════════ */
 interface StatCardProps {
   variant: StatCardVariant;
-  player: PlayerWithStats | TopDribbler | TopDefensiveWorkhorse;
+  player: StatCardPlayer;
   rank?: number;
   viz: StatCardVizPayload;
 }
@@ -82,6 +111,7 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
   const firstName = player.name.split(" ").slice(0, -1).join(" ") || player.name;
   const lastName = player.name.split(" ").slice(-1)[0];
   const position = player.position ?? "Unknown";
+  const matchContext = formatMatchContext(player);
 
   const stats = getStats(variant, player);
   const hero = getHeroViz(variant, colour, viz);
@@ -103,7 +133,7 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
             {rank && (
               <span className="font-mono text-[10px] font-black text-white/20">#{rank}</span>
             )}
-            <span className="font-mono text-[8px] uppercase tracking-[2px] text-white/[0.2]">
+            <span className="font-mono text-[10px] uppercase tracking-[2px] text-white/[0.2]">
               {config.tag}
             </span>
           </div>
@@ -137,9 +167,19 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
               </div>
 
               {/* Position + team */}
-              <p className="text-[9px] text-white/25 mb-2 truncate">
+              <p className="text-[10px] text-white/25 truncate">
                 {position} &middot; {player.team_name}
               </p>
+
+              {/* Match context — which match the stat came from */}
+              {matchContext && (
+                <p
+                  className="text-[10px] font-medium mb-2 truncate"
+                  style={{ color: `${colour}cc` }}
+                >
+                  {matchContext}
+                </p>
+              )}
 
               {/* Stats row (stacked on narrow col) */}
               <div className="flex gap-3 mt-auto">
@@ -168,7 +208,7 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
 
         {/* FlickStat watermark + share button + bottom accent */}
         <div className="flex items-center justify-between px-4 pb-2.5 relative">
-          <p className="font-mono text-[6px] text-white/[0.1] tracking-[2px] uppercase">
+          <p className="font-mono text-[8px] text-white/[0.1] tracking-[2px] uppercase">
             FlickStat &middot; EPL 2025/26
           </p>
           <ShareButton
@@ -188,46 +228,43 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════
-   Variant → right-column stat trio
+   Variant → right-column stat trio (gameweek totals, not season)
    ══════════════════════════════════════════════════════════════════════ */
 function getStats(
   variant: StatCardVariant,
-  p: PlayerWithStats | TopDribbler | TopDefensiveWorkhorse,
+  p: StatCardPlayer,
 ): { value: string | number; label: string }[] {
   switch (variant) {
-    case "golden-boot":
+    case "golden-boot": {
+      const s = p as GameweekTopShooter;
       return [
-        { value: p.goals_us ?? 0, label: "Goals" },
-        { value: Number(p.npxg_us ?? 0).toFixed(1), label: "npxG" },
-        { value: p.assists_us ?? 0, label: "Assists" },
-      ];
-    case "creative-king":
-      return [
-        { value: Number(p.xa_us ?? 0).toFixed(1), label: "xA" },
-        { value: p.assists_us ?? 0, label: "Assists" },
-        { value: p.key_passes_us ?? 0, label: "Key Passes" },
-      ];
-    case "dribble-king": {
-      const d = p as TopDribbler;
-      const pct = d.dribbles_success_pct ?? 0;
-      return [
-        { value: d.dribbles_successful ?? 0, label: "Successful" },
-        { value: d.dribbles_attempted ?? 0, label: "Attempted" },
-        { value: `${Math.round(Number(pct))}%`, label: "Success Rate" },
+        { value: s.shots, label: "Shots" },
+        { value: s.goals, label: "Goals" },
       ];
     }
-    case "most-complete":
+    case "creative-king": {
+      const c = p as GameweekTopCreator;
+      return [{ value: c.key_passes, label: "Key Passes" }];
+    }
+    case "dribble-king": {
+      const d = p as GameweekTopDribbler;
+      const pct = d.dribbles_success_pct ?? 0;
       return [
-        { value: p.goals_us ?? 0, label: "Goals" },
-        { value: p.assists_us ?? 0, label: "Assists" },
-        { value: p.key_passes_us ?? 0, label: "Key Passes" },
+        { value: d.dribbles_successful, label: "Successful" },
+        { value: d.dribbles_attempted, label: "Attempted" },
+        { value: `${Math.round(Number(pct))}%`, label: "Rate" },
       ];
+    }
+    case "save-king": {
+      const g = p as GameweekTopGoalkeeper;
+      return [{ value: g.saves, label: "Saves" }];
+    }
     case "defensive-workhorse": {
-      const w = p as TopDefensiveWorkhorse;
+      const w = p as GameweekTopDefender;
       return [
-        { value: w.def_actions_total ?? 0, label: "Actions" },
-        { value: w.tackles ?? 0, label: "Tackles" },
-        { value: w.interceptions ?? 0, label: "Interceptions" },
+        { value: w.def_actions_total, label: "Actions" },
+        { value: w.tackles, label: "Tackles" },
+        { value: w.interceptions, label: "Interceptions" },
       ];
     }
   }
@@ -251,20 +288,8 @@ function getHeroViz(
     case "dribble-king":
       return <DribbleMapThumb takeOns={viz.takeOns ?? []} colour={colour} />;
 
-    case "most-complete":
-      return viz.radarData ? (
-        <RadarChartThumb radarData={viz.radarData} colour={colour} profile="full" />
-      ) : (
-        <div
-          className="w-full h-full rounded-lg flex items-center justify-center"
-          style={{
-            background: "rgba(255,255,255,0.018)",
-            border: "1px solid rgba(255,255,255,0.045)",
-          }}
-        >
-          <p className="font-mono text-[8px] text-white/20">no radar data</p>
-        </div>
-      );
+    case "save-king":
+      return <SaveMapThumb saves={viz.saves ?? []} colour={colour} />;
 
     case "defensive-workhorse":
       return <DefensiveActionsThumb actions={viz.defensiveActions ?? []} colour={colour} />;

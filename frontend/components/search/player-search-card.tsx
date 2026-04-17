@@ -35,25 +35,16 @@ export function PlayerSearchCard({ player }: { player: SearchResult }) {
           </p>
         </div>
 
-        {/* Badge + rating */}
-        <div className="flex items-center gap-2 shrink-0">
-          {player.overall_rating_ws != null && (
-            <span
-              className={`text-xs font-medium tabular-nums ${
-                player.overall_rating_ws >= 7.5
-                  ? "text-text-primary"
-                  : player.overall_rating_ws >= 7.0
-                    ? "text-text-primary"
-                    : "text-text-muted"
-              }`}
-            >
-              {player.overall_rating_ws.toFixed(2)}
-            </span>
-          )}
-          {player.badge_url && (
-            <Image src={player.badge_url} alt="" width={20} height={20} />
-          )}
-        </div>
+        {/* Team badge */}
+        {player.badge_url && (
+          <Image
+            src={player.badge_url}
+            alt=""
+            width={20}
+            height={20}
+            className="shrink-0"
+          />
+        )}
       </div>
     </Link>
   );

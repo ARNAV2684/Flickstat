@@ -91,15 +91,15 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
         <div className="flex flex-col gap-1.5">
           {/* For line */}
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[8px] uppercase tracking-[0.5px] text-white/25 w-[48px] shrink-0 whitespace-nowrap">For</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-white/25 w-[48px] shrink-0 whitespace-nowrap">For</span>
             <span className="font-mono text-[11px] font-semibold text-white/40">
               {row.xg_for.toFixed(1)}
             </span>
-            <span className="text-[9px] text-white/15">→</span>
+            <span className="text-[10px] text-white/15">→</span>
             <span className="font-mono text-[12px] font-bold text-white/70">
               {row.goals_for}
             </span>
-            <span className="font-mono text-[8px] text-white/20">actual</span>
+            <span className="font-mono text-[10px] text-white/20">actual</span>
             <span
               className="font-mono text-[10px] font-bold ml-auto"
               style={{
@@ -112,15 +112,15 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
 
           {/* Against line */}
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[8px] uppercase tracking-[0.5px] text-white/25 w-[48px] shrink-0 whitespace-nowrap">Against</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-white/25 w-[48px] shrink-0 whitespace-nowrap">Against</span>
             <span className="font-mono text-[11px] font-semibold text-white/40">
               {row.xg_against.toFixed(1)}
             </span>
-            <span className="text-[9px] text-white/15">→</span>
+            <span className="text-[10px] text-white/15">→</span>
             <span className="font-mono text-[12px] font-bold text-white/70">
               {row.goals_against}
             </span>
-            <span className="font-mono text-[8px] text-white/20">actual</span>
+            <span className="font-mono text-[10px] text-white/20">actual</span>
             <span
               className="font-mono text-[10px] font-bold ml-auto"
               style={{

@@ -39,7 +39,7 @@ export function TeamHeader({ team }: Props) {
     { value: String(team.wins), label: "Wins" },
     { value: String(team.draws), label: "Draws" },
     { value: String(team.losses), label: "Losses" },
-    { value: formatGD(team.goals_for, team.goals_against), label: "GD" },
+    { value: formatGD(team.goals_for, team.goals_against), label: "Goal Diff" },
   ];
 
   return (
@@ -165,7 +165,7 @@ export function TeamHeader({ team }: Props) {
               >
                 {s.value}
               </p>
-              <p className="text-[8px] uppercase tracking-wide text-white/45 mt-0.5 font-semibold">
+              <p className="text-[8px] uppercase tracking-wide text-white/45 mt-0.5 font-semibold whitespace-nowrap">
                 {s.label}
               </p>
             </div>

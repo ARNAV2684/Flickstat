@@ -5,6 +5,11 @@ import type {
   SeasonScatterPlayer,
   TopDribbler,
   TopDefensiveWorkhorse,
+  GameweekTopShooter,
+  GameweekTopCreator,
+  GameweekTopDribbler,
+  GameweekTopGoalkeeper,
+  GameweekTopDefender,
 } from "@/types/player";
 import type { Match, MatchProfile } from "@/types/match";
 import type { Team, MatchWithTeams } from "@/types/team";
@@ -292,4 +297,95 @@ export async function getFeaturedMatchSlug(): Promise<string | null> {
   const home = data.home_team.toLowerCase().replace(/\s+/g, "-");
   const away = data.away_team.toLowerCase().replace(/\s+/g, "-");
   return `${home}-vs-${away}-${data.match_date}`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Gameweek stat-card leaders
+   Each RPC returns the single top performer from the last `lookbackDays`
+   days (default 7) of completed fixtures.
+   ══════════════════════════════════════════════════════════════════════ */
+
+export async function getGameweekTopShooter(
+  lookbackDays = 7,
+): Promise<GameweekTopShooter | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("landing");
+
+  const { data, error } = await supabase.rpc("get_gameweek_top_shooter", {
+    lookback_days: lookbackDays,
+  });
+  if (error) {
+    console.error("getGameweekTopShooter error:", error);
+    return null;
+  }
+  return data?.[0] ?? null;
+}
+
+export async function getGameweekTopCreator(
+  lookbackDays = 7,
+): Promise<GameweekTopCreator | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("landing");
+
+  const { data, error } = await supabase.rpc("get_gameweek_top_creator", {
+    lookback_days: lookbackDays,
+  });
+  if (error) {
+    console.error("getGameweekTopCreator error:", error);
+    return null;
+  }
+  return data?.[0] ?? null;
+}
+
+export async function getGameweekTopDribbler(
+  lookbackDays = 7,
+): Promise<GameweekTopDribbler | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("landing");
+
+  const { data, error } = await supabase.rpc("get_gameweek_top_dribbler", {
+    lookback_days: lookbackDays,
+  });
+  if (error) {
+    console.error("getGameweekTopDribbler error:", error);
+    return null;
+  }
+  return data?.[0] ?? null;
+}
+
+export async function getGameweekTopGoalkeeper(
+  lookbackDays = 7,
+): Promise<GameweekTopGoalkeeper | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("landing");
+
+  const { data, error } = await supabase.rpc("get_gameweek_top_goalkeeper", {
+    lookback_days: lookbackDays,
+  });
+  if (error) {
+    console.error("getGameweekTopGoalkeeper error:", error);
+    return null;
+  }
+  return data?.[0] ?? null;
+}
+
+export async function getGameweekTopDefender(
+  lookbackDays = 7,
+): Promise<GameweekTopDefender | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("landing");
+
+  const { data, error } = await supabase.rpc("get_gameweek_top_defender", {
+    lookback_days: lookbackDays,
+  });
+  if (error) {
+    console.error("getGameweekTopDefender error:", error);
+    return null;
+  }
+  return data?.[0] ?? null;
 }

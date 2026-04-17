@@ -58,7 +58,7 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
                   {match.home_score} — {match.away_score}
                 </p>
                 {shots.length > 0 && (
-                  <p className="font-mono text-[9px] text-white/15 mt-1">
+                  <p className="font-mono text-[10px] text-white/15 mt-1">
                     xG: {homeXg.toFixed(1)} - {awayXg.toFixed(1)}
                   </p>
                 )}
@@ -77,7 +77,7 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
               </div>
             </div>
 
-            <p className="font-mono text-[7px] text-white/[0.1] text-center mt-2">
+            <p className="font-mono text-[9px] text-white/[0.1] text-center mt-2">
               Tap for full match breakdown
             </p>
           </div>

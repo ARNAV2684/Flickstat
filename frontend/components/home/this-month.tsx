@@ -65,17 +65,17 @@ export function ThisMonth({ matches, year, month }: Props) {
         <div className="flex items-center gap-4 px-3 py-3 border-b border-white/[0.04]">
           <div>
             <p className="font-mono text-[22px] font-black text-white/80 leading-none">{played.length}</p>
-            <p className="font-mono text-[7px] uppercase tracking-[0.8px] text-white/25 mt-1">Played</p>
+            <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-white/25 mt-1">Played</p>
           </div>
           <div>
             <p className="font-mono text-[22px] font-black text-white/80 leading-none">{upcoming.length}</p>
-            <p className="font-mono text-[7px] uppercase tracking-[0.8px] text-white/25 mt-1">Remaining</p>
+            <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-white/25 mt-1">Remaining</p>
           </div>
           <div>
             <p className="font-mono text-[22px] font-black text-white/80 leading-none">
               {played.reduce((sum, m) => sum + getTotalGoals(m), 0)}
             </p>
-            <p className="font-mono text-[7px] uppercase tracking-[0.8px] text-white/25 mt-1">Goals</p>
+            <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-white/25 mt-1">Goals</p>
           </div>
         </div>
 
@@ -96,7 +96,7 @@ export function ThisMonth({ matches, year, month }: Props) {
         {/* Recent results (last 4) */}
         {played.length > 0 && (
           <div className="border-t border-white/[0.04]">
-            <p className="font-mono text-[7px] uppercase tracking-[1.5px] text-white/15 px-3 pt-2 pb-1">
+            <p className="font-mono text-[9px] uppercase tracking-[1.5px] text-white/15 px-3 pt-2 pb-1">
               Recent Results
             </p>
             {played.slice(0, 4).map((m) => (
@@ -112,7 +112,7 @@ export function ThisMonth({ matches, year, month }: Props) {
 function HighlightRow({ label, match }: { label: string; match: MatchWithTeams }) {
   return (
     <div className="px-3 py-2.5 border-b border-white/[0.03]">
-      <p className="font-mono text-[7px] uppercase tracking-[1px] text-white/20 mb-1.5">{label}</p>
+      <p className="font-mono text-[9px] uppercase tracking-[1px] text-white/20 mb-1.5">{label}</p>
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           {match.home_badge && (
@@ -137,18 +137,18 @@ function HighlightRow({ label, match }: { label: string; match: MatchWithTeams }
 function MatchRow({ match }: { match: MatchWithTeams }) {
   return (
     <div className="flex items-center gap-2 px-3 py-1.5">
-      <span className="text-[8px] text-white/20 w-10 shrink-0">{formatDate(match.match_date)}</span>
+      <span className="text-[10px] text-white/20 w-10 shrink-0">{formatDate(match.match_date)}</span>
       <div className="flex items-center gap-1 flex-1 min-w-0">
         {match.home_badge && (
           <Image src={match.home_badge} alt="" width={12} height={12} className="object-contain shrink-0" />
         )}
-        <span className="text-[9px] text-white/40 truncate">{match.home_team}</span>
+        <span className="text-[10px] text-white/40 truncate">{match.home_team}</span>
       </div>
       <span className="font-mono text-[10px] font-bold text-white/60 px-1">
         {match.home_score}-{match.away_score}
       </span>
       <div className="flex items-center gap-1 flex-1 min-w-0 justify-end">
-        <span className="text-[9px] text-white/40 truncate text-right">{match.away_team}</span>
+        <span className="text-[10px] text-white/40 truncate text-right">{match.away_team}</span>
         {match.away_badge && (
           <Image src={match.away_badge} alt="" width={12} height={12} className="object-contain shrink-0" />
         )}
