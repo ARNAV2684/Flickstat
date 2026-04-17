@@ -47,6 +47,53 @@ export interface TopDribbler extends PlayerWithStats {
   dribbles_success_pct: number | null;
 }
 
+/** Base shape shared by every get_gameweek_top_* RPC.
+ *  `match_home`/`match_away`/`match_date` describe the most recent match the
+ *  player featured in during the window. `match_count` tells us whether they
+ *  appeared in one match or multiple. `window_start`/`window_end` bound the
+ *  gameweek (default last 7 days of completed fixtures). */
+export interface GameweekLeaderBase {
+  lens_player_id: string;
+  name: string;
+  normalized_name: string;
+  position: string | null;
+  photo_url: string | null;
+  player_id_us: string | null;
+  player_id_ws: string | null;
+  team_name: string | null;
+  badge_url: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+  market_value_tm: string | null;
+  match_home: string | null;
+  match_away: string | null;
+  match_date: string | null;
+  match_count: number;
+  window_start: string;
+  window_end: string;
+}
+
+export interface GameweekTopShooter extends GameweekLeaderBase {
+  shots: number;
+  goals: number;
+}
+export interface GameweekTopCreator extends GameweekLeaderBase {
+  key_passes: number;
+}
+export interface GameweekTopDribbler extends GameweekLeaderBase {
+  dribbles_successful: number;
+  dribbles_attempted: number;
+  dribbles_success_pct: number;
+}
+export interface GameweekTopGoalkeeper extends GameweekLeaderBase {
+  saves: number;
+}
+export interface GameweekTopDefender extends GameweekLeaderBase {
+  def_actions_total: number;
+  tackles: number;
+  interceptions: number;
+}
+
 /** Row from get_top_defensive_workhorses RPC — PlayerWithStats plus defensive breakdown */
 export interface TopDefensiveWorkhorse extends PlayerWithStats {
   def_actions_total: number | null;
@@ -112,6 +159,9 @@ export interface TouchEvent {
   minute: number;
   is_key_pass: boolean | null;
   is_progressive: boolean | null;
+  home_team?: string | null;
+  away_team?: string | null;
+  match_date?: string | null;
 }
 
 export type HeatmapFilter = "all" | "pass" | "carry" | "shot" | "dribble" | "defensive";

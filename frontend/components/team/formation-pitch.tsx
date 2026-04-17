@@ -218,6 +218,7 @@ const P = 10;
 const fW = W - P * 2;
 const fH = H - P * 2;
 const LINE = "rgba(255,255,255,0.04)";
+const ARC = "rgba(255,255,255,0.13)"; // subtle but readable line for centre-circle + penalty arc
 
 export function FormationPitch({
   formation,
@@ -228,7 +229,7 @@ export function FormationPitch({
   const assigned = assignPlayersToSlots(formation, players);
 
   return (
-    <div className="bg-white/[0.015] border border-white/[0.04] rounded-[14px] overflow-hidden relative">
+    <div className="bg-white/[0.015] border border-white/[0.04] rounded-[14px] overflow-hidden relative md:max-w-md md:mx-auto">
       {/* Formation label */}
       <div className="absolute top-2.5 right-3 z-20">
         <span className="font-mono text-[10px] font-bold tracking-[1px] text-white/25">
@@ -259,11 +260,21 @@ export function FormationPitch({
           {/* Halfway line at top */}
           <line x1={P} y1={P} x2={P + fW} y2={P} stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
 
-          {/* Centre circle arc */}
-          <path
-            d={`M ${P + fW * 0.32},${P} A ${fW * 0.18} ${fW * 0.18} 0 0 1 ${P + fW * 0.68},${P}`}
-            stroke={LINE} strokeWidth="0.6" fill="none"
+          {/* Centre circle — drawn as a full circle centred on the halfway line.
+              The top half falls outside the SVG viewBox and is clipped, so only
+              the bottom half (bulging into the attacking half) is visible. This
+              avoids an SVG arc-path edge case where chord ≈ 2×radius rendered
+              nothing in some browsers. */}
+          <circle
+            cx={W / 2}
+            cy={P}
+            r={fW * 0.22}
+            fill="none"
+            stroke={ARC}
+            strokeWidth="1.1"
           />
+          {/* Centre mark on the halfway line */}
+          <circle cx={W / 2} cy={P} r="1.8" fill="rgba(255,255,255,0.15)" />
 
           {/* Penalty box */}
           <rect x={P + fW * 0.13} y={H - P - fH * 0.28} width={fW * 0.74} height={fH * 0.28} stroke={LINE} strokeWidth="0.6" fill="none" />
@@ -280,7 +291,7 @@ export function FormationPitch({
           {/* Penalty arc */}
           <path
             d={`M ${P + fW * 0.35},${H - P - fH * 0.28} A ${fW * 0.15} ${fW * 0.15} 0 0 0 ${P + fW * 0.65},${H - P - fH * 0.28}`}
-            stroke={LINE} strokeWidth="0.5" fill="none"
+            stroke={ARC} strokeWidth="1" fill="none"
           />
         </svg>
 

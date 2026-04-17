@@ -1,19 +1,20 @@
 import {
   getTopScorers,
-  getTopCreators,
-  getTopDribblers,
-  getTopDefensiveWorkhorses,
-  getShotsForPlayers,
   getUpcomingFixtures,
   getRecentResults,
   getFeaturedMatchSlug,
   getSeasonScatter,
+  getGameweekTopShooter,
+  getGameweekTopCreator,
+  getGameweekTopDribbler,
+  getGameweekTopGoalkeeper,
+  getGameweekTopDefender,
 } from "@/lib/queries/landing";
 import {
+  getPlayerShots,
   getPlayerPasses,
   getPlayerTouchEvents,
   getPlayerDefensiveActions,
-  getPlayerRadar,
 } from "@/lib/queries/player";
 import {
   getMatchBySlug,
@@ -28,11 +29,6 @@ import {
 } from "@/lib/queries/team";
 import { StatCarousel } from "@/components/home/stat-carousel";
 import { StatCard } from "@/components/home/stat-card";
-import type {
-  PlayerWithStats,
-  TopDribbler,
-  TopDefensiveWorkhorse,
-} from "@/types/player";
 import { FixturesSection } from "@/components/home/fixtures-section";
 import { FeaturedMatch } from "@/components/home/featured-match";
 import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
@@ -40,18 +36,18 @@ import { TitleRace } from "@/components/home/title-race";
 import { GoldenBootRace } from "@/components/home/golden-boot-race";
 import { FormTable } from "@/components/home/form-table";
 import { XgSplits } from "@/components/home/xg-splits";
-import { selectForWeek } from "@/lib/utils/card-rotation";
 
 export async function HomeContent() {
-  /* ── Stage 1: parallel data fetch (landing RPCs) ──────────────────────
-     Each RPC returns a pool of ~5 candidates. The weekly rotation helper
-     picks one per variant, so over time we cycle through all of them.
+  /* ── Stage 1: parallel data fetch ──────────────────────
+     Five gameweek leaders (one per card) + the landing-page sections.
   */
   const [
+    gwShooter,
+    gwCreator,
+    gwDribbler,
+    gwGoalkeeper,
+    gwDefender,
     scorers,
-    creators,
-    dribblers,
-    defenders,
     upcoming,
     results,
     featuredSlug,
@@ -60,10 +56,12 @@ export async function HomeContent() {
     formTable,
     xgTable,
   ] = await Promise.all([
+    getGameweekTopShooter(),
+    getGameweekTopCreator(),
+    getGameweekTopDribbler(),
+    getGameweekTopGoalkeeper(),
+    getGameweekTopDefender(),
     getTopScorers(20),
-    getTopCreators(5),
-    getTopDribblers(5),
-    getTopDefensiveWorkhorses(5),
     getUpcomingFixtures(5),
     getRecentResults(6),
     getFeaturedMatchSlug(),
@@ -73,79 +71,32 @@ export async function HomeContent() {
     getTeamXgTable(),
   ]);
 
-  /* ── Weekly picks — staggered so cards don't all flip on the same week ── *
-     Week number is hardcoded and baked in at build/cache time. Updates every
-     Monday when the scraper runs and triggers a new Vercel deploy.          */
-  const weekSeed = 15; // ISO week 15 — bump on Monday or auto-set by deploy
-  const used = new Set<string>();
-  const pickFor = <T extends { lens_player_id: string }>(
-    variant: Parameters<typeof selectForWeek<T>>[0],
-    pool: T[],
-  ): T | null => {
-    const chosen = selectForWeek(variant, pool, { weekSeed, exclude: used });
-    if (chosen) used.add(chosen.lens_player_id);
-    return chosen;
-  };
-
-  const topScorer = pickFor<PlayerWithStats>("golden-boot", scorers);
-  const topCreator = pickFor<PlayerWithStats>("creative-king", creators);
-  const topDribbler = pickFor<TopDribbler>("dribble-king", dribblers);
-  const topDefender = pickFor<TopDefensiveWorkhorse>("defensive-workhorse", defenders);
-
-  /* ── "Most Complete" — need radar data for top candidates to rank them ── */
-  const completeCandidates = scorers
-    .filter((p) => !used.has(p.lens_player_id))
-    .slice(0, 8);
-
-  /* ── Stage 2: parallel viz fetches + radar for completeness candidates ── */
+  /* ── Stage 2: per-leader viz fetches (skip any missing leader) ── */
   const [
-    scorerShots,
+    shooterShots,
     creatorPasses,
     dribblerTouches,
-    candidateRadars,
+    gkTouches,
     defenderActions,
     featuredMatch,
   ] = await Promise.all([
-    topScorer?.player_id_us
-      ? getShotsForPlayers([topScorer.player_id_us])
+    gwShooter?.player_id_us
+      ? getPlayerShots(gwShooter.player_id_us)
       : Promise.resolve([]),
-    topCreator?.lens_player_id
-      ? getPlayerPasses(topCreator.lens_player_id)
+    gwCreator?.lens_player_id
+      ? getPlayerPasses(gwCreator.lens_player_id)
       : Promise.resolve([]),
-    topDribbler?.lens_player_id
-      ? getPlayerTouchEvents(topDribbler.lens_player_id)
+    gwDribbler?.lens_player_id
+      ? getPlayerTouchEvents(gwDribbler.lens_player_id)
       : Promise.resolve([]),
-    Promise.all(
-      completeCandidates.map((c) => getPlayerRadar(c.lens_player_id)),
-    ),
-    topDefender?.lens_player_id
-      ? getPlayerDefensiveActions(topDefender.lens_player_id)
+    gwGoalkeeper?.lens_player_id
+      ? getPlayerTouchEvents(gwGoalkeeper.lens_player_id)
+      : Promise.resolve([]),
+    gwDefender?.lens_player_id
+      ? getPlayerDefensiveActions(gwDefender.lens_player_id)
       : Promise.resolve([]),
     featuredSlug ? getMatchBySlug(featuredSlug) : Promise.resolve(null),
   ]);
-
-  /* ── Rank candidates by "completeness" = avg percentile across full profile ── */
-  const FULL_KEYS = [
-    "goals", "assists", "key_passes", "prog_passes",
-    "shots", "tackles", "interceptions", "recoveries",
-  ];
-  const withCompleteness = completeCandidates
-    .map((p, i) => {
-      const radar = candidateRadars[i];
-      if (!radar?.percentiles) return { player: p, score: 0, radar };
-      const vals = FULL_KEYS.map((k) => radar.percentiles[k] ?? 0);
-      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-      return { player: p, score: avg, radar };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  const completePool = withCompleteness.map((w) => w.player);
-  const mostComplete = pickFor<PlayerWithStats>("most-complete", completePool);
-  const mostCompleteRadar = mostComplete
-    ? withCompleteness.find(
-        (w) => w.player.lens_player_id === mostComplete.lens_player_id,
-      )?.radar ?? null
-    : null;
 
   /* ── Featured match deep data ── */
   const [passNetwork, playerStats, matchShots] = featuredMatch?.ws_match_id
@@ -158,14 +109,62 @@ export async function HomeContent() {
       ])
     : [null, [], []];
 
-  /* ── Pre-filter viz payloads ──
-     Each thumbnail expects already-scoped data, so we do the slicing here
-     on the server rather than inside the component tree.
+  /* ── Scope each card's viz to events inside the gameweek window ──
+     Shots, passes and defensive actions carry match_date from their RPCs,
+     so we filter by window_start/window_end. Touch events don't have
+     match_date yet, so dribbles/saves show season-wide (fine for a thumb).
   */
-  const keyPasses = creatorPasses.filter(
-    (p) => p.is_key_pass && p.outcome === "Successful",
-  );
-  const takeOns = dribblerTouches.filter((t) => t.event_type === "TakeOn");
+  const inWindow = (
+    leader: { window_start: string; window_end: string } | null,
+    matchDate: string,
+  ) => leader != null && matchDate >= leader.window_start && matchDate <= leader.window_end;
+
+  const gwShooterShots = gwShooter
+    ? shooterShots.filter((s) => inWindow(gwShooter, s.match_date))
+    : [];
+
+  const gwKeyPasses = gwCreator
+    ? creatorPasses.filter(
+        (p) => p.is_key_pass && inWindow(gwCreator, p.match_date),
+      )
+    : [];
+
+  const gwTakeOns = gwDribbler
+    ? dribblerTouches.filter(
+        (t) =>
+          t.event_type === "TakeOn" &&
+          t.outcome === "Successful" &&
+          inWindow(gwDribbler, t.match_date ?? ""),
+      )
+    : [];
+
+  const gwSaves = gwGoalkeeper
+    ? gkTouches.filter(
+        (t) =>
+          t.event_type === "Save" &&
+          inWindow(gwGoalkeeper, t.match_date ?? ""),
+      )
+    : [];
+
+  const gwDefensiveActions = gwDefender
+    ? defenderActions.filter((a) => inWindow(gwDefender, a.match_date))
+    : [];
+
+  /* ── Gameweek window label for the section header ── */
+  const anyLeader = gwShooter ?? gwCreator ?? gwDribbler ?? gwGoalkeeper ?? gwDefender;
+  const gameweekLabel = anyLeader
+    ? (() => {
+        const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        const s = new Date(anyLeader.window_start + "T00:00:00");
+        const e = new Date(anyLeader.window_end + "T00:00:00");
+        const sMonth = months[s.getMonth()];
+        const eMonth = months[e.getMonth()];
+        // "6 – 13 Apr" when same month; "30 Mar – 6 Apr" otherwise
+        return sMonth === eMonth
+          ? `${s.getDate()} – ${e.getDate()} ${eMonth}`
+          : `${s.getDate()} ${sMonth} – ${e.getDate()} ${eMonth}`;
+      })()
+    : null;
 
   return (
     <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
@@ -181,57 +180,64 @@ export async function HomeContent() {
       </div>
 
       <div className="space-y-8 md:space-y-10">
-        {/* 1 ── Stat Carousel ── */}
-        {topScorer && (
-          <StatCarousel>
+        {/* 1 ── Gameweek Leader Cards ── */}
+        {(gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender) && (
+          <div>
+            <div className="flex items-baseline justify-between mb-3 px-0.5">
+              <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25">
+                This Week&apos;s Top Performers
+              </p>
+              {gameweekLabel && (
+                <p className="font-mono text-[10px] text-white/20">
+                  {gameweekLabel}
+                </p>
+              )}
+            </div>
+            <StatCarousel>
             {[
-              topScorer && (
+              gwShooter && (
                 <StatCard
                   key="gb"
                   variant="golden-boot"
-                  player={topScorer}
-                  rank={1}
-                  viz={{ shots: scorerShots }}
+                  player={gwShooter}
+                  viz={{ shots: gwShooterShots }}
                 />
               ),
-              topCreator && (
+              gwCreator && (
                 <StatCard
                   key="ck"
                   variant="creative-king"
-                  player={topCreator}
-                  rank={1}
-                  viz={{ keyPasses }}
+                  player={gwCreator}
+                  viz={{ keyPasses: gwKeyPasses }}
                 />
               ),
-              topDribbler && (
+              gwDribbler && (
                 <StatCard
                   key="dk"
                   variant="dribble-king"
-                  player={topDribbler}
-                  rank={1}
-                  viz={{ takeOns }}
+                  player={gwDribbler}
+                  viz={{ takeOns: gwTakeOns }}
                 />
               ),
-              mostComplete && (
+              gwGoalkeeper && (
                 <StatCard
-                  key="mc"
-                  variant="most-complete"
-                  player={mostComplete}
-                  rank={1}
-                  viz={{ radarData: mostCompleteRadar }}
+                  key="sk"
+                  variant="save-king"
+                  player={gwGoalkeeper}
+                  viz={{ saves: gwSaves }}
                 />
               ),
-              topDefender && (
+              gwDefender && (
                 <StatCard
                   key="dw"
                   variant="defensive-workhorse"
-                  player={topDefender}
-                  rank={1}
-                  viz={{ defensiveActions: defenderActions }}
+                  player={gwDefender}
+                  viz={{ defensiveActions: gwDefensiveActions }}
                 />
               ),
             ].filter(Boolean) as React.ReactElement[]}
-          </StatCarousel>
+            </StatCarousel>
+          </div>
         )}
 
         {/* 2+3 ── Recent Results + Upcoming Fixtures (same component, symmetric) ── */}

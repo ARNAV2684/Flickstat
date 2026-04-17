@@ -1,13 +1,17 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { FormTableRow } from "@/types/team";
 
 /**
- * Form Table — last-5 results for the top 8 teams by recent form.
+ * Form Table — last-5 results sorted by recent form. Shows top 6 by
+ * default with a "Show All" toggle to expand to all 20 teams.
  * Colour-coded dots: green (W), grey (D), red (L).
  */
 
-const TOP_N = 8;
+const INITIAL = 6;
 
 const FORM_DOT: Record<string, { bg: string; label: string }> = {
   W: { bg: "rgba(74,222,128,0.85)", label: "Win" },
@@ -20,8 +24,11 @@ interface Props {
 }
 
 export function FormTable({ formTable }: Props) {
-  const top = formTable.slice(0, TOP_N);
-  if (top.length === 0) return null;
+  const [expanded, setExpanded] = useState(false);
+  if (formTable.length === 0) return null;
+
+  const visible = expanded ? formTable : formTable.slice(0, INITIAL);
+  const hasMore = formTable.length > INITIAL;
 
   return (
     <div>
@@ -30,7 +37,7 @@ export function FormTable({ formTable }: Props) {
       </p>
 
       <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
-        {top.map((row, i) => {
+        {visible.map((row, i) => {
           const colour = row.colour_primary ?? "#555";
           const slug = row.normalized_name.replace(/ /g, "-");
           const formChars = (row.form ?? "").split("");
@@ -68,7 +75,7 @@ export function FormTable({ formTable }: Props) {
                         style={{ background: dot.bg }}
                         title={dot.label}
                       >
-                        <span className="text-[8px] font-bold text-black/60">{ch}</span>
+                        <span className="text-[10px] font-bold text-black/60">{ch}</span>
                       </div>
                     );
                   })}
@@ -82,6 +89,16 @@ export function FormTable({ formTable }: Props) {
             </Link>
           );
         })}
+
+        {/* Show more / less */}
+        {hasMore && (
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="w-full py-2.5 font-mono text-[10px] font-semibold text-white/30 hover:text-white/50 transition-colors border-t border-white/[0.04]"
+          >
+            {expanded ? "Show Less" : `Show All ${formTable.length} Teams`}
+          </button>
+        )}
       </div>
     </div>
   );

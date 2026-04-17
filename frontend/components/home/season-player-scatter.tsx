@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import type { SeasonScatterPlayer } from "@/types/player";
 
 interface Props {
@@ -188,8 +188,35 @@ export function SeasonPlayerScatter({ players }: Props) {
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const [compareMode, setCompareMode] = useState<boolean>(false);
   const [pinned, setPinned] = useState<string[]>([]); // lens_player_ids, max 2
+  const [zoom, setZoom] = useState<number>(1);
+  const [panOffset, setPanOffset] = useState<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const isDraggingRef = useRef<boolean>(false);
+
+  /* ── Zoom levels and handlers ── */
+  const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6];
+  const canZoomIn = zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
+  const canZoomOut = zoom > ZOOM_LEVELS[0];
+  const zoomIn = useCallback(() => {
+    setZoom((z) => ZOOM_LEVELS[Math.min(ZOOM_LEVELS.length - 1, ZOOM_LEVELS.indexOf(z) + 1)]);
+  }, [ZOOM_LEVELS]);
+  const zoomOut = useCallback(() => {
+    setZoom((z) => ZOOM_LEVELS[Math.max(0, ZOOM_LEVELS.indexOf(z) - 1)]);
+  }, [ZOOM_LEVELS]);
+
+  /* ── Reset zoom + pan whenever the plotted data fundamentally changes ── */
+  useEffect(() => {
+    setZoom(1);
+    setPanOffset({ dx: 0, dy: 0 });
+  }, [xKey, yKey, per90, positionFilter, teamFilter, minMinutes, activePreset]);
+
+  /* ── Reset pan when zoom goes back to 1× — nothing to pan anymore ── */
+  useEffect(() => {
+    if (zoom === 1) setPanOffset({ dx: 0, dy: 0 });
+  }, [zoom]);
+
 
   /* ── Team list (derived from full player pool, not filtered set) ── */
   const teamOptions = useMemo(() => {
@@ -231,6 +258,24 @@ export function SeasonPlayerScatter({ players }: Props) {
   const sx = useCallback((v: number) => ML + (v / xMax) * PW, [xMax]);
   const sy = useCallback((v: number) => MT + PH - (v / yMax) * PH, [yMax]);
 
+  /* ── Zoom transform ──
+   * Always scales around the plot centre. Dot/label sizes stay constant —
+   * only positions spread apart, which separates dense clusters. Use pan
+   * (drag) to navigate once zoomed in; selecting a player just highlights
+   * them without shifting the view.
+   */
+  const ZOOM_CX = ML + PW / 2;
+  const ZOOM_CY = MT + PH / 2;
+
+  const zx = useCallback(
+    (cx: number) => (cx - ZOOM_CX) * zoom + ZOOM_CX + panOffset.dx,
+    [zoom, ZOOM_CX, panOffset.dx],
+  );
+  const zy = useCallback(
+    (cy: number) => (cy - ZOOM_CY) * zoom + ZOOM_CY + panOffset.dy,
+    [zoom, ZOOM_CY, panOffset.dy],
+  );
+
   const xMean = useMemo(
     () => (filtered.length ? filtered.reduce((s, p) => s + statValue(p, xKey, per90), 0) / filtered.length : 0),
     [filtered, xKey, per90],
@@ -256,21 +301,30 @@ export function SeasonPlayerScatter({ players }: Props) {
   );
 
   /* ── Layout outlier labels with vertical collision avoidance ──
-     We compute a desired label position for every outlier, then sweep
-     top→bottom and nudge any label that would overlap the previous one. */
+     Positions are computed in zoomed screen space. After a downward sweep
+     we run an upward sweep that clamps labels to the plot bottom, so
+     dense clusters at the bottom (common when "minutes" is on an axis)
+     push UP instead of spilling below the x-axis.
+  */
   const labelPositions = useMemo(() => {
     type Pos = { id: string; cx: number; cy: number; labelY: number };
     const out: Pos[] = [];
+    const plotTop = MT + 10;
+    const plotBottom = MT + PH - 4;
     filtered.forEach((p) => {
       const xv = statValue(p, xKey, per90);
       const yv = statValue(p, yKey, per90);
       if (xv < xThresh && yv < yThresh) return;
-      out.push({ id: p.lens_player_id, cx: sx(xv), cy: sy(yv), labelY: sy(yv) - 8 });
+      const cx = zx(sx(xv));
+      const cy = zy(sy(yv));
+      // Skip dots that have been zoomed outside the plot area — their
+      // labels would be clipped anyway.
+      if (cx < ML || cx > ML + PW || cy < MT || cy > MT + PH) return;
+      out.push({ id: p.lens_player_id, cx, cy, labelY: cy - 8 });
     });
-    // Sort by cy ascending (top-to-bottom on screen)
     out.sort((a, b) => a.cy - b.cy);
-    // Sweep and push down labels that overlap on the Y axis (when X is close)
     const MIN_GAP = 11;
+    // Downward sweep — push labels down to avoid overlap
     for (let i = 1; i < out.length; i++) {
       const prev = out[i - 1];
       const cur = out[i];
@@ -278,8 +332,24 @@ export function SeasonPlayerScatter({ players }: Props) {
         cur.labelY = prev.labelY + MIN_GAP;
       }
     }
+    // Upward sweep — clamp labels that spilled past the plot bottom, and
+    // push previous labels up to keep the min gap.
+    for (let i = out.length - 1; i >= 0; i--) {
+      if (out[i].labelY > plotBottom) out[i].labelY = plotBottom;
+      if (i > 0) {
+        const prev = out[i - 1];
+        const cur = out[i];
+        if (Math.abs(cur.cx - prev.cx) < 40 && cur.labelY - prev.labelY < MIN_GAP) {
+          prev.labelY = cur.labelY - MIN_GAP;
+        }
+      }
+    }
+    // Final top clamp — in case the upward sweep pushed the topmost label above plot top
+    for (let i = 0; i < out.length; i++) {
+      if (out[i].labelY < plotTop) out[i].labelY = plotTop;
+    }
     return new Map(out.map((p) => [p.id, p.labelY]));
-  }, [filtered, sx, sy, xKey, yKey, per90, xThresh, yThresh]);
+  }, [filtered, zx, zy, sx, sy, xKey, yKey, per90, xThresh, yThresh]);
 
   /* ── Hit-target ordering: higher-minutes players claim overlapping taps ── */
   const hitOrder = useMemo(() => {
@@ -316,8 +386,8 @@ export function SeasonPlayerScatter({ players }: Props) {
       const scY = svgR.height / CH;
       const p = filtered.find((pl) => pl.lens_player_id === id);
       if (!p) return;
-      const cx = sx(statValue(p, xKey, per90));
-      const cy = sy(statValue(p, yKey, per90));
+      const cx = zx(sx(statValue(p, xKey, per90)));
+      const cy = zy(sy(statValue(p, yKey, per90)));
 
       let left = (svgR.left - wrapR.left) + cx * scX + 16;
       const top = (svgR.top - wrapR.top) + cy * scY - 20;
@@ -325,10 +395,12 @@ export function SeasonPlayerScatter({ players }: Props) {
 
       setTipPos({ left, top });
     },
-    [filtered, xKey, yKey, per90, sx, sy],
+    [filtered, xKey, yKey, per90, sx, sy, zx, zy],
   );
 
   const handleDotClick = (id: string) => {
+    // Suppress dot selection if the click ended a pan drag.
+    if (isDraggingRef.current) return;
     if (compareMode) {
       setPinned((prev) => {
         if (prev.includes(id)) return prev.filter((x) => x !== id); // un-pin
@@ -339,6 +411,50 @@ export function SeasonPlayerScatter({ players }: Props) {
     }
     setSelected(selected === id ? null : id);
   };
+
+  /* ── Pan via drag (active only when zoomed in) ── */
+  const DRAG_THRESHOLD = 4; // pixels
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    if (zoom <= 1) return;
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      panX: panOffset.dx,
+      panY: panOffset.dy,
+    };
+    isDraggingRef.current = false;
+  }, [zoom, panOffset]);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    const start = dragStartRef.current;
+    if (!start) return;
+    const pxDx = e.clientX - start.x;
+    const pxDy = e.clientY - start.y;
+    if (!isDraggingRef.current) {
+      if (pxDx * pxDx + pxDy * pxDy < DRAG_THRESHOLD * DRAG_THRESHOLD) return;
+      isDraggingRef.current = true;
+    }
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    // Convert screen-pixel movement into viewBox units so pan tracks the cursor
+    const sx = CW / rect.width;
+    const sy = CH / rect.height;
+    setPanOffset({ dx: start.panX + pxDx * sx, dy: start.panY + pxDy * sy });
+  }, []);
+
+  const endDrag = useCallback(() => {
+    if (!dragStartRef.current) return;
+    dragStartRef.current = null;
+    // Leave isDraggingRef true briefly so the synthetic click fired after
+    // pointerup on the hit area is suppressed, then reset on next frame.
+    if (isDraggingRef.current) {
+      requestAnimationFrame(() => {
+        isDraggingRef.current = false;
+      });
+    }
+  }, []);
 
   const handlePreset = (preset: StoryPreset) => {
     setXKey(preset.x);
@@ -408,7 +524,7 @@ export function SeasonPlayerScatter({ players }: Props) {
         <p className="text-[12.5px] text-white/55 font-medium leading-snug mb-1">
           Compare every player on any two metrics. Tap a story preset to jump to a narrative, or pick your own axes.
         </p>
-        <p className="font-mono text-[9px] text-white/25 font-medium tracking-[1px] mb-2">
+        <p className="font-mono text-[10px] text-white/25 font-medium tracking-[1px] mb-2">
           {filtered.length} of {players.length} players &middot; min {minMinutes}&apos;
           {teamFilter ? ` · ${teamFilter} only` : ""}
           {positionFilter !== "ALL" ? ` · ${positionFilter}` : ""}
@@ -440,7 +556,7 @@ export function SeasonPlayerScatter({ players }: Props) {
       {/* ── Axis selectors ── */}
       <div className="flex gap-2 px-5 pb-2.5 relative z-10">
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">X Axis</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">X Axis</span>
           <select
             value={xKey}
             onChange={(e) => handleAxisChange("x", e.target.value as StatKey)}
@@ -453,7 +569,7 @@ export function SeasonPlayerScatter({ players }: Props) {
           </select>
         </div>
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">Y Axis</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">Y Axis</span>
           <select
             value={yKey}
             onChange={(e) => handleAxisChange("y", e.target.value as StatKey)}
@@ -517,11 +633,11 @@ export function SeasonPlayerScatter({ players }: Props) {
       {/* ── Team filter rail (horizontally scrollable) ── */}
       <div className="pb-2.5 relative z-10">
         <div className="flex items-center justify-between px-5 mb-1.5">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">Team</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">Team</span>
           {teamFilter && (
             <button
               onClick={() => handleTeamSelect(null)}
-              className="font-mono text-[9px] font-bold tracking-[1px] text-white/55 hover:text-white/85 transition-colors uppercase"
+              className="font-mono text-[10px] font-bold tracking-[1px] text-white/55 hover:text-white/85 transition-colors uppercase"
             >
               clear
             </button>
@@ -570,7 +686,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                     style={{ opacity: isActive ? 1 : 0.72, filter: isActive ? "none" : "saturate(0.85)" }}
                   />
                 ) : (
-                  <span className="font-mono text-[9px] font-extrabold text-white/70">
+                  <span className="font-mono text-[10px] font-extrabold text-white/70">
                     {t.name.slice(0, 3).toUpperCase()}
                   </span>
                 )}
@@ -583,7 +699,7 @@ export function SeasonPlayerScatter({ players }: Props) {
       {/* ── Min minutes slider ── */}
       <div className="px-5 pb-3.5 relative z-10">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">Min Minutes</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">Min Minutes</span>
           <span className="font-mono text-[10px] font-extrabold text-white/70">{minMinutes}&apos;</span>
         </div>
         <input
@@ -601,8 +717,17 @@ export function SeasonPlayerScatter({ players }: Props) {
       {/* ── Chart ── */}
       <div
         ref={wrapRef}
-        className="mx-2.5 rounded-xl overflow-visible relative bg-white/[0.012] border border-white/[0.04] p-1.5"
-        style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.015)" }}
+        className={`mx-2.5 rounded-xl overflow-visible relative bg-white/[0.012] border border-white/[0.04] p-1.5 ${zoom > 1 ? "cursor-grab active:cursor-grabbing select-none" : ""}`}
+        style={{
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.015)",
+          touchAction: zoom > 1 ? "none" : "auto",
+          WebkitUserSelect: zoom > 1 ? "none" : "auto",
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onPointerLeave={endDrag}
       >
         <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
 
@@ -611,6 +736,11 @@ export function SeasonPlayerScatter({ players }: Props) {
             <filter id="seasonDotGlow">
               <feGaussianBlur stdDeviation="4" />
             </filter>
+            {/* Clip zoomed dots/labels to the plot area so they can't spill
+                onto axes, titles, or the x-axis line. */}
+            <clipPath id="seasonPlotClip">
+              <rect x={ML} y={MT} width={PW} height={PH} />
+            </clipPath>
           </defs>
 
           {/* Grid */}
@@ -685,81 +815,137 @@ export function SeasonPlayerScatter({ players }: Props) {
             </>
           )}
 
-          {/* Compare mode connector */}
-          {compareMode && pinnedPlayers.length === 2 && (() => {
-            const a = pinnedPlayers[0];
-            const b = pinnedPlayers[1];
-            const ax = sx(statValue(a, xKey, per90));
-            const ay = sy(statValue(a, yKey, per90));
-            const bx = sx(statValue(b, xKey, per90));
-            const by = sy(statValue(b, yKey, per90));
-            return (
-              <line
-                x1={ax} y1={ay} x2={bx} y2={by}
-                stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" strokeDasharray="3 3"
-              />
-            );
-          })()}
+          {/* Zoomed content — dots, labels, hit areas, compare connector.
+              Clipped to the plot rect so nothing spills onto axes/titles. */}
+          <g clipPath="url(#seasonPlotClip)">
+            {/* Compare mode connector */}
+            {compareMode && pinnedPlayers.length === 2 && (() => {
+              const a = pinnedPlayers[0];
+              const b = pinnedPlayers[1];
+              const ax = zx(sx(statValue(a, xKey, per90)));
+              const ay = zy(sy(statValue(a, yKey, per90)));
+              const bx = zx(sx(statValue(b, xKey, per90)));
+              const by = zy(sy(statValue(b, yKey, per90)));
+              return (
+                <line
+                  x1={ax} y1={ay} x2={bx} y2={by}
+                  stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" strokeDasharray="3 3"
+                />
+              );
+            })()}
 
-          {/* Player dots */}
-          {renderOrder.map((p) => {
-            const id = p.lens_player_id;
-            const xv = statValue(p, xKey, per90);
-            const yv = statValue(p, yKey, per90);
-            const cx = sx(xv);
-            const cy = sy(yv);
-            const col = p.colour_primary ?? "#888";
-            const isSel = id === selected;
-            const isPin = pinned.includes(id);
+            {/* Player dots */}
+            {renderOrder.map((p) => {
+              const id = p.lens_player_id;
+              const xv = statValue(p, xKey, per90);
+              const yv = statValue(p, yKey, per90);
+              const cx = zx(sx(xv));
+              const cy = zy(sy(yv));
+              const col = p.colour_primary ?? "#888";
+              const isSel = id === selected;
+              const isPin = pinned.includes(id);
 
-            const minNorm = (p.minutes_us ?? 0) / maxMinutes;
-            const baseR = 2.5 + minNorm * 4.5;
-            const r = isSel || isPin ? baseR + 4 : baseR;
+              const minNorm = (p.minutes_us ?? 0) / maxMinutes;
+              const baseR = 2.5 + minNorm * 4.5;
+              const r = isSel || isPin ? baseR + 4 : baseR;
 
-            const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
-            const labelY = labelPositions.get(id);
+              const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
+              const labelY = labelPositions.get(id);
 
-            return (
-              <g key={id}>
-                {(isSel || isPin) && (
-                  <>
-                    <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#seasonDotGlow)" />
-                    <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(255,255,255,0.5)" strokeWidth={2} />
-                    <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(255,255,255,0.92)">
-                      {p.name}
-                    </text>
-                  </>
-                )}
-                {!isSel && !isPin && (
-                  <>
-                    <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.58} stroke="rgba(0,0,0,0.28)" strokeWidth={0.5} />
-                    {labelY !== undefined && (
-                      <text x={cx} y={labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.62)">
-                        {surname}
+              return (
+                <g key={id}>
+                  {(isSel || isPin) && (
+                    <>
+                      <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#seasonDotGlow)" />
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(255,255,255,0.5)" strokeWidth={2} />
+                      <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(255,255,255,0.92)">
+                        {p.name}
                       </text>
-                    )}
-                  </>
-                )}
+                    </>
+                  )}
+                  {!isSel && !isPin && (
+                    <>
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.58} stroke="rgba(0,0,0,0.28)" strokeWidth={0.5} />
+                      {labelY !== undefined && (
+                        <text x={cx} y={labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.62)">
+                          {surname}
+                        </text>
+                      )}
+                    </>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Hit areas (drawn last, iterated in hit-priority order so higher-minute player wins) */}
+            {hitOrder.map((id) => {
+              const p = filtered.find((pl) => pl.lens_player_id === id);
+              if (!p) return null;
+              const cx = zx(sx(statValue(p, xKey, per90)));
+              const cy = zy(sy(statValue(p, yKey, per90)));
+              return (
+                <circle
+                  key={`hit-${id}`}
+                  cx={cx} cy={cy} r={14} fill="transparent" className="cursor-pointer"
+                  onClick={() => handleDotClick(id)}
+                  onMouseEnter={(e) => handleHover(id, e)}
+                  onMouseLeave={() => setHovered(null)}
+                />
+              );
+            })}
+          </g>
+
+          {/* ── Zoom controls (top-right of plot) ── */}
+          {(() => {
+            const BW = 20;
+            const BH = 20;
+            const GAP = 2;
+            const x1 = ML + PW - BW - 4;
+            const x2 = x1 - BW - GAP;
+            const yB = MT + 4;
+            return (
+              <g pointerEvents="all">
+                {/* Minus button */}
+                <g
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={canZoomOut ? zoomOut : undefined}
+                  className={canZoomOut ? "cursor-pointer" : "cursor-default"}
+                  style={{ opacity: canZoomOut ? 1 : 0.35 }}
+                >
+                  <rect x={x2} y={yB} width={BW} height={BH} rx={4}
+                    fill="rgba(20,20,24,0.8)" stroke="rgba(255,255,255,0.12)" strokeWidth={0.8} />
+                  <line x1={x2 + 5} y1={yB + BH / 2} x2={x2 + BW - 5} y2={yB + BH / 2}
+                    stroke="rgba(255,255,255,0.75)" strokeWidth={1.5} strokeLinecap="round" />
+                </g>
+                {/* Plus button */}
+                <g
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={canZoomIn ? zoomIn : undefined}
+                  className={canZoomIn ? "cursor-pointer" : "cursor-default"}
+                  style={{ opacity: canZoomIn ? 1 : 0.35 }}
+                >
+                  <rect x={x1} y={yB} width={BW} height={BH} rx={4}
+                    fill="rgba(20,20,24,0.8)" stroke="rgba(255,255,255,0.12)" strokeWidth={0.8} />
+                  <line x1={x1 + 5} y1={yB + BH / 2} x2={x1 + BW - 5} y2={yB + BH / 2}
+                    stroke="rgba(255,255,255,0.75)" strokeWidth={1.5} strokeLinecap="round" />
+                  <line x1={x1 + BW / 2} y1={yB + 5} x2={x1 + BW / 2} y2={yB + BH - 5}
+                    stroke="rgba(255,255,255,0.75)" strokeWidth={1.5} strokeLinecap="round" />
+                </g>
+                {/* Current zoom level */}
+                <text
+                  x={x2 - 4}
+                  y={yB + BH / 2 + 3}
+                  textAnchor="end"
+                  fontFamily="monospace"
+                  fontSize="9"
+                  fontWeight="700"
+                  fill="rgba(255,255,255,0.55)"
+                >
+                  {zoom}×
+                </text>
               </g>
             );
-          })}
-
-          {/* Hit areas (drawn last, iterated in hit-priority order so higher-minute player wins) */}
-          {hitOrder.map((id) => {
-            const p = filtered.find((pl) => pl.lens_player_id === id);
-            if (!p) return null;
-            const cx = sx(statValue(p, xKey, per90));
-            const cy = sy(statValue(p, yKey, per90));
-            return (
-              <circle
-                key={`hit-${id}`}
-                cx={cx} cy={cy} r={14} fill="transparent" className="cursor-pointer"
-                onClick={() => handleDotClick(id)}
-                onMouseEnter={(e) => handleHover(id, e)}
-                onMouseLeave={() => setHovered(null)}
-              />
-            );
-          })}
+          })()}
         </svg>
 
         {/* Tooltip */}
@@ -779,7 +965,7 @@ export function SeasonPlayerScatter({ players }: Props) {
               <span className="font-mono text-[9.5px] font-bold" style={{ color: (hoveredPlayer.colour_primary ?? "#888") + "ee" }}>
                 {hoveredPlayer.team_name ?? ""}
               </span>
-              <span className="font-mono text-[9px] font-semibold text-white/45">
+              <span className="font-mono text-[10px] font-semibold text-white/45">
                 {hoveredPlayer.position_cat ?? ""} &middot; {hoveredPlayer.minutes_us ?? 0}&apos;
               </span>
             </div>
@@ -788,7 +974,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                 <p className="font-mono text-[13px] font-extrabold text-white/85">
                   {fmtValue(statValue(hoveredPlayer, xKey, per90), xKey, per90)}
                 </p>
-                <p className="text-[8px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
+                <p className="text-[10px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
                   {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
                 </p>
               </div>
@@ -796,7 +982,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                 <p className="font-mono text-[13px] font-extrabold text-white/85">
                   {fmtValue(statValue(hoveredPlayer, yKey, per90), yKey, per90)}
                 </p>
-                <p className="text-[8px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
+                <p className="text-[10px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
                   {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
                 </p>
               </div>
@@ -832,7 +1018,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                     </p>
                     <div className="flex gap-2">
                       <div className="flex-1">
-                        <p className="text-[8px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
+                        <p className="text-[10px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
                           {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
                         </p>
                         <p className={`font-mono text-[13px] font-extrabold ${xW ? "text-white/95" : "text-white/50"}`}>
@@ -840,7 +1026,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                         </p>
                       </div>
                       <div className="flex-1">
-                        <p className="text-[8px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
+                        <p className="text-[10px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
                           {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
                         </p>
                         <p className={`font-mono text-[13px] font-extrabold ${yW ? "text-white/95" : "text-white/50"}`}>

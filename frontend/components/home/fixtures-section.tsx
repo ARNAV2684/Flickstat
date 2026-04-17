@@ -21,7 +21,7 @@ function UpcomingRow({ match }: { match: MatchWithTeams }) {
     <Link href={`/match/${matchSlug(match)}`} className="block">
       <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
         {/* Date */}
-        <span className="font-mono text-[9px] text-white/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
+        <span className="font-mono text-[10px] text-white/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
 
         {/* Home */}
         <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
@@ -34,7 +34,7 @@ function UpcomingRow({ match }: { match: MatchWithTeams }) {
         </div>
 
         {/* VS */}
-        <span className="font-mono text-[8px] font-bold text-white/10 w-6 text-center shrink-0">vs</span>
+        <span className="font-mono text-[10px] font-bold text-white/10 w-6 text-center shrink-0">vs</span>
 
         {/* Away */}
         <div className="flex-1 flex items-center gap-1.5 min-w-0">
@@ -59,7 +59,7 @@ function ResultRow({ match }: { match: MatchWithTeams }) {
     <Link href={`/match/${matchSlug(match)}`} className="block">
       <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
         {/* Date */}
-        <span className="font-mono text-[9px] text-white/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
+        <span className="font-mono text-[10px] text-white/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
 
         {/* Home */}
         <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">

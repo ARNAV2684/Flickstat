@@ -67,14 +67,14 @@ export function GoldenBootRace({ scorers }: Props) {
                       {player.badge_url && (
                         <Image src={player.badge_url} alt="" width={12} height={12} className="object-contain" />
                       )}
-                      <span className="text-[8px] text-white/25">{player.team_name}</span>
+                      <span className="text-[10px] text-white/25">{player.team_name}</span>
                     </div>
                   </div>
 
                   {/* Goals + npxG */}
                   <div className="text-right shrink-0">
                     <p className="font-mono text-[16px] font-black text-white/80 leading-none">{goals}</p>
-                    <p className="font-mono text-[8px] text-white/20 mt-0.5">{npxg} npxG</p>
+                    <p className="font-mono text-[10px] text-white/20 mt-0.5">{npxg} npxG</p>
                   </div>
                 </div>
 

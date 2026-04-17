@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import type { MatchPassNetwork, PassNetworkPlayer, PassNetworkConnection } from "@/types/match";
 
@@ -44,7 +45,19 @@ function PitchLines() {
   );
 }
 
-/* ── Single team pass network ── */
+/* ── Single team pass network (stateful) ──
+ *
+ * Mirrors the team-page PassNetwork UX: filter pills ("All passes" / "Top
+ * connections") and tap-to-focus highlighting. Each team's network manages
+ * its own state so home and away toggle independently.
+ *
+ * Top-connections threshold is higher than the season variant (0.55 vs 0.4)
+ * because a single match has fewer total passes — at the same fractional
+ * threshold, too many connections would still survive. 0.55 isolates the
+ * genuinely dominant partnerships.
+ */
+const MATCH_TOP_THRESHOLD = 0.55;
+
 function TeamNetwork({
   players,
   connections,
@@ -54,86 +67,184 @@ function TeamNetwork({
   connections: PassNetworkConnection[];
   colour: string;
 }) {
+  const [filter, setFilter] = useState<"all" | "top">("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hasInteracted, setHasInteracted] = useState(false);
+
   const maxPasses = Math.max(...players.map((p) => p.passes), 1);
   const maxConn = Math.max(...connections.map((c) => c.count), 1);
   const getPlayer = (id: string) => players.find((p) => p.player_id === id);
 
+  // Set of players connected to the selected one — for focus-mode dimming
+  const connectedIds = new Set<string>();
+  if (selectedId) {
+    for (const c of connections) {
+      if (c.from_id === selectedId) connectedIds.add(c.to_id);
+      if (c.to_id === selectedId) connectedIds.add(c.from_id);
+    }
+  }
+
+  const threshold = filter === "top" ? maxConn * MATCH_TOP_THRESHOLD : 0;
+  const visibleConns = connections.filter((c) => c.count > threshold);
+
+  const handlePlayerTap = (id: string) => {
+    setSelectedId((prev) => (prev === id ? null : id));
+    if (!hasInteracted) setHasInteracted(true);
+  };
+
+  const handleBackgroundTap = () => {
+    if (selectedId) setSelectedId(null);
+  };
+
+  const pills: { label: string; value: "all" | "top" }[] = [
+    { label: "All passes", value: "all" },
+    { label: "Top connections", value: "top" },
+  ];
+
   return (
-    <div className="flex-1 rounded-[10px] overflow-hidden relative border border-white/[0.04] bg-white/[0.01]">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full block">
-        <defs>
-          <linearGradient id={`pnBg-${colour}`} x1="0" y1="0" x2="1" y2="0.3">
-            <stop offset="0%" stopColor={colour} stopOpacity="0.012" />
-            <stop offset="100%" stopColor={colour} stopOpacity="0.003" />
-          </linearGradient>
-          <filter id={`nGlow-${colour}`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="4" />
-          </filter>
-          <filter id={`lGlow-${colour}`} x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="1.5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
+    <div className="flex-1">
+      <div className="rounded-[10px] overflow-hidden relative border border-white/[0.04] bg-white/[0.01]">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full block"
+          onClick={handleBackgroundTap}
+        >
+          <defs>
+            <linearGradient id={`pnBg-${colour}`} x1="0" y1="0" x2="1" y2="0.3">
+              <stop offset="0%" stopColor={colour} stopOpacity="0.012" />
+              <stop offset="100%" stopColor={colour} stopOpacity="0.003" />
+            </linearGradient>
+            <filter id={`nGlow-${colour}`} x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
+            <filter id={`lGlow-${colour}`} x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="1.5" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
 
-        <rect x="0" y="0" width={W} height={H} fill={`url(#pnBg-${colour})`} />
-        <PitchLines />
+          <rect x="0" y="0" width={W} height={H} fill={`url(#pnBg-${colour})`} />
+          <PitchLines />
 
-        {/* Connection lines */}
-        {connections.map((c) => {
-          const from = getPlayer(c.from_id);
-          const to = getPlayer(c.to_id);
-          if (!from || !to) return null;
-          const x1 = mx(from.avg_x), y1 = my(from.avg_y);
-          const x2 = mx(to.avg_x), y2 = my(to.avg_y);
-          const w = c.count / maxConn;
-          const sw = 0.5 + w * 3;
-          const op = 0.08 + w * 0.42;
-          return (
-            <line
-              key={`${c.from_id}-${c.to_id}`}
-              x1={x1} y1={y1} x2={x2} y2={y2}
-              stroke={colour}
-              strokeWidth={sw}
-              opacity={op}
-              strokeLinecap="round"
-              filter={w > 0.7 ? `url(#lGlow-${colour})` : undefined}
-            />
-          );
-        })}
+          {/* Connection lines — visibility + dimming based on selected player */}
+          {visibleConns.map((c) => {
+            const from = getPlayer(c.from_id);
+            const to = getPlayer(c.to_id);
+            if (!from || !to) return null;
+            const x1 = mx(from.avg_x), y1 = my(from.avg_y);
+            const x2 = mx(to.avg_x), y2 = my(to.avg_y);
+            const w = c.count / maxConn;
+            const sw = 0.5 + w * 3;
+            const baseOp = 0.08 + w * 0.42;
+            const isRelevant =
+              !selectedId || c.from_id === selectedId || c.to_id === selectedId;
+            const op = selectedId
+              ? isRelevant
+                ? Math.min(0.85, baseOp + 0.25)
+                : 0
+              : baseOp;
+            return (
+              <line
+                key={`${c.from_id}-${c.to_id}`}
+                x1={x1} y1={y1} x2={x2} y2={y2}
+                stroke={colour}
+                strokeWidth={sw}
+                opacity={op}
+                strokeLinecap="round"
+                filter={w > 0.7 ? `url(#lGlow-${colour})` : undefined}
+                style={{ transition: "opacity 0.25s ease" }}
+              />
+            );
+          })}
 
-        {/* Player nodes */}
-        {players.map((p) => {
-          const cx = mx(p.avg_x), cy = my(p.avg_y);
-          const norm = p.passes / maxPasses;
-          const r = 3.5 + norm * 4.5;
-          const labelAbove = cy > P + 18;
-          const labelY = labelAbove ? cy - r - 3.5 : cy + r + 8;
-          return (
-            <g key={p.player_id}>
-              <circle cx={cx} cy={cy} r={r + 4} fill={colour} opacity="0.06" filter={`url(#nGlow-${colour})`} />
-              <circle cx={cx} cy={cy} r={r} fill={colour} opacity="0.65" />
-              <text
-                x={cx} y={labelY}
-                textAnchor="middle"
-                fontFamily="monospace"
-                fontSize="8.5"
-                fontWeight="700"
-                fill="rgba(255,255,255,0.72)"
-                letterSpacing="0.3"
-              >
-                {p.short_name || p.name.split(" ").pop()}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+          {/* Player nodes */}
+          {players.map((p) => {
+            const cx = mx(p.avg_x), cy = my(p.avg_y);
+            const norm = p.passes / maxPasses;
+            const r = 3.5 + norm * 4.5;
+            const labelAbove = cy > P + 18;
+            const labelY = labelAbove ? cy - r - 3.5 : cy + r + 8;
 
-      <p className="absolute bottom-1 right-2.5 z-[3] font-mono font-bold text-[8.5px] text-white/40 tracking-wider">
-        Attack &rarr;
-      </p>
+            const isSelected = selectedId === p.player_id;
+            const isConnected = connectedIds.has(p.player_id);
+            const isDimmed = selectedId !== null && !isSelected && !isConnected;
+
+            const nodeOp = isDimmed ? 0.18 : isSelected ? 0.95 : 0.65;
+            const labelOp = isDimmed ? 0.2 : isSelected ? 0.95 : 0.72;
+            const glowR = isSelected ? r + 8 : r + 4;
+            const glowOp = isSelected ? 0.22 : isDimmed ? 0.02 : 0.06;
+
+            return (
+              <g key={p.player_id} style={{ cursor: "pointer" }}>
+                <circle
+                  cx={cx} cy={cy} r={glowR}
+                  fill={colour}
+                  opacity={glowOp}
+                  filter={`url(#nGlow-${colour})`}
+                  style={{ transition: "opacity 0.25s ease, r 0.25s ease" }}
+                />
+                <circle
+                  cx={cx} cy={cy} r={r}
+                  fill={colour}
+                  opacity={nodeOp}
+                  style={{ transition: "opacity 0.25s ease" }}
+                />
+                <text
+                  x={cx} y={labelY}
+                  textAnchor="middle"
+                  fontFamily="monospace"
+                  fontSize="8.5"
+                  fontWeight="700"
+                  fill={`rgba(255,255,255,${labelOp})`}
+                  letterSpacing="0.3"
+                  style={{ transition: "fill 0.25s ease" }}
+                >
+                  {p.short_name || p.name.split(" ").pop()}
+                </text>
+                {/* Touch-friendly hit target */}
+                <circle
+                  cx={cx} cy={cy} r="14"
+                  fill="transparent"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePlayerTap(p.player_id);
+                  }}
+                />
+              </g>
+            );
+          })}
+        </svg>
+
+        <p className="absolute bottom-1 right-2.5 z-[3] font-mono font-bold text-[8.5px] text-white/40 tracking-wider">
+          Attack &rarr;
+        </p>
+      </div>
+
+      {/* Filter pills + focus hint */}
+      <div className="flex items-center gap-1.5 pt-2 flex-wrap">
+        {pills.map((p) => (
+          <button
+            key={p.value}
+            onClick={() => setFilter(p.value)}
+            className={`px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider transition-all border ${
+              filter === p.value
+                ? "bg-white/5 border-white/[0.08] text-white/75"
+                : "bg-transparent border-white/5 text-white/40 hover:border-white/[0.08] hover:text-white/55"
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+        <span
+          className="ml-auto font-mono text-[8.5px] font-semibold uppercase tracking-[1.5px] text-white/[0.4] transition-opacity duration-500"
+          style={{ opacity: hasInteracted ? 0 : 1 }}
+        >
+          Tap a player to focus
+        </span>
+      </div>
     </div>
   );
 }
