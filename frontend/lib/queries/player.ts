@@ -48,9 +48,10 @@ export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
   cacheLife("max");
   cacheTag("player");
 
-  const { data, error } = await supabase.rpc("get_player_shots", {
-    p_player_id_us: playerIdUs,
-  });
+  // .range() overrides PostgREST's default 1000-row cap on SETOF return.
+  const { data, error } = await supabase
+    .rpc("get_player_shots", { p_player_id_us: playerIdUs })
+    .range(0, 9999);
 
   if (error) {
     console.error("getPlayerShots error:", error);
@@ -114,9 +115,11 @@ export async function getPlayerTouchEvents(
   cacheLife("max");
   cacheTag("player");
 
-  const { data, error } = await supabase.rpc("get_player_touch_events", {
-    p_lens_player_id: lensPlayerId,
-  });
+  // .range() overrides PostgREST's default 1000-row cap on SETOF return.
+  // Top midfielders exceed 3000 touch events per season.
+  const { data, error } = await supabase
+    .rpc("get_player_touch_events", { p_lens_player_id: lensPlayerId })
+    .range(0, 9999);
 
   if (error) {
     console.error("getPlayerTouchEvents error:", error);
@@ -136,9 +139,11 @@ export async function getPlayerPasses(
   cacheLife("max");
   cacheTag("player");
 
-  const { data, error } = await supabase.rpc("get_player_passes", {
-    p_lens_player_id: lensPlayerId,
-  });
+  // .range() overrides PostgREST's default 1000-row cap on SETOF return.
+  // Top midfielders exceed 2000 passes per season (Bruno: 1843 season-to-date).
+  const { data, error } = await supabase
+    .rpc("get_player_passes", { p_lens_player_id: lensPlayerId })
+    .range(0, 9999);
 
   if (error) {
     console.error("getPlayerPasses error:", error);
@@ -158,9 +163,11 @@ export async function getPlayerDefensiveActions(
   cacheLife("max");
   cacheTag("player");
 
-  const { data, error } = await supabase.rpc("get_player_defensive_actions", {
-    p_lens_player_id: lensPlayerId,
-  });
+  // .range() overrides PostgREST's default 1000-row cap on SETOF return.
+  // Defensive-by-default for consistency across player-scoped queries.
+  const { data, error } = await supabase
+    .rpc("get_player_defensive_actions", { p_lens_player_id: lensPlayerId })
+    .range(0, 9999);
 
   if (error) {
     console.error("getPlayerDefensiveActions error:", error);

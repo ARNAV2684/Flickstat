@@ -190,11 +190,29 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
     return { corners: c, openPlay: op };
   }, [matchFiltered]);
 
+  /* ─── Season-wide corner count — drives Corner-tab visibility ───
+   * Using `passes` (unfiltered) here means the Corner tab stays visible
+   * for season corner-takers even when they filter to a match with few
+   * corners. Without this, switching to a match with 0–4 corners hid the
+   * tab and stranded users whose activeFilter was "corner".
+   */
+  const seasonCornerCount = useMemo(
+    () => passes.reduce((n, p) => (isCorner(p) ? n + 1 : n), 0),
+    [passes],
+  );
+
   /* ─── Corner tab visibility — only for real corner-takers ─── */
-  const showCornerTab = corners.length >= CORNER_TAB_THRESHOLD;
+  const showCornerTab = seasonCornerCount >= CORNER_TAB_THRESHOLD;
   const FILTERS = showCornerTab
     ? [...BASE_FILTERS, { key: "corner" as PassFilter, label: "Corners" }]
     : BASE_FILTERS;
+
+  /* ─── Guard: if Corner tab ever disappears, snap back to "all" ─── */
+  useEffect(() => {
+    if (!showCornerTab && activeFilter === "corner") {
+      setActiveFilter("all");
+    }
+  }, [showCornerTab, activeFilter]);
 
   /* ─── Stats reflect the active view ─── */
   const isCornerView = activeFilter === "corner";
@@ -220,21 +238,30 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
   /* ─── Visible passes per filter ─── */
   const successful = statsSource.filter((p) => p.outcome === "Successful");
 
+  /* ─── Key passes include UNSUCCESSFUL ones too ───
+   * WhoScored flags some assists/shot-creating passes with outcome="Unsuccessful"
+   * (deflected crosses, blocked passes that bounce to a teammate, penalty-won
+   * passes, etc). These are still genuine chance-creating events and must be
+   * shown on the Key Passes layer. Regular and progressive layers stay
+   * successful-only to avoid visual clutter from failed passes.
+   */
+  const allKeyPasses = statsSource.filter((p) => p.is_key_pass);
+
   let keyPasses: PassEvent[] = [];
   let progressivePasses: PassEvent[] = [];
   let regularPasses: PassEvent[] = [];
 
   if (activeFilter === "all") {
-    keyPasses = successful.filter((p) => p.is_key_pass);
+    keyPasses = allKeyPasses;
     progressivePasses = successful.filter((p) => p.is_progressive && !p.is_key_pass);
     regularPasses = successful.filter((p) => !p.is_key_pass && !p.is_progressive);
   } else if (activeFilter === "progressive") {
     progressivePasses = successful.filter((p) => p.is_progressive);
   } else if (activeFilter === "key") {
-    keyPasses = successful.filter((p) => p.is_key_pass);
+    keyPasses = allKeyPasses;
   } else {
     // corner view — key corners highlighted on top of regular corners
-    keyPasses = successful.filter((p) => p.is_key_pass);
+    keyPasses = allKeyPasses;
     regularPasses = successful.filter((p) => !p.is_key_pass);
   }
 

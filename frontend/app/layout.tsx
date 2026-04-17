@@ -70,14 +70,21 @@ export default function RootLayout({
         <PwaInstallBanner />
         <Analytics />
         <SpeedInsights />
-        {/* Service worker registration */}
+        {/* Service worker registration — production only.
+            In dev the SW intercepts HMR/RSC requests and can return null
+            on slow fetches, breaking the page. Any SW installed during a
+            past dev session is proactively unregistered here. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js');
-                });
+                ${process.env.NODE_ENV === "production"
+                  ? `window.addEventListener('load', function() {
+                      navigator.serviceWorker.register('/sw.js');
+                    });`
+                  : `navigator.serviceWorker.getRegistrations().then(function(rs) {
+                      rs.forEach(function(r) { r.unregister(); });
+                    });`}
               }
             `,
           }}
