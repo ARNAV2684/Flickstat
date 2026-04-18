@@ -114,22 +114,43 @@ export function RadarChart({
   positionCategory,
   teamColour,
 }: RadarChartProps) {
-  // Goalkeepers don't have "full" (vs all outfield) data — default to "defense" (saves, claims, etc.)
-  const [profile, setProfile] = useState<RadarProfile>(radarData.full ? "full" : "defense");
+  const isGoalkeeper = positionCategory === "Goalkeeper";
+
+  // For outfield players, "Full" pulls precomputed percentiles vs every other
+  // outfield player. Goalkeepers don't fit that population — their axes are
+  // saves / claims / sweeper / etc., which the "full" data set doesn't track —
+  // so we route GK Full to the position-peer percentiles (vs other GKs) and
+  // make sure the Full pill is always available for them.
+  const [profile, setProfile] = useState<RadarProfile>(
+    radarData.full || isGoalkeeper ? "full" : "defense",
+  );
   const colour = teamColour || "#ffffff";
 
-  // Filter out profiles with no data
-  const availableProfiles = PROFILES.filter((p) => p.key !== "full" || radarData.full);
+  // Show Full pill if either: precomputed full data exists, or the player is a GK
+  const availableProfiles = PROFILES.filter(
+    (p) => p.key !== "full" || radarData.full || isGoalkeeper,
+  );
 
   const axes = useMemo(
     () => getRadarAxes(positionCategory, profile),
     [positionCategory, profile],
   );
 
-  // Full profile → percentiles vs all outfield players
-  // Offense/Defense → percentiles vs position peers
-  const pctSource = profile === "full" ? radarData.full : radarData.percentiles;
-  const compareCount = profile === "full" ? radarData.outfield_count : radarData.peer_count;
+  // Outfield + Full → percentiles vs all outfield players (radarData.full)
+  // GK + Full      → percentiles vs other GKs (radarData.percentiles)
+  // Anyone + Offense/Defense → percentiles vs position peers
+  const pctSource =
+    profile === "full" && !isGoalkeeper ? radarData.full : radarData.percentiles;
+  const compareCount =
+    profile === "full" && !isGoalkeeper
+      ? radarData.outfield_count
+      : radarData.peer_count;
+  const compareLabel =
+    profile === "full" && !isGoalkeeper
+      ? "all outfield"
+      : isGoalkeeper
+        ? "all goalkeepers"
+        : `${positionCategory}s`;
 
   const values = useMemo(
     () => axes.map((a) => (pctSource?.[a.key]) ?? 0),
@@ -153,7 +174,7 @@ export function RadarChart({
           <div>
             <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
             <p className="text-white/20 text-xs mt-0.5">
-              2025/26 · vs {profile === "full" ? "all outfield" : `${positionCategory}s`} · {compareCount} players
+              2025/26 · vs {compareLabel} · {compareCount} players
             </p>
           </div>
         </div>
