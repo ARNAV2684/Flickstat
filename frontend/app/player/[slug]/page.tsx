@@ -182,14 +182,35 @@ export default async function PlayerPage({ params }: PageProps) {
           teamColour={player.colour_primary}
         />
 
-        {/* Radar chart — shown for all positions when data available */}
-        {radarData && (radarData.full || radarData.percentiles) && (
+        {/* Radar chart — shown for all positions when data available.
+            Players with fewer than 900 mins (~10 full matches) are excluded
+            from mv_player_radar to prevent small-sample outliers from
+            landing in inflated percentiles. We show a placeholder card so
+            users understand why no radar is rendered. */}
+        {radarData && (radarData.full || radarData.percentiles) ? (
           <RadarChart
             radarData={radarData}
             playerName={player.name}
             positionCategory={positionCategory}
             teamColour={player.colour_primary}
           />
+        ) : (
+          <div className="lg:max-w-md">
+            <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+              Player Radar
+            </h2>
+            <div
+              className="rounded-[var(--radius-card)] border border-white/[0.06] p-5"
+              style={{ background: "#0a0a0a" }}
+            >
+              <p className="text-[#e8e8e8] text-[15px] font-medium mb-1">
+                Not enough minutes yet
+              </p>
+              <p className="text-white/45 text-[12px] leading-relaxed">
+                {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · radar requires at least 10 full matches (900 minutes) this season so per-90 percentiles stay honest for low-sample players.
+              </p>
+            </div>
+          </div>
         )}
 
         {/* Goalkeeper report — 3 separate cards */}
@@ -216,6 +237,7 @@ export default async function PlayerPage({ params }: PageProps) {
             touchEvents={touchEvents}
             playerName={player.name}
             lensPlayerId={player.lens_player_id}
+            isGoalkeeper={positionCategory === "Goalkeeper"}
           />
 
           {/* Pass map — shown for all outfield positions */}
