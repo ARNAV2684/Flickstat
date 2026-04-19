@@ -210,8 +210,12 @@ async def discover_and_store_matches(page, since_date: str | None = None) -> lis
             date_str  = m.get("datetime", "")
             match_date = date_str.split(" ")[0] if date_str else None
 
-            # Skip matches on or before since_date (already in DB)
-            if since_date and match_date and match_date <= since_date:
+            # Skip matches strictly BEFORE since_date (safely in DB).
+            # Use < not <= so same-day matches that weren't scraped yet
+            # (e.g. late kickoffs that finished after the pipeline ran)
+            # still get picked up on the next run. The already_scraped
+            # check below handles dedup by match_id_us.
+            if since_date and match_date and match_date < since_date:
                 skipped_old += 1
                 continue
 
