@@ -244,6 +244,7 @@ export default async function MatchPage({ params }: PageProps) {
                     awayTeam={match.away_team}
                     homeColour={homeColour}
                     awayColour={awayColour}
+                    lineups={match.lineups}
                   />
                 )}
 

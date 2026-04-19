@@ -203,20 +203,56 @@ export async function getMatchPlayerStats(
 export async function getMatchShots(
   usMatchId: string
 ): Promise<MatchShot[]> {
-  "use cache";
-  cacheLife("max");
-  cacheTag("match");
-
-  const { data, error } = await supabase
+  // 1. Fetch raw shots
+  const { data: shots, error: shotsError } = await supabase
     .from("raw_understat_shots_players")
     .select("player_id_us, side, minute, x, y, xg, result, situation, shot_type, last_action")
     .eq("match_id_us", usMatchId)
     .order("minute", { ascending: true });
 
-  if (error) {
-    console.error("getMatchShots error:", error);
+  if (shotsError || !shots) {
+    console.error("getMatchShots error:", shotsError);
     return [];
   }
 
-  return data ?? [];
+  // 2. Fetch player info for these shots
+  const playerIds = Array.from(new Set(shots.map((s) => s.player_id_us)));
+  if (playerIds.length === 0) return shots;
+
+  const { data: playerMappings, error: mappingError } = await supabase
+    .from("player_external_ids")
+    .select(`
+      external_id,
+      player:players!lens_player_id(
+        name,
+        photo_url,
+        cutout_url
+      )
+    `)
+    .eq("provider", "understat")
+    .in("external_id", playerIds);
+
+  if (mappingError) {
+    console.error("mappingError:", mappingError);
+    return shots;
+  }
+
+  // 3. Merge player info into shots using string keys for the map
+  const playerMap = new Map();
+  playerMappings?.forEach((m) => {
+    // Supabase sometimes returns joins as arrays even for many-to-one relations
+    const p = Array.isArray(m.player) ? m.player[0] : m.player;
+    if (m.external_id) {
+      playerMap.set(String(m.external_id), p);
+    }
+  });
+
+  return (shots ?? []).map((s) => {
+    const p: any = playerMap.get(String(s.player_id_us));
+    return {
+      ...s,
+      player_name: p?.name,
+      player_photo_url: p?.cutout_url || p?.photo_url,
+    };
+  });
 }
