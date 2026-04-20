@@ -107,7 +107,15 @@ def _safe_int(val):
 def load_played_matches() -> list[dict]:
     """
     Load all matches from raw_whoscored_matches that have been played
-    (match_date < today). Returns list of dicts sorted by date desc.
+    (match_date <= today). Returns list of dicts sorted by date desc.
+
+    Same-day matches must be eligible — when the daily pipeline runs in
+    the evening of a match day, lineups for that day's fixtures need to be
+    captured in the same run as the events. The previous `match_date <
+    today` filter silently dropped them, leaving same-day matches with
+    full event data but no lineups (e.g. all 4 Apr 19 2026 fixtures had
+    1300+ events but 0 lineup rows). The events scraper already uses a
+    "skip-future-only" filter — this matches that behaviour.
     """
     today = date.today().isoformat()
     all_matches = []
@@ -116,7 +124,7 @@ def load_played_matches() -> list[dict]:
     while True:
         res = supabase.table("raw_whoscored_matches") \
             .select("whoscored_match_id, match_date, home_team, away_team") \
-            .lt("match_date", today) \
+            .lte("match_date", today) \
             .order("match_date", desc=True) \
             .range(offset, offset + 999) \
             .execute()
