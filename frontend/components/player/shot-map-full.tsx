@@ -13,7 +13,8 @@ import {
   BODY_LABELS,
 } from "@/lib/utils/shot-map";
 import { formatMatchLabel } from "@/lib/utils/match-label";
-import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
+import { MatchFilterStrip } from "./match-filter-strip";
+import { extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "@/lib/utils/match-extract";
 
 /* ─── Filter config ─── */
 type ShotFilter = "all" | "goals" | "on_target";

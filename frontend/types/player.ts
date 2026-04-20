@@ -201,6 +201,9 @@ export interface GoalkeeperEvent {
   event_type: string; // Save | Claim | KeeperSweeper | Punch | KeeperPickup | Smother
   outcome: string;
   minute: number;
+  home_team: string;
+  away_team: string;
+  match_date: string;
 }
 
 export interface RadarData {

@@ -3,7 +3,8 @@
 import { useState, useMemo } from "react";
 import type { DefensiveAction, DefensiveFilter, PlayerEventStats } from "@/types/player";
 import { formatMatchLabel } from "@/lib/utils/match-label";
-import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
+import { MatchFilterStrip } from "./match-filter-strip";
+import { extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "@/lib/utils/match-extract";
 
 /* ─── Colour palette (muted, premium) ─── */
 const COL: Record<string, string> = {
