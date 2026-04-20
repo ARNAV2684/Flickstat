@@ -225,7 +225,11 @@ function paintTouches(
 }
 
 /* ─── Compute header stats ─── */
-function computeStats(touches: TouchEvent[], filter: HeatmapFilter) {
+function computeStats(
+  touches: TouchEvent[],
+  filter: HeatmapFilter,
+  isGoalkeeper: boolean,
+) {
   const filtered =
     filter === "all"
       ? touches
@@ -235,10 +239,20 @@ function computeStats(touches: TouchEvent[], filter: HeatmapFilter) {
   const attHalf = filtered.filter((t) => t.x >= 50).length;
   const attPct = total > 0 ? Math.round((attHalf / total) * 100) : 0;
 
-  // Dominant zone — track by abbreviation
+  // Dominant zone — track by abbreviation.
+  // For outfield players, deep-defending touches (classifyZone → "GK") are
+  // re-attributed to the nearest CB band so the label reads as real
+  // defensive work (e.g. Tarkowski's own-box clearances show as "CB", not
+  // "GK").
   const zoneCounts: Record<string, number> = {};
   for (const t of filtered) {
-    const z = classifyZone(t.x, t.y);
+    let z = classifyZone(t.x, t.y);
+    if (!isGoalkeeper && z.abbr === "GK") {
+      const flippedY = 100 - t.y;
+      if (flippedY < 33) z = { full: "Left CB zone", abbr: "LCB" };
+      else if (flippedY > 67) z = { full: "Right CB zone", abbr: "RCB" };
+      else z = { full: "Centre-back", abbr: "CB" };
+    }
     zoneCounts[z.abbr] = (zoneCounts[z.abbr] || 0) + 1;
   }
   const mainZone =
@@ -257,11 +271,17 @@ interface TouchHeatmapProps {
   playerName: string;
   /** @deprecated No longer used — filtering is now client-side. Kept for prop compatibility. */
   lensPlayerId?: string;
+  /** When true, keep the "GK" zone as-is. For outfield players we re-attribute
+   *  deep own-box touches (x < 17) to the nearest CB zone so the "main zone"
+   *  label reflects genuine defensive work instead of mislabelling Tarkowski
+   *  as a goalkeeper. */
+  isGoalkeeper?: boolean;
 }
 
 export function TouchHeatmap({
   touchEvents,
   playerName,
+  isGoalkeeper = false,
 }: TouchHeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
@@ -275,7 +295,7 @@ export function TouchHeatmap({
       : touchEvents.filter((t) => eventToFilter(t.event_type) === activeFilter);
   }, [touchEvents, activeFilter]);
 
-  const stats = computeStats(touchEvents, activeFilter);
+  const stats = computeStats(touchEvents, activeFilter, isGoalkeeper);
 
   // Fixed canvas resolution
   const CANVAS_W = 840;

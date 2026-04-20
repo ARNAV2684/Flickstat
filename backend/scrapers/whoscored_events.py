@@ -221,6 +221,37 @@ def process_match(game_id: int, match_row) -> None:
         logger.info(f"No real events for {game_id} — all player_id null, skipping")
         return
 
+    # ── Completeness guard: reject matches scraped mid-game ───────────────
+    # If the scraper is run while a match is live (e.g. halftime, 80'), WhoScored
+    # serves only the events played so far. Persisting this leaves the DB with
+    # partial data that the normal resume check can't detect — the match
+    # looks "scraped" and is never retried.
+    #
+    # A truly completed match has:
+    #   - max minute >= 90 (full time + stoppage)
+    #   - a "PostGame" period present in the events feed
+    #
+    # If either signal is missing, skip persist and log a warning. The next
+    # pipeline run (or a manual retry) will re-fetch once WhoScored has
+    # updated to full-time data.
+    max_min = (
+        int(events["minute"].max())
+        if "minute" in events.columns and events["minute"].notna().any()
+        else 0
+    )
+    periods = (
+        set(events["period"].dropna().astype(str).unique())
+        if "period" in events.columns
+        else set()
+    )
+    if max_min < 90 or "PostGame" not in periods:
+        logger.warning(
+            f"Match {game_id} looks incomplete "
+            f"(max_min={max_min}, periods={sorted(periods)}) — skipping persist. "
+            f"Will retry on next pipeline run."
+        )
+        return
+
     # ── Build events payload ──
     payload = []
 

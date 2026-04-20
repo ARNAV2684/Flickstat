@@ -96,21 +96,22 @@ function getArrowStyle(
   if (filter === "all") {
     switch (type) {
       case "regular":
-        return { opacity: 0.1, strokeWidth: 0.7, marker: "arrReg" };
+        // Was 0.1/0.7 — too faint to read on dark pitch, arrows were invisible.
+        return { opacity: 0.22, strokeWidth: 0.9, marker: "arrReg" };
       case "progressive":
-        return { opacity: 0.3, strokeWidth: 1.0, marker: "arrProg" };
+        return { opacity: 0.45, strokeWidth: 1.1, marker: "arrProg" };
       case "key":
-        return { opacity: 0.7, strokeWidth: 1.6, marker: "arrKey" };
+        return { opacity: 0.75, strokeWidth: 1.6, marker: "arrKey" };
     }
   }
   // Isolated filter — show at higher brightness
   switch (type) {
     case "progressive":
-      return { opacity: 0.55, strokeWidth: 1.2, marker: "arrProg" };
+      return { opacity: 0.6, strokeWidth: 1.3, marker: "arrProg" };
     case "key":
-      return { opacity: 0.8, strokeWidth: 1.8, marker: "arrKey" };
+      return { opacity: 0.82, strokeWidth: 1.8, marker: "arrKey" };
     default:
-      return { opacity: 0.35, strokeWidth: 0.9, marker: "arrReg" };
+      return { opacity: 0.5, strokeWidth: 1, marker: "arrReg" };
   }
 }
 
@@ -238,14 +239,19 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
   /* ─── Visible passes per filter ─── */
   const successful = statsSource.filter((p) => p.outcome === "Successful");
 
-  /* ─── Key passes include UNSUCCESSFUL ones too ───
-   * WhoScored flags some assists/shot-creating passes with outcome="Unsuccessful"
-   * (deflected crosses, blocked passes that bounce to a teammate, penalty-won
-   * passes, etc). These are still genuine chance-creating events and must be
-   * shown on the Key Passes layer. Regular and progressive layers stay
-   * successful-only to avoid visual clutter from failed passes.
+  /* ─── Key + progressive passes include UNSUCCESSFUL ones too ───
+   * WhoScored flags shot-creating / line-breaking passes as is_key_pass or
+   * is_progressive regardless of outcome. A deflected cross that still
+   * creates a shot, or an over-hit line-breaker that's intercepted, is
+   * still a chance-creating / progressive intent — dropping them on
+   * "Unsuccessful" hides real attempts and creates a confusing mismatch
+   * with the counts in the stat strip (which don't filter by outcome).
+   * Regular passes stay successful-only to avoid visual clutter.
    */
   const allKeyPasses = statsSource.filter((p) => p.is_key_pass);
+  const allProgPasses = statsSource.filter(
+    (p) => p.is_progressive && !p.is_key_pass,
+  );
 
   let keyPasses: PassEvent[] = [];
   let progressivePasses: PassEvent[] = [];
@@ -253,10 +259,10 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
 
   if (activeFilter === "all") {
     keyPasses = allKeyPasses;
-    progressivePasses = successful.filter((p) => p.is_progressive && !p.is_key_pass);
+    progressivePasses = allProgPasses;
     regularPasses = successful.filter((p) => !p.is_key_pass && !p.is_progressive);
   } else if (activeFilter === "progressive") {
-    progressivePasses = successful.filter((p) => p.is_progressive);
+    progressivePasses = statsSource.filter((p) => p.is_progressive);
   } else if (activeFilter === "key") {
     keyPasses = allKeyPasses;
   } else {
