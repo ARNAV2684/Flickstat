@@ -55,6 +55,18 @@ function positionLayer(pos: string): { layer: number; hBias: number } {
   }
 }
 
+/** Check if a hex colour is white or near-white (e.g. #FFFFFF, #fff, #fafafa) */
+function isWhiteColour(hex: string): boolean {
+  const h = hex.replace("#", "");
+  const full = h.length === 3
+    ? h[0]+h[0]+h[1]+h[1]+h[2]+h[2]
+    : h;
+  const r = parseInt(full.substring(0, 2), 16);
+  const g = parseInt(full.substring(2, 4), 16);
+  const b = parseInt(full.substring(4, 6), 16);
+  return r >= 240 && g >= 240 && b >= 240;
+}
+
 /** Get short surname from full name */
 function surname(name: string): string {
   const parts = name.split(" ");
@@ -141,7 +153,9 @@ function TeamFormation({
                   >
                     {/* Circle with shirt number */}
                     <div
-                      className="w-[28px] h-[28px] rounded-full flex items-center justify-center text-[10px] font-bold text-white/90 shrink-0 transition-transform group-hover:scale-110"
+                      className={`w-[28px] h-[28px] rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-transform group-hover:scale-110 ${
+                        isWhiteColour(colour) ? "text-black/60" : "text-white/90"
+                      }`}
                       style={{
                         background: `${colour}CC`,
                         boxShadow: `0 0 8px ${colour}40`,

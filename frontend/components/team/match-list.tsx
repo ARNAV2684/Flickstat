@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+"use client";
+import { useRef, useEffect } from "react";
 import Link from "next/link";
 import type { MatchWithTeams } from "@/types/team";
 import { displayTeamName } from "@/lib/utils/team-name";
@@ -14,7 +15,6 @@ interface Props {
   matches: MatchWithTeams[];
   teamName: string;
   teamMatchNames: string[]; // all names this team appears as in matches
-  standingsSlot?: ReactNode;
 }
 
 /** Format ISO date string to "23 Mar" style */
@@ -50,49 +50,77 @@ const resultColour: Record<string, string> = {
   L: "#F87171",
 };
 
-export function MatchList({ matches, teamName, teamMatchNames, standingsSlot }: Props) {
-  // Split into played and upcoming
-  const played = matches
-    .filter((m) => m.home_score !== null && m.away_score !== null)
-    .sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime())
-    .slice(0, 20);
+export function MatchList({ matches, teamName, teamMatchNames }: Props) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const upcoming = matches
-    .filter((m) => m.home_score === null || m.away_score === null)
-    .sort((a, b) => new Date(a.match_date).getTime() - new Date(b.match_date).getTime());
+  // Sort ALL matches chronologically
+  const allMatches = [...matches].sort(
+    (a, b) => new Date(a.match_date).getTime() - new Date(b.match_date).getTime()
+  );
+
+  // Identify the focus index: the last played match (home_score !== null)
+  const lastPlayedIndex = [...allMatches].reverse().findIndex(m => m.home_score !== null);
+  const focusIndex = lastPlayedIndex !== -1 ? allMatches.length - 1 - lastPlayedIndex : 0;
+
+  // Use IntersectionObserver to scroll when the component becomes visible
+  // This handles the case where the "Fixtures" tab is not active on initial mount
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && scrollRef.current) {
+        scrollRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+        // We only want to scroll once when it first becomes visible
+        observer.disconnect();
+      }
+    }, { threshold: 0.1 });
+
+    if (containerRef.current) {
+      observer.observe(containerRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, [focusIndex]);
 
   return (
-    <div>
-      {/* Upcoming section */}
-      {upcoming.length > 0 && (
-        <div className="mb-6">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-[14px]">
-            Upcoming
-          </p>
-          <div className="flex flex-col">
-            {upcoming.map((m) => (
-              <MatchRow key={m.lens_match_id} match={m} teamMatchNames={teamMatchNames} />
-            ))}
-          </div>
-        </div>
-      )}
+    <div ref={containerRef} className="space-y-1">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-4">
+        Premier League &middot; 2025/26 Timeline
+      </p>
 
-      {/* Standings table */}
-      {standingsSlot && <div className="mb-6">{standingsSlot}</div>}
+      <div className="flex flex-col relative">
+        {allMatches.map((m, idx) => {
+          const isFocus = idx === focusIndex;
+          const isUpcoming = m.home_score === null;
 
-      {/* Results section */}
-      {played.length > 0 && (
-        <div>
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-[14px]">
-            Results &middot; 2025/26
-          </p>
-          <div className="flex flex-col">
-            {played.map((m) => (
-              <MatchRow key={m.lens_match_id} match={m} teamMatchNames={teamMatchNames} />
-            ))}
-          </div>
-        </div>
-      )}
+          return (
+            <div key={m.lens_match_id}>
+              {/* If this is the focus match (last played), we add the ref here */}
+              <div ref={isFocus ? scrollRef : null} className="relative">
+                <MatchRow 
+                  match={m} 
+                  teamMatchNames={teamMatchNames} 
+                />
+                
+                {/* Visual indicator for the "current" point in the season */}
+                {isFocus && (
+                  <div className="absolute -left-3 top-[10%] bottom-[10%] w-[3px] bg-accent/80 rounded-full shadow-[0_0_12px_rgba(var(--accent-rgb),0.5)] transition-all z-10" />
+                )}
+              </div>
+              
+              {/* Label if this is the transition to upcoming */}
+              {isFocus && !isUpcoming && idx < allMatches.length - 1 && (
+                <div className="py-4 flex items-center gap-4 opacity-50">
+                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-white/5 to-transparent" />
+                  <span className="font-mono text-[9px] font-black text-white/20 tracking-[4px] uppercase">
+                    Upcoming Fixtures
+                  </span>
+                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-white/5 to-transparent" />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -111,7 +139,7 @@ function MatchRow({
   const awayName = displayTeamName(match.away_team);
 
   const inner = (
-    <div className={`flex items-center gap-2 py-[8px] border-b border-white/[0.03] ${href ? "hover:bg-white/[0.02] transition-colors -mx-2 px-2 rounded-lg" : ""}`}>
+    <div className={`flex items-center gap-2 py-[10px] border-b border-white/[0.03] relative ${href ? "hover:bg-white/[0.02] transition-colors -mx-2 px-2 rounded-lg" : ""}`}>
       {/* Date */}
       <span className="font-mono text-[9px] text-white/20 w-[60px] shrink-0">
         {shortDate(match.match_date)}

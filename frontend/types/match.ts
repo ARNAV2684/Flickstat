@@ -172,4 +172,6 @@ export interface MatchShot {
   situation: string;
   shot_type: string;
   last_action: string;
+  player_name?: string;
+  player_photo_url?: string;
 }
