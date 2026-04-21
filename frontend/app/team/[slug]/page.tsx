@@ -147,22 +147,23 @@ export default async function TeamPage({ params }: PageProps) {
                 )}
               </div>
             }
-            fixturesStandingsTab={
+            fixturesTab={
               <div className="space-y-6">
-                {/* Match list with standings between upcoming & results */}
                 <MatchList
                   matches={matches}
                   teamName={team.name}
                   teamMatchNames={team.match_names ?? [team.name]}
-                  standingsSlot={
-                    standings.length > 0 ? (
-                      <StandingsTable
-                        standings={standings}
-                        currentTeamId={team.lens_team_id}
-                      />
-                    ) : undefined
-                  }
                 />
+              </div>
+            }
+            standingsTab={
+              <div className="space-y-6">
+                {standings.length > 0 && (
+                  <StandingsTable
+                    standings={standings}
+                    currentTeamId={team.lens_team_id}
+                  />
+                )}
               </div>
             }
             analyticsTab={

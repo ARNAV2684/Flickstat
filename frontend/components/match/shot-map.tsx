@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { MatchShot } from "@/types/match";
+import type { MatchShot, MatchLineupPlayer } from "@/types/match";
+import Image from "next/image";
 
 interface Props {
   shots: MatchShot[];
@@ -9,6 +10,7 @@ interface Props {
   awayTeam: string;
   homeColour: string;
   awayColour: string;
+  lineups?: MatchLineupPlayer[] | null;
 }
 
 /* ── Layout constants ── */
@@ -79,6 +81,7 @@ export function ShotMap({
   awayTeam,
   homeColour,
   awayColour,
+  lineups,
 }: Props) {
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const [pinned, setPinned] = useState(false); // click-to-stick on desktop
@@ -103,6 +106,37 @@ export function ShotMap({
     if (!isGoal(a) && isGoal(b)) return -1;
     return 0;
   });
+
+  const [forceFlipDown, setForceFlipDown] = useState(false);
+
+  // Update clipping state whenever the active shot changes
+  useEffect(() => {
+    if (activeIdx !== null && containerRef.current) {
+      const activeShot = sortedShots[activeIdx];
+      const { py } = toPixel(activeShot);
+      const tyScreen = transform.ty + transform.scale * py;
+      
+      const rect = containerRef.current.getBoundingClientRect();
+      const absY = rect.top + (tyScreen / H) * rect.height;
+      
+      // If the tooltip (estimated height ~160px) would be above 
+      // the viewport top (including header), flip it down.
+      if (absY < 180) {
+        setForceFlipDown(true);
+      } else {
+        setForceFlipDown(false);
+      }
+    }
+  }, [activeIdx, transform, sortedShots]);
+
+  const getGkName = useCallback((shot: MatchShot) => {
+    if (!lineups) return null;
+    const opponentTeam = shot.side === "h" ? awayTeam : homeTeam;
+    // Find the starting GK for the opponent
+    const gk = lineups.find(p => p.team === opponentTeam && p.position_ws === "GK" && p.is_starter);
+    return gk?.player_name || "Goalkeeper";
+  }, [lineups]);
+
 
   const setT = useCallback((next: Transform) => {
     const c = clampTransform(next);
@@ -350,7 +384,7 @@ export function ShotMap({
   return (
     <div
       ref={containerRef}
-      className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden"
+      className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative"
     >
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
@@ -501,9 +535,14 @@ export function ShotMap({
                     cy={py}
                     r={r}
                     fill={goal ? colour : `${colour}1F`}
-                    stroke={isActive ? "#ffffffCC" : colour}
+                    stroke={colour}
                     strokeWidth={sw}
-                    className="cursor-pointer transition-[fill,stroke] duration-150"
+                    className="cursor-pointer transition-[fill,stroke,filter] duration-200"
+                    style={{
+                      filter: isActive 
+                        ? `drop-shadow(0 0 2.5px ${colour}) drop-shadow(0 0 1px ${colour})` 
+                        : "none",
+                    }}
                     onMouseEnter={() => {
                       if (Date.now() - lastTouchRef.current < 400) return;
                       if (mouseDragRef.current?.moving) return;
@@ -538,25 +577,85 @@ export function ShotMap({
         {/* Tooltip */}
         {activeShot && tooltipScreen && (
           <div
-            className="absolute pointer-events-none z-20 rounded-lg border border-white/[0.08] bg-[#111118]/95 backdrop-blur-sm px-2.5 py-1.5 text-[10px] shadow-lg"
+            className="absolute pointer-events-none z-20 overflow-hidden rounded-xl border border-white/[0.12] bg-[#0c0c12]/85 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.6),0_0_20px_rgba(255,255,255,0.02)] p-0 animate-in fade-in zoom-in-95 duration-200"
             style={{
               left: `${(tooltipScreen.x / W) * 100}%`,
               top: `${(tooltipScreen.y / H) * 100}%`,
-              transform:
-                tooltipScreen.x > W * 0.65
-                  ? "translate(-105%, -110%)"
-                  : "translate(5%, -110%)",
+              width: "max(150px, min(180px, 45vw))", // Adaptive width for mobile
+              transform: `translate(${
+                tooltipScreen.x > W - 90 ? "-100%" : 
+                tooltipScreen.x < 90 ? "0%" : "-50%"
+              }, ${
+                forceFlipDown || tooltipScreen.y < H * 0.45 
+                  ? "12px" 
+                  : "calc(-100% - 12px)"
+              })`,
             }}
           >
-            <p className="text-white/70 font-medium">
-              xG{" "}
-              <span className="text-white/90 font-bold">
-                {(activeShot.xg ?? 0).toFixed(2)}
-              </span>
-            </p>
-            <p className="text-white/40 mt-0.5">
-              {activeShot.result} · {activeShot.situation}
-            </p>
+            {/* Player Image / Background Gradient */}
+            <div className="relative h-24 w-full overflow-hidden bg-gradient-to-br from-white/[0.08] to-transparent">
+              {activeShot.player_photo_url ? (
+                <div className="absolute inset-x-0 top-0 h-full w-full flex justify-center translate-y-2">
+                   <Image
+                      src={activeShot.player_photo_url}
+                      alt={activeShot.player_name || "Player"}
+                      width={110}
+                      height={110}
+                      className="object-contain"
+                      priority
+                    />
+                </div>
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center opacity-10">
+                   <svg width="48" height="48" viewBox="0 0 24 24" fill="white"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+                </div>
+              )}
+              {/* Overlay Gradient (Fades the bottom edge of the player) */}
+              <div className="absolute inset-x-0 bottom-[-2px] h-12 bg-gradient-to-t from-[#0c0c12] to-transparent" />
+            </div>
+
+            <div className="px-4 pb-4 pt-1">
+              <p className="text-white font-black text-[14px] truncate tracking-tight leading-tight">
+                {activeShot.player_name || "Unknown Player"}
+              </p>
+              
+              <div className="flex items-center gap-2 mt-2 border-t border-white/[0.08] pt-2.5">
+                <div className="flex-1 flex flex-col">
+                  <span className="text-[8px] text-white/30 uppercase tracking-[0.1em] font-bold">Minute</span>
+                  <span className="text-[11px] text-white/90 font-mono font-bold">{activeShot.minute}'</span>
+                </div>
+                <div className="w-px h-6 bg-white/[0.08]" />
+                <div className="flex-1 flex flex-col items-end">
+                   <span className="text-[8px] text-white/30 uppercase tracking-[0.1em] font-bold">Expect. Goal</span>
+                   <span className="text-[11px] text-white/90 font-mono font-bold">{(activeShot.xg ?? 0).toFixed(2)}</span>
+                </div>
+              </div>
+
+              <div className="mt-3 bg-white/[0.04] rounded-lg border border-white/[0.06] px-2.5 py-1.5 flex items-center justify-between">
+                <span className="text-[10px] font-bold text-white/70 uppercase tracking-widest flex items-center gap-1.5">
+                   {activeShot.result === "Goal" ? (
+                      <>
+                        <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                        Goal Scored
+                      </>
+                   ) : (
+                     <>
+                        <span className="w-2 h-2 rounded-full bg-white/20" />
+                        {activeShot.result === "SavedShot" ? `Saved by ${getGkName(activeShot)}` :
+                         activeShot.result === "MissedShots" ? "Off Target" : 
+                         activeShot.result === "BlockedShot" ? "Blocked" : activeShot.result}
+                     </>
+                   )}
+                </span>
+              </div>
+              
+              <div className="flex items-center justify-between mt-2.5">
+                <p className="text-[9px] text-white/25 uppercase tracking-[0.15em] font-bold">
+                   {activeShot.situation}
+                </p>
+                <p className="text-[9px] text-white/20 font-bold">{activeShot.shot_type}</p>
+              </div>
+            </div>
           </div>
         )}
       </div>
