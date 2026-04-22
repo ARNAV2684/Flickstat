@@ -10,6 +10,18 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def _env_bool(name: str, default: bool) -> bool:
+    """
+    Read a boolean from an environment variable.
+    Truthy values: 'true', '1', 'yes', 'on' (case-insensitive).
+    Anything else (or missing) → `default`.
+    """
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("true", "1", "yes", "on")
+
 # ─── Supabase ────────────────────────────────────────────
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
@@ -35,7 +47,7 @@ US_SEASON = "2025"                    # Starting year of 2025/26 season
 US_LEAGUE_URL = f"{US_BASE_URL}/league/{US_LEAGUE}/{US_SEASON}"
 US_DELAY_MIN = 5                      # Min seconds between match page loads
 US_DELAY_MAX = 9                      # Max seconds between match page loads
-US_HEADLESS = False                   # Set True for production/headless run
+US_HEADLESS = _env_bool("US_HEADLESS", False)   # Env-override for CI; default False for local dev
 US_RESTART_EVERY = 40                 # Restart browser every N matches
 US_BLOCK_THRESHOLD = 3                # Consecutive timeouts before pause
 US_BLOCK_PAUSE = 5 * 60              # Seconds to pause when rate limited
