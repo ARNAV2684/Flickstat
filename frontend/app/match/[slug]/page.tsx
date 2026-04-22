@@ -33,6 +33,7 @@ import { FlankAttack } from "@/components/match/flank-attack";
 import { MatchHeatmap } from "@/components/match/match-heatmap";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
+import { getMatchColours } from "@/lib/utils/match-colors";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -78,6 +79,15 @@ export default async function MatchPage({ params }: PageProps) {
   const homeColour = match.home_colour ?? "#2e2b2c";
   const awayColour = match.away_colour ?? "#2e2b2c";
   const played = match.home_score !== null && match.away_score !== null;
+
+  // Clash-resolved colours for the two "mixed-canvas" visualisations only
+  // (shot map + xG bar). Home keeps its primary; away falls back to its
+  // secondary when the two primaries clash (red-vs-red, blue-vs-blue, etc).
+  // All other viz keep the raw primaries since they render teams separately.
+  const { homeColor: vizHomeColour, awayColor: vizAwayColour } = getMatchColours(
+    { primary: match.home_colour, secondary: match.home_colour_secondary },
+    { primary: match.away_colour, secondary: match.away_colour_secondary },
+  );
 
   // JSON-LD structured data for search engines
   const scoreText = played
@@ -242,8 +252,8 @@ export default async function MatchPage({ params }: PageProps) {
                     shots={shots}
                     homeTeam={match.home_team}
                     awayTeam={match.away_team}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
+                    homeColour={vizHomeColour}
+                    awayColour={vizAwayColour}
                     lineups={match.lineups}
                   />
                 )}
@@ -271,8 +281,8 @@ export default async function MatchPage({ params }: PageProps) {
                     awayTeam={match.away_team}
                     homeScore={match.home_score}
                     awayScore={match.away_score}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
+                    homeColour={vizHomeColour}
+                    awayColour={vizAwayColour}
                   />
                 )}
               </div>

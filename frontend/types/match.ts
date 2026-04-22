@@ -21,6 +21,10 @@ export interface MatchProfile {
   away_badge_url: string | null;
   home_colour: string | null;
   away_colour: string | null;
+  /** Secondary colour — used as a fallback on combined shot map / xG bar
+   *  when the home and away primaries would clash (e.g. two red teams). */
+  home_colour_secondary: string | null;
+  away_colour_secondary: string | null;
   home_team_slug: string;
   away_team_slug: string;
   ws_match_id: string | null;

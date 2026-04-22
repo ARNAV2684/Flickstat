@@ -31,7 +31,7 @@ export type StatCardVariant =
   | "defensive-workhorse";
 
 const VARIANT_CONFIG: Record<StatCardVariant, { tag: string }> = {
-  "golden-boot":         { tag: "Shot King · This Week" },
+  "golden-boot":         { tag: "Attacking King · This Week" },
   "creative-king":       { tag: "Creative King · This Week" },
   "dribble-king":        { tag: "Dribble King · This Week" },
   "save-king":           { tag: "Save King · This Week" },
@@ -87,9 +87,14 @@ function formatMatchContext(p: GameweekLeaderBase): string | null {
    ══════════════════════════════════════════════════════════════════════ */
 function StatValue({ value, label }: { value: string | number; label: string }) {
   return (
-    <div>
+    // flex-1 + min-w-0: each stat cell takes an equal share of the parent's
+    // width, and long labels ("Interceptions") wrap to a second line inside
+    // their own cell instead of overflowing the card. Without this, the flex
+    // row lets cells grow to their intrinsic width and the tail gets clipped
+    // by the card's overflow-hidden on narrow mobile widths.
+    <div className="flex-1 min-w-0">
       <p className="font-mono text-[20px] font-black text-white/85 leading-none">{value}</p>
-      <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-white/25 mt-1">{label}</p>
+      <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-white/25 mt-1 leading-tight break-words">{label}</p>
     </div>
   );
 }
@@ -237,9 +242,11 @@ function getStats(
   switch (variant) {
     case "golden-boot": {
       const s = p as GameweekTopShooter;
+      // Goals first — this card ranks by goals (most lethal attacker of
+      // the week), with shots as a secondary signal of attacking volume.
       return [
-        { value: s.shots, label: "Shots" },
         { value: s.goals, label: "Goals" },
+        { value: s.shots, label: "Shots" },
       ];
     }
     case "creative-king": {
