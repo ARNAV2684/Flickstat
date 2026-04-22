@@ -28,7 +28,17 @@ export const metadata: Metadata = {
     "Shot maps, xG analysis, heatmaps and advanced stats for the Premier League 2025/26 season.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.png",
+    // Google Search needs a /favicon.ico at the site root AND an icon
+    // whose dimensions are a multiple of 48px. Previously we only shipped
+    // icon.png (1000x1000 — not a 48-multiple), and /favicon.ico 404'd,
+    // so Google fell back to a generic placeholder in search results.
+    // app/favicon.ico is auto-served at /favicon.ico by Next 16.
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32 48x48", type: "image/vnd.microsoft.icon" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
     apple: "/icon.png",
   },
   appleWebApp: {

@@ -34,7 +34,10 @@ function CreatorCard({
           {/* Photo placeholder — replace src with real photos later */}
           <div className="w-16 h-16 shrink-0 rounded-xl bg-bg-elevated border border-white/[0.06] flex items-center justify-center overflow-hidden">
             {/* TODO: Replace with <img> once profile photos are provided */}
-            <span className="text-2xl font-black text-accent/60">
+            {/* text-xl + tracking-tight: chosen to fit 2-letter initials
+                (e.g. "MA", "AG", "VN") comfortably in the 64px box without
+                looking cramped at 24px+. */}
+            <span className="text-xl font-black tracking-tight text-accent/60">
               {initial}
             </span>
           </div>
@@ -158,21 +161,21 @@ export default function AboutPage() {
           <div className="space-y-3">
             <CreatorCard
               name="Mohammed Azeem"
-              role="Co-Founder & Data Engineer"
-              bio="The one who wrangles the data pipelines, scraper infrastructure, and makes sure every stat reaches the frontend in one piece. If a number is wrong, he takes it personally."
-              initial="A"
+              role="Co-Founder & Product Lead"
+              bio="The football nerd who's obsessed with every detail of the game and every decision that shapes the product. Believes stats should spark joy, not just fill tables. Probably rethinking a card layout right now."
+              initial="MA"
             />
             <CreatorCard
               name="Arnav Gupta"
-              role="Co-Founder & Product Lead"
-              bio="The football nerd who obsesses over every design detail and user experience decision. Believes stats should spark joy, not just fill tables. Probably redesigning something right now."
-              initial="A"
+              role="Co-Founder & Backend Engineer"
+              bio="Carries the entire backend on his shoulders — data pipelines, scraper infrastructure, the lot. Makes sure every stat reaches the frontend in one piece. If a number is wrong, he takes it personally."
+              initial="AG"
             />
             <CreatorCard
               name="Vedant Narang"
               role="Co-Founder & Frontend Engineer"
               bio="Turns data and designs into the interactive experience you see on screen. Responsible for making shot maps feel smooth and heatmaps look gorgeous on any device."
-              initial="V"
+              initial="VN"
             />
           </div>
         </section>
@@ -196,7 +199,7 @@ export default function AboutPage() {
               FlickStat better for everyone.
             </p>
             <a
-              href="mailto:flickstat.dev@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
+              href="mailto:mazeem.ajm@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
               className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-[var(--radius-badge)] bg-accent/10 text-accent text-sm font-medium hover:bg-accent/20 transition-colors"
             >
               <svg
