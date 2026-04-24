@@ -682,6 +682,11 @@ export function SeasonPlayerScatter({ players }: Props) {
                   <img
                     src={t.badge_url}
                     alt={t.name}
+                    // crossOrigin: required so html-to-image can serialize
+                    // the team-filter badges into the shared PNG. Supabase
+                    // Storage sends Access-Control-Allow-Origin: * so the
+                    // CORS fetch succeeds and keeps canvas clean.
+                    crossOrigin="anonymous"
                     className="w-6 h-6 object-contain"
                     style={{ opacity: isActive ? 1 : 0.72, filter: isActive ? "none" : "saturate(0.85)" }}
                   />

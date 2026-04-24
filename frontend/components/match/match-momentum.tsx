@@ -125,14 +125,14 @@ export function MatchMomentum({
       {/* Team badges */}
       <div className="flex items-center justify-between mb-2">
         {homeBadge ? (
-          <Image src={homeBadge} alt={homeTeam} width={20} height={20} className="object-contain" />
+          <Image src={homeBadge} alt={homeTeam} width={20} height={20} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
           <span className="text-[10px] font-semibold" style={{ color: `${homeColour}DD` }}>
             {homeTeam}
           </span>
         )}
         {awayBadge ? (
-          <Image src={awayBadge} alt={awayTeam} width={20} height={20} className="object-contain" />
+          <Image src={awayBadge} alt={awayTeam} width={20} height={20} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
           <span className="text-[10px] font-semibold" style={{ color: `${awayColour}DD` }}>
             {awayTeam}

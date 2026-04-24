@@ -198,6 +198,12 @@ export function MatchFilterStrip({
                   alt={m.opponent}
                   width={18}
                   height={18}
+                  // crossOrigin so html-to-image can serialize the
+                  // match-filter badges into the shared PNG. Supabase
+                  // Storage URL sends CORS; without this attribute the
+                  // canvas becomes tainted and badges vanish from the
+                  // export for player shot map / pass map / defensive.
+                  crossOrigin="anonymous"
                   className="object-contain shrink-0"
                 />
               ) : (

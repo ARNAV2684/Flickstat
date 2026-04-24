@@ -610,6 +610,13 @@ export function ShotMap({
                       height={110}
                       className="object-contain"
                       priority
+                      // unoptimized routes through Supabase directly (which
+                      // sends CORS) instead of /_next/image (which doesn't),
+                      // and crossOrigin keeps the tooltip photo clean for
+                      // html-to-image canvas serialization when the user
+                      // pins a shot and captures.
+                      unoptimized
+                      crossOrigin="anonymous"
                     />
                 </div>
               ) : (

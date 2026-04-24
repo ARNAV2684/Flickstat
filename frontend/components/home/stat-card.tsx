@@ -161,7 +161,12 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                     // and every exported card ends up showing the same
                     // player photo. Photos are already only 48x48 so
                     // optimisation buys us very little here.
-                    <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" unoptimized />
+                    // crossOrigin: required so html-to-image's canvas
+                    // serialization isn't blocked by "tainted canvas"
+                    // protection. Without this, exported PNGs randomly
+                    // drop player photos on Android devices with stricter
+                    // CORS cache behaviour.
+                    <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" unoptimized crossOrigin="anonymous" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-white/25 text-lg font-bold">
                       {player.name.charAt(0)}
@@ -212,7 +217,9 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                   // unoptimized for the same reason as the photo above —
                   // avoids the html-to-image + /_next/image mis-resolution
                   // that made every exported card show the wrong badge.
-                  <Image src={player.badge_url} alt="" width={14} height={14} className="object-contain opacity-50" unoptimized />
+                  // crossOrigin matches the photo above — keeps canvas clean
+                  // for html-to-image export.
+                  <Image src={player.badge_url} alt="" width={14} height={14} className="object-contain opacity-50" unoptimized crossOrigin="anonymous" />
                 )}
               </div>
             </div>
