@@ -86,14 +86,14 @@ export function StatBars({
       {/* Team badges header */}
       <div className="flex items-center justify-between mb-4">
         {homeBadge ? (
-          <Image src={homeBadge} alt={homeTeam} width={24} height={24} className="object-contain" />
+          <Image src={homeBadge} alt={homeTeam} width={24} height={24} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
           <span className="text-[10px] font-medium" style={{ color: `${homeColour}CC` }}>
             {homeTeam}
           </span>
         )}
         {awayBadge ? (
-          <Image src={awayBadge} alt={awayTeam} width={24} height={24} className="object-contain" />
+          <Image src={awayBadge} alt={awayTeam} width={24} height={24} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
           <span className="text-[10px] font-medium" style={{ color: `${awayColour}CC` }}>
             {awayTeam}

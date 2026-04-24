@@ -84,9 +84,32 @@ export function Shareable({
     setBusy(true);
     setCapturing(true);
 
+    // <select> swap state — tracked outside the try so `finally` can always
+    // restore the live DOM even if capture throws. See swapSelectsToDivs.
+    let selectSwaps: SelectSwap[] = [];
+
     try {
       // Wait two animation frames so React commits the capturing state and
       // the browser paints the export-only context header before we snapshot.
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+
+      // <select> capture fix.
+      //
+      // html-to-image serializes native <select> elements with their OS
+      // default appearance — a light grey / white box — ignoring our
+      // `appearance-none` + dark Tailwind background. So exported PNGs
+      // of the X/Y axis dropdowns on the player-comparison scatters
+      // came out with jarring white boxes.
+      //
+      // Fix: before capture, walk the subtree, replace each <select>
+      // with a plain <div> carrying the same className and showing the
+      // currently-selected option's text. After capture, restore in
+      // `finally`. The live <select> keeps its React state + event
+      // bindings — it's just hidden for two frames while the capture
+      // runs. Two-frame RAF wait below ensures the replacement paints.
+      selectSwaps = swapSelectsToDivs(node);
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
@@ -166,6 +189,9 @@ export function Shareable({
       // Capture failure — log and let the user try again rather than throwing.
       console.error("[Shareable] capture failed:", err);
     } finally {
+      // Restore <select> elements first — before state flush — so the UI
+      // returns to its interactive form regardless of capture success.
+      restoreSelects(selectSwaps);
       setCapturing(false);
       setBusy(false);
     }
@@ -294,4 +320,62 @@ function downloadDataUrl(dataUrl: string, name: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   <select> capture helpers
+
+   Native <select> elements serialize badly through html-to-image —
+   they fall back to OS default chrome (light grey / white box) even
+   when styled with `appearance-none` + a dark background. This pair
+   of helpers swaps each <select> for a matching <div> during capture
+   and restores the live element afterwards. The <select>'s React
+   state + event bindings are preserved (the DOM node is only hidden,
+   not detached) so it stays fully interactive once the capture ends.
+   ══════════════════════════════════════════════════════════════════════ */
+
+interface SelectSwap {
+  select: HTMLSelectElement;
+  div: HTMLDivElement;
+  originalDisplay: string;
+}
+
+function swapSelectsToDivs(root: HTMLElement): SelectSwap[] {
+  const swaps: SelectSwap[] = [];
+  const selects = Array.from(root.querySelectorAll("select"));
+
+  for (const select of selects) {
+    const selectedText = select.options[select.selectedIndex]?.text ?? "";
+
+    const div = document.createElement("div");
+    // Copy Tailwind classes so the replacement inherits dimensions,
+    // padding, border, and typography from the original <select>.
+    div.className = select.className;
+    // Preserve inline styles too (the scatters set backgroundImage
+    // to draw a custom dropdown arrow — we explicitly strip that
+    // since there's no select to drop-down any more).
+    const inlineStyle = select.getAttribute("style") ?? "";
+    div.setAttribute("style", inlineStyle);
+    div.style.backgroundImage = "none";
+    // Force flex layout for consistent vertical centering of the
+    // text regardless of what Tailwind classes the select had.
+    div.style.display = "flex";
+    div.style.alignItems = "center";
+    div.textContent = selectedText;
+
+    select.parentNode?.insertBefore(div, select);
+    const originalDisplay = select.style.display;
+    select.style.display = "none";
+
+    swaps.push({ select, div, originalDisplay });
+  }
+
+  return swaps;
+}
+
+function restoreSelects(swaps: SelectSwap[]) {
+  for (const { select, div, originalDisplay } of swaps) {
+    select.style.display = originalDisplay;
+    div.parentNode?.removeChild(div);
+  }
 }
