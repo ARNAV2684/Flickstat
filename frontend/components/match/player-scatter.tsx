@@ -577,8 +577,12 @@ export function PlayerScatter({
         </div>
       </div>
 
-      {/* Insight bar */}
-      <div className="mx-5 mb-4.5 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
+      {/* Insight bar ── mb-14 (56px) reserves a bottom strip for the
+          Shareable share button (right) and watermark (left) when wrapped.
+          Outer card uses overflow-hidden so a plain pb on the wrapper
+          won't work; pushing the insight bar up via mb is the parallel
+          treatment used on the home-page SeasonPlayerScatter. */}
+      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
         {insightPlayer ? (
           <span>
             <strong className="text-white/85 font-extrabold">{insightPlayer.name}</strong>

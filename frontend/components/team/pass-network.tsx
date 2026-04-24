@@ -268,7 +268,8 @@ export function PassNetwork({ players, connections, teamName, teamColour }: Prop
         </span>
       </div>
 
-      <div className="flex gap-3.5 items-center px-5 pt-1.5 pb-4.5 font-mono font-semibold text-[9px] text-white/[0.4]">
+      {/* Legend row ── pb-12 reserves a 48px strip for Shareable share button + watermark. */}
+      <div className="flex gap-3.5 items-center px-5 pt-1.5 pb-12 font-mono font-semibold text-[9px] text-white/[0.4]">
         <div className="flex items-center gap-1.5">
           <svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke={colour} strokeWidth="2.5" opacity="0.7" /></svg>
           Frequent

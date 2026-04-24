@@ -166,7 +166,10 @@ export function RadarChart({
         Player Radar
       </h2>
       <div
-        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4"
+        // pb-12 reserves a 48px strip at the bottom for the Shareable share
+        // button (right) and the capture-only watermark (left) so they
+        // don't overlap the "Percentile Rank · Per 90" footer text.
+        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4 pb-12"
         style={{ background: "#0a0a0a" }}
       >
         {/* Header */}

@@ -425,8 +425,13 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
         {/* ── Zone summary ── */}
         <ZoneSummary shots={matchFiltered} />
 
-        {/* ── Direction indicator ── */}
-        <div className="flex items-center justify-end mt-3 gap-1.5 text-white/15 text-[11px]">
+        {/* ── Direction indicator ──
+            mt-8 (32px) pushes the zones grid above up so its last row
+            doesn't overlap the Shareable share button's vertical span
+            (button is 32px tall at bottom-3, reaches 44px up from the
+            card bottom). pr-14 reserves right edge space for the button
+            on the same horizontal row as the indicator. */}
+        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-[11px] pr-14">
           <span>Attack</span>
           <div className="flex items-center gap-0.5">
             <div className="w-8 h-[1.5px] bg-white/15" />
@@ -782,7 +787,13 @@ function ShotMapSvg({
       onClick={handleBackgroundClick}
       onMouseLeave={() => {
         if (Date.now() - lastTouchRef.current < 400) return;
-        setSelectedShot(null);
+        // Intentionally no longer clears selectedShot on mouse-leave — if
+        // we cleared here, moving the cursor toward the Shareable share
+        // button (which sits outside the SVG) would dismiss the info box
+        // before the capture runs, so it could never appear in the shared
+        // image. Selection now persists until the user clicks a different
+        // shot, clicks empty space, or changes the filter/match, matching
+        // the touch-device behaviour where a tap pins a shot indefinitely.
         (mouseDragRef as React.MutableRefObject<typeof mouseDragRef.current>).current = null;
       }}
       onMouseDown={handleMouseDown}

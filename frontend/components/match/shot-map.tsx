@@ -419,8 +419,15 @@ export function ShotMap({
           onClick={handleBackgroundClick}
           onMouseLeave={() => {
             if (Date.now() - lastTouchRef.current < 400) return;
-            setActiveIdx(null);
-            setPinned(false);
+            // Only clear the transient hover state on mouse-leave — never
+            // clear `pinned`. Previously we cleared both, which meant a
+            // user who clicked to pin a shot lost their tooltip the
+            // moment they moved the cursor toward the Shareable share
+            // button (outside the SVG), so the tooltip could never be
+            // captured in the shared image. A pinned shot now persists
+            // until explicitly dismissed (click elsewhere / click another
+            // shot / change filter).
+            if (!pinned) setActiveIdx(null);
             mouseDragRef.current = null;
           }}
           onMouseDown={handleMouseDown}
@@ -660,8 +667,12 @@ export function ShotMap({
         )}
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center justify-center flex-wrap gap-x-4 gap-y-1.5 mt-3">
+      {/* Legend ── mt-8 pushes the pitch SVG above up so it doesn't
+          overlap the Shareable share button's 32px-tall vertical span
+          (reaching 44px up from the card bottom). pr-10 reserves right-
+          edge space for the button / watermark so they don't overlap
+          the legend horizontally when wrapped. */}
+      <div className="flex items-center justify-center flex-wrap gap-x-4 gap-y-1.5 mt-8 pr-10">
         <div className="flex items-center gap-1.5">
           <svg width="12" height="12" viewBox="0 0 12 12">
             <circle cx="6" cy="6" r="4.5" fill={`${homeColour}1F`} stroke={homeColour} strokeWidth="1.4" />

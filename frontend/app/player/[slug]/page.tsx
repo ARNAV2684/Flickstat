@@ -16,6 +16,7 @@ import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
+import { Shareable } from "@/components/ui/shareable";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -188,12 +189,36 @@ export default async function PlayerPage({ params }: PageProps) {
             landing in inflated percentiles. We show a placeholder card so
             users understand why no radar is rendered. */}
         {radarData && (radarData.full || radarData.percentiles) ? (
-          <RadarChart
-            radarData={radarData}
-            playerName={player.name}
-            positionCategory={positionCategory}
-            teamColour={player.colour_primary}
-          />
+          <Shareable
+            filename={`flickstat-radar-${slug}`}
+            shareTitle={`${player.name} — Player Radar`}
+            bgColor="#0a0a0a"
+            // Match RadarChart's own `lg:max-w-md` so the Shareable wrapper
+            // doesn't stretch wider than the card. Without this the share
+            // button sits far to the right of the radar and html-to-image
+            // captures a landscape frame with a large empty area.
+            className="lg:max-w-md"
+            exportContext={
+              <>
+                <span>{player.name}</span>
+                <span>·</span>
+                <span>{player.team_name}</span>
+                {player.position && (
+                  <>
+                    <span>·</span>
+                    <span>{player.position}</span>
+                  </>
+                )}
+              </>
+            }
+          >
+            <RadarChart
+              radarData={radarData}
+              playerName={player.name}
+              positionCategory={positionCategory}
+              teamColour={player.colour_primary}
+            />
+          </Shareable>
         ) : (
           <div className="lg:max-w-md">
             <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
@@ -226,41 +251,130 @@ export default async function PlayerPage({ params }: PageProps) {
 
         {/* Visualizations — flowing 2-col grid on lg+ so items fill without gaps */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Shot map — conditional based on position */}
+          {/* Shot map — conditional based on position. Wrapped in Shareable
+              so users can save/share the current filter state as a watermarked
+              PNG. Context header on export shows player + team + position. */}
           {showShotMap && shots.length > 0 && (
-            <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} />
+            <Shareable
+              filename={`flickstat-shotmap-${slug}`}
+              shareTitle={`${player.name} — Shot Map`}
+              // ShotMapFull card is #0a0a0a — match it so the PNG is uniform
+              // instead of showing page-bg gaps above the h2 / below the card.
+              bgColor="#0a0a0a"
+              // Plain text — Shareable sets uniform typography (mono uppercase
+              // tracking muted) to match the viz's "SHOT MAP" h2 styling.
+              exportContext={
+                <>
+                  <span>{player.name}</span>
+                  <span>·</span>
+                  <span>{player.team_name}</span>
+                  {player.position && (
+                    <>
+                      <span>·</span>
+                      <span>{player.position}</span>
+                    </>
+                  )}
+                </>
+              }
+            >
+              <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} />
+            </Shareable>
           )}
 
-          {/* Touch heatmap — shown for all positions */}
-          <TouchHeatmap
-            initialCells={heatmapCells}
-            touchEvents={touchEvents}
-            playerName={player.name}
-            lensPlayerId={player.lens_player_id}
-            isGoalkeeper={positionCategory === "Goalkeeper"}
-          />
+          {/* Touch heatmap — shown for all positions. Wrapped in Shareable
+              so the user's current filter state (All / Ball Progression /
+              etc.) is captured in the shared image. */}
+          <Shareable
+            filename={`flickstat-heatmap-${slug}`}
+            shareTitle={`${player.name} — Heatmap`}
+            bgColor="#0a0a0a"
+            exportContext={
+              <>
+                <span>{player.name}</span>
+                <span>·</span>
+                <span>{player.team_name}</span>
+                {player.position && (
+                  <>
+                    <span>·</span>
+                    <span>{player.position}</span>
+                  </>
+                )}
+              </>
+            }
+          >
+            <TouchHeatmap
+              initialCells={heatmapCells}
+              touchEvents={touchEvents}
+              playerName={player.name}
+              lensPlayerId={player.lens_player_id}
+              isGoalkeeper={positionCategory === "Goalkeeper"}
+            />
+          </Shareable>
 
-          {/* Pass map — shown for all outfield positions */}
+          {/* Pass map — shown for all outfield positions. Wrapped in Shareable;
+              same export-context shape as the shot map above. */}
           {passes.length > 0 && (
-            <PassMap
-              passes={passes}
-              playerName={player.name}
-              teamColour={player.colour_primary}
-              teamName={player.team_name}
-              teams={teams}
-            />
+            <Shareable
+              filename={`flickstat-passmap-${slug}`}
+              shareTitle={`${player.name} — Pass Map`}
+              // PassMap card is #0a0a0a — match so exports don't show a
+              // lighter frame around the dark card.
+              bgColor="#0a0a0a"
+              exportContext={
+                <>
+                  <span>{player.name}</span>
+                  <span>·</span>
+                  <span>{player.team_name}</span>
+                  {player.position && (
+                    <>
+                      <span>·</span>
+                      <span>{player.position}</span>
+                    </>
+                  )}
+                </>
+              }
+            >
+              <PassMap
+                passes={passes}
+                playerName={player.name}
+                teamColour={player.colour_primary}
+                teamName={player.team_name}
+                teams={teams}
+              />
+            </Shareable>
           )}
 
-          {/* Defensive actions map — conditional based on position + threshold */}
+          {/* Defensive actions map — conditional based on position + threshold.
+              Wrapped in Shareable so the user's selected action-type filter
+              and match filter state are captured in the shared image. */}
           {showDefensiveMap && defensiveActions.length > 0 && (
-            <DefensiveActionsMap
-              actions={defensiveActions}
-              playerName={player.name}
-              teamColour={player.colour_primary}
-              teamName={player.team_name}
-              eventStats={eventStats}
-              teams={teams}
-            />
+            <Shareable
+              filename={`flickstat-defensive-${slug}`}
+              shareTitle={`${player.name} — Defensive Actions`}
+              bgColor="#0a0a0a"
+              exportContext={
+                <>
+                  <span>{player.name}</span>
+                  <span>·</span>
+                  <span>{player.team_name}</span>
+                  {player.position && (
+                    <>
+                      <span>·</span>
+                      <span>{player.position}</span>
+                    </>
+                  )}
+                </>
+              }
+            >
+              <DefensiveActionsMap
+                actions={defensiveActions}
+                playerName={player.name}
+                teamColour={player.colour_primary}
+                teamName={player.team_name}
+                eventStats={eventStats}
+                teams={teams}
+              />
+            </Shareable>
           )}
         </div>
 

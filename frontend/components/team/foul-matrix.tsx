@@ -148,7 +148,9 @@ export function FoulMatrix({ data, currentTeamName, teamColour }: Props) {
         </svg>
       </div>
 
-      <div className="flex flex-wrap gap-x-3.5 gap-y-1 px-5 py-3 font-mono font-semibold text-[9px] text-white/[0.4]">
+      {/* Axis legend ── py-3 → pt-3 pb-12 reserves a 48px strip below
+          for the Shareable share button (right) and watermark (left). */}
+      <div className="flex flex-wrap gap-x-3.5 gap-y-1 px-5 pt-3 pb-12 font-mono font-semibold text-[9px] text-white/[0.4]">
         <span>← Fouls deep</span>
         <span>Fouls high →</span>
         <span>↑ More fouls</span>

@@ -34,6 +34,15 @@ import { MatchHeatmap } from "@/components/match/match-heatmap";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
 import { getMatchColours } from "@/lib/utils/match-colors";
+import { Shareable } from "@/components/ui/shareable";
+
+/** Short date helper for the Shareable export context, e.g. "Sun 19 Apr 2025". */
+function formatMatchDateShort(iso: string): string {
+  const d = new Date(iso + "T12:00:00Z");
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -79,6 +88,22 @@ export default async function MatchPage({ params }: PageProps) {
   const homeColour = match.home_colour ?? "#2e2b2c";
   const awayColour = match.away_colour ?? "#2e2b2c";
   const played = match.home_score !== null && match.away_score !== null;
+
+  /* Shared export context for every Shareable-wrapped match viz. Appears
+     only on the exported PNG (not on-screen) — renders a single line of
+     match metadata above the captured viz so the image is self-explanatory
+     once shared outside FlickStat. Same shape: home · score · away · date. */
+  const matchExportContext = (
+    <>
+      <span>{match.home_team}</span>
+      <span>
+        {match.home_score}&nbsp;–&nbsp;{match.away_score}
+      </span>
+      <span>{match.away_team}</span>
+      <span>·</span>
+      <span>{formatMatchDateShort(match.match_date)}</span>
+    </>
+  );
 
   // Clash-resolved colours for the two "mixed-canvas" visualisations only
   // (shot map + xG bar). Home keeps its primary; away falls back to its
@@ -246,31 +271,45 @@ export default async function MatchPage({ params }: PageProps) {
                   />
                 )}
 
-                {/* Shot map */}
+                {/* Shot map — SPIKE: first Shareable-wrapped viz. If the
+                    exported output is pixel-good we'll roll Shareable out to
+                    the rest (xG bar, heatmap, pass network, stat cards). */}
                 {shots.length > 0 && (
-                  <ShotMap
-                    shots={shots}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeColour={vizHomeColour}
-                    awayColour={vizAwayColour}
-                    lineups={match.lineups}
-                  />
+                  <Shareable
+                    filename={`flickstat-shotmap-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
+                    shareTitle={`${match.home_team} vs ${match.away_team} — Shot Map`}
+                    exportContext={matchExportContext}
+                  >
+                    <ShotMap
+                      shots={shots}
+                      homeTeam={match.home_team}
+                      awayTeam={match.away_team}
+                      homeColour={vizHomeColour}
+                      awayColour={vizAwayColour}
+                      lineups={match.lineups}
+                    />
+                  </Shareable>
                 )}
 
                 {/* Match momentum */}
                 {(shots.length > 0 || keyEvents.length > 0) && (
-                  <MatchMomentum
-                    shots={shots}
-                    keyEvents={keyEvents}
-                    momentumEvents={momentumEvents}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
-                  />
+                  <Shareable
+                    filename={`flickstat-momentum-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
+                    shareTitle={`${match.home_team} vs ${match.away_team} — Match Momentum`}
+                    exportContext={matchExportContext}
+                  >
+                    <MatchMomentum
+                      shots={shots}
+                      keyEvents={keyEvents}
+                      momentumEvents={momentumEvents}
+                      homeTeam={match.home_team}
+                      awayTeam={match.away_team}
+                      homeBadge={match.home_badge_url}
+                      awayBadge={match.away_badge_url}
+                      homeColour={homeColour}
+                      awayColour={awayColour}
+                    />
+                  </Shareable>
                 )}
 
                 {/* xG bar */}
@@ -291,69 +330,99 @@ export default async function MatchPage({ params }: PageProps) {
               <div className="space-y-6">
                 {/* Broadcast-style stat bars */}
                 {teamStats && (
-                  <StatBars
-                    stats={teamStats}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
-                  />
+                  <Shareable
+                    filename={`flickstat-match-stats-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
+                    shareTitle={`${match.home_team} vs ${match.away_team} — Match Stats`}
+                    exportContext={matchExportContext}
+                  >
+                    <StatBars
+                      stats={teamStats}
+                      homeTeam={match.home_team}
+                      awayTeam={match.away_team}
+                      homeBadge={match.home_badge_url}
+                      awayBadge={match.away_badge_url}
+                      homeColour={homeColour}
+                      awayColour={awayColour}
+                    />
+                  </Shareable>
                 )}
 
                 {/* Flank attack breakdown */}
                 {flankStats && (
-                  <FlankAttack
-                    flankStats={flankStats}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
-                  />
+                  <Shareable
+                    filename={`flickstat-final-third-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
+                    shareTitle={`${match.home_team} vs ${match.away_team} — Final Third Entries`}
+                    exportContext={matchExportContext}
+                  >
+                    <FlankAttack
+                      flankStats={flankStats}
+                      homeTeam={match.home_team}
+                      awayTeam={match.away_team}
+                      homeBadge={match.home_badge_url}
+                      awayBadge={match.away_badge_url}
+                      homeColour={homeColour}
+                      awayColour={awayColour}
+                    />
+                  </Shareable>
                 )}
 
                 {/* Team heatmaps */}
                 {heatmap && (
-                  <MatchHeatmap
-                    heatmap={heatmap}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
-                  />
+                  <Shareable
+                    filename={`flickstat-zone-dominance-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
+                    shareTitle={`${match.home_team} vs ${match.away_team} — Zone Dominance`}
+                    exportContext={matchExportContext}
+                  >
+                    <MatchHeatmap
+                      heatmap={heatmap}
+                      homeTeam={match.home_team}
+                      awayTeam={match.away_team}
+                      homeBadge={match.home_badge_url}
+                      awayBadge={match.away_badge_url}
+                      homeColour={homeColour}
+                      awayColour={awayColour}
+                    />
+                  </Shareable>
                 )}
 
                 {/* Pass networks */}
                 {passNetwork && (
-                  <MatchPassNetwork
-                    passNetwork={passNetwork}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
-                  />
+                  <Shareable
+                    filename={`flickstat-pass-network-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
+                    shareTitle={`${match.home_team} vs ${match.away_team} — Pass Networks`}
+                    exportContext={matchExportContext}
+                  >
+                    <MatchPassNetwork
+                      passNetwork={passNetwork}
+                      homeTeam={match.home_team}
+                      awayTeam={match.away_team}
+                      homeBadge={match.home_badge_url}
+                      awayBadge={match.away_badge_url}
+                      homeColour={homeColour}
+                      awayColour={awayColour}
+                    />
+                  </Shareable>
                 )}
 
                 {/* Player comparison scatter */}
                 {playerStats.length > 0 && (
-                  <PlayerScatter
-                    players={playerStats}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
-                    homeScore={match.home_score}
-                    awayScore={match.away_score}
-                  />
+                  <Shareable
+                    filename={`flickstat-player-comparison-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
+                    shareTitle={`${match.home_team} vs ${match.away_team} — Player Comparison`}
+                    exportContext={matchExportContext}
+                  >
+                    <PlayerScatter
+                      players={playerStats}
+                      homeTeam={match.home_team}
+                      awayTeam={match.away_team}
+                      homeBadge={match.home_badge_url}
+                      awayBadge={match.away_badge_url}
+                      homeColour={homeColour}
+                      awayColour={awayColour}
+                      homeScore={match.home_score}
+                      awayScore={match.away_score}
+                    />
+                  </Shareable>
                 )}
               </div>
             }

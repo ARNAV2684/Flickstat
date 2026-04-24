@@ -1063,8 +1063,13 @@ export function SeasonPlayerScatter({ players }: Props) {
         </div>
       </div>
 
-      {/* ── Insight bar ── */}
-      <div className="mx-5 mb-4.5 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
+      {/* ── Insight bar ──
+          Bumped mb-4.5 → mb-14 (56px) to reserve space for the Shareable
+          share button / watermark at bottom-right when this scatter is
+          wrapped in <Shareable>. Other viz add pb-12 on their inner card
+          for the same purpose; here we push the insight bar up since the
+          outer wrapper uses overflow-hidden. */}
+      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
         {insightPlayer ? (
           <span>
             <strong className="text-white/85 font-extrabold">{insightPlayer.name}</strong>

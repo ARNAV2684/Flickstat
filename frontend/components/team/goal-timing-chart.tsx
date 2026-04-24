@@ -89,7 +89,10 @@ export function GoalTimingChart({ bands, teamName, teamColour }: Props) {
           );
         })}
       </div>
-      <div className="h-4" />
+      {/* Bottom spacer bumped h-4 → h-14 (56px) so the Shareable share
+          button (right) and watermark (left) have clear space below the
+          final timing band, no overlap with the tallest band's bar. */}
+      <div className="h-14" />
     </div>
   );
 }

@@ -70,7 +70,12 @@ export function StatBars({
   const heading = variant === "compact" ? "Key Stats" : "Match Stats";
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
+    // pb-16 reserves a 64px strip at the bottom for the Shareable share
+    // button (right) and capture-only watermark (left). StatBars ends with
+    // a solid horizontal bar flush to the content edge, so the default
+    // pb-12 (48px) felt cramped here — extra space disambiguates the last
+    // stat row from the share affordance below.
+    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 pb-16 relative overflow-hidden">
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 

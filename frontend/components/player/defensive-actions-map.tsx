@@ -301,7 +301,10 @@ export function DefensiveActionsMap({
         Defensive Actions Map
       </h2>
       <div
-        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4"
+        // pb-12 reserves a 48px strip at the bottom for the Shareable share
+        // button (right) and the capture-only watermark (left) so they
+        // don't overlap the Successful/Unsuccessful outcome legend below.
+        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4 pb-12"
         style={{ background: "#0a0a0a" }}
       >
         {/* ── Header ── */}
