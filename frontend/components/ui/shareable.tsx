@@ -91,6 +91,25 @@ export function Shareable({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
 
+      // Narrow-device capture width fix.
+      //
+      // html-to-image clones the node and renders it at its current
+      // on-screen width. Android phones tend to be ~360px wide — 30-50px
+      // narrower than iPhones — and at that width the export-context
+      // header (uppercase, tracking-widest) wraps to multiple lines
+      // awkwardly, and some viz content gets cramped against the share
+      // button / watermark.
+      //
+      // Fix: if the live node is narrower than MIN_CAPTURE_WIDTH, tell
+      // html-to-image to render the clone at that width. `style` is
+      // applied to the detached clone only — the live DOM on-screen is
+      // untouched. Desktop viewports and most iPhones are already above
+      // the threshold so this branch is skipped and capture behaviour
+      // is pixel-identical to before.
+      const MIN_CAPTURE_WIDTH = 420;
+      const actualWidth = node.offsetWidth;
+      const needsWiden = actualWidth > 0 && actualWidth < MIN_CAPTURE_WIDTH;
+
       const dataUrl = await toPng(node, {
         pixelRatio: 3,
         // NOTE: no `cacheBust: true`. That option appends a random query
@@ -101,6 +120,10 @@ export function Shareable({
         // Arsenal player's photo). Supabase Storage URLs don't change so
         // cache-busting is unnecessary here anyway.
         backgroundColor: bgColor,
+        ...(needsWiden && {
+          width: MIN_CAPTURE_WIDTH,
+          style: { width: `${MIN_CAPTURE_WIDTH}px` },
+        }),
       });
 
       // Convert to a File so navigator.share can attach it as an actual image
