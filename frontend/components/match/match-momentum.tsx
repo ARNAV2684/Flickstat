@@ -112,7 +112,9 @@ export function MatchMomentum({
   const maxVal = Math.max(1, ...buckets.map((b) => Math.max(b.home, b.away)));
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
+    // pb-12 reserves a 48px strip at the bottom for the Shareable share
+    // button (right) and capture-only watermark (left).
+    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 pb-12 relative overflow-hidden">
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 

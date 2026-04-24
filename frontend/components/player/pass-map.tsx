@@ -662,7 +662,13 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
             onClick={handleSvgClick}
             onMouseLeave={() => {
               if (Date.now() - lastTouchRef.current < 400) return;
-              setSelectedPass(null);
+              // No longer clears selectedPass on mouse-leave — if we
+              // cleared here, moving the cursor toward the Shareable
+              // share button (outside the SVG) would dismiss the info
+              // box before the capture runs, so it could never appear
+              // in the shared image. Selection now persists until the
+              // user clicks a different pass, clicks empty space, or
+              // changes the filter/match.
               mouseDragRef.current = null;
             }}
             onMouseDown={handleMouseDown}
@@ -987,8 +993,14 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
           onChange={(next) => { setMatchSelection(next); setSelectedPass(null); }}
         />
 
-        {/* ── Direction indicator ── */}
-        <div className="flex items-center justify-end mt-3 gap-1.5 text-white/15 text-[11px]">
+        {/* ── Direction indicator ──
+            mt-8 (32px) pushes the match-filter strip above up so the
+            last match chip doesn't overlap the Shareable share button's
+            vertical span (button is 32px tall, reaches 44px up from the
+            card bottom). pr-14 reserves right-edge space for the button
+            on the same horizontal row as the indicator, with ~20px
+            clearance between the arrow and the button. */}
+        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-[11px] pr-14">
           <span>Attack</span>
           <div className="flex items-center gap-0.5">
             <div className="w-8 h-[1.5px] bg-white/15" />

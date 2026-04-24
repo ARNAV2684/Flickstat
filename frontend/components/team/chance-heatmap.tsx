@@ -164,7 +164,8 @@ export function ChanceHeatmap({ chances, teamName, teamColour }: Props) {
         </p>
       </div>
 
-      <div className="flex gap-3.5 px-5 pt-3 pb-4 font-mono font-semibold text-[9px] text-white/[0.4]">
+      {/* Legend ── pb-12 reserves a 48px strip for Shareable share button + watermark. */}
+      <div className="flex gap-3.5 px-5 pt-3 pb-12 font-mono font-semibold text-[9px] text-white/[0.4]">
         <div className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-sm" style={{ background: colour, opacity: 0.2 }} />
           Low

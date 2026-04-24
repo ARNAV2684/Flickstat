@@ -13,7 +13,6 @@ import type { Shot } from "@/types/feed";
 import Image from "next/image";
 import Link from "next/link";
 
-import { ShareButton } from "@/components/ui/share-button";
 import { ShotMapThumb } from "./viz/shot-map-thumb";
 import { PassMapThumb } from "./viz/pass-map-thumb";
 import { DribbleMapThumb } from "./viz/dribble-map-thumb";
@@ -156,7 +155,13 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
               <div className="flex items-start gap-2 mb-2">
                 <div className="relative w-[48px] h-[48px] shrink-0 rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.05]">
                   {player.photo_url ? (
-                    <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" />
+                    // unoptimized: serves the Supabase URL directly instead
+                    // of proxying through /_next/image. Without this,
+                    // html-to-image's capture mangles the optimized URL
+                    // and every exported card ends up showing the same
+                    // player photo. Photos are already only 48x48 so
+                    // optimisation buys us very little here.
+                    <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" unoptimized />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-white/25 text-lg font-bold">
                       {player.name.charAt(0)}
@@ -204,25 +209,23 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                   </span>
                 )}
                 {player.badge_url && (
-                  <Image src={player.badge_url} alt="" width={14} height={14} className="object-contain opacity-50" />
+                  // unoptimized for the same reason as the photo above —
+                  // avoids the html-to-image + /_next/image mis-resolution
+                  // that made every exported card show the wrong badge.
+                  <Image src={player.badge_url} alt="" width={14} height={14} className="object-contain opacity-50" unoptimized />
                 )}
               </div>
             </div>
           </div>
         </div>
 
-        {/* FlickStat watermark + share button + bottom accent */}
-        <div className="flex items-center justify-between px-4 pb-2.5 relative">
-          <p className="font-mono text-[8px] text-white/[0.1] tracking-[2px] uppercase">
-            FlickStat &middot; EPL 2025/26
-          </p>
-          <ShareButton
-            playerSlug={slug}
-            playerName={player.name}
-            colour={colour}
-            size="sm"
-          />
-        </div>
+        {/* Bottom accent ── the old footer row (FlickStat watermark text +
+            legacy ShareButton) was removed here. The card is now wrapped
+            by <Shareable> at the call site, which provides a unified
+            flickstat.com watermark (export-only, bottom-left) and share
+            button (bottom-right). Padding-bottom on the accent keeps the
+            card's visual footprint close to what it was before. */}
+        <div className="pb-2.5" />
         <div
           className="h-[2px]"
           style={{ background: `linear-gradient(90deg, transparent, ${colour}33, transparent)` }}

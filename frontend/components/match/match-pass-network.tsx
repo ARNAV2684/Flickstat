@@ -325,8 +325,9 @@ export function MatchPassNetwork({
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="px-5 pt-3 pb-4 relative z-[1] space-y-2">
+      {/* Legend ── pb-12 reserves a 48px strip below the legend for the
+          Shareable share button / watermark, above the bottom accent line. */}
+      <div className="px-5 pt-3 pb-12 relative z-[1] space-y-2">
         <p className="text-[9.5px] font-medium text-white/55 leading-relaxed">
           Player positions averaged across all successful passes. Node size = passes attempted; line width = pair frequency.
         </p>

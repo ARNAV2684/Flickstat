@@ -22,6 +22,7 @@ import { GoalTimingChart } from "@/components/team/goal-timing-chart";
 import { PressHeightTable } from "@/components/team/press-height-table";
 import { FoulMatrix } from "@/components/team/foul-matrix";
 import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
+import { Shareable } from "@/components/ui/shareable";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -61,6 +62,19 @@ export default async function TeamPage({ params }: PageProps) {
   }
 
   const teamColour = team.colour_primary ?? "#2e2b2c";
+
+  /* Shared export context for every Shareable-wrapped team viz. Appears
+     only on the exported PNG — renders team name + league + season so the
+     image stays self-explanatory after it leaves FlickStat. */
+  const teamExportContext = (
+    <>
+      <span>{team.name}</span>
+      <span>·</span>
+      <span>Premier League</span>
+      <span>·</span>
+      <span>2025/26</span>
+    </>
+  );
 
   // JSON-LD structured data for search engines
   const jsonLd = {
@@ -172,22 +186,36 @@ export default async function TeamPage({ params }: PageProps) {
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 1. Pass network */}
                   {analytics && analytics.pass_network.players.length > 0 && (
-                    <PassNetwork
-                      players={analytics.pass_network.players}
-                      connections={analytics.pass_network.connections}
-                      teamName={team.name}
-                      teamColour={teamColour}
-                    />
+                    <Shareable
+                      filename={`flickstat-pass-network-${slug}`}
+                      shareTitle={`${team.name} — Pass Network`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <PassNetwork
+                        players={analytics.pass_network.players}
+                        connections={analytics.pass_network.connections}
+                        teamName={team.name}
+                        teamColour={teamColour}
+                      />
+                    </Shareable>
                   )}
 
                   {/* 2. Pressing zone heatmap */}
                   {analytics && analytics.pressing_zones.length > 0 && (
-                    <PressingZoneHeatmap
-                      actions={analytics.pressing_zones}
-                      teamName={team.name}
-                      teamColour={teamColour}
-                      pressRank={analytics.press_rank}
-                    />
+                    <Shareable
+                      filename={`flickstat-pressing-zones-${slug}`}
+                      shareTitle={`${team.name} — Pressing Zones`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <PressingZoneHeatmap
+                        actions={analytics.pressing_zones}
+                        teamName={team.name}
+                        teamColour={teamColour}
+                        pressRank={analytics.press_rank}
+                      />
+                    </Shareable>
                   )}
                 </div>
 
@@ -195,20 +223,34 @@ export default async function TeamPage({ params }: PageProps) {
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 4. Goal timing */}
                   {analytics && analytics.goal_timing.length > 0 && (
-                    <GoalTimingChart
-                      bands={analytics.goal_timing}
-                      teamName={team.name}
-                      teamColour={teamColour}
-                    />
+                    <Shareable
+                      filename={`flickstat-goal-timing-${slug}`}
+                      shareTitle={`${team.name} — Goal Timing`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <GoalTimingChart
+                        bands={analytics.goal_timing}
+                        teamName={team.name}
+                        teamColour={teamColour}
+                      />
+                    </Shareable>
                   )}
 
                   {/* 5. Chance creation heatmap */}
                   {analytics && analytics.chance_creation.length > 0 && (
-                    <ChanceHeatmap
-                      chances={analytics.chance_creation}
-                      teamName={team.name}
-                      teamColour={teamColour}
-                    />
+                    <Shareable
+                      filename={`flickstat-chance-creation-${slug}`}
+                      shareTitle={`${team.name} — Chance Creation`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <ChanceHeatmap
+                        chances={analytics.chance_creation}
+                        teamName={team.name}
+                        teamColour={teamColour}
+                      />
+                    </Shareable>
                   )}
                 </div>
 
@@ -216,20 +258,34 @@ export default async function TeamPage({ params }: PageProps) {
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 3. League pressing table */}
                   {analytics && analytics.press_height.length > 0 && (
-                    <PressHeightTable
-                      rows={analytics.press_height}
-                      currentTeamName={team.name}
-                      teamColour={teamColour}
-                    />
+                    <Shareable
+                      filename={`flickstat-press-height-${slug}`}
+                      shareTitle={`${team.name} — Press Height`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <PressHeightTable
+                        rows={analytics.press_height}
+                        currentTeamName={team.name}
+                        teamColour={teamColour}
+                      />
+                    </Shareable>
                   )}
 
                   {/* 6. Foul character matrix */}
                   {analytics && analytics.foul_data.length > 0 && (
-                    <FoulMatrix
-                      data={analytics.foul_data}
-                      currentTeamName={team.name}
-                      teamColour={teamColour}
-                    />
+                    <Shareable
+                      filename={`flickstat-foul-dna-${slug}`}
+                      shareTitle={`${team.name} — Foul DNA`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <FoulMatrix
+                        data={analytics.foul_data}
+                        currentTeamName={team.name}
+                        teamColour={teamColour}
+                      />
+                    </Shareable>
                   )}
                 </div>
               </div>

@@ -273,8 +273,8 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank }
         ))}
       </div>
 
-      {/* Legend */}
-      <div className="flex gap-2.5 items-center px-5 pt-2 pb-4 font-mono font-semibold text-[9px] text-white/[0.4]">
+      {/* Legend ── pb-12 reserves a 48px strip for Shareable share button + watermark. */}
+      <div className="flex gap-2.5 items-center px-5 pt-2 pb-12 font-mono font-semibold text-[9px] text-white/[0.4]">
         <span>Cold</span>
         <div className="w-[60px] h-2 rounded-sm" style={{ background: `linear-gradient(90deg, ${colour}1A, ${colour})` }} />
         <span>Hot</span>

@@ -308,8 +308,9 @@ function MatchHeatmapInner({
         </div>
       </div>
 
-      {/* Info row */}
-      <div className="flex justify-between items-center gap-3 px-5 pt-3 pb-4 relative z-[1]">
+      {/* Info row ── pb-12 reserves a 48px strip for the Shareable share
+          button / watermark, above the bottom accent line. */}
+      <div className="flex justify-between items-center gap-3 px-5 pt-3 pb-12 relative z-[1]">
         <p className="text-[9.5px] font-medium text-white/55 max-w-[220px] leading-relaxed">
           On-ball actions (passes, carries, dribbles, shots) across six pitch zones. Top row = left channel, bottom row = right channel.
         </p>

@@ -230,8 +230,10 @@ export function FlankAttack({
         </div>
       </div>
 
-      {/* Info row */}
-      <div className="flex justify-between items-center gap-3 px-5 pt-3.5 pb-4 relative z-[1]">
+      {/* Info row ── pb-12 reserves a 48px strip below the info content for
+          the Shareable share button (right) and capture-only watermark
+          (left). Accent line sits below this, flush with card bottom. */}
+      <div className="flex justify-between items-center gap-3 px-5 pt-3.5 pb-12 relative z-[1]">
         <p className="text-[9.5px] font-medium text-white/55 max-w-[230px] leading-relaxed">
           Final-third entries grouped by left / center / right channel. Zone brightness reflects xG (goal threat), not raw volume.
         </p>

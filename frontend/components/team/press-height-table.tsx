@@ -44,7 +44,9 @@ export function PressHeightTable({ rows, currentTeamName, teamColour }: Props) {
 
       <div className="w-[45px] h-px ml-5 mb-3" style={{ background: `linear-gradient(90deg, ${colour}25, transparent)` }} />
 
-      <div className="relative z-[1] pb-4.5">
+      {/* Rows wrapper ── pb-12 reserves a 48px strip below the last team
+          row for the Shareable share button (right) and watermark (left). */}
+      <div className="relative z-[1] pb-12">
         {rows.map((row, i) => {
           const isCurrent = row.team_name === currentTeamName;
           const pct = maxV === minV ? 50 : ((row.avg_x - minV) / (maxV - minV)) * 100;

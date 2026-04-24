@@ -370,7 +370,11 @@ export function TouchHeatmap({
         Heatmap
       </h2>
       <div
-        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4 relative overflow-hidden"
+        // pb-12 reserves a 48px strip at the bottom for the Shareable share
+        // button (right) and the capture-only watermark (left) so they
+        // don't overlap the low→high gradient legend on the left or the
+        // "Attack →" indicator on the right of the last row.
+        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4 pb-12 relative overflow-hidden"
         style={{
           background: "#0a0a0a",
           boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",

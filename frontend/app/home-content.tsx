@@ -32,6 +32,7 @@ import { StatCard } from "@/components/home/stat-card";
 import { FixturesSection } from "@/components/home/fixtures-section";
 import { FeaturedMatch } from "@/components/home/featured-match";
 import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
+import { Shareable } from "@/components/ui/shareable";
 import { TitleRace } from "@/components/home/title-race";
 import { GoldenBootRace } from "@/components/home/golden-boot-race";
 import { FormTable } from "@/components/home/form-table";
@@ -196,44 +197,94 @@ export async function HomeContent() {
             <StatCarousel>
             {[
               gwShooter && (
-                <StatCard
+                <Shareable
                   key="gb"
-                  variant="golden-boot"
-                  player={gwShooter}
-                  viz={{ shots: gwShooterShots }}
-                />
+                  filename={`flickstat-attacking-king-${gwShooter.normalized_name?.replace(/ /g, "-") ?? "player"}`}
+                  shareTitle={`Attacking King · ${gwShooter.name} — FlickStat`}
+                  exportContext={
+                    gameweekLabel ? (
+                      <>
+                        <span>{gameweekLabel}</span>
+                        <span>·</span>
+                        <span>Top Performer</span>
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <StatCard variant="golden-boot" player={gwShooter} viz={{ shots: gwShooterShots }} />
+                </Shareable>
               ),
               gwCreator && (
-                <StatCard
+                <Shareable
                   key="ck"
-                  variant="creative-king"
-                  player={gwCreator}
-                  viz={{ keyPasses: gwKeyPasses }}
-                />
+                  filename={`flickstat-creative-king-${gwCreator.normalized_name?.replace(/ /g, "-") ?? "player"}`}
+                  shareTitle={`Creative King · ${gwCreator.name} — FlickStat`}
+                  exportContext={
+                    gameweekLabel ? (
+                      <>
+                        <span>{gameweekLabel}</span>
+                        <span>·</span>
+                        <span>Top Performer</span>
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <StatCard variant="creative-king" player={gwCreator} viz={{ keyPasses: gwKeyPasses }} />
+                </Shareable>
               ),
               gwDribbler && (
-                <StatCard
+                <Shareable
                   key="dk"
-                  variant="dribble-king"
-                  player={gwDribbler}
-                  viz={{ takeOns: gwTakeOns }}
-                />
+                  filename={`flickstat-dribble-king-${gwDribbler.normalized_name?.replace(/ /g, "-") ?? "player"}`}
+                  shareTitle={`Dribble King · ${gwDribbler.name} — FlickStat`}
+                  exportContext={
+                    gameweekLabel ? (
+                      <>
+                        <span>{gameweekLabel}</span>
+                        <span>·</span>
+                        <span>Top Performer</span>
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <StatCard variant="dribble-king" player={gwDribbler} viz={{ takeOns: gwTakeOns }} />
+                </Shareable>
               ),
               gwGoalkeeper && (
-                <StatCard
+                <Shareable
                   key="sk"
-                  variant="save-king"
-                  player={gwGoalkeeper}
-                  viz={{ saves: gwSaves }}
-                />
+                  filename={`flickstat-save-king-${gwGoalkeeper.normalized_name?.replace(/ /g, "-") ?? "player"}`}
+                  shareTitle={`Save King · ${gwGoalkeeper.name} — FlickStat`}
+                  exportContext={
+                    gameweekLabel ? (
+                      <>
+                        <span>{gameweekLabel}</span>
+                        <span>·</span>
+                        <span>Top Performer</span>
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <StatCard variant="save-king" player={gwGoalkeeper} viz={{ saves: gwSaves }} />
+                </Shareable>
               ),
               gwDefender && (
-                <StatCard
+                <Shareable
                   key="dw"
-                  variant="defensive-workhorse"
-                  player={gwDefender}
-                  viz={{ defensiveActions: gwDefensiveActions }}
-                />
+                  filename={`flickstat-defensive-king-${gwDefender.normalized_name?.replace(/ /g, "-") ?? "player"}`}
+                  shareTitle={`Defensive King · ${gwDefender.name} — FlickStat`}
+                  exportContext={
+                    gameweekLabel ? (
+                      <>
+                        <span>{gameweekLabel}</span>
+                        <span>·</span>
+                        <span>Top Performer</span>
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <StatCard variant="defensive-workhorse" player={gwDefender} viz={{ defensiveActions: gwDefensiveActions }} />
+                </Shareable>
               ),
             ].filter(Boolean) as React.ReactElement[]}
             </StatCarousel>
@@ -258,10 +309,25 @@ export async function HomeContent() {
           {xgTable.length > 0 && <XgSplits xgTable={xgTable} />}
         </div>
 
-        {/* 8 ── Season Player Comparison (constrained width on desktop) ── */}
+        {/* 8 ── Season Player Comparison (constrained width on desktop) ──
+            Wrapped in Shareable — the scatter has X/Y axis toggles + per-90
+            filter, and html-to-image captures whatever the user currently has
+            selected. Export context shows the competition + season label. */}
         {seasonScatter.length > 0 && (
           <div className="lg:max-w-3xl lg:mx-auto">
-            <SeasonPlayerScatter players={seasonScatter} />
+            <Shareable
+              filename="flickstat-season-player-comparison"
+              shareTitle="Season Player Comparison — FlickStat"
+              exportContext={
+                <>
+                  <span>Season Player Comparison</span>
+                  <span>·</span>
+                  <span>EPL 2025/26</span>
+                </>
+              }
+            >
+              <SeasonPlayerScatter players={seasonScatter} />
+            </Shareable>
           </div>
         )}
 
