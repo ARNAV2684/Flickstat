@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
+import { safeFallback } from "./safe-cache";
 import type {
   TeamProfile,
   TeamSquadPlayer,
@@ -14,6 +15,8 @@ import type {
 /**
  * Get all team slugs for static generation (generateStaticParams).
  * Returns normalized_name which is used as the URL slug.
+ *
+ * Not cached: called only at build time by generateStaticParams.
  */
 export async function getAllTeamSlugs(): Promise<string[]> {
   const { data, error } = await supabase.rpc("get_all_team_slugs");
@@ -29,9 +32,7 @@ export async function getAllTeamSlugs(): Promise<string[]> {
 /**
  * Get full team profile by URL slug (e.g. "manchester-united")
  */
-export async function getTeamBySlug(
-  slug: string
-): Promise<TeamProfile | null> {
+async function _getTeamBySlugCached(slug: string): Promise<TeamProfile | null> {
   "use cache";
   cacheLife("max");
   cacheTag("team", `team-${slug}`);
@@ -40,20 +41,18 @@ export async function getTeamBySlug(
     p_slug: slug,
   });
 
-  if (error) {
-    console.error("getTeamBySlug error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getTeamBySlug RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getTeamBySlug(slug: string): Promise<TeamProfile | null> {
+  return safeFallback(() => _getTeamBySlugCached(slug), null, "getTeamBySlug");
 }
 
 /**
  * Get all players in a team's squad
  */
-export async function getTeamSquad(
-  lensTeamId: string
-): Promise<TeamSquadPlayer[]> {
+async function _getTeamSquadCached(lensTeamId: string): Promise<TeamSquadPlayer[]> {
   "use cache";
   cacheLife("max");
   cacheTag("team");
@@ -62,19 +61,19 @@ export async function getTeamSquad(
     p_lens_team_id: lensTeamId,
   });
 
-  if (error) {
-    console.error("getTeamSquad error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getTeamSquad RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getTeamSquad(lensTeamId: string): Promise<TeamSquadPlayer[]> {
+  return safeFallback(() => _getTeamSquadCached(lensTeamId), [], "getTeamSquad");
 }
 
 /**
  * Get latest match formation + starting XI with position codes
  */
-export async function getTeamFormation(
-  lensTeamId: string
+async function _getTeamFormationCached(
+  lensTeamId: string,
 ): Promise<TeamFormationData | null> {
   "use cache";
   cacheLife("max");
@@ -84,20 +83,24 @@ export async function getTeamFormation(
     p_lens_team_id: lensTeamId,
   });
 
-  if (error) {
-    console.error("getTeamFormation error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getTeamFormation RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getTeamFormation(
+  lensTeamId: string,
+): Promise<TeamFormationData | null> {
+  return safeFallback(
+    () => _getTeamFormationCached(lensTeamId),
+    null,
+    "getTeamFormation",
+  );
 }
 
 /**
  * Get all matches for a team with badges
  */
-export async function getTeamMatches(
-  lensTeamId: string
-): Promise<MatchWithTeams[]> {
+async function _getTeamMatchesCached(lensTeamId: string): Promise<MatchWithTeams[]> {
   "use cache";
   cacheLife("max");
   cacheTag("team");
@@ -106,73 +109,77 @@ export async function getTeamMatches(
     p_lens_team_id: lensTeamId,
   });
 
-  if (error) {
-    console.error("getTeamMatches error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getTeamMatches RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getTeamMatches(lensTeamId: string): Promise<MatchWithTeams[]> {
+  return safeFallback(
+    () => _getTeamMatchesCached(lensTeamId),
+    [],
+    "getTeamMatches",
+  );
 }
 
 /**
  * Get full 20-team league standings
  */
-export async function getLeagueStandings(): Promise<StandingsRow[]> {
+async function _getLeagueStandingsCached(): Promise<StandingsRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
   const { data, error } = await supabase.rpc("get_league_standings");
 
-  if (error) {
-    console.error("getLeagueStandings error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getLeagueStandings RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getLeagueStandings(): Promise<StandingsRow[]> {
+  return safeFallback(_getLeagueStandingsCached, [], "getLeagueStandings");
 }
 
 /**
  * Last-5 form for every team, sorted by form points descending.
  */
-export async function getTeamFormTable(): Promise<FormTableRow[]> {
+async function _getTeamFormTableCached(): Promise<FormTableRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
   const { data, error } = await supabase.rpc("get_team_form_table");
 
-  if (error) {
-    console.error("getTeamFormTable error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getTeamFormTable RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getTeamFormTable(): Promise<FormTableRow[]> {
+  return safeFallback(_getTeamFormTableCached, [], "getTeamFormTable");
 }
 
 /**
  * Season xG for/against per team, sorted by xG difference descending.
  */
-export async function getTeamXgTable(): Promise<XgTableRow[]> {
+async function _getTeamXgTableCached(): Promise<XgTableRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
   const { data, error } = await supabase.rpc("get_team_xg_table");
 
-  if (error) {
-    console.error("getTeamXgTable error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getTeamXgTable RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getTeamXgTable(): Promise<XgTableRow[]> {
+  return safeFallback(_getTeamXgTableCached, [], "getTeamXgTable");
 }
 
 /**
  * Get team analytics bundle (chance creation, goal timing, press height, fouls, pass network)
  */
-export async function getTeamAnalytics(
-  lensTeamId: string
+async function _getTeamAnalyticsCached(
+  lensTeamId: string,
 ): Promise<TeamAnalytics | null> {
   "use cache";
   cacheLife("max");
@@ -182,10 +189,16 @@ export async function getTeamAnalytics(
     p_lens_team_id: lensTeamId,
   });
 
-  if (error) {
-    console.error("getTeamAnalytics error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getTeamAnalytics RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getTeamAnalytics(
+  lensTeamId: string,
+): Promise<TeamAnalytics | null> {
+  return safeFallback(
+    () => _getTeamAnalyticsCached(lensTeamId),
+    null,
+    "getTeamAnalytics",
+  );
 }
