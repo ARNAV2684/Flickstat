@@ -1,13 +1,12 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
+import { safeFallback } from "./safe-cache";
 import type { MatchProfile, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
 
 /**
  * Get full match profile by URL slug (e.g. "liverpool-vs-bournemouth-2025-08-15")
  */
-export async function getMatchBySlug(
-  slug: string
-): Promise<MatchProfile | null> {
+async function _getMatchBySlugCached(slug: string): Promise<MatchProfile | null> {
   "use cache";
   cacheLife("max");
   cacheTag("match", `match-${slug}`);
@@ -16,17 +15,19 @@ export async function getMatchBySlug(
     p_slug: slug,
   });
 
-  if (error) {
-    console.error("getMatchBySlug error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getMatchBySlug RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getMatchBySlug(slug: string): Promise<MatchProfile | null> {
+  return safeFallback(() => _getMatchBySlugCached(slug), null, "getMatchBySlug");
 }
 
 /**
  * Get all match slugs for static generation.
  * Returns slugs in format: "home-team-vs-away-team-YYYY-MM-DD"
+ *
+ * Not cached: called only at build time by generateStaticParams.
  */
 export async function getAllMatchSlugs(): Promise<string[]> {
   const { data, error } = await supabase.rpc("get_all_match_slugs");
@@ -46,9 +47,7 @@ export async function getAllMatchSlugs(): Promise<string[]> {
 /**
  * Get key match events (goals, cards, subs) with player names resolved
  */
-export async function getMatchKeyEvents(
-  wsMatchId: string
-): Promise<MatchKeyEvent[]> {
+async function _getMatchKeyEventsCached(wsMatchId: string): Promise<MatchKeyEvent[]> {
   "use cache";
   cacheLife("max");
   cacheTag("match");
@@ -57,19 +56,23 @@ export async function getMatchKeyEvents(
     p_ws_match_id: wsMatchId,
   });
 
-  if (error) {
-    console.error("getMatchKeyEvents error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getMatchKeyEvents RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getMatchKeyEvents(wsMatchId: string): Promise<MatchKeyEvent[]> {
+  return safeFallback(
+    () => _getMatchKeyEventsCached(wsMatchId),
+    [],
+    "getMatchKeyEvents",
+  );
 }
 
 /**
  * Get momentum events (key passes + successful take-ons) for a match
  */
-export async function getMatchMomentumEvents(
-  wsMatchId: string
+async function _getMatchMomentumEventsCached(
+  wsMatchId: string,
 ): Promise<MatchMomentumEvent[]> {
   "use cache";
   cacheLife("max");
@@ -79,19 +82,25 @@ export async function getMatchMomentumEvents(
     p_ws_match_id: wsMatchId,
   });
 
-  if (error) {
-    console.error("getMatchMomentumEvents error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getMatchMomentumEvents RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getMatchMomentumEvents(
+  wsMatchId: string,
+): Promise<MatchMomentumEvent[]> {
+  return safeFallback(
+    () => _getMatchMomentumEventsCached(wsMatchId),
+    [],
+    "getMatchMomentumEvents",
+  );
 }
 
 /**
  * Get flank attack stats (final-third entries + shots per zone)
  */
-export async function getMatchFlankStats(
-  wsMatchId: string
+async function _getMatchFlankStatsCached(
+  wsMatchId: string,
 ): Promise<MatchFlankStats | null> {
   "use cache";
   cacheLife("max");
@@ -101,19 +110,25 @@ export async function getMatchFlankStats(
     p_ws_match_id: wsMatchId,
   });
 
-  if (error) {
-    console.error("getMatchFlankStats error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getMatchFlankStats RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getMatchFlankStats(
+  wsMatchId: string,
+): Promise<MatchFlankStats | null> {
+  return safeFallback(
+    () => _getMatchFlankStatsCached(wsMatchId),
+    null,
+    "getMatchFlankStats",
+  );
 }
 
 /**
  * Get aggregated team stats for broadcast-style stat bars
  */
-export async function getMatchTeamStats(
-  wsMatchId: string
+async function _getMatchTeamStatsCached(
+  wsMatchId: string,
 ): Promise<MatchTeamStats | null> {
   "use cache";
   cacheLife("max");
@@ -123,19 +138,25 @@ export async function getMatchTeamStats(
     p_ws_match_id: wsMatchId,
   });
 
-  if (error) {
-    console.error("getMatchTeamStats error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getMatchTeamStats RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getMatchTeamStats(
+  wsMatchId: string,
+): Promise<MatchTeamStats | null> {
+  return safeFallback(
+    () => _getMatchTeamStatsCached(wsMatchId),
+    null,
+    "getMatchTeamStats",
+  );
 }
 
 /**
  * Get heatmap grid data (20x20 cells per team) for a match
  */
-export async function getMatchHeatmap(
-  wsMatchId: string
+async function _getMatchHeatmapCached(
+  wsMatchId: string,
 ): Promise<MatchHeatmapData | null> {
   "use cache";
   cacheLife("max");
@@ -145,19 +166,25 @@ export async function getMatchHeatmap(
     p_ws_match_id: wsMatchId,
   });
 
-  if (error) {
-    console.error("getMatchHeatmap error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getMatchHeatmap RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getMatchHeatmap(
+  wsMatchId: string,
+): Promise<MatchHeatmapData | null> {
+  return safeFallback(
+    () => _getMatchHeatmapCached(wsMatchId),
+    null,
+    "getMatchHeatmap",
+  );
 }
 
 /**
  * Get pass network (player avg positions + top passing connections) for a match
  */
-export async function getMatchPassNetwork(
-  wsMatchId: string
+async function _getMatchPassNetworkCached(
+  wsMatchId: string,
 ): Promise<MatchPassNetwork | null> {
   "use cache";
   cacheLife("max");
@@ -167,19 +194,25 @@ export async function getMatchPassNetwork(
     p_ws_match_id: wsMatchId,
   });
 
-  if (error) {
-    console.error("getMatchPassNetwork error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getMatchPassNetwork RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getMatchPassNetwork(
+  wsMatchId: string,
+): Promise<MatchPassNetwork | null> {
+  return safeFallback(
+    () => _getMatchPassNetworkCached(wsMatchId),
+    null,
+    "getMatchPassNetwork",
+  );
 }
 
 /**
  * Get per-player match stats for scatter plot
  */
-export async function getMatchPlayerStats(
-  wsMatchId: string
+async function _getMatchPlayerStatsCached(
+  wsMatchId: string,
 ): Promise<MatchPlayerStat[]> {
   "use cache";
   cacheLife("max");
@@ -189,20 +222,24 @@ export async function getMatchPlayerStats(
     p_ws_match_id: wsMatchId,
   });
 
-  if (error) {
-    console.error("getMatchPlayerStats error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getMatchPlayerStats RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getMatchPlayerStats(
+  wsMatchId: string,
+): Promise<MatchPlayerStat[]> {
+  return safeFallback(
+    () => _getMatchPlayerStatsCached(wsMatchId),
+    [],
+    "getMatchPlayerStats",
+  );
 }
 
 /**
  * Get all Understat shots for a match (used for xG bar + shot map)
  */
-export async function getMatchShots(
-  usMatchId: string
-): Promise<MatchShot[]> {
+async function _getMatchShotsCached(usMatchId: string): Promise<MatchShot[]> {
   "use cache";
   cacheLife("max");
   cacheTag("match");
@@ -213,10 +250,8 @@ export async function getMatchShots(
     .eq("match_id_us", usMatchId)
     .order("minute", { ascending: true });
 
-  if (shotsError || !shots) {
-    console.error("getMatchShots error:", shotsError);
-    return [];
-  }
+  if (shotsError) throw new Error(`getMatchShots primary query failed: ${shotsError.message}`);
+  if (!shots) return [];
 
   // 2. Fetch player info for these shots
   const playerIds = Array.from(new Set(shots.map((s) => s.player_id_us)));
@@ -235,8 +270,12 @@ export async function getMatchShots(
     .eq("provider", "understat")
     .in("external_id", playerIds);
 
+  // Player-mapping failure is non-fatal — we still return the raw shots
+  // so the shot map renders, just without player names. This matches the
+  // pre-refactor behaviour and intentionally does NOT throw, so the cache
+  // entry can still be saved with the partial-but-useful result.
   if (mappingError) {
-    console.error("mappingError:", mappingError);
+    console.error("getMatchShots mapping error:", mappingError);
     return shots;
   }
 
@@ -258,4 +297,8 @@ export async function getMatchShots(
       player_photo_url: p?.cutout_url || p?.photo_url,
     };
   });
+}
+
+export async function getMatchShots(usMatchId: string): Promise<MatchShot[]> {
+  return safeFallback(() => _getMatchShotsCached(usMatchId), [], "getMatchShots");
 }

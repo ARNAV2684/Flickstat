@@ -1,11 +1,14 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
+import { safeFallback } from "./safe-cache";
 import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData } from "@/types/player";
 import type { Shot } from "@/types/feed";
 
 /**
  * Get all player slugs for static generation (generateStaticParams).
  * Returns normalized_name which is used as the URL slug.
+ *
+ * Not cached: called only at build time by generateStaticParams.
  */
 export async function getAllPlayerSlugs(): Promise<string[]> {
   const { data, error } = await supabase.rpc("get_all_player_slugs");
@@ -21,9 +24,7 @@ export async function getAllPlayerSlugs(): Promise<string[]> {
 /**
  * Get full player profile by URL slug (e.g. "erling-haaland")
  */
-export async function getPlayerBySlug(
-  slug: string
-): Promise<PlayerProfile | null> {
+async function _getPlayerBySlugCached(slug: string): Promise<PlayerProfile | null> {
   "use cache";
   cacheLife("max");
   cacheTag("player", `player-${slug}`);
@@ -32,18 +33,22 @@ export async function getPlayerBySlug(
     player_slug: slug,
   });
 
-  if (error) {
-    console.error("getPlayerBySlug error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getPlayerBySlug RPC failed: ${error.message}`);
   return data?.[0] ?? null;
+}
+
+export async function getPlayerBySlug(slug: string): Promise<PlayerProfile | null> {
+  return safeFallback(
+    () => _getPlayerBySlugCached(slug),
+    null,
+    "getPlayerBySlug",
+  );
 }
 
 /**
  * Get all shots for a player (for the full shot map)
  */
-export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
+async function _getPlayerShotsCached(playerIdUs: string): Promise<Shot[]> {
   "use cache";
   cacheLife("max");
   cacheTag("player");
@@ -53,19 +58,23 @@ export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
     .rpc("get_player_shots", { p_player_id_us: playerIdUs })
     .range(0, 9999);
 
-  if (error) {
-    console.error("getPlayerShots error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getPlayerShots RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getPlayerShots(playerIdUs: string): Promise<Shot[]> {
+  return safeFallback(
+    () => _getPlayerShotsCached(playerIdUs),
+    [],
+    "getPlayerShots",
+  );
 }
 
 /**
  * Get aggregated event-based stats for a player (passes, tackles, aerials, GK events, etc.)
  */
-export async function getPlayerEventStats(
-  lensPlayerId: string
+async function _getPlayerEventStatsCached(
+  lensPlayerId: string,
 ): Promise<PlayerEventStats | null> {
   "use cache";
   cacheLife("max");
@@ -75,20 +84,24 @@ export async function getPlayerEventStats(
     p_lens_player_id: lensPlayerId,
   });
 
-  if (error) {
-    console.error("getPlayerEventStats error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getPlayerEventStats RPC failed: ${error.message}`);
   return data?.[0] ?? null;
+}
+
+export async function getPlayerEventStats(
+  lensPlayerId: string,
+): Promise<PlayerEventStats | null> {
+  return safeFallback(
+    () => _getPlayerEventStatsCached(lensPlayerId),
+    null,
+    "getPlayerEventStats",
+  );
 }
 
 /**
  * Get heatmap grid data (5x5 cells, WhoScored events aggregated)
  */
-export async function getPlayerHeatmap(
-  lensPlayerId: string
-): Promise<HeatmapCell[]> {
+async function _getPlayerHeatmapCached(lensPlayerId: string): Promise<HeatmapCell[]> {
   "use cache";
   cacheLife("max");
   cacheTag("player");
@@ -97,19 +110,23 @@ export async function getPlayerHeatmap(
     p_lens_player_id: lensPlayerId,
   });
 
-  if (error) {
-    console.error("getPlayerHeatmap error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getPlayerHeatmap RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getPlayerHeatmap(lensPlayerId: string): Promise<HeatmapCell[]> {
+  return safeFallback(
+    () => _getPlayerHeatmapCached(lensPlayerId),
+    [],
+    "getPlayerHeatmap",
+  );
 }
 
 /**
  * Get individual touch events for heatmap interaction (up to 2500)
  */
-export async function getPlayerTouchEvents(
-  lensPlayerId: string
+async function _getPlayerTouchEventsCached(
+  lensPlayerId: string,
 ): Promise<TouchEvent[]> {
   "use cache";
   cacheLife("max");
@@ -121,20 +138,24 @@ export async function getPlayerTouchEvents(
     .rpc("get_player_touch_events", { p_lens_player_id: lensPlayerId })
     .range(0, 9999);
 
-  if (error) {
-    console.error("getPlayerTouchEvents error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getPlayerTouchEvents RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getPlayerTouchEvents(
+  lensPlayerId: string,
+): Promise<TouchEvent[]> {
+  return safeFallback(
+    () => _getPlayerTouchEventsCached(lensPlayerId),
+    [],
+    "getPlayerTouchEvents",
+  );
 }
 
 /**
  * Get all passes for a player (for pass map arrows)
  */
-export async function getPlayerPasses(
-  lensPlayerId: string
-): Promise<PassEvent[]> {
+async function _getPlayerPassesCached(lensPlayerId: string): Promise<PassEvent[]> {
   "use cache";
   cacheLife("max");
   cacheTag("player");
@@ -145,19 +166,23 @@ export async function getPlayerPasses(
     .rpc("get_player_passes", { p_lens_player_id: lensPlayerId })
     .range(0, 9999);
 
-  if (error) {
-    console.error("getPlayerPasses error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getPlayerPasses RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getPlayerPasses(lensPlayerId: string): Promise<PassEvent[]> {
+  return safeFallback(
+    () => _getPlayerPassesCached(lensPlayerId),
+    [],
+    "getPlayerPasses",
+  );
 }
 
 /**
  * Get defensive actions for a player (tackles, interceptions, recoveries, aerials, clearances)
  */
-export async function getPlayerDefensiveActions(
-  lensPlayerId: string
+async function _getPlayerDefensiveActionsCached(
+  lensPlayerId: string,
 ): Promise<DefensiveAction[]> {
   "use cache";
   cacheLife("max");
@@ -169,19 +194,25 @@ export async function getPlayerDefensiveActions(
     .rpc("get_player_defensive_actions", { p_lens_player_id: lensPlayerId })
     .range(0, 9999);
 
-  if (error) {
-    console.error("getPlayerDefensiveActions error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getPlayerDefensiveActions RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getPlayerDefensiveActions(
+  lensPlayerId: string,
+): Promise<DefensiveAction[]> {
+  return safeFallback(
+    () => _getPlayerDefensiveActionsCached(lensPlayerId),
+    [],
+    "getPlayerDefensiveActions",
+  );
 }
 
 /**
  * Get goalkeeper-specific events (saves, claims, sweepers, punches, pickups, smothers)
  */
-export async function getGoalkeeperEvents(
-  lensPlayerId: string
+async function _getGoalkeeperEventsCached(
+  lensPlayerId: string,
 ): Promise<GoalkeeperEvent[]> {
   "use cache";
   cacheLife("max");
@@ -191,20 +222,24 @@ export async function getGoalkeeperEvents(
     p_lens_player_id: lensPlayerId,
   });
 
-  if (error) {
-    console.error("getGoalkeeperEvents error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getGoalkeeperEvents RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getGoalkeeperEvents(
+  lensPlayerId: string,
+): Promise<GoalkeeperEvent[]> {
+  return safeFallback(
+    () => _getGoalkeeperEventsCached(lensPlayerId),
+    [],
+    "getGoalkeeperEvents",
+  );
 }
 
 /**
  * Get radar chart percentile data for a player (compared against position peers)
  */
-export async function getPlayerRadar(
-  lensPlayerId: string
-): Promise<RadarData | null> {
+async function _getPlayerRadarCached(lensPlayerId: string): Promise<RadarData | null> {
   "use cache";
   cacheLife("max");
   cacheTag("player");
@@ -213,20 +248,24 @@ export async function getPlayerRadar(
     p_lens_player_id: lensPlayerId,
   });
 
-  if (error) {
-    console.error("getPlayerRadar error:", error);
-    return null;
-  }
-
+  if (error) throw new Error(`getPlayerRadar RPC failed: ${error.message}`);
   return data ?? null;
+}
+
+export async function getPlayerRadar(lensPlayerId: string): Promise<RadarData | null> {
+  return safeFallback(
+    () => _getPlayerRadarCached(lensPlayerId),
+    null,
+    "getPlayerRadar",
+  );
 }
 
 /**
  * Get filtered heatmap grid (server-side filter by event category)
  */
-export async function getPlayerHeatmapFiltered(
+async function _getPlayerHeatmapFilteredCached(
   lensPlayerId: string,
-  filter: HeatmapFilter = "all"
+  filter: HeatmapFilter = "all",
 ): Promise<HeatmapCell[]> {
   "use cache";
   cacheLife("max");
@@ -237,12 +276,19 @@ export async function getPlayerHeatmapFiltered(
     p_filter: filter,
   });
 
-  if (error) {
-    console.error("getPlayerHeatmapFiltered error:", error);
-    return [];
-  }
-
+  if (error) throw new Error(`getPlayerHeatmapFiltered RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+export async function getPlayerHeatmapFiltered(
+  lensPlayerId: string,
+  filter: HeatmapFilter = "all",
+): Promise<HeatmapCell[]> {
+  return safeFallback(
+    () => _getPlayerHeatmapFilteredCached(lensPlayerId, filter),
+    [],
+    "getPlayerHeatmapFiltered",
+  );
 }
 
 /** Minimal team info needed for opponent badge matching */
@@ -255,21 +301,22 @@ export interface TeamBadgeInfo {
 /**
  * Get all teams for opponent badges (uses standings RPC to bypass table RLS)
  */
-export async function getTeamsForBadges(): Promise<TeamBadgeInfo[]> {
+async function _getTeamsForBadgesCached(): Promise<TeamBadgeInfo[]> {
   "use cache";
   cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_league_standings");
 
-  if (error) {
-    console.error("getTeamsForBadges error:", error);
-    return [];
-  }
+  if (error) throw new Error(`getTeamsForBadges RPC failed: ${error.message}`);
 
   return (data ?? []).map((row: { team_name: string; normalized_name: string; badge_url: string | null }) => ({
     name: row.team_name,
     normalized_name: row.normalized_name,
     badge_url: row.badge_url,
   }));
+}
+
+export async function getTeamsForBadges(): Promise<TeamBadgeInfo[]> {
+  return safeFallback(_getTeamsForBadgesCached, [], "getTeamsForBadges");
 }

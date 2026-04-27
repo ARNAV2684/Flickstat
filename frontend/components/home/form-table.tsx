@@ -40,7 +40,10 @@ export function FormTable({ formTable }: Props) {
         {visible.map((row, i) => {
           const colour = row.colour_primary ?? "#555";
           const slug = row.normalized_name.replace(/ /g, "-");
-          const formChars = (row.form ?? "").split("");
+          // The form-table RPC returns the last 5 results newest-first.
+          // Reverse so the row reads chronologically left→right (oldest →
+          // newest), matching the Premier League / Sky Sports convention.
+          const formChars = (row.form ?? "").split("").reverse();
 
           return (
             <Link key={row.lens_team_id} href={`/team/${slug}`} className="block">
