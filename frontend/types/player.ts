@@ -214,6 +214,27 @@ export interface RadarData {
 export type RadarProfile = "full" | "offense" | "defense";
 
 /**
+ * Minimal player row used by the compare-search modal. Returned by
+ * the `get_compare_candidates` RPC. Carries everything the modal
+ * needs to render a row + link to /compare/[slugA]/[slugB] without
+ * any client-side data joins.
+ */
+export interface CompareCandidate {
+  lens_player_id: string;
+  name: string;
+  /** URL slug source — `normalized_name.replace(/ /g, "-")` */
+  normalized_name: string;
+  photo_url: string | null;
+  /** Raw position string (e.g. "Centre-Forward", "Attacking Midfield") */
+  position_raw: string | null;
+  team_name: string | null;
+  badge_url: string | null;
+  colour_primary: string | null;
+  minutes_us: number;
+  goals_us: number;
+}
+
+/**
  * Long-ball pass stats for a player. Returned by the
  * `get_player_long_ball_stats` RPC. Used in the compare-flow MID/DEF/GK
  * stat groups to surface long-passing accuracy.

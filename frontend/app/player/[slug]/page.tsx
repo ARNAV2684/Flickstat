@@ -2,9 +2,11 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getTeamsForBadges } from "@/lib/queries/player";
+import { getCompareCandidates } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
-import { classifyPosition } from "@/lib/utils/position";
+import { classifyPosition, longToShort } from "@/lib/utils/position";
 import { PlayerHeader } from "@/components/player/player-header";
+import { CompareButton } from "@/components/compare/compare-button";
 import { SeasonStatsTable } from "@/components/player/season-stats-table";
 import { KeyStatsStrip } from "@/components/player/key-stats-strip";
 import { ShotMapFull } from "@/components/player/shot-map-full";
@@ -74,8 +76,12 @@ export default async function PlayerPage({ params }: PageProps) {
 
   const positionCategory = classifyPosition(player.positions_ws, player.position);
 
-  // Fetch shots, event stats, heatmap grid, touch events, passes, and defensive actions in parallel
-  const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, teams] = await Promise.all([
+  // Fetch shots, event stats, heatmap grid, touch events, passes,
+  // defensive actions, and the compare-modal candidate list in parallel.
+  // Compare candidates are scoped to the same position bucket as the
+  // current player so cross-bucket comparisons (which the route would
+  // refuse anyway) aren't even reachable from the UI.
+  const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, teams, compareCandidates] = await Promise.all([
     player.player_id_us ? getPlayerShots(player.player_id_us) : Promise.resolve([]),
     getPlayerEventStats(player.lens_player_id),
     getPlayerHeatmap(player.lens_player_id),
@@ -84,6 +90,7 @@ export default async function PlayerPage({ params }: PageProps) {
     getPlayerDefensiveActions(player.lens_player_id),
     getPlayerRadar(player.lens_player_id),
     getTeamsForBadges(),
+    getCompareCandidates(longToShort(positionCategory)),
   ]);
 
   // Fetch GK events only for goalkeepers
@@ -174,6 +181,17 @@ export default async function PlayerPage({ params }: PageProps) {
       <div className="space-y-6 stagger-children">
         {/* Player header with gradient */}
         <PlayerHeader player={player} />
+
+        {/* Compare entry point — opens a search modal scoped to the
+            current player's position bucket. Sits directly under the
+            header so it's the first interactive surface after meta. */}
+        <CompareButton
+          currentPlayerSlug={slug}
+          currentPlayerName={player.name}
+          positionCategory={positionCategory}
+          candidates={compareCandidates}
+          teamColour={player.colour_primary}
+        />
 
         {/* Key numbers strip — position-aware */}
         <KeyStatsStrip

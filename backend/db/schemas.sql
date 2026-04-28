@@ -659,3 +659,59 @@ LANGUAGE sql STABLE AS $function$
   FROM match_scores ms
   LEFT JOIN match_penalties mp ON mp.match_id_ws = ms.match_id_ws;
 $function$;
+
+-- get_compare_candidates
+-- Returns every player in a given position bucket (GK / DEF / MID / FWD)
+-- with the minimal data the compare-search modal needs to render a row
+-- and link to /compare/[slugA]/[slugB]: lens_player_id, name (display),
+-- normalized_name (URL slug source), photo_url, raw position string,
+-- team name + badge + primary colour, plus minutes / goals for sorting.
+--
+-- Bucket filter uses the existing normalize_position() helper so we
+-- match the same classification the season-scatter RPC uses. Players
+-- with no minutes are excluded — they wouldn't make a meaningful
+-- compare anyway.
+--
+-- Sort order: minutes desc, then name asc. The frontend uses this
+-- order both for the "top 5 by minutes" empty-state suggestions and
+-- for the type-ahead filtered results.
+
+DROP FUNCTION IF EXISTS public.get_compare_candidates(text);
+CREATE OR REPLACE FUNCTION public.get_compare_candidates(
+  p_position_cat text
+)
+RETURNS TABLE(
+  lens_player_id uuid,
+  name text,
+  normalized_name text,
+  photo_url text,
+  position_raw text,
+  team_name text,
+  badge_url text,
+  colour_primary text,
+  minutes_us integer,
+  goals_us integer
+)
+LANGUAGE sql STABLE AS $function$
+  SELECT
+    p.lens_player_id,
+    p.name,
+    p.normalized_name,
+    p.photo_url,
+    p."position" AS position_raw,
+    t.name AS team_name,
+    t.badge_url,
+    t.colour_primary,
+    COALESCE(us.minutes_us, 0)::int AS minutes_us,
+    COALESCE(us.goals_us, 0)::int  AS goals_us
+  FROM players p
+  LEFT JOIN teams t ON t.lens_team_id = p.current_team_id
+  LEFT JOIN player_external_ids pei_us
+    ON pei_us.lens_player_id = p.lens_player_id
+    AND pei_us.provider = 'understat'
+  LEFT JOIN raw_understat_player_profiles us
+    ON us.player_id_us = pei_us.external_id
+  WHERE normalize_position(p."position") = p_position_cat
+    AND COALESCE(us.minutes_us, 0) > 0
+  ORDER BY COALESCE(us.minutes_us, 0) DESC, p.name ASC;
+$function$;

@@ -1,5 +1,7 @@
-import { getSeasonScatter } from "./landing";
-import type { SeasonScatterPlayer } from "@/types/player";
+import { cacheLife, cacheTag } from "next/cache";
+import { supabase } from "@/lib/supabase/client";
+import { safeFallback } from "./safe-cache";
+import type { CompareCandidate } from "@/types/player";
 import type { PositionCategoryShort } from "@/lib/utils/position";
 
 /**
@@ -12,27 +14,38 @@ import type { PositionCategoryShort } from "@/lib/utils/position";
  *
  * What lives in this file is the candidate-list query for the
  * compare-search modal: given a position bucket, return every player
- * we know about in that bucket, sorted by minutes desc. Used to:
+ * in that bucket sorted by minutes desc. Used to:
  *
  *   1. Populate the modal's empty state (top 5 by minutes)
  *   2. Drive the type-ahead search (client-side filter on `name`)
+ *
+ * Backed by the dedicated `get_compare_candidates` RPC. Returns the
+ * minimal shape the modal needs (slug + display chrome) without the
+ * heavier per-stat columns from getSeasonScatter — keeps payload
+ * small enough to ship to the client per page render.
  */
 
-/**
- * Get all players in a given position bucket, eligible to be picked
- * as a compare opponent.
- *
- * Reuses `getSeasonScatter(0)` so we get every player with a known
- * season position regardless of how many minutes they've played.
- * The compare flow shouldn't hide young / fringe players — users
- * explicitly want to compare them. The per-90 noise warning on the
- * page handles the small-sample caveat.
- */
+async function _getCompareCandidatesCached(
+  positionCat: PositionCategoryShort,
+): Promise<CompareCandidate[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_compare_candidates", {
+    p_position_cat: positionCat,
+  });
+
+  if (error) throw new Error(`getCompareCandidates RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
 export async function getCompareCandidates(
   positionCat: PositionCategoryShort,
-): Promise<SeasonScatterPlayer[]> {
-  const all = await getSeasonScatter(0);
-  return all
-    .filter((p) => p.position_cat === positionCat)
-    .sort((a, b) => (b.minutes_us ?? 0) - (a.minutes_us ?? 0));
+): Promise<CompareCandidate[]> {
+  return safeFallback(
+    () => _getCompareCandidatesCached(positionCat),
+    [],
+    "getCompareCandidates",
+  );
 }
