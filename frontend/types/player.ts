@@ -213,6 +213,30 @@ export interface RadarData {
 
 export type RadarProfile = "full" | "offense" | "defense";
 
+/**
+ * Long-ball pass stats for a player. Returned by the
+ * `get_player_long_ball_stats` RPC. Used in the compare-flow MID/DEF/GK
+ * stat groups to surface long-passing accuracy.
+ */
+export interface PlayerLongBallStats {
+  total_long_balls: number;
+  successful_long_balls: number;
+}
+
+/**
+ * Match-level GK aggregates: matches played, goals conceded, clean
+ * sheets, penalties faced, penalties saved. Returned by
+ * `get_goalkeeper_match_stats`. Used by the compare-flow GK stat group
+ * for richness beyond the raw counter stats in PlayerEventStats.
+ */
+export interface GoalkeeperMatchStats {
+  matches_played: number;
+  goals_conceded: number;
+  clean_sheets: number;
+  penalties_faced: number;
+  penalties_saved: number;
+}
+
 export interface PlayerEventStats {
   total_passes: number;
   successful_passes: number;

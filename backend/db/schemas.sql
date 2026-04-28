@@ -486,3 +486,176 @@ LANGUAGE sql STABLE AS $function$
   ORDER BY (dc.tackles + dc.interceptions + dc.ball_recoveries + dc.clearances + dc.blocks) DESC
   LIMIT lim;
 $function$;
+
+-- ============================================================
+-- Compare-flow RPCs — used by the player-comparison page
+-- ============================================================
+
+-- get_player_long_ball_stats
+-- Counts a player's long-ball pass attempts + completions for the season.
+-- Used by MID / DEF / GK rows in the compare-stats table.
+--
+-- Long ball = a Pass event whose start->end Pythagorean distance covers
+-- 30+ in WhoScored's 0-100 normalized pitch coords (~30 yards on a
+-- 100m pitch — the conventional cutoff). We don't filter corners or
+-- free-kicks separately; long balls from set pieces still count toward
+-- a player's long-passing ability.
+--
+-- Returns a single row. Zero counts when the player has no WS mapping
+-- or no Pass events.
+
+DROP FUNCTION IF EXISTS public.get_player_long_ball_stats(uuid);
+CREATE OR REPLACE FUNCTION public.get_player_long_ball_stats(
+  p_lens_player_id uuid
+)
+RETURNS TABLE(
+  total_long_balls integer,
+  successful_long_balls integer
+)
+LANGUAGE sql STABLE AS $function$
+  WITH pass_events AS (
+    SELECT
+      ev.outcome,
+      SQRT(POWER(ev.end_x - ev.x, 2) + POWER(ev.end_y - ev.y, 2)) AS distance
+    FROM raw_whoscored_events_players ev
+    JOIN player_external_ids pei
+      ON pei.external_id = ev.player_id_ws
+      AND pei.provider = 'whoscored'
+      AND pei.lens_player_id = p_lens_player_id
+    WHERE ev.event_type = 'Pass'
+      AND ev.x IS NOT NULL AND ev.y IS NOT NULL
+      AND ev.end_x IS NOT NULL AND ev.end_y IS NOT NULL
+  )
+  SELECT
+    COUNT(*) FILTER (WHERE distance >= 30)::int AS total_long_balls,
+    COUNT(*) FILTER (WHERE distance >= 30 AND outcome = 'Successful')::int AS successful_long_balls
+  FROM pass_events;
+$function$;
+
+-- get_goalkeeper_match_stats
+-- Match-level GK aggregates: matches played, goals conceded, clean
+-- sheets, penalties faced, penalties saved. Used by the GK rows on
+-- the compare page.
+--
+-- Resolution chain (this is the careful join — read the comments):
+--
+--   1. The GK's whoscored player_id comes from player_external_ids.
+--      If the player has no WS mapping we return zeros.
+--
+--   2. gk_matches: every match the GK appeared in (any event counts —
+--      we use DISTINCT on match_id_ws). Each row carries the GK's
+--      WS team name (ev.team_name_ws) AND the side they were on
+--      ('h' or 'a') derived by string-comparing against
+--      raw_whoscored_matches.home_team / away_team. Side is NULL if
+--      the WS team string doesn't match either home or away exactly
+--      — those matches are excluded from penalty counts but can
+--      still contribute matches_played.
+--
+--   3. match_scores: joins each match to the canonical `matches`
+--      table via match_external_ids (provider='whoscored'). Goals
+--      conceded for the GK = the OPPOSING side's score (away_score
+--      if GK was home, home_score if GK was away). NULL gk_side
+--      yields NULL goals_conceded — those matches drop out of
+--      goals_conceded / clean_sheets aggregates.
+--
+--   4. match_penalties: bridges WS match_id -> lens_match_id ->
+--      understat match_id, then counts penalty shots in that match
+--      that were on the OPPOSING side (us_shots.side <> gk_side).
+--      Penalty shots tagged as 'SavedShot' are also tallied as
+--      penalties_saved. Matches with no understat link contribute 0.
+--
+-- Sanity caveats:
+--
+--   - matches_played counts WS matches the GK appeared in, regardless
+--     of whether they played the full 90 (a GK subbed on at minute
+--     85 still has events => still counts as a match).
+--   - Clean sheets are counted only on matches we successfully
+--     resolved goals_conceded for (gk_side known + canonical match
+--     score available).
+--   - Penalty stats only cover matches that exist in BOTH WhoScored
+--     and Understat. WS-only matches don't contribute. ~80% coverage.
+
+DROP FUNCTION IF EXISTS public.get_goalkeeper_match_stats(uuid);
+CREATE OR REPLACE FUNCTION public.get_goalkeeper_match_stats(
+  p_lens_player_id uuid
+)
+RETURNS TABLE(
+  matches_played integer,
+  goals_conceded integer,
+  clean_sheets integer,
+  penalties_faced integer,
+  penalties_saved integer
+)
+LANGUAGE sql STABLE AS $function$
+  WITH gk_matches AS (
+    -- One row per (match, side) the GK played in.
+    SELECT DISTINCT
+      ev.match_id_ws,
+      ev.team_name_ws AS gk_team_ws,
+      CASE
+        WHEN wsm.home_team = ev.team_name_ws THEN 'h'
+        WHEN wsm.away_team = ev.team_name_ws THEN 'a'
+        ELSE NULL
+      END AS gk_side
+    FROM raw_whoscored_events_players ev
+    JOIN player_external_ids pei
+      ON pei.external_id = ev.player_id_ws
+      AND pei.provider = 'whoscored'
+      AND pei.lens_player_id = p_lens_player_id
+    LEFT JOIN raw_whoscored_matches wsm
+      ON wsm.whoscored_match_id::text = ev.match_id_ws
+    WHERE ev.match_id_ws IS NOT NULL
+  ),
+  match_scores AS (
+    -- Goals conceded = opposing side's score on the canonical match row.
+    SELECT
+      gm.match_id_ws,
+      gm.gk_side,
+      CASE
+        WHEN gm.gk_side = 'h' THEN m.away_score
+        WHEN gm.gk_side = 'a' THEN m.home_score
+        ELSE NULL
+      END AS goals_conceded
+    FROM gk_matches gm
+    LEFT JOIN match_external_ids mei
+      ON mei.external_id = gm.match_id_ws
+      AND mei.provider = 'whoscored'
+    LEFT JOIN matches m
+      ON m.lens_match_id = mei.lens_match_id
+  ),
+  match_penalties AS (
+    -- Penalty shots faced + saved per match. Bridges WS->canonical->US.
+    SELECT
+      gm.match_id_ws,
+      COUNT(*) FILTER (
+        WHERE us_shots.situation = 'Penalty'
+          AND us_shots.side IS NOT NULL
+          AND us_shots.side <> gm.gk_side
+      )::int AS penalties_faced,
+      COUNT(*) FILTER (
+        WHERE us_shots.situation = 'Penalty'
+          AND us_shots.side IS NOT NULL
+          AND us_shots.side <> gm.gk_side
+          AND us_shots.result = 'SavedShot'
+      )::int AS penalties_saved
+    FROM gk_matches gm
+    JOIN match_external_ids mei_ws
+      ON mei_ws.external_id = gm.match_id_ws
+      AND mei_ws.provider = 'whoscored'
+    JOIN match_external_ids mei_us
+      ON mei_us.lens_match_id = mei_ws.lens_match_id
+      AND mei_us.provider = 'understat'
+    LEFT JOIN raw_understat_shots_players us_shots
+      ON us_shots.match_id_us = mei_us.external_id
+    WHERE gm.gk_side IS NOT NULL
+    GROUP BY gm.match_id_ws
+  )
+  SELECT
+    COUNT(DISTINCT ms.match_id_ws)::int                         AS matches_played,
+    COALESCE(SUM(ms.goals_conceded), 0)::int                    AS goals_conceded,
+    COUNT(*) FILTER (WHERE ms.goals_conceded = 0)::int          AS clean_sheets,
+    COALESCE(SUM(mp.penalties_faced), 0)::int                   AS penalties_faced,
+    COALESCE(SUM(mp.penalties_saved), 0)::int                   AS penalties_saved
+  FROM match_scores ms
+  LEFT JOIN match_penalties mp ON mp.match_id_ws = ms.match_id_ws;
+$function$;
