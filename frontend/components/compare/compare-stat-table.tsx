@@ -53,13 +53,11 @@ export function CompareStatTable({
 }: Props) {
   const [mode, setMode] = useState<StatViewMode>("overall");
 
-  // Same-team edge case: if both players are on the same club, fall
-  // back to a contrasting accent for player B so the dominant-value
-  // styling is still distinguishable. Mirrors the same logic in
-  // CompareRadar.
+  // Colours are pre-resolved by the page via resolveCompareColours()
+  // — they're already guaranteed to be visually distinct (Player B
+  // falls back to secondary or neutral amber if primaries clash).
   const cA = colourA || "#5cd0e8";
-  const cB =
-    colourB && colourB.toLowerCase() !== cA.toLowerCase() ? colourB : "#f5b945";
+  const cB = colourB || "#f5b945";
 
   const categories = useMemo(
     () => buildCompareTable(playerA, playerB, positionCategory, mode),
@@ -93,8 +91,14 @@ export function CompareStatTable({
         </div>
       </div>
 
-      {/* Table */}
-      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] overflow-hidden">
+      {/*
+        pb-12 reserves a strip at the bottom of the card itself for
+        the Shareable share button (absolute bottom-right of the
+        wrapper). Same pattern as compare-radar.tsx — the button sits
+        inside the card's visual footprint instead of floating below
+        it disconnected.
+      */}
+      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] overflow-hidden pb-12">
         {categories.map((cat, ci) => (
           <div
             key={cat.label}

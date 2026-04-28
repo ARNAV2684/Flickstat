@@ -504,6 +504,13 @@ $function$;
 -- Returns a single row. Zero counts when the player has no WS mapping
 -- or no Pass events.
 
+-- SECURITY DEFINER: tables joined here (raw_whoscored_events_players,
+-- player_external_ids) are RLS-locked from the anon role at the table
+-- level. Running the function as the owner bypasses that so the curated
+-- read query works for the public app. Safe because the function is
+-- read-only, pure SQL (no dynamic EXECUTE), and the data is public.
+-- search_path is pinned so it can't be hijacked by a caller-side
+-- shadow function.
 DROP FUNCTION IF EXISTS public.get_player_long_ball_stats(uuid);
 CREATE OR REPLACE FUNCTION public.get_player_long_ball_stats(
   p_lens_player_id uuid
@@ -512,7 +519,9 @@ RETURNS TABLE(
   total_long_balls integer,
   successful_long_balls integer
 )
-LANGUAGE sql STABLE AS $function$
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
   WITH pass_events AS (
     SELECT
       ev.outcome,
@@ -575,6 +584,9 @@ $function$;
 --   - Penalty stats only cover matches that exist in BOTH WhoScored
 --     and Understat. WS-only matches don't contribute. ~80% coverage.
 
+-- SECURITY DEFINER + pinned search_path for the same reasons as
+-- get_player_long_ball_stats above — read-only, pure SQL, public data,
+-- needs to bypass anon RLS on the joined tables.
 DROP FUNCTION IF EXISTS public.get_goalkeeper_match_stats(uuid);
 CREATE OR REPLACE FUNCTION public.get_goalkeeper_match_stats(
   p_lens_player_id uuid
@@ -586,7 +598,9 @@ RETURNS TABLE(
   penalties_faced integer,
   penalties_saved integer
 )
-LANGUAGE sql STABLE AS $function$
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
   WITH gk_matches AS (
     -- One row per (match, side) the GK played in.
     SELECT DISTINCT
@@ -676,6 +690,10 @@ $function$;
 -- order both for the "top 5 by minutes" empty-state suggestions and
 -- for the type-ahead filtered results.
 
+-- SECURITY DEFINER + pinned search_path — needed because the LEFT JOIN
+-- to teams + raw_understat_player_profiles is RLS-locked for anon, and
+-- the COALESCE(us.minutes_us, 0) > 0 filter would drop every row if
+-- the join silently returned null minutes for everyone.
 DROP FUNCTION IF EXISTS public.get_compare_candidates(text);
 CREATE OR REPLACE FUNCTION public.get_compare_candidates(
   p_position_cat text
@@ -692,7 +710,9 @@ RETURNS TABLE(
   minutes_us integer,
   goals_us integer
 )
-LANGUAGE sql STABLE AS $function$
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
   SELECT
     p.lens_player_id,
     p.name,

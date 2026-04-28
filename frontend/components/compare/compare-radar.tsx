@@ -124,14 +124,12 @@ export function CompareRadar({
     radarA.full || isGoalkeeper ? "full" : "defense",
   );
 
-  // Same-team fallback. Player A always uses their team colour. Player
-  // B uses theirs UNLESS it matches A — then we swap to amber. White
-  // fallback for the rare case both colours are null.
+  // Colours are pre-resolved by the page via resolveCompareColours()
+  // — they're already guaranteed to be visually distinct (Player B
+  // falls back to secondary or neutral amber if primaries clash).
+  // Empty strings are treated as the same neutral fallback.
   const cA = colourA || "#5cd0e8";
-  const cB =
-    colourB && colourB.toLowerCase() !== cA.toLowerCase()
-      ? colourB
-      : "#f5b945";
+  const cB = colourB || "#f5b945";
 
   // Show the Full pill only when BOTH players have full data (or when
   // both are GKs, since GK Full uses position-peer percentiles always).

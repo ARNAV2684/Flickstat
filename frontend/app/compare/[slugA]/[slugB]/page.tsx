@@ -10,6 +10,7 @@ import {
 } from "@/lib/queries/player";
 import { getTopScorers } from "@/lib/queries/landing";
 import { classifyPosition } from "@/lib/utils/position";
+import { resolveCompareColours } from "@/lib/utils/compare-colours";
 import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareRadar } from "@/components/compare/compare-radar";
 import { CompareStatTable } from "@/components/compare/compare-stat-table";
@@ -144,6 +145,40 @@ export default async function ComparePage({ params }: PageProps) {
       : Promise.resolve(null),
   ]);
 
+  // Resolve the two display colours up front — Player A keeps their
+  // team primary, Player B falls back to their secondary (or a
+  // neutral amber) if the primaries clash visually. Same colours
+  // flow into the radar polygons AND the dominant-value highlight
+  // in the stat table, so the two views stay in sync.
+  const { cA, cB } = resolveCompareColours(
+    profileA.colour_primary,
+    profileB.colour_primary,
+    profileB.colour_secondary,
+  );
+
+  // Radar gating. mv_player_radar excludes players with fewer than
+  // ~900 mins (~10 full matches) to keep position-peer percentile
+  // baselines stable. Below the threshold, a player's radar row either
+  // isn't in the view at all OR returns mostly-zero percentiles —
+  // either way the polygon collapses near the centre and reads as
+  // "this player is bad at everything," which is misleading rather
+  // than informative. Better to hide the radar entirely and let the
+  // stat table (raw counters + per-90, unaffected by the threshold)
+  // carry the comparison.
+  const RADAR_MIN_MINUTES = 900;
+  const aMinutes = profileA.minutes_us ?? 0;
+  const bMinutes = profileB.minutes_us ?? 0;
+  const showRadar =
+    !!radarA &&
+    !!radarB &&
+    aMinutes >= RADAR_MIN_MINUTES &&
+    bMinutes >= RADAR_MIN_MINUTES;
+  // Names of any players who fall below the threshold — surfaced in
+  // the placeholder so users know exactly why the radar is missing.
+  const lowMinutesPlayers: { name: string; mins: number }[] = [];
+  if (aMinutes < RADAR_MIN_MINUTES) lowMinutesPlayers.push({ name: profileA.name, mins: aMinutes });
+  if (bMinutes < RADAR_MIN_MINUTES) lowMinutesPlayers.push({ name: profileB.name, mins: bMinutes });
+
   // Export context for the Shareable PNG. Single-line, comma-separated
   // — picks up the same styling as the other Shareable headers.
   const exportContext = (
@@ -183,31 +218,88 @@ export default async function ComparePage({ params }: PageProps) {
           Back to {profileA.name}
         </Link>
 
-        {/* Whole comparison wrapped in Shareable so the user can export
-            the entire side-by-side view as a single PNG. iOS-safe via
-            the data-URI inlining + off-screen capture pipeline from
-            PR #32. */}
-        <Shareable
-          filename={`flickstat-compare-${slugA}-vs-${slugB}`}
-          shareTitle={`${profileA.name} vs ${profileB.name} — FlickStat`}
-          bgColor="#0a0a0a"
-          exportContext={exportContext}
-        >
-          <div className="space-y-5">
-            <CompareHeader playerA={profileA} playerB={profileB} />
+        {/* Header chips are not Shareable — they're page chrome that
+            identifies the two players. Each viz below is wrapped in
+            its own Shareable so users can export the radar and the
+            stat table independently. Both use the iOS-safe
+            data-URI + off-screen-clone pipeline from PR #32. */}
+        <div className="space-y-5">
+          <CompareHeader playerA={profileA} playerB={profileB} />
 
-            {radarA && radarB && (
+          {showRadar ? (
+            <Shareable
+              filename={`flickstat-compare-radar-${slugA}-vs-${slugB}`}
+              shareTitle={`${profileA.name} vs ${profileB.name} — Comparison Radar`}
+              bgColor="#0a0a0a"
+              exportContext={exportContext}
+            >
               <CompareRadar
-                radarA={radarA}
-                radarB={radarB}
+                radarA={radarA!}
+                radarB={radarB!}
                 nameA={profileA.name}
                 nameB={profileB.name}
-                colourA={profileA.colour_primary}
-                colourB={profileB.colour_primary}
+                colourA={cA}
+                colourB={cB}
                 positionCategory={positionCat}
               />
-            )}
+            </Shareable>
+          ) : (
+            <div>
+              <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+                Comparison Radar
+              </h2>
+              <div className="rounded-[var(--radius-card)] border border-amber-500/15 bg-amber-500/[0.03] p-4 flex items-start gap-3">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-amber-400/70 shrink-0 mt-0.5"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                <div className="text-[12px] leading-relaxed text-white/65">
+                  <p>
+                    Radar comparison hidden — needs at least{" "}
+                    <span className="text-white/85 font-semibold">
+                      {RADAR_MIN_MINUTES} mins
+                    </span>{" "}
+                    played from each player for stable percentile rankings.{" "}
+                    {lowMinutesPlayers.map((p, i) => (
+                      <span key={p.name}>
+                        {i > 0 && " and "}
+                        <span className="text-white/85 font-semibold">
+                          {p.name}
+                        </span>{" "}
+                        has{" "}
+                        <span className="text-amber-400/85 font-mono tabular-nums">
+                          {p.mins} mins
+                        </span>
+                      </span>
+                    ))}
+                    .
+                  </p>
+                  <p className="mt-1 text-white/40">
+                    Stat-by-stat comparison below uses raw season totals
+                    and per-90 rates — unaffected by the threshold.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
+          <Shareable
+            filename={`flickstat-compare-stats-${slugA}-vs-${slugB}`}
+            shareTitle={`${profileA.name} vs ${profileB.name} — Stat Comparison`}
+            bgColor="#0a0a0a"
+            exportContext={exportContext}
+          >
             <CompareStatTable
               playerA={{
                 profile: profileA,
@@ -224,11 +316,11 @@ export default async function ComparePage({ params }: PageProps) {
               positionCategory={positionCat}
               nameA={profileA.name}
               nameB={profileB.name}
-              colourA={profileA.colour_primary}
-              colourB={profileB.colour_primary}
+              colourA={cA}
+              colourB={cB}
             />
-          </div>
-        </Shareable>
+          </Shareable>
+        </div>
       </div>
     </div>
   );
