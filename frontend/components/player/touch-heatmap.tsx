@@ -2,6 +2,13 @@
 
 import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import type { HeatmapCell, TouchEvent, HeatmapFilter } from "@/types/player";
+import {
+  MatchFilterStrip,
+  extractMatches,
+  filterByMatch,
+  type MatchSelection,
+  type TeamBadge,
+} from "./match-filter-strip";
 
 /* ─── Filter config ─── */
 const FILTERS: { key: HeatmapFilter; label: string }[] = [
@@ -12,6 +19,39 @@ const FILTERS: { key: HeatmapFilter; label: string }[] = [
   { key: "dribble", label: "Dribbles" },
   { key: "defensive", label: "Defensive" },
 ];
+
+/**
+ * Filter out corner-flag touches.
+ *
+ * Corner kicks are taken from the four pitch corners — (0,0), (0,100),
+ * (100,0), (100,100) in WhoScored's 0-100 normalised coords. A
+ * corner-taker (Bruno, Trent, Foden) racks up dozens of touches at
+ * those exact points over a season, which renders as a hot red blob
+ * sitting on top of the corner flag in the heatmap. That's misleading
+ * — those aren't operating-zone touches, they're set-piece deliveries.
+ *
+ * The 3-unit threshold catches corner kicks (which land within 1-2
+ * units of the flag) while leaving open-play touches alone:
+ *
+ *   - Throw-ins (sideline, mid-pitch) — y near edge but x mid-pitch,
+ *     so AND condition fails. Survive.
+ *   - Goal kicks (endline, mid-goal) — x near edge but y mid-pitch,
+ *     so AND condition fails. Survive.
+ *   - Wing runs to the corner during open play — possible but
+ *     numerically negligible vs corner-kick volume.
+ *
+ * Filter applies to BOTH the heatmap render path AND the header
+ * stats (touch count, main zone, att-half %) so the visual and the
+ * numbers stay internally consistent. Header subtitle calls this out
+ * explicitly with "excl. corners".
+ */
+function isLikelyCornerKick(t: { x: number; y: number }): boolean {
+  const NEAR_CORNER = 3;
+  return (
+    (t.x <= NEAR_CORNER || t.x >= 100 - NEAR_CORNER) &&
+    (t.y <= NEAR_CORNER || t.y >= 100 - NEAR_CORNER)
+  );
+}
 
 /* ─── Event type → filter category mapping ─── */
 function eventToFilter(eventType: string): HeatmapFilter {
@@ -111,6 +151,45 @@ function heatColour(t: number): [number, number, number, number] {
   ];
 }
 
+/**
+ * Adaptive stamp radius + blur based on touch count.
+ *
+ * Why: the heatmap renders each touch as a soft disc that blends with
+ * neighbours via additive alpha + a Gaussian blur pass. Tuned for
+ * season-scale density (3000+ touches), small 22px stamps overlap
+ * heavily and produce smooth heat zones. At single-match scale
+ * (~50-150 touches), the same 22px stamps don't overlap enough — the
+ * heatmap reads as isolated speckled dots even though the colour
+ * ramp is correct.
+ *
+ * Scaling stamps with touch count keeps the visual character
+ * consistent across density regimes: dense data → tight stamps
+ * because the data already clusters; sparse data → wider stamps
+ * because we need each touch to contribute more spread for the
+ * blend pass to find neighbours.
+ *
+ * Honesty caveat: bigger stamps imply the player operated across a
+ * wider area than the literal touch position. Acceptable for a
+ * heatmap (which is fundamentally an "approximate operating zone"
+ * visualisation, not a touch-by-touch dot plot) AS LONG AS the
+ * upper end is clamped so a 1-touch sample doesn't spread across
+ * half the pitch. The < 10 branch reduces stamp size slightly for
+ * exactly that case.
+ */
+function adaptiveSampleParams(touchCount: number): {
+  stampRadius: number;
+  blurRadius: number;
+} {
+  if (touchCount >= 300) return { stampRadius: 22, blurRadius: 5 };
+  if (touchCount >= 100) return { stampRadius: 28, blurRadius: 6 };
+  if (touchCount >= 50)  return { stampRadius: 34, blurRadius: 8 };
+  if (touchCount >= 10)  return { stampRadius: 38, blurRadius: 10 };
+  // < 10 touches: keep stamps moderate. A player with 3 touches in a
+  // sub appearance shouldn't have those touches blob across the
+  // entire pitch.
+  return { stampRadius: 30, blurRadius: 7 };
+}
+
 /* ─── Paint heatmap: per-touch rendering with stamp + additive blending ─── */
 function paintTouches(
   canvas: HTMLCanvasElement,
@@ -142,7 +221,12 @@ function paintTouches(
   // ─── Pre-render disc stamp (drawn once, reused for every touch) ───
   // Using drawImage of a cached stamp is 5-10× faster than creating
   // a fresh radial gradient for every touch.
-  const STAMP_RADIUS = 22;
+  //
+  // Stamp radius + blur scale with touch count — see adaptiveSampleParams
+  // doc for rationale. Sparse single-match views get wider stamps so the
+  // blend pass produces continuous heat zones instead of isolated dots.
+  const { stampRadius: STAMP_RADIUS, blurRadius: BLUR_RADIUS } =
+    adaptiveSampleParams(toDraw.length);
   const STAMP_SIZE = STAMP_RADIUS * 2;
   const STAMP_INTENSITY = 0.15;
 
@@ -193,20 +277,39 @@ function paintTouches(
   const bctx = blurred.getContext("2d", { willReadFrequently: true });
   if (!bctx) return;
   bctx.clearRect(0, 0, W, H);
-  bctx.filter = "blur(5px)";
+  bctx.filter = `blur(${BLUR_RADIUS}px)`;
   bctx.drawImage(off, 0, 0);
   bctx.filter = "none";
 
   // ─── Pass 3: map accumulated alpha through colour ramp ───
+  //
+  // Adaptive rescaling: find the maximum alpha across the painted
+  // image and normalise every pixel to that. Critical for the match
+  // filter — a single match has ~30-100 touches vs ~3000 in a full
+  // season, so the absolute alpha values are tiny by comparison.
+  // Without rescaling, single-match heatmaps render as faint olive/
+  // green smudges across the board. With rescaling, the densest
+  // cluster in whatever subset is on screen always saturates to deep
+  // red, so the heat distribution reads consistently regardless of
+  // sample size.
+  //
+  // Floor (40/255 ≈ 0.16) so a player with one or two touches doesn't
+  // get artificially boosted to "deep red across the whole pitch" —
+  // the rescale only kicks in when there's genuine density to map.
   const imgData = bctx.getImageData(0, 0, W, H);
   const d = imgData.data;
+  let maxAlpha = 0;
+  for (let i = 3; i < d.length; i += 4) {
+    if (d[i] > maxAlpha) maxAlpha = d[i];
+  }
+  const normaliser = Math.max(maxAlpha, 40);
   for (let i = 0; i < d.length; i += 4) {
     const alpha = d[i + 3];
     if (alpha < 5) {
       d[i + 3] = 0;
       continue;
     }
-    const t = Math.min(alpha / 255, 1);
+    const t = Math.min(alpha / normaliser, 1);
     const [r, g, b, a] = heatColour(t);
     d[i] = r;
     d[i + 1] = g;
@@ -276,26 +379,84 @@ interface TouchHeatmapProps {
    *  label reflects genuine defensive work instead of mislabelling Tarkowski
    *  as a goalkeeper. */
   isGoalkeeper?: boolean;
+  /** Player's team name — used by the match filter strip to determine
+   *  whether each match was home or away from the player's perspective. */
+  teamName?: string | null;
+  /** All teams (with badges) — used by the match filter strip to
+   *  resolve opponent badges. */
+  teams?: TeamBadge[];
 }
 
 export function TouchHeatmap({
   touchEvents,
   playerName,
   isGoalkeeper = false,
+  teamName = null,
+  teams = [],
 }: TouchHeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const [activeFilter, setActiveFilter] = useState<HeatmapFilter>("all");
+  const [matchSelection, setMatchSelection] = useState<MatchSelection>("all");
   const [selectedTouch, setSelectedTouch] = useState<TouchEvent | null>(null);
 
-  // Filter touches client-side — instant, no round-trip
-  const filteredTouches = useMemo(() => {
-    return activeFilter === "all"
-      ? touchEvents
-      : touchEvents.filter((t) => eventToFilter(t.event_type) === activeFilter);
-  }, [touchEvents, activeFilter]);
+  // Narrow to touches that carry match metadata so MatchFilterStrip's
+  // helpers (which require non-nullable home_team/away_team/match_date)
+  // type-check cleanly. In practice every TouchEvent has these — they
+  // all come from match-level event scrapes — but the type allows null
+  // for them, so the narrow keeps TS strict.
+  const matchSafeTouches = useMemo(
+    () =>
+      touchEvents.filter(
+        (
+          t,
+        ): t is TouchEvent & {
+          home_team: string;
+          away_team: string;
+          match_date: string;
+        } =>
+          typeof t.home_team === "string" &&
+          typeof t.away_team === "string" &&
+          typeof t.match_date === "string",
+      ),
+    [touchEvents],
+  );
 
-  const stats = computeStats(touchEvents, activeFilter, isGoalkeeper);
+  // Build the match list once from the full touch-event set so the
+  // filter strip stays stable across event-type-filter changes.
+  const matchOptions = useMemo(
+    () => extractMatches(matchSafeTouches, teamName, teams),
+    [matchSafeTouches, teamName, teams],
+  );
+
+  // Two-stage client-side filter: match first, then event type. Order
+  // matters — keeps the user's event-type selection sticky as they
+  // toggle between matches ("show me his passes vs Brighton" stays
+  // "passes vs Forest" when they switch).
+  //
+  // Corner-flag touches dropped from BOTH the painting path and the
+  // header stats path so the visual and the numbers stay internally
+  // consistent (see isLikelyCornerKick). The header subtitle below
+  // calls this out with "excl. corners".
+  const filteredTouches = useMemo(() => {
+    const byMatch = filterByMatch(matchSafeTouches, matchSelection);
+    const openPlay = byMatch.filter((t) => !isLikelyCornerKick(t));
+    return activeFilter === "all"
+      ? openPlay
+      : openPlay.filter((t) => eventToFilter(t.event_type) === activeFilter);
+  }, [matchSafeTouches, matchSelection, activeFilter]);
+
+  // Stats reflect the active filter + match selection (corners
+  // excluded) so the header numbers stay in sync with what's painted
+  // on the pitch.
+  const statsTouches = useMemo(
+    () =>
+      filterByMatch(matchSafeTouches, matchSelection).filter(
+        (t) => !isLikelyCornerKick(t),
+      ),
+    [matchSafeTouches, matchSelection],
+  );
+  const stats = computeStats(statsTouches, activeFilter, isGoalkeeper);
 
   // Fixed canvas resolution
   const CANVAS_W = 840;
@@ -318,6 +479,11 @@ export function TouchHeatmap({
   function handleFilterChange(filter: HeatmapFilter) {
     if (filter === activeFilter) return;
     setActiveFilter(filter);
+    setSelectedTouch(null);
+  }
+
+  function handleMatchChange(next: MatchSelection) {
+    setMatchSelection(next);
     setSelectedTouch(null);
   }
 
@@ -396,7 +562,7 @@ export function TouchHeatmap({
               {playerName}
             </p>
             <p className="text-white/25 text-xs mt-0.5">
-              2025/26 · Premier League
+              2025/26 · Premier League · excl. corners
             </p>
           </div>
           <div className="flex gap-4">
@@ -495,6 +661,22 @@ export function TouchHeatmap({
               {f.label}
             </button>
           ))}
+        </div>
+
+        {/*
+          Match filter — same pattern as pass-map / shot-map. Renders
+          per-match opponent badges below the event-type pills, lets
+          the user scope the heatmap to a single fixture. The colour
+          ramp rescales adaptively (see paintTouches: pass 3) so a
+          50-touch single-match view still shows a meaningful red→
+          yellow distribution rather than a faint smudge.
+        */}
+        <div className="relative">
+          <MatchFilterStrip
+            matches={matchOptions}
+            selected={matchSelection}
+            onChange={handleMatchChange}
+          />
         </div>
 
         {/* Info bar — glass style, shows on tap */}

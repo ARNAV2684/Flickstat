@@ -326,6 +326,8 @@ export default async function PlayerPage({ params }: PageProps) {
               playerName={player.name}
               lensPlayerId={player.lens_player_id}
               isGoalkeeper={positionCategory === "Goalkeeper"}
+              teamName={player.team_name}
+              teams={teams}
             />
           </Shareable>
 
