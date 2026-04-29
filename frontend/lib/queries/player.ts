@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData } from "@/types/player";
+import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData, PlayerLongBallStats, GoalkeeperMatchStats } from "@/types/player";
 import type { Shot } from "@/types/feed";
 
 /**
@@ -288,6 +288,68 @@ export async function getPlayerHeatmapFiltered(
     () => _getPlayerHeatmapFilteredCached(lensPlayerId, filter),
     [],
     "getPlayerHeatmapFiltered",
+  );
+}
+
+/**
+ * Long-ball pass aggregates (count + completions) for a player.
+ * Used by compare-flow MID/DEF/GK stat groups.
+ */
+async function _getPlayerLongBallStatsCached(
+  lensPlayerId: string,
+): Promise<PlayerLongBallStats | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_player_long_ball_stats", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) throw new Error(`getPlayerLongBallStats RPC failed: ${error.message}`);
+  // RPC returns a single-row table; supabase-js gives us an array.
+  return data?.[0] ?? null;
+}
+
+export async function getPlayerLongBallStats(
+  lensPlayerId: string,
+): Promise<PlayerLongBallStats | null> {
+  return safeFallback(
+    () => _getPlayerLongBallStatsCached(lensPlayerId),
+    null,
+    "getPlayerLongBallStats",
+  );
+}
+
+/**
+ * Match-level GK aggregates: matches played, goals conceded, clean
+ * sheets, penalties faced, penalties saved. Used by the GK row in
+ * the compare-flow stat groups. Only meaningful for goalkeepers — for
+ * outfield players it returns "team-level" defensive stats which
+ * aren't appropriate to surface as personal performance.
+ */
+async function _getGoalkeeperMatchStatsCached(
+  lensPlayerId: string,
+): Promise<GoalkeeperMatchStats | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_goalkeeper_match_stats", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) throw new Error(`getGoalkeeperMatchStats RPC failed: ${error.message}`);
+  return data?.[0] ?? null;
+}
+
+export async function getGoalkeeperMatchStats(
+  lensPlayerId: string,
+): Promise<GoalkeeperMatchStats | null> {
+  return safeFallback(
+    () => _getGoalkeeperMatchStatsCached(lensPlayerId),
+    null,
+    "getGoalkeeperMatchStats",
   );
 }
 
