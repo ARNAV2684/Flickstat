@@ -287,6 +287,14 @@ function buildCaptureClone(
 ): BuiltClone {
   const clone = source.cloneNode(true) as HTMLElement;
 
+  // <canvas> elements don't survive cloneNode — only the attributes
+  // copy across, not the pixel buffer. Replace each cloned canvas
+  // with an <img> tag holding the source canvas's toDataURL output.
+  // Affects the touch heatmap (the only canvas-rendered viz today);
+  // SVG-based viz (shot map, pass map, radar, defensive map) clone
+  // cleanly without this step.
+  inlineCanvasesIntoClone(source, clone);
+
   // Drop the share button — it's UI chrome, not part of the export. The
   // watermark below takes its bottom-right spot visually.
   clone
@@ -333,6 +341,69 @@ function buildCaptureClone(
   wrapper.appendChild(clone);
 
   return { wrapper, clone };
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Canvas snapshot — copy painted pixel data from live canvases into
+   <img> replacements in the clone.
+
+   Why: cloneNode(true) copies the canvas element's attributes (width,
+   height, style) but not its pixel buffer. The cloned canvas is empty
+   from html-to-image's point of view, so canvas-rendered viz
+   (currently just the touch heatmap) export as blank pitches.
+
+   Fix: read the source canvas via toDataURL() and replace the cloned
+   canvas with an <img> at the same position carrying the snapshot.
+   The downstream inlineImages() pass treats data: URIs as already
+   inlined and lets html-to-image serialize them directly.
+
+   Mapping is index-based: cloneNode preserves DOM order so the i-th
+   canvas in the source matches the i-th canvas in the clone. We
+   preserve className + inline style + width/height so the replacement
+   <img> occupies the exact same layout slot the canvas did.
+
+   Tainted-canvas note: toDataURL() throws SecurityError if any
+   cross-origin image was drawn onto the canvas without CORS. The
+   touch heatmap is painted with pure JS primitives (no <img>
+   sources), so the canvas is never tainted. Wrapped in try/catch
+   anyway so a failure on one canvas doesn't take down the whole
+   export.
+   ══════════════════════════════════════════════════════════════════════ */
+
+function inlineCanvasesIntoClone(
+  source: HTMLElement,
+  clone: HTMLElement,
+): void {
+  const sourceCanvases = Array.from(source.querySelectorAll("canvas"));
+  const cloneCanvases = Array.from(clone.querySelectorAll("canvas"));
+
+  for (let i = 0; i < cloneCanvases.length; i++) {
+    const src = sourceCanvases[i];
+    const cln = cloneCanvases[i];
+    if (!src || !cln || !cln.parentNode) continue;
+
+    try {
+      const dataUrl = src.toDataURL("image/png");
+      const img = document.createElement("img");
+      img.src = dataUrl;
+      img.alt = "";
+      // Preserve layout-affecting attributes from the cloned canvas.
+      img.className = cln.className;
+      const inlineStyle = cln.getAttribute("style");
+      if (inlineStyle) img.setAttribute("style", inlineStyle);
+      if (cln.width) img.width = cln.width;
+      if (cln.height) img.height = cln.height;
+
+      cln.parentNode.replaceChild(img, cln);
+    } catch (err) {
+      // Tainted canvas (cross-origin source painted without CORS) or
+      // some other security/encoding error. Leave the empty cloned
+      // canvas in place; html-to-image will render it as blank, same
+      // as before this fix landed. Logged so a regression is visible
+      // in dev consoles.
+      console.error("[Shareable] canvas snapshot failed:", err);
+    }
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════
