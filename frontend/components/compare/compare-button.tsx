@@ -46,14 +46,13 @@ export function CompareButton({
 }: Props) {
   const [open, setOpen] = useState(false);
   const colour = teamColour ?? "#ffffff";
-  const label = POSITION_LABEL[positionCategory];
 
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Compare ${currentPlayerName} with another ${label.toLowerCase().replace(/s$/, "")}`}
+        aria-label={`Compare ${currentPlayerName} with another player`}
         className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-[var(--radius-card)] border bg-white/[0.02] hover:bg-white/[0.04] transition-colors group"
         style={{ borderColor: `${colour}28` }}
       >
@@ -84,7 +83,6 @@ export function CompareButton({
           onClose={() => setOpen(false)}
           currentPlayerSlug={currentPlayerSlug}
           currentPlayerName={currentPlayerName}
-          positionLabel={label}
           candidates={candidates}
         />
       )}

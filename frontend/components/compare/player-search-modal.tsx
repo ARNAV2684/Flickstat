@@ -31,7 +31,6 @@ interface Props {
   onClose: () => void;
   currentPlayerSlug: string;
   currentPlayerName: string;
-  positionLabel: string; // "Forwards" / "Midfielders" / "Defenders" / "Goalkeepers"
   candidates: CompareCandidate[];
 }
 
@@ -47,7 +46,6 @@ export function PlayerSearchModal({
   onClose,
   currentPlayerSlug,
   currentPlayerName,
-  positionLabel,
   candidates,
 }: Props) {
   const [query, setQuery] = useState("");
@@ -109,7 +107,7 @@ export function PlayerSearchModal({
               Compare {currentPlayerName} with…
             </p>
             <p className="text-[12px] text-white/55 mt-0.5">
-              Pick a {positionLabel.toLowerCase().replace(/s$/, "")} to compare
+              Pick any player to compare
             </p>
           </div>
           <button
@@ -139,7 +137,7 @@ export function PlayerSearchModal({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${positionLabel.toLowerCase()}…`}
+            placeholder="Search players…"
             autoFocus
             className="w-full px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.06] focus:border-white/15 outline-none text-sm text-white/85 placeholder:text-white/30 transition-colors"
           />
@@ -148,7 +146,7 @@ export function PlayerSearchModal({
         {/* Empty-state hint */}
         {query.trim().length === 0 && (
           <p className="px-4 py-1 text-[10px] font-mono uppercase tracking-[2px] text-white/30">
-            Suggested · most-played {positionLabel.toLowerCase()}
+            Suggested · most-played players
           </p>
         )}
 
@@ -156,7 +154,7 @@ export function PlayerSearchModal({
         <div className="flex-1 overflow-y-auto">
           {visible.length === 0 ? (
             <p className="px-4 py-6 text-sm text-white/40 text-center">
-              No {positionLabel.toLowerCase()} match &ldquo;{query}&rdquo;
+              No player match &ldquo;{query}&rdquo;
             </p>
           ) : (
             <ul className="divide-y divide-white/[0.04]">

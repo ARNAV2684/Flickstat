@@ -1,0 +1,101 @@
+"use client";
+
+import type { PlayerProfile } from "@/types/player";
+import { formatMarketValue } from "@/lib/utils/stats";
+
+interface Props {
+  playerA: PlayerProfile;
+  playerB: PlayerProfile;
+}
+
+/**
+ * High-level metadata comparison for the compare page.
+ * Compares non-performance metrics like Age, Height, Market Value, etc.
+ */
+export function CompareGeneral({ playerA, playerB }: Props) {
+  const ratingA = playerA.overall_rating_ws ?? 0;
+  const ratingB = playerB.overall_rating_ws ?? 0;
+
+  const rows = [
+    {
+      label: "Age",
+      valA: playerA.age_ws ? `${playerA.age_ws}` : "—",
+      valB: playerB.age_ws ? `${playerB.age_ws}` : "—",
+    },
+    {
+      label: "Height",
+      valA: playerA.height_ws ?? "—",
+      valB: playerB.height_ws ?? "—",
+    },
+    {
+      label: "Market Value",
+      valA: formatMarketValue(playerA.market_value_tm),
+      valB: formatMarketValue(playerB.market_value_tm),
+    },
+    {
+      label: "Country",
+      valA: playerA.nationality?.split(/[\n,/]/)[0].trim() ?? "—",
+      valB: playerB.nationality?.split(/[\n,/]/)[0].trim() ?? "—",
+    },
+    {
+      label: "Team",
+      valA: playerA.team_name ?? "—",
+      valB: playerB.team_name ?? "—",
+    },
+    {
+      label: "Season Rating",
+      valA: ratingA > 0 ? ratingA.toFixed(2) : "—",
+      valB: ratingB > 0 ? ratingB.toFixed(2) : "—",
+    },
+  ];
+
+  const getRatingColor = (rating: number) => {
+    if (rating >= 7) return "text-emerald-400";
+    if (rating >= 6) return "text-amber-400";
+    if (rating > 0) return "text-rose-400";
+    return "text-white/80";
+  };
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold">
+        General Information
+      </h2>
+      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] overflow-hidden">
+        {rows.map((row, i) => {
+          const isRating = row.label === "Season Rating";
+          const ratingA = isRating ? playerA.overall_rating_ws ?? 0 : 0;
+          const ratingB = isRating ? playerB.overall_rating_ws ?? 0 : 0;
+
+          return (
+            <div
+              key={row.label}
+              className={`px-3 sm:px-4 py-3 grid grid-cols-[1fr_110px_1fr] sm:grid-cols-[1fr_150px_1fr] items-center gap-1 sm:gap-2 ${
+                i > 0 ? "border-t border-white/[0.04]" : ""
+              }`}
+            >
+              <div
+                className={`text-left sm:text-center text-[13px] font-bold tabular-nums leading-tight ${
+                  isRating ? getRatingColor(ratingA) : "text-white/80"
+                }`}
+              >
+                {row.valA}
+              </div>
+              <div className="text-[9px] font-mono uppercase tracking-widest text-white/35 text-center leading-tight">
+                {row.label}
+              </div>
+              <div
+                className={`text-right sm:text-center text-[13px] font-bold tabular-nums leading-tight ${
+                  isRating ? getRatingColor(ratingB) : "text-white/80"
+                }`}
+              >
+                {row.valB}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+

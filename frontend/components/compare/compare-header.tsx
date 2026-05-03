@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { PlayerProfile } from "@/types/player";
-import { formatMarketValue } from "@/lib/utils/stats";
 
 /**
  * Two player chips side-by-side at the top of the compare page.
@@ -22,12 +21,6 @@ interface PlayerChipProps {
 
 function PlayerChip({ player }: PlayerChipProps) {
   const colour = player.colour_primary ?? "#ffffff";
-  const minutes = player.minutes_us ?? 0;
-  // Below this threshold, per-90 stats start to be statistically noisy —
-  // surfaced as a small inline warning rather than blocking the player
-  // from being compared. Same threshold as getSeasonScatter's default
-  // floor for "qualifying" players.
-  const lowMinutes = minutes > 0 && minutes < 450;
 
   return (
     <div
@@ -97,30 +90,6 @@ function PlayerChip({ player }: PlayerChipProps) {
         ) : null}
       </p>
 
-      {/* Meta — age + market value */}
-      <p className="text-[10px] text-white/35 flex flex-wrap items-center gap-x-1 leading-tight">
-        {player.age_ws != null && <span>{player.age_ws} yrs</span>}
-        {player.market_value_tm && (
-          <>
-            {player.age_ws != null && <span className="text-white/15">·</span>}
-            <span
-              className="font-semibold tabular-nums"
-              style={{ color: colour }}
-            >
-              {formatMarketValue(player.market_value_tm)}
-            </span>
-          </>
-        )}
-      </p>
-
-      {/* Minutes (with low-sample warning when applicable) */}
-      <p
-        className={`text-[10px] font-mono leading-tight tabular-nums ${
-          lowMinutes ? "text-amber-400/70" : "text-white/30"
-        }`}
-      >
-        {minutes} mins{lowMinutes ? " · low sample" : ""}
-      </p>
     </div>
   );
 }

@@ -92,7 +92,7 @@ export default async function PlayerPage({ params }: PageProps) {
     getPlayerLongBallStats(player.lens_player_id),
     getPlayerAppearanceStats(player.lens_player_id),
     getTeamsForBadges(),
-    getCompareCandidates(longToShort(positionCategory)),
+    getCompareCandidates(),
   ]);
 
   // Fetch GK events only for goalkeepers
