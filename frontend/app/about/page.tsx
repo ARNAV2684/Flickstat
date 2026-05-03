@@ -199,7 +199,7 @@ export default function AboutPage() {
               FlickStat better for everyone.
             </p>
             <a
-              href="mailto:mazeem.ajm@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
+              href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
               className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-[var(--radius-badge)] bg-accent/10 text-accent text-sm font-medium hover:bg-accent/20 transition-colors"
             >
               <svg

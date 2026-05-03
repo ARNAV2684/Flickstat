@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getTeamsForBadges } from "@/lib/queries/player";
+import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges } from "@/lib/queries/player";
 import { getCompareCandidates } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { classifyPosition, longToShort } from "@/lib/utils/position";
@@ -81,7 +81,7 @@ export default async function PlayerPage({ params }: PageProps) {
   // Compare candidates are scoped to the same position bucket as the
   // current player so cross-bucket comparisons (which the route would
   // refuse anyway) aren't even reachable from the UI.
-  const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, teams, compareCandidates] = await Promise.all([
+  const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, longBalls, appearanceStats, teams, compareCandidates] = await Promise.all([
     player.player_id_us ? getPlayerShots(player.player_id_us) : Promise.resolve([]),
     getPlayerEventStats(player.lens_player_id),
     getPlayerHeatmap(player.lens_player_id),
@@ -89,6 +89,8 @@ export default async function PlayerPage({ params }: PageProps) {
     getPlayerPasses(player.lens_player_id),
     getPlayerDefensiveActions(player.lens_player_id),
     getPlayerRadar(player.lens_player_id),
+    getPlayerLongBallStats(player.lens_player_id),
+    getPlayerAppearanceStats(player.lens_player_id),
     getTeamsForBadges(),
     getCompareCandidates(longToShort(positionCategory)),
   ]);
@@ -403,6 +405,8 @@ export default async function PlayerPage({ params }: PageProps) {
           stats={derivedStats}
           positionCategory={positionCategory}
           eventStats={eventStats}
+          longBalls={longBalls}
+          appearanceStats={appearanceStats}
           minutes={player.minutes_us}
           radarData={radarData}
           teamColour={player.colour_primary}
