@@ -14,6 +14,17 @@ export function calculateDerivedStats(
     (s) => s.result === "Goal" || s.result === "SavedShot"
   ).length;
 
+  const headed = shots.filter((s) => s.shot_type === "Head");
+  const headedOnTarget = headed.filter(
+    (s) => s.result === "Goal" || s.result === "SavedShot"
+  ).length;
+
+  const penalties = shots.filter((s) => s.situation === "Penalty");
+  const penaltiesScored = penalties.filter((s) => s.result === "Goal").length;
+  const freeKickGoals = shots.filter(
+    (s) => s.situation === "DirectFreekick" && s.result === "Goal"
+  ).length;
+
   const nineties = minutes / 90;
 
   return {
@@ -26,6 +37,12 @@ export function calculateDerivedStats(
     conversionRate: totalShots > 0 ? (goals / totalShots) * 100 : null,
     xgDifference: npxg > 0 ? goals - npxg : null,
     minutesPerGoal: goals > 0 ? minutes / goals : null,
+    headedShots: headed.length > 0 ? headed.length : null,
+    headedShotsOnTargetPct:
+      headed.length >= 3 ? (headedOnTarget / headed.length) * 100 : null,
+    penaltiesTaken: penalties.length > 0 ? penalties.length : null,
+    penaltiesScored: penalties.length > 0 ? penaltiesScored : null,
+    freeKickGoals: freeKickGoals > 0 ? freeKickGoals : null,
   };
 }
 

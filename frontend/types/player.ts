@@ -141,6 +141,14 @@ export interface DerivedPlayerStats {
   conversionRate: number | null;
   xgDifference: number | null;
   minutesPerGoal: number | null;
+  // Shot-type breakdown (Understat-derived). null when no shots.
+  // shotAccuracy above is already (Goal+SavedShot)/totalShots — same as Shots on Target %.
+  headedShots: number | null;
+  headedShotsOnTargetPct: number | null;
+  // Set-piece counts. null when zero attempts (so the row hides).
+  penaltiesTaken: number | null;
+  penaltiesScored: number | null;
+  freeKickGoals: number | null;
 }
 
 export type PositionCategory = "Forward" | "Midfielder" | "Defender" | "Goalkeeper";
@@ -258,6 +266,18 @@ export interface GoalkeeperMatchStats {
   penalties_saved: number;
 }
 
+/**
+ * Per-player appearance + clean-sheet aggregates. Differs from
+ * GoalkeeperMatchStats above by being valid for outfield players too —
+ * uses on-pitch minutes (≥60 min for clean sheet) so a CB who only
+ * played 20 min of a 0-0 doesn't get credited a clean sheet.
+ */
+export interface PlayerAppearanceStats {
+  matches_played: number;
+  goals_conceded: number;
+  clean_sheets: number;
+}
+
 export interface PlayerEventStats {
   total_passes: number;
   successful_passes: number;
@@ -279,6 +299,29 @@ export interface PlayerEventStats {
   total_take_ons: number;
   successful_take_ons: number;
   total_shots_event: number;
+  // Discipline
+  yellow_cards: number;
+  straight_red_cards: number;
+  second_yellow_cards: number;
+  fouls_committed: number;
+  fouls_won: number;
+  // On-ball / defensive detail
+  dispossessions: number;
+  challenges_lost: number;
+  blocked_passes: number;
+  // Geometric pass metrics (successful only for completion-rate semantics).
+  // Penalty area = end_x ≥ 83 AND |end_y - 50| ≤ 21 on a 0..100 pitch.
+  passes_into_box: number;
+  passes_into_final_third: number;
+  // Crosses approximated geometrically (no qualifier flag in scrape):
+  // pass from wide channel (y < 21 OR y > 79) ending in the box.
+  crosses_attempted: number;
+  crosses_completed: number;
+  // Activity in opposition penalty area (touch-flavoured events only).
+  poss_in_pen_area: number;
+  // Substitution detail from event log (Started ≈ apps − subs_on).
+  subs_on: number;
+  subs_off: number;
 }
 
 /**

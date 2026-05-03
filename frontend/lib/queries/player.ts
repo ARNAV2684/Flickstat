@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData, PlayerLongBallStats, GoalkeeperMatchStats } from "@/types/player";
+import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData, PlayerLongBallStats, GoalkeeperMatchStats, PlayerAppearanceStats } from "@/types/player";
 import type { Shot } from "@/types/feed";
 
 /**
@@ -350,6 +350,35 @@ export async function getGoalkeeperMatchStats(
     () => _getGoalkeeperMatchStatsCached(lensPlayerId),
     null,
     "getGoalkeeperMatchStats",
+  );
+}
+
+/**
+ * Per-player appearance + clean-sheet aggregates. Surfaced for defenders
+ * and goalkeepers in the Advanced Stats card.
+ */
+async function _getPlayerAppearanceStatsCached(
+  lensPlayerId: string,
+): Promise<PlayerAppearanceStats | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_player_appearance_stats", {
+    p_lens_player_id: lensPlayerId,
+  });
+
+  if (error) throw new Error(`getPlayerAppearanceStats RPC failed: ${error.message}`);
+  return data?.[0] ?? null;
+}
+
+export async function getPlayerAppearanceStats(
+  lensPlayerId: string,
+): Promise<PlayerAppearanceStats | null> {
+  return safeFallback(
+    () => _getPlayerAppearanceStatsCached(lensPlayerId),
+    null,
+    "getPlayerAppearanceStats",
   );
 }
 

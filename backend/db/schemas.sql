@@ -735,3 +735,207 @@ AS $function$
     AND COALESCE(us.minutes_us, 0) > 0
   ORDER BY COALESCE(us.minutes_us, 0) DESC, p.name ASC;
 $function$;
+
+-- ============================================================
+-- get_player_event_stats
+-- ============================================================
+-- Aggregates event-derived stats for a single player. Used by the
+-- player-profile page (Advanced Stats card) and the compare-flow stat
+-- groups. Extended (May 2026) with discipline + on-ball + geometric
+-- pass / cross / box-touch metrics.
+--
+-- Notes on the new fields:
+--   - fouls_committed / fouls_won: WhoScored splits each Foul into a
+--     symmetric pair of rows (one per side). outcome=Unsuccessful is
+--     the fouler, Successful is the fouled. Verified empirically via
+--     known frequent foulers (Casemiro 44/33).
+--   - Geometric pass metrics: coordinates 0..100 normalised attacking
+--     left-to-right. Box = end_x ≥ 83 AND |end_y - 50| ≤ 21. Final
+--     third = end_x ≥ 66.67. Crosses = pass from wide channel
+--     (y < 21 OR y > 79) ending in the box. No qualifier flag exists
+--     in our scrape so cross detection is geometric-only.
+--   - poss_in_pen_area: count of attacking-flavoured events with
+--     x ≥ 83 AND |y-50| ≤ 21 — proxy for "possessions in opp box".
+DROP FUNCTION IF EXISTS public.get_player_event_stats(uuid);
+CREATE FUNCTION public.get_player_event_stats(p_lens_player_id uuid)
+RETURNS TABLE(
+  total_passes bigint,
+  successful_passes bigint,
+  key_passes_event bigint,
+  progressive_passes bigint,
+  total_tackles bigint,
+  successful_tackles bigint,
+  total_aerials bigint,
+  successful_aerials bigint,
+  clearances bigint,
+  interceptions bigint,
+  ball_recoveries bigint,
+  saves bigint,
+  claims bigint,
+  keeper_sweeper bigint,
+  punches bigint,
+  smothers bigint,
+  keeper_pickups bigint,
+  total_take_ons bigint,
+  successful_take_ons bigint,
+  total_shots_event bigint,
+  yellow_cards bigint,
+  straight_red_cards bigint,
+  second_yellow_cards bigint,
+  fouls_committed bigint,
+  fouls_won bigint,
+  dispossessions bigint,
+  challenges_lost bigint,
+  blocked_passes bigint,
+  passes_into_box bigint,
+  passes_into_final_third bigint,
+  crosses_attempted bigint,
+  crosses_completed bigint,
+  poss_in_pen_area bigint,
+  subs_on bigint,
+  subs_off bigint
+)
+LANGUAGE sql STABLE SECURITY DEFINER
+AS $function$
+  SELECT
+    COUNT(*) FILTER (WHERE e.event_type = 'Pass'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Pass' AND e.outcome = 'Successful'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Pass' AND e.is_key_pass = true),
+    COUNT(*) FILTER (WHERE e.event_type = 'Pass' AND e.is_progressive = true),
+    COUNT(*) FILTER (WHERE e.event_type = 'Tackle'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Tackle' AND e.outcome = 'Successful'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Aerial'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Aerial' AND e.outcome = 'Successful'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Clearance'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Interception'),
+    COUNT(*) FILTER (WHERE e.event_type = 'BallRecovery'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Save'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Claim'),
+    COUNT(*) FILTER (WHERE e.event_type = 'KeeperSweeper'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Punch'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Smother'),
+    COUNT(*) FILTER (WHERE e.event_type = 'KeeperPickup'),
+    COUNT(*) FILTER (WHERE e.event_type = 'TakeOn'),
+    COUNT(*) FILTER (WHERE e.event_type = 'TakeOn' AND e.outcome = 'Successful'),
+    COUNT(*) FILTER (WHERE e.event_type IN ('MissedShots','SavedShot','ShotOnPost','Goal')),
+    COUNT(*) FILTER (WHERE e.event_type = 'Card' AND e.card_type = 'Yellow'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Card' AND e.card_type = 'Red'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Card' AND e.card_type = 'SecondYellow'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Foul' AND e.outcome = 'Unsuccessful'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Foul' AND e.outcome = 'Successful'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Dispossessed'),
+    COUNT(*) FILTER (WHERE e.event_type = 'Challenge'),
+    COUNT(*) FILTER (WHERE e.event_type = 'BlockedPass'),
+    COUNT(*) FILTER (WHERE e.event_type='Pass' AND e.outcome='Successful' AND e.end_x >= 83 AND ABS(e.end_y - 50) <= 21),
+    COUNT(*) FILTER (WHERE e.event_type='Pass' AND e.outcome='Successful' AND e.end_x >= 66.67 AND e.x < 66.67),
+    COUNT(*) FILTER (WHERE e.event_type='Pass' AND (e.y < 21 OR e.y > 79) AND e.end_x >= 83 AND ABS(e.end_y - 50) <= 21),
+    COUNT(*) FILTER (WHERE e.event_type='Pass' AND e.outcome='Successful' AND (e.y < 21 OR e.y > 79) AND e.end_x >= 83 AND ABS(e.end_y - 50) <= 21),
+    COUNT(*) FILTER (WHERE e.event_type IN ('Pass','BallTouch','TakeOn','Goal','MissedShots','SavedShot','ShotOnPost') AND e.x >= 83 AND ABS(e.y - 50) <= 21),
+    COUNT(*) FILTER (WHERE e.event_type = 'SubstitutionOn'),
+    COUNT(*) FILTER (WHERE e.event_type = 'SubstitutionOff')
+  FROM raw_whoscored_events_players e
+  JOIN player_external_ids pei
+    ON pei.external_id = e.player_id_ws
+    AND pei.provider = 'whoscored'
+  WHERE pei.lens_player_id = p_lens_player_id;
+$function$;
+
+-- ============================================================
+-- get_player_appearance_stats
+-- ============================================================
+-- Per-player appearance + clean-sheet aggregates. Used by the player-
+-- profile Advanced Stats card for defenders + goalkeepers (clean sheets
+-- and goals conceded rows).
+--
+-- Definitions (FotMob/Opta-aligned):
+--   matches_played   = appearance count (lineups + sub-on events).
+--   goals_conceded   = sum of opposition's match-level score across
+--                      appearances. Uses canonical `matches.home_score`/
+--                      `away_score` rather than counting Goal events,
+--                      because (a) own goals are attributed to the OG
+--                      scorer's team in the events table — would be
+--                      filtered out — and (b) stoppage-time goals
+--                      (minute > 90) sit outside any sensible on-pitch
+--                      window. Match-level score is what FotMob uses.
+--   clean_sheets     = appearances where opp_score = 0 AND on-pitch
+--                      window ≥ 60 minutes (industry standard).
+--
+-- Team-name resolution: WhoScored uses inconsistent strings between
+-- raw_whoscored_lineups (e.g. "Man Utd") and raw_whoscored_matches
+-- (e.g. "Manchester United"). Both spellings are aliased in
+-- team_external_ids, so we canonicalise via lens_team_id rather than
+-- string-comparing names directly.
+CREATE OR REPLACE FUNCTION public.get_player_appearance_stats(
+  p_lens_player_id uuid
+)
+RETURNS TABLE(
+  matches_played integer,
+  goals_conceded integer,
+  clean_sheets integer
+)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+  WITH apps AS (
+    SELECT DISTINCT
+      l.match_id_ws,
+      tei.lens_team_id AS player_team_id,
+      l.is_starter,
+      CASE WHEN l.is_starter THEN 0
+           ELSE (
+             SELECT MIN(e.minute)
+             FROM raw_whoscored_events_players e
+             WHERE e.match_id_ws = l.match_id_ws
+               AND e.player_id_ws = l.player_id_ws
+               AND e.event_type = 'SubstitutionOn'
+           )
+      END AS on_min,
+      COALESCE(
+        (
+          SELECT MIN(e.minute)
+          FROM raw_whoscored_events_players e
+          WHERE e.match_id_ws = l.match_id_ws
+            AND e.player_id_ws = l.player_id_ws
+            AND e.event_type = 'SubstitutionOff'
+        ),
+        90
+      ) AS off_min
+    FROM raw_whoscored_lineups l
+    JOIN player_external_ids pei
+      ON pei.external_id = l.player_id_ws
+      AND pei.provider = 'whoscored'
+    JOIN team_external_ids tei
+      ON tei.external_id = l.team_name_ws
+      AND tei.provider = 'whoscored'
+    WHERE pei.lens_player_id = p_lens_player_id
+  ),
+  per_match AS (
+    SELECT
+      a.on_min,
+      a.off_min,
+      CASE
+        WHEN tei_h.lens_team_id = a.player_team_id THEN m.away_score
+        WHEN tei_a.lens_team_id = a.player_team_id THEN m.home_score
+      END AS opp_score
+    FROM apps a
+    LEFT JOIN raw_whoscored_matches wsm
+      ON wsm.whoscored_match_id::text = a.match_id_ws
+    LEFT JOIN team_external_ids tei_h
+      ON tei_h.external_id = wsm.home_team AND tei_h.provider = 'whoscored'
+    LEFT JOIN team_external_ids tei_a
+      ON tei_a.external_id = wsm.away_team AND tei_a.provider = 'whoscored'
+    LEFT JOIN match_external_ids mei
+      ON mei.external_id = a.match_id_ws
+      AND mei.provider = 'whoscored'
+    LEFT JOIN matches m
+      ON m.lens_match_id = mei.lens_match_id
+  )
+  SELECT
+    COUNT(*)::int,
+    COALESCE(SUM(opp_score), 0)::int,
+    COUNT(*) FILTER (
+      WHERE opp_score = 0
+        AND (off_min - COALESCE(on_min, 0)) >= 60
+    )::int
+  FROM per_match;
+$function$;
