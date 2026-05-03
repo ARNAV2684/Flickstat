@@ -26,14 +26,14 @@ import type { PositionCategoryShort } from "@/lib/utils/position";
  */
 
 async function _getCompareCandidatesCached(
-  positionCat: PositionCategoryShort,
+  positionCat?: PositionCategoryShort | null,
 ): Promise<CompareCandidate[]> {
   "use cache";
   cacheLife("max");
   cacheTag("player");
 
   const { data, error } = await supabase.rpc("get_compare_candidates", {
-    p_position_cat: positionCat,
+    p_position_cat: positionCat === "all" ? null : positionCat,
   });
 
   if (error) throw new Error(`getCompareCandidates RPC failed: ${error.message}`);
@@ -41,7 +41,7 @@ async function _getCompareCandidatesCached(
 }
 
 export async function getCompareCandidates(
-  positionCat: PositionCategoryShort,
+  positionCat?: PositionCategoryShort | null,
 ): Promise<CompareCandidate[]> {
   return safeFallback(
     () => _getCompareCandidatesCached(positionCat),

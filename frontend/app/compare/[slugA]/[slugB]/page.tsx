@@ -6,13 +6,17 @@ import {
   getPlayerRadar,
   getPlayerEventStats,
   getPlayerLongBallStats,
+  getPlayerTouchEvents,
   getGoalkeeperMatchStats,
 } from "@/lib/queries/player";
 import { getTopScorers } from "@/lib/queries/landing";
+import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
 import { resolveCompareColours } from "@/lib/utils/compare-colours";
 import { CompareHeader } from "@/components/compare/compare-header";
+import { CompareGeneral } from "@/components/compare/compare-general";
 import { CompareRadar } from "@/components/compare/compare-radar";
+import { CompareHeatmap } from "@/components/compare/compare-heatmap";
 import { CompareStatTable } from "@/components/compare/compare-stat-table";
 import { Shareable } from "@/components/ui/shareable";
 
@@ -108,14 +112,10 @@ export default async function ComparePage({ params }: PageProps) {
   // UI but a hand-typed URL could still try.
   if (profileA.lens_player_id === profileB.lens_player_id) notFound();
 
-  // Bucket-level position guard. The radar uses position-relative
-  // percentile baselines, so a Forward vs Goalkeeper comparison
-  // produces nonsense (Saka has more goals than van Dijk, sure — that's
-  // not interesting). Block at the route level so we don't paint a
-  // misleading page.
+  // Bucket-level position guard removed to allow any-to-any comparison.
+  // We default to Player A's position category for the stat groups 
+  // (radar metrics, table rows) so the comparison has a stable baseline.
   const posA = classifyPosition(profileA.positions_ws, profileA.position);
-  const posB = classifyPosition(profileB.positions_ws, profileB.position);
-  if (posA !== posB) notFound();
   const positionCat = posA;
   const isGK = positionCat === "Goalkeeper";
 
@@ -128,8 +128,11 @@ export default async function ComparePage({ params }: PageProps) {
     eventsB,
     longBallsA,
     longBallsB,
+    touchEventsA,
+    touchEventsB,
     gkStatsA,
     gkStatsB,
+    _standings,
   ] = await Promise.all([
     getPlayerRadar(profileA.lens_player_id),
     getPlayerRadar(profileB.lens_player_id),
@@ -137,13 +140,18 @@ export default async function ComparePage({ params }: PageProps) {
     getPlayerEventStats(profileB.lens_player_id),
     getPlayerLongBallStats(profileA.lens_player_id),
     getPlayerLongBallStats(profileB.lens_player_id),
+    getPlayerTouchEvents(profileA.lens_player_id),
+    getPlayerTouchEvents(profileB.lens_player_id),
     isGK
       ? getGoalkeeperMatchStats(profileA.lens_player_id)
       : Promise.resolve(null),
     isGK
       ? getGoalkeeperMatchStats(profileB.lens_player_id)
       : Promise.resolve(null),
+    getLeagueStandings(),
   ]);
+
+  const standings = _standings || [];
 
   // Resolve the two display colours up front — Player A keeps their
   // team primary, Player B falls back to their secondary (or a
@@ -226,6 +234,11 @@ export default async function ComparePage({ params }: PageProps) {
         <div className="space-y-5">
           <CompareHeader playerA={profileA} playerB={profileB} />
 
+          <CompareGeneral
+            playerA={profileA}
+            playerB={profileB}
+          />
+
           {showRadar ? (
             <Shareable
               filename={`flickstat-compare-radar-${slugA}-vs-${slugB}`}
@@ -293,6 +306,14 @@ export default async function ComparePage({ params }: PageProps) {
               </div>
             </div>
           )}
+
+          <CompareHeatmap
+            playerA={profileA}
+            playerB={profileB}
+            eventsA={touchEventsA}
+            eventsB={touchEventsB}
+            standings={standings}
+          />
 
           <Shareable
             filename={`flickstat-compare-stats-${slugA}-vs-${slugB}`}

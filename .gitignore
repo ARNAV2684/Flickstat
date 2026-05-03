@@ -65,3 +65,12 @@ next-env.d.ts
 coverage/
 .nyc_output/
 .vercel/
+.cursor/
+.code-review-graph/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.cursorrules
+.mcp.json
+.opencode.json
+.windsurfrules
