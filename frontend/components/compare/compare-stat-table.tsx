@@ -118,18 +118,57 @@ export function CompareStatTable({
           </div>
         ))}
 
-        {/* Tally footer — neutral, no verdict */}
-        <div className="border-t border-white/[0.06] px-4 py-3 flex items-center justify-center gap-2 text-[11px] font-mono text-white/55 flex-wrap">
-          <span style={{ color: cA }}>{nameA}</span>
-          <span className="text-white/30">leads</span>
+        {/* Tally footer — per-section breakdown plus an overall total.
+            Grid template MATCHES the stat rows above (1fr | 110/150px |
+            1fr) so labels are vertically aligned with the row labels and
+            the numbers sit symmetrically on either side. */}
+        <div className="border-t border-white/[0.06] px-3 sm:px-4 pt-3 pb-2">
+          <p className="text-[9px] font-mono uppercase tracking-[2px] text-white/30 mb-2 text-center">
+            Section Tally
+          </p>
+          <div className="space-y-1">
+            {tally.bySection.map((s) => {
+              if (s.total === 0) return null;
+              return (
+                <div
+                  key={s.label}
+                  className="grid grid-cols-[1fr_110px_1fr] sm:grid-cols-[1fr_150px_1fr] items-center gap-1 sm:gap-2 text-[11px] font-mono"
+                >
+                  <span
+                    className="tabular-nums text-center"
+                    style={{ color: s.a > s.b ? cA : "rgba(255,255,255,0.35)" }}
+                  >
+                    {s.a}
+                  </span>
+                  <span className="text-white/40 uppercase tracking-wide text-[9px] text-center">
+                    {s.label}
+                  </span>
+                  <span
+                    className="tabular-nums text-center"
+                    style={{ color: s.b > s.a ? cB : "rgba(255,255,255,0.35)" }}
+                  >
+                    {s.b}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Overall total — neutral, no verdict.
+            Single-line, no-wrap, smaller font on mobile so the "tied N"
+            chunk doesn't overflow onto a second line on narrow viewports.
+            We drop "leads" — the coloured name + bold count communicate
+            who's leading without the extra word. */}
+        <div className="border-t border-white/[0.06] px-3 sm:px-4 py-3 flex items-center justify-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-mono text-white/55 whitespace-nowrap overflow-hidden">
+          <span style={{ color: cA }} className="truncate">{nameA}</span>
           <span className="font-bold text-white/80 tabular-nums">{tally.a}</span>
-          <span className="text-white/20 mx-1">·</span>
-          <span style={{ color: cB }}>{nameB}</span>
-          <span className="text-white/30">leads</span>
+          <span className="text-white/20">·</span>
+          <span style={{ color: cB }} className="truncate">{nameB}</span>
           <span className="font-bold text-white/80 tabular-nums">{tally.b}</span>
           {tally.ties > 0 && (
             <>
-              <span className="text-white/20 mx-1">·</span>
+              <span className="text-white/20">·</span>
               <span className="text-white/30">tied</span>
               <span className="font-bold text-white/80 tabular-nums">{tally.ties}</span>
             </>

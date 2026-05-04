@@ -12,6 +12,12 @@ interface KeyStatsStripProps {
   positionCategory: PositionCategory;
   eventStats: PlayerEventStats | null;
   teamColour?: string | null;
+  /**
+   * Override the section heading. Defaults to "Key Numbers" (the
+   * profile-page label). The compare flow passes the player's name so
+   * a stacked pair is clearly labelled per side.
+   */
+  title?: string;
 }
 
 function pct(num: number, den: number): string {
@@ -105,7 +111,7 @@ function goalkeeperStats(_player: PlayerProfile, ev: PlayerEventStats | null): K
   ];
 }
 
-export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour }: KeyStatsStripProps) {
+export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour, title }: KeyStatsStripProps) {
   let stats: KeyStat[];
 
   switch (positionCategory) {
@@ -132,7 +138,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
   return (
     <div>
       <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
-        Key Numbers
+        {title ?? "Key Numbers"}
       </h2>
 
       {/* Scroll container with fade edges */}
