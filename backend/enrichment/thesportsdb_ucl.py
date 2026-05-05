@@ -69,6 +69,14 @@ TEAM_COUNTRY_HINT = {
     "Atletico": "Spain",   # accent-stripped fallback
 }
 
+# Manual search aliases when BSD's club name doesn't match TSDB's.
+# TSDB stores PSG without the hyphen and Bayern under the English name.
+# Tried in order; the first non-empty result set wins.
+TEAM_NAME_ALIASES: dict[str, list[str]] = {
+    "Paris Saint-Germain": ["Paris Saint Germain", "PSG"],
+    "FC Bayern München":   ["Bayern Munich", "Bayern"],
+}
+
 # Player matching thresholds
 NAME_FUZZ_THRESHOLD = 88   # 0-100, rapidfuzz.token_set_ratio
 
@@ -143,17 +151,29 @@ def _country_hint_for(team_name: str) -> str | None:
     return None
 
 
-def _match_team(team_name: str, results: list[dict]) -> dict | None:
-    """Pick the best TSDB result. Match on normalised name + country hint."""
+def _match_team(
+    team_name: str,
+    results: list[dict],
+    successful_query: str | None = None,
+) -> dict | None:
+    """Pick the best TSDB result. Match on normalised name + country hint.
+
+    `successful_query` is the search string that actually produced the
+    results (may differ from `team_name` when an alias was used). The
+    matcher tries normalised-name agreement against both forms.
+    """
     if not results:
         return None
 
-    norm_ours = normalize_team(team_name)
     expect_country = _country_hint_for(team_name)
+    accepted_norms = {normalize_team(team_name)}
+    if successful_query:
+        accepted_norms.add(normalize_team(successful_query))
 
-    # Pass 1 — exact normalised name + country agreement
+    # Pass 1 — exact normalised name (against BSD name OR the alias used)
+    #          + country agreement
     for r in results:
-        if normalize_team(r.get("strTeam", "")) != norm_ours:
+        if normalize_team(r.get("strTeam", "")) not in accepted_norms:
             continue
         if expect_country is None:
             return r
@@ -162,15 +182,18 @@ def _match_team(team_name: str, results: list[dict]) -> dict | None:
 
     # Pass 2 — name agreement only (loosen country)
     for r in results:
-        if normalize_team(r.get("strTeam", "")) == norm_ours:
+        if normalize_team(r.get("strTeam", "")) in accepted_norms:
             return r
 
-    # Pass 3 — country agreement + fuzzy name (last resort)
+    # Pass 3 — country agreement + fuzzy name (last resort).
+    # Compare against whichever query produced the results to keep the
+    # signal honest when an alias was used.
     if expect_country:
+        compare_to = successful_query or team_name
         for r in results:
             if (r.get("strCountry") or "").lower() != expect_country.lower():
                 continue
-            if fuzz.token_set_ratio(team_name, r.get("strTeam", "")) >= 90:
+            if fuzz.token_set_ratio(compare_to, r.get("strTeam", "")) >= 85:
                 return r
 
     return None
@@ -196,25 +219,38 @@ def enrich_teams(dry_run: bool = False) -> dict:
             stats["matched"] += 1
             continue
 
-        # Try original name first, then a stripped variant
-        results = tsdb_search_team(name)
-        time.sleep(TSDB_REQUEST_DELAY)
+        # Build the list of search variations to try, in order:
+        # 1) the BSD name as-is
+        # 2) any explicit aliases for this club (TSDB stores PSG / Bayern
+        #    under different names than BSD does)
+        # 3) a generic prefix/suffix-stripped variant
+        candidates: list[str] = [name]
+        for key, aliases in TEAM_NAME_ALIASES.items():
+            if key in name:
+                candidates.extend(aliases)
+                break
+        stripped = (
+            name.replace("FC ", "")
+                .replace(" FC", "")
+                .replace("AFC ", "")
+                .replace("CF ", "")
+                .replace(" CF", "")
+                .strip()
+        )
+        if stripped not in candidates:
+            candidates.append(stripped)
 
-        if not results:
-            stripped = (
-                name.replace("FC ", "")
-                    .replace(" FC", "")
-                    .replace("AFC ", "")
-                    .replace("CF ", "")
-                    .replace(" CF", "")
-                    .strip()
-            )
-            if stripped != name:
-                log.info(f"    Retrying with: '{stripped}'")
-                results = tsdb_search_team(stripped)
-                time.sleep(TSDB_REQUEST_DELAY)
+        results: list[dict] = []
+        successful_query: str | None = None
+        for q in candidates:
+            log.info(f"    Searching with: '{q}'")
+            results = tsdb_search_team(q)
+            time.sleep(TSDB_REQUEST_DELAY)
+            if results:
+                successful_query = q
+                break
 
-        matched = _match_team(name, results)
+        matched = _match_team(name, results, successful_query=successful_query)
         if not matched:
             log.warning(f"    No matching TSDB team for '{name}' (results={len(results)})")
             stats["failed"] += 1
