@@ -58,6 +58,17 @@ TSDB_API_KEY = os.environ.get("TSDB_API_KEY", "003797")
 TSDB_API_BASE = f"https://www.thesportsdb.com/api/v1/json/{TSDB_API_KEY}"
 TSDB_REQUEST_DELAY = 1.5   # Seconds between API calls (rate limit)
 
+# ─── BSD (UCL 2025/26 — archival, drops at season end) ───
+# REST API used only for the four-club Champions League knockout coverage.
+# Every BSD-related artefact (raw_bsd_* tables, this config block, the
+# scraper, the enrichment script, the frontend route) is deliberately
+# isolated so DROPping it after the final leaves the PL pipeline untouched.
+BSD_API_TOKEN     = os.environ.get("BSD_API_TOKEN")
+BSD_BASE_URL      = "https://sports.bzzoiro.com/api/v2"
+BSD_REQUEST_DELAY = 1.0    # Seconds between API calls (be polite — IP allowlisted)
+BSD_BATCH_SIZE    = 200    # Rows per Supabase upsert call
+BSD_UCL_LEAGUE_ID = 7      # Confirmed via /events/202968/ (PSG vs Bayern SF leg 1)
+
 # ─── Resolver ────────────────────────────────────────────
 FUZZY_MATCH_THRESHOLD = 0.85   # rapidfuzz score cutoff
 
