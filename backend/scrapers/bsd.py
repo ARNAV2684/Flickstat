@@ -544,34 +544,55 @@ def upsert_player_stats(event_id: int, player_stats: list[dict]) -> int:
     return len(rows)
 
 
+def _safe_get(path: str) -> Any | None:
+    """Like _get, but turns persistent failures into a logged None instead
+    of raising. Used for the four "soft" sub-endpoints (stats, incidents,
+    lineups, player-stats) so a 504 on one doesn't block the others.
+    """
+    try:
+        return _get(path)
+    except BSDError as e:
+        logger.warning(f"  skip {path}: {e}")
+        return None
+
+
 def process_event_details(event_id: int) -> None:
     """Fetch + persist stats / incidents / lineups / player-stats for one event.
 
-    Uses the match's home/away team IDs from raw_bsd_matches to label
-    lineup rows (so the lineups join is cheap on the read side).
+    Each sub-endpoint is fetched independently — if BSD 504s one of them,
+    the others still land. Re-running the scraper later will pick up the
+    missing piece without re-fetching the ones already persisted.
+    Only the event-detail call is a hard prerequisite; without it we
+    don't know home/away team IDs, status, etc.
     """
-    detail   = _get(f"events/{event_id}/")
-    stats    = _get(f"events/{event_id}/stats/")          if detail.get("status") == "finished" else None
-    incidents= _get(f"events/{event_id}/incidents/")      if detail.get("status") == "finished" else None
-    lineups  = _get(f"events/{event_id}/lineups/")
-    pstats   = _get(f"events/{event_id}/player-stats/")   if detail.get("status") == "finished" else None
+    detail = _get(f"events/{event_id}/")
+    is_finished = detail.get("status") == "finished"
+
+    stats     = _safe_get(f"events/{event_id}/stats/")        if is_finished else None
+    incidents = _safe_get(f"events/{event_id}/incidents/")    if is_finished else None
+    lineups   = _safe_get(f"events/{event_id}/lineups/")
+    pstats    = _safe_get(f"events/{event_id}/player-stats/") if is_finished else None
 
     upsert_match(detail, stats=stats)
 
-    n_shots = upsert_shots(event_id, (stats or {}).get("shotmap", []))
-    n_inc   = upsert_incidents(event_id, (incidents or {}).get("incidents", []))
+    n_shots = upsert_shots(event_id, (stats or {}).get("shotmap", [])) if stats else None
+    n_inc   = upsert_incidents(event_id, (incidents or {}).get("incidents", [])) if incidents else None
     n_lu    = upsert_lineups(
         event_id,
         (lineups or {}).get("lineups") or {},
         home_team_id=detail.get("home_team_id"),
         away_team_id=detail.get("away_team_id"),
-    )
-    n_back  = backfill_player_api_ids((lineups or {}).get("lineups") or {})
-    n_ps    = upsert_player_stats(event_id, (pstats or {}).get("player_stats", []))
+    ) if lineups else None
+    n_back  = backfill_player_api_ids((lineups or {}).get("lineups") or {}) if lineups else None
+    n_ps    = upsert_player_stats(event_id, (pstats or {}).get("player_stats", [])) if pstats else None
+
+    def _fmt(v: int | None) -> str:
+        return "skip" if v is None else str(v)
 
     logger.info(
-        f"  ✓ event {event_id}: shots={n_shots} incidents={n_inc} "
-        f"lineup_rows={n_lu} player_stats={n_ps} api_id_backfilled={n_back}"
+        f"  ✓ event {event_id}: shots={_fmt(n_shots)} incidents={_fmt(n_inc)} "
+        f"lineup_rows={_fmt(n_lu)} player_stats={_fmt(n_ps)} "
+        f"api_id_backfilled={_fmt(n_back)}"
     )
 
 
