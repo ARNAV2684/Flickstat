@@ -97,14 +97,19 @@ def _headers() -> dict[str, str]:
     return {"Authorization": f"Token {BSD_API_TOKEN}"}
 
 
-def _get(path: str, params: dict | None = None, retries: int = 3) -> Any:
-    """GET /api/v2/{path} with auth + polite delay + linear retry."""
+def _get(path: str, params: dict | None = None, retries: int = 4) -> Any:
+    """GET /api/v2/{path} with auth + polite delay + linear retry.
+
+    Timeout is generous (90s) because BSD's cold-cache responses on
+    /events/{id}/stats/ regularly run 25-45s. A tight 30s timeout
+    burns a retry attempt on every slow call for no reason.
+    """
     url = f"{BSD_BASE_URL.rstrip('/')}/{path.lstrip('/')}"
     last_err: Exception | None = None
     for attempt in range(retries):
         try:
             time.sleep(BSD_REQUEST_DELAY)
-            resp = requests.get(url, headers=_headers(), params=params, timeout=30)
+            resp = requests.get(url, headers=_headers(), params=params, timeout=90)
             if resp.status_code == 403:
                 raise BSDError(
                     f"403 from BSD ({resp.text!r}). "
