@@ -74,8 +74,8 @@ logger = get_logger("scrapers.bsd")
 UCL_TEAM_IDS: dict[str, int] = {
     "Paris Saint-Germain": 114,
     "FC Bayern München":   79,
-    # "Arsenal":           ???,
-    # "Atlético Madrid":   ???,
+    "Arsenal":           18,
+    "Atlético Madrid":   54,
 }
 
 # UCL knockout round_names we keep. Anything else (group-stage etc.) we
