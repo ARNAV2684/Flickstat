@@ -88,16 +88,23 @@ export function PlayerSearchModal({
   }, []);
 
   return (
+    // Outer container sized to the *dynamic* viewport (100dvh) so iOS
+    // Safari shrinks it when the keyboard appears. Modal is centred
+    // both axes so it floats above the keyboard with breathing room
+    // rather than getting flush-pushed against it (bottom-sheet style
+    // looked cramped when the keyboard ate the bottom 45% of screen).
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+      className="fixed left-0 right-0 top-0 h-[100dvh] z-50 flex items-center justify-center px-3 sm:px-0"
       onClick={onClose}
     >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
-      {/* Modal panel — bottom-sheet on mobile, centred card on desktop */}
+      {/* Modal panel — centred card on every breakpoint. max-h uses dvh
+          so the panel itself respects the visible viewport when the
+          on-screen keyboard is open on iOS. */}
       <div
-        className="relative w-full sm:max-w-md sm:mx-auto bg-bg-card border border-white/[0.08] sm:rounded-[var(--radius-card)] rounded-t-[var(--radius-card)] flex flex-col max-h-[85vh] sm:max-h-[80vh]"
+        className="relative w-full max-w-md mx-auto bg-bg-card border border-white/[0.08] rounded-[var(--radius-card)] flex flex-col max-h-[75dvh] sm:max-h-[80dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
