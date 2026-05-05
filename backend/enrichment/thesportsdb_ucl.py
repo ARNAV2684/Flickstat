@@ -73,7 +73,7 @@ TEAM_COUNTRY_HINT = {
 # TSDB stores PSG without the hyphen and Bayern under the English name.
 # Tried in order; the first non-empty result set wins.
 TEAM_NAME_ALIASES: dict[str, list[str]] = {
-    "Paris Saint-Germain": ["Paris Saint Germain", "PSG"],
+    "Paris Saint-Germain": ["Paris SG", "Paris Saint Germain", "PSG"],
     "FC Bayern München":   ["Bayern Munich", "Bayern"],
 }
 
