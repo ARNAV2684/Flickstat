@@ -118,61 +118,155 @@ export function CompareStatTable({
           </div>
         ))}
 
-        {/* Tally footer — per-section breakdown plus an overall total.
-            Grid template MATCHES the stat rows above (1fr | 110/150px |
-            1fr) so labels are vertically aligned with the row labels and
-            the numbers sit symmetrically on either side. */}
-        <div className="border-t border-white/[0.06] px-3 sm:px-4 pt-3 pb-2">
-          <p className="text-[9px] font-mono uppercase tracking-[2px] text-white/30 mb-2 text-center">
-            Section Tally
-          </p>
-          <div className="space-y-1">
+        {/* Tally footer — visual progress bars showing each player's
+            dominance per category. Club colours fill from left (Player A)
+            and right (Player B), with neutral gap for ties. */}
+        <div className="border-t border-white/[0.06] px-3 sm:px-4 pt-4 pb-3">
+          <div className="space-y-3">
             {tally.bySection.map((s) => {
               if (s.total === 0) return null;
+              const aPct = (s.a / s.total) * 100;
+              const bPct = (s.b / s.total) * 100;
+              const sectionLeader =
+                s.a > s.b ? "A" : s.b > s.a ? "B" : "tie";
               return (
-                <div
-                  key={s.label}
-                  className="grid grid-cols-[1fr_110px_1fr] sm:grid-cols-[1fr_150px_1fr] items-center gap-1 sm:gap-2 text-[11px] font-mono"
-                >
-                  <span
-                    className="tabular-nums text-center"
-                    style={{ color: s.a > s.b ? cA : "rgba(255,255,255,0.35)" }}
-                  >
-                    {s.a}
-                  </span>
-                  <span className="text-white/40 uppercase tracking-wide text-[9px] text-center">
-                    {s.label}
-                  </span>
-                  <span
-                    className="tabular-nums text-center"
-                    style={{ color: s.b > s.a ? cB : "rgba(255,255,255,0.35)" }}
-                  >
-                    {s.b}
-                  </span>
+                <div key={s.label}>
+                  {/* Section label + counts */}
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span
+                      className="text-[12px] sm:text-[13px] font-bold tabular-nums"
+                      style={{
+                        color:
+                          sectionLeader === "A"
+                            ? cA
+                            : "rgba(255,255,255,0.35)",
+                      }}
+                    >
+                      {s.a}
+                    </span>
+                    <span className="text-[9px] font-mono uppercase tracking-[1.5px] text-white/40">
+                      {s.label}
+                    </span>
+                    <span
+                      className="text-[12px] sm:text-[13px] font-bold tabular-nums"
+                      style={{
+                        color:
+                          sectionLeader === "B"
+                            ? cB
+                            : "rgba(255,255,255,0.35)",
+                      }}
+                    >
+                      {s.b}
+                    </span>
+                  </div>
+                  {/* Progress bar */}
+                  <div className="relative h-[6px] rounded-full overflow-hidden bg-white/[0.06] flex">
+                    {/* Player A fill — left side */}
+                    <div
+                      className="h-full rounded-l-full transition-all duration-500 ease-out"
+                      style={{
+                        width: `${aPct}%`,
+                        backgroundColor: cA,
+                        opacity: sectionLeader === "A" ? 1 : 0.45,
+                      }}
+                    />
+                    {/* Tie gap — transparent middle (bg shows through) */}
+                    <div className="h-full flex-1" />
+                    {/* Player B fill — right side */}
+                    <div
+                      className="h-full rounded-r-full transition-all duration-500 ease-out"
+                      style={{
+                        width: `${bPct}%`,
+                        backgroundColor: cB,
+                        opacity: sectionLeader === "B" ? 1 : 0.45,
+                      }}
+                    />
+                  </div>
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* Overall total — neutral, no verdict.
-            Single-line, no-wrap, smaller font on mobile so the "tied N"
-            chunk doesn't overflow onto a second line on narrow viewports.
-            We drop "leads" — the coloured name + bold count communicate
-            who's leading without the extra word. */}
-        <div className="border-t border-white/[0.06] px-3 sm:px-4 py-3 flex items-center justify-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-mono text-white/55 whitespace-nowrap overflow-hidden">
-          <span style={{ color: cA }} className="truncate">{nameA}</span>
-          <span className="font-bold text-white/80 tabular-nums">{tally.a}</span>
-          <span className="text-white/20">·</span>
-          <span style={{ color: cB }} className="truncate">{nameB}</span>
-          <span className="font-bold text-white/80 tabular-nums">{tally.b}</span>
-          {tally.ties > 0 && (
-            <>
-              <span className="text-white/20">·</span>
-              <span className="text-white/30">tied</span>
-              <span className="font-bold text-white/80 tabular-nums">{tally.ties}</span>
-            </>
-          )}
+        {/* Overall summary bar — larger, with names and total counts */}
+        <div className="border-t border-white/[0.06] px-3 sm:px-4 pt-4 pb-3">
+          {(() => {
+            const totalCompared = tally.a + tally.b + tally.ties;
+            if (totalCompared === 0) return null;
+            const overallAPct = (tally.a / totalCompared) * 100;
+            const overallBPct = (tally.b / totalCompared) * 100;
+            const overallLeader =
+              tally.a > tally.b ? "A" : tally.b > tally.a ? "B" : "tie";
+            return (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="text-[12px] sm:text-[13px] font-bold truncate max-w-[100px] sm:max-w-[140px]"
+                      style={{ color: cA }}
+                    >
+                      {nameA}
+                    </span>
+                    <span
+                      className="text-[14px] sm:text-[16px] font-black tabular-nums"
+                      style={{
+                        color:
+                          overallLeader === "A"
+                            ? cA
+                            : "rgba(255,255,255,0.35)",
+                      }}
+                    >
+                      {tally.a}
+                    </span>
+                  </div>
+                  {tally.ties > 0 && (
+                    <span className="text-[10px] font-mono text-white/25 tabular-nums">
+                      {tally.ties} tied
+                    </span>
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="text-[14px] sm:text-[16px] font-black tabular-nums"
+                      style={{
+                        color:
+                          overallLeader === "B"
+                            ? cB
+                            : "rgba(255,255,255,0.35)",
+                      }}
+                    >
+                      {tally.b}
+                    </span>
+                    <span
+                      className="text-[12px] sm:text-[13px] font-bold truncate max-w-[100px] sm:max-w-[140px]"
+                      style={{ color: cB }}
+                    >
+                      {nameB}
+                    </span>
+                  </div>
+                </div>
+                {/* Overall bar — taller for emphasis */}
+                <div className="relative h-[8px] rounded-full overflow-hidden bg-white/[0.06] flex">
+                  <div
+                    className="h-full rounded-l-full transition-all duration-500 ease-out"
+                    style={{
+                      width: `${overallAPct}%`,
+                      backgroundColor: cA,
+                      opacity: overallLeader === "A" ? 1 : 0.5,
+                    }}
+                  />
+                  <div className="h-full flex-1" />
+                  <div
+                    className="h-full rounded-r-full transition-all duration-500 ease-out"
+                    style={{
+                      width: `${overallBPct}%`,
+                      backgroundColor: cB,
+                      opacity: overallLeader === "B" ? 1 : 0.5,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>
