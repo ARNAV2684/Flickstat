@@ -364,6 +364,14 @@ def upsert_shots(event_id: int, shotmap: list[dict]) -> int:
     rows = [_shot_row(event_id, s) for s in shotmap]
     if not rows:
         return 0
+    # Dedupe by composite key. NULLS NOT DISTINCT on the constraint
+    # makes NULL coords collide with each other, but Supabase's batch
+    # upsert can't update the same target row twice in one statement.
+    # Last-write-wins inside the batch.
+    deduped: dict[tuple, dict] = {}
+    for r in rows:
+        deduped[(r["bsd_event_id"], r["minute"], r["bsd_api_id"], r["pos_x"], r["pos_y"])] = r
+    rows = list(deduped.values())
     for i in range(0, len(rows), BSD_BATCH_SIZE):
         chunk = rows[i:i + BSD_BATCH_SIZE]
         supabase.table("raw_bsd_shots") \
@@ -411,6 +419,14 @@ def upsert_incidents(event_id: int, incidents: list[dict]) -> int:
     rows = [_incident_row(event_id, i) for i in incidents]
     if not rows:
         return 0
+    # Dedupe by composite key (see comment on upsert_shots).
+    deduped: dict[tuple, dict] = {}
+    for r in rows:
+        deduped[(
+            r["bsd_event_id"], r["type"], r["minute"],
+            r["player_id"], r["player_in_id"], r["player_out_id"],
+        )] = r
+    rows = list(deduped.values())
     for i in range(0, len(rows), BSD_BATCH_SIZE):
         chunk = rows[i:i + BSD_BATCH_SIZE]
         supabase.table("raw_bsd_incidents") \
