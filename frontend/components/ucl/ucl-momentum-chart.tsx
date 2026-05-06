@@ -1,4 +1,5 @@
 import type { UclTeam } from "@/types/ucl";
+import { pickTeamColours } from "@/lib/utils/ucl-colours";
 
 /** BSD's per-minute pressure index. v > 0 = home pressure, v < 0
  *  = away. Render as a divergent area chart on a 90-min x-axis,
@@ -22,8 +23,7 @@ export function UclMomentumChart({ momentum, homeTeam, awayTeam }: Props) {
   const xScale = (m: number) => PAD_X + ((m - xMin) / Math.max(0.001, xMax - xMin)) * (W - 2 * PAD_X);
   const yScale = (v: number) => H / 2 - (v / vMax) * (H / 2 - PAD_Y);
 
-  const hc = homeTeam.colour_primary ?? "#3b82f6";
-  const ac = awayTeam.colour_primary ?? "#ef4444";
+  const { home: hc, away: ac } = pickTeamColours(homeTeam, awayTeam);
 
   // Build an area path that fills toward the centre line.
   const makeArea = (sign: 1 | -1) => {

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { UclMatchFull } from "@/types/ucl";
+import { pickTeamColours } from "@/lib/utils/ucl-colours";
 
 function formatKickoff(iso: string | null): string {
   if (!iso) return "";
@@ -20,8 +21,9 @@ export function UclMatchHeader({ data }: Props) {
   const finished = match.status === "finished";
   const live = match.status === "inprogress";
   const haveScore = match.home_score !== null && match.away_score !== null;
-  const homeColour = home_team?.colour_primary ?? "#1e1b4b";
-  const awayColour = away_team?.colour_primary ?? "#1e1b4b";
+  const { home: homeColour, away: awayColour } = pickTeamColours(
+    home_team ?? {}, away_team ?? {}, { home: "#1e1b4b", away: "#1e1b4b" },
+  );
 
   return (
     <header className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a1f4d]/95 via-[#091641]/95 to-[#050b22]/95 backdrop-blur-md ring-1 ring-white/10 text-white">

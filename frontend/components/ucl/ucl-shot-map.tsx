@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { UclShot, UclTeam } from "@/types/ucl";
+import { pickTeamColours } from "@/lib/utils/ucl-colours";
 
 /** Single horizontal pitch — home attacks right, away attacks left.
  *  Dot radius = sqrt(xG); goals filled solid, others outlined.
@@ -51,8 +52,7 @@ function fmt(s: string | null): string { return (s ?? "").replace(/-/g, " "); }
 function cap(s: string | null): string { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
 
 export function UclShotMap({ shots, homeTeam, awayTeam }: Props) {
-  const hc = homeTeam.colour_primary ?? "#3b82f6";
-  const ac = awayTeam.colour_primary ?? "#ef4444";
+  const { home: hc, away: ac } = pickTeamColours(homeTeam, awayTeam);
   const [hovered, setHovered] = useState<Projected | null>(null);
   const projected = shots.map((s) => project(s, hc, ac)).filter((p): p is Projected => p !== null);
 

@@ -1,4 +1,5 @@
 import type { UclMatchShell, UclTeam, UclTeamStats } from "@/types/ucl";
+import { pickTeamColours } from "@/lib/utils/ucl-colours";
 
 /**
  * Team stats panel — head-to-head bars for the metrics BSD ships
@@ -51,8 +52,7 @@ export function UclTeamStats({ match, homeTeam, awayTeam }: Props) {
     { label: "Fouls",          home: num(h, "fouls"),            away: num(a, "fouls"), invert: true },
   ].filter((r) => r.home || r.away);
 
-  const hc = homeTeam.colour_primary ?? "#3b82f6";
-  const ac = awayTeam.colour_primary ?? "#ef4444";
+  const { home: hc, away: ac } = pickTeamColours(homeTeam, awayTeam);
 
   return (
     <div className="rounded-xl bg-white/[0.04] backdrop-blur-md ring-1 ring-white/10 overflow-hidden">

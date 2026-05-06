@@ -1,4 +1,5 @@
 import type { UclTeam } from "@/types/ucl";
+import { pickTeamColours } from "@/lib/utils/ucl-colours";
 
 /** Cumulative xG over the match, both sides — step chart so each
  *  jump represents a shot. End values are the team xG totals. */
@@ -30,8 +31,7 @@ export function UclXgCurve({ data, homeTeam, awayTeam }: Props) {
     return d;
   };
 
-  const hc = homeTeam.colour_primary ?? "#3b82f6";
-  const ac = awayTeam.colour_primary ?? "#ef4444";
+  const { home: hc, away: ac } = pickTeamColours(homeTeam, awayTeam);
   const finalHome = data[data.length - 1].cum_home;
   const finalAway = data[data.length - 1].cum_away;
 
