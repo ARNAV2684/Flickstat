@@ -21,6 +21,7 @@ import { CompareGeneral } from "@/components/compare/compare-general";
 import { CompareRadar } from "@/components/compare/compare-radar";
 import { CompareHeatmap } from "@/components/compare/compare-heatmap";
 import { CompareStatTable } from "@/components/compare/compare-stat-table";
+import { CompareShotMap } from "@/components/compare/compare-shot-map";
 import { KeyStatsStrip } from "@/components/player/key-stats-strip";
 import { Shareable } from "@/components/ui/shareable";
 
@@ -389,6 +390,27 @@ export default async function ComparePage({ params }: PageProps) {
             eventsB={touchEventsB}
             standings={standings}
           />
+
+          {/* Shot map comparison — placed between heatmap and stat table.
+              Same GK-vs-outfield suppression as the stat table. */}
+          {!isGKvsOutfield && (shotsA.length > 0 || shotsB.length > 0) && (
+            <Shareable
+              filename={`flickstat-compare-shotmap-${slugA}-vs-${slugB}`}
+              shareTitle={`${profileA.name} vs ${profileB.name} — Shot Map Comparison`}
+              bgColor="#0a0a0a"
+              exportContext={exportContext}
+            >
+              <CompareShotMap
+                playerA={profileA}
+                playerB={profileB}
+                shotsA={shotsA}
+                shotsB={shotsB}
+                colourA={cA}
+                colourB={cB}
+                standings={standings}
+              />
+            </Shareable>
+          )}
 
           {isGKvsOutfield ? (
             <div className="space-y-6">
