@@ -37,6 +37,7 @@ import { TitleRace } from "@/components/home/title-race";
 import { GoldenBootRace } from "@/components/home/golden-boot-race";
 import { FormTable } from "@/components/home/form-table";
 import { XgSplits } from "@/components/home/xg-splits";
+import { UclBand } from "@/components/home/ucl-band";
 
 export async function HomeContent() {
   /* ── Stage 1: parallel data fetch ──────────────────────
@@ -178,6 +179,11 @@ export async function HomeContent() {
         <p className="text-[12px] md:text-[13px] text-white/30 font-medium">
           Stats that hit different.
         </p>
+      </div>
+
+      {/* ── UCL band ── (archival: remove this block + the import after the final) */}
+      <div className="mb-6 md:mb-10">
+        <UclBand />
       </div>
 
       <div className="space-y-8 md:space-y-10">

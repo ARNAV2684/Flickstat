@@ -938,4 +938,399 @@ AS $function$
         AND (off_min - COALESCE(on_min, 0)) >= 60
     )::int
   FROM per_match;
-$function$;
+
+-- ============================================================
+-- UCL 2025/26 — BSD Provider (isolated, season-archival)
+-- ============================================================
+-- These tables are deliberately NOT linked to the canonical Lens
+-- layer (players / teams / matches). UCL data lives only here so
+-- it cannot contaminate Premier League aggregations. Frontend
+-- reads the raw_bsd_* tables directly via UCL-only RPCs.
+--
+-- End-of-season cleanup is a single migration:
+--   DROP TABLE IF EXISTS raw_bsd_player_stats, raw_bsd_lineups,
+--                        raw_bsd_incidents, raw_bsd_shots,
+--                        raw_bsd_matches, raw_bsd_players,
+--                        raw_bsd_teams;
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS raw_bsd_teams (
+    bsd_team_id        INT PRIMARY KEY,
+    name               TEXT NOT NULL,
+    short_name         TEXT,
+    country            TEXT,
+    venue_id           INT,
+    badge_url          TEXT,
+    logo_url           TEXT,
+    colour_primary     TEXT,
+    colour_secondary   TEXT,
+    raw_payload        JSONB,
+    scraped_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_bsd_players (
+    bsd_player_id   INT PRIMARY KEY,
+    bsd_api_id      INT,                  -- backfilled from lineups; nullable
+    bsd_team_id     INT,
+    name            TEXT NOT NULL,
+    short_name      TEXT,
+    position        TEXT,                 -- G / D / M / F
+    jersey_number   TEXT,                 -- TEXT to absorb int/string skew across endpoints
+    date_of_birth   DATE,
+    nationality     TEXT,
+    height_cm       INT,
+    preferred_foot  TEXT,
+    photo_url       TEXT,
+    cutout_url      TEXT,
+    raw_payload     JSONB,
+    scraped_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_bsd_players_api_id   ON raw_bsd_players(bsd_api_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_players_team_id  ON raw_bsd_players(bsd_team_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_players_dob_name ON raw_bsd_players(date_of_birth, name);
+
+CREATE TABLE IF NOT EXISTS raw_bsd_matches (
+    bsd_event_id              INT PRIMARY KEY,
+    bsd_league_id             INT,
+    bsd_season_id             INT,
+    home_team_id              INT,
+    away_team_id              INT,
+    home_team                 TEXT,
+    away_team                 TEXT,
+    home_coach_id             INT,
+    away_coach_id             INT,
+    referee_id                INT,
+    venue_id                  INT,
+    event_date                TIMESTAMPTZ,
+    status                    TEXT,
+    round_number              INT,
+    round_name                TEXT,
+    group_name                TEXT,
+    period                    TEXT,
+    current_minute            INT,
+    home_score                INT,
+    away_score                INT,
+    home_score_ht             INT,
+    away_score_ht             INT,
+    extra_time_score          JSONB,
+    penalty_shootout          JSONB,
+    is_local_derby            BOOLEAN,
+    is_neutral_ground         BOOLEAN,
+    travel_distance_km        INT,
+    weather                   JSONB,
+    pitch_condition           INT,
+    attendance                INT,
+    live_websocket            BOOLEAN,
+    -- Match-level analytics (folded in to keep table count at 7):
+    team_stats_home           JSONB,
+    team_stats_away           JSONB,
+    team_stats_first_half     JSONB,
+    team_stats_second_half    JSONB,
+    momentum                  JSONB,
+    average_positions         JSONB,
+    xg_per_minute             JSONB,
+    raw_payload               JSONB,
+    scraped_at                TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_bsd_matches_league ON raw_bsd_matches(bsd_league_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_matches_date   ON raw_bsd_matches(event_date);
+
+CREATE TABLE IF NOT EXISTS raw_bsd_shots (
+    bsd_shot_id     BIGSERIAL PRIMARY KEY,        -- synthesised; BSD shotmap has no natural PK
+    bsd_event_id    INT NOT NULL,
+    minute          INT,
+    added_time      INT,
+    bsd_api_id      INT,                          -- shooter; joins raw_bsd_players.bsd_api_id
+    is_home         BOOLEAN,
+    xg              NUMERIC,
+    xgot            NUMERIC,
+    shot_type       TEXT,                         -- save | miss | block | post | goal
+    goal_type       TEXT,                         -- regular | penalty (null if not goal)
+    situation       TEXT,                         -- corner | assisted | set-piece | regular | fast-break | penalty
+    body_part       TEXT,                         -- head | right-foot | left-foot
+    pos_x           NUMERIC,
+    pos_y           NUMERIC,
+    pos_z           NUMERIC,
+    gm_x            NUMERIC,
+    gm_y            NUMERIC,
+    gm_z            NUMERIC,
+    gm_label        TEXT,
+    block_x         NUMERIC,
+    block_y         NUMERIC,
+    block_z         NUMERIC,
+    raw_payload     JSONB,
+    scraped_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_bsd_shots_natural UNIQUE (bsd_event_id, minute, bsd_api_id, pos_x, pos_y)
+);
+CREATE INDEX IF NOT EXISTS idx_bsd_shots_event  ON raw_bsd_shots(bsd_event_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_shots_api_id ON raw_bsd_shots(bsd_api_id);
+
+CREATE TABLE IF NOT EXISTS raw_bsd_incidents (
+    bsd_incident_id     BIGSERIAL PRIMARY KEY,
+    bsd_event_id        INT NOT NULL,
+    type                TEXT NOT NULL,            -- period | substitution | injuryTime | card | varDecision | goal
+    minute              INT,
+    added_time          INT,
+    is_home             BOOLEAN,
+    text                TEXT,                     -- "FT", "HT" labels for period rows
+    player_id           INT,                      -- BSD PK; cards/goals/VAR
+    player_in_id        INT,                      -- subs
+    player_out_id       INT,                      -- subs
+    card_type           TEXT,                     -- yellow | red | yellowRed
+    goal_type           TEXT,                     -- regular | penalty
+    assist_player_id    INT,                      -- extracted from sequence[].assist:true at scrape time
+    decision            TEXT,                     -- VAR
+    confirmed           BOOLEAN,                  -- VAR
+    length              INT,                      -- injuryTime
+    home_score          INT,
+    away_score          INT,
+    sequence            JSONB,                    -- preserved for future build-up viz
+    raw_payload         JSONB,
+    scraped_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_bsd_incidents_natural UNIQUE
+      (bsd_event_id, type, minute, player_id, player_in_id, player_out_id)
+);
+CREATE INDEX IF NOT EXISTS idx_bsd_incidents_event  ON raw_bsd_incidents(bsd_event_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_incidents_player ON raw_bsd_incidents(player_id);
+
+CREATE TABLE IF NOT EXISTS raw_bsd_lineups (
+    bsd_lineup_id           BIGSERIAL PRIMARY KEY,
+    bsd_event_id            INT NOT NULL,
+    bsd_team_id             INT NOT NULL,
+    is_home                 BOOLEAN,
+    bsd_player_id           INT NOT NULL,
+    bsd_api_id              INT,
+    name                    TEXT,
+    position                TEXT,
+    jersey_number           TEXT,
+    is_starter              BOOLEAN,
+    formation               TEXT,                  -- side-level, denormalised onto each row
+    rating                  NUMERIC,
+    goals                   INT,
+    yellow_card             BOOLEAN,
+    red_card                BOOLEAN,
+    sub_in                  INT,
+    sub_out                 INT,
+    replaces_player_id      INT,
+    replaced_by_player_id   INT,
+    raw_payload             JSONB,
+    scraped_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_bsd_lineups_natural UNIQUE (bsd_event_id, bsd_player_id)
+);
+CREATE INDEX IF NOT EXISTS idx_bsd_lineups_event  ON raw_bsd_lineups(bsd_event_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_lineups_team   ON raw_bsd_lineups(bsd_team_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_lineups_player ON raw_bsd_lineups(bsd_player_id);
+
+CREATE TABLE IF NOT EXISTS raw_bsd_player_stats (
+    bsd_player_stat_id  INT PRIMARY KEY,           -- 'id' field from BSD payload — already a stable PK
+    bsd_event_id        INT NOT NULL,
+    bsd_player_id       INT NOT NULL,
+    bsd_team_id         INT NOT NULL,
+    minutes_played      INT,
+    rating              NUMERIC,
+    goals               INT,
+    goal_assist         INT,
+    expected_goals      NUMERIC,
+    expected_assists    NUMERIC,
+    total_shots         INT,
+    shots_on_target     INT,
+    total_pass          INT,
+    accurate_pass       INT,
+    key_pass            INT,
+    total_tackle        INT,
+    interception        INT,
+    yellow_card         INT,
+    red_card            INT,
+    saves               INT,
+    raw_payload         JSONB,
+    scraped_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_bsd_player_stats_event  ON raw_bsd_player_stats(bsd_event_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_player_stats_player ON raw_bsd_player_stats(bsd_player_id);
+CREATE INDEX IF NOT EXISTS idx_bsd_player_stats_team   ON raw_bsd_player_stats(bsd_team_id);
+
+-- RLS — anon read-only, matching the raw_understat_shots_players pattern.
+-- Service-role writes from the Python scrapers bypass RLS.
+ALTER TABLE raw_bsd_teams        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE raw_bsd_players      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE raw_bsd_matches      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE raw_bsd_shots        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE raw_bsd_incidents    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE raw_bsd_lineups      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE raw_bsd_player_stats ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY anon_read_bsd_teams        ON raw_bsd_teams        FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_bsd_players      ON raw_bsd_players      FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_bsd_matches      ON raw_bsd_matches      FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_bsd_shots        ON raw_bsd_shots        FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_bsd_incidents    ON raw_bsd_incidents    FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_bsd_lineups      ON raw_bsd_lineups      FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_bsd_player_stats ON raw_bsd_player_stats FOR SELECT TO anon USING (true);
+
+-- ─── UCL constraint hardening ────────────────────────────────
+-- BSD's incidents table has many rows with NULL player_id columns
+-- (period markers, injury-time announcements, VAR decisions). The
+-- default Postgres UNIQUE treats NULLs as distinct, which would let
+-- duplicates accumulate on every re-run of the scraper. Same risk
+-- exists on shots if a payload ever ships without coords. Both
+-- constraints use NULLS NOT DISTINCT so re-runs upsert in place.
+ALTER TABLE raw_bsd_incidents DROP CONSTRAINT uq_bsd_incidents_natural;
+ALTER TABLE raw_bsd_incidents ADD CONSTRAINT uq_bsd_incidents_natural
+  UNIQUE NULLS NOT DISTINCT
+  (bsd_event_id, type, minute, player_id, player_in_id, player_out_id);
+
+ALTER TABLE raw_bsd_shots DROP CONSTRAINT uq_bsd_shots_natural;
+ALTER TABLE raw_bsd_shots ADD CONSTRAINT uq_bsd_shots_natural
+  UNIQUE NULLS NOT DISTINCT
+  (bsd_event_id, minute, bsd_api_id, pos_x, pos_y);
+
+-- ─── UCL frontend RPCs ───────────────────────────────────────
+-- Two thin reads over the raw_bsd_* layer used by the Next.js app.
+-- get_ucl_fixtures() drives the bracket / landing page; get_ucl_match()
+-- returns the full per-match payload (lineups, shots, incidents,
+-- player stats, team stats) in a single JSONB call. The latter
+-- includes a server-side bridge to canonical players so Arsenal
+-- entries pick up their existing PL photos via (date_of_birth +
+-- last-name token) match.
+
+
+ALTER TABLE raw_bsd_lineups ADD COLUMN IF NOT EXISTS lineup_index INT;
+
+CREATE OR REPLACE FUNCTION public.get_ucl_fixtures()
+RETURNS JSONB
+LANGUAGE sql STABLE
+AS $func$
+  SELECT COALESCE(jsonb_agg(row ORDER BY (row->>'event_date')::timestamptz NULLS LAST), '[]'::jsonb)
+  FROM (
+    SELECT jsonb_build_object(
+      'bsd_event_id',   m.bsd_event_id,
+      'event_date',     m.event_date,
+      'status',         m.status,
+      'round_name',     m.round_name,
+      'round_number',   m.round_number,
+      'home_team_id',   m.home_team_id,
+      'away_team_id',   m.away_team_id,
+      'home_team',      m.home_team,
+      'away_team',      m.away_team,
+      'home_score',     m.home_score,
+      'away_score',     m.away_score,
+      'home_score_ht',  m.home_score_ht,
+      'away_score_ht',  m.away_score_ht,
+      'period',         m.period,
+      'home_badge_url', COALESCE(th.badge_url,      cth.badge_url),
+      'away_badge_url', COALESCE(ta.badge_url,      cta.badge_url),
+      'home_colour',    COALESCE(th.colour_primary, cth.colour_primary),
+      'away_colour',    COALESCE(ta.colour_primary, cta.colour_primary)
+    ) AS row
+    FROM raw_bsd_matches m
+    LEFT JOIN raw_bsd_teams th ON th.bsd_team_id = m.home_team_id
+    LEFT JOIN raw_bsd_teams ta ON ta.bsd_team_id = m.away_team_id
+    LEFT JOIN teams cth ON lower(cth.name) = lower(th.name)
+    LEFT JOIN teams cta ON lower(cta.name) = lower(ta.name)
+  ) t;
+$func$;
+
+CREATE OR REPLACE FUNCTION public.get_ucl_match(p_bsd_event_id INT)
+RETURNS JSONB
+LANGUAGE sql STABLE
+AS $func$
+WITH bsd_to_lens AS (
+  SELECT DISTINCT ON (bp.bsd_player_id)
+    bp.bsd_player_id, p.lens_player_id,
+    p.photo_url AS canon_photo_url, p.cutout_url AS canon_cutout_url
+  FROM raw_bsd_players bp
+  JOIN players p
+    ON p.deleted_at IS NULL
+   AND p.date_of_birth = bp.date_of_birth
+   AND (
+        -- Last-word match: handles "M. Ødegaard" vs "Martin Ødegaard"
+        lower(regexp_replace(p.name,  '.* ', '')) = lower(regexp_replace(bp.name, '.* ', ''))
+        -- First-word match: handles canonical mononyms like "Gabriel"
+        -- vs BSD "Gabriel Magalhães"
+        OR lower(split_part(p.name,  ' ', 1)) = lower(split_part(bp.name, ' ', 1))
+       )
+  ORDER BY bp.bsd_player_id, p.created_at
+),
+team_with_canon AS (
+  SELECT t.bsd_team_id, t.name, t.short_name, t.country,
+    COALESCE(t.badge_url, ct.badge_url) AS badge_url,
+    COALESCE(t.logo_url, ct.logo_url) AS logo_url,
+    COALESCE(t.colour_primary, ct.colour_primary) AS colour_primary,
+    COALESCE(t.colour_secondary, ct.colour_secondary) AS colour_secondary
+  FROM raw_bsd_teams t LEFT JOIN teams ct ON lower(ct.name) = lower(t.name)
+)
+SELECT jsonb_build_object(
+  'match', (SELECT to_jsonb(m) FROM raw_bsd_matches m WHERE m.bsd_event_id = p_bsd_event_id),
+  'home_team', (SELECT to_jsonb(t) FROM team_with_canon t JOIN raw_bsd_matches m ON m.home_team_id = t.bsd_team_id WHERE m.bsd_event_id = p_bsd_event_id),
+  'away_team', (SELECT to_jsonb(t) FROM team_with_canon t JOIN raw_bsd_matches m ON m.away_team_id = t.bsd_team_id WHERE m.bsd_event_id = p_bsd_event_id),
+  'lineups', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'bsd_lineup_id', l.bsd_lineup_id, 'bsd_team_id', l.bsd_team_id,
+                'is_home', l.is_home, 'bsd_player_id', l.bsd_player_id, 'bsd_api_id', l.bsd_api_id,
+                'name', l.name, 'position', l.position, 'jersey_number', l.jersey_number,
+                'is_starter', l.is_starter, 'formation', l.formation,
+                'lineup_index', l.lineup_index,
+                'rating', l.rating, 'goals', l.goals,
+                'yellow_card', l.yellow_card, 'red_card', l.red_card,
+                'sub_in', l.sub_in, 'sub_out', l.sub_out,
+                'replaces_player_id', l.replaces_player_id, 'replaced_by_player_id', l.replaced_by_player_id,
+                'photo_url',  COALESCE(b2l.canon_photo_url,  bp.photo_url),
+                'cutout_url', COALESCE(b2l.canon_cutout_url, bp.cutout_url),
+                'lens_player_id', b2l.lens_player_id
+              ) ORDER BY l.is_home DESC, l.is_starter DESC,
+                         l.lineup_index NULLS LAST, l.sub_in NULLS LAST, l.bsd_player_id), '[]'::jsonb)
+              FROM raw_bsd_lineups l
+              LEFT JOIN raw_bsd_players bp ON bp.bsd_player_id = l.bsd_player_id
+              LEFT JOIN bsd_to_lens b2l ON b2l.bsd_player_id = l.bsd_player_id
+              WHERE l.bsd_event_id = p_bsd_event_id),
+  'shots', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+              'bsd_shot_id', s.bsd_shot_id, 'minute', s.minute, 'added_time', s.added_time,
+              'bsd_api_id', s.bsd_api_id, 'is_home', s.is_home,
+              'xg', s.xg, 'xgot', s.xgot, 'shot_type', s.shot_type, 'goal_type', s.goal_type,
+              'situation', s.situation, 'body_part', s.body_part,
+              'pos_x', s.pos_x, 'pos_y', s.pos_y, 'gm_x', s.gm_x, 'gm_y', s.gm_y, 'gm_z', s.gm_z,
+              'gm_label', s.gm_label, 'block_x', s.block_x, 'block_y', s.block_y,
+              'player_name', bp.name
+            ) ORDER BY s.minute, s.added_time NULLS FIRST), '[]'::jsonb)
+            FROM raw_bsd_shots s LEFT JOIN raw_bsd_players bp ON bp.bsd_api_id = s.bsd_api_id
+            WHERE s.bsd_event_id = p_bsd_event_id),
+  'incidents', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                  'bsd_incident_id', i.bsd_incident_id, 'type', i.type,
+                  'minute', i.minute, 'added_time', i.added_time, 'is_home', i.is_home, 'text', i.text,
+                  'player_id', i.player_id, 'player_in_id', i.player_in_id, 'player_out_id', i.player_out_id,
+                  'card_type', i.card_type, 'goal_type', i.goal_type,
+                  'assist_player_id', i.assist_player_id,
+                  'decision', i.decision, 'confirmed', i.confirmed, 'length', i.length,
+                  'home_score', i.home_score, 'away_score', i.away_score,
+                  'player_name',        COALESCE(bp_main.name,   i.raw_payload->>'player'),
+                  'player_in_name',     COALESCE(bp_in.name,     i.raw_payload->>'player_in'),
+                  'player_out_name',    COALESCE(bp_out.name,    i.raw_payload->>'player_out'),
+                  'assist_player_name', COALESCE(bp_assist.name, i.raw_payload->>'assist')
+                ) ORDER BY i.minute NULLS FIRST, i.added_time NULLS FIRST, i.bsd_incident_id), '[]'::jsonb)
+                FROM raw_bsd_incidents i
+                LEFT JOIN raw_bsd_players bp_main   ON bp_main.bsd_player_id   = i.player_id
+                LEFT JOIN raw_bsd_players bp_in     ON bp_in.bsd_player_id     = i.player_in_id
+                LEFT JOIN raw_bsd_players bp_out    ON bp_out.bsd_player_id    = i.player_out_id
+                LEFT JOIN raw_bsd_players bp_assist ON bp_assist.bsd_player_id = i.assist_player_id
+                WHERE i.bsd_event_id = p_bsd_event_id),
+  'player_stats', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                     'bsd_player_stat_id', ps.bsd_player_stat_id,
+                     'bsd_player_id', ps.bsd_player_id, 'bsd_team_id', ps.bsd_team_id,
+                     'minutes_played', ps.minutes_played, 'rating', ps.rating,
+                     'goals', ps.goals, 'goal_assist', ps.goal_assist,
+                     'expected_goals', ps.expected_goals, 'expected_assists', ps.expected_assists,
+                     'total_shots', ps.total_shots, 'shots_on_target', ps.shots_on_target,
+                     'total_pass', ps.total_pass, 'accurate_pass', ps.accurate_pass, 'key_pass', ps.key_pass,
+                     'total_tackle', ps.total_tackle, 'interception', ps.interception,
+                     'yellow_card', ps.yellow_card, 'red_card', ps.red_card, 'saves', ps.saves,
+                     'name', bp.name, 'short_name', bp.short_name,
+                     'position', bp.position, 'jersey_number', bp.jersey_number,
+                     'photo_url',  COALESCE(b2l.canon_photo_url,  bp.photo_url),
+                     'cutout_url', COALESCE(b2l.canon_cutout_url, bp.cutout_url),
+                     'lens_player_id', b2l.lens_player_id
+                   ) ORDER BY ps.bsd_team_id, ps.minutes_played DESC), '[]'::jsonb)
+                   FROM raw_bsd_player_stats ps
+                   LEFT JOIN raw_bsd_players bp  ON bp.bsd_player_id  = ps.bsd_player_id
+                   LEFT JOIN bsd_to_lens     b2l ON b2l.bsd_player_id = ps.bsd_player_id
+                   WHERE ps.bsd_event_id = p_bsd_event_id)
+);
+$func$;
