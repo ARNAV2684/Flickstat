@@ -4,6 +4,13 @@ import Link from "next/link";
 import { getUclFixtures } from "@/lib/queries/ucl";
 import { UclBracket } from "@/components/ucl/ucl-bracket";
 
+/** Only one season exists for this archival route — adding generateStaticParams
+ *  prerenders the landing at build time so the layout's client-side hooks
+ *  (usePathname etc.) don't trigger Cache Components' uncached-data error. */
+export async function generateStaticParams() {
+  return [{ season: "2025-26" }];
+}
+
 export const metadata: Metadata = {
   title: "UEFA Champions League 2025/26 | FlickStat",
   description:
