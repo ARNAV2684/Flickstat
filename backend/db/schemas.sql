@@ -1242,7 +1242,13 @@ WITH bsd_to_lens AS (
   JOIN players p
     ON p.deleted_at IS NULL
    AND p.date_of_birth = bp.date_of_birth
-   AND lower(regexp_replace(p.name,  '.* ', '')) = lower(regexp_replace(bp.name, '.* ', ''))
+   AND (
+        -- Last-word match: handles "M. Ødegaard" vs "Martin Ødegaard"
+        lower(regexp_replace(p.name,  '.* ', '')) = lower(regexp_replace(bp.name, '.* ', ''))
+        -- First-word match: handles canonical mononyms like "Gabriel"
+        -- vs BSD "Gabriel Magalhães"
+        OR lower(split_part(p.name,  ' ', 1)) = lower(split_part(bp.name, ' ', 1))
+       )
   ORDER BY bp.bsd_player_id, p.created_at
 ),
 team_with_canon AS (

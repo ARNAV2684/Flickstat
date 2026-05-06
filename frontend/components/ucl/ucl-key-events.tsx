@@ -79,8 +79,27 @@ function Body({ inc, side }: { inc: UclIncident; side: "left" | "right" }) {
   }
 }
 
+/** Skip BSD junk rows: incidents whose minute is negative (BSD ships
+ *  these for unverified post-FT events) or whose only player text is
+ *  "Unknown". Period rows pass through unconditionally. */
+function isUsable(inc: UclIncident): boolean {
+  if (inc.type === "period") return true;
+  if (inc.minute != null && inc.minute < 0) return false;
+  if (inc.type === "card" || inc.type === "goal" || inc.type === "varDecision") {
+    const name = (inc.player_name ?? "").trim();
+    if (!name || name.toLowerCase() === "unknown") return false;
+  }
+  if (inc.type === "substitution") {
+    const inName  = (inc.player_in_name  ?? "").trim();
+    const outName = (inc.player_out_name ?? "").trim();
+    if ((!inName || inName.toLowerCase() === "unknown") &&
+        (!outName || outName.toLowerCase() === "unknown")) return false;
+  }
+  return true;
+}
+
 export function UclKeyEvents({ incidents }: Props) {
-  const filtered = incidents.filter((i) => RELEVANT.has(i.type));
+  const filtered = incidents.filter((i) => RELEVANT.has(i.type) && isUsable(i));
   if (filtered.length === 0) {
     return (
       <div className="rounded-xl bg-white/[0.04] backdrop-blur-md ring-1 ring-white/10 p-6 text-center text-sm text-white/50">
