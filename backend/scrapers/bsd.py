@@ -423,12 +423,21 @@ def upsert_incidents(event_id: int, incidents: list[dict]) -> int:
 
 
 def _lineup_rows(event_id: int, lineups: dict) -> list[dict]:
-    """Flatten the home/away lineup payload to one row per appearance."""
+    """Flatten the home/away lineup payload to one row per appearance.
+
+    `lineup_index` preserves BSD's array order from the source payload.
+    BSD ships players in tactical order (GK first, then defence, then
+    midfield, then attack), and downstream rendering needs that order
+    to lay out a formation diagram correctly. Without it, ORDER BY
+    bsd_player_id reshuffles players into ID order which scrambles
+    positions on the pitch.
+    """
     rows: list[dict] = []
     for side in ("home", "away"):
         side_data = lineups.get(side) or {}
         formation = side_data.get("formation")
         is_home   = (side == "home")
+        idx = 0
         for is_starter, group in (
             (True,  side_data.get("players")     or []),
             (False, side_data.get("substitutes") or []),
@@ -436,7 +445,7 @@ def _lineup_rows(event_id: int, lineups: dict) -> list[dict]:
             for p in group:
                 rows.append({
                     "bsd_event_id":          event_id,
-                    "bsd_team_id":           None,  # filled in by run_phase_event_details after match lookup
+                    "bsd_team_id":           None,
                     "is_home":               is_home,
                     "bsd_player_id":         p["player_id"],
                     "bsd_api_id":            p.get("api_id"),
@@ -446,6 +455,7 @@ def _lineup_rows(event_id: int, lineups: dict) -> list[dict]:
                                               if p.get("jersey_number") is not None else None),
                     "is_starter":            is_starter,
                     "formation":             formation,
+                    "lineup_index":          idx,
                     "rating":                p.get("rating"),
                     "goals":                 p.get("goals"),
                     "yellow_card":           p.get("yellow_card"),
@@ -456,6 +466,7 @@ def _lineup_rows(event_id: int, lineups: dict) -> list[dict]:
                     "replaced_by_player_id": p.get("replaced_by_player_id"),
                     "raw_payload":           p,
                 })
+                idx += 1
     return rows
 
 
