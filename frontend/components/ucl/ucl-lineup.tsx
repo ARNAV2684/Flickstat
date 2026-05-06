@@ -34,12 +34,17 @@ function surname(name: string | null): string {
 function PlayerChip({ p }: { p: UclLineupEntry }) {
   const label = surname(p.name);
   const initials = label.slice(0, 2).toUpperCase();
+  // Prefer transparent cutout when available (Bayern/PSG/Atléti via
+  // BSD enrichment). Fall back to photo_url for Arsenal — the
+  // canonical PL pipeline stored thumbs only, not cutouts, for those
+  // players. Final fallback: muted initials placeholder.
+  const imgSrc = p.cutout_url ?? p.photo_url;
   return (
     <div className="flex flex-col items-center gap-1 px-1">
       <div className="relative">
-        {p.cutout_url ? (
+        {imgSrc ? (
           <Image
-            src={p.cutout_url}
+            src={imgSrc}
             alt={p.name ?? ""}
             width={56} height={56}
             className="size-14 rounded-full bg-black/30 object-cover ring-2 ring-white/30"
