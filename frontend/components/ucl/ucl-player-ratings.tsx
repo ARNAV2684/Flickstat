@@ -70,7 +70,7 @@ function TeamTable({ team, stats }: { team: UclTeam; stats: UclPlayerStat[] }) {
                     {c.key === "rating" && p.rating != null ? (
                       <span className="rounded bg-emerald-500/90 px-1.5 py-0.5 text-black">{p.rating.toFixed(1)}</span>
                     ) : (
-                      fmt((p as Record<string, unknown>)[c.key], c.key)
+                      fmt((p as unknown as Record<string, unknown>)[c.key], c.key)
                     )}
                   </td>
                 ))}
