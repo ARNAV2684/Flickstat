@@ -1,0 +1,84 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { getUclMatch, getAllUclEventIds } from "@/lib/queries/ucl";
+import { UclMatchHeader } from "@/components/ucl/ucl-match-header";
+import { UclKeyEvents } from "@/components/ucl/ucl-key-events";
+import { UclLineup } from "@/components/ucl/ucl-lineup";
+import { UclShotMap } from "@/components/ucl/ucl-shot-map";
+
+interface PageProps {
+  params: Promise<{ season: string; event_id: string }>;
+}
+
+export async function generateStaticParams() {
+  const ids = await getAllUclEventIds();
+  return ids.map((id) => ({ season: "2025-26", event_id: String(id) }));
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { event_id } = await params;
+  const data = await getUclMatch(Number(event_id));
+  if (!data) return { title: "UCL Match | FlickStat" };
+
+  const { match, home_team, away_team } = data;
+  const played = match.home_score !== null && match.away_score !== null;
+  const headline = played
+    ? `${home_team.name} ${match.home_score}-${match.away_score} ${away_team.name}`
+    : `${home_team.name} vs ${away_team.name}`;
+  const description = `${headline} · UEFA Champions League · ${match.round_name ?? ""}`;
+
+  return {
+    title: `${headline} | UCL | FlickStat`,
+    description,
+    openGraph: {
+      title: `${headline} | UEFA Champions League`,
+      description,
+    },
+  };
+}
+
+export default async function UclMatchPage({ params }: PageProps) {
+  const { season, event_id } = await params;
+  const data = await getUclMatch(Number(event_id));
+  if (!data) notFound();
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <Link
+        href={`/ucl/${season}`}
+        className="inline-flex items-center gap-1 text-sm text-neutral-500 hover:text-neutral-900"
+      >
+        ← UCL 2025/26
+      </Link>
+
+      <UclMatchHeader data={data} />
+
+      {data.incidents.length > 0 && (
+        <UclKeyEvents incidents={data.incidents} />
+      )}
+
+      {data.lineups.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold uppercase tracking-wider text-neutral-700">
+            Lineups
+          </h2>
+          <UclLineup
+            lineups={data.lineups}
+            homeTeam={data.home_team}
+            awayTeam={data.away_team}
+          />
+        </section>
+      )}
+
+      {data.shots.length > 0 && (
+        <UclShotMap
+          shots={data.shots}
+          homeTeam={data.home_team}
+          awayTeam={data.away_team}
+        />
+      )}
+    </div>
+  );
+}
