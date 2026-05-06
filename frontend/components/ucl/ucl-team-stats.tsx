@@ -37,16 +37,16 @@ export function UclTeamStats({ match, homeTeam, awayTeam }: Props) {
   if (!h && !a) return null;
 
   const rows: Row[] = [
-    { label: "Expected goals", home: h?.xg?.actual ?? num(h, "expected_goals"), away: a?.xg?.actual ?? num(a, "expected_goals"), format: (n) => n.toFixed(2) },
-    { label: "Possession",     home: num(h, "ball_possession"), away: num(a, "ball_possession"), format: (n) => `${Math.round(n)}%` },
+    { label: "Expected goals", home: h?.xg?.actual ?? num(h, "expected_goals"), away: a?.xg?.actual ?? num(a, "expected_goals"), format: (n: number) => n.toFixed(2) },
+    { label: "Possession",     home: num(h, "ball_possession"), away: num(a, "ball_possession"), format: (n: number) => `${Math.round(n)}%` },
     { label: "Total shots",    home: num(h, "total_shots"),     away: num(a, "total_shots") },
     { label: "Shots on target",home: num(h, "shots_on_target"), away: num(a, "shots_on_target") },
     { label: "Big chances",    home: num(h, "big_chances"),     away: num(a, "big_chances") },
     { label: "Dangerous attacks", home: num(h, "dangerous_attack"), away: num(a, "dangerous_attack") },
-    { label: "Pass accuracy",  home: num(h, "pass_accuracy_pct"), away: num(a, "pass_accuracy_pct"), format: (n) => `${n.toFixed(1)}%` },
-    { label: "Dribbles won",   home: ratioPct(h, "dribbles"),    away: ratioPct(a, "dribbles"), format: (n) => `${Math.round(n)}%` },
-    { label: "Aerial duels",   home: ratioPct(h, "aerial_duels"),away: ratioPct(a, "aerial_duels"), format: (n) => `${Math.round(n)}%` },
-    { label: "Ground duels",   home: ratioPct(h, "ground_duels"),away: ratioPct(a, "ground_duels"), format: (n) => `${Math.round(n)}%` },
+    { label: "Pass accuracy",  home: num(h, "pass_accuracy_pct"), away: num(a, "pass_accuracy_pct"), format: (n: number) => `${n.toFixed(1)}%` },
+    { label: "Dribbles won",   home: ratioPct(h, "dribbles"),    away: ratioPct(a, "dribbles"), format: (n: number) => `${Math.round(n)}%` },
+    { label: "Aerial duels",   home: ratioPct(h, "aerial_duels"),away: ratioPct(a, "aerial_duels"), format: (n: number) => `${Math.round(n)}%` },
+    { label: "Ground duels",   home: ratioPct(h, "ground_duels"),away: ratioPct(a, "ground_duels"), format: (n: number) => `${Math.round(n)}%` },
     { label: "Corner kicks",   home: num(h, "corner_kicks"),     away: num(a, "corner_kicks") },
     { label: "Fouls",          home: num(h, "fouls"),            away: num(a, "fouls"), invert: true },
   ].filter((r) => r.home || r.away);
