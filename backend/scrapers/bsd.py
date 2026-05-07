@@ -459,11 +459,23 @@ def _lineup_rows(event_id: int, lineups: dict) -> list[dict]:
             (False, side_data.get("substitutes") or []),
         ):
             for p in group:
+                # BSD occasionally ships placeholder rows in the
+                # substitutes array (e.g. coaches, unannounced bench
+                # slots) without a player_id. Skip them — without an
+                # ID we can't dedupe or join, and they're not real
+                # appearances.
+                pid = p.get("player_id")
+                if pid is None:
+                    logger.warning(
+                        f"  skipping lineup entry without player_id "
+                        f"(event {event_id}, side {side}, name={p.get('name')!r})"
+                    )
+                    continue
                 rows.append({
                     "bsd_event_id":          event_id,
                     "bsd_team_id":           None,
                     "is_home":               is_home,
-                    "bsd_player_id":         p["player_id"],
+                    "bsd_player_id":         pid,
                     "bsd_api_id":            p.get("api_id"),
                     "name":                  p.get("name"),
                     "position":              p.get("position"),
