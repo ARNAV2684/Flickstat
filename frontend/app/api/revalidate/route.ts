@@ -10,10 +10,10 @@ import { NextRequest, NextResponse } from "next/server";
  *   Body:    { "tags": ["player", "match", "standings", "landing"] }
  *
  * Each tag corresponds to a cacheTag() used in lib/queries/*.ts.
- * Available tags: player, match, standings, landing
+ * Available tags: player, match, standings, landing, team, ucl
  */
 
-const VALID_TAGS = new Set(["player", "match", "standings", "landing", "team"]);
+const VALID_TAGS = new Set(["player", "match", "standings", "landing", "team", "ucl"]);
 
 export async function POST(request: NextRequest) {
   // Verify secret token
