@@ -160,6 +160,9 @@ CREATE TABLE IF NOT EXISTS teams (
     updated_at          TIMESTAMPTZ DEFAULT now()
 );
 
+-- RLS Policy for teams table
+CREATE POLICY anon_read_teams ON teams FOR SELECT TO anon USING (true);
+
 CREATE TABLE IF NOT EXISTS team_external_ids (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     lens_team_id    UUID NOT NULL REFERENCES teams(lens_team_id) ON DELETE CASCADE,
