@@ -99,10 +99,10 @@ function FormationGrid({ players, formation }: { players: UclLineupEntry[]; form
   while (cur < outfield.length) buckets[buckets.length - 1].push(outfield[cur++]);
 
   return (
-    <div className="space-y-3 py-3">
+    <div className="flex h-[420px] flex-col justify-between py-3">
       {[...buckets].reverse().map((row, idx) => (
         <div key={idx} className="flex justify-around">
-          {row.map((p) => <PlayerChip key={p.bsd_player_id} p={p} />)}
+          {[...row].reverse().map((p) => <PlayerChip key={p.bsd_player_id} p={p} />)}
         </div>
       ))}
       <div className="flex justify-center">
