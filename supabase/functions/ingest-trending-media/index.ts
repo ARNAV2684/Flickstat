@@ -62,9 +62,14 @@ function classifyCategory(title: string, durationSec: number): string {
   return "other";
 }
 
-/** Reject Women / U18 / U21 / Academy / Youth / Reserves content. */
+/**
+ * Reject non-first-team content. The trailing `s?` matters: titles like
+ * "U21s" / "U18s" wouldn't match a bare `\bu21\b` because the `s` is a
+ * word char and breaks the boundary. PDL = Premier Development League
+ * (the official U21 league) — surfaces on Man Utd / Forest channels.
+ */
 function isNonFirstTeam(title: string): boolean {
-  return /\b(women|fcw|wfc|u2[01]|u1[678]|academy|youth|reserves)\b/i.test(title);
+  return /\b(women|fcw|wfc|u(?:1[678]|2[01])s?|academy|youth|reserves|pdl)\b/i.test(title);
 }
 
 /** Heuristic for paywalled member content based on title/description. */
@@ -194,10 +199,19 @@ function lookupTeamId(rawName: string, aliasMap: Map<string, string>): string | 
   return aliasMap.get(key) ?? null;
 }
 
+/**
+ * Media-specific short-name aliases not present in team_external_ids.
+ * Maps the short form (as it appears in YouTube titles) to the canonical
+ * team `name` in the teams table.
+ */
+const MEDIA_ALIASES: Array<[string, string]> = [
+  ["Spurs", "Tottenham Hotspur"],
+];
+
 /** Build a Map<lowercase_name, lens_team_id> from teams + team_external_ids. */
 async function loadTeamAliases(sb: SupabaseClient): Promise<{
   aliasMap: Map<string, string>;
-  teamNames: Map<string, string[]>; // lens_team_id → all aliases (for matches lookup)
+  teamNames: Map<string, string[]>;
 }> {
   const { data, error } = await sb
     .from("teams")
@@ -216,6 +230,15 @@ async function loadTeamAliases(sb: SupabaseClient): Promise<{
       }
     }
     teamNames.set(t.lens_team_id, Array.from(names));
+  }
+  // Apply media-specific overrides on top of the DB-derived aliases.
+  for (const [alias, canonicalName] of MEDIA_ALIASES) {
+    const id = aliasMap.get(canonicalName.toLowerCase());
+    if (!id) continue;
+    aliasMap.set(alias.toLowerCase(), id);
+    const list = teamNames.get(id) ?? [];
+    if (!list.includes(alias)) list.push(alias);
+    teamNames.set(id, list);
   }
   return { aliasMap, teamNames };
 }
