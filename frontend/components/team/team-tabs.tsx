@@ -8,9 +8,11 @@ interface Props {
   fixturesTab: React.ReactNode;
   standingsTab: React.ReactNode;
   analyticsTab: React.ReactNode;
+  mediaTab: React.ReactNode;
 }
 
-const TAB_LABELS = ["Squad", "Fixtures", "Standings", "Analytics"] as const;
+const TAB_LABELS = ["Squad", "Fixtures", "Standings", "Analytics", "Media"] as const;
+type TabIndex = 0 | 1 | 2 | 3 | 4;
 
 export function TeamTabs({
   teamColour,
@@ -18,10 +20,11 @@ export function TeamTabs({
   fixturesTab,
   standingsTab,
   analyticsTab,
+  mediaTab,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<0 | 1 | 2 | 3>(0);
+  const [activeTab, setActiveTab] = useState<TabIndex>(0);
 
-  const panels = [formationSquadTab, fixturesTab, standingsTab, analyticsTab];
+  const panels = [formationSquadTab, fixturesTab, standingsTab, analyticsTab, mediaTab];
 
   return (
     <div>
@@ -32,7 +35,7 @@ export function TeamTabs({
           return (
             <button
               key={label}
-              onClick={() => setActiveTab(idx as 0 | 1 | 2 | 3)}
+              onClick={() => setActiveTab(idx as TabIndex)}
               className={`rounded-full px-4 py-1.5 text-[11px] font-bold transition-all duration-300 whitespace-nowrap flex items-center border ${
                 isActive
                   ? "bg-white/10 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)] border-white/15"
