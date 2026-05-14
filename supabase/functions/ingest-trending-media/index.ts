@@ -23,8 +23,11 @@ type Channel = {
 type ParsedTitle = {
   home: string;
   away: string;
-  homeScore: number;
-  awayScore: number;
+  // null when the title is a scoreless Format D recap. Attribution
+  // then falls back to teams+date (still deterministic within a
+  // 5-day window since clubs only play each other twice/season).
+  homeScore: number | null;
+  awayScore: number | null;
 };
 
 type Outcome =
@@ -90,10 +93,17 @@ function isMembersOnlyMarker(title: string, description: string): boolean {
  * three-check attribution + channel-team sanity check downstream
  * providing the final safety net.
  *
- * Three formats handled (different clubs use different conventions):
+ * Four formats handled (different clubs use different conventions):
  *   Format A: "<Home> <h>-<a> <Away>"        (Liverpool, Bournemouth, …)
  *   Format B: "<Home> vs <Away> (<h>-<a>)"   (Arsenal style)
  *   Format C: "<Home> <h> <Away> <a>"        (Newcastle — no dash)
+ *   Format D: "<Home> v|vs <Away>"           (Burnley, Brighton, Man Utd — no score)
+ *
+ * Format D requires the title to contain "highlights" — without that
+ * gate, every "X v Y" trivia title would attempt attribution and the
+ * false-positive surface explodes. Attribution for Format D drops the
+ * score check; teams+date in a 5-day window is enough since two PL
+ * teams play each other at most twice per season (months apart).
  */
 const NON_RECAP_KEYWORDS = /\b(press\s+conf(?:erence)?|presser|preview|build[\s-]?up|matchday\s+live|live\s+stream|training\s+(?:session|recap)?|reaction|podcast|interview)\b/i;
 
@@ -142,6 +152,28 @@ function parseMatchTitle(title: string): ParsedTitle | null {
       };
     }
   }
+
+  // Format D fallback (scoreless): "<Home> v|vs <Away>". Only attempt
+  // when the title literally contains the word "highlights" — without
+  // that gate, harmless "X vs Y" titles (debates, polls, retrospectives)
+  // would all try to attribute. Run on EACH segment; allow the segment
+  // to be "<text> v <text>" with no other words around the v/vs.
+  if (/\bhighlights?\b/i.test(title)) {
+    for (const seg of segments) {
+      const cleaned = seg.replace(/^(?:extended\s+|match\s+)?highlights?\s*[:|]?\s*/i, "").trim();
+      const d = cleaned.match(/^(.+?)\s+vs?\s+(.+?)\s*$/i);
+      if (d) {
+        const home = d[1].trim();
+        const away = d[2].trim();
+        // Reject if either side is a single character — guards against
+        // "I" / "u" matches and other punctuation noise.
+        if (home.length >= 2 && away.length >= 2) {
+          return { home, away, homeScore: null, awayScore: null };
+        }
+      }
+    }
+  }
+
   return null;
 }
 
@@ -266,8 +298,13 @@ async function loadTeamAliases(sb: SupabaseClient): Promise<{
 }
 
 /**
- * Three-check match attribution.
- * Returns lens_match_id or null. Belt-and-suspenders Premier League filter.
+ * Match attribution. Belt-and-suspenders Premier League filter.
+ *
+ * When homeScore/awayScore are both non-null (Formats A/B/C), the full
+ * three-check is applied: teams + scores + 5-day date window.
+ * When both are null (Format D — scoreless title), drop the score check.
+ * Teams + date in a 5-day window is still deterministic since two PL
+ * clubs play each other twice per season, months apart.
  */
 async function attributeMatch(
   sb: SupabaseClient,
@@ -275,8 +312,8 @@ async function attributeMatch(
   awayTeamId: string,
   homeAliases: string[],
   awayAliases: string[],
-  homeScore: number,
-  awayScore: number,
+  homeScore: number | null,
+  awayScore: number | null,
   publishedAtIso: string,
 ): Promise<{ matchId: string | null; ambiguous: boolean }> {
   const publishedAt = new Date(publishedAtIso);
@@ -285,16 +322,18 @@ async function attributeMatch(
   const start = windowStart.toISOString().slice(0, 10);
   const end = publishedAt.toISOString().slice(0, 10);
 
-  const { data, error } = await sb
+  let q = sb
     .from("matches")
     .select("lens_match_id")
     .eq("competition", "Premier League")
     .in("home_team", homeAliases)
     .in("away_team", awayAliases)
-    .eq("home_score", homeScore)
-    .eq("away_score", awayScore)
     .gte("match_date", start)
     .lte("match_date", end);
+  if (homeScore !== null && awayScore !== null) {
+    q = q.eq("home_score", homeScore).eq("away_score", awayScore);
+  }
+  const { data, error } = await q;
 
   if (error) throw new Error(`attributeMatch: ${error.message}`);
   if (!data?.length) return { matchId: null, ambiguous: false };

@@ -42,8 +42,17 @@ export async function getTrendingForTeam(
 
 /**
  * The single highlight video attached to a match — for the match page card.
- * If multiple uploads cover the same match (e.g. both clubs' channels post
- * highlights), pick the one with the highest view count for best UX.
+ *
+ * Any video with match_id set has already passed the strict three-check
+ * attribution (parser + score-or-team match + 5-day date window + channel
+ * team sanity check) in the ingest function, so it IS a real match recap
+ * by construction. The `category` label is a classification convenience,
+ * not a quality gate — e.g. an action-titled recap like
+ *   "Rayan scores AGAIN... | Fulham 0-1 AFC Bournemouth"
+ * gets category='other' because the title lacks the literal word
+ * "highlights", but it's still the canonical match recap. So we don't
+ * filter on category; we just prefer category='highlights' as a soft
+ * sort signal when multiple uploads cover the same match.
  */
 async function _getMatchHighlightCached(
   lensMatchId: string,
@@ -56,13 +65,15 @@ async function _getMatchHighlightCached(
     .from("trending_media")
     .select("*")
     .eq("match_id", lensMatchId)
-    .eq("category", "highlights")
     .order("view_count", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(10);
 
   if (error) throw new Error(`getMatchHighlight RPC failed: ${error.message}`);
-  return (data ?? null) as TrendingMedia | null;
+  const rows = (data ?? []) as TrendingMedia[];
+  if (rows.length === 0) return null;
+  // Prefer a category='highlights' row when one exists, otherwise the
+  // most-viewed row (already at index 0 since we ordered by view_count).
+  return rows.find((r) => r.category === "highlights") ?? rows[0];
 }
 
 export async function getMatchHighlight(
