@@ -1362,6 +1362,9 @@ CREATE TABLE IF NOT EXISTS trending_media (
     published_at        TIMESTAMPTZ NOT NULL,
     duration_seconds    INTEGER NOT NULL,
     view_count          BIGINT DEFAULT 0,
+    -- FK to media_channels(channel_id) added later in this file via
+    -- ALTER TABLE — declared after media_channels exists to avoid a
+    -- forward reference. See "trending_media_channel_id_fkey" below.
     channel_id          TEXT NOT NULL,
     category            TEXT NOT NULL DEFAULT 'other'
                           CHECK (category IN ('highlights','interview','shorts','behind_the_scenes','other')),
@@ -1404,6 +1407,15 @@ CREATE TABLE IF NOT EXISTS media_channels (
 
 -- Ingestion debug log. One row per processed video. Lets us eyeball
 -- attribution failures without spelunking through Supabase function logs.
+-- FK from trending_media → media_channels. Required by PostgREST's
+-- embedded-select inference (the home rail joins
+-- `select=*,media_channels(...)` and errors without this).
+-- ON DELETE RESTRICT — pause channels via is_active=false instead of
+-- deleting them, so videos retain their channel_id reference.
+ALTER TABLE trending_media
+  ADD CONSTRAINT trending_media_channel_id_fkey
+  FOREIGN KEY (channel_id) REFERENCES media_channels(channel_id) ON DELETE RESTRICT;
+
 CREATE TABLE IF NOT EXISTS media_ingest_log (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     youtube_id      TEXT NOT NULL,
