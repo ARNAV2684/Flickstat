@@ -29,7 +29,7 @@ export function TeamTabs({
   return (
     <div>
       {/* Pill row */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
         {TAB_LABELS.map((label, idx) => {
           const isActive = activeTab === idx;
           return (

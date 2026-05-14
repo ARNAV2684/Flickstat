@@ -65,7 +65,7 @@ export function MediaGrid({ media, teamColour }: Props) {
   return (
     <div>
       {/* Filter chips */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar mb-4">
+      <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar mb-4">
         {visibleFilters.map((f) => {
           const isActive = filter === f.value;
           return (
