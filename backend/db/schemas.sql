@@ -1451,3 +1451,37 @@ CREATE POLICY anon_read_media_teams    ON media_teams    FOR SELECT TO anon USIN
 CREATE POLICY anon_read_media_players  ON media_players  FOR SELECT TO anon USING (true);
 -- media_channels and media_ingest_log stay closed — internal use only.
 -- Ingestion runs as service_role which bypasses RLS regardless.
+
+-- ============================================================
+-- get_scraped_match_ids — used by the WhoScored events scraper
+-- to skip already-processed matches.
+-- ============================================================
+-- IMPORTANT: must filter event_type IS NOT NULL.
+--
+-- Why: the events scraper sometimes inserts NULL stub rows when a match
+-- returns no events (e.g. a postponed/cancelled fixture scraped on its
+-- original scheduled date). Without this filter, the RPC treats those
+-- stub rows as "scraped" and the match never gets re-fetched after
+-- it's actually played.
+--
+-- Concrete repro: Manchester City vs Crystal Palace (whoscored_match_id
+-- 1903466) was originally scheduled 2026-03-21, postponed, then played
+-- 2026-05-13. The 3 NULL stub rows from 2026-03-22 made the scraper
+-- skip the match permanently until the RPC was patched on 2026-05-14.
+--
+-- Two related backend bugs to fix in Python (still open):
+--   - scrapers/whoscored_events.py — don't insert NULL stub rows when
+--     a match returns zero events
+--   - resolver/match_resolver.py — when a match's raw date/score
+--     updates after a postponement, propagate the change to the
+--     canonical matches row instead of skip-if-exists
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION public.get_scraped_match_ids()
+RETURNS TABLE(match_id_ws text)
+LANGUAGE sql STABLE SECURITY DEFINER
+AS $function$
+  SELECT DISTINCT match_id_ws
+  FROM raw_whoscored_events_players
+  WHERE event_type IS NOT NULL;
+$function$;
