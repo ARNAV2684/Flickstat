@@ -21,7 +21,9 @@ import {
   getTeamFormTable,
 } from "@/lib/queries/team";
 import { MatchHeader } from "@/components/match/match-header";
+import { MatchHighlightCard } from "@/components/match/match-highlight-card";
 import { MatchTabs } from "@/components/match/match-tabs";
+import { getMatchHighlight } from "@/lib/queries/media";
 import { MatchPreview } from "@/components/match/match-preview";
 import { XgBar } from "@/components/match/xg-bar";
 import { KeyEventsTimeline } from "@/components/match/key-events-timeline";
@@ -200,7 +202,7 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   /* ── PLAYED MATCH: fetch stats data ── */
-  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats] = await Promise.all([
+  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
     match.us_match_id ? getMatchShots(match.us_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
@@ -209,6 +211,7 @@ export default async function MatchPage({ params }: PageProps) {
     match.ws_match_id ? getMatchHeatmap(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPassNetwork(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
+    getMatchHighlight(match.lens_match_id),
   ]);
 
   return (
@@ -228,6 +231,9 @@ export default async function MatchPage({ params }: PageProps) {
         <div className="space-y-6">
           {/* Match header */}
           <MatchHeader match={match} keyEvents={keyEvents} />
+
+          {/* Highlights card — only renders when a YouTube highlight is attributed */}
+          {highlight && <MatchHighlightCard media={highlight} />}
 
           {/* Tabs */}
           <MatchTabs
