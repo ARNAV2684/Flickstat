@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "www.thesportsdb.com",
       },
+      {
+        // YouTube thumbnails for trending_media cards (match highlights,
+        // team Media tab, home trending rail).
+        protocol: "https",
+        hostname: "i.ytimg.com",
+        pathname: "/vi/**",
+      },
     ],
   },
 };

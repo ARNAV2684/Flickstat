@@ -1337,3 +1337,224 @@ SELECT jsonb_build_object(
                    WHERE ps.bsd_event_id = p_bsd_event_id)
 );
 $func$;
+
+-- ============================================================
+-- TRENDING MEDIA — Social/video content (YouTube v1)
+-- ============================================================
+-- Stores third-party media (currently YouTube videos) attributed to
+-- teams, players, and matches. Powers:
+--   - Team page "Media" tab        (join via media_teams)
+--   - Match page highlight card    (direct match_id FK)
+--   - Home page trending rail      (ordered by published_at desc)
+--
+-- Many-to-many on team/player attribution because a match highlight is
+-- about both clubs, and compilation videos can span N teams/players.
+-- match_id stays as a column on trending_media — a video maps to at
+-- most one match (or none, for interviews / behind-the-scenes).
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS trending_media (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    youtube_id          TEXT NOT NULL UNIQUE,
+    title               TEXT NOT NULL,
+    description         TEXT,
+    thumbnail_url       TEXT NOT NULL,
+    published_at        TIMESTAMPTZ NOT NULL,
+    duration_seconds    INTEGER NOT NULL,
+    view_count          BIGINT DEFAULT 0,
+    -- FK to media_channels(channel_id) added later in this file via
+    -- ALTER TABLE — declared after media_channels exists to avoid a
+    -- forward reference. See "trending_media_channel_id_fkey" below.
+    channel_id          TEXT NOT NULL,
+    category            TEXT NOT NULL DEFAULT 'other'
+                          CHECK (category IN ('highlights','interview','shorts','behind_the_scenes','other')),
+    aspect              TEXT NOT NULL DEFAULT '16:9'
+                          CHECK (aspect IN ('16:9','9:16')),
+    match_id            UUID REFERENCES matches(lens_match_id) ON DELETE SET NULL,
+    created_at          TIMESTAMPTZ DEFAULT now(),
+    updated_at          TIMESTAMPTZ DEFAULT now()
+);
+
+-- Junction: a video can be attributed to multiple teams (highlights = 2)
+CREATE TABLE IF NOT EXISTS media_teams (
+    media_id        UUID NOT NULL REFERENCES trending_media(id) ON DELETE CASCADE,
+    lens_team_id    UUID NOT NULL REFERENCES teams(lens_team_id) ON DELETE CASCADE,
+    PRIMARY KEY (media_id, lens_team_id)
+);
+
+-- Junction: provisioned for player attribution (interviews etc).
+-- Ingestion will populate this when titles can be confidently parsed.
+CREATE TABLE IF NOT EXISTS media_players (
+    media_id        UUID NOT NULL REFERENCES trending_media(id) ON DELETE CASCADE,
+    lens_player_id  UUID NOT NULL REFERENCES players(lens_player_id) ON DELETE CASCADE,
+    PRIMARY KEY (media_id, lens_player_id)
+);
+
+-- YouTube channel whitelist. Edit rows here to add/remove ingestion sources
+-- without redeploying the edge function.
+--   kind = 'team_official'        → all uploads attributed to lens_team_id
+--   kind = 'league_official'      → parse title for home/away teams, attribute both
+--   kind = 'competition_official' → same as league_official (UCL/UEL)
+CREATE TABLE IF NOT EXISTS media_channels (
+    channel_id      TEXT PRIMARY KEY,
+    display_name    TEXT NOT NULL,
+    kind            TEXT NOT NULL
+                      CHECK (kind IN ('team_official','league_official','competition_official')),
+    lens_team_id    UUID REFERENCES teams(lens_team_id) ON DELETE SET NULL,
+    is_active       BOOLEAN NOT NULL DEFAULT true,
+    created_at      TIMESTAMPTZ DEFAULT now()
+);
+
+-- Ingestion debug log. One row per processed video. Lets us eyeball
+-- attribution failures without spelunking through Supabase function logs.
+-- FK from trending_media → media_channels. Required by PostgREST's
+-- embedded-select inference (the home rail joins
+-- `select=*,media_channels(...)` and errors without this).
+-- ON DELETE RESTRICT — pause channels via is_active=false instead of
+-- deleting them, so videos retain their channel_id reference.
+ALTER TABLE trending_media
+  ADD CONSTRAINT trending_media_channel_id_fkey
+  FOREIGN KEY (channel_id) REFERENCES media_channels(channel_id) ON DELETE RESTRICT;
+
+CREATE TABLE IF NOT EXISTS media_ingest_log (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    youtube_id      TEXT NOT NULL,
+    channel_id      TEXT,
+    title           TEXT,
+    outcome         TEXT NOT NULL
+                      CHECK (outcome IN ('upserted','skipped_match_ambiguous','skipped_no_team','skipped_unparseable','error')),
+    reason          TEXT,
+    ingested_at     TIMESTAMPTZ DEFAULT now()
+);
+
+-- ─── INDEXES ──────────────────────────────────────────────
+
+-- Team Media tab query: WHERE lens_team_id = $1 then JOIN trending_media ORDER BY published_at
+CREATE INDEX IF NOT EXISTS idx_media_teams_lens_team_id
+    ON media_teams(lens_team_id);
+
+-- Player attribution lookup (future)
+CREATE INDEX IF NOT EXISTS idx_media_players_lens_player_id
+    ON media_players(lens_player_id);
+
+-- Home rail ordering
+CREATE INDEX IF NOT EXISTS idx_trending_media_published_at
+    ON trending_media(published_at DESC);
+
+-- Match page highlight lookup (only ~1/3 of videos have match_id)
+CREATE INDEX IF NOT EXISTS idx_trending_media_match_id
+    ON trending_media(match_id)
+    WHERE match_id IS NOT NULL;
+
+-- Filter chips on Media tab
+CREATE INDEX IF NOT EXISTS idx_trending_media_category
+    ON trending_media(category);
+
+-- ─── RLS ──────────────────────────────────────────────────
+
+ALTER TABLE trending_media   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE media_teams      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE media_players    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE media_channels   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE media_ingest_log ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY anon_read_trending_media ON trending_media FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_media_teams    ON media_teams    FOR SELECT TO anon USING (true);
+CREATE POLICY anon_read_media_players  ON media_players  FOR SELECT TO anon USING (true);
+-- media_channels also anon-readable: the home rail join goes
+-- trending_media → media_channels → teams to fetch the channel team's
+-- badge_url for cross-team attribution. Channel handles + team mappings
+-- are public info (no secrets here). Writes still require service_role.
+CREATE POLICY anon_read_media_channels ON media_channels FOR SELECT TO anon USING (true);
+-- media_ingest_log stays closed — internal debug log only.
+-- Ingestion runs as service_role which bypasses RLS regardless.
+
+-- ============================================================
+-- get_scraped_match_ids — used by the WhoScored events scraper
+-- to skip already-processed matches.
+-- ============================================================
+-- IMPORTANT: must filter event_type IS NOT NULL.
+--
+-- Why: the events scraper sometimes inserts NULL stub rows when a match
+-- returns no events (e.g. a postponed/cancelled fixture scraped on its
+-- original scheduled date). Without this filter, the RPC treats those
+-- stub rows as "scraped" and the match never gets re-fetched after
+-- it's actually played.
+--
+-- Concrete repro: Manchester City vs Crystal Palace (whoscored_match_id
+-- 1903466) was originally scheduled 2026-03-21, postponed, then played
+-- 2026-05-13. The 3 NULL stub rows from 2026-03-22 made the scraper
+-- skip the match permanently until the RPC was patched on 2026-05-14.
+--
+-- Two related backend bugs to fix in Python (still open):
+--   - scrapers/whoscored_events.py — don't insert NULL stub rows when
+--     a match returns zero events
+--   - resolver/match_resolver.py — when a match's raw date/score
+--     updates after a postponement, propagate the change to the
+--     canonical matches row instead of skip-if-exists
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION public.get_scraped_match_ids()
+RETURNS TABLE(match_id_ws text)
+LANGUAGE sql STABLE SECURITY DEFINER
+AS $function$
+  SELECT DISTINCT match_id_ws
+  FROM raw_whoscored_events_players
+  WHERE event_type IS NOT NULL;
+$function$;
+
+-- ============================================================
+-- ingest-trending-media cron schedule (pg_cron + pg_net)
+-- ============================================================
+-- Fires once daily at 06:00 UTC. Fan-out strategy: one async
+-- net.http_post per active media_channels row, all enqueued in
+-- a single tick. Avoids the ~150s edge-function timeout that a
+-- single all-channels invocation would hit (20 channels × ~30s
+-- = ~10 min, well over the limit).
+--
+-- Time choice: 06:00 UTC = 11:30 IST / 07:00 BST. After UK
+-- weekend matches finish (~22:00 UTC) and channels upload their
+-- recaps (typically +4-12h), before Flickstat morning traffic.
+--
+-- The anon JWT is intentionally inlined — same key already
+-- shipped in NEXT_PUBLIC_SUPABASE_ANON_KEY (public by design).
+-- The edge function reads its own SUPABASE_SERVICE_ROLE_KEY from
+-- secrets to perform DB writes; the anon key here just satisfies
+-- verify_jwt on the function endpoint.
+--
+-- Inspect / debug:
+--   SELECT * FROM cron.job WHERE jobname = 'ingest-trending-media-daily';
+--   SELECT * FROM cron.job_run_details ORDER BY start_time DESC LIMIT 20;
+--   SELECT status_code, COUNT(*) FROM net._http_response
+--   WHERE created >= NOW() - INTERVAL '24 hours' GROUP BY status_code;
+-- ============================================================
+
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+CREATE EXTENSION IF NOT EXISTS pg_net;
+
+-- The actual schedule is registered via cron.schedule() and stored in
+-- cron.job. Documented here for reference — re-running this select is
+-- safe (cron.schedule unschedules+reschedules an existing jobname).
+--
+-- SELECT cron.schedule(
+--   'ingest-trending-media-daily',
+--   '0 6 * * *',
+--   $cron$
+--   DO $body$
+--   DECLARE ch record;
+--   BEGIN
+--     FOR ch IN SELECT channel_id FROM public.media_channels WHERE is_active LOOP
+--       PERFORM net.http_post(
+--         url := 'https://oesmqklbdslpxfhsuwcv.supabase.co/functions/v1/ingest-trending-media?channel=' || ch.channel_id,
+--         headers := jsonb_build_object(
+--           'Content-Type', 'application/json',
+--           'Authorization', 'Bearer <NEXT_PUBLIC_SUPABASE_ANON_KEY>'
+--         ),
+--         body := '{}'::jsonb,
+--         timeout_milliseconds := 120000
+--       );
+--     END LOOP;
+--   END;
+--   $body$;
+--   $cron$
+-- );

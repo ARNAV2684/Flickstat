@@ -12,6 +12,8 @@ import {
 } from "@/lib/queries/team";
 import { TeamHeader } from "@/components/team/team-header";
 import { TeamTabs } from "@/components/team/team-tabs";
+import { MediaGrid } from "@/components/team/media-grid";
+import { getTrendingForTeam } from "@/lib/queries/media";
 import { FormationPitch } from "@/components/team/formation-pitch";
 import { SquadList } from "@/components/team/squad-list";
 import { MatchList } from "@/components/team/match-list";
@@ -92,12 +94,13 @@ export default async function TeamPage({ params }: PageProps) {
   };
 
   // Fetch all data in parallel
-  const [squad, formation, matches, standings, analytics] = await Promise.all([
+  const [squad, formation, matches, standings, analytics, media] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
     getTeamMatches(team.lens_team_id),
     getLeagueStandings(),
     getTeamAnalytics(team.lens_team_id),
+    getTrendingForTeam(team.lens_team_id),
   ]);
 
   return (
@@ -289,6 +292,9 @@ export default async function TeamPage({ params }: PageProps) {
                   )}
                 </div>
               </div>
+            }
+            mediaTab={
+              <MediaGrid media={media} teamColour={teamColour} />
             }
           />
         </div>
