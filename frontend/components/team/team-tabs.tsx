@@ -36,7 +36,7 @@ export function TeamTabs({
             <button
               key={label}
               onClick={() => setActiveTab(idx as TabIndex)}
-              className={`rounded-full px-4 py-1.5 text-[11px] font-bold transition-all duration-300 whitespace-nowrap flex items-center border ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-[11px] font-bold transition-all duration-300 whitespace-nowrap flex items-center border ${
                 isActive
                   ? "bg-white/10 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)] border-white/15"
                   : "bg-transparent border-white/5 text-white/30 hover:text-white/50 hover:border-white/10"

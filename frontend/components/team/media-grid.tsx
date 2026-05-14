@@ -72,7 +72,7 @@ export function MediaGrid({ media, teamColour }: Props) {
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
-              className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-all duration-300 whitespace-nowrap border ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all duration-300 whitespace-nowrap border ${
                 isActive
                   ? "bg-white/10 text-white border-white/15"
                   : "bg-transparent border-white/5 text-white/30 hover:text-white/50 hover:border-white/10"
