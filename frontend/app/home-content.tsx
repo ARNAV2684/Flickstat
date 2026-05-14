@@ -38,6 +38,8 @@ import { GoldenBootRace } from "@/components/home/golden-boot-race";
 import { FormTable } from "@/components/home/form-table";
 import { XgSplits } from "@/components/home/xg-splits";
 import { UclBand } from "@/components/home/ucl-band";
+import { TrendingRail } from "@/components/home/trending-rail";
+import { getTrendingRail } from "@/lib/queries/media";
 
 export async function HomeContent() {
   /* ── Stage 1: parallel data fetch ──────────────────────
@@ -57,6 +59,7 @@ export async function HomeContent() {
     standings,
     formTable,
     xgTable,
+    trendingMedia,
   ] = await Promise.all([
     getGameweekTopShooter(),
     getGameweekTopCreator(),
@@ -71,6 +74,7 @@ export async function HomeContent() {
     getLeagueStandings(),
     getTeamFormTable(),
     getTeamXgTable(),
+    getTrendingRail(12),
   ]);
 
   /* ── Stage 2: per-leader viz fetches (skip any missing leader) ── */
@@ -348,6 +352,9 @@ export async function HomeContent() {
             />
           </div>
         )}
+
+        {/* 10 ── Trending This Week (closing rail) ── */}
+        {trendingMedia.length > 0 && <TrendingRail media={trendingMedia} />}
       </div>
     </div>
   );
