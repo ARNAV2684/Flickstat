@@ -1502,3 +1502,59 @@ AS $function$
   FROM raw_whoscored_events_players
   WHERE event_type IS NOT NULL;
 $function$;
+
+-- ============================================================
+-- ingest-trending-media cron schedule (pg_cron + pg_net)
+-- ============================================================
+-- Fires once daily at 06:00 UTC. Fan-out strategy: one async
+-- net.http_post per active media_channels row, all enqueued in
+-- a single tick. Avoids the ~150s edge-function timeout that a
+-- single all-channels invocation would hit (20 channels × ~30s
+-- = ~10 min, well over the limit).
+--
+-- Time choice: 06:00 UTC = 11:30 IST / 07:00 BST. After UK
+-- weekend matches finish (~22:00 UTC) and channels upload their
+-- recaps (typically +4-12h), before Flickstat morning traffic.
+--
+-- The anon JWT is intentionally inlined — same key already
+-- shipped in NEXT_PUBLIC_SUPABASE_ANON_KEY (public by design).
+-- The edge function reads its own SUPABASE_SERVICE_ROLE_KEY from
+-- secrets to perform DB writes; the anon key here just satisfies
+-- verify_jwt on the function endpoint.
+--
+-- Inspect / debug:
+--   SELECT * FROM cron.job WHERE jobname = 'ingest-trending-media-daily';
+--   SELECT * FROM cron.job_run_details ORDER BY start_time DESC LIMIT 20;
+--   SELECT status_code, COUNT(*) FROM net._http_response
+--   WHERE created >= NOW() - INTERVAL '24 hours' GROUP BY status_code;
+-- ============================================================
+
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+CREATE EXTENSION IF NOT EXISTS pg_net;
+
+-- The actual schedule is registered via cron.schedule() and stored in
+-- cron.job. Documented here for reference — re-running this select is
+-- safe (cron.schedule unschedules+reschedules an existing jobname).
+--
+-- SELECT cron.schedule(
+--   'ingest-trending-media-daily',
+--   '0 6 * * *',
+--   $cron$
+--   DO $body$
+--   DECLARE ch record;
+--   BEGIN
+--     FOR ch IN SELECT channel_id FROM public.media_channels WHERE is_active LOOP
+--       PERFORM net.http_post(
+--         url := 'https://oesmqklbdslpxfhsuwcv.supabase.co/functions/v1/ingest-trending-media?channel=' || ch.channel_id,
+--         headers := jsonb_build_object(
+--           'Content-Type', 'application/json',
+--           'Authorization', 'Bearer <NEXT_PUBLIC_SUPABASE_ANON_KEY>'
+--         ),
+--         body := '{}'::jsonb,
+--         timeout_milliseconds := 120000
+--       );
+--     END LOOP;
+--   END;
+--   $body$;
+--   $cron$
+-- );
