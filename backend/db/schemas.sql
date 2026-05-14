@@ -1449,7 +1449,12 @@ ALTER TABLE media_ingest_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY anon_read_trending_media ON trending_media FOR SELECT TO anon USING (true);
 CREATE POLICY anon_read_media_teams    ON media_teams    FOR SELECT TO anon USING (true);
 CREATE POLICY anon_read_media_players  ON media_players  FOR SELECT TO anon USING (true);
--- media_channels and media_ingest_log stay closed — internal use only.
+-- media_channels also anon-readable: the home rail join goes
+-- trending_media → media_channels → teams to fetch the channel team's
+-- badge_url for cross-team attribution. Channel handles + team mappings
+-- are public info (no secrets here). Writes still require service_role.
+CREATE POLICY anon_read_media_channels ON media_channels FOR SELECT TO anon USING (true);
+-- media_ingest_log stays closed — internal debug log only.
 -- Ingestion runs as service_role which bypasses RLS regardless.
 
 -- ============================================================
