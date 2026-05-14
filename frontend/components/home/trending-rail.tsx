@@ -102,15 +102,15 @@ export function TrendingRail({ media }: Props) {
           ))}
         </div>
 
-        {/* Left chevron */}
+        {/* Left chevron — smaller on mobile, native swipe still works */}
         {showLeft && (
           <button
             type="button"
             aria-label="Scroll left"
             onClick={() => scrollByCards(-1)}
-            className="hidden md:flex absolute left-0 top-[36%] -translate-y-1/2 -translate-x-1/2 z-10 w-9 h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-white/15 text-white/85 hover:bg-black/85 hover:text-white transition-all"
+            className="flex absolute left-1 md:left-0 top-[36%] -translate-y-1/2 md:-translate-x-1/2 z-10 w-7 h-7 md:w-9 md:h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-white/15 text-white/85 hover:bg-black/85 hover:text-white transition-all"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <svg className="w-3 h-3 md:w-4 md:h-4" viewBox="0 0 16 16" fill="none">
               <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
@@ -122,9 +122,9 @@ export function TrendingRail({ media }: Props) {
             type="button"
             aria-label="Scroll right"
             onClick={() => scrollByCards(1)}
-            className="hidden md:flex absolute right-0 top-[36%] -translate-y-1/2 translate-x-1/2 z-10 w-9 h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-white/15 text-white/85 hover:bg-black/85 hover:text-white transition-all"
+            className="flex absolute right-1 md:right-0 top-[36%] -translate-y-1/2 md:translate-x-1/2 z-10 w-7 h-7 md:w-9 md:h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-white/15 text-white/85 hover:bg-black/85 hover:text-white transition-all"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <svg className="w-3 h-3 md:w-4 md:h-4" viewBox="0 0 16 16" fill="none">
               <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>

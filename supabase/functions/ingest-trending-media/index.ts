@@ -80,22 +80,29 @@ function isMembersOnlyMarker(title: string, description: string): boolean {
 /**
  * Parse a highlight-style title into home/away teams + score.
  *
- * Gate: title must contain the word "highlights" somewhere — keeps press-
- * conference / preview titles like "Press Conference | Liverpool 1-1 Chelsea"
- * from falsely attributing.
+ * Previous version required "highlights" keyword somewhere in the title.
+ * That blocked many legitimate match recaps that use action-describing
+ * titles instead — e.g. Bournemouth's
+ *   "Rayan scores AGAIN in huge win as both teams down to ten men | Fulham 0-1 AFC Bournemouth"
+ * Replaced with a NEGATIVE gate: reject titles containing obvious
+ * non-match-recap content (press conference, preview, training, etc.).
+ * Everything else falls through to the score-pattern parser, with the
+ * three-check attribution + channel-team sanity check downstream
+ * providing the final safety net.
  *
- * Two formats handled (different clubs use different conventions):
- *   Liverpool-style: "Highlights: <Home> <h>-<a> <Away>"
- *   Arsenal-style:   "<desc> | HIGHLIGHTS | <Home> vs <Away> (<h>-<a>) | …"
+ * Three formats handled (different clubs use different conventions):
+ *   Format A: "<Home> <h>-<a> <Away>"        (Liverpool, Bournemouth, …)
+ *   Format B: "<Home> vs <Away> (<h>-<a>)"   (Arsenal style)
+ *   Format C: "<Home> <h> <Away> <a>"        (Newcastle — no dash)
  */
-function parseMatchTitle(title: string): ParsedTitle | null {
-  if (!/\bhighlights?\b/i.test(title)) return null;
+const NON_RECAP_KEYWORDS = /\b(press\s+conf(?:erence)?|presser|preview|build[\s-]?up|matchday\s+live|live\s+stream|training\s+(?:session|recap)?|reaction|podcast|interview)\b/i;
 
-  // Try each pipe-separated segment with both score formats.
+function parseMatchTitle(title: string): ParsedTitle | null {
+  if (NON_RECAP_KEYWORDS.test(title)) return null;
+
   const segments = title.split("|").map((s) => s.trim()).filter((s) => s.length > 0);
 
   for (const seg of segments) {
-    // Strip a "Highlights:" / "Extended Highlights:" prefix if present
     const cleaned = seg.replace(/^(?:extended\s+|match\s+)?highlights?\s*[:|]?\s*/i, "").trim();
 
     // Format A: "<Home> <h>-<a> <Away>"
@@ -117,6 +124,21 @@ function parseMatchTitle(title: string): ParsedTitle | null {
         away: b[2].trim(),
         homeScore: parseInt(b[3], 10),
         awayScore: parseInt(b[4], 10),
+      };
+    }
+
+    // Format C: "<Home> <h> <Away> <a>" (no dash — Newcastle style)
+    // Capped at single-digit scores to avoid mis-matching on titles
+    // like "Top 3 in May 2026" (4-digit "score") and to keep the
+    // false-positive surface tight. Football scores almost never
+    // exceed 9 per side; team lookup is the final safety net anyway.
+    const c = cleaned.match(/^(.+?)\s+(\d)\s+(.+?)\s+(\d)\s*$/);
+    if (c) {
+      return {
+        home: c[1].trim(),
+        away: c[3].trim(),
+        homeScore: parseInt(c[2], 10),
+        awayScore: parseInt(c[4], 10),
       };
     }
   }
@@ -299,9 +321,14 @@ async function processVideo(
     return { outcome: "skipped_unparseable", reason: "non_first_team_filter" };
   }
 
-  // Filter 2: members-only / paywalled
-  if (isMembersOnlyMarker(title, description) || !v.status.embeddable) {
-    return { outcome: "skipped_unparseable", reason: "members_only_or_unembeddable" };
+  // Filter 2: members-only / paywalled.
+  // We deliberately do NOT check status.embeddable — that's about iframe
+  // embedding (which we don't use; we link out to YouTube). Several PL
+  // clubs (Liverpool, Newcastle, …) disable embedding on their public
+  // highlights for SEO/views, so blocking on embeddable would silently
+  // drop a huge share of real match content.
+  if (isMembersOnlyMarker(title, description)) {
+    return { outcome: "skipped_unparseable", reason: "members_only" };
   }
 
   // Filter 3: must be public
