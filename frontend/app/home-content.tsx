@@ -353,8 +353,16 @@ export async function HomeContent() {
           </div>
         )}
 
-        {/* 10 ── Trending This Week (closing rail) ── */}
-        {trendingMedia.length > 0 && <TrendingRail media={trendingMedia} />}
+        {/* 10 ── Trending This Week (closing rail) ──
+            Constrained to lg:max-w-3xl to match the Scatter + Featured
+            Match sections above it, so the bottom-of-page rhythm reads
+            as a single column of focused content rather than a wide
+            rail dropped under two narrow blocks. */}
+        {trendingMedia.length > 0 && (
+          <div className="lg:max-w-3xl lg:mx-auto">
+            <TrendingRail media={trendingMedia} />
+          </div>
+        )}
       </div>
     </div>
   );
