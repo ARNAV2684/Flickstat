@@ -59,7 +59,7 @@ function UpcomingRow({ match }: { match: MatchWithTeams }) {
 
         {/* Home */}
         <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
-          <span className="text-[11px] font-semibold text-white/50 truncate">{shortName(match.home_team)}</span>
+          <span className="text-[11px] font-semibold text-white/70 truncate">{shortName(match.home_team)}</span>
           {match.home_badge ? (
             <Image src={match.home_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
           ) : (
@@ -69,7 +69,9 @@ function UpcomingRow({ match }: { match: MatchWithTeams }) {
 
         {/* VS — same width as the score cell in ResultRow so Upcoming and
             Recent Results share a vertical axis down the middle column */}
-        <span className="font-mono text-[10px] font-bold text-white/10 w-[52px] text-center shrink-0">vs</span>
+        <div className="font-mono text-[13px] font-black text-white/30 w-[52px] text-center shrink-0 tracking-wider uppercase whitespace-nowrap">
+          vs
+        </div>
 
         {/* Away */}
         <div className="flex-1 flex items-center gap-1.5 min-w-0">
@@ -78,7 +80,7 @@ function UpcomingRow({ match }: { match: MatchWithTeams }) {
           ) : (
             <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.away_colour ?? "#333" }} />
           )}
-          <span className="text-[11px] font-semibold text-white/50 truncate">{shortName(match.away_team)}</span>
+          <span className="text-[11px] font-semibold text-white/70 truncate">{shortName(match.away_team)}</span>
         </div>
       </div>
     </Link>

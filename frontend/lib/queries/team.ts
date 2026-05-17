@@ -10,6 +10,7 @@ import type {
   TeamAnalytics,
   FormTableRow,
   XgTableRow,
+  TeamTrajectoryPoint,
 } from "@/types/team";
 
 /**
@@ -173,6 +174,40 @@ async function _getTeamXgTableCached(): Promise<XgTableRow[]> {
 
 export async function getTeamXgTable(): Promise<XgTableRow[]> {
   return safeFallback(_getTeamXgTableCached, [], "getTeamXgTable");
+}
+
+/**
+ * Per-gameweek league position + cumulative stats for a single team.
+ * Used by the Season Trajectory chart on the team page.
+ *
+ * Tagged with a per-team key so a future flush has a tight blast radius
+ * (one team's trajectory), and with "standings" so the daily pipeline's
+ * existing standings revalidation also picks this up after new results
+ * land.
+ */
+async function _getTeamPositionHistoryCached(
+  lensTeamId: string,
+): Promise<TeamTrajectoryPoint[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("standings", `team-trajectory-${lensTeamId}`);
+
+  const { data, error } = await supabase.rpc("get_team_position_history", {
+    p_lens_team_id: lensTeamId,
+  });
+
+  if (error) throw new Error(`getTeamPositionHistory RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+export async function getTeamPositionHistory(
+  lensTeamId: string,
+): Promise<TeamTrajectoryPoint[]> {
+  return safeFallback(
+    () => _getTeamPositionHistoryCached(lensTeamId),
+    [],
+    "getTeamPositionHistory",
+  );
 }
 
 /**

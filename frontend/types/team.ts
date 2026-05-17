@@ -115,6 +115,26 @@ export interface XgTableRow {
   matches_played: number;
 }
 
+export interface TeamTrajectoryPoint {
+  gameweek: number;
+  match_date: string;
+  lens_match_id: string;
+  match_slug: string;
+  opponent: string;
+  opponent_slug: string;
+  opponent_badge: string | null;
+  is_home: boolean;
+  goals_for: number;
+  goals_against: number;
+  result: "W" | "D" | "L";
+  points: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gd: number;
+  position: number;
+}
+
 export interface TeamAnalytics {
   chance_creation: { x: number; y: number; event_type: string }[];
   goal_timing: { band: string; goals_for: number; goals_against: number }[];

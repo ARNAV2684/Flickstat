@@ -37,6 +37,14 @@ export function FormTable({ formTable }: Props) {
       </p>
 
       <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center px-4 py-2.5 border-b border-white/[0.05]">
+          <span className="w-6 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">#</span>
+          <span className="flex-1 font-mono text-[10px] uppercase tracking-[1px] text-white/20 pl-2">Team</span>
+          <span className="w-[120px] font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">Last 5</span>
+          <span className="w-12 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-right">Pts</span>
+        </div>
+
         {visible.map((row, i) => {
           const colour = row.colour_primary ?? "#555";
           const slug = row.normalized_name.replace(/ /g, "-");
@@ -48,26 +56,31 @@ export function FormTable({ formTable }: Props) {
           return (
             <Link key={row.lens_team_id} href={`/team/${slug}`} className="block">
               <div
-                className="flex items-center px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
-                style={{ borderLeft: `2.5px solid ${colour}` }}
+                className="flex items-center px-4 py-3 transition-colors hover:bg-white/[0.02]"
+                style={{
+                  borderLeft: `3px solid ${colour}`,
+                  ...(i === 0
+                    ? { background: `linear-gradient(90deg, ${colour}0c, transparent 50%)` }
+                    : {}),
+                }}
               >
                 {/* Rank */}
-                <span className="w-4 font-mono text-[10px] font-bold text-white/25 text-center shrink-0">
+                <span className="w-6 font-mono text-[12px] font-black text-white/35 text-center shrink-0">
                   {i + 1}
                 </span>
 
                 {/* Badge + Name */}
-                <div className="flex-1 flex items-center gap-2 pl-1.5 min-w-0">
+                <div className="flex-1 flex items-center gap-2.5 pl-2 min-w-0">
                   {row.badge_url && (
-                    <Image src={row.badge_url} alt="" width={16} height={16} className="object-contain shrink-0" />
+                    <Image src={row.badge_url} alt="" width={20} height={20} className="object-contain shrink-0" />
                   )}
-                  <span className="text-[11px] font-semibold text-white/70 truncate">
+                  <span className="text-[13px] font-bold text-white/80 truncate">
                     {row.team_name}
                   </span>
                 </div>
 
                 {/* Form dots */}
-                <div className="flex items-center gap-1.5 mx-3">
+                <div className="flex items-center justify-center gap-1.5 w-[120px]">
                   {formChars.map((ch, j) => {
                     const dot = FORM_DOT[ch];
                     if (!dot) return null;
@@ -85,7 +98,7 @@ export function FormTable({ formTable }: Props) {
                 </div>
 
                 {/* Form points */}
-                <span className="w-8 font-mono text-[13px] font-black text-white/70 text-right whitespace-nowrap">
+                <span className="w-12 font-mono text-[16px] font-black text-white/90 text-right whitespace-nowrap">
                   {row.form_points}
                 </span>
               </div>
