@@ -1558,3 +1558,217 @@ CREATE EXTENSION IF NOT EXISTS pg_net;
 --   $body$;
 --   $cron$
 -- );
+
+-- ============================================================
+-- get_team_position_history
+--
+-- Returns one row per completed league match for the focal team,
+-- ordered chronologically. Each row carries cumulative season totals
+-- (points, GD, wins/draws/losses) AND the team's league position
+-- as it stood immediately after that match.
+--
+-- "Gameweek" here is the Nth chronological league match for the
+-- focal team (the canonical matches table has no round column).
+-- League position is computed by ranking all 20 teams' cumulative
+-- stats as of the focal match's date, using the standard tiebreak:
+-- points DESC, goal difference DESC, goals for DESC.
+--
+-- Name resolution: matches.home_team/away_team are short provider
+-- strings ("West Ham", "Leeds") while teams.name is the canonical
+-- form ("West Ham United", "Leeds United"). To bridge these, we
+-- build a team_aliases CTE from team_external_ids.provider_name +
+-- teams.name (same approach as get_team_by_slug), then resolve every
+-- match row to a lens_team_id UUID at the source. Everything
+-- downstream keys off the UUID, so opponent badges always resolve.
+--
+-- SECURITY DEFINER + locked search_path: required because the
+-- canonical `matches` and `teams` tables have RLS enabled and there
+-- are no anon/authenticated SELECT policies. Same convention every
+-- other public-facing RPC in this codebase uses.
+--
+-- Used by: frontend/components/team/season-trajectory.tsx
+-- ============================================================
+
+DROP FUNCTION IF EXISTS public.get_team_position_history(uuid, text);
+
+CREATE OR REPLACE FUNCTION public.get_team_position_history(
+  p_lens_team_id uuid,
+  p_season       text DEFAULT '2025'
+)
+RETURNS TABLE(
+  gameweek        integer,
+  match_date      date,
+  lens_match_id   uuid,
+  match_slug      text,
+  opponent        text,
+  opponent_slug   text,
+  opponent_badge  text,
+  is_home         boolean,
+  goals_for       integer,
+  goals_against   integer,
+  result          text,
+  points          integer,
+  won             integer,
+  drawn           integer,
+  lost            integer,
+  gd              integer,
+  "position"      integer
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+  WITH team_aliases AS (
+    -- Every known name variant for each team: canonical name +
+    -- provider names from team_external_ids. Used to bridge the
+    -- short strings in matches.home_team/away_team to lens_team_id.
+    SELECT DISTINCT
+      t.lens_team_id,
+      t.name            AS canonical_name,
+      t.normalized_name AS normalized_name,
+      t.badge_url       AS badge_url,
+      variant
+    FROM teams t
+    CROSS JOIN LATERAL (
+      SELECT UNNEST(
+        ARRAY[t.name] || COALESCE(
+          (SELECT ARRAY_AGG(DISTINCT te.provider_name)
+             FROM team_external_ids te
+            WHERE te.lens_team_id = t.lens_team_id
+              AND te.provider_name IS NOT NULL),
+          ARRAY[]::text[]
+        )
+      ) AS variant
+    ) v
+  ),
+  per_team_match AS (
+    -- One row per team-side of every completed Premier League match,
+    -- with both sides resolved to lens_team_id via team_aliases.
+    SELECT
+      m.match_date,
+      m.lens_match_id,
+      m.home_team        AS home_team_raw,
+      m.away_team        AS away_team_raw,
+      ht.lens_team_id    AS team_id,
+      m.away_team        AS opponent_name,
+      at.normalized_name AS opponent_norm,
+      at.badge_url       AS opponent_badge,
+      true               AS is_home,
+      m.home_score       AS gf,
+      m.away_score       AS ga,
+      CASE
+        WHEN m.home_score > m.away_score THEN 3
+        WHEN m.home_score = m.away_score THEN 1
+        ELSE 0
+      END AS pts,
+      CASE
+        WHEN m.home_score > m.away_score THEN 'W'
+        WHEN m.home_score = m.away_score THEN 'D'
+        ELSE 'L'
+      END AS result
+    FROM matches m
+    JOIN team_aliases ht ON ht.variant = m.home_team
+    JOIN team_aliases at ON at.variant = m.away_team
+    WHERE m.competition = 'Premier League'
+      AND (p_season IS NULL OR m.season = p_season OR (p_season = '2025/26' AND m.season = '2025'))
+      AND m.home_score IS NOT NULL
+      AND m.away_score IS NOT NULL
+    UNION ALL
+    SELECT
+      m.match_date,
+      m.lens_match_id,
+      m.home_team,
+      m.away_team,
+      at.lens_team_id,
+      m.home_team,
+      ht.normalized_name,
+      ht.badge_url,
+      false,
+      m.away_score,
+      m.home_score,
+      CASE
+        WHEN m.away_score > m.home_score THEN 3
+        WHEN m.away_score = m.home_score THEN 1
+        ELSE 0
+      END,
+      CASE
+        WHEN m.away_score > m.home_score THEN 'W'
+        WHEN m.away_score = m.home_score THEN 'D'
+        ELSE 'L'
+      END
+    FROM matches m
+    JOIN team_aliases ht ON ht.variant = m.home_team
+    JOIN team_aliases at ON at.variant = m.away_team
+    WHERE m.competition = 'Premier League'
+      AND (p_season IS NULL OR m.season = p_season OR (p_season = '2025/26' AND m.season = '2025'))
+      AND m.home_score IS NOT NULL
+      AND m.away_score IS NOT NULL
+  ),
+  cum AS (
+    -- Cumulative season stats for every team after each of their matches.
+    SELECT
+      ptm.*,
+      ROW_NUMBER() OVER w AS gameweek,
+      SUM(ptm.pts) OVER w AS cum_points,
+      SUM(ptm.gf)  OVER w AS cum_gf,
+      SUM(ptm.ga)  OVER w AS cum_ga,
+      SUM(CASE WHEN ptm.result = 'W' THEN 1 ELSE 0 END) OVER w AS cum_w,
+      SUM(CASE WHEN ptm.result = 'D' THEN 1 ELSE 0 END) OVER w AS cum_d,
+      SUM(CASE WHEN ptm.result = 'L' THEN 1 ELSE 0 END) OVER w AS cum_l
+    FROM per_team_match ptm
+    WINDOW w AS (
+      PARTITION BY ptm.team_id
+      ORDER BY ptm.match_date, ptm.lens_match_id
+      ROWS UNBOUNDED PRECEDING
+    )
+  )
+  SELECT
+    fm.gameweek::int                                AS gameweek,
+    fm.match_date                                   AS match_date,
+    fm.lens_match_id                                AS lens_match_id,
+    -- Match URL slug mirrors the JS pattern in components/team/match-list.tsx
+    -- and components/cards/match-result.tsx: `${home}-vs-${away}-${date}`
+    -- with each team lowercased + whitespace collapsed to hyphens.
+    (
+      LOWER(REGEXP_REPLACE(fm.home_team_raw, '\s+', '-', 'g'))
+      || '-vs-' ||
+      LOWER(REGEXP_REPLACE(fm.away_team_raw, '\s+', '-', 'g'))
+      || '-' || fm.match_date::text
+    )                                               AS match_slug,
+    fm.opponent_name                                AS opponent,
+    -- Team URL slug = normalized_name with spaces → hyphens (CONVENTIONS.md).
+    REPLACE(fm.opponent_norm, ' ', '-')             AS opponent_slug,
+    fm.opponent_badge                               AS opponent_badge,
+    fm.is_home                                      AS is_home,
+    fm.gf::int                                      AS goals_for,
+    fm.ga::int                                      AS goals_against,
+    fm.result                                       AS result,
+    fm.cum_points::int                              AS points,
+    fm.cum_w::int                                   AS won,
+    fm.cum_d::int                                   AS drawn,
+    fm.cum_l::int                                   AS lost,
+    (fm.cum_gf - fm.cum_ga)::int                    AS gd,
+    -- League position after this match = 1 + (teams strictly ahead on points/GD/GF).
+    -- For every OTHER team, take their most recent cumulative row on or before fm.match_date.
+    (
+      SELECT 1 + COUNT(*)
+      FROM (
+        SELECT DISTINCT ON (c2.team_id)
+          c2.cum_points,
+          c2.cum_gf - c2.cum_ga AS cum_gd,
+          c2.cum_gf
+        FROM cum c2
+        WHERE c2.team_id <> fm.team_id
+          AND c2.match_date <= fm.match_date
+        ORDER BY c2.team_id, c2.match_date DESC, c2.lens_match_id DESC
+      ) others
+      WHERE (others.cum_points, others.cum_gd, others.cum_gf)
+          > (fm.cum_points,    fm.cum_gf - fm.cum_ga, fm.cum_gf)
+    )::int                                           AS "position"
+  FROM cum fm
+  WHERE fm.team_id = p_lens_team_id
+  ORDER BY fm.gameweek;
+$function$;
+
+GRANT EXECUTE ON FUNCTION public.get_team_position_history(uuid, text) TO anon, authenticated;

@@ -9,6 +9,7 @@ import {
   getTeamMatches,
   getLeagueStandings,
   getTeamAnalytics,
+  getTeamPositionHistory,
 } from "@/lib/queries/team";
 import { TeamHeader } from "@/components/team/team-header";
 import { TeamTabs } from "@/components/team/team-tabs";
@@ -24,6 +25,7 @@ import { GoalTimingChart } from "@/components/team/goal-timing-chart";
 import { PressHeightTable } from "@/components/team/press-height-table";
 import { FoulMatrix } from "@/components/team/foul-matrix";
 import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
+import { SeasonTrajectory } from "@/components/team/season-trajectory";
 import { Shareable } from "@/components/ui/shareable";
 
 interface PageProps {
@@ -94,13 +96,14 @@ export default async function TeamPage({ params }: PageProps) {
   };
 
   // Fetch all data in parallel
-  const [squad, formation, matches, standings, analytics, media] = await Promise.all([
+  const [squad, formation, matches, standings, analytics, media, trajectory] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
     getTeamMatches(team.lens_team_id),
     getLeagueStandings(),
     getTeamAnalytics(team.lens_team_id),
     getTrendingForTeam(team.lens_team_id),
+    getTeamPositionHistory(team.lens_team_id),
   ]);
 
   return (
@@ -185,6 +188,22 @@ export default async function TeamPage({ params }: PageProps) {
             }
             analyticsTab={
               <div className="space-y-6">
+                {/* Season trajectory — full-width, top of analytics */}
+                {trajectory.length > 0 && (
+                  <Shareable
+                    filename={`flickstat-season-trajectory-${slug}`}
+                    shareTitle={`${team.name} — Season Trajectory`}
+                    bgColor="#0a0a0f"
+                    exportContext={teamExportContext}
+                  >
+                    <SeasonTrajectory
+                      points={trajectory}
+                      teamName={team.name}
+                      teamColour={teamColour}
+                    />
+                  </Shareable>
+                )}
+
                 {/* Pass network + Pressing zone (side-by-side on lg+) */}
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 1. Pass network */}
