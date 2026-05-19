@@ -152,10 +152,7 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
             <Link
               href={`/team/${match.home_team_slug}`}
               className="text-[13px] font-extrabold tracking-tight text-center leading-tight line-clamp-2 hover:underline"
-              style={{
-                color: "#ffffff",
-                textShadow: `0 0 14px ${homeColour}80`,
-              }}
+              style={{ color: "#ffffff" }}
             >
               {homeName}
             </Link>
@@ -197,33 +194,30 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
             <Link
               href={`/team/${match.away_team_slug}`}
               className="text-[13px] font-extrabold tracking-tight text-center leading-tight line-clamp-2 hover:underline"
-              style={{
-                color: "#ffffff",
-                textShadow: `0 0 14px ${awayColour}80`,
-              }}
+              style={{ color: "#ffffff" }}
             >
               {awayName}
             </Link>
           </div>
         </div>
 
-        {/* Goals row — beneath scoreline, split by side */}
+        {/* Goals row — beneath scoreline, split by side; rows mirror across the score */}
         {hasGoals && (
           <div className="flex items-start justify-center gap-3 mt-3.5">
-            {/* Home goals */}
-            <div className="flex-1 flex flex-col items-center gap-[3px] min-w-0">
+            {/* Home goals — right-aligned, content mirrored so bullet sits nearest the score */}
+            <div className="flex-1 flex flex-col items-end gap-[3px] min-w-0">
               {homeGoals.map((g, i) => (
-                <GoalLineRow key={`h-${i}`} goal={g} />
+                <GoalLineRow key={`h-${i}`} goal={g} side="home" />
               ))}
             </div>
 
             {/* Centre spacer (matches score width) */}
             <div className="shrink-0 w-[68px]" />
 
-            {/* Away goals */}
-            <div className="flex-1 flex flex-col items-center gap-[3px] min-w-0">
+            {/* Away goals — left-aligned */}
+            <div className="flex-1 flex flex-col items-start gap-[3px] min-w-0">
               {awayGoals.map((g, i) => (
-                <GoalLineRow key={`a-${i}`} goal={g} />
+                <GoalLineRow key={`a-${i}`} goal={g} side="away" />
               ))}
             </div>
           </div>
@@ -238,23 +232,44 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
   );
 }
 
-function GoalLineRow({ goal }: { goal: GoalLine }) {
+function GoalLineRow({ goal, side }: { goal: GoalLine; side: "home" | "away" }) {
   const minutes = goal.minutes.map((m) => `${m}'`).join(", ");
+  const dot = (
+    <span
+      className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
+      style={{ background: "rgba(255,255,255,0.55)" }}
+    />
+  );
+  const name = (
+    <span className="text-[11px] font-semibold text-white/85 truncate">
+      {goal.player_name}
+      {goal.is_own_goal && (
+        <span className="text-white/40 font-medium ml-0.5">(OG)</span>
+      )}
+    </span>
+  );
+  const mins = (
+    <span className="font-mono text-[10px] font-bold text-white/55 tabular-nums shrink-0">
+      {minutes}
+    </span>
+  );
+
+  // Mirror across the score line: home shows [minutes  name  •], away shows [•  name  minutes].
   return (
     <div className="flex items-center gap-1.5 max-w-full">
-      <span
-        className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
-        style={{ background: "rgba(255,255,255,0.55)" }}
-      />
-      <span className="text-[11px] font-semibold text-white/85 truncate">
-        {goal.player_name}
-        {goal.is_own_goal && (
-          <span className="text-white/40 font-medium ml-0.5">(OG)</span>
-        )}
-      </span>
-      <span className="font-mono text-[10px] font-bold text-white/55 tabular-nums shrink-0">
-        {minutes}
-      </span>
+      {side === "home" ? (
+        <>
+          {mins}
+          {name}
+          {dot}
+        </>
+      ) : (
+        <>
+          {dot}
+          {name}
+          {mins}
+        </>
+      )}
     </div>
   );
 }
