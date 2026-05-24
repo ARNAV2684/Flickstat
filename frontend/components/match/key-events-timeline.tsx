@@ -45,7 +45,7 @@ function EventIcon({ event }: { event: MatchKeyEvent }) {
   return null;
 }
 
-function EventContent({ event }: { event: MatchKeyEvent }) {
+function EventContent({ event, side }: { event: MatchKeyEvent; side: "home" | "away" }) {
   if (event.event_type === "Goal") {
     return (
       <div className="flex items-center gap-1">
@@ -59,17 +59,55 @@ function EventContent({ event }: { event: MatchKeyEvent }) {
   if (event.event_type === "Card") {
     return <PlayerLink name={event.player_name} slug={event.player_slug} />;
   }
-  // Substitution: ON player (green) ← OFF player (red)
+  // Substitution: ON player (green) and OFF player (red), one per line.
+  // Arrow sits in a fixed-width box so the player-name column lines up
+  // perfectly between the two stacked rows regardless of glyph metrics.
+  // Mirror across the centre: home shows [name  ▲], away shows [▲  name].
+  const onArrow = (
+    <span className="inline-block w-3 text-center text-[#4ADE80]/85 text-[10px] font-mono font-bold leading-none">
+      ▲
+    </span>
+  );
+  const offArrow = (
+    <span className="inline-block w-3 text-center text-[#F87171]/85 text-[10px] font-mono font-bold leading-none">
+      ▼
+    </span>
+  );
+  const onPlayer = (
+    <PlayerLink name={event.player_name} slug={event.player_slug} />
+  );
+  const offPlayer = event.secondary_name ? (
+    <PlayerLink name={event.secondary_name} slug={event.secondary_slug} />
+  ) : null;
+
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className={`flex flex-col gap-0.5 ${side === "home" ? "items-end" : "items-start"}`}>
       <div className="flex items-center gap-1">
-        <span className="text-[#4ADE80]/80 text-[10px] font-mono font-bold">▲</span>
-        <PlayerLink name={event.player_name} slug={event.player_slug} />
+        {side === "home" ? (
+          <>
+            {onPlayer}
+            {onArrow}
+          </>
+        ) : (
+          <>
+            {onArrow}
+            {onPlayer}
+          </>
+        )}
       </div>
-      {event.secondary_name && (
+      {offPlayer && (
         <div className="flex items-center gap-1">
-          <span className="text-[#F87171]/80 text-[10px] font-mono font-bold">▼</span>
-          <PlayerLink name={event.secondary_name} slug={event.secondary_slug} />
+          {side === "home" ? (
+            <>
+              {offPlayer}
+              {offArrow}
+            </>
+          ) : (
+            <>
+              {offArrow}
+              {offPlayer}
+            </>
+          )}
         </div>
       )}
     </div>
@@ -109,18 +147,18 @@ export function KeyEventsTimeline({
 
             return (
               <div key={i} className="flex items-start gap-0 min-h-[32px]">
-                {/* Home side (left) */}
-                <div className="flex-1 flex items-start justify-end gap-2 pr-3">
+                {/* Home side (left of timeline) — anchored to the centre line */}
+                <div className="flex-1 min-w-0 flex items-start justify-end gap-2 pr-2 sm:pr-3">
                   {isHome && (
                     <>
-                      <EventContent event={event} />
+                      <EventContent event={event} side="home" />
                       <EventIcon event={event} />
                     </>
                   )}
                 </div>
 
                 {/* Center minute marker */}
-                <div className="w-[44px] shrink-0 flex flex-col items-center relative">
+                <div className="w-[40px] sm:w-[44px] shrink-0 flex flex-col items-center relative">
                   <div
                     className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
                     style={{
@@ -133,12 +171,12 @@ export function KeyEventsTimeline({
                   </span>
                 </div>
 
-                {/* Away side (right) */}
-                <div className="flex-1 flex items-start gap-2 pl-3">
+                {/* Away side (right of timeline) — anchored to the centre line */}
+                <div className="flex-1 min-w-0 flex items-start gap-2 pl-2 sm:pl-3">
                   {!isHome && (
                     <>
                       <EventIcon event={event} />
-                      <EventContent event={event} />
+                      <EventContent event={event} side="away" />
                     </>
                   )}
                 </div>
