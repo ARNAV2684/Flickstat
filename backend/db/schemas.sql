@@ -1772,3 +1772,294 @@ AS $function$
 $function$;
 
 GRANT EXECUTE ON FUNCTION public.get_team_position_history(uuid, text) TO anon, authenticated;
+
+-- ============================================================
+-- WORLD CUP 2026 — isolated `wc_`-prefixed flow (TABLES ONLY)
+-- ============================================================
+-- A COMPLETELY SEPARATE flow from the EPL/UCL data above. Nothing
+-- here links to the canonical Lens layer (players/teams/matches) or
+-- to raw_bsd_* (UCL). Same architectural patterns, replicated:
+--   - thin canonical identity + bridges + aliases (mirrors EPL)
+--   - fat raw layer, scrapers write raw only (mirrors EPL)
+--   - JSONB for rich/live blobs (mirrors UCL raw_bsd_matches)
+-- Design decisions (see plan file jazzy-kahan.md):
+--   D1 Hybrid providers: WhoScored events (pass maps/heatmaps) +
+--      BSD shots/player_stats/live/odds. Understat dropped for WC.
+--   D2 Standings PERSISTED in wc_group_standings (not computed).
+--   D3 Squad FOLDED into wc_players (lens_wc_team_id + shirt_number),
+--      no junction — a player is in exactly one 2026 squad.
+--   D4 RLS enabled at creation; anon read-only, service-role writes.
+-- RPCs + Python pipeline/resolver are DEFERRED (not built yet).
+-- Applied via migration: wc_world_cup_schema_tables_only.
+-- 24 tables + enum wc_finish_enum.
+-- ============================================================
+
+CREATE TYPE wc_finish_enum AS ENUM (
+  'Winner','Runner-up','Third','Fourth',
+  'Semi-final','Quarter-final','Round of 16',
+  'Round of 32','Group stage'
+);
+
+-- ─── CANONICAL: STRUCTURE ───────────────────────────────
+CREATE TABLE IF NOT EXISTS wc_groups (
+    wc_group_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    group_label   TEXT NOT NULL UNIQUE,           -- 'A'..'L'
+    created_at    TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS wc_teams (             -- NATIONAL teams (countries)
+    lens_wc_team_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    country_name      TEXT NOT NULL,
+    normalized_name   TEXT NOT NULL,
+    fifa_code         TEXT,                        -- "ARG","FRA"
+    badge_url         TEXT,
+    logo_url          TEXT,
+    colour_primary    TEXT,
+    colour_secondary  TEXT,
+    wc_group_id       UUID REFERENCES wc_groups(wc_group_id) ON DELETE SET NULL,
+    created_at        TIMESTAMPTZ DEFAULT now(),
+    updated_at        TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS wc_players (           -- every 2026 squad player (folded squad)
+    lens_wc_player_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    full_name          TEXT NOT NULL,
+    normalized_name    TEXT NOT NULL,
+    first_name         TEXT,
+    last_name          TEXT,
+    position           TEXT,
+    date_of_birth      DATE,
+    nationality        TEXT,
+    photo_url          TEXT,
+    cutout_url         TEXT,
+    market_value_eur   BIGINT,
+    club_team          TEXT,
+    lens_wc_team_id    UUID REFERENCES wc_teams(lens_wc_team_id) ON DELETE SET NULL,
+    shirt_number       INT,
+    is_legend          BOOLEAN NOT NULL DEFAULT false,  -- ~30-40 curated legends w/ history section
+    created_at         TIMESTAMPTZ DEFAULT now(),
+    updated_at         TIMESTAMPTZ DEFAULT now(),
+    deleted_at         TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS wc_matches (
+    lens_wc_match_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    stage               TEXT NOT NULL,   -- group|round_32|round_16|quarter|semi|third_place|final
+    wc_group_id         UUID REFERENCES wc_groups(wc_group_id) ON DELETE SET NULL,
+    home_team_id        UUID REFERENCES wc_teams(lens_wc_team_id) ON DELETE SET NULL,
+    away_team_id        UUID REFERENCES wc_teams(lens_wc_team_id) ON DELETE SET NULL,
+    home_slot_label     TEXT,            -- "Winner Group A" / "Winner R16-1"
+    away_slot_label     TEXT,
+    kickoff_utc         TIMESTAMPTZ,
+    status              TEXT,            -- scheduled|live|finished
+    home_score          INT,
+    away_score          INT,
+    stadium             TEXT,
+    bsd_event_id        BIGINT,          -- maps to BSD live feed
+    feeds_into_match_id UUID REFERENCES wc_matches(lens_wc_match_id) ON DELETE SET NULL,
+    created_at          TIMESTAMPTZ DEFAULT now(),
+    updated_at          TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS wc_group_standings (   -- PERSISTED (D2), rewritten per matchday
+    wc_group_id     UUID NOT NULL REFERENCES wc_groups(wc_group_id) ON DELETE CASCADE,
+    lens_wc_team_id UUID NOT NULL REFERENCES wc_teams(lens_wc_team_id) ON DELETE CASCADE,
+    played INT DEFAULT 0, won INT DEFAULT 0, drawn INT DEFAULT 0, lost INT DEFAULT 0,
+    gf INT DEFAULT 0, ga INT DEFAULT 0, gd INT DEFAULT 0, points INT DEFAULT 0,
+    rank_in_group   INT,
+    updated_at      TIMESTAMPTZ DEFAULT now(),
+    PRIMARY KEY (wc_group_id, lens_wc_team_id)
+);
+
+-- ─── CANONICAL: BRIDGES + ALIASES (mirror EPL) ──────────
+CREATE TABLE IF NOT EXISTS wc_player_external_ids (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_player_id UUID NOT NULL REFERENCES wc_players(lens_wc_player_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,              -- transfermarkt|whoscored|thesportsdb|bsd
+    external_id TEXT NOT NULL,
+    provider_player_name TEXT,
+    provider_team_name TEXT,
+    last_synced TIMESTAMPTZ DEFAULT now(),
+    UNIQUE (provider, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS wc_team_external_ids (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_team_id UUID NOT NULL REFERENCES wc_teams(lens_wc_team_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    provider_name TEXT,                  -- name variants live here (no team-alias table, mirrors EPL)
+    last_synced TIMESTAMPTZ DEFAULT now(),
+    UNIQUE (provider, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS wc_match_external_ids (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_match_id UUID NOT NULL REFERENCES wc_matches(lens_wc_match_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,              -- whoscored|bsd
+    external_id TEXT NOT NULL,
+    provider_home TEXT,
+    provider_away TEXT,
+    last_synced TIMESTAMPTZ DEFAULT now(),
+    UNIQUE (provider, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS wc_player_aliases (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_player_id UUID NOT NULL REFERENCES wc_players(lens_wc_player_id) ON DELETE CASCADE,
+    alias TEXT NOT NULL,
+    source TEXT
+);
+
+-- ─── CANONICAL: HISTORIC / ENRICHMENT ───────────────────
+CREATE TABLE IF NOT EXISTS wc_team_history (      -- nation per-tournament summary (2000+)
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_team_id UUID NOT NULL REFERENCES wc_teams(lens_wc_team_id) ON DELETE CASCADE,
+    tournament_year INT,
+    tournament_name TEXT,
+    finish wc_finish_enum,
+    played INT, won INT, drawn INT, lost INT,
+    goals_for INT, goals_against INT,
+    notable_note TEXT
+);
+
+CREATE TABLE IF NOT EXISTS wc_player_history (     -- per-tournament WC record for LEGENDS only
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_player_id UUID NOT NULL REFERENCES wc_players(lens_wc_player_id) ON DELETE CASCADE,
+    tournament_year INT,
+    appearances INT, goals INT, assists INT,
+    finish_with_team wc_finish_enum,
+    notable_note TEXT
+);
+
+-- ─── RAW LAYER (no FK; scrapers write here only) ────────
+-- WhoScored (event granularity, mirrors EPL):
+CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_players (
+    player_id_tm TEXT PRIMARY KEY, name_tm TEXT NOT NULL, dob_tm DATE, age_tm INT,
+    market_value_tm TEXT, position_tm TEXT, club_id_tm TEXT, citizenship_tm TEXT,
+    current_international_tm TEXT, height_tm TEXT, scraped_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_teams (   -- national teams + squad linkage
+    club_id_tm TEXT PRIMARY KEY, name_tm TEXT NOT NULL, league_tm TEXT, country_tm TEXT,
+    scraped_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS wc_raw_whoscored_player_profiles (
+    player_id_ws TEXT PRIMARY KEY, name_ws TEXT NOT NULL, full_name_ws TEXT, team_name_ws TEXT,
+    shirt_number_ws INT, dob_ws DATE, age_ws INT, height_ws TEXT, nationality_ws TEXT,
+    positions_ws TEXT, season_stats_ws JSONB, position_stats_ws JSONB, strengths_ws JSONB,
+    weaknesses_ws JSONB, style_of_play_ws JSONB, overall_rating_ws FLOAT8,
+    scraped_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS wc_raw_whoscored_events_players (
+    whoscored_event_id TEXT PRIMARY KEY, match_id_ws TEXT, player_id_ws TEXT, team_name_ws TEXT,
+    minute INT, second INT, period TEXT, event_type TEXT, outcome TEXT,
+    x FLOAT8, y FLOAT8, end_x FLOAT8, end_y FLOAT8, is_goal BOOLEAN DEFAULT false,
+    card_type TEXT, is_key_pass BOOLEAN DEFAULT false, is_progressive BOOLEAN DEFAULT false,
+    is_shot_assist BOOLEAN DEFAULT false, scraped_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS wc_raw_whoscored_lineups (
+    whoscored_lineup_id BIGSERIAL PRIMARY KEY, match_id_ws TEXT, player_id_ws TEXT,
+    team_name_ws TEXT, is_starter BOOLEAN, shirt_number INT, position TEXT, formation TEXT,
+    lineup_index INT, scraped_at TIMESTAMPTZ DEFAULT now(),
+    UNIQUE (match_id_ws, player_id_ws)
+);
+CREATE TABLE IF NOT EXISTS wc_raw_whoscored_matches (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), whoscored_match_id INTEGER UNIQUE NOT NULL,
+    competition TEXT, season TEXT, match_date DATE, home_team TEXT, away_team TEXT
+);
+-- BSD (shots + per-player xG + live source, mirrors UCL raw_bsd_*):
+CREATE TABLE IF NOT EXISTS wc_raw_bsd_matches (
+    bsd_event_id INT PRIMARY KEY, bsd_league_id INT, bsd_season_id INT,
+    home_team_id INT, away_team_id INT, home_team TEXT, away_team TEXT,
+    home_coach_id INT, away_coach_id INT, referee_id INT, venue_id INT,
+    event_date TIMESTAMPTZ, status TEXT, round_number INT, round_name TEXT, group_name TEXT,
+    period TEXT, current_minute INT, home_score INT, away_score INT,
+    home_score_ht INT, away_score_ht INT, extra_time_score JSONB, penalty_shootout JSONB,
+    is_local_derby BOOLEAN, is_neutral_ground BOOLEAN, travel_distance_km INT,
+    weather JSONB, pitch_condition INT, attendance INT, live_websocket BOOLEAN,
+    team_stats_home JSONB, team_stats_away JSONB, team_stats_first_half JSONB,
+    team_stats_second_half JSONB, momentum JSONB, average_positions JSONB, xg_per_minute JSONB,
+    raw_payload JSONB, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS wc_raw_bsd_shots (
+    bsd_shot_id BIGSERIAL PRIMARY KEY, bsd_event_id INT NOT NULL, minute INT, added_time INT,
+    bsd_api_id INT, is_home BOOLEAN, xg NUMERIC, xgot NUMERIC, shot_type TEXT, goal_type TEXT,
+    situation TEXT, body_part TEXT, pos_x NUMERIC, pos_y NUMERIC, pos_z NUMERIC,
+    gm_x NUMERIC, gm_y NUMERIC, gm_z NUMERIC, gm_label TEXT,
+    block_x NUMERIC, block_y NUMERIC, block_z NUMERIC, raw_payload JSONB,
+    scraped_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_wc_bsd_shots_natural UNIQUE NULLS NOT DISTINCT
+      (bsd_event_id, minute, bsd_api_id, pos_x, pos_y)
+);
+CREATE TABLE IF NOT EXISTS wc_raw_bsd_player_stats (   -- replaces Understat's xG/xA role for WC
+    bsd_player_stat_id INT PRIMARY KEY, bsd_event_id INT NOT NULL, bsd_player_id INT NOT NULL,
+    bsd_team_id INT NOT NULL, minutes_played INT, rating NUMERIC, goals INT, goal_assist INT,
+    expected_goals NUMERIC, expected_assists NUMERIC, total_shots INT, shots_on_target INT,
+    total_pass INT, accurate_pass INT, key_pass INT, total_tackle INT, interception INT,
+    yellow_card INT, red_card INT, saves INT, raw_payload JSONB,
+    scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- TheSportsDB (media):
+CREATE TABLE IF NOT EXISTS wc_raw_thesportsdb_players (
+    thesportsdb_id TEXT PRIMARY KEY, name_tsdb TEXT NOT NULL, team_name_tsdb TEXT,
+    nationality_tsdb TEXT, date_born_tsdb DATE, position_tsdb TEXT, original_thumb_url TEXT,
+    original_cutout_url TEXT, original_cartoon_url TEXT, creative_commons_tsdb TEXT,
+    scraped_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS wc_raw_thesportsdb_teams (
+    thesportsdb_id TEXT PRIMARY KEY, name_tsdb TEXT NOT NULL, league_tsdb TEXT, country_tsdb TEXT,
+    colour1_tsdb TEXT, colour2_tsdb TEXT, colour3_tsdb TEXT, badge_url_tsdb TEXT,
+    logo_url_tsdb TEXT, equipment_url_tsdb TEXT, scraped_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- ─── LIVE LAYER (relay-written via service-role, API-read) ──
+-- Latest-only, overwritten each frame. Ordering guard: only overwrite
+-- when incoming frame's updated_at is newer than stored.
+CREATE TABLE IF NOT EXISTS wc_live_snapshots (
+    lens_wc_match_id UUID PRIMARY KEY REFERENCES wc_matches(lens_wc_match_id) ON DELETE CASCADE,
+    bsd_event_id BIGINT, home_score INT, away_score INT, minute INT, period TEXT, status TEXT,
+    stats_home JSONB, stats_away JSONB, xg_home NUMERIC, xg_away NUMERIC,
+    momentum_json JSONB,                 -- Option B rolling momentum counters
+    updated_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS wc_odds_snapshots (   -- display-only odds
+    lens_wc_match_id UUID PRIMARY KEY REFERENCES wc_matches(lens_wc_match_id) ON DELETE CASCADE,
+    bsd_event_id BIGINT, odds_json JSONB, updated_at TIMESTAMPTZ
+);
+
+-- ─── RLS: every wc_ table — anon read-only, service-role writes ──
+-- (ENABLE ROW LEVEL SECURITY + "CREATE POLICY anon_read_<table> FOR
+--  SELECT TO anon USING (true)" applied for all 24 tables in the
+--  migration. Writes have no anon policy → service-role only.)
+
+-- Useful indexes (see migration for full list): normalized_name +
+-- last_name + lens_wc_team_id on wc_players; partial is_legend; group
+-- + stage + kickoff + feeds_into on wc_matches; lens + (provider,
+-- external_id) on all three bridges; player_id_ws/match_id_ws on raw
+-- WS; bsd_event_id/bsd_api_id on raw BSD; name_tsdb on raw TSDB.
+
+-- ─── WC RPCs (migration wc_rpcs_v1) ─────────────────────────
+-- All SECURITY DEFINER, SET search_path = public, pg_temp, granted to
+-- anon + authenticated. Consolidated JSONB where it saves Data Cache
+-- writes (modeled on get_ucl_match). Slug convention: wc_slugify(text)
+-- = lower + whitespace->hyphens, applied to normalized_name (player/
+-- team) or "home-vs-away-YYYY-MM-DD" (match; coalesces slot labels for
+-- unfilled knockout slots).
+--   wc_slugify(text)                       -- helper
+--   get_all_wc_player_slugs()              -- generateStaticParams
+--   get_all_wc_team_slugs()
+--   get_all_wc_match_slugs()
+--   get_wc_player_full_profile(slug)       -- consolidated player page
+--   get_wc_team_by_slug(slug)              -- consolidated nation page
+--   get_wc_match_full(slug)                -- match + lineups + shots + player_stats
+--   get_wc_group_standings(group_label)    -- one group table (reads persisted standings)
+--   get_wc_all_standings()                 -- all 12 groups, JSONB keyed by label
+--   get_wc_bracket()                       -- knockout tree (stage <> 'group')
+--   get_wc_fixtures(stage?)                -- schedule, optional stage filter
+--   get_wc_team_history(team_id)           -- nation history section
+--   get_wc_player_history(player_id)       -- legend history section (empty if not legend)
+--   get_wc_match_shots(match_id)           -- BSD shot map (via wc_matches.bsd_event_id)
+--   get_wc_match_pass_network(match_id)    -- WhoScored pass events (via wc_match_external_ids)
+--   get_wc_match_heatmap(match_id, team_id)-- WhoScored event coords for a team
+--   get_wc_live_snapshot(match_id)         -- latest live state (API route)
+--   get_wc_odds_snapshot(match_id)         -- latest odds (API route)

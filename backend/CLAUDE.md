@@ -3,6 +3,49 @@
 ## Overview
 Football data platform that aggregates data from multiple providers (Transfermarkt, WhoScored, Understat, TheSportsDB) while resolving player/team/match identity across providers using canonical Lens IDs.
 
+> **Two isolated flows live in this DB:**
+> 1. **Premier League** (this document's main subject) — the canonical Lens layer + raw
+>    providers, fully built. There is also a **UCL** archive in 7 `raw_bsd_*` tables
+>    (isolated, read by `get_ucl_*` RPCs).
+> 2. **World Cup 2026** — a **completely separate** `wc_`-prefixed flow (see section below).
+>    Zero shared rows with EPL/UCL; its own pipeline, resolver, and RPCs (parallel, not shared).
+
+## World Cup 2026 Flow (`wc_` tables — isolated)
+
+Replicates the EPL architecture (thin canonical identity + bridges + aliases, fat raw layer,
+JSONB for live/rich blobs) but is fully self-contained. **24 tables + `wc_finish_enum`**,
+created via migration `wc_world_cup_schema_tables_only`. **RLS on all; anon read-only,
+service-role writes.** RPCs + Python pipeline/resolver are **deferred** (not built yet).
+Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
+
+**Key decisions:**
+- **D1 Hybrid providers** — WhoScored for event-level data (pass maps/heatmaps) + BSD for
+  shots, per-player stats/xG, live score, momentum, odds. **Understat dropped** for WC
+  (no international coverage); its xG/xA role is filled by `wc_raw_bsd_player_stats`.
+- **D2 Standings persisted** — `wc_group_standings` is a real table, rewritten per matchday.
+- **D3 Squad folded** — no junction; `wc_players` carries `lens_wc_team_id` + `shirt_number`
+  (a player is in exactly one 2026 squad). Mirrors `players.current_team_id`.
+
+**Tables (24):**
+- *Canonical / structure / history (11 + enum):* `wc_groups`, `wc_teams` (national teams;
+  has `fifa_code`, `badge_url`, `logo_url`, `colour_primary`, `colour_secondary`,
+  `wc_group_id`), `wc_players` (incl. folded squad + `is_legend`), `wc_matches` (stage,
+  bracket slots, `bsd_event_id`, `feeds_into_match_id`), `wc_group_standings`,
+  `wc_player_external_ids`, `wc_team_external_ids`, `wc_match_external_ids`,
+  `wc_player_aliases`, `wc_team_history`, `wc_player_history`; enum `wc_finish_enum`
+  ('Winner'…'Group stage').
+- *Raw (11):* `wc_raw_transfermarkt_players`, `wc_raw_transfermarkt_teams`,
+  `wc_raw_whoscored_player_profiles`, `wc_raw_whoscored_events_players`,
+  `wc_raw_whoscored_lineups`, `wc_raw_whoscored_matches`, `wc_raw_bsd_matches`,
+  `wc_raw_bsd_shots`, `wc_raw_bsd_player_stats`, `wc_raw_thesportsdb_players`,
+  `wc_raw_thesportsdb_teams`.
+- *Live (2, relay-written via service-role, latest-only):* `wc_live_snapshots`
+  (score/stats/xg + `momentum_json`), `wc_odds_snapshots` (`odds_json`, display-only).
+
+**Provider ID suffixes:** `_tm`, `_ws`, `_tsdb`, `_bsd`. **Transfermarkt is master** for
+canonical WC players (same rule as EPL). Map BSD `event_id` → `lens_wc_match_id` in
+`wc_match_external_ids` (provider='bsd') and `wc_matches.bsd_event_id`.
+
 ## Architecture
 
 ### Core Principle
