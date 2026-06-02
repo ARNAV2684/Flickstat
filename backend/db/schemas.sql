@@ -1834,6 +1834,8 @@ CREATE TABLE IF NOT EXISTS wc_players (           -- every 2026 squad player (fo
     cutout_url         TEXT,
     market_value_eur   BIGINT,
     club_team          TEXT,
+    international_caps  INT,                              -- TM senior nat-team career summary (NULL=unknown, 0=known-zero)
+    international_goals INT,                              -- TM senior nat-team career summary (migration wc_players_add_international_caps_goals)
     lens_wc_team_id    UUID REFERENCES wc_teams(lens_wc_team_id) ON DELETE SET NULL,
     shirt_number       INT,
     is_legend          BOOLEAN NOT NULL DEFAULT false,  -- ~30-40 curated legends w/ history section
@@ -1937,7 +1939,12 @@ CREATE TABLE IF NOT EXISTS wc_player_history (     -- per-tournament WC record f
 CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_players (
     player_id_tm TEXT PRIMARY KEY, name_tm TEXT NOT NULL, dob_tm DATE, age_tm INT,
     market_value_tm TEXT, position_tm TEXT, club_id_tm TEXT, citizenship_tm TEXT,
-    current_international_tm TEXT, height_tm TEXT, scraped_at TIMESTAMPTZ DEFAULT now()
+    current_international_tm TEXT, height_tm TEXT, scraped_at TIMESTAMPTZ DEFAULT now(),
+    -- senior national-team career summary (one row off the TM profile, matched by verein_id):
+    international_caps_tm INT, international_goals_tm INT,
+    -- headline trophy cabinet from the profile data-header (no extra page load):
+    -- JSONB array of {title, count, badge_url}; NULL = unknown, [] = none shown.
+    trophies_tm JSONB
 );
 CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_teams (   -- national teams + squad linkage
     club_id_tm TEXT PRIMARY KEY, name_tm TEXT NOT NULL, league_tm TEXT, country_tm TEXT,

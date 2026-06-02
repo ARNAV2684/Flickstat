@@ -36,3 +36,9 @@ test-results/
 # ─── Logs ────────────────────────────────────────
 logs/
 *.log
+
+# ─── Scraper scratch / runtime state ─────────────
+# debug HTML dumps, driver locks
+downloaded_files/
+# WhoScored resume checkpoint (regenerated each run)
+wc/scrapers/_ws_profiles_progress.json

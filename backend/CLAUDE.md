@@ -15,7 +15,9 @@ Football data platform that aggregates data from multiple providers (Transfermar
 Replicates the EPL architecture (thin canonical identity + bridges + aliases, fat raw layer,
 JSONB for live/rich blobs) but is fully self-contained. **24 tables + `wc_finish_enum`**,
 created via migration `wc_world_cup_schema_tables_only`. **RLS on all; anon read-only,
-service-role writes.** RPCs + Python pipeline/resolver are **deferred** (not built yet).
+service-role writes.** Scrapers BUILT: TM (identity/bio/caps/trophies) + WhoScored profiles
+(club-season form) — see the **"World Cup 2026 — Scrapers"** section below. Resolver + remaining
+providers (TheSportsDB / BSD / WhoScored events) are next.
 Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
 
 **Key decisions:**
@@ -45,6 +47,69 @@ Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/pla
 **Provider ID suffixes:** `_tm`, `_ws`, `_tsdb`, `_bsd`. **Transfermarkt is master** for
 canonical WC players (same rule as EPL). Map BSD `event_id` → `lens_wc_match_id` in
 `wc_match_external_ids` (provider='bsd') and `wc_matches.bsd_event_id`.
+
+## World Cup 2026 — Scrapers (BUILT; resolver next)
+
+Code lives in `backend/wc/` (parallel package, reusing shared `backend/{utils,config,db}`).
+Run modules from `backend/`: `python -m wc.scrapers.X`. Raw tables only; the resolver (next)
+does identity/mapping. Current state: **1,320 TM players across all 48 squads; 1,277 (96.7%)
+matched on WhoScored, 0 wrong matches.**
+
+**`wc/wc_teams.py`** — frozen `WC_TEAMS_2026` (48 dicts: country, fifa_code, slug, verein_id,
+group). Harvested once via `wc/scrapers/harvest_team_ids.py` (TM competition hub
+`gesamtspielplan/pokalwettbewerb/FIWC` → 12 group tables) and FROZEN. Scrapers read this only.
+
+**Script 1 — `wc/scrapers/transfermarkt.py`** (Playwright async) → `wc_raw_transfermarkt_teams`
++ `wc_raw_transfermarkt_players`. National-team squad pages use the club URL pattern
+`/{slug}/startseite/verein/{id}`, so the EPL parser ports over. Captures identity/bio/value +
+**international caps/goals** (senior row of the `<tm-player-national-team-career>` Svelte
+component, matched by verein_id — it lazy-hydrates, so scroll + `wait_for(attached)` before
+reading; blank goals cell on a matched senior row ⇒ 0, not unknown) + **headline trophy
+cabinet** (`trophies_tm` JSONB, `.data-header__badge-container`). Idempotent upsert on
+`player_id_tm`; CLI `--teams ARG,BRA`, `--resume` (re-attempts only dob-null), `--teams-only`.
+Resilience: `_goto_with_retry`, DB-write retry, per-team errors non-fatal. WARP on/off both OK.
+- **TM raw is an ADDITIVE superset.** Squads finalize over weeks; re-run `--resume` as each
+  nation announces (done so far: Uruguay +Bentancur/Zalazar, Mexico 15→26, Algeria, Ghana
+  +Luckassen…). It never deletes, so **cut players remain** — the official 26-man selection
+  happens later in canonical `wc_players`. Don't over-invest matching cut/fringe players.
+
+**Script 2a — `wc/scrapers/whoscored_profiles.py`** (seleniumbase UC mode; **run with WARP OFF**
+— WhoScored's Cloudflare challenges WARP IPs) → `wc_raw_whoscored_player_profiles` (club-season
+form: full per-competition stat objects in `season_stats_ws` JSONB + rating + bio).
+- **Discovery = name search** (`/search/?t=`) — there is NO WhoScored WC stageId pre-kickoff, so
+  the EPL team-stage-feed approach can't be used. For each TM player: search → disambiguate →
+  open the chosen profile (`require.config.params['args'].tournaments[]` holds ~69 stat keys in
+  one load; the on-page category tabs are client-side, no extra request).
+- **Disambiguation / NO-WRONG-DATA gate:** accept only if name_score ≥ 80 (accent-folded,
+  `max(token_sort_ratio, token_set_ratio)` — token_set covers WS middle names) AND age_ok
+  (a KNOWN age conflict is a veto) AND (nationality flag matches OR age corroborates). Ranking
+  is corroboration-first (a corroborated candidate beats a higher-name-score impostor). Ties
+  (same name+age+nat across ids) are resolved by **dob** (the candidate whose dob == TM dob);
+  WhoScored sometimes SPLITS one player across two ids (competitions divided) → those are merged.
+- **Query normalisation:** de-hyphenate (`Min-jae`→`Min jae`); `_TRANSLIT` for letters NFKD
+  doesn't decompose (Turkish ı, ø, æ, ł, đ, ß, œ…); apostrophe→space (`Ngal'ayel`→`Ngal Ayel`,
+  `O'Neill`). (Accents themselves are fine — WS is mostly accent-insensitive and we fold both sides.)
+- **Override map** `wc/scrapers/_ws_overrides.json` = `{player_id_tm: player_id_ws}`, hand-verified
+  (dob-matched from the WS profile URL), for players the search can't surface/distinguish:
+  mononyms (Gabriel/Rayan), dual-nationals flagged their birth country (Mamadou Sarr), nickname /
+  accent-index quirks (Samú Costa, Tomás Araújo). The scraper scrapes the id directly, skips search.
+- **DOB-AUDIT — the wrong-match backstop, run after EVERY batch.** Every stored WS row was
+  scraped FOR a TM player, so a correct match's `dob_ws` must equal some TM `dob_tm`:
+  `SELECT * FROM wc_raw_whoscored_player_profiles w WHERE w.dob_ws IS NOT NULL AND NOT EXISTS
+  (SELECT 1 FROM wc_raw_transfermarkt_players t WHERE t.dob_tm = w.dob_ws);`
+  Any row returned = a wrong match (delete + override the right one). It found 4 wrong matches
+  that prevention missed (Gabriel/Matheus Cunha/Wesley/Oh). Known FALSE-POSITIVES (correct
+  player, providers disagree on dob by a few days — ignore): player_id_ws 275634, 544540,
+  450471, 458379, 386115, 526763.
+- CLI: `--teams CRO,ENG`, `--reset` (re-attempt a team's players after a matcher fix, keeping
+  other teams' checkpoint), `--fresh`. Resume checkpoint `_ws_profiles_progress.json`
+  (gitignored) keyed by player_id_tm+outcome. Cloudflare block-recovery: a blocked search is
+  retried (never logged as not_found); 5 consecutive blocks aborts cleanly for `--resume` later.
+- **Empty profiles are kept** (identity-only): domestic-league players (Qatar/Jordan/Uzbek/Saudi/
+  Ghana) WhoScored doesn't statistically track — their tournament stats come from BSD later.
+
+**Run order whenever squads update:** `transfermarkt.py --resume` → `whoscored_profiles.py
+--resume` (checkpoint covers only the newly-added players) → dob-audit.
 
 ## Architecture
 
