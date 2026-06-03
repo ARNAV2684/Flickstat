@@ -132,6 +132,19 @@ def upload_to_storage(bucket: str, path: str, data: bytes, content_type: str) ->
         return None
 
 
+def _retry(fn, label: str, attempts: int = 4):
+    """Retry a Supabase write through a transient network blip (Server disconnected /
+    getaddrinfo) instead of letting it kill a ~1200-player run. `fn` rebuilds + executes."""
+    for i in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as e:
+            if i == attempts:
+                raise
+            log.warning(f"  db [{label}] attempt {i}/{attempts} failed: {e} - retry {i*3}s")
+            time.sleep(i * 3)
+
+
 # ─── PHASE 1: TEAMS ─────────────────────────────────────
 
 # Our country_name -> extra TSDB strTeam spellings we accept as the senior team
@@ -387,86 +400,12 @@ def enrich_players(dry_run: bool = False, limit: int | None = None) -> dict:
             st["matched"] += 1
             continue
 
-        results = tsdb_search_player(name)
-        time.sleep(TSDB_REQUEST_DELAY)
-        m, method = _match_player(results, name, dob, nat)
-
-        if not m:                                       # retry: particle strip
-            s = _strip_particle(name)
-            if s:
-                r2 = tsdb_search_player(s)
-                time.sleep(TSDB_REQUEST_DELAY)
-                m, method = _match_player(r2, name, dob, nat)
-                if m:
-                    method = "particle+" + method
-
-        if not m and _is_mononym(name):                 # retry: mononym -> full name
-            for fn in _full_names(lid):
-                if fn.lower() == name.lower():
-                    continue
-                r3 = tsdb_search_player(fn)
-                time.sleep(TSDB_REQUEST_DELAY)
-                m, method = _match_player(r3, fn, dob, nat)
-                if m:
-                    method = "mononym+" + method
-                    break
-
-        if not m:
-            if results:
-                st["no_match"] += 1
-                unmatched.append(f"{name} (dob={dob}, {nat})")
-            else:
-                st["no_result"] += 1
-            continue
-
-        tsdb_id = m["idPlayer"]
-        log.info(f"    matched: {_a(m.get('strPlayer'))} (id={tsdb_id}, {method})")
-
-        # The search endpoint often omits images; the lookup endpoint has them.
-        prof = tsdb_lookup_player(tsdb_id)
-        time.sleep(TSDB_REQUEST_DELAY)
-        cutout = (prof or {}).get("strCutout") or m.get("strCutout")
-        thumb = (prof or {}).get("strThumb") or m.get("strThumb")
-
-        supabase.table("wc_raw_thesportsdb_players").upsert({
-            "thesportsdb_id": tsdb_id, "name_tsdb": m.get("strPlayer"),
-            "team_name_tsdb": m.get("strTeam"), "nationality_tsdb": m.get("strNationality"),
-            "date_born_tsdb": m.get("dateBorn"), "position_tsdb": m.get("strPosition"),
-            "original_thumb_url": thumb, "original_cutout_url": cutout,
-            "original_cartoon_url": (prof or {}).get("strCartoon"),
-            "creative_commons_tsdb": (prof or {}).get("strCreativeCommons"),
-        }).execute()
-
-        supabase.table("wc_player_external_ids").upsert({
-            "lens_wc_player_id": lid, "provider": "thesportsdb",
-            "external_id": tsdb_id, "provider_player_name": m.get("strPlayer"),
-            "provider_team_name": m.get("strTeam"),
-        }, on_conflict="provider,external_id").execute()
-
-        # cutout_url <- transparent cutout; photo_url <- headshot thumb (fallback cutout)
-        cutout_url = photo_url = None
-        cb = download_image(cutout)
-        if cb:
-            cutout_url = upload_to_storage(PLAYER_BUCKET, f"{lid}_cutout.png", cb, "image/png")
-            st["cutouts"] += bool(cutout_url)
-        tb = download_image(thumb)
-        if tb:
-            photo_url = upload_to_storage(PLAYER_BUCKET, f"{lid}.jpg", tb, "image/jpeg")
-            st["photos"] += bool(photo_url)
-        if not photo_url and cutout_url:                # ensure photo_url is set if we have any image
-            photo_url = cutout_url
-
-        upd = {}
-        if photo_url:
-            upd["photo_url"] = photo_url
-        if cutout_url:
-            upd["cutout_url"] = cutout_url
-        if upd:
-            supabase.table("wc_players").update(upd).eq("lens_wc_player_id", lid).execute()
-            log.info(f"    photo={'Y' if photo_url else 'N'} cutout={'Y' if cutout_url else 'N'}")
-        else:
-            log.info("    matched but no images available")
-        st["matched"] += 1
+        try:
+            _enrich_one_player(p, st, unmatched)
+        except Exception as e:
+            # one player must never kill the whole run; photo_url stays null -> a
+            # --players-only re-run retries this player (idempotent).
+            log.warning(f"    error enriching {_a(name)}: {e} - skipping")
 
     log.info("=" * 60)
     log.info(f"  PHASE 2 done: matched={st['matched']} no_match={st['no_match']} "
@@ -476,6 +415,96 @@ def enrich_players(dry_run: bool = False, limit: int | None = None) -> dict:
         for u in unmatched:
             log.info(f"    {_a(u)}")
     return st
+
+
+def _enrich_one_player(p: dict, st: dict, unmatched: list) -> None:
+    """Match + enrich a single player (search, image upload, raw + canonical writes)."""
+    name = p["full_name"]
+    dob = p.get("date_of_birth")
+    nat = p.get("nationality")
+    lid = p["lens_wc_player_id"]
+
+    results = tsdb_search_player(name)
+    time.sleep(TSDB_REQUEST_DELAY)
+    m, method = _match_player(results, name, dob, nat)
+
+    if not m:                                           # retry: particle strip
+        s = _strip_particle(name)
+        if s:
+            r2 = tsdb_search_player(s)
+            time.sleep(TSDB_REQUEST_DELAY)
+            m, method = _match_player(r2, name, dob, nat)
+            if m:
+                method = "particle+" + method
+
+    if not m and _is_mononym(name):                     # retry: mononym -> full name
+        for fn in _full_names(lid):
+            if fn.lower() == name.lower():
+                continue
+            r3 = tsdb_search_player(fn)
+            time.sleep(TSDB_REQUEST_DELAY)
+            m, method = _match_player(r3, fn, dob, nat)
+            if m:
+                method = "mononym+" + method
+                break
+
+    if not m:
+        if results:
+            st["no_match"] += 1
+            unmatched.append(f"{name} (dob={dob}, {nat})")
+        else:
+            st["no_result"] += 1
+        return
+
+    tsdb_id = m["idPlayer"]
+    log.info(f"    matched: {_a(m.get('strPlayer'))} (id={tsdb_id}, {method})")
+
+    # The search endpoint often omits images; the lookup endpoint has them.
+    prof = tsdb_lookup_player(tsdb_id)
+    time.sleep(TSDB_REQUEST_DELAY)
+    cutout = (prof or {}).get("strCutout") or m.get("strCutout")
+    thumb = (prof or {}).get("strThumb") or m.get("strThumb")
+
+    _retry(lambda: supabase.table("wc_raw_thesportsdb_players").upsert({
+        "thesportsdb_id": tsdb_id, "name_tsdb": m.get("strPlayer"),
+        "team_name_tsdb": m.get("strTeam"), "nationality_tsdb": m.get("strNationality"),
+        "date_born_tsdb": m.get("dateBorn"), "position_tsdb": m.get("strPosition"),
+        "original_thumb_url": thumb, "original_cutout_url": cutout,
+        "original_cartoon_url": (prof or {}).get("strCartoon"),
+        "creative_commons_tsdb": (prof or {}).get("strCreativeCommons"),
+    }).execute(), "raw")
+
+    _retry(lambda: supabase.table("wc_player_external_ids").upsert({
+        "lens_wc_player_id": lid, "provider": "thesportsdb",
+        "external_id": tsdb_id, "provider_player_name": m.get("strPlayer"),
+        "provider_team_name": m.get("strTeam"),
+    }, on_conflict="provider,external_id").execute(), "ext")
+
+    # cutout_url <- transparent cutout; photo_url <- headshot thumb (fallback cutout)
+    cutout_url = photo_url = None
+    cb = download_image(cutout)
+    if cb:
+        cutout_url = upload_to_storage(PLAYER_BUCKET, f"{lid}_cutout.png", cb, "image/png")
+        st["cutouts"] += bool(cutout_url)
+    tb = download_image(thumb)
+    if tb:
+        photo_url = upload_to_storage(PLAYER_BUCKET, f"{lid}.jpg", tb, "image/jpeg")
+        st["photos"] += bool(photo_url)
+    if not photo_url and cutout_url:                    # ensure photo_url set if we have any image
+        photo_url = cutout_url
+
+    upd = {}
+    if photo_url:
+        upd["photo_url"] = photo_url
+    if cutout_url:
+        upd["cutout_url"] = cutout_url
+    if upd:
+        _retry(lambda: supabase.table("wc_players").update(upd).eq(
+            "lens_wc_player_id", lid).execute(), "player")
+        log.info(f"    photo={'Y' if photo_url else 'N'} cutout={'Y' if cutout_url else 'N'}")
+    else:
+        log.info("    matched but no images available")
+    st["matched"] += 1
 
 
 # ─── STATS ──────────────────────────────────────────────
