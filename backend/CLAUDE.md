@@ -16,8 +16,10 @@ Replicates the EPL architecture (thin canonical identity + bridges + aliases, fa
 JSONB for live/rich blobs) but is fully self-contained. **24 tables + `wc_finish_enum`**,
 created via migration `wc_world_cup_schema_tables_only`. **RLS on all; anon read-only,
 service-role writes.** Scrapers BUILT: TM (identity/bio/caps/trophies) + WhoScored profiles
-(club-season form) — see the **"World Cup 2026 — Scrapers"** section below. Resolver + remaining
-providers (TheSportsDB / BSD / WhoScored events) are next.
+(club-season form) — see the **"World Cup 2026 — Scrapers"** section below. **Resolver phases
+1-3 BUILT** (`wc/resolver/resolver.py`): groups+teams, TM→canonical players (finals only),
+WhoScored→canonical map — see the **"World Cup 2026 — Resolver"** section below. Remaining
+providers (TheSportsDB photos / BSD / WhoScored events) + legends/historic are next.
 Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
 
 **Key decisions:**
@@ -100,7 +102,7 @@ form: full per-competition stat objects in `season_stats_ws` JSONB + rating + bi
   Any row returned = a wrong match (delete + override the right one). It found 4 wrong matches
   that prevention missed (Gabriel/Matheus Cunha/Wesley/Oh). Known FALSE-POSITIVES (correct
   player, providers disagree on dob by a few days — ignore): player_id_ws 275634, 544540,
-  450471, 458379, 386115, 526763.
+  450471, 458379, 386115, 526763, 303656 (Cubas), 253962 (Kaku).
 - CLI: `--teams CRO,ENG`, `--reset` (re-attempt a team's players after a matcher fix, keeping
   other teams' checkpoint), `--fresh`. Resume checkpoint `_ws_profiles_progress.json`
   (gitignored) keyed by player_id_tm+outcome. Cloudflare block-recovery: a blocked search is
@@ -109,7 +111,44 @@ form: full per-competition stat objects in `season_stats_ws` JSONB + rating + bi
   Ghana) WhoScored doesn't statistically track — their tournament stats come from BSD later.
 
 **Run order whenever squads update:** `transfermarkt.py --resume` → `whoscored_profiles.py
---resume` (checkpoint covers only the newly-added players) → dob-audit.
+--resume` (checkpoint covers only the newly-added players) → dob-audit → **squad snapshot**
+(`transfermarkt.py --snapshot`, see below) → resolver.
+
+## World Cup 2026 — Resolver (phases 1-3 BUILT)
+
+`wc/resolver/resolver.py` — turns the raw provider tables into the canonical layer. Run from
+`backend/`: `python -m wc.resolver.resolver [--phase teams|players|whoscored|all]`. Fully
+idempotent / re-runnable. TM is master (creates canonical players); WhoScored maps onto them.
+
+- **Squad snapshot is the finals gate.** `wc_raw_transfermarkt_players` is an additive superset
+  (keeps cut players). The TM scraper's **`--snapshot`** mode does a light pass over the 48 squad
+  PAGES (no profile visits) recording the CURRENT call-up + shirt numbers into
+  **`wc_raw_transfermarkt_squad`** (verein_id, player_id_tm, shirt_number; delete-then-insert per
+  team). The resolver promotes ONLY snapshot members. Re-run `--snapshot` whenever squads change,
+  then re-run the resolver. (After a snapshot, cross-check membership ⊆ players + WS coverage; new
+  call-ups may need a TM `--resume` + WhoScored `--resume` backfill first.)
+- **Phase 1 (groups+teams):** 12 groups (on group_label) + 48 teams from frozen `WC_TEAMS_2026`,
+  idempotent (teams keyed on fifa_code — no unique constraint, so update-if-exists else insert);
+  `wc_team_external_ids(transfermarkt)` upsert on (provider,external_id).
+- **Phase 2 (TM→canonical players, finals only):** driven by the snapshot. Keyed on
+  `wc_player_external_ids(provider='transfermarkt', external_id=player_id_tm)`: existing→update,
+  new→insert+bridge. Writes ONLY TM-owned fields (leaves `club_team`/photo fields for later
+  phases so re-runs don't clobber). `market_value_tm` text→`market_value_eur` bigint
+  (`€80.00m`→80000000). Cut reconciliation: players dropped from the snapshot are soft-deleted
+  (`deleted_at`), re-added ones revived. Result: 1246 players, 48 teams (25-26 each).
+- **Phase 3 (WhoScored→canonical map):** the inverse of the dob-audit. *Pass A* dob-anchored:
+  join canonical `date_of_birth` == `dob_ws`, confirm by name (≥80); a lenient path accepts a
+  weaker name (≥60) when the dob is exact AND nationality agrees AND the SURNAME is near-exact
+  (≥85) — recovers apostrophe/token quirks (`Ngal'ayel`→`ngalayel` vs WS `Ngal Ayel`) without
+  admitting same-dob coincidences. *Pass B* name fallback (≥88) for null-dob / provider
+  dob-disagreement; nationality breaks near-ties, never required. Global greedy assignment
+  (dob-anchored > name-anchored, higher score wins) guarantees each `player_id_ws` is claimed
+  by ≤1 player. Writes `wc_player_external_ids(whoscored)`, sets `wc_players.club_team` from
+  `team_name_ws`, rebuilds `wc_player_aliases(source='whoscored')` (wipe+insert — no unique key).
+  Result: 1207/1246 mapped, 0 double-claims, 0 wrong matches; 39 unmatched = genuine WS gap.
+- **Audits after a run:** double-claim check (group by external_id), and dob-disagreement review
+  (mapped rows where `dob_ws<>date_of_birth`) — should only ever be the known same-player
+  provider-day-disagreements.
 
 ## Architecture
 

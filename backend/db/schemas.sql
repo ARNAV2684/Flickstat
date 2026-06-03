@@ -1950,6 +1950,15 @@ CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_teams (   -- national teams + sq
     club_id_tm TEXT PRIMARY KEY, name_tm TEXT NOT NULL, league_tm TEXT, country_tm TEXT,
     scraped_at TIMESTAMPTZ DEFAULT now()
 );
+-- Current squad membership per nation (the TM squad PAGE reflects the live call-up,
+-- unlike the additive wc_raw_transfermarkt_players superset). Written by the TM
+-- scraper's --snapshot mode (replaced per team); lets the resolver promote only
+-- final-squad members + supplies shirt numbers. RLS: anon read, service-role write.
+CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_squad (
+    verein_id TEXT NOT NULL, player_id_tm TEXT NOT NULL, shirt_number INT,
+    scraped_at TIMESTAMPTZ DEFAULT now(),
+    PRIMARY KEY (verein_id, player_id_tm)
+);
 CREATE TABLE IF NOT EXISTS wc_raw_whoscored_player_profiles (
     player_id_ws TEXT PRIMARY KEY, name_ws TEXT NOT NULL, full_name_ws TEXT, team_name_ws TEXT,
     shirt_number_ws INT, dob_ws DATE, age_ws INT, height_ws TEXT, nationality_ws TEXT,
