@@ -129,11 +129,16 @@ async def get_squad_players(page, team: dict) -> list[dict]:
             value_locator = row.locator("td.rechts.hauptlink")
             market_value_tm = parse_market_value(await safe_text(value_locator))
 
+            # squad shirt number (TM '.rn_nummer'); often blank for national call-ups
+            shirt_txt = await safe_text(row.locator(".rn_nummer").first, default=None)
+            shirt_number = int(shirt_txt) if shirt_txt and shirt_txt.strip().isdigit() else None
+
             players.append({
                 "player_id_tm": player_id_tm,
                 "name_tm": name_tm,
                 "position_tm": position_tm,
                 "market_value_tm": market_value_tm,
+                "shirt_number": shirt_number,
                 "club_id_tm": team["verein_id"],   # = national-team verein_id
                 "profile_path": href,
             })
@@ -370,10 +375,23 @@ async def _store_with_retry(store_fn, payload, label: str, attempts: int = 4) ->
     return 0
 
 
+def store_squad_snapshot(verein_id: str, players: list[dict]) -> int:
+    """Replace one team's CURRENT squad membership (delete team's rows + insert),
+    so wc_raw_transfermarkt_squad mirrors exactly who is on the squad page now."""
+    supabase.table("wc_raw_transfermarkt_squad").delete().eq(
+        "verein_id", str(verein_id)).execute()
+    rows = [{"verein_id": str(verein_id), "player_id_tm": p["player_id_tm"],
+             "shirt_number": p.get("shirt_number")} for p in players]
+    if rows:
+        supabase.table("wc_raw_transfermarkt_squad").insert(rows).execute()
+    return len(rows)
+
+
 # ─── MAIN ───────────────────────────────────────────────
 
 async def main(only: set[str] | None = None, teams_only: bool = False,
-               limit: int | None = None, resume: bool = False):
+               limit: int | None = None, resume: bool = False,
+               snapshot: bool = False):
     logger.info("=" * 60)
     logger.info("  WC 2026 SCRAPER — Transfermarkt (national squads)")
     logger.info("=" * 60)
@@ -389,6 +407,27 @@ async def main(only: set[str] | None = None, teams_only: bool = False,
         page = await context.new_page()
 
         try:
+            if snapshot:
+                # LIGHT pass: read squad PAGES only (no profile visits) to record the
+                # CURRENT call-up + shirt numbers -> wc_raw_transfermarkt_squad. The
+                # squad page reflects the live squad, unlike the additive players table.
+                total = 0
+                for tidx, team in enumerate(teams):
+                    try:
+                        players = await get_squad_players(page, team)
+                    except Exception as e:
+                        logger.error(f"[{tidx+1}/{len(teams)}] {team['country']}: squad page failed: {e} — skipping")
+                        continue
+                    n = store_squad_snapshot(team["verein_id"], players)
+                    shirts = sum(1 for pl in players if pl.get("shirt_number") is not None)
+                    total += n
+                    logger.info(f"[{tidx+1}/{len(teams)}] {team['country']}: {n} squad members ({shirts} with shirt #)")
+                    await asyncio.sleep(TM_PAGE_DELAY)
+                logger.info("=" * 60)
+                logger.info(f"  DONE (snapshot) — {total} squad rows across {len(teams)} teams")
+                logger.info("=" * 60)
+                return
+
             teams_saved = await _store_with_retry(store_teams, teams, "teams")
             logger.info(f"Saved {teams_saved} teams to wc_raw_transfermarkt_teams")
 
@@ -484,8 +523,11 @@ if __name__ == "__main__":
                         help="Cap players per team (smoke-test convenience)")
     parser.add_argument("--resume", action="store_true",
                         help="Skip players already in wc_raw_transfermarkt_players")
+    parser.add_argument("--snapshot", action="store_true",
+                        help="LIGHT pass: record current squad membership + shirt "
+                             "numbers to wc_raw_transfermarkt_squad (no profile visits)")
     args = parser.parse_args()
 
     only = {c.strip().upper() for c in args.teams.split(",")} if args.teams else None
     asyncio.run(main(only=only, teams_only=args.teams_only,
-                     limit=args.limit, resume=args.resume))
+                     limit=args.limit, resume=args.resume, snapshot=args.snapshot))
