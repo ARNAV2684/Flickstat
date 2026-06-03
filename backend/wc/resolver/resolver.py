@@ -25,7 +25,7 @@ Usage:
 """
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 from rapidfuzz import fuzz
@@ -425,12 +425,91 @@ def phase_whoscored() -> None:
     resolve_players_ws()
 
 
+# ─── VALIDATION (read-only health check) ────────────────
+
+def _fetch_all(table: str, columns: str, eq: dict | None = None,
+               is_null: list[str] | None = None) -> list[dict]:
+    """Page through a table 1000 rows at a time (supabase caps a select at 1000)."""
+    rows, start, step = [], 0, 1000
+    while True:
+        q = supabase.table(table).select(columns)
+        for k, v in (eq or {}).items():
+            q = q.eq(k, v)
+        for k in (is_null or []):
+            q = q.is_(k, "null")
+        data = q.range(start, start + step - 1).execute().data or []
+        rows.extend(data)
+        if len(data) < step:
+            return rows
+        start += step
+
+
+def validate() -> bool:
+    """Assert the canonical invariants. Read-only; safe to run anytime. ASCII-only
+    log lines (the Windows cp1252 console can't encode many unicode chars)."""
+    logger.info("-" * 50)
+    logger.info("VALIDATION")
+    ok = True
+
+    def check(name: str, cond: bool, detail: str = "") -> None:
+        nonlocal ok
+        if not cond:
+            ok = False
+        logger.info(f"  [{'PASS' if cond else 'FAIL'}] {name}"
+                    f"{(' - ' + detail) if detail else ''}")
+
+    groups = _fetch_all("wc_groups", "group_label")
+    teams = _fetch_all("wc_teams", "lens_wc_team_id,wc_group_id,fifa_code")
+    team_ext = _fetch_all("wc_team_external_ids", "external_id", eq={"provider": "transfermarkt"})
+    players = _fetch_all("wc_players", "lens_wc_player_id,lens_wc_team_id,nationality",
+                         is_null=["deleted_at"])
+    p_tm = _fetch_all("wc_player_external_ids", "external_id", eq={"provider": "transfermarkt"})
+    p_ws = _fetch_all("wc_player_external_ids", "external_id,lens_wc_player_id",
+                      eq={"provider": "whoscored"})
+    snap = _fetch_all("wc_raw_transfermarkt_squad", "player_id_tm")
+
+    n = len(players)
+    gc = Counter(t["wc_group_id"] for t in teams)
+    tc = Counter(p["lens_wc_team_id"] for p in players)
+    off = {k: v for k, v in tc.items() if not 25 <= v <= 26}
+    ws_ids = [r["external_id"] for r in p_ws]
+    ws_lens = [r["lens_wc_player_id"] for r in p_ws]
+    snap_ids = {s["player_id_tm"] for s in snap}
+    tm_ext_ids = {r["external_id"] for r in p_tm}
+
+    check("12 groups", len(groups) == 12, str(len(groups)))
+    check("48 teams", len(teams) == 48, str(len(teams)))
+    check("every team has a group", all(t["wc_group_id"] for t in teams))
+    check("every group has exactly 4 teams", len(gc) == 12 and all(v == 4 for v in gc.values()))
+    check("48 team external ids (tm)", len(team_ext) == 48, str(len(team_ext)))
+
+    check("active players == snapshot size", n == len(snap), f"{n} vs {len(snap)}")
+    check("tm external ids == active players", len(p_tm) == n, f"{len(p_tm)} vs {n}")
+    check("every active player team-linked", all(p["lens_wc_team_id"] for p in players))
+    check("every active player has nationality", all(p["nationality"] for p in players))
+    check("every team has 25-26 players", len(tc) == 48 and not off, f"off-size={len(off)}")
+    check("snapshot is subset of canonical (no missing finals)", snap_ids <= tm_ext_ids,
+          f"missing={len(snap_ids - tm_ext_ids)}")
+
+    check("no whoscored id double-claimed", len(ws_ids) == len(set(ws_ids)),
+          f"{len(ws_ids) - len(set(ws_ids))} dup")
+    check("each player has <=1 whoscored map", len(ws_lens) == len(set(ws_lens)))
+    logger.info(f"  WhoScored coverage: {len(p_ws)}/{n}")
+
+    logger.info(f"VALIDATION {'PASSED' if ok else 'FAILED'}")
+    return ok
+
+
 # ─── MAIN ───────────────────────────────────────────────
 
 def main(phase: str = "all"):
     logger.info("=" * 60)
     logger.info("  WC 2026 RESOLVER")
     logger.info("=" * 60)
+
+    if phase == "validate":            # read-only; no writes
+        validate()
+        return
 
     # Teams always run first: cheap, idempotent, and players need the verein→lens map.
     team_map = phase_teams()
@@ -439,13 +518,15 @@ def main(phase: str = "all"):
         phase_players(team_map)        # canonical players must exist before WS maps on
     if phase in ("whoscored", "all"):
         phase_whoscored()
+    if phase == "all":
+        validate()                     # auto-check invariants after a full run
 
     logger.info("DONE")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="WC 2026 Resolver")
-    parser.add_argument("--phase", choices=["teams", "players", "whoscored", "all"],
+    parser.add_argument("--phase", choices=["teams", "players", "whoscored", "all", "validate"],
                         default="all", help="Which phase(s) to run")
     args = parser.parse_args()
     main(phase=args.phase)
