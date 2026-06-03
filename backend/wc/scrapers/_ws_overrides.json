@@ -1,0 +1,8 @@
+{
+  "_comment": "Manual TM player_id_tm -> WhoScored player_id_ws overrides, for players the name-search cannot surface (mononyms not in WS results; dual-nationals whose WS flag differs from their WC nation; accent/index quirks where the ascii search returns nothing) or distinguish (same name+age+nationality, only dob differs). ALWAYS dob-verified against TM from the WhoScored profile URL. The scraper scrapes the given WS id directly and skips search.",
+  "435338": "334087",
+  "1012564": "472122",
+  "910905": "467913",
+  "657430": "391562",
+  "504087": "426502"
+}

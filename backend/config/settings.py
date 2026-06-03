@@ -32,6 +32,14 @@ TM_PREMIER_LEAGUE_URL = f"{TM_BASE_URL}/premier-league/startseite/wettbewerb/GB1
 TM_PAGE_DELAY = 2          # Seconds between page loads
 TM_HEADLESS = False        # False = watch the browser, True = production
 
+# ─── World Cup 2026 (wc_ pipeline — isolated from EPL/UCL) ─
+# Canonical TM identity source for the WC flow. National-team squad pages
+# use the SAME url pattern as clubs (/{slug}/startseite/verein/{id}), so the
+# EPL squad/profile parsers port over. The competition hub (pokalwettbewerb
+# FIWC) renders the 12 group tables we harvest the 48 verein_ids from.
+WC_HUB_URL = f"{TM_BASE_URL}/world-cup/startseite/pokalwettbewerb/FIWC"
+WC_TM_SEASON = "2025"      # saison_id for 2025/26 squad pages (WC is summer 2026)
+
 # ─── WhoScored ──────────────────────────────────────────
 WS_BASE_URL = "https://www.whoscored.com"
 WS_PREMIER_LEAGUE_URL = f"{WS_BASE_URL}/Regions/252/Tournaments/2/England-Premier-League"
