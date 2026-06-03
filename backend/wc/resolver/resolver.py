@@ -429,10 +429,13 @@ def phase_whoscored() -> None:
 
 def _fetch_all(table: str, columns: str, eq: dict | None = None,
                is_null: list[str] | None = None) -> list[dict]:
-    """Page through a table 1000 rows at a time (supabase caps a select at 1000)."""
+    """Page through a table 1000 rows at a time (supabase caps a select at 1000).
+    MUST order by a stable unique column or .range() boundaries shift between pages
+    and rows get duplicated/dropped. Callers put a unique column first in `columns`."""
+    order_col = columns.split(",")[0].strip()
     rows, start, step = [], 0, 1000
     while True:
-        q = supabase.table(table).select(columns)
+        q = supabase.table(table).select(columns).order(order_col)
         for k, v in (eq or {}).items():
             q = q.eq(k, v)
         for k in (is_null or []):
