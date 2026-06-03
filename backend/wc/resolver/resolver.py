@@ -25,7 +25,10 @@ Usage:
 """
 
 import argparse
+from collections import defaultdict
 from datetime import datetime, timezone
+
+from rapidfuzz import fuzz
 
 from db.client import supabase
 from utils.helpers import normalize_name, split_name
@@ -33,6 +36,19 @@ from utils.logger import get_logger
 from wc.wc_teams import WC_TEAMS_2026
 
 logger = get_logger("wc.resolver")
+
+# WhoScored→canonical name thresholds. The dob join already corroborates identity,
+# so a dob-anchored match only needs the name to CONFIRM (loose floor). A name-only
+# fallback (dob missing / providers disagree on dob) has no corroboration, so it
+# demands a much stronger name match.
+WS_NAME_MIN_DOB = 80
+WS_NAME_MIN_FALLBACK = 88
+# Exact dob is overwhelming corroboration: when it also matches nationality AND the
+# surname is a near-exact hit, accept a weaker overall name score. This recovers
+# apostrophe/token quirks (canonical "Ngal'ayel"->"ngalayel" vs WS "Ngal Ayel") while
+# the surname gate blocks same-dob-different-person coincidences.
+WS_NAME_MIN_DOB_NAT = 60
+WS_SURNAME_MIN = 85
 
 
 def _now_iso() -> str:
@@ -247,6 +263,168 @@ def phase_players(team_map: dict[str, str]) -> None:
     resolve_players_tm(team_map)
 
 
+# ─── PHASE 3: WHOSCORED → MAP ONTO CANONICAL ────────────
+
+def _ws_name_score(canon_norm: str, ws: dict) -> float:
+    """Best name agreement between a canonical (normalized) name and a WS profile,
+    trying both name_ws and full_name_ws, token_sort OR token_set (set covers the
+    middle names WS often carries). Mirrors the scraper's accepted-match logic."""
+    best = 0.0
+    for cand in (ws["norm_name"], ws["norm_full"]):
+        if not cand:
+            continue
+        best = max(best, fuzz.token_sort_ratio(canon_norm, cand),
+                   fuzz.token_set_ratio(canon_norm, cand))
+    return best
+
+
+def _ws_surname_score(canon_norm: str, ws: dict) -> float:
+    """Similarity of the LAST name token only — the strongest identity discriminator,
+    used to back the lenient dob+nationality path."""
+    ct = canon_norm.split()
+    if not ct:
+        return 0.0
+    cl, best = ct[-1], 0.0
+    for cand in (ws["norm_name"], ws["norm_full"]):
+        toks = cand.split()
+        if toks:
+            best = max(best, fuzz.ratio(cl, toks[-1]))
+    return best
+
+
+def _load_ws_profiles() -> list[dict]:
+    rows = supabase.table("wc_raw_whoscored_player_profiles").select(
+        "player_id_ws,name_ws,full_name_ws,team_name_ws,dob_ws,nationality_ws"
+    ).execute().data or []
+    for r in rows:
+        r["norm_name"] = normalize_name(r.get("name_ws") or "")
+        r["norm_full"] = normalize_name(r.get("full_name_ws") or "")
+    return rows
+
+
+def _load_finals() -> list[dict]:
+    return supabase.table("wc_players").select(
+        "lens_wc_player_id,full_name,normalized_name,date_of_birth,nationality"
+    ).is_("deleted_at", "null").execute().data or []
+
+
+def _nat_agrees(ws: dict, f: dict) -> bool:
+    if not ws.get("nationality_ws") or not f.get("nationality"):
+        return False
+    return normalize_name(ws["nationality_ws"]) == normalize_name(f["nationality"])
+
+
+def resolve_players_ws() -> dict[str, int]:
+    """Map WhoScored profiles onto the canonical finals players.
+
+    Pass A (dob-anchored): join canonical date_of_birth == dob_ws, then CONFIRM by
+        name (>= WS_NAME_MIN_DOB). The inverse of the dob-audit we trust.
+    Pass B (name fallback): for finals not matched in A (null dob / providers
+        disagree on dob), match by a strong name score (>= WS_NAME_MIN_FALLBACK);
+        nationality breaks near-ties but is never required.
+    Global greedy assignment guarantees each player_id_ws is claimed by at most one
+        canonical player (dob-anchored wins over name-anchored; higher score wins).
+    Writes: wc_player_external_ids(provider='whoscored'), wc_players.club_team
+        (from team_name_ws), wc_player_aliases(source='whoscored'). Idempotent."""
+    finals = _load_finals()
+    ws_list = _load_ws_profiles()
+    dob_index: dict[str, list] = defaultdict(list)
+    for w in ws_list:
+        if w["dob_ws"]:
+            dob_index[w["dob_ws"]].append(w)
+
+    # best proposal per canonical player: (anchor_rank, score, ws). anchor 0=dob, 1=name.
+    proposals: dict[str, tuple[int, float, dict]] = {}
+    for f in finals:
+        cnorm = f["normalized_name"]
+        lens = f["lens_wc_player_id"]
+
+        # Pass A — dob anchored
+        cands = dob_index.get(f["date_of_birth"]) if f["date_of_birth"] else None
+        if cands:
+            best = max(cands, key=lambda w: _ws_name_score(cnorm, w))
+            s = _ws_name_score(cnorm, best)
+            if s >= WS_NAME_MIN_DOB or (
+                s >= WS_NAME_MIN_DOB_NAT and _nat_agrees(best, f)
+                and _ws_surname_score(cnorm, best) >= WS_SURNAME_MIN):
+                proposals[lens] = (0, s, best)
+                continue
+
+        # Pass B — name fallback (no dob corroboration -> stricter)
+        scored = sorted(((_ws_name_score(cnorm, w), w) for w in ws_list),
+                        key=lambda x: x[0], reverse=True)
+        if scored and scored[0][0] >= WS_NAME_MIN_FALLBACK:
+            s, w = scored[0]
+            near = [(sc, ww) for sc, ww in scored if sc >= s - 1.0]
+            if len(near) > 1:                          # nationality breaks near-ties
+                nat = [(sc, ww) for sc, ww in near if _nat_agrees(ww, f)]
+                if nat:
+                    s, w = nat[0]
+            proposals[lens] = (1, s, w)
+
+    # Greedy assignment: most-confident first, one canonical per ws id.
+    by_lens = {f["lens_wc_player_id"]: f for f in finals}
+    ordered = sorted(proposals.items(), key=lambda kv: (kv[1][0], -kv[1][1]))
+    assignment: dict[str, dict] = {}     # lens -> ws
+    taken: dict[str, str] = {}           # ws_id -> lens
+    conflicts = 0
+    for lens, (anchor, score, w) in ordered:
+        wid = w["player_id_ws"]
+        if wid in taken:
+            conflicts += 1
+            logger.warning(f"  conflict: WS {wid} ({w['name_ws']}) wanted by "
+                           f"{by_lens[lens]['full_name']} but already taken - skipped")
+            continue
+        taken[wid] = lens
+        assignment[lens] = w
+        if anchor == 1:                  # log every name-fallback for eyeballing
+            logger.info(f"  name-fallback: {by_lens[lens]['full_name']} -> WS {wid} "
+                        f"'{w['name_ws']}' club={w['team_name_ws'] or '-'} "
+                        f"dob_ws={w['dob_ws']} score={score:.0f}")
+
+    now = _now_iso()
+    ext_rows, club_updates, alias_rows = [], 0, []
+    for lens, w in assignment.items():
+        club = (w["team_name_ws"] or "").strip() or None
+        ext_rows.append({
+            "lens_wc_player_id": lens, "provider": "whoscored",
+            "external_id": w["player_id_ws"], "provider_player_name": w["name_ws"],
+            "provider_team_name": club, "last_synced": now,
+        })
+        supabase.table("wc_players").update({"club_team": club, "updated_at": now}).eq(
+            "lens_wc_player_id", lens).execute()
+        club_updates += 1
+        canon_norm = by_lens[lens]["normalized_name"]
+        for alias in {w["name_ws"], w["full_name_ws"]}:
+            if alias and normalize_name(alias) != canon_norm:
+                alias_rows.append({"lens_wc_player_id": lens, "alias": alias,
+                                   "source": "whoscored"})
+
+    for i in range(0, len(ext_rows), 500):
+        supabase.table("wc_player_external_ids").upsert(
+            ext_rows[i:i + 500], on_conflict="provider,external_id").execute()
+
+    # Aliases are owned entirely by this phase -> wipe + rebuild (idempotent; the
+    # table has no natural unique key to upsert on).
+    supabase.table("wc_player_aliases").delete().eq("source", "whoscored").execute()
+    for i in range(0, len(alias_rows), 500):
+        if alias_rows[i:i + 500]:
+            supabase.table("wc_player_aliases").insert(alias_rows[i:i + 500]).execute()
+
+    matched = len(assignment)
+    logger.info(f"WhoScored: {matched}/{len(finals)} finals mapped "
+                f"({len(finals) - matched} unmatched, {conflicts} conflicts); "
+                f"{club_updates} club_team set, {len(alias_rows)} aliases")
+    return {"matched": matched, "unmatched": len(finals) - matched, "conflicts": conflicts}
+
+
+def phase_whoscored() -> None:
+    """Phase 3 — WhoScored → map onto canonical."""
+    logger.info("-" * 50)
+    logger.info("PHASE 3 - WhoScored -> map onto canonical")
+    resolve_players_ws()
+
+
 # ─── MAIN ───────────────────────────────────────────────
 
 def main(phase: str = "all"):
@@ -257,16 +435,17 @@ def main(phase: str = "all"):
     # Teams always run first: cheap, idempotent, and players need the verein→lens map.
     team_map = phase_teams()
 
-    if phase in ("players", "all"):
-        phase_players(team_map)
+    if phase in ("players", "whoscored", "all"):
+        phase_players(team_map)        # canonical players must exist before WS maps on
+    if phase in ("whoscored", "all"):
+        phase_whoscored()
 
-    # phase 3 (WhoScored map onto canonical) lands next.
     logger.info("DONE")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="WC 2026 Resolver")
-    parser.add_argument("--phase", choices=["teams", "players", "all"], default="all",
-                        help="Which phase(s) to run")
+    parser.add_argument("--phase", choices=["teams", "players", "whoscored", "all"],
+                        default="all", help="Which phase(s) to run")
     args = parser.parse_args()
     main(phase=args.phase)
