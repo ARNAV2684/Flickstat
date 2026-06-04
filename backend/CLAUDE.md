@@ -18,8 +18,10 @@ created via migration `wc_world_cup_schema_tables_only`. **RLS on all; anon read
 service-role writes.** Scrapers BUILT: TM (identity/bio/caps/trophies) + WhoScored profiles
 (club-season form) — see the **"World Cup 2026 — Scrapers"** section below. **Resolver phases
 1-3 BUILT** (`wc/resolver/resolver.py`): groups+teams, TM→canonical players (finals only),
-WhoScored→canonical map — see the **"World Cup 2026 — Resolver"** section below. Remaining
-providers (TheSportsDB photos / BSD / WhoScored events) + legends/historic are next.
+WhoScored→canonical map — see the **"World Cup 2026 — Resolver"** section below. **TheSportsDB
+imagery BUILT** (`wc/enrichment/thesportsdb.py`): team badges/logos/colours + player
+photos/cutouts — see the **"World Cup 2026 — TheSportsDB"** section below. Remaining providers
+(BSD / WhoScored events, post-kickoff) + fixtures/standings + legends/historic + RPCs are next.
 Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
 
 **Key decisions:**
@@ -149,6 +151,34 @@ idempotent / re-runnable. TM is master (creates canonical players); WhoScored ma
 - **Audits after a run:** double-claim check (group by external_id), and dob-disagreement review
   (mapped rows where `dob_ws<>date_of_birth`) — should only ever be the known same-player
   provider-day-disagreements.
+
+## World Cup 2026 — TheSportsDB imagery (BUILT)
+
+`wc/enrichment/thesportsdb.py` — adds imagery the resolver leaves null. Premium TSDB API
+(key in settings). Run from `backend/`: `python -m wc.enrichment.thesportsdb
+[--teams-only|--players-only|--stats|--dry-run|--limit N]`. Idempotent (skips teams/players that
+already have imagery). **Two dedicated PUBLIC buckets** (isolation): `wc-sportsdb-teams`,
+`wc-sportsdb-players`. Per-write `_retry` (4 attempts) + per-player try/except so a transient
+"Server disconnected" never kills the ~1200-player run.
+- **Phase 1 — Teams (48/48):** search TSDB by country; the senior men's team is uniquely
+  `strLeague == "FIFA World Cup"` (youth/women/Olympic carry other leagues) — robust even when
+  TSDB's spelling differs (Czech Republic, Turkey, Bosnia-Herzegovina; Curaçao folds via accent
+  strip). Raw `wc_raw_thesportsdb_teams` → `wc_team_external_ids(thesportsdb)` → upload
+  badge+logo → `wc_teams` badge_url/logo_url/colour_primary/colour_secondary. 48 badges, 47 logos,
+  32 colours (some nations have no logo/colour on TSDB — fine).
+- **Phase 2 — Players (1173/1246 photos, 1126 cutouts):** name+DOB matcher, exact-DOB passes
+  first, then name+**nationality** (nationality is a hard gate — every WC player has a reliable
+  WC-nation); particle-strip + mononym→full-name retries. Raw `wc_raw_thesportsdb_players` →
+  `wc_player_external_ids(thesportsdb)` → upload **cutout→`cutout_url`, thumb→`photo_url`**
+  (photo_url falls back to cutout). 1213 matched (39 matched-but-no-image); ~33 genuinely not on
+  TSDB.
+- **POST-RUN AUDIT (the no-wrong-photo backstop):** mapped rows where `date_born_tsdb <>
+  date_of_birth` (the name+nationality matches with no DOB anchor). 21 found, 20 confirmed
+  same-player (off-by-days / `YYYY-01-01` placeholders / day-month swaps / unique-name TSDB dob
+  typos verified via club). **1 genuine miss — Roberto Fernández (Paraguay):** TSDB matched the
+  real 2026 CB (b.2000, Dynamo Moscow) but canonical has dob 1988 → a different namesake; an
+  UPSTREAM TM/resolver identity issue (TM grabbed the wrong Roberto Fernández). Its TSDB
+  photo+mapping were removed pending an upstream fix. ASCII-folded log lines (cp1252 console).
 
 ## Architecture
 
