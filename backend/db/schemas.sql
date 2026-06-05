@@ -1950,6 +1950,19 @@ CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_teams (   -- national teams + sq
     club_id_tm TEXT PRIMARY KEY, name_tm TEXT NOT NULL, league_tm TEXT, country_tm TEXT,
     scraped_at TIMESTAMPTZ DEFAULT now()
 );
+-- Legend-only trophy cabinet (tribute): curated silverware + marquee individual
+-- awards. SOURCE OF TRUTH = Transfermarkt /erfolge/ (correct names/counts/years);
+-- TheSportsDB supplies the transparent trophy PNG (re-hosted to wc-sportsdb-trophies).
+-- Only is_legend players get rows. RLS: anon read, service-role write.
+CREATE TABLE IF NOT EXISTS wc_player_honours (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_player_id uuid NOT NULL REFERENCES wc_players(lens_wc_player_id) ON DELETE CASCADE,
+    honour TEXT NOT NULL, category TEXT NOT NULL,   -- 'club' | 'international' | 'individual'
+    times_won INT NOT NULL DEFAULT 1, teams TEXT, seasons TEXT,
+    trophy_url TEXT, id_honour TEXT, created_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_wc_player_honours_player ON wc_player_honours(lens_wc_player_id);
+
 -- Current squad membership per nation (the TM squad PAGE reflects the live call-up,
 -- unlike the additive wc_raw_transfermarkt_players superset). Written by the TM
 -- scraper's --snapshot mode (replaced per team); lets the resolver promote only
