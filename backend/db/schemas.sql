@@ -1846,6 +1846,7 @@ CREATE TABLE IF NOT EXISTS wc_players (           -- every 2026 squad player (fo
 
 CREATE TABLE IF NOT EXISTS wc_matches (
     lens_wc_match_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    match_no            INT UNIQUE,      -- canonical FIFA match number 1-104 (fixtures idempotency key)
     stage               TEXT NOT NULL,   -- group|round_32|round_16|quarter|semi|third_place|final
     wc_group_id         UUID REFERENCES wc_groups(wc_group_id) ON DELETE SET NULL,
     home_team_id        UUID REFERENCES wc_teams(lens_wc_team_id) ON DELETE SET NULL,
