@@ -13,15 +13,17 @@ Football data platform that aggregates data from multiple providers (Transfermar
 ## World Cup 2026 Flow (`wc_` tables — isolated)
 
 Replicates the EPL architecture (thin canonical identity + bridges + aliases, fat raw layer,
-JSONB for live/rich blobs) but is fully self-contained. **24 tables + `wc_finish_enum`**,
-created via migration `wc_world_cup_schema_tables_only`. **RLS on all; anon read-only,
+JSONB for live/rich blobs) but is fully self-contained. **25 tables + `wc_finish_enum`**
+(24 from the original migration + `wc_player_honours` added for legend trophy cabinets). **RLS on all; anon read-only,
 service-role writes.** Scrapers BUILT: TM (identity/bio/caps/trophies) + WhoScored profiles
 (club-season form) — see the **"World Cup 2026 — Scrapers"** section below. **Resolver phases
 1-3 BUILT** (`wc/resolver/resolver.py`): groups+teams, TM→canonical players (finals only),
 WhoScored→canonical map — see the **"World Cup 2026 — Resolver"** section below. **TheSportsDB
 imagery BUILT** (`wc/enrichment/thesportsdb.py`): team badges/logos/colours + player
-photos/cutouts — see the **"World Cup 2026 — TheSportsDB"** section below. Remaining providers
-(BSD / WhoScored events, post-kickoff) + fixtures/standings + legends/historic + RPCs are next.
+photos/cutouts — see the **"World Cup 2026 — TheSportsDB"** section below. **Legends + historic
+BUILT** (`wc/seed/historic.py` + `wc/enrichment/legend_trophies.py`): is_legend flag, team/player
+WC history, legend trophy cabinets — see the **"World Cup 2026 — Legends & Historic"** section.
+Remaining: fixtures/standings + BSD / WhoScored events (post-kickoff) + RPCs.
 Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
 
 **Key decisions:**
@@ -179,6 +181,44 @@ already have imagery). **Two dedicated PUBLIC buckets** (isolation): `wc-sportsd
   real 2026 CB (b.2000, Dynamo Moscow) but canonical has dob 1988 → a different namesake; an
   UPSTREAM TM/resolver identity issue (TM grabbed the wrong Roberto Fernández). Its TSDB
   photo+mapping were removed pending an upstream fix. ASCII-folded log lines (cp1252 console).
+
+## World Cup 2026 — Legends & Historic (BUILT)
+
+Curated, frozen historic layer from CSVs (no raw landing table — static, editorially curated,
+sourced from Wikipedia/RSSSF + Transfermarkt). Run from `backend/`.
+
+**`wc/seed/historic.py`** (`python -m wc.seed.historic [--legends-only|--player-history-only|
+--team-history-only|--validate|--dry-run]`). Idempotent (history tables wiped+reloaded). Reads
+`wc/seed/data/*.csv`:
+- **`wc_legends.csv` → `wc_players.is_legend`** (48 flagged). Legends are NOT new rows — they're
+  EXISTING current squad members who are WC veterans (3rd+ World Cup, or a major WC honour:
+  Mbappé/Kane/Neuer/James…). No all-time retired icons (Pelé etc.) — rooted in the present.
+- **`wc_team_history.csv` → `wc_team_history`** (338 rows, all-time WC record for the 44 historied
+  nations; 4 debutants have none). Sourced from Wikipedia per-nation tables, every row
+  cross-checked (round vs match-count) and **validated against the official all-time totals
+  checksum** (consolidated "National team appearances" table — per-edition P/W/D/L/GF/GA must sum
+  to the published total). Pre-1986 second-group-stage → Quarter-final; semifinalists by final
+  placement (3rd/4th; the 3rd-place match is a placement game). Czechia = option B (includes
+  Czechoslovakia, tagged "as Czechoslovakia"); DR Congo includes Zaire 1974.
+- **`wc_player_history.csv` → `wc_player_history`** (129 rows, the 48 legends' past-tournament
+  participation; squad membership counts). `finish_with_team` is DERIVED from `wc_team_history`
+  (single source of truth); apps/goals null (backfillable); curated honour notes (Golden Ball/
+  Boot/Glove, etc.). Auto-checked: every legend-year maps to a real nation participation.
+
+**`wc/enrichment/legend_trophies.py`** (`python -m wc.enrichment.legend_trophies [--players|
+--stats|--dry-run]`) → **`wc_player_honours`** (398 rows, legend-only trophy cabinet).
+- **Transfermarkt /erfolge/ is the SOURCE OF TRUTH** (correct trophy names/counts/years) —
+  TheSportsDB's lookuphonours data has real ERRORS (phantom Messi 2020 Ballon d'Or [cancelled
+  award]; Son credited a fictional Barcelona Champions League). **TheSportsDB is used ONLY for the
+  transparent trophy PNG**, matched to the TM trophy by canonical name (`_CANON` map + fuzzy);
+  falls back to TM's white-bg image when no clean match (never a wrong image). Re-hosted to public
+  bucket `wc-sportsdb-trophies` (tm/ + tsdb/ namespaced, deduped).
+- Curation: ALL team silverware (category international/club from TM's image PATH —
+  `/images/erfolge/` = team, `/images/titel/` = individual) + marquee individual awards (Ballon
+  d'Or, The Best, European Golden Shoe). WC Golden Ball/Boot/Glove already live in
+  `wc_player_history` notes. Counts validated vs reality (Ronaldo 5 CL/5 BdO, Messi 8 BdO/10 LaLiga,
+  Modrić 6 CL). TM Playwright scrape (reuses `accept_consent`); name normalisation joins
+  apostrophes (Ballon d'Or) + drops the stray "WINNER" token (TM puts it before OR after).
 
 ## Architecture
 
