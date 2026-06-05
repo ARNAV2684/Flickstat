@@ -23,7 +23,9 @@ imagery BUILT** (`wc/enrichment/thesportsdb.py`): team badges/logos/colours + pl
 photos/cutouts — see the **"World Cup 2026 — TheSportsDB"** section below. **Legends + historic
 BUILT** (`wc/seed/historic.py` + `wc/enrichment/legend_trophies.py`): is_legend flag, team/player
 WC history, legend trophy cabinets — see the **"World Cup 2026 — Legends & Historic"** section.
-Remaining: fixtures/standings + BSD / WhoScored events (post-kickoff) + RPCs.
+**Fixtures + standings BUILT** (`wc/seed/fixtures.py` + `data/wc_fixtures.csv`): full 104-match
+schedule in `wc_matches` (72 group + 32 knockout w/ bracket linkage) + `wc_group_standings` seeded.
+Remaining: live results ingestion (BSD / WhoScored events, post-kickoff ~Jun 11) + RPCs.
 Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
 
 **Key decisions:**
@@ -219,6 +221,25 @@ sourced from Wikipedia/RSSSF + Transfermarkt). Run from `backend/`.
   `wc_player_history` notes. Counts validated vs reality (Ronaldo 5 CL/5 BdO, Messi 8 BdO/10 LaLiga,
   Modrić 6 CL). TM Playwright scrape (reuses `accept_consent`); name normalisation joins
   apostrophes (Ballon d'Or) + drops the stray "WINNER" token (TM puts it before OR after).
+
+## World Cup 2026 — Fixtures & standings (BUILT)
+
+`wc/seed/fixtures.py` + `wc/seed/data/wc_fixtures.csv` → full **104-match** schedule (72 group +
+32 knockout) in `wc_matches` + `wc_group_standings` (48 rows). `python -m wc.seed.fixtures
+[--standings|--validate|--dry-run]`. Sourced from Wikipedia's per-group (`2026_FIFA_World_Cup_Group_A`
+…`_L`) + knockout pages (FIFA's official page is JS-rendered → unusable for WebFetch).
+- **`wc_matches.match_no`** = canonical FIFA 1-104 (added via migration), the **stable idempotency
+  key** — upsert on it so re-runs preserve `lens_wc_match_id` (live scores / `bsd_event_id` survive).
+- Group matches carry both team ids; knockout matches carry **slot labels** ("Winner Group A",
+  "3rd Group C/E/F/H/I", "Winner Match 74", "Loser Match 101"). **`feeds_into_match_id` is DERIVED**
+  from "Winner Match N" slots (M73→M90→M97→M101→M104; SF feeds Final, 3rd-place takes SF losers via
+  slot label). 30 links (matches 73-102); 103/104 terminal.
+- `kickoff_utc` = local time − UTC offset; knockout kickoffs are date-level (per-slot times TBD).
+- **Validation** (in the loader): 104 matches, 72/32 split, **every group a complete 6-match
+  round-robin** (catches any fixture error), 30 bracket links, 48 standings.
+- `recompute_standings()` computes P/W/D/L/GF/GA/GD/Pts/rank from FINISHED group matches (all zeros
+  pre-tournament) — this is the **live hook**: post-kickoff, ingest scores into `wc_matches`
+  (status='finished', scores) → re-run `--standings`.
 
 ## Architecture
 
