@@ -92,7 +92,7 @@ def _player_map() -> dict[tuple[str, str], str]:
     rows, start = [], 0
     while True:
         data = (supabase.table("wc_players")
-                .select("lens_wc_player_id,full_name,nationality")
+                .select("lens_wc_player_id,full_name,nationality,lens_wc_team_id")
                 .is_("deleted_at", "null").order("lens_wc_player_id")
                 .range(start, start + 999).execute().data or [])
         rows.extend(data)
@@ -100,7 +100,7 @@ def _player_map() -> dict[tuple[str, str], str]:
             break
         start += 1000
     return {(normalize_name(r["full_name"]), normalize_name(r.get("nationality") or "")):
-            r["lens_wc_player_id"] for r in rows}
+            {"player": r["lens_wc_player_id"], "team": r["lens_wc_team_id"]} for r in rows}
 
 
 def _team_map() -> dict[str, str]:
@@ -109,7 +109,15 @@ def _team_map() -> dict[str, str]:
     return {normalize_name(r["country_name"]): r["lens_wc_team_id"] for r in rows}
 
 
-def _resolve_player(pmap: dict, name: str, nation: str) -> str | None:
+def _team_finish_map() -> dict[tuple[str, int], str]:
+    """(lens_wc_team_id, tournament_year) -> finish, so a legend's finish_with_team
+    is DERIVED from wc_team_history (single source of truth, always consistent)."""
+    rows = (supabase.table("wc_team_history")
+            .select("lens_wc_team_id,tournament_year,finish").execute().data or [])
+    return {(r["lens_wc_team_id"], r["tournament_year"]): r["finish"] for r in rows}
+
+
+def _resolve_player(pmap: dict, name: str, nation: str) -> dict | None:
     return pmap.get((normalize_name(name), normalize_name(nation)))
 
 
@@ -123,8 +131,8 @@ def flag_legends(dry_run: bool = False) -> dict:
 
     ids, missing = [], []
     for r in rows:
-        lid = _resolve_player(pmap, r["full_name"], r["nation"])
-        (ids.append(lid) if lid else missing.append(f"{r['full_name']} ({r['nation']})"))
+        m = _resolve_player(pmap, r["full_name"], r["nation"])
+        (ids.append(m["player"]) if m else missing.append(f"{r['full_name']} ({r['nation']})"))
 
     log.info(f"  roster={len(rows)} resolved={len(ids)} unresolved={len(missing)}")
     for m in missing:
@@ -149,22 +157,32 @@ def load_player_history(dry_run: bool = False) -> dict:
     if not rows:
         return {"rows": 0, "unresolved": 0}
     pmap = _player_map()
+    finish_map = _team_finish_map()
 
-    payload, missing = [], []
+    payload, missing, nofinish = [], [], []
     for r in rows:
-        lid = _resolve_player(pmap, r["full_name"], r["nation"])
-        if not lid:
+        m = _resolve_player(pmap, r["full_name"], r["nation"])
+        if not m:
             missing.append(f"{r['full_name']} ({r['nation']}) {r.get('tournament_year')}")
             continue
+        year = _int(r["tournament_year"])
+        # finish is DERIVED from the team's record that year (not stored in the CSV);
+        # CSV may override via finish_with_team for edge cases.
+        finish = _finish(r["finish_with_team"]) if r.get("finish_with_team") else \
+            finish_map.get((m["team"], year))
+        if not finish:
+            nofinish.append(f"{r['full_name']} {year}")
         payload.append({
-            "lens_wc_player_id": lid,
-            "tournament_year": _int(r["tournament_year"]),
+            "lens_wc_player_id": m["player"],
+            "tournament_year": year,
             "appearances": _int(r.get("appearances")),
             "goals": _int(r.get("goals")),
             "assists": _int(r.get("assists")),
-            "finish_with_team": _finish(r.get("finish_with_team")),
+            "finish_with_team": finish,
             "notable_note": (r.get("notable_note") or "").strip() or None,
         })
+    for n in nofinish:
+        log.warning(f"  no team-history finish derivable for: {n}")
     log.info(f"  rows={len(rows)} resolved={len(payload)} unresolved={len(missing)}")
     for m in missing:
         log.warning(f"  UNRESOLVED player-history row: {m}")
