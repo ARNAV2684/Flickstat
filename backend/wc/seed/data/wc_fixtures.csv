@@ -1,0 +1,105 @@
+match_no,stage,grp,home,away,home_slot,away_slot,date,local_time,utc_offset,stadium,city
+1,Group stage,A,Mexico,South Africa,,,2026-06-11,13:00,-6,Estadio Azteca,Mexico City
+2,Group stage,A,South Korea,Czechia,,,2026-06-11,20:00,-6,Estadio Akron,Zapopan
+3,Group stage,A,Czechia,South Africa,,,2026-06-18,12:00,-4,Mercedes-Benz Stadium,Atlanta
+4,Group stage,A,Mexico,South Korea,,,2026-06-18,19:00,-6,Estadio Akron,Zapopan
+5,Group stage,A,Czechia,Mexico,,,2026-06-24,19:00,-6,Estadio Azteca,Mexico City
+6,Group stage,A,South Africa,South Korea,,,2026-06-24,19:00,-6,Estadio BBVA,Guadalupe
+7,Group stage,B,Canada,Bosnia,,,2026-06-12,15:00,-4,BMO Field,Toronto
+8,Group stage,B,Qatar,Switzerland,,,2026-06-13,12:00,-7,Levi's Stadium,Santa Clara
+9,Group stage,B,Switzerland,Bosnia,,,2026-06-18,12:00,-7,SoFi Stadium,Inglewood
+10,Group stage,B,Canada,Qatar,,,2026-06-18,15:00,-7,BC Place,Vancouver
+11,Group stage,B,Switzerland,Canada,,,2026-06-24,12:00,-7,BC Place,Vancouver
+12,Group stage,B,Bosnia,Qatar,,,2026-06-24,12:00,-7,Lumen Field,Seattle
+13,Group stage,C,Brazil,Morocco,,,2026-06-13,18:00,-4,MetLife Stadium,East Rutherford
+14,Group stage,C,Haiti,Scotland,,,2026-06-13,21:00,-4,Gillette Stadium,Foxborough
+15,Group stage,C,Scotland,Morocco,,,2026-06-19,18:00,-4,Gillette Stadium,Foxborough
+16,Group stage,C,Brazil,Haiti,,,2026-06-19,20:30,-4,Lincoln Financial Field,Philadelphia
+17,Group stage,C,Scotland,Brazil,,,2026-06-24,18:00,-4,Hard Rock Stadium,Miami Gardens
+18,Group stage,C,Morocco,Haiti,,,2026-06-24,18:00,-4,Mercedes-Benz Stadium,Atlanta
+19,Group stage,D,USA,Paraguay,,,2026-06-12,18:00,-7,SoFi Stadium,Inglewood
+20,Group stage,D,Australia,Turkiye,,,2026-06-13,21:00,-7,BC Place,Vancouver
+21,Group stage,D,USA,Australia,,,2026-06-19,12:00,-7,Lumen Field,Seattle
+22,Group stage,D,Turkiye,Paraguay,,,2026-06-19,20:00,-7,Levi's Stadium,Santa Clara
+23,Group stage,D,Turkiye,USA,,,2026-06-25,19:00,-7,SoFi Stadium,Inglewood
+24,Group stage,D,Paraguay,Australia,,,2026-06-25,19:00,-7,Levi's Stadium,Santa Clara
+25,Group stage,E,Germany,Curacao,,,2026-06-14,12:00,-5,NRG Stadium,Houston
+26,Group stage,E,Ivory Coast,Ecuador,,,2026-06-14,19:00,-4,Lincoln Financial Field,Philadelphia
+27,Group stage,E,Germany,Ivory Coast,,,2026-06-20,16:00,-4,BMO Field,Toronto
+28,Group stage,E,Ecuador,Curacao,,,2026-06-20,19:00,-5,Arrowhead Stadium,Kansas City
+29,Group stage,E,Curacao,Ivory Coast,,,2026-06-25,16:00,-4,Lincoln Financial Field,Philadelphia
+30,Group stage,E,Ecuador,Germany,,,2026-06-25,16:00,-4,MetLife Stadium,East Rutherford
+31,Group stage,F,Netherlands,Japan,,,2026-06-14,15:00,-5,AT&T Stadium,Arlington
+32,Group stage,F,Sweden,Tunisia,,,2026-06-14,20:00,-6,Estadio BBVA,Guadalupe
+33,Group stage,F,Netherlands,Sweden,,,2026-06-20,12:00,-5,NRG Stadium,Houston
+34,Group stage,F,Tunisia,Japan,,,2026-06-20,22:00,-6,Estadio BBVA,Guadalupe
+35,Group stage,F,Japan,Sweden,,,2026-06-25,18:00,-5,AT&T Stadium,Arlington
+36,Group stage,F,Tunisia,Netherlands,,,2026-06-25,18:00,-5,Arrowhead Stadium,Kansas City
+37,Group stage,G,Belgium,Egypt,,,2026-06-15,12:00,-7,Lumen Field,Seattle
+38,Group stage,G,Iran,New Zealand,,,2026-06-15,18:00,-7,SoFi Stadium,Inglewood
+39,Group stage,G,Belgium,Iran,,,2026-06-21,12:00,-7,SoFi Stadium,Inglewood
+40,Group stage,G,New Zealand,Egypt,,,2026-06-21,18:00,-7,BC Place,Vancouver
+41,Group stage,G,Egypt,Iran,,,2026-06-26,20:00,-7,Lumen Field,Seattle
+42,Group stage,G,New Zealand,Belgium,,,2026-06-26,20:00,-7,BC Place,Vancouver
+43,Group stage,H,Spain,Cape Verde,,,2026-06-15,12:00,-4,Mercedes-Benz Stadium,Atlanta
+44,Group stage,H,Saudi Arabia,Uruguay,,,2026-06-15,18:00,-4,Hard Rock Stadium,Miami Gardens
+45,Group stage,H,Spain,Saudi Arabia,,,2026-06-21,12:00,-4,Mercedes-Benz Stadium,Atlanta
+46,Group stage,H,Uruguay,Cape Verde,,,2026-06-21,18:00,-4,Hard Rock Stadium,Miami Gardens
+47,Group stage,H,Cape Verde,Saudi Arabia,,,2026-06-26,19:00,-5,NRG Stadium,Houston
+48,Group stage,H,Uruguay,Spain,,,2026-06-26,18:00,-6,Estadio Akron,Zapopan
+49,Group stage,I,France,Senegal,,,2026-06-16,15:00,-4,MetLife Stadium,East Rutherford
+50,Group stage,I,Iraq,Norway,,,2026-06-16,18:00,-4,Gillette Stadium,Foxborough
+51,Group stage,I,France,Iraq,,,2026-06-22,17:00,-4,Lincoln Financial Field,Philadelphia
+52,Group stage,I,Norway,Senegal,,,2026-06-22,20:00,-4,MetLife Stadium,East Rutherford
+53,Group stage,I,Norway,France,,,2026-06-26,15:00,-4,Gillette Stadium,Foxborough
+54,Group stage,I,Senegal,Iraq,,,2026-06-26,15:00,-4,BMO Field,Toronto
+55,Group stage,J,Argentina,Algeria,,,2026-06-16,20:00,-5,Arrowhead Stadium,Kansas City
+56,Group stage,J,Austria,Jordan,,,2026-06-16,21:00,-7,Levi's Stadium,Santa Clara
+57,Group stage,J,Argentina,Austria,,,2026-06-22,12:00,-5,AT&T Stadium,Arlington
+58,Group stage,J,Jordan,Algeria,,,2026-06-22,20:00,-7,Levi's Stadium,Santa Clara
+59,Group stage,J,Algeria,Austria,,,2026-06-27,21:00,-5,Arrowhead Stadium,Kansas City
+60,Group stage,J,Jordan,Argentina,,,2026-06-27,21:00,-5,AT&T Stadium,Arlington
+61,Group stage,K,Portugal,DR Congo,,,2026-06-17,12:00,-5,NRG Stadium,Houston
+62,Group stage,K,Uzbekistan,Colombia,,,2026-06-17,20:00,-6,Estadio Azteca,Mexico City
+63,Group stage,K,Portugal,Uzbekistan,,,2026-06-23,12:00,-5,NRG Stadium,Houston
+64,Group stage,K,Colombia,DR Congo,,,2026-06-23,20:00,-6,Estadio Akron,Zapopan
+65,Group stage,K,Colombia,Portugal,,,2026-06-27,19:30,-4,Hard Rock Stadium,Miami Gardens
+66,Group stage,K,DR Congo,Uzbekistan,,,2026-06-27,19:30,-4,Mercedes-Benz Stadium,Atlanta
+67,Group stage,L,England,Croatia,,,2026-06-17,15:00,-5,AT&T Stadium,Arlington
+68,Group stage,L,Ghana,Panama,,,2026-06-17,19:00,-4,BMO Field,Toronto
+69,Group stage,L,England,Ghana,,,2026-06-23,16:00,-4,Gillette Stadium,Foxborough
+70,Group stage,L,Panama,Croatia,,,2026-06-23,19:00,-4,BMO Field,Toronto
+71,Group stage,L,Panama,England,,,2026-06-27,17:00,-4,MetLife Stadium,East Rutherford
+72,Group stage,L,Croatia,Ghana,,,2026-06-27,17:00,-4,Lincoln Financial Field,Philadelphia
+73,Round of 32,,,,Runner-up Group A,Runner-up Group B,2026-06-28,,,SoFi Stadium,Inglewood
+74,Round of 32,,,,Winner Group E,3rd Group A/B/C/D/F,2026-06-29,,,Gillette Stadium,Foxborough
+75,Round of 32,,,,Winner Group F,Runner-up Group C,2026-06-29,,,Estadio BBVA,Guadalupe
+76,Round of 32,,,,Winner Group C,Runner-up Group F,2026-06-29,,,NRG Stadium,Houston
+77,Round of 32,,,,Winner Group I,3rd Group C/D/F/G/H,2026-06-30,,,MetLife Stadium,East Rutherford
+78,Round of 32,,,,Runner-up Group E,Runner-up Group I,2026-06-30,,,AT&T Stadium,Arlington
+79,Round of 32,,,,Winner Group A,3rd Group C/E/F/H/I,2026-06-30,,,Estadio Azteca,Mexico City
+80,Round of 32,,,,Winner Group L,3rd Group E/H/I/J/K,2026-07-01,,,Mercedes-Benz Stadium,Atlanta
+81,Round of 32,,,,Winner Group D,3rd Group B/E/F/I/J,2026-07-01,,,Levi's Stadium,Santa Clara
+82,Round of 32,,,,Winner Group G,3rd Group A/E/H/I/J,2026-07-01,,,Lumen Field,Seattle
+83,Round of 32,,,,Runner-up Group K,Runner-up Group L,2026-07-02,,,BMO Field,Toronto
+84,Round of 32,,,,Winner Group H,Runner-up Group J,2026-07-02,,,SoFi Stadium,Inglewood
+85,Round of 32,,,,Winner Group B,3rd Group E/F/G/I/J,2026-07-02,,,BC Place,Vancouver
+86,Round of 32,,,,Winner Group J,Runner-up Group H,2026-07-03,,,Hard Rock Stadium,Miami Gardens
+87,Round of 32,,,,Winner Group K,3rd Group D/E/I/J/L,2026-07-03,,,Arrowhead Stadium,Kansas City
+88,Round of 32,,,,Runner-up Group D,Runner-up Group G,2026-07-03,,,AT&T Stadium,Arlington
+89,Round of 16,,,,Winner Match 74,Winner Match 77,2026-07-04,,,Lincoln Financial Field,Philadelphia
+90,Round of 16,,,,Winner Match 73,Winner Match 75,2026-07-04,,,NRG Stadium,Houston
+91,Round of 16,,,,Winner Match 76,Winner Match 78,2026-07-05,,,MetLife Stadium,East Rutherford
+92,Round of 16,,,,Winner Match 79,Winner Match 80,2026-07-05,,,Estadio Azteca,Mexico City
+93,Round of 16,,,,Winner Match 83,Winner Match 84,2026-07-06,,,AT&T Stadium,Arlington
+94,Round of 16,,,,Winner Match 81,Winner Match 82,2026-07-06,,,Lumen Field,Seattle
+95,Round of 16,,,,Winner Match 86,Winner Match 88,2026-07-07,,,Mercedes-Benz Stadium,Atlanta
+96,Round of 16,,,,Winner Match 85,Winner Match 87,2026-07-07,,,BC Place,Vancouver
+97,Quarter-final,,,,Winner Match 89,Winner Match 90,2026-07-09,,,Gillette Stadium,Foxborough
+98,Quarter-final,,,,Winner Match 93,Winner Match 94,2026-07-10,,,SoFi Stadium,Inglewood
+99,Quarter-final,,,,Winner Match 91,Winner Match 92,2026-07-11,,,Hard Rock Stadium,Miami Gardens
+100,Quarter-final,,,,Winner Match 95,Winner Match 96,2026-07-11,,,Arrowhead Stadium,Kansas City
+101,Semi-final,,,,Winner Match 97,Winner Match 98,2026-07-14,,,AT&T Stadium,Arlington
+102,Semi-final,,,,Winner Match 99,Winner Match 100,2026-07-15,,,Mercedes-Benz Stadium,Atlanta
+103,Third place,,,,Loser Match 101,Loser Match 102,2026-07-18,,,Hard Rock Stadium,Miami Gardens
+104,Final,,,,Winner Match 101,Winner Match 102,2026-07-19,,,MetLife Stadium,East Rutherford
