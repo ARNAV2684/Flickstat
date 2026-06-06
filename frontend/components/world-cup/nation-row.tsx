@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { WC_THEME } from "@/lib/constants/wc";
+import Link from "next/link";
+import { WC_THEME, wcTeamHref } from "@/lib/constants/wc";
 import type { WcStandingRow } from "@/types/wc";
 
 /**
@@ -8,14 +9,17 @@ import type { WcStandingRow } from "@/types/wc";
  * badge, country + FIFA code, and a compact Pld · GD · Pts trio (all zero
  * pre-tournament, meaningful once results land). The full P/W/D/L/GF/GA
  * table lives on the group detail page where there's width.
+ *
+ * Clickable to the nation page (Vedant's scope; 404s until those exist).
  */
 export function NationRow({ row }: { row: WcStandingRow }) {
   const accent = row.colour_primary ?? WC_THEME.neutralAccent;
   const gd = row.gd > 0 ? `+${row.gd}` : `${row.gd}`;
 
   return (
-    <div
-      className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
+    <Link
+      href={wcTeamHref(row.normalized_name)}
+      className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
       style={{ borderLeft: `3px solid ${accent}` }}
     >
       {row.badge_url ? (
@@ -49,6 +53,6 @@ export function NationRow({ row }: { row: WcStandingRow }) {
       <span className="w-7 text-right font-mono text-[15px] font-black text-white shrink-0">
         {row.points}
       </span>
-    </div>
+    </Link>
   );
 }

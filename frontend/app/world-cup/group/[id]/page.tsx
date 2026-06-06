@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { getWcGroupDetail } from "@/lib/queries/wc/groups";
+import { WcShell } from "@/components/world-cup/wc-shell";
+import { GroupStandingsTable } from "@/components/world-cup/group-standings-table";
+import { GroupFixtures } from "@/components/world-cup/group-fixtures";
+
+const GROUP_IDS = "abcdefghijkl".split("");
 
 export async function generateStaticParams() {
-  return "abcdefghijkl".split("").map((id) => ({ id }));
+  return GROUP_IDS.map((id) => ({ id }));
 }
 
 export async function generateMetadata({
@@ -11,8 +19,10 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const label = id.toUpperCase();
   return {
-    title: `Group ${id.toUpperCase()} — World Cup 2026 | FlickStat`,
+    title: `Group ${label} — World Cup 2026 | FlickStat`,
+    description: `Group ${label} standings and all six fixtures for the 2026 FIFA World Cup.`,
   };
 }
 
@@ -22,23 +32,29 @@ export default async function WcGroupPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!GROUP_IDS.includes(id.toLowerCase())) notFound();
+
+  const detail = await getWcGroupDetail(id.toLowerCase());
+  if (!detail) notFound();
 
   return (
-    <div className="px-4 md:px-8 py-10">
-      <div className="mx-auto max-w-5xl">
+    <WcShell>
+      <div className="mb-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white"
+          className="inline-flex items-center gap-1 text-[13px] text-white/50 hover:text-white/80 transition-colors"
         >
           ← World Cup
         </Link>
-        <h1 className="mt-6 text-3xl font-black text-white">
-          Group {id.toUpperCase()}
+        <h1 className="mt-4 text-3xl md:text-4xl font-black tracking-tight text-white">
+          Group {detail.group_label}
         </h1>
-        <p className="mt-3 text-sm text-white/50">
-          Fixtures, standings and head-to-heads for this group are coming next.
-        </p>
       </div>
-    </div>
+
+      <div className="space-y-10 md:space-y-12">
+        <GroupStandingsTable rows={detail.standings} />
+        <GroupFixtures fixtures={detail.fixtures} />
+      </div>
+    </WcShell>
   );
 }

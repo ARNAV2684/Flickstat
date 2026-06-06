@@ -39,6 +39,39 @@ export interface WcGroupWithTeams {
   teams: WcStandingRow[];
 }
 
+/** Minimal team shape embedded in a fixture (home/away side). */
+export interface WcMatchTeam {
+  lens_wc_team_id: string;
+  country_name: string;
+  /** Spaces; hyphenate for the /world-cup/team/[slug] URL. */
+  normalized_name: string;
+  fifa_code: string | null;
+  badge_url: string | null;
+  colour_primary: string | null;
+}
+
+/** One group-stage fixture for the group detail page. */
+export interface WcGroupFixture {
+  lens_wc_match_id: string;
+  match_no: number;
+  /** Exact timestamp for group matches (UTC). */
+  kickoff_utc: string | null;
+  status: string | null;
+  stadium: string | null;
+  home_score: number | null;
+  away_score: number | null;
+  home: WcMatchTeam | null;
+  away: WcMatchTeam | null;
+}
+
+/** Everything the group detail page renders. */
+export interface WcGroupDetail {
+  wc_group_id: string;
+  group_label: string;
+  standings: WcStandingRow[];
+  fixtures: WcGroupFixture[];
+}
+
 /**
  * A knockout match for the bracket teaser / bracket page. Pre-tournament
  * the team ids are null and the slot labels ("Winner Match 101") are what
