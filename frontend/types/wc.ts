@@ -93,3 +93,24 @@ export interface WcBracketMatch {
   stadium: string | null;
   feeds_into_match_id: string | null;
 }
+
+/**
+ * A knockout match for the full bracket page — like WcBracketMatch but with
+ * teams resolved (null until the groups/prior rounds decide them, in which
+ * case the slot label is shown).
+ */
+export interface WcBracketNode {
+  lens_wc_match_id: string;
+  match_no: number;
+  stage: string;
+  home: WcMatchTeam | null;
+  away: WcMatchTeam | null;
+  home_slot_label: string | null;
+  away_slot_label: string | null;
+  kickoff_utc: string | null;
+  status: string | null;
+  home_score: number | null;
+  away_score: number | null;
+  stadium: string | null;
+  feeds_into_match_id: string | null;
+}
