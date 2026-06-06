@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { HomeContent } from "./home-content";
+import { HomeContent } from "./leagues/premier-league/home-content";
 
 export default function Home() {
   return (

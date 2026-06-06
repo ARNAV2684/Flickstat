@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.flickstat.com"),
   title: "FlickStat — Stats that hit different.",
   description:
-    "Shot maps, xG analysis, heatmaps and advanced stats for the Premier League 2025/26 season.",
+    "World Cup 2026 hub: 48 nations, 12 groups, the full knockout bracket, squads, legends, and live match analysis once kickoff lands.",
   manifest: "/manifest.json",
   icons: {
     // Google Search needs a /favicon.ico at the site root AND an icon
@@ -47,8 +47,9 @@ export const metadata: Metadata = {
     title: "FlickStat",
   },
   openGraph: {
-    title: "FlickStat — Stats that hit different.",
-    description: "Advanced EPL stats and visualizations.",
+    title: "FlickStat — World Cup 2026",
+    description:
+      "Groups, bracket, squads, legends and live match analysis for the 2026 FIFA World Cup.",
     type: "website",
   },
   verification: {
