@@ -83,9 +83,24 @@ defensive) reuse the EPL viz components once data lands — design empty states 
 
 ## Status
 
+Azeem's scope is **done** (branch `azeem/wc-frontend-homepage`):
 - ✅ Hub homepage (`/`): hero + live countdown, 12 group cards, bracket teaser.
-  EPL moved to `/leagues/premier-league`. Branch `azeem/wc-frontend-homepage`.
-- ⏳ Next: full `/world-cup/bracket` page, then `/world-cup/group/[id]` page.
-- Gotchas: team slug source is `wc_teams.normalized_name` (already exists); group
-  matches carry team ids, knockouts carry slot labels until groups resolve; legend-
-  only tables (`wc_player_history`, `wc_player_honours`) have rows for 48 players only.
+  EPL moved to `/leagues/premier-league`.
+- ✅ Group pages (`/world-cup/group/[id]`): full standings + 6 fixtures (local-tz
+  kickoff), teams clickable, fixture rows open the match page.
+- ✅ Full bracket (`/world-cup/bracket`): two-sided drag-to-pan tree on desktop,
+  round-by-round columns on mobile, third-place section.
+
+Next up (**Vedant**): nation/team pages + player pages (incl. 48 legend profiles).
+Reachable links already point at `/world-cup/team/[slug]` (slug =
+`wc_teams.normalized_name`, spaces→hyphens; helper `wcTeamHref`) and
+`/world-cup/player/[slug]` — both 404 until built. The match page
+(`/world-cup/match/[match_no]`) is a placeholder; the real one is post-kickoff work.
+
+Open follow-ups (not blockers): add WC routes to `app/sitemap.ts`; fold the
+direct anon table reads into `get_wc_*` RPCs now that pages are finalised;
+post-kickoff — Matchday Heroes hero + live match views + `revalidateTag` webhook.
+
+Gotchas: team slug source is `wc_teams.normalized_name` (already exists); group
+matches carry team ids, knockouts carry slot labels until groups resolve; legend-
+only tables (`wc_player_history`, `wc_player_honours`) have rows for 48 players only.
