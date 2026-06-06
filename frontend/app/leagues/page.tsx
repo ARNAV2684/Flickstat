@@ -119,7 +119,7 @@ export default function LeaguesPage() {
             <p className="text-[10px] text-white/30 mt-0.5">Live now · Full coverage</p>
           </div>
           <Link
-            href="/"
+            href="/leagues/premier-league"
             className="ml-auto text-[10px] font-semibold text-white/30 hover:text-white/50 transition-colors px-2.5 py-1.5 rounded-lg border border-white/[0.06]"
           >
             View

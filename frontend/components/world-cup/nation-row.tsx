@@ -1,0 +1,54 @@
+import Image from "next/image";
+import { WC_THEME } from "@/lib/constants/wc";
+import type { WcStandingRow } from "@/types/wc";
+
+/**
+ * One nation inside a group card — EPL standings-row recipe: colour-primary
+ * left accent (neutral fallback for the ~16 nations with no DB colour),
+ * badge, country + FIFA code, and a compact Pld · GD · Pts trio (all zero
+ * pre-tournament, meaningful once results land). The full P/W/D/L/GF/GA
+ * table lives on the group detail page where there's width.
+ */
+export function NationRow({ row }: { row: WcStandingRow }) {
+  const accent = row.colour_primary ?? WC_THEME.neutralAccent;
+  const gd = row.gd > 0 ? `+${row.gd}` : `${row.gd}`;
+
+  return (
+    <div
+      className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
+      style={{ borderLeft: `3px solid ${accent}` }}
+    >
+      {row.badge_url ? (
+        <Image
+          src={row.badge_url}
+          alt=""
+          width={22}
+          height={22}
+          className="object-contain shrink-0"
+        />
+      ) : (
+        <span className="w-[22px] h-[22px] rounded-full bg-white/10 shrink-0" />
+      )}
+
+      <span className="flex-1 min-w-0 text-[14px] font-semibold text-white/90 truncate">
+        {row.country_name}
+      </span>
+
+      {row.fifa_code && (
+        <span className="font-mono text-[12px] tracking-wide text-white/35 shrink-0">
+          {row.fifa_code}
+        </span>
+      )}
+
+      <span className="w-7 text-center font-mono text-[13px] text-white/45 shrink-0">
+        {row.played}
+      </span>
+      <span className="w-9 text-center font-mono text-[13px] text-white/45 shrink-0">
+        {gd}
+      </span>
+      <span className="w-7 text-right font-mono text-[15px] font-black text-white shrink-0">
+        {row.points}
+      </span>
+    </div>
+  );
+}

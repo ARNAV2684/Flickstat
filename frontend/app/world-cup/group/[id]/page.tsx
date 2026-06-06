@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { WC_THEME } from "@/lib/constants/wc";
-
 export async function generateStaticParams() {
   return "abcdefghijkl".split("").map((id) => ({ id }));
 }
@@ -26,10 +24,7 @@ export default async function WcGroupPage({
   const { id } = await params;
 
   return (
-    <div
-      className="min-h-screen px-4 md:px-8 py-10"
-      style={{ background: WC_THEME.bgDeep }}
-    >
+    <div className="px-4 md:px-8 py-10">
       <div className="mx-auto max-w-5xl">
         <Link
           href="/"

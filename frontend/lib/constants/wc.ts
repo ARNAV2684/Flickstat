@@ -16,14 +16,27 @@ export const WC_FINAL_UTC = "2026-07-19T00:00:00Z";
 
 export const WC_EDITION = "2026";
 export const WC_TITLE = "FIFA World Cup 2026";
-export const WC_HOSTS = ["Canada", "Mexico", "USA"] as const;
 
-/** Area palette — FIFA blue + gold spark over deeper black. */
+/**
+ * The three host nations, with their DB primary colours (wc_teams). USA's
+ * primary is a dark navy that's near-invisible on the dark bg, so consumers
+ * should pass these through lightenIfVisible() before using them as text.
+ */
+export const WC_HOST_NATIONS = [
+  { name: "Canada", colour: "#C5281C" },
+  { name: "USA", colour: "#1F2742" },
+  { name: "Mexico", colour: "#00933B" },
+] as const;
+
+export const WC_HOSTS = WC_HOST_NATIONS.map((h) => h.name);
+
+/**
+ * Area palette — the WC "spark". The area keeps the base Flickstat
+ * background (no separate canvas); these are the FIFA blue + gold accents
+ * used by the hero glow, countdown, and bracket highlight.
+ */
 export const WC_THEME = {
-  /** Deeper than base Flickstat bg (#1A1819) so the WC area feels distinct. */
-  bgDeep: "#0A0E1A",
   blue: "#0B5FFF",
-  blueDeep: "#06122E",
   gold: "#F5C518",
   /** Neutral accent for nations with no colour in the DB (~16 of 48). */
   neutralAccent: "#5B6478",

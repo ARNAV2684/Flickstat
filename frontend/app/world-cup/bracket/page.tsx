@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { WC_THEME } from "@/lib/constants/wc";
-
 export const metadata: Metadata = {
   title: "Knockout Bracket — World Cup 2026 | FlickStat",
   description:
@@ -11,10 +9,7 @@ export const metadata: Metadata = {
 
 export default function WcBracketPage() {
   return (
-    <div
-      className="min-h-screen px-4 md:px-8 py-10"
-      style={{ background: WC_THEME.bgDeep }}
-    >
+    <div className="px-4 md:px-8 py-10">
       <div className="mx-auto max-w-6xl">
         <Link
           href="/"
