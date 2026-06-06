@@ -1,0 +1,100 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { supabase } from "@/lib/supabase/client";
+import { safeFallback } from "../safe-cache";
+import type { WcGroupWithTeams, WcStandingRow } from "@/types/wc";
+
+/**
+ * World Cup 2026 — groups + standings for the tournament hub.
+ *
+ * Prototype phase: reads the `wc_` tables directly via the anon key
+ * (every wc_ table is anon-read). Three tiny parallel selects
+ * (12 groups + 48 teams + 48 standings) joined in JS — robust and
+ * independent of PostgREST FK-embed quirks, and a clean shape to turn
+ * into a single `get_wc_hub` RPC later.
+ *
+ * Standings are all zero pre-tournament (correct). Cache tagged "wc"
+ * so a single revalidateTag("wc-standings") refreshes the hub once
+ * results start landing post-kickoff.
+ */
+async function _getWcGroupsWithStandingsCached(): Promise<WcGroupWithTeams[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-standings");
+
+  const [groupsRes, teamsRes, standingsRes] = await Promise.all([
+    supabase.from("wc_groups").select("wc_group_id, group_label"),
+    supabase
+      .from("wc_teams")
+      .select(
+        "lens_wc_team_id, country_name, normalized_name, fifa_code, badge_url, colour_primary, colour_secondary, wc_group_id",
+      ),
+    supabase
+      .from("wc_group_standings")
+      .select(
+        "wc_group_id, lens_wc_team_id, played, won, drawn, lost, gf, ga, gd, points, rank_in_group",
+      ),
+  ]);
+
+  if (groupsRes.error)
+    throw new Error(`getWcGroups groups select failed: ${groupsRes.error.message}`);
+  if (teamsRes.error)
+    throw new Error(`getWcGroups teams select failed: ${teamsRes.error.message}`);
+  if (standingsRes.error)
+    throw new Error(
+      `getWcGroups standings select failed: ${standingsRes.error.message}`,
+    );
+
+  const groups = groupsRes.data ?? [];
+  const teams = teamsRes.data ?? [];
+  const standings = standingsRes.data ?? [];
+
+  const teamById = new Map(teams.map((t) => [t.lens_wc_team_id, t]));
+
+  // Build standing rows keyed by group.
+  const rowsByGroup = new Map<string, WcStandingRow[]>();
+  for (const s of standings) {
+    const t = teamById.get(s.lens_wc_team_id);
+    if (!t) continue; // orphan standing — skip rather than render a blank row
+    const row: WcStandingRow = {
+      lens_wc_team_id: s.lens_wc_team_id,
+      country_name: t.country_name,
+      normalized_name: t.normalized_name,
+      fifa_code: t.fifa_code,
+      badge_url: t.badge_url,
+      colour_primary: t.colour_primary,
+      colour_secondary: t.colour_secondary,
+      played: s.played ?? 0,
+      won: s.won ?? 0,
+      drawn: s.drawn ?? 0,
+      lost: s.lost ?? 0,
+      gf: s.gf ?? 0,
+      ga: s.ga ?? 0,
+      gd: s.gd ?? 0,
+      points: s.points ?? 0,
+      rank_in_group: s.rank_in_group ?? 99,
+    };
+    const arr = rowsByGroup.get(s.wc_group_id) ?? [];
+    arr.push(row);
+    rowsByGroup.set(s.wc_group_id, arr);
+  }
+
+  return groups
+    .map((g) => ({
+      wc_group_id: g.wc_group_id,
+      group_label: g.group_label,
+      teams: (rowsByGroup.get(g.wc_group_id) ?? []).sort(
+        (a, b) =>
+          a.rank_in_group - b.rank_in_group ||
+          a.country_name.localeCompare(b.country_name),
+      ),
+    }))
+    .sort((a, b) => a.group_label.localeCompare(b.group_label));
+}
+
+export async function getWcGroupsWithStandings(): Promise<WcGroupWithTeams[]> {
+  return safeFallback(
+    _getWcGroupsWithStandingsCached,
+    [],
+    "getWcGroupsWithStandings",
+  );
+}
