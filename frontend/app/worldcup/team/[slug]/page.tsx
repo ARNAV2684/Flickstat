@@ -8,6 +8,8 @@ import { WcTeamHeader } from "@/components/world-cup/wc-team-header";
 import { WcTeamGroup } from "@/components/world-cup/wc-team-group";
 import { WcSquad } from "@/components/world-cup/wc-squad";
 import { WcTeamHistory } from "@/components/world-cup/wc-team-history";
+import { WcTabs } from "@/components/world-cup/wc-tabs";
+import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -67,15 +69,62 @@ export default async function WcTeamPage({ params }: PageProps) {
           </div>
         </div>
 
-        <div className="space-y-8 stagger-children">
+        <div className="space-y-6">
           <WcTeamHeader team={team} accent={accent} />
-          <WcTeamGroup
-            groupLabel={team.group_label}
-            rows={team.groupStandings}
+
+          <WcTabs
             accent={accent}
+            tabs={[
+              {
+                label: "Squad",
+                content: <WcSquad squad={team.squad} accent={accent} />,
+              },
+              {
+                label: "Standings",
+                content: (
+                  <WcTeamGroup
+                    groupLabel={team.group_label}
+                    rows={team.groupStandings}
+                    accent={accent}
+                  />
+                ),
+              },
+              {
+                label: "History",
+                content: <WcTeamHistory rows={team.history} />,
+              },
+              {
+                label: "Lineups",
+                content: (
+                  <WcComingSoon
+                    title="Lineups"
+                    description={`Starting XI and formation for each of ${team.country_name}'s matches, as they're played.`}
+                    footer="From the group stage · June 11"
+                  />
+                ),
+              },
+              {
+                label: "Analytics",
+                content: (
+                  <WcComingSoon
+                    title="Team analytics"
+                    description="Shot maps, pass networks, xG and momentum — populated once matches are played."
+                    footer="Live once the tournament begins"
+                  />
+                ),
+              },
+              {
+                label: "Highlights",
+                content: (
+                  <WcComingSoon
+                    title="Highlights"
+                    description={`Match highlights and clips for ${team.country_name} will appear here as they're published.`}
+                    footer="Released during the tournament"
+                  />
+                ),
+              },
+            ]}
           />
-          <WcSquad squad={team.squad} accent={accent} />
-          <WcTeamHistory rows={team.history} />
         </div>
       </div>
     </div>
