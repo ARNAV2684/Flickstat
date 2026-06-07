@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-// EPL search (paused for the World Cup) — restore when EPL/LaLiga return next season.
-// import { searchPlayers, searchTeams } from "@/lib/queries/search";
-import type { TeamSearchResult } from "@/lib/queries/search";
+import { searchPlayers } from "@/lib/queries/search";
+import type { SearchResult, TeamSearchResult } from "@/lib/queries/search";
 import { searchWcPlayers } from "@/lib/queries/wc/search";
 import { SearchInput } from "@/components/search/search-input";
 import { PlayerSearchCard } from "@/components/search/player-search-card";
@@ -10,7 +9,7 @@ import { TeamSearchCard } from "@/components/search/team-search-card";
 
 export const metadata: Metadata = {
   title: "Search | FlickStat",
-  description: "Search EPL players and teams",
+  description: "Search World Cup 2026 players",
 };
 
 interface PageProps {
@@ -21,15 +20,21 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const { q } = await searchParams;
   const query = q?.trim() ?? "";
 
-  // EPL players + teams search (paused for the World Cup).
-  // const [players, teams] = query.length >= 2
-  //   ? await Promise.all([searchPlayers(query), searchTeams(query)])
-  //   : [[], []];
+  // WC-first + EPL fallback: World Cup squad players are primary (route to
+  // /worldcup/player); Premier League players NOT in the WC fall back so
+  // they stay reachable (route to /player). Duals (in both) are de-duped by
+  // normalized_name, keeping the WC entry. Team search stays paused.
+  const [wcPlayers, eplPlayers] =
+    query.length >= 2
+      ? await Promise.all([searchWcPlayers(query), searchPlayers(query)])
+      : [[], []];
 
-  // World Cup 2026 — search the 48 squads (wc_players). Team search is paused
-  // (WC focus is players); keep `teams` empty so the rest of the page renders
-  // unchanged.
-  const players = query.length >= 2 ? await searchWcPlayers(query) : [];
+  const wcNames = new Set(wcPlayers.map((p) => p.normalized_name.toLowerCase()));
+  const eplOnly: SearchResult[] = eplPlayers
+    .filter((p) => !wcNames.has(p.normalized_name.toLowerCase()))
+    .map((p) => ({ ...p, source: "epl" as const }));
+
+  const players: SearchResult[] = [...wcPlayers, ...eplOnly];
   const teams: TeamSearchResult[] = [];
 
   const totalResults = players.length + teams.length;

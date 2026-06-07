@@ -24,7 +24,9 @@ export async function searchWcPlayers(query: string): Promise<SearchResult[]> {
   // Finals only — cut players are soft-deleted (filter deleted_at IS NULL).
   const { data, error } = await supabase
     .from("wc_players")
-    .select("lens_wc_player_id, full_name, position, photo_url, lens_wc_team_id")
+    .select(
+      "lens_wc_player_id, full_name, normalized_name, position, photo_url, cutout_url, lens_wc_team_id",
+    )
     .is("deleted_at", null)
     .ilike("full_name", `%${q}%`)
     .order("is_legend", { ascending: false })
@@ -62,9 +64,12 @@ export async function searchWcPlayers(query: string): Promise<SearchResult[]> {
     return {
       lens_player_id: r.lens_wc_player_id,
       name: r.full_name,
-      normalized_name: r.full_name,
+      // Real normalized_name (not full_name) so duals can be de-duped against
+      // EPL results by a comparable key.
+      normalized_name: r.normalized_name,
       position: r.position,
       photo_url: r.photo_url,
+      cutout_url: r.cutout_url,
       team_name: team?.country_name ?? null,
       badge_url: team?.badge_url ?? null,
       overall_rating_ws: null,
