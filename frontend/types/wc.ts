@@ -131,7 +131,9 @@ export interface WcPlayerHonour {
 
 /**
  * One competition's club-season form, parsed from the raw WhoScored
- * `season_stats_ws` object (PascalCase keys). Apps = started + sub.
+ * `season_stats_ws` object (PascalCase keys). Apps = started + sub. Carries
+ * the full meaningful stat set so the per-competition row can expand into a
+ * detailed breakdown.
  */
 export interface WcSeasonForm {
   competition: string;
@@ -140,16 +142,73 @@ export interface WcSeasonForm {
   goals: number;
   assists: number;
   rating: number | null;
+  manOfTheMatch: number;
+  // shooting
+  shots: number;
+  shotsOnTarget: number;
+  // passing
   keyPasses: number;
+  totalPasses: number;
+  accuratePasses: number;
+  passAccuracyPct: number | null;
+  totalLongBalls: number;
+  accurateLongBalls: number;
+  totalCrosses: number;
+  accurateCrosses: number;
+  throughBalls: number;
+  // defending
   totalTackles: number;
   interceptions: number;
-  dribbles: number;
+  clearances: number;
   aerialWon: number;
+  aerialLost: number;
+  // possession / dribbling
+  dribbles: number;
+  dispossessed: number;
+  fouls: number;
+  wasFouled: number;
+  offsides: number;
+  // discipline
   yellow: number;
   red: number;
+}
+
+/** Aggregate season totals across all competitions (counting stats summed;
+ *  rating is apps-weighted; pass% recomputed from total/accurate). */
+export interface WcSeasonTotals {
+  apps: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+  manOfTheMatch: number;
   shots: number;
-  /** AccuratePasses / TotalPasses, 0–100, null when no passes recorded. */
+  shotsOnTarget: number;
+  keyPasses: number;
   passAccuracyPct: number | null;
+  totalLongBalls: number;
+  accurateLongBalls: number;
+  totalCrosses: number;
+  accurateCrosses: number;
+  throughBalls: number;
+  totalTackles: number;
+  interceptions: number;
+  clearances: number;
+  aerialWon: number;
+  aerialLost: number;
+  dribbles: number;
+  dispossessed: number;
+  fouls: number;
+  wasFouled: number;
+  offsides: number;
+  yellow: number;
+  red: number;
+}
+
+/** A Transfermarkt headline trophy (non-legend cabinet). */
+export interface WcTmTrophy {
+  title: string;
+  count: number;
+  badge_url: string | null;
 }
 
 /**
@@ -206,10 +265,14 @@ export interface WcPlayerProfile {
   positions_ws: string | null;
   height_ws: string | null;
   seasonForm: WcSeasonForm[];
+  /** Aggregate of seasonForm; null when there's no form data. */
+  seasonTotals: WcSeasonTotals | null;
   /** Legend-only; empty otherwise. */
   journey: WcPlayerJourney[];
-  /** Legend-only; empty otherwise. */
+  /** Legend-only rich cabinet; empty otherwise. */
   honours: WcPlayerHonour[];
+  /** Transfermarkt headline trophies (shown for non-legends). */
+  tmTrophies: WcTmTrophy[];
   /** EPL profile slug when this player is a dual (cross-link); else null. */
   eplSlug: string | null;
 }

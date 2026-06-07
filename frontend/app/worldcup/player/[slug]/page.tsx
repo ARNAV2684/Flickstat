@@ -5,10 +5,12 @@ import type { Metadata } from "next";
 import { getAllWcPlayerSlugs, getWcPlayerProfile } from "@/lib/queries/wc/players";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { WcPlayerHeader } from "@/components/world-cup/wc-player-header";
+import { WcSeasonTotals } from "@/components/world-cup/wc-season-totals";
 import { WcSeasonFormTable } from "@/components/world-cup/wc-season-form";
 import { WcJourney } from "@/components/world-cup/wc-player-journey";
 import { WcMapsPlaceholder } from "@/components/world-cup/wc-maps-placeholder";
 import { WcTrophyCabinet } from "@/components/world-cup/wc-trophy-cabinet";
+import { WcTrophyList } from "@/components/world-cup/wc-trophy-list";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -113,11 +115,19 @@ export default async function WcPlayerPage({ params }: PageProps) {
             </Link>
           )}
 
+          {player.seasonTotals && <WcSeasonTotals totals={player.seasonTotals} />}
+
           <WcSeasonFormTable form={player.seasonForm} />
 
-          {/* Legend-only sections (render nothing otherwise) */}
+          {/* Legend WC journey (render nothing otherwise) */}
           <WcJourney journey={player.journey} />
-          <WcTrophyCabinet honours={player.honours} teamColour={accent} />
+
+          {/* Trophies: legends get the rich cabinet, everyone else the TM list */}
+          {player.is_legend ? (
+            <WcTrophyCabinet honours={player.honours} teamColour={accent} />
+          ) : (
+            <WcTrophyList trophies={player.tmTrophies} accent={accent} />
+          )}
 
           {/* Per-match viz — empty states until the tournament kicks off */}
           <WcMapsPlaceholder nation={player.nation?.country_name ?? null} />

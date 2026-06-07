@@ -6,6 +6,8 @@ import type {
   WcPlayerJourney,
   WcPlayerProfile,
   WcSeasonForm,
+  WcSeasonTotals,
+  WcTmTrophy,
 } from "@/types/wc";
 
 export interface WcPlayerExtras {
@@ -227,16 +229,31 @@ function parseSeasonForm(raw: unknown): WcSeasonForm[] {
       goals: num("Goals"),
       assists: num("Assists"),
       rating: typeof o.Rating === "number" && o.Rating > 0 ? o.Rating : null,
-      keyPasses: num("KeyPasses"),
-      totalTackles: num("TotalTackles"),
-      interceptions: num("Interceptions"),
-      dribbles: num("Dribbles"),
-      aerialWon: num("AerialWon"),
-      yellow: num("Yellow"),
-      red: num("Red"),
+      manOfTheMatch: num("ManOfTheMatch"),
       shots: num("TotalShots"),
+      shotsOnTarget: num("ShotsOnTarget"),
+      keyPasses: num("KeyPasses"),
+      totalPasses,
+      accuratePasses: accPasses,
       passAccuracyPct:
         totalPasses > 0 ? Math.round((accPasses / totalPasses) * 100) : null,
+      totalLongBalls: num("TotalLongBalls"),
+      accurateLongBalls: num("AccurateLongBalls"),
+      totalCrosses: num("TotalCrosses"),
+      accurateCrosses: num("AccurateCrosses"),
+      throughBalls: num("TotalThroughBalls"),
+      totalTackles: num("TotalTackles"),
+      interceptions: num("Interceptions"),
+      clearances: num("TotalClearances"),
+      aerialWon: num("AerialWon"),
+      aerialLost: num("AerialLost"),
+      dribbles: num("Dribbles"),
+      dispossessed: num("Dispossesed"),
+      fouls: num("Fouls"),
+      wasFouled: num("WasFouled"),
+      offsides: num("Offsides"),
+      yellow: num("Yellow"),
+      red: num("Red"),
     };
     const prev = byComp.get(comp);
     if (!prev || form.appsStarted + form.appsSub > prev.appsStarted + prev.appsSub)
@@ -245,6 +262,75 @@ function parseSeasonForm(raw: unknown): WcSeasonForm[] {
   return [...byComp.values()].sort(
     (a, b) => b.appsStarted + b.appsSub - (a.appsStarted + a.appsSub),
   );
+}
+
+/** Aggregate the per-competition rows into season totals. Counting stats are
+ *  summed; rating is appearance-weighted; pass% is recomputed from totals. */
+function computeSeasonTotals(form: WcSeasonForm[]): WcSeasonTotals | null {
+  if (form.length === 0) return null;
+  const sum = (pick: (f: WcSeasonForm) => number) =>
+    form.reduce((acc, f) => acc + pick(f), 0);
+
+  const apps = sum((f) => f.appsStarted + f.appsSub);
+  let ratingWeight = 0;
+  let ratingAcc = 0;
+  for (const f of form) {
+    const a = f.appsStarted + f.appsSub;
+    if (f.rating != null && a > 0) {
+      ratingAcc += f.rating * a;
+      ratingWeight += a;
+    }
+  }
+  const totalPasses = sum((f) => f.totalPasses);
+  const accuratePasses = sum((f) => f.accuratePasses);
+
+  return {
+    apps,
+    goals: sum((f) => f.goals),
+    assists: sum((f) => f.assists),
+    rating: ratingWeight > 0 ? Number((ratingAcc / ratingWeight).toFixed(2)) : null,
+    manOfTheMatch: sum((f) => f.manOfTheMatch),
+    shots: sum((f) => f.shots),
+    shotsOnTarget: sum((f) => f.shotsOnTarget),
+    keyPasses: sum((f) => f.keyPasses),
+    passAccuracyPct:
+      totalPasses > 0 ? Math.round((accuratePasses / totalPasses) * 100) : null,
+    totalLongBalls: sum((f) => f.totalLongBalls),
+    accurateLongBalls: sum((f) => f.accurateLongBalls),
+    totalCrosses: sum((f) => f.totalCrosses),
+    accurateCrosses: sum((f) => f.accurateCrosses),
+    throughBalls: sum((f) => f.throughBalls),
+    totalTackles: sum((f) => f.totalTackles),
+    interceptions: sum((f) => f.interceptions),
+    clearances: sum((f) => f.clearances),
+    aerialWon: sum((f) => f.aerialWon),
+    aerialLost: sum((f) => f.aerialLost),
+    dribbles: sum((f) => f.dribbles),
+    dispossessed: sum((f) => f.dispossessed),
+    fouls: sum((f) => f.fouls),
+    wasFouled: sum((f) => f.wasFouled),
+    offsides: sum((f) => f.offsides),
+    yellow: sum((f) => f.yellow),
+    red: sum((f) => f.red),
+  };
+}
+
+/** Parse the raw TM `trophies_tm` ([{title,count,badge_url}]) into clean rows. */
+function parseTmTrophies(raw: unknown): WcTmTrophy[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WcTmTrophy[] = [];
+  for (const e of raw) {
+    if (!e || typeof e !== "object") continue;
+    const o = e as Record<string, unknown>;
+    const title = typeof o.title === "string" ? o.title.trim() : null;
+    if (!title) continue;
+    out.push({
+      title,
+      count: typeof o.count === "number" ? o.count : 1,
+      badge_url: typeof o.badge_url === "string" ? o.badge_url : null,
+    });
+  }
+  return out;
 }
 
 /** Resolve the EPL profile slug for a dual player (via shared TM id), else null. */
@@ -305,7 +391,8 @@ async function _getWcPlayerProfileCached(
   const tmId =
     extIds?.find((e) => e.provider === "transfermarkt")?.external_id ?? null;
 
-  const [nationRes, wsRes, historyRes, honoursRes, eplSlug] = await Promise.all([
+  const [nationRes, wsRes, historyRes, honoursRes, eplSlug, tmTrophiesRes] =
+    await Promise.all([
     p.lens_wc_team_id
       ? supabase
           .from("wc_teams")
@@ -335,10 +422,19 @@ async function _getWcPlayerProfileCached(
       .eq("lens_wc_player_id", id)
       .order("times_won", { ascending: false }),
     resolveEplSlug(tmId),
+    tmId
+      ? supabase
+          .from("wc_raw_transfermarkt_players")
+          .select("trophies_tm")
+          .eq("player_id_tm", tmId)
+          .limit(1)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const nation = nationRes.data?.[0] ?? null;
   const ws = wsRes.data?.[0] ?? null;
+  const seasonForm = parseSeasonForm(ws?.season_stats_ws);
+  const tmTrophies = parseTmTrophies(tmTrophiesRes.data?.[0]?.trophies_tm);
 
   return {
     lens_wc_player_id: p.lens_wc_player_id,
@@ -371,9 +467,11 @@ async function _getWcPlayerProfileCached(
     overall_rating_ws: ws?.overall_rating_ws ?? null,
     positions_ws: ws?.positions_ws ?? null,
     height_ws: ws?.height_ws ?? null,
-    seasonForm: parseSeasonForm(ws?.season_stats_ws),
+    seasonForm,
+    seasonTotals: computeSeasonTotals(seasonForm),
     journey: (historyRes.data ?? []) as WcPlayerJourney[],
     honours: (honoursRes.data ?? []) as WcPlayerHonour[],
+    tmTrophies,
     eplSlug,
   };
 }
