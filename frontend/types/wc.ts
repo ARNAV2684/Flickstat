@@ -94,6 +94,23 @@ export interface WcBracketMatch {
   feeds_into_match_id: string | null;
 }
 
+/** Full detail for a single match page — teams resolved where known. */
+export interface WcMatchDetail {
+  lens_wc_match_id: string;
+  match_no: number;
+  stage: string;
+  group_label: string | null;
+  kickoff_utc: string | null;
+  status: string | null;
+  stadium: string | null;
+  home_score: number | null;
+  away_score: number | null;
+  home: WcMatchTeam | null;
+  away: WcMatchTeam | null;
+  home_slot_label: string | null;
+  away_slot_label: string | null;
+}
+
 /**
  * A knockout match for the full bracket page — like WcBracketMatch but with
  * teams resolved (null until the groups/prior rounds decide them, in which
