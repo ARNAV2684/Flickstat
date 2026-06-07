@@ -14,7 +14,7 @@
 export interface WcStandingRow {
   lens_wc_team_id: string;
   country_name: string;
-  /** Spaces; hyphenate for the /world-cup/team/[slug] URL. */
+  /** Spaces; hyphenate for the /worldcup/team/[slug] URL. */
   normalized_name: string;
   fifa_code: string | null;
   badge_url: string | null;
@@ -43,7 +43,7 @@ export interface WcGroupWithTeams {
 export interface WcMatchTeam {
   lens_wc_team_id: string;
   country_name: string;
-  /** Spaces; hyphenate for the /world-cup/team/[slug] URL. */
+  /** Spaces; hyphenate for the /worldcup/team/[slug] URL. */
   normalized_name: string;
   fifa_code: string | null;
   badge_url: string | null;
@@ -113,4 +113,18 @@ export interface WcBracketNode {
   away_score: number | null;
   stadium: string | null;
   feeds_into_match_id: string | null;
+}
+
+/**
+ * A single legend trophy-cabinet row from `wc_player_honours`. Legend-only:
+ * just the 48 `is_legend` players have rows here. `category` buckets the
+ * honour for grouped display; `times_won` is the TM-verified count.
+ */
+export interface WcPlayerHonour {
+  honour: string;
+  category: "international" | "club" | "individual";
+  times_won: number;
+  teams: string | null;
+  seasons: string | null;
+  trophy_url: string | null;
 }

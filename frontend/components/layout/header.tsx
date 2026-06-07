@@ -4,7 +4,7 @@ import { DesktopNavLinks } from "./desktop-nav-links";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
+    <header className="sticky top-[var(--spacing-wc-ticker)] z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
       {/* Logo */}
       <Link href="/" className="flex items-center">
         <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority />

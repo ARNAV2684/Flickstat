@@ -42,25 +42,26 @@ export const WC_THEME = {
   neutralAccent: "#5B6478",
 } as const;
 
-/** Format helper: 'A' -> '/world-cup/group/a'. */
+/** Format helper: 'A' -> '/worldcup/group/a'. */
 export function wcGroupHref(groupLabel: string): string {
-  return `/world-cup/group/${groupLabel.toLowerCase()}`;
+  return `/worldcup/group/${groupLabel.toLowerCase()}`;
 }
 
 /**
  * Team page href from a team's normalized_name (spaces -> hyphens), matching
- * the EPL slug convention. NOTE: /world-cup/team/[slug] pages are Vedant's
- * scope and don't exist yet — these links 404 until he builds them.
+ * the EPL slug convention. NOTE: /worldcup/team/[slug] detail pages are
+ * Vedant's scope and don't exist yet — these links 404 until built (the
+ * /worldcup/teams directory index does exist).
  */
 export function wcTeamHref(normalizedName: string): string {
-  return `/world-cup/team/${normalizedName.replace(/ /g, "-")}`;
+  return `/worldcup/team/${normalizedName.replace(/ /g, "-")}`;
 }
 
 /**
  * Match page href. Uses match_no (the canonical FIFA 1–104 number) as the
  * stable key — works for knockouts where teams are still TBD. The match
- * page itself is built later; this link 404s gracefully until then.
+ * page itself is a placeholder until post-kickoff data lands.
  */
 export function wcMatchHref(matchNo: number): string {
-  return `/world-cup/match/${matchNo}`;
+  return `/worldcup/match/${matchNo}`;
 }

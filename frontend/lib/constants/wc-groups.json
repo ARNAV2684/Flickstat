@@ -1,0 +1,114 @@
+{
+  "edition": "2026",
+  "title": "FIFA World Cup 2026",
+  "groups": [
+    {
+      "group_label": "A",
+      "teams": [
+        { "country_name": "Czechia", "normalized_name": "czechia", "fifa_code": "CZE", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/4e731252-2bf7-483e-94ba-0d4739295565_badge.png" },
+        { "country_name": "Mexico", "normalized_name": "mexico", "fifa_code": "MEX", "colour_primary": "#00933B", "colour_secondary": "#F5313E", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/7e530c6c-62b8-4fef-8ae2-1b33a097ded4_badge.png" },
+        { "country_name": "South Africa", "normalized_name": "south africa", "fifa_code": "RSA", "colour_primary": "#FFB81C", "colour_secondary": "#007749", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/1ae759c4-618e-4cfe-b632-ae28424ccbb0_badge.png" },
+        { "country_name": "South Korea", "normalized_name": "south korea", "fifa_code": "KOR", "colour_primary": "#EC0F32", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/ed9f338d-5324-4636-b1c8-d226606375c5_badge.png" }
+      ]
+    },
+    {
+      "group_label": "B",
+      "teams": [
+        { "country_name": "Bosnia", "normalized_name": "bosnia", "fifa_code": "BIH", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/b6d6aea3-9637-43b6-b7ee-a4b2153f2294_badge.png" },
+        { "country_name": "Canada", "normalized_name": "canada", "fifa_code": "CAN", "colour_primary": "#C5281C", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/9b03b6b9-1906-43ab-967e-16c4bab258ee_badge.png" },
+        { "country_name": "Qatar", "normalized_name": "qatar", "fifa_code": "QAT", "colour_primary": "#8A1538", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/797c12b7-2ada-4646-8cc6-c5acae3de587_badge.png" },
+        { "country_name": "Switzerland", "normalized_name": "switzerland", "fifa_code": "SUI", "colour_primary": "#FF0000", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/d6c342e0-1580-4456-8808-10a7fe87d611_badge.png" }
+      ]
+    },
+    {
+      "group_label": "C",
+      "teams": [
+        { "country_name": "Brazil", "normalized_name": "brazil", "fifa_code": "BRA", "colour_primary": "#FFDC02", "colour_secondary": "#193375", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/60c324d9-e890-4952-bde4-0dd91eaf415b_badge.png" },
+        { "country_name": "Haiti", "normalized_name": "haiti", "fifa_code": "HAI", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/db021d40-6122-4893-8211-1b4471f606ad_badge.png" },
+        { "country_name": "Morocco", "normalized_name": "morocco", "fifa_code": "MAR", "colour_primary": "#C1272D", "colour_secondary": "#17A376", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/c2f845b7-0c83-41f1-89b3-b1d39162f0dc_badge.png" },
+        { "country_name": "Scotland", "normalized_name": "scotland", "fifa_code": "SCO", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/5e091890-9051-4a29-b003-83313ff2c0ba_badge.png" }
+      ]
+    },
+    {
+      "group_label": "D",
+      "teams": [
+        { "country_name": "Australia", "normalized_name": "australia", "fifa_code": "AUS", "colour_primary": "#FFCD00", "colour_secondary": "#00843D", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/42ea0d87-e6a3-4c79-9d30-9a407a417ba2_badge.png" },
+        { "country_name": "Paraguay", "normalized_name": "paraguay", "fifa_code": "PAR", "colour_primary": "#FF000F", "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/b93ec0f8-4aa7-4bb3-8367-1c76a54c1a94_badge.png" },
+        { "country_name": "Turkiye", "normalized_name": "turkiye", "fifa_code": "TUR", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/16810df8-4bbc-4614-96fb-f5a4e6c22084_badge.png" },
+        { "country_name": "USA", "normalized_name": "usa", "fifa_code": "USA", "colour_primary": "#1F2742", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/e2db7cf0-c73e-41d1-b645-45d62634da87_badge.png" }
+      ]
+    },
+    {
+      "group_label": "E",
+      "teams": [
+        { "country_name": "Curacao", "normalized_name": "curacao", "fifa_code": "CUW", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/0fc05269-2fe1-41cc-a82e-35ce318c21be_badge.png" },
+        { "country_name": "Ecuador", "normalized_name": "ecuador", "fifa_code": "ECU", "colour_primary": "#FFCE00", "colour_secondary": "#002255", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/f4813bf1-da53-4003-b1f9-5b4a47819dd5_badge.png" },
+        { "country_name": "Germany", "normalized_name": "germany", "fifa_code": "GER", "colour_primary": "#FFFFFF", "colour_secondary": "#000000", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/e78bca14-d2bb-4c6c-8cc0-23f9ffca674e_badge.png" },
+        { "country_name": "Ivory Coast", "normalized_name": "ivory coast", "fifa_code": "CIV", "colour_primary": "#F5821F", "colour_secondary": "#26AD90", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/acaa862c-15e7-43f9-aba4-b1af3fa26b9b_badge.png" }
+      ]
+    },
+    {
+      "group_label": "F",
+      "teams": [
+        { "country_name": "Japan", "normalized_name": "japan", "fifa_code": "JPN", "colour_primary": "#000080", "colour_secondary": "#ffffff", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/f7b7488f-b9fc-4bb2-ac9a-ccfd9b9faa87_badge.png" },
+        { "country_name": "Netherlands", "normalized_name": "netherlands", "fifa_code": "NED", "colour_primary": "#F36C21", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/85aa776c-559b-42ae-9f8b-4fb32e32aaf1_badge.png" },
+        { "country_name": "Sweden", "normalized_name": "sweden", "fifa_code": "SWE", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/dcd77ecd-6d94-4896-bef2-59fd10ce1625_badge.png" },
+        { "country_name": "Tunisia", "normalized_name": "tunisia", "fifa_code": "TUN", "colour_primary": "#E70013", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/1bb6a7b0-354d-436d-84bd-02fc6394b51a_badge.png" }
+      ]
+    },
+    {
+      "group_label": "G",
+      "teams": [
+        { "country_name": "Belgium", "normalized_name": "belgium", "fifa_code": "BEL", "colour_primary": "#E30613", "colour_secondary": "#FFD500", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/3fa137d0-f964-40a9-b7c9-4d57c00f9d81_badge.png" },
+        { "country_name": "Egypt", "normalized_name": "egypt", "fifa_code": "EGY", "colour_primary": "#C8102E", "colour_secondary": "#000000", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/517d05a4-f86a-40d2-b3d4-8fb9ac0e684f_badge.png" },
+        { "country_name": "Iran", "normalized_name": "iran", "fifa_code": "IRN", "colour_primary": "#239F40", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/1cf146b7-98c9-49ca-b99c-d9ba1d1f60d5_badge.png" },
+        { "country_name": "New Zealand", "normalized_name": "new zealand", "fifa_code": "NZL", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/ed5401ef-c323-479a-8777-49c18a206f9c_badge.png" }
+      ]
+    },
+    {
+      "group_label": "H",
+      "teams": [
+        { "country_name": "Cape Verde", "normalized_name": "cape verde", "fifa_code": "CPV", "colour_primary": "#003DA5", "colour_secondary": "#FFD100", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/3408cbf7-f9ad-407b-b20d-57566a09983e_badge.png" },
+        { "country_name": "Saudi Arabia", "normalized_name": "saudi arabia", "fifa_code": "KSA", "colour_primary": "#125B34", "colour_secondary": "#7EC8AE", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/2c5d118f-1ed2-42e8-a73a-01f1a2897358_badge.png" },
+        { "country_name": "Spain", "normalized_name": "spain", "fifa_code": "ESP", "colour_primary": "#8B0D11", "colour_secondary": "#FCB507", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/b17a3d3e-9670-4b7d-be7c-63832ac9518e_badge.png" },
+        { "country_name": "Uruguay", "normalized_name": "uruguay", "fifa_code": "URU", "colour_primary": "#55B5E5", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/fc9211b7-8083-4876-a464-34da604b8330_badge.png" }
+      ]
+    },
+    {
+      "group_label": "I",
+      "teams": [
+        { "country_name": "France", "normalized_name": "france", "fifa_code": "FRA", "colour_primary": "#21304D", "colour_secondary": "#ED2939", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/7855fcc9-e2bd-46e3-87ff-2c8e6814a77e_badge.png" },
+        { "country_name": "Iraq", "normalized_name": "iraq", "fifa_code": "IRQ", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/ffa79528-a941-46d7-853b-9ddcd701dff8_badge.png" },
+        { "country_name": "Norway", "normalized_name": "norway", "fifa_code": "NOR", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/32d5e8a6-1286-4db4-8944-0e5efe14e353_badge.png" },
+        { "country_name": "Senegal", "normalized_name": "senegal", "fifa_code": "SEN", "colour_primary": "#11A335", "colour_secondary": "#FFDC00", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/44ba3600-e762-4f27-9d04-5d09fa74315f_badge.png" }
+      ]
+    },
+    {
+      "group_label": "J",
+      "teams": [
+        { "country_name": "Algeria", "normalized_name": "algeria", "fifa_code": "ALG", "colour_primary": "#00792c", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/68ad1cfe-bd8a-41d8-b086-0d6577b7f1b2_badge.png" },
+        { "country_name": "Argentina", "normalized_name": "argentina", "fifa_code": "ARG", "colour_primary": "#43A1D5", "colour_secondary": "#D5B048", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/25564a89-3811-4b2a-a7e2-d4fb9ceb9feb_badge.png" },
+        { "country_name": "Austria", "normalized_name": "austria", "fifa_code": "AUT", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/da63cf49-4fde-4ce5-b476-f74ba1c0e08c_badge.png" },
+        { "country_name": "Jordan", "normalized_name": "jordan", "fifa_code": "JOR", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/1886f652-a96f-464b-8fb2-b186c019baf9_badge.png" }
+      ]
+    },
+    {
+      "group_label": "K",
+      "teams": [
+        { "country_name": "Colombia", "normalized_name": "colombia", "fifa_code": "COL", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/dc1ba4fa-fb75-414c-b217-99b73ec7aa87_badge.png" },
+        { "country_name": "DR Congo", "normalized_name": "dr congo", "fifa_code": "COD", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/dc1dc3be-806e-4a01-a0af-a7e3161c8926_badge.png" },
+        { "country_name": "Portugal", "normalized_name": "portugal", "fifa_code": "POR", "colour_primary": "#ff0000", "colour_secondary": "#006200", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/244632f9-75a6-46a7-aa74-a90c32cb140a_badge.png" },
+        { "country_name": "Uzbekistan", "normalized_name": "uzbekistan", "fifa_code": "UZB", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/3c84b09d-040c-4c1a-8f25-295c940c5e90_badge.png" }
+      ]
+    },
+    {
+      "group_label": "L",
+      "teams": [
+        { "country_name": "Croatia", "normalized_name": "croatia", "fifa_code": "CRO", "colour_primary": "#ED1C24", "colour_secondary": "#FFFFFF", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/5e4f9958-040a-4bfb-aab1-6bf12c1b93d0_badge.png" },
+        { "country_name": "England", "normalized_name": "england", "fifa_code": "ENG", "colour_primary": "#ffffff", "colour_secondary": "#5aadd6", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/c8acd2a0-8ff9-4137-a70e-5db1ef89a8a6_badge.png" },
+        { "country_name": "Ghana", "normalized_name": "ghana", "fifa_code": "GHA", "colour_primary": "#ffffff", "colour_secondary": "#D40023", "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/08f18c43-573f-46ad-bcaf-d76e9d0e370c_badge.png" },
+        { "country_name": "Panama", "normalized_name": "panama", "fifa_code": "PAN", "colour_primary": null, "colour_secondary": null, "badge_url": "https://oesmqklbdslpxfhsuwcv.supabase.co/storage/v1/object/public/wc-sportsdb-teams/fdf15bcc-624a-42c1-ac00-61d6e8841be6_badge.png" }
+      ]
+    }
+  ]
+}

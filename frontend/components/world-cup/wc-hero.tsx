@@ -12,7 +12,7 @@ import { WcCountdown } from "./wc-countdown";
 export function WcHero() {
   return (
     <header className="mb-10 md:mb-16 text-center">
-      <p className="font-mono text-[12px] md:text-[13px] uppercase tracking-[3px]">
+      {/* <p className="font-mono text-[12px] md:text-[13px] uppercase tracking-[3px]">
         {WC_HOST_NATIONS.map((host, i) => (
           <Fragment key={host.name}>
             {i > 0 && <span className="text-white/25">{"  ·  "}</span>}
@@ -21,7 +21,7 @@ export function WcHero() {
             </span>
           </Fragment>
         ))}
-      </p>
+      </p> */}
 
       <h1 className="mt-3 text-4xl md:text-6xl font-black tracking-tight leading-[1.05]">
         <span className="text-white">World Cup</span>{" "}

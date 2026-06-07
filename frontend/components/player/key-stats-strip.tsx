@@ -1,5 +1,6 @@
 import type { PlayerProfile, PlayerEventStats, PositionCategory } from "@/types/player";
 import { formatStat } from "@/lib/utils/stats";
+import { KeyStatsScroller } from "./key-stats-scroller";
 
 interface KeyStat {
   label: string;
@@ -141,18 +142,11 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
         {title ?? "Key Numbers"}
       </h2>
 
-      {/* Scroll container with fade edges */}
-      <div className="relative">
-        {/* Right fade hint for scroll — mobile only */}
-        <div
-          className="absolute right-0 top-0 bottom-0 w-8 z-10 pointer-events-none md:hidden"
-          style={{
-            background: "linear-gradient(to right, transparent, rgba(10,10,15,0.95))",
-          }}
-        />
-
-        <div className="flex gap-2.5 overflow-x-auto hide-scrollbar pb-1 pr-8 md:pr-0 md:flex-wrap md:overflow-x-visible">
-          {stats.map((s, i) => (
+      {/* Scroll container with fade edges. The client scroller breaks out of
+          the page's px-4 gutter on mobile and hides the right fade once the
+          row is scrolled to the end. */}
+      <KeyStatsScroller>
+        {stats.map((s, i) => (
             <div
               key={s.label}
               className="shrink-0 relative overflow-hidden rounded-2xl px-4 py-3.5 text-center min-w-[80px]"
@@ -216,8 +210,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
               )}
             </div>
           ))}
-        </div>
-      </div>
+      </KeyStatsScroller>
     </div>
   );
 }
