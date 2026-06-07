@@ -5,10 +5,14 @@ import { PlayerAge } from "./player-age";
 import type { WcPlayerProfile } from "@/types/wc";
 
 /**
- * WC player profile header. Works for every squad member (WC-native data) —
- * cutout/photo, name, clickable nation, and the key bio facts (position,
- * shirt, age, club, market value, international caps/goals). Themed with the
- * nation accent (already lightened-for-dark by the page).
+ * WC player profile header — the compact "Flickstat" card look (photo + name +
+ * meta line) carried over from the EPL player header, themed for the World Cup:
+ * rotating tournament-colour glow border, dark-glass card, nation badge on the
+ * photo, and the key bio inline (club · age · height · market value) plus a
+ * small international caps/goals line. Works for every squad member.
+ *
+ * Age is rendered via the PlayerAge client component because the page is
+ * statically prerendered (cacheComponents forbids new Date() server-side).
  */
 
 function formatValue(eur: number | null): string | null {
@@ -19,20 +23,7 @@ function formatValue(eur: number | null): string | null {
   return `€${eur}`;
 }
 
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
-  // Tile on mobile (bordered, centered) for a tidy grid; plain label/value on
-  // desktop (sm+) to keep the layout the desktop already nails.
-  return (
-    <div className="min-w-0 text-center sm:text-left rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 sm:border-0 sm:bg-transparent sm:rounded-none sm:px-0 sm:py-0">
-      <p className="font-mono text-[11px] uppercase tracking-wide text-white/35">
-        {label}
-      </p>
-      <p className="mt-0.5 text-[15px] sm:text-[14px] font-semibold text-white/90 truncate">
-        {value}
-      </p>
-    </div>
-  );
-}
+const Dot = () => <span className="text-white/20">·</span>;
 
 export function WcPlayerHeader({
   player,
@@ -43,91 +34,155 @@ export function WcPlayerHeader({
 }) {
   const img = player.cutout_url ?? player.photo_url;
   const value = formatValue(player.market_value_eur);
-
-  const facts: { label: string; value: React.ReactNode }[] = [];
-  if (player.position) facts.push({ label: "Position", value: player.position });
-  if (player.shirt_number != null)
-    facts.push({ label: "Shirt", value: `#${player.shirt_number}` });
-  if (player.date_of_birth)
-    facts.push({ label: "Age", value: <PlayerAge dob={player.date_of_birth} /> });
-  if (player.club_team) facts.push({ label: "Club", value: player.club_team });
-  if (value) facts.push({ label: "Market value", value });
-  if (player.international_caps != null)
-    facts.push({ label: "Caps", value: `${player.international_caps}` });
-  if (player.international_goals != null)
-    facts.push({ label: "Int'l goals", value: `${player.international_goals}` });
+  const height = player.height_tm ?? player.height_ws;
 
   return (
-    <div
-      className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.07]"
-      style={{
-        background: `linear-gradient(135deg, ${accent}22, rgba(255,255,255,0.02) 55%)`,
-      }}
-    >
-      <div className="flex flex-col sm:flex-row gap-5 p-5 md:p-6">
-        {/* Photo */}
-        <div className="shrink-0 mx-auto sm:mx-0">
-          <div className="relative w-32 h-32 rounded-2xl overflow-hidden bg-white/[0.04] border border-white/[0.06]">
-            {img ? (
-              <Image
-                src={img}
-                alt={player.full_name}
-                fill
-                sizes="128px"
-                className="object-cover object-top"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-3xl font-black text-white/20">
-                {player.full_name.charAt(0)}
-              </div>
+    <div className="relative z-0">
+      {/* Rotating tournament-colour glow border */}
+      <div
+        className="absolute -inset-1.5 rounded-[var(--radius-card)] blur-2xl opacity-60 z-0"
+        style={{
+          background:
+            "conic-gradient(from var(--glow-border-angle), #3CAC3B, #2A398D, #E61D25, #3CAC3B)",
+          animation: "rotate-border-glow 8s linear infinite",
+        }}
+      />
+
+      <div className="relative z-10 rounded-[var(--radius-card)] overflow-hidden p-5 border border-white/10 bg-[#0a0a0a]">
+        {/* Dark-glass + frost layers */}
+        <div className="absolute inset-0 pointer-events-none bg-gradient-to-br from-[rgba(10,10,15,0.40)] via-[rgba(10,10,15,0.72)] to-[rgba(10,10,15,0.93)]" />
+        <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_60%_80%_at_18%_0%,rgba(255,255,255,0.10)_0%,transparent_55%)]" />
+        {/* Nation-accent wash */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-40"
+          style={{
+            background: `radial-gradient(circle at 0% 0%, ${accent}33 0%, transparent 55%)`,
+          }}
+        />
+        {/* Bottom glow line */}
+        <div
+          className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
+          style={{
+            background: `linear-gradient(90deg, transparent, ${accent}80, transparent)`,
+          }}
+        />
+
+        {/* Content */}
+        <div className="relative flex items-start gap-4">
+          {/* Photo + nation badge */}
+          <div className="relative shrink-0">
+            <div
+              className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-white/20 bg-white/[0.04]"
+              style={{ boxShadow: `0 0 20px ${accent}40` }}
+            >
+              {img ? (
+                <Image
+                  src={img}
+                  alt={player.full_name}
+                  fill
+                  sizes="80px"
+                  className="object-cover object-top"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-2xl font-black text-white/30">
+                  {player.full_name.charAt(0)}
+                </div>
+              )}
+            </div>
+            {player.nation?.badge_url && (
+              <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full overflow-hidden border border-white/20 bg-neutral-900 shadow-md flex items-center justify-center">
+                <Image
+                  src={player.nation.badge_url}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="object-contain p-0.5"
+                />
+              </span>
             )}
           </div>
-        </div>
 
-        {/* Identity + facts */}
-        <div className="flex-1 min-w-0 text-center sm:text-left">
-          <div className="flex items-center gap-2 justify-center sm:justify-start">
+          {/* Name + meta */}
+          <div className="flex-1 min-w-0">
             {player.is_legend && (
               <span
-                className="font-mono text-[11px] uppercase tracking-[1.5px] px-2 py-0.5 rounded-md"
+                className="inline-block font-mono text-[10px] uppercase tracking-[1.5px] px-1.5 py-0.5 rounded-md mb-1"
                 style={{ color: accent, background: `${accent}1f` }}
               >
                 Legend
               </span>
             )}
-            {player.overall_rating_ws != null && (
-              <span className="font-mono text-[12px] text-white/45">
-                Rating {player.overall_rating_ws.toFixed(2)}
-              </span>
-            )}
-          </div>
+            <h1 className="text-[22px] font-bold text-white leading-tight">
+              {player.full_name}
+            </h1>
 
-          <h1 className="mt-1 text-2xl md:text-3xl font-black tracking-tight text-white">
-            {player.full_name}
-          </h1>
-
-          {player.nation && (
-            <Link
-              href={wcTeamHref(player.nation.normalized_name)}
-              className="mt-1.5 inline-flex items-center gap-2 text-[14px] text-white/70 hover:text-white transition-colors"
-            >
-              {player.nation.badge_url && (
-                <Image
-                  src={player.nation.badge_url}
-                  alt=""
-                  width={20}
-                  height={20}
-                  className="object-contain"
-                />
+            {/* Nation (clickable) · position */}
+            <p className="text-white/60 text-sm mt-1">
+              {player.nation ? (
+                <Link
+                  href={wcTeamHref(player.nation.normalized_name)}
+                  className="hover:text-white/85 transition-colors"
+                >
+                  {player.nation.country_name}
+                </Link>
+              ) : (
+                player.nationality
               )}
-              {player.nation.country_name}
-            </Link>
-          )}
+              {player.position ? ` · ${player.position}` : ""}
+            </p>
 
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-x-5 sm:gap-y-3">
-            {facts.map((f) => (
-              <Fact key={f.label} label={f.label} value={f.value} />
-            ))}
+            {/* Meta line — club · age · height · market value */}
+            <p className="text-[13px] text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              {player.club_team && <span>{player.club_team}</span>}
+              {player.date_of_birth && (
+                <>
+                  <Dot />
+                  <span>
+                    <PlayerAge dob={player.date_of_birth} /> yrs
+                  </span>
+                </>
+              )}
+              {height && (
+                <>
+                  <Dot />
+                  <span>{height}</span>
+                </>
+              )}
+              {value && (
+                <>
+                  <Dot />
+                  <span className="font-semibold tabular-nums" style={{ color: accent }}>
+                    {value}
+                  </span>
+                </>
+              )}
+            </p>
+
+            {/* International caps + goals — small but legible */}
+            {(player.international_caps != null ||
+              player.international_goals != null) && (
+              <p className="text-[13px] text-white/55 mt-2 flex items-center gap-x-2">
+                {player.international_caps != null && (
+                  <span>
+                    <span className="font-bold text-white/90 tabular-nums">
+                      {player.international_caps}
+                    </span>{" "}
+                    caps
+                  </span>
+                )}
+                {player.international_goals != null && (
+                  <>
+                    <Dot />
+                    <span>
+                      <span className="font-bold text-white/90 tabular-nums">
+                        {player.international_goals}
+                      </span>{" "}
+                      int&apos;l goals
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -425,7 +425,7 @@ async function _getWcPlayerProfileCached(
     tmId
       ? supabase
           .from("wc_raw_transfermarkt_players")
-          .select("trophies_tm")
+          .select("trophies_tm, height_tm")
           .eq("player_id_tm", tmId)
           .limit(1)
       : Promise.resolve({ data: [], error: null }),
@@ -433,8 +433,9 @@ async function _getWcPlayerProfileCached(
 
   const nation = nationRes.data?.[0] ?? null;
   const ws = wsRes.data?.[0] ?? null;
+  const tmRow = tmTrophiesRes.data?.[0] ?? null;
   const seasonForm = parseSeasonForm(ws?.season_stats_ws);
-  const tmTrophies = parseTmTrophies(tmTrophiesRes.data?.[0]?.trophies_tm);
+  const tmTrophies = parseTmTrophies(tmRow?.trophies_tm);
 
   return {
     lens_wc_player_id: p.lens_wc_player_id,
@@ -467,6 +468,7 @@ async function _getWcPlayerProfileCached(
     overall_rating_ws: ws?.overall_rating_ws ?? null,
     positions_ws: ws?.positions_ws ?? null,
     height_ws: ws?.height_ws ?? null,
+    height_tm: tmRow?.height_tm ?? null,
     seasonForm,
     seasonTotals: computeSeasonTotals(seasonForm),
     journey: (historyRes.data ?? []) as WcPlayerJourney[],

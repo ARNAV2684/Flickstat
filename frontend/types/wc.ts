@@ -264,6 +264,8 @@ export interface WcPlayerProfile {
   overall_rating_ws: number | null;
   positions_ws: string | null;
   height_ws: string | null;
+  /** Transfermarkt height (e.g. "1,88 m") — better-covered than height_ws. */
+  height_tm: string | null;
   seasonForm: WcSeasonForm[];
   /** Aggregate of seasonForm; null when there's no form data. */
   seasonTotals: WcSeasonTotals | null;
