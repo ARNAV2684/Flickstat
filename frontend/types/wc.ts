@@ -211,6 +211,80 @@ export interface WcTmTrophy {
   badge_url: string | null;
 }
 
+/** Position bucket for grouping a squad. */
+export type WcPositionGroup = "GK" | "DEF" | "MID" | "FWD";
+
+/** One squad member on the nation page. */
+export interface WcSquadPlayer {
+  lens_wc_player_id: string;
+  slug: string;
+  full_name: string;
+  position: string | null;
+  positionGroup: WcPositionGroup;
+  photo_url: string | null;
+  cutout_url: string | null;
+  shirt_number: number | null;
+  club_team: string | null;
+  is_legend: boolean;
+  international_caps: number | null;
+}
+
+/** One edition in a nation's all-time WC record. */
+export interface WcTeamHistoryRow {
+  tournament_year: number;
+  finish: string | null;
+  played: number | null;
+  won: number | null;
+  drawn: number | null;
+  lost: number | null;
+  goals_for: number | null;
+  goals_against: number | null;
+  notable_note: string | null;
+}
+
+/** At-a-glance highlights derived from the all-time record. */
+export interface WcTeamHistorySummary {
+  appearances: number;
+  titles: number;
+  bestFinish: string | null;
+  bestFinishYears: number[];
+}
+
+/** A row in the nation page's compact group-standings table. */
+export interface WcTeamStandingMini {
+  lens_wc_team_id: string;
+  country_name: string;
+  normalized_name: string;
+  fifa_code: string | null;
+  badge_url: string | null;
+  colour_primary: string | null;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gd: number;
+  points: number;
+  rank_in_group: number;
+  isThis: boolean;
+}
+
+/** Everything the nation page renders. */
+export interface WcTeamProfile {
+  lens_wc_team_id: string;
+  country_name: string;
+  normalized_name: string;
+  fifa_code: string | null;
+  badge_url: string | null;
+  logo_url: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+  group_label: string | null;
+  squad: WcSquadPlayer[];
+  history: WcTeamHistoryRow[];
+  historySummary: WcTeamHistorySummary | null;
+  groupStandings: WcTeamStandingMini[];
+}
+
 /**
  * One past-tournament row for a legend's WC journey (`wc_player_history`).
  * appearances/goals/assists are often null (not sourced); finish + note are
