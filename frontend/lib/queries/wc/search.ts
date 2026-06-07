@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase/client";
 import type { SearchResult } from "@/lib/queries/search";
+import { getWcPlayerSlugMap } from "@/lib/queries/wc/players";
 
 /**
  * World Cup 2026 — player search over the 48 finalised squads (`wc_players`).
@@ -37,34 +38,38 @@ export async function searchWcPlayers(query: string): Promise<SearchResult[]> {
   const rows = data ?? [];
   if (rows.length === 0) return [];
 
-  // Resolve each player's WC nation (badge + display name) in one select.
+  // Resolve each player's WC nation (badge + display name) and the canonical
+  // collision-aware slug map (so links match the player page's slugs exactly).
   const teamIds = [...new Set(rows.map((r) => r.lens_wc_team_id).filter(Boolean))];
-  const { data: teams, error: teamsErr } = teamIds.length
-    ? await supabase
-        .from("wc_teams")
-        .select("lens_wc_team_id, country_name, badge_url")
-        .in("lens_wc_team_id", teamIds)
-    : { data: [], error: null };
+  const [teamsRes, slugMap] = await Promise.all([
+    teamIds.length
+      ? supabase
+          .from("wc_teams")
+          .select("lens_wc_team_id, country_name, badge_url")
+          .in("lens_wc_team_id", teamIds)
+      : Promise.resolve({ data: [], error: null }),
+    getWcPlayerSlugMap(),
+  ]);
 
-  if (teamsErr) {
-    console.error("searchWcPlayers teams error:", teamsErr);
+  if (teamsRes.error) {
+    console.error("searchWcPlayers teams error:", teamsRes.error);
   }
 
-  const teamById = new Map((teams ?? []).map((t) => [t.lens_wc_team_id, t]));
+  const teamById = new Map((teamsRes.data ?? []).map((t) => [t.lens_wc_team_id, t]));
 
   return rows.map((r) => {
     const team = teamById.get(r.lens_wc_team_id);
     return {
       lens_player_id: r.lens_wc_player_id,
       name: r.full_name,
-      // wc_players has no normalized_name; the card slugifies `name` when this
-      // is null (see PlayerSearchCard).
       normalized_name: r.full_name,
       position: r.position,
       photo_url: r.photo_url,
       team_name: team?.country_name ?? null,
       badge_url: team?.badge_url ?? null,
       overall_rating_ws: null,
+      slug: slugMap[r.lens_wc_player_id],
+      source: "wc",
     } satisfies SearchResult;
   });
 }

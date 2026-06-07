@@ -1,7 +1,12 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
-import type { WcPlayerHonour } from "@/types/wc";
+import type {
+  WcPlayerHonour,
+  WcPlayerJourney,
+  WcPlayerProfile,
+  WcSeasonForm,
+} from "@/types/wc";
 
 export interface WcPlayerExtras {
   /**
@@ -107,5 +112,278 @@ export async function getWcPlayerExtras(
     () => _getWcPlayerExtrasCached(lensPlayerId),
     { nationality: null, honours: [] },
     "getWcPlayerExtras",
+  );
+}
+
+/* ───────────────────────── WC-native player profile ─────────────────────────
+   The WC player page resolves from the WC pipeline (works for ALL 1,246 squad
+   members), not the EPL `players` table. Slugs come from `normalized_name`
+   (hyphenated); the 2 colliding names (Emi Martínez ×2, Danilo ×2) get a
+   FIFA-code (+ birth-year for the same-nation Danilos) suffix so every player
+   has a unique, stable URL. Table-reads via the anon key for now; folds into a
+   `get_wc_player_profile` RPC later. */
+
+interface WcSlugEntry {
+  slug: string;
+  lens_wc_player_id: string;
+}
+
+/** Build the global slug↔id index once (cached). Collision-aware. */
+async function _wcPlayerSlugIndexCached(): Promise<WcSlugEntry[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player-slugs");
+
+  const [playersRes, teamsRes] = await Promise.all([
+    supabase
+      .from("wc_players")
+      .select("lens_wc_player_id, normalized_name, lens_wc_team_id, date_of_birth")
+      .is("deleted_at", null),
+    supabase.from("wc_teams").select("lens_wc_team_id, fifa_code"),
+  ]);
+  if (playersRes.error)
+    throw new Error(`wcPlayerSlugIndex players failed: ${playersRes.error.message}`);
+  if (teamsRes.error)
+    throw new Error(`wcPlayerSlugIndex teams failed: ${teamsRes.error.message}`);
+
+  const players = playersRes.data ?? [];
+  const fifaByTeam = new Map(
+    (teamsRes.data ?? []).map((t) => [t.lens_wc_team_id, t.fifa_code]),
+  );
+  const base = (n: string) => n.replace(/ /g, "-");
+
+  // Count base slugs, then (for colliders) per-nation, to choose the suffix.
+  const baseCounts = new Map<string, number>();
+  for (const p of players) {
+    const b = base(p.normalized_name);
+    baseCounts.set(b, (baseCounts.get(b) ?? 0) + 1);
+  }
+  const nationCounts = new Map<string, number>();
+  for (const p of players) {
+    const b = base(p.normalized_name);
+    if ((baseCounts.get(b) ?? 0) > 1) {
+      const fifa = (fifaByTeam.get(p.lens_wc_team_id) ?? "xx").toLowerCase();
+      const k = `${b}|${fifa}`;
+      nationCounts.set(k, (nationCounts.get(k) ?? 0) + 1);
+    }
+  }
+
+  return players.map((p) => {
+    const b = base(p.normalized_name);
+    let slug = b;
+    if ((baseCounts.get(b) ?? 0) > 1) {
+      const fifa = (fifaByTeam.get(p.lens_wc_team_id) ?? "xx").toLowerCase();
+      slug = `${b}-${fifa}`;
+      if ((nationCounts.get(`${b}|${fifa}`) ?? 0) > 1) {
+        const yr = p.date_of_birth ? p.date_of_birth.slice(0, 4) : "x";
+        slug = `${b}-${fifa}-${yr}`;
+      }
+    }
+    return { slug, lens_wc_player_id: p.lens_wc_player_id };
+  });
+}
+
+export async function getAllWcPlayerSlugs(): Promise<string[]> {
+  const index = await safeFallback(
+    _wcPlayerSlugIndexCached,
+    [] as WcSlugEntry[],
+    "getAllWcPlayerSlugs",
+  );
+  return index.map((e) => e.slug);
+}
+
+/**
+ * Map of lens_wc_player_id → canonical (collision-aware) slug. Used by search
+ * so its links resolve to exactly the slugs the player page is built on.
+ */
+export async function getWcPlayerSlugMap(): Promise<Record<string, string>> {
+  const index = await safeFallback(
+    _wcPlayerSlugIndexCached,
+    [] as WcSlugEntry[],
+    "getWcPlayerSlugMap",
+  );
+  const map: Record<string, string> = {};
+  for (const e of index) map[e.lens_wc_player_id] = e.slug;
+  return map;
+}
+
+/** Parse the raw WhoScored `season_stats_ws` (PascalCase) into clean rows,
+ *  de-duped by competition (keep the entry with the most appearances). */
+function parseSeasonForm(raw: unknown): WcSeasonForm[] {
+  if (!Array.isArray(raw)) return [];
+  const byComp = new Map<string, WcSeasonForm>();
+  for (const e of raw) {
+    if (!e || typeof e !== "object") continue;
+    const o = e as Record<string, unknown>;
+    const comp = typeof o.TournamentName === "string" ? o.TournamentName : null;
+    if (!comp) continue;
+    const num = (k: string) => (typeof o[k] === "number" ? (o[k] as number) : 0);
+    const totalPasses = num("TotalPasses");
+    const accPasses = num("AccuratePasses");
+    const form: WcSeasonForm = {
+      competition: comp,
+      appsStarted: num("GameStarted"),
+      appsSub: num("SubOn"),
+      goals: num("Goals"),
+      assists: num("Assists"),
+      rating: typeof o.Rating === "number" && o.Rating > 0 ? o.Rating : null,
+      keyPasses: num("KeyPasses"),
+      totalTackles: num("TotalTackles"),
+      interceptions: num("Interceptions"),
+      dribbles: num("Dribbles"),
+      aerialWon: num("AerialWon"),
+      yellow: num("Yellow"),
+      red: num("Red"),
+      shots: num("TotalShots"),
+      passAccuracyPct:
+        totalPasses > 0 ? Math.round((accPasses / totalPasses) * 100) : null,
+    };
+    const prev = byComp.get(comp);
+    if (!prev || form.appsStarted + form.appsSub > prev.appsStarted + prev.appsSub)
+      byComp.set(comp, form);
+  }
+  return [...byComp.values()].sort(
+    (a, b) => b.appsStarted + b.appsSub - (a.appsStarted + a.appsSub),
+  );
+}
+
+/** Resolve the EPL profile slug for a dual player (via shared TM id), else null. */
+async function resolveEplSlug(tmId: string | null): Promise<string | null> {
+  if (!tmId) return null;
+  const { data: eplRows } = await supabase
+    .from("player_external_ids")
+    .select("lens_player_id")
+    .eq("provider", "transfermarkt")
+    .eq("external_id", tmId)
+    .limit(1);
+  const eplId = eplRows?.[0]?.lens_player_id;
+  if (!eplId) return null;
+  const { data: pRows } = await supabase
+    .from("players")
+    .select("normalized_name")
+    .eq("lens_player_id", eplId)
+    .is("deleted_at", null)
+    .limit(1);
+  const norm = pRows?.[0]?.normalized_name;
+  return norm ? norm.replace(/ /g, "-") : null;
+}
+
+async function _getWcPlayerProfileCached(
+  slug: string,
+): Promise<WcPlayerProfile | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-player-profile-${slug}`);
+
+  const index = await _wcPlayerSlugIndexCached();
+  const entry = index.find((e) => e.slug === slug);
+  if (!entry) return null;
+  const id = entry.lens_wc_player_id;
+
+  const { data: prows, error: pErr } = await supabase
+    .from("wc_players")
+    .select(
+      "lens_wc_player_id, full_name, normalized_name, first_name, last_name, position, date_of_birth, nationality, photo_url, cutout_url, market_value_eur, club_team, lens_wc_team_id, shirt_number, is_legend, international_caps, international_goals",
+    )
+    .eq("lens_wc_player_id", id)
+    .is("deleted_at", null)
+    .limit(1);
+  if (pErr)
+    throw new Error(`getWcPlayerProfile player failed: ${pErr.message}`);
+  const p = prows?.[0];
+  if (!p) return null;
+
+  // Provider id bridges (WhoScored for form, Transfermarkt for EPL cross-link).
+  const { data: extIds, error: extErr } = await supabase
+    .from("wc_player_external_ids")
+    .select("provider, external_id")
+    .eq("lens_wc_player_id", id)
+    .in("provider", ["whoscored", "transfermarkt"]);
+  if (extErr)
+    throw new Error(`getWcPlayerProfile ext-ids failed: ${extErr.message}`);
+  const wsId = extIds?.find((e) => e.provider === "whoscored")?.external_id ?? null;
+  const tmId =
+    extIds?.find((e) => e.provider === "transfermarkt")?.external_id ?? null;
+
+  const [nationRes, wsRes, historyRes, honoursRes, eplSlug] = await Promise.all([
+    p.lens_wc_team_id
+      ? supabase
+          .from("wc_teams")
+          .select(
+            "lens_wc_team_id, country_name, normalized_name, fifa_code, badge_url, colour_primary, colour_secondary",
+          )
+          .eq("lens_wc_team_id", p.lens_wc_team_id)
+          .limit(1)
+      : Promise.resolve({ data: [], error: null }),
+    wsId
+      ? supabase
+          .from("wc_raw_whoscored_player_profiles")
+          .select("season_stats_ws, overall_rating_ws, positions_ws, height_ws")
+          .eq("player_id_ws", wsId)
+          .limit(1)
+      : Promise.resolve({ data: [], error: null }),
+    supabase
+      .from("wc_player_history")
+      .select(
+        "tournament_year, appearances, goals, assists, finish_with_team, notable_note",
+      )
+      .eq("lens_wc_player_id", id)
+      .order("tournament_year", { ascending: false }),
+    supabase
+      .from("wc_player_honours")
+      .select("honour, category, times_won, teams, seasons, trophy_url")
+      .eq("lens_wc_player_id", id)
+      .order("times_won", { ascending: false }),
+    resolveEplSlug(tmId),
+  ]);
+
+  const nation = nationRes.data?.[0] ?? null;
+  const ws = wsRes.data?.[0] ?? null;
+
+  return {
+    lens_wc_player_id: p.lens_wc_player_id,
+    slug,
+    full_name: p.full_name,
+    first_name: p.first_name,
+    last_name: p.last_name,
+    position: p.position,
+    date_of_birth: p.date_of_birth,
+    nationality: p.nationality,
+    photo_url: p.photo_url,
+    cutout_url: p.cutout_url,
+    market_value_eur: p.market_value_eur,
+    club_team: p.club_team,
+    shirt_number: p.shirt_number,
+    is_legend: p.is_legend ?? false,
+    international_caps: p.international_caps,
+    international_goals: p.international_goals,
+    nation: nation
+      ? {
+          lens_wc_team_id: nation.lens_wc_team_id,
+          country_name: nation.country_name,
+          normalized_name: nation.normalized_name,
+          fifa_code: nation.fifa_code,
+          badge_url: nation.badge_url,
+          colour_primary: nation.colour_primary,
+          colour_secondary: nation.colour_secondary,
+        }
+      : null,
+    overall_rating_ws: ws?.overall_rating_ws ?? null,
+    positions_ws: ws?.positions_ws ?? null,
+    height_ws: ws?.height_ws ?? null,
+    seasonForm: parseSeasonForm(ws?.season_stats_ws),
+    journey: (historyRes.data ?? []) as WcPlayerJourney[],
+    honours: (honoursRes.data ?? []) as WcPlayerHonour[],
+    eplSlug,
+  };
+}
+
+export async function getWcPlayerProfile(
+  slug: string,
+): Promise<WcPlayerProfile | null> {
+  return safeFallback(
+    () => _getWcPlayerProfileCached(slug),
+    null,
+    "getWcPlayerProfile",
   );
 }

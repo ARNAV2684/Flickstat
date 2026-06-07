@@ -128,3 +128,88 @@ export interface WcPlayerHonour {
   seasons: string | null;
   trophy_url: string | null;
 }
+
+/**
+ * One competition's club-season form, parsed from the raw WhoScored
+ * `season_stats_ws` object (PascalCase keys). Apps = started + sub.
+ */
+export interface WcSeasonForm {
+  competition: string;
+  appsStarted: number;
+  appsSub: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+  keyPasses: number;
+  totalTackles: number;
+  interceptions: number;
+  dribbles: number;
+  aerialWon: number;
+  yellow: number;
+  red: number;
+  shots: number;
+  /** AccuratePasses / TotalPasses, 0–100, null when no passes recorded. */
+  passAccuracyPct: number | null;
+}
+
+/**
+ * One past-tournament row for a legend's WC journey (`wc_player_history`).
+ * appearances/goals/assists are often null (not sourced); finish + note are
+ * the curated bits.
+ */
+export interface WcPlayerJourney {
+  tournament_year: number;
+  appearances: number | null;
+  goals: number | null;
+  assists: number | null;
+  finish_with_team: string | null;
+  notable_note: string | null;
+}
+
+/** The nation block on a WC player profile. */
+export interface WcPlayerNation {
+  lens_wc_team_id: string;
+  country_name: string;
+  normalized_name: string;
+  fifa_code: string | null;
+  badge_url: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+}
+
+/**
+ * Everything the WC player page renders. Works for ALL 1,246 squad members
+ * (not just EPL-bridged ones). Event-map viz (shot/pass/heat/defensive) is
+ * post-kickoff; pre-tournament those render empty states.
+ */
+export interface WcPlayerProfile {
+  lens_wc_player_id: string;
+  slug: string;
+  full_name: string;
+  first_name: string | null;
+  last_name: string | null;
+  position: string | null;
+  date_of_birth: string | null;
+  /** WC squad nation name (single, clean). */
+  nationality: string | null;
+  photo_url: string | null;
+  cutout_url: string | null;
+  market_value_eur: number | null;
+  club_team: string | null;
+  shirt_number: number | null;
+  is_legend: boolean;
+  international_caps: number | null;
+  international_goals: number | null;
+  nation: WcPlayerNation | null;
+  /** From the WhoScored profile (where mapped). */
+  overall_rating_ws: number | null;
+  positions_ws: string | null;
+  height_ws: string | null;
+  seasonForm: WcSeasonForm[];
+  /** Legend-only; empty otherwise. */
+  journey: WcPlayerJourney[];
+  /** Legend-only; empty otherwise. */
+  honours: WcPlayerHonour[];
+  /** EPL profile slug when this player is a dual (cross-link); else null. */
+  eplSlug: string | null;
+}

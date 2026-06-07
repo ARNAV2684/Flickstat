@@ -9,6 +9,10 @@ export interface SearchResult {
   team_name: string | null;
   badge_url: string | null;
   overall_rating_ws: number | null;
+  /** Canonical URL slug (WC search supplies the collision-aware slug). */
+  slug?: string;
+  /** Which pipeline this result is from — drives the link target. */
+  source?: "wc" | "epl";
 }
 
 export interface TeamSearchResult {

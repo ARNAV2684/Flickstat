@@ -4,11 +4,14 @@ import type { SearchResult } from "@/lib/queries/search";
 import { slugify } from "@/lib/utils";
 
 export function PlayerSearchCard({ player }: { player: SearchResult }) {
-  const slug = slugify(player.normalized_name ?? player.name);
+  // Prefer the canonical slug supplied by the query (WC search provides the
+  // collision-aware slug); fall back to slugifying the name.
+  const slug = player.slug ?? slugify(player.normalized_name ?? player.name);
+  const href =
+    player.source === "epl" ? `/player/${slug}` : `/worldcup/player/${slug}`;
 
   return (
-    // EPL player page (paused for the World Cup): href={`/player/${slug}`}
-    <Link href={`/worldcup/player/${slug}`}>
+    <Link href={href}>
       <div className="flex items-center gap-3 px-4 py-3 hover:bg-bg-elevated transition-colors rounded-[var(--radius-badge)]">
         {/* Photo */}
         {player.photo_url ? (
