@@ -7,7 +7,8 @@ export function PlayerSearchCard({ player }: { player: SearchResult }) {
   const slug = slugify(player.normalized_name ?? player.name);
 
   return (
-    <Link href={`/player/${slug}`}>
+    // EPL player page (paused for the World Cup): href={`/player/${slug}`}
+    <Link href={`/worldcup/player/${slug}`}>
       <div className="flex items-center gap-3 px-4 py-3 hover:bg-bg-elevated transition-colors rounded-[var(--radius-badge)]">
         {/* Photo */}
         {player.photo_url ? (

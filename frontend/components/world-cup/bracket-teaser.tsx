@@ -5,7 +5,7 @@ import type { WcBracketMatch } from "@/types/wc";
 /**
  * Hub bracket teaser. Shows the business end — both semi-finals, the
  * third-place match, and the final — using slot labels until teams
- * qualify ("Winner Match 101"). Links to the full /world-cup/bracket page.
+ * qualify ("Winner Match 101"). Links to the full /worldcup/bracket page.
  */
 
 const MONTHS = [
@@ -79,7 +79,7 @@ export function BracketTeaser({ matches }: { matches: WcBracketMatch[] }) {
           Knockouts
         </p>
         <Link
-          href="/world-cup/bracket"
+          href="/worldcup/bracket"
           className="text-[12px] font-semibold text-white/40 hover:text-white/70 transition-colors"
         >
           Full bracket →

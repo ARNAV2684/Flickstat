@@ -1,13 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
+import { Outfit, Geist } from "next/font/google";
 import { Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
+import { WcGroupsTicker } from "@/components/world-cup/wc-groups-ticker";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -70,8 +74,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`h-full ${outfit.variable} ${geistMono.variable}`}>
+    <html lang="en" className={cn("h-full", outfit.variable, geistMono.variable, "font-sans", geist.variable)}>
       <body className="min-h-full flex flex-col">
+        <WcGroupsTicker />
         <Header />
         <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
           {children}
