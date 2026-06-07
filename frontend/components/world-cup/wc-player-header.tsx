@@ -20,12 +20,16 @@ function formatValue(eur: number | null): string | null {
 }
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  // Tile on mobile (bordered, centered) for a tidy grid; plain label/value on
+  // desktop (sm+) to keep the layout the desktop already nails.
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 text-center sm:text-left rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 sm:border-0 sm:bg-transparent sm:rounded-none sm:px-0 sm:py-0">
       <p className="font-mono text-[11px] uppercase tracking-wide text-white/35">
         {label}
       </p>
-      <p className="text-[14px] font-semibold text-white/90 truncate">{value}</p>
+      <p className="mt-0.5 text-[15px] sm:text-[14px] font-semibold text-white/90 truncate">
+        {value}
+      </p>
     </div>
   );
 }
@@ -63,7 +67,7 @@ export function WcPlayerHeader({
       <div className="flex flex-col sm:flex-row gap-5 p-5 md:p-6">
         {/* Photo */}
         <div className="shrink-0 mx-auto sm:mx-0">
-          <div className="relative w-28 h-28 md:w-32 md:h-32 rounded-2xl overflow-hidden bg-white/[0.04] border border-white/[0.06]">
+          <div className="relative w-32 h-32 rounded-2xl overflow-hidden bg-white/[0.04] border border-white/[0.06]">
             {img ? (
               <Image
                 src={img}
@@ -120,7 +124,7 @@ export function WcPlayerHeader({
             </Link>
           )}
 
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3">
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-x-5 sm:gap-y-3">
             {facts.map((f) => (
               <Fact key={f.label} label={f.label} value={f.value} />
             ))}

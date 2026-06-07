@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges } from "@/lib/queries/player";
 import { getCompareCandidates } from "@/lib/queries/compare";
@@ -19,6 +18,7 @@ import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
 import { Shareable } from "@/components/ui/shareable";
+import { BackLink } from "@/components/match/back-link";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -157,28 +157,9 @@ export default async function PlayerPage({ params }: PageProps) {
       />
 
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4">
-      {/* Back link */}
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          className="shrink-0"
-        >
-          <path
-            d="M10 12L6 8L10 4"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        Back
-      </Link>
+      {/* Back link — history-aware (returns to the WC profile / search /
+          wherever you came from), falling back to home for direct visits. */}
+      <BackLink />
 
       <div className="space-y-6 stagger-children">
         {/* Player header with gradient */}

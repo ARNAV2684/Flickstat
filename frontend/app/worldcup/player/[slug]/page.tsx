@@ -11,6 +11,7 @@ import { WcJourney } from "@/components/world-cup/wc-player-journey";
 import { WcMapsPlaceholder } from "@/components/world-cup/wc-maps-placeholder";
 import { WcTrophyCabinet } from "@/components/world-cup/wc-trophy-cabinet";
 import { WcTrophyList } from "@/components/world-cup/wc-trophy-list";
+import { BackLink } from "@/components/match/back-link";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -77,12 +78,7 @@ export default async function WcPlayerPage({ params }: PageProps) {
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4">
         {/* Back + WC banner */}
         <div className="flex items-center justify-between mb-4">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-text-muted text-sm hover:text-accent transition-colors"
-          >
-            ← Back
-          </Link>
+          <BackLink className="inline-flex items-center gap-1 text-text-muted text-sm hover:text-accent transition-colors" />
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -103,13 +99,16 @@ export default async function WcPlayerPage({ params }: PageProps) {
           {player.eplSlug && (
             <Link
               href={`/player/${player.eplSlug}`}
-              className="flex items-center justify-between rounded-[var(--radius-card)] border border-white/[0.07] bg-white/[0.02] px-4 py-3 hover:bg-white/[0.04] transition-colors"
+              className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-[var(--radius-card)] border border-white/[0.07] bg-white/[0.02] px-4 py-3 hover:bg-white/[0.04] transition-colors"
             >
-              <span className="text-[13px] text-white/70">
+              <span className="text-[13px] leading-snug text-white/70">
                 Also in the Premier League — see club shot maps, xG &amp; advanced
                 stats
               </span>
-              <span className="shrink-0 text-[13px] font-semibold" style={{ color: accent }}>
+              <span
+                className="shrink-0 text-[13px] font-semibold whitespace-nowrap"
+                style={{ color: accent }}
+              >
                 Club profile →
               </span>
             </Link>
