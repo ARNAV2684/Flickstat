@@ -94,6 +94,23 @@ export interface WcBracketMatch {
   feeds_into_match_id: string | null;
 }
 
+/** Full detail for a single match page — teams resolved where known. */
+export interface WcMatchDetail {
+  lens_wc_match_id: string;
+  match_no: number;
+  stage: string;
+  group_label: string | null;
+  kickoff_utc: string | null;
+  status: string | null;
+  stadium: string | null;
+  home_score: number | null;
+  away_score: number | null;
+  home: WcMatchTeam | null;
+  away: WcMatchTeam | null;
+  home_slot_label: string | null;
+  away_slot_label: string | null;
+}
+
 /**
  * A knockout match for the full bracket page — like WcBracketMatch but with
  * teams resolved (null until the groups/prior rounds decide them, in which
@@ -127,4 +144,228 @@ export interface WcPlayerHonour {
   teams: string | null;
   seasons: string | null;
   trophy_url: string | null;
+}
+
+/**
+ * One competition's club-season form, parsed from the raw WhoScored
+ * `season_stats_ws` object (PascalCase keys). Apps = started + sub. Carries
+ * the full meaningful stat set so the per-competition row can expand into a
+ * detailed breakdown.
+ */
+export interface WcSeasonForm {
+  competition: string;
+  appsStarted: number;
+  appsSub: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+  manOfTheMatch: number;
+  // shooting
+  shots: number;
+  shotsOnTarget: number;
+  // passing
+  keyPasses: number;
+  totalPasses: number;
+  accuratePasses: number;
+  passAccuracyPct: number | null;
+  totalLongBalls: number;
+  accurateLongBalls: number;
+  totalCrosses: number;
+  accurateCrosses: number;
+  throughBalls: number;
+  // defending
+  totalTackles: number;
+  interceptions: number;
+  clearances: number;
+  aerialWon: number;
+  aerialLost: number;
+  // possession / dribbling
+  dribbles: number;
+  dispossessed: number;
+  fouls: number;
+  wasFouled: number;
+  offsides: number;
+  // discipline
+  yellow: number;
+  red: number;
+}
+
+/** Aggregate season totals across all competitions (counting stats summed;
+ *  rating is apps-weighted; pass% recomputed from total/accurate). */
+export interface WcSeasonTotals {
+  apps: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+  manOfTheMatch: number;
+  shots: number;
+  shotsOnTarget: number;
+  keyPasses: number;
+  passAccuracyPct: number | null;
+  totalLongBalls: number;
+  accurateLongBalls: number;
+  totalCrosses: number;
+  accurateCrosses: number;
+  throughBalls: number;
+  totalTackles: number;
+  interceptions: number;
+  clearances: number;
+  aerialWon: number;
+  aerialLost: number;
+  dribbles: number;
+  dispossessed: number;
+  fouls: number;
+  wasFouled: number;
+  offsides: number;
+  yellow: number;
+  red: number;
+}
+
+/** A Transfermarkt headline trophy (non-legend cabinet). */
+export interface WcTmTrophy {
+  title: string;
+  count: number;
+  badge_url: string | null;
+}
+
+/** Position bucket for grouping a squad. */
+export type WcPositionGroup = "GK" | "DEF" | "MID" | "FWD";
+
+/** One squad member on the nation page. */
+export interface WcSquadPlayer {
+  lens_wc_player_id: string;
+  slug: string;
+  full_name: string;
+  position: string | null;
+  positionGroup: WcPositionGroup;
+  photo_url: string | null;
+  cutout_url: string | null;
+  shirt_number: number | null;
+  club_team: string | null;
+  is_legend: boolean;
+  international_caps: number | null;
+}
+
+/** One edition in a nation's all-time WC record. */
+export interface WcTeamHistoryRow {
+  tournament_year: number;
+  finish: string | null;
+  played: number | null;
+  won: number | null;
+  drawn: number | null;
+  lost: number | null;
+  goals_for: number | null;
+  goals_against: number | null;
+  notable_note: string | null;
+}
+
+/** At-a-glance highlights derived from the all-time record. */
+export interface WcTeamHistorySummary {
+  appearances: number;
+  titles: number;
+  bestFinish: string | null;
+  bestFinishYears: number[];
+}
+
+/** A row in the nation page's compact group-standings table. */
+export interface WcTeamStandingMini {
+  lens_wc_team_id: string;
+  country_name: string;
+  normalized_name: string;
+  fifa_code: string | null;
+  badge_url: string | null;
+  colour_primary: string | null;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gd: number;
+  points: number;
+  rank_in_group: number;
+  isThis: boolean;
+}
+
+/** Everything the nation page renders. */
+export interface WcTeamProfile {
+  lens_wc_team_id: string;
+  country_name: string;
+  normalized_name: string;
+  fifa_code: string | null;
+  badge_url: string | null;
+  logo_url: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+  group_label: string | null;
+  squad: WcSquadPlayer[];
+  history: WcTeamHistoryRow[];
+  historySummary: WcTeamHistorySummary | null;
+  groupStandings: WcTeamStandingMini[];
+}
+
+/**
+ * One past-tournament row for a legend's WC journey (`wc_player_history`).
+ * appearances/goals/assists are often null (not sourced); finish + note are
+ * the curated bits.
+ */
+export interface WcPlayerJourney {
+  tournament_year: number;
+  appearances: number | null;
+  goals: number | null;
+  assists: number | null;
+  finish_with_team: string | null;
+  notable_note: string | null;
+}
+
+/** The nation block on a WC player profile. */
+export interface WcPlayerNation {
+  lens_wc_team_id: string;
+  country_name: string;
+  normalized_name: string;
+  fifa_code: string | null;
+  badge_url: string | null;
+  colour_primary: string | null;
+  colour_secondary: string | null;
+}
+
+/**
+ * Everything the WC player page renders. Works for ALL 1,246 squad members
+ * (not just EPL-bridged ones). Event-map viz (shot/pass/heat/defensive) is
+ * post-kickoff; pre-tournament those render empty states.
+ */
+export interface WcPlayerProfile {
+  lens_wc_player_id: string;
+  slug: string;
+  full_name: string;
+  first_name: string | null;
+  last_name: string | null;
+  position: string | null;
+  date_of_birth: string | null;
+  /** WC squad nation name (single, clean). */
+  nationality: string | null;
+  photo_url: string | null;
+  cutout_url: string | null;
+  market_value_eur: number | null;
+  club_team: string | null;
+  shirt_number: number | null;
+  is_legend: boolean;
+  international_caps: number | null;
+  international_goals: number | null;
+  nation: WcPlayerNation | null;
+  /** From the WhoScored profile (where mapped). */
+  overall_rating_ws: number | null;
+  positions_ws: string | null;
+  height_ws: string | null;
+  /** Transfermarkt height (e.g. "1,88 m") — better-covered than height_ws. */
+  height_tm: string | null;
+  seasonForm: WcSeasonForm[];
+  /** Aggregate of seasonForm; null when there's no form data. */
+  seasonTotals: WcSeasonTotals | null;
+  /** Legend-only; empty otherwise. */
+  journey: WcPlayerJourney[];
+  /** Legend-only rich cabinet; empty otherwise. */
+  honours: WcPlayerHonour[];
+  /** Transfermarkt headline trophies (shown for non-legends). */
+  tmTrophies: WcTmTrophy[];
+  /** EPL profile slug when this player is a dual (cross-link); else null. */
+  eplSlug: string | null;
 }

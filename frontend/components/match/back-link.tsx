@@ -7,7 +7,7 @@ import { useCallback } from "react";
  * Smart back button: uses browser history when available,
  * falls back to home page for direct-link / shared-URL visitors.
  */
-export function BackLink() {
+export function BackLink({ className }: { className?: string }) {
   const router = useRouter();
 
   const handleClick = useCallback(
@@ -25,10 +25,16 @@ export function BackLink() {
   );
 
   return (
+    // Intentional <a>: progressive-enhancement fallback to "/" for no-JS /
+    // right-click-open; the onClick does history-aware back navigation.
+    // eslint-disable-next-line @next/next/no-html-link-for-pages
     <a
       href="/"
       onClick={handleClick}
-      className="inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
+      className={
+        className ??
+        "inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
+      }
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
         <path

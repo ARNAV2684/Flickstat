@@ -6,9 +6,15 @@ export interface SearchResult {
   normalized_name: string;
   position: string | null;
   photo_url: string | null;
+  /** Transparent cutout (preferred in the UI, like the profile page). */
+  cutout_url?: string | null;
   team_name: string | null;
   badge_url: string | null;
   overall_rating_ws: number | null;
+  /** Canonical URL slug (WC search supplies the collision-aware slug). */
+  slug?: string;
+  /** Which pipeline this result is from — drives the link target. */
+  source?: "wc" | "epl";
 }
 
 export interface TeamSearchResult {
