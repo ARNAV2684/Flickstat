@@ -82,3 +82,48 @@ export async function getNationMatchColours(
   );
   return { homeColor, awayColor };
 }
+
+export interface LeaderboardRow {
+  rank: number;
+  user_id: string;
+  name: string;
+  matches_played: number;
+  total_points: number;
+  tactical_accuracy: number | null;
+}
+
+/** Global leaderboard from the pg_leaderboard view, joined to profile names. */
+export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("pg_leaderboard")
+    .select("user_id, matches_played, total_points, tactical_accuracy")
+    .order("total_points", { ascending: false })
+    .limit(limit);
+  if (!data || data.length === 0) return [];
+
+  const ids = data.map((r) => r.user_id as string);
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, username, display_name")
+    .in("id", ids);
+  const byId = new Map(
+    (profiles ?? []).map((p) => [
+      p.id as string,
+      p as { username: string | null; display_name: string | null },
+    ]),
+  );
+
+  return data.map((r, i) => {
+    const p = byId.get(r.user_id as string);
+    return {
+      rank: i + 1,
+      user_id: r.user_id as string,
+      name: p?.display_name ?? p?.username ?? "Anonymous",
+      matches_played: r.matches_played as number,
+      total_points: Number(r.total_points ?? 0),
+      tactical_accuracy:
+        r.tactical_accuracy == null ? null : Number(r.tactical_accuracy),
+    };
+  });
+}
