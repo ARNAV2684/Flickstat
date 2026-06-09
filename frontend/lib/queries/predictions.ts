@@ -3,6 +3,7 @@ import { getMatchColours } from "@/lib/utils/match-colors";
 import { WC_THEME } from "@/lib/constants/wc";
 import type {
   MatchWindow,
+  PredictionDimension,
   PredictionEntry,
   PredictionItem,
 } from "@/types/prediction";
@@ -50,6 +51,22 @@ export async function getMyEntry(
   return { entry, items: (items ?? []) as PredictionItem[] };
 }
 
+/** Released actuals for a match, keyed by dimension (empty until released). */
+export async function getMatchActuals(
+  matchNo: number,
+): Promise<Partial<Record<PredictionDimension, unknown>>> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("pg_actuals")
+    .select("dimension, actual")
+    .eq("match_no", matchNo);
+  const out: Partial<Record<PredictionDimension, unknown>> = {};
+  for (const r of data ?? []) {
+    out[r.dimension as PredictionDimension] = r.actual;
+  }
+  return out;
+}
+
 /**
  * Resolve the two display colours for a WC match from NATION colours
  * (`wc_teams.colour_primary` + `colour_secondary`) — not club colours.
@@ -81,6 +98,33 @@ export async function getNationMatchColours(
     WC_THEME.neutralAccent,
   );
   return { homeColor, awayColor };
+}
+
+export interface ProfileStats {
+  total_points: number;
+  matches_played: number;
+  accuracy: number | null;
+  rank: number | null;
+  specialist_dimension: PredictionDimension | null;
+  specialist_accuracy: number | null;
+  called_it: number;
+}
+
+/** Tactical-CV stats for a user (rank, accuracy, specialist title, called-it). */
+export async function getProfileStats(userId: string): Promise<ProfileStats> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("pg_profile_stats", { uid: userId });
+  return (
+    (data as ProfileStats | null) ?? {
+      total_points: 0,
+      matches_played: 0,
+      accuracy: null,
+      rank: null,
+      specialist_dimension: null,
+      specialist_accuracy: null,
+      called_it: 0,
+    }
+  );
 }
 
 export interface LeaderboardRow {

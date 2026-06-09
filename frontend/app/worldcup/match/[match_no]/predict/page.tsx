@@ -5,9 +5,15 @@ import { Suspense } from "react";
 
 import { getUser } from "@/lib/auth/dal";
 import { getWcMatch } from "@/lib/queries/wc/matches";
-import { getMatchWindow, getMyEntry, getNationMatchColours } from "@/lib/queries/predictions";
+import {
+  getMatchActuals,
+  getMatchWindow,
+  getMyEntry,
+  getNationMatchColours,
+} from "@/lib/queries/predictions";
 import { earlyOpen } from "@/types/prediction";
 import { PredictForm } from "@/components/predict/predict-form";
+import { PredictionResults } from "@/components/predict/prediction-results";
 
 export const metadata: Metadata = {
   title: "Predict · World Cup 2026 | FlickStat",
@@ -59,33 +65,55 @@ async function PredictContent({
   const homeName = match.home.country_name;
   const awayName = match.away.country_name;
 
-  // Closed: past kickoff or predictions disabled.
-  if (!earlyOpen(window)) {
+  // Anyone can play; sign-in is required only at Submit (handled in the form).
+  // Load entry (if signed in) + actuals so we can pick the right state.
+  const user = await getUser();
+  const [{ homeColor, awayColor }, existing, actuals] = await Promise.all([
+    getNationMatchColours(match.home.lens_wc_team_id, match.away.lens_wc_team_id),
+    user ? getMyEntry(n) : Promise.resolve(null),
+    getMatchActuals(n),
+  ]);
+
+  // 1) Results released for this user's entry → prediction vs actual.
+  if (existing && existing.entry.status === "scored") {
     return (
       <Shell title={`${homeName} vs ${awayName}`} backHref={backHref}>
-        <Notice>Predictions are locked for this match (kickoff has passed).</Notice>
+        <PredictionResults
+          home={{ name: homeName, color: homeColor }}
+          away={{ name: awayName, color: awayColor }}
+          totalScore={existing.entry.total_score}
+          banker={existing.entry.banker_dimension}
+          items={existing.items}
+          actuals={actuals}
+        />
       </Shell>
     );
   }
 
-  // Anyone can play the flow; sign-in is only required at Submit (handled in
-  // the form). We only have a server entry to prefill if they're signed in.
-  const user = await getUser();
-  const [{ homeColor, awayColor }, existing] = await Promise.all([
-    getNationMatchColours(match.home.lens_wc_team_id, match.away.lens_wc_team_id),
-    user ? getMyEntry(n) : Promise.resolve(null),
-  ]);
+  // 2) Predictions open → editable form.
+  if (earlyOpen(window)) {
+    return (
+      <Shell title={`${homeName} vs ${awayName}`} backHref={backHref}>
+        <PredictForm
+          matchNo={n}
+          home={{ name: homeName, color: homeColor, badge: match.home.badge_url }}
+          away={{ name: awayName, color: awayColor, badge: match.away.badge_url }}
+          isAuthed={!!user}
+          existingItems={existing?.items ?? []}
+          existingBanker={existing?.entry.banker_dimension ?? null}
+        />
+      </Shell>
+    );
+  }
 
+  // 3) Locked, results not yet released.
   return (
     <Shell title={`${homeName} vs ${awayName}`} backHref={backHref}>
-      <PredictForm
-        matchNo={n}
-        home={{ name: homeName, color: homeColor, badge: match.home.badge_url }}
-        away={{ name: awayName, color: awayColor, badge: match.away.badge_url }}
-        isAuthed={!!user}
-        existingItems={existing?.items ?? []}
-        existingBanker={existing?.entry.banker_dimension ?? null}
-      />
+      <Notice>
+        {existing
+          ? "Your prediction is locked in. Results will appear here once they're released."
+          : "Predictions are locked for this match (kickoff has passed)."}
+      </Notice>
     </Shell>
   );
 }
