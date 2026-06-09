@@ -7,11 +7,12 @@ import { getUser } from "@/lib/auth/dal";
 import { getWcMatch } from "@/lib/queries/wc/matches";
 import {
   getMatchActuals,
+  getMatchLineups,
   getMatchWindow,
   getMyEntry,
   getNationMatchColours,
 } from "@/lib/queries/predictions";
-import { earlyOpen } from "@/types/prediction";
+import { earlyOpen, lineupsOpen } from "@/types/prediction";
 import { PredictForm } from "@/components/predict/predict-form";
 import { PredictionResults } from "@/components/predict/prediction-results";
 
@@ -68,10 +69,11 @@ async function PredictContent({
   // Anyone can play; sign-in is required only at Submit (handled in the form).
   // Load entry (if signed in) + actuals so we can pick the right state.
   const user = await getUser();
-  const [{ homeColor, awayColor }, existing, actuals] = await Promise.all([
+  const [{ homeColor, awayColor }, existing, actuals, lineups] = await Promise.all([
     getNationMatchColours(match.home.lens_wc_team_id, match.away.lens_wc_team_id),
     user ? getMyEntry(n) : Promise.resolve(null),
     getMatchActuals(n),
+    getMatchLineups(n),
   ]);
 
   // 1) Results released for this user's entry → prediction vs actual.
@@ -99,6 +101,8 @@ async function PredictContent({
           home={{ name: homeName, color: homeColor, badge: match.home.badge_url }}
           away={{ name: awayName, color: awayColor, badge: match.away.badge_url }}
           isAuthed={!!user}
+          lineupsOpen={lineupsOpen(window)}
+          players={lineups}
           existingItems={existing?.items ?? []}
           existingBanker={existing?.entry.banker_dimension ?? null}
         />

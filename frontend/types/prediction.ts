@@ -50,6 +50,16 @@ export interface FormationPayload {
   away: string;
 }
 
+/** A starting-XI player, for the lineup-gated dimensions. */
+export interface LineupPlayer {
+  id: string;
+  name: string;
+}
+export interface MatchLineups {
+  home: LineupPlayer[];
+  away: LineupPlayer[];
+}
+
 export type PredictionPayload =
   | FlanksPayload
   | ShotMapPayload

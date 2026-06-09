@@ -4,8 +4,13 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { savePrediction, type SaveResult } from "@/lib/actions/predictions";
 import { ShotMapInput } from "@/components/predict/shot-map-input";
+import { FormationInput } from "@/components/predict/formation-input";
+import { PassLinksInput } from "@/components/predict/pass-links-input";
 import type {
   FlanksPayload,
+  FormationPayload,
+  MatchLineups,
+  PassLinksPayload,
   PossessionPayload,
   PredictionDimension,
   PredictionItem,
@@ -24,6 +29,8 @@ interface Props {
   home: TeamInfo;
   away: TeamInfo;
   isAuthed: boolean;
+  lineupsOpen: boolean;
+  players: MatchLineups;
   existingItems: PredictionItem[];
   existingBanker: PredictionDimension | null;
 }
@@ -50,6 +57,8 @@ const DIMENSION_LABELS: Record<string, string> = {
   shots_on_target: "Shots on target",
   flanks: "Attack by flanks",
   shot_map: "Shot map",
+  formation: "Formation",
+  pass_links: "Pass connections",
 };
 
 export function PredictForm({
@@ -57,6 +66,8 @@ export function PredictForm({
   home,
   away,
   isAuthed,
+  lineupsOpen,
+  players,
   existingItems,
   existingBanker,
 }: Props) {
@@ -66,6 +77,8 @@ export function PredictForm({
   const sot0 = findPayload<ShotsOnTargetPayload>(existingItems, "shots_on_target");
   const fl0 = findPayload<FlanksPayload>(existingItems, "flanks");
   const sm0 = findPayload<ShotMapPayload>(existingItems, "shot_map");
+  const fm0 = findPayload<FormationPayload>(existingItems, "formation");
+  const pl0 = findPayload<PassLinksPayload>(existingItems, "pass_links");
 
   const [possession, setPossession] = useState(poss0?.home ?? 50);
   const [sot, setSot] = useState({
@@ -80,6 +93,12 @@ export function PredictForm({
   );
   const [shots, setShots] = useState<ShotMapPayload>(
     sm0 ?? { home: [], away: [] },
+  );
+  const [formation, setFormation] = useState<FormationPayload>(
+    fm0 ?? { home: "4-3-3", away: "4-3-3" },
+  );
+  const [passLinks, setPassLinks] = useState<PassLinksPayload>(
+    pl0 ?? { home: [], away: [] },
   );
   const [banker, setBanker] = useState<PredictionDimension | null>(
     existingBanker,
@@ -100,6 +119,8 @@ export function PredictForm({
       if (d.sot) setSot(d.sot);
       if (d.flanks) setFlanks(d.flanks);
       if (d.shots) setShots(d.shots);
+      if (d.formation) setFormation(d.formation);
+      if (d.passLinks) setPassLinks(d.passLinks);
       if (d.banker !== undefined) setBanker(d.banker);
     } catch {
       /* ignore corrupt draft */
@@ -116,7 +137,7 @@ export function PredictForm({
       try {
         localStorage.setItem(
           draftKey,
-          JSON.stringify({ possession, sot, flanks, shots, banker }),
+          JSON.stringify({ possession, sot, flanks, shots, formation, passLinks, banker }),
         );
       } catch {
         /* private mode / storage full — proceed to login anyway */
@@ -127,21 +148,25 @@ export function PredictForm({
       return;
     }
 
-    const items = [
-      { dimension: "possession" as const, payload: { home: possession } },
+    const items: { dimension: PredictionDimension; payload: unknown }[] = [
+      { dimension: "possession", payload: { home: possession } },
       {
-        dimension: "shots_on_target" as const,
+        dimension: "shots_on_target",
         payload: { home: sot.home, away: sot.away },
       },
       {
-        dimension: "flanks" as const,
+        dimension: "flanks",
         payload: {
           home: normChannels(flanks.home),
           away: normChannels(flanks.away),
         },
       },
-      { dimension: "shot_map" as const, payload: shots },
+      { dimension: "shot_map", payload: shots },
     ];
+    if (lineupsOpen) {
+      items.push({ dimension: "formation", payload: formation });
+      items.push({ dimension: "pass_links", payload: passLinks });
+    }
     startTransition(async () => {
       const res = await savePrediction({ matchNo, banker, items });
       if (res.ok) {
@@ -254,6 +279,41 @@ export function PredictForm({
       >
         <ShotMapInput value={shots} onChange={setShots} home={home} away={away} />
       </Section>
+
+      {/* Lineup-gated dimensions — open ~1h before kickoff when the XI drops */}
+      {lineupsOpen && (
+        <>
+          <Section
+            title="Formation"
+            desc="The shape you think each team will line up in."
+            dim="formation"
+            banker={banker}
+            setBanker={setBanker}
+          >
+            <FormationInput
+              value={formation}
+              onChange={setFormation}
+              home={home}
+              away={away}
+            />
+          </Section>
+
+          <Section
+            title="Pass connections"
+            desc="The strongest passing partnerships you expect (up to 3 per team)."
+            dim="pass_links"
+            banker={banker}
+            setBanker={setBanker}
+          >
+            <PassLinksInput
+              value={passLinks}
+              onChange={setPassLinks}
+              home={{ name: home.name, color: home.color, players: players.home }}
+              away={{ name: away.name, color: away.color, players: players.away }}
+            />
+          </Section>
+        </>
+      )}
 
       {/* Submit */}
       <div className="sticky bottom-3 mt-2">

@@ -1,5 +1,7 @@
 import type {
   FlanksPayload,
+  FormationPayload,
+  PassLinksPayload,
   PossessionPayload,
   PredictionDimension,
   PredictionItem,
@@ -27,6 +29,8 @@ const DIM_TITLES: Record<string, string> = {
   shots_on_target: "Shots on target",
   flanks: "Attack by flanks",
   shot_map: "Shot map",
+  formation: "Formation",
+  pass_links: "Pass connections",
 };
 
 export function PredictionResults({
@@ -48,6 +52,8 @@ export function PredictionResults({
     "shots_on_target",
     "flanks",
     "shot_map",
+    "formation",
+    "pass_links",
   ];
   const ordered = order
     .map((dim) => items.find((i) => i.dimension === dim))
@@ -177,9 +183,104 @@ function Body({
         </div>
       );
     }
+    case "formation": {
+      const p = item.payload as FormationPayload;
+      const a = actual as FormationPayload;
+      return (
+        <div className="grid grid-cols-2 gap-3 text-center">
+          <TextPair label={home.name} you={p.home} actual={a.home} color={home.color} />
+          <TextPair label={away.name} you={p.away} actual={a.away} color={away.color} />
+        </div>
+      );
+    }
+    case "pass_links": {
+      const p = item.payload as PassLinksPayload;
+      const a = actual as PassLinksPayload;
+      return (
+        <div className="grid grid-cols-2 gap-4">
+          <PairsCompare team={home} pred={p.home} actual={a.home} />
+          <PairsCompare team={away} pred={p.away} actual={a.away} />
+        </div>
+      );
+    }
     default:
       return null;
   }
+}
+
+function TextPair({
+  label,
+  you,
+  actual,
+  color,
+}: {
+  label: string;
+  you: string;
+  actual: string;
+  color: string;
+}) {
+  return (
+    <div className="rounded-lg border border-white/[0.05] p-2">
+      <div className="text-[11px] font-semibold" style={{ color }}>
+        {label}
+      </div>
+      <div className="mt-1 font-mono text-[13px] text-white/80">
+        You {you || "—"} · Actual {actual || "—"}
+      </div>
+    </div>
+  );
+}
+
+function PairsCompare({
+  team,
+  pred,
+  actual,
+}: {
+  team: TeamInfo;
+  pred: [string, string][];
+  actual: [string, string][];
+}) {
+  const fmt = (p: [string, string]) => `${p[0]} ↔ ${p[1]}`;
+  const actualKeys = new Set(
+    actual.map((p) => [p[0], p[1]].map((s) => s.trim().toLowerCase()).sort().join("|")),
+  );
+  const hit = (p: [string, string]) =>
+    actualKeys.has([p[0], p[1]].map((s) => s.trim().toLowerCase()).sort().join("|"));
+  return (
+    <div>
+      <p className="mb-2 text-center text-[12px] font-semibold" style={{ color: team.color }}>
+        {team.name}
+      </p>
+      <p className="mb-1 text-[10px] uppercase tracking-wide text-white/35">You</p>
+      <div className="mb-2 flex flex-col gap-1">
+        {pred.length === 0 ? (
+          <span className="text-[12px] text-white/40">—</span>
+        ) : (
+          pred.map((p, i) => (
+            <span
+              key={i}
+              className={`text-[12px] ${hit(p) ? "text-green-400" : "text-white/55"}`}
+            >
+              {hit(p) ? "✓ " : ""}
+              {fmt(p)}
+            </span>
+          ))
+        )}
+      </div>
+      <p className="mb-1 text-[10px] uppercase tracking-wide text-white/35">Actual top</p>
+      <div className="flex flex-col gap-1">
+        {actual.length === 0 ? (
+          <span className="text-[12px] text-white/40">—</span>
+        ) : (
+          actual.map((p, i) => (
+            <span key={i} className="text-[12px] text-white/70">
+              {fmt(p)}
+            </span>
+          ))
+        )}
+      </div>
+    </div>
+  );
 }
 
 function SplitBar({

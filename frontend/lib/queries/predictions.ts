@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMatchColours } from "@/lib/utils/match-colors";
 import { WC_THEME } from "@/lib/constants/wc";
 import type {
+  MatchLineups,
   MatchWindow,
   PredictionDimension,
   PredictionEntry,
@@ -49,6 +50,18 @@ export async function getMyEntry(
     .eq("entry_id", entry.id);
 
   return { entry, items: (items ?? []) as PredictionItem[] };
+}
+
+/**
+ * Starting XIs for a match, for the lineup-gated dimensions. Integration seam:
+ * the name-resolved WC lineup data layer (get_wc_match_full RPC) isn't built yet
+ * — wc_raw_whoscored_lineups holds player_id_ws without names and is empty
+ * pre-tournament. Returns empty until that RPC lands; the pass-connections input
+ * shows a graceful "XI not announced" state meanwhile.
+ */
+export async function getMatchLineups(matchNo: number): Promise<MatchLineups> {
+  void matchNo;
+  return { home: [], away: [] };
 }
 
 /** Released actuals for a match, keyed by dimension (empty until released). */

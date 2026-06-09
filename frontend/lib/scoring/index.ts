@@ -1,5 +1,7 @@
 import type {
   FlanksPayload,
+  FormationPayload,
+  PassLinksPayload,
   PossessionPayload,
   PredictionDimension,
   ShotDotPrediction,
@@ -93,6 +95,47 @@ export function scoreShotMap(pred: ShotMapPayload, actual: ShotMapPayload): numb
   return sides.reduce((s, v) => s + v, 0) / sides.length;
 }
 
+/** Formation — exact shape = 100, same defensive line = 50, else 0; averaged. */
+function formationOne(p: string, a: string): number {
+  if (!p || !a) return 0;
+  if (p === a) return 100;
+  return p.split("-")[0] === a.split("-")[0] ? 50 : 0;
+}
+
+export function scoreFormation(
+  pred: FormationPayload,
+  actual: FormationPayload,
+): number {
+  return (formationOne(pred.home, actual.home) + formationOne(pred.away, actual.away)) / 2;
+}
+
+/** Pass links — fraction of predicted pairs that appear in the actual top pairs. */
+function pairKey(p: [string, string]): string {
+  return [p[0], p[1]].map((s) => s.trim().toLowerCase()).sort().join("|");
+}
+
+function passLinksOne(
+  pred: [string, string][],
+  actual: [string, string][],
+): number | null {
+  if (pred.length === 0) return null; // not predicted for this team
+  const actualSet = new Set(actual.map(pairKey));
+  const matched = pred.filter((p) => actualSet.has(pairKey(p))).length;
+  return (matched / pred.length) * 100;
+}
+
+export function scorePassLinks(
+  pred: PassLinksPayload,
+  actual: PassLinksPayload,
+): number {
+  const sides = [
+    passLinksOne(pred.home, actual.home),
+    passLinksOne(pred.away, actual.away),
+  ].filter((v): v is number => v !== null);
+  if (sides.length === 0) return 0;
+  return sides.reduce((s, v) => s + v, 0) / sides.length;
+}
+
 /* ── Entry-level scoring ── */
 
 export interface ScoredItem {
@@ -125,8 +168,12 @@ function scoreOne(
       return scoreFlanks(payload as FlanksPayload, actual as FlanksPayload);
     case "shot_map":
       return scoreShotMap(payload as ShotMapPayload, actual as ShotMapPayload);
+    case "formation":
+      return scoreFormation(payload as FormationPayload, actual as FormationPayload);
+    case "pass_links":
+      return scorePassLinks(payload as PassLinksPayload, actual as PassLinksPayload);
     default:
-      return null; // pass_links / formation — scored in a later sprint
+      return null;
   }
 }
 
