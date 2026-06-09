@@ -9,7 +9,13 @@ import {
 
 const initialState: AuthFormState = {};
 
-export function LoginForm({ providerError }: { providerError?: string }) {
+export function LoginForm({
+  providerError,
+  next = "/",
+}: {
+  providerError?: string;
+  next?: string;
+}) {
   const [state, action, pending] = useActionState(
     signInWithMagicLink,
     initialState,
@@ -20,6 +26,7 @@ export function LoginForm({ providerError }: { providerError?: string }) {
       {/* OAuth */}
       <div className="flex flex-col gap-3">
         <form action={signInWithOAuth.bind(null, "google")}>
+          <input type="hidden" name="next" value={next} />
           <button
             type="submit"
             className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[14px] font-medium text-white transition hover:bg-white/[0.06]"
@@ -28,6 +35,7 @@ export function LoginForm({ providerError }: { providerError?: string }) {
           </button>
         </form>
         <form action={signInWithOAuth.bind(null, "apple")}>
+          <input type="hidden" name="next" value={next} />
           <button
             type="submit"
             className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[14px] font-medium text-white transition hover:bg-white/[0.06]"
@@ -52,6 +60,7 @@ export function LoginForm({ providerError }: { providerError?: string }) {
         </p>
       ) : (
         <form action={action} className="flex flex-col gap-3">
+          <input type="hidden" name="next" value={next} />
           <input
             type="email"
             name="email"

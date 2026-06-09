@@ -38,9 +38,11 @@ async function LoginContent({
 }: {
   searchParams: Promise<{ error?: string; next?: string }>;
 }) {
-  const user = await getUser();
-  if (user) redirect("/");
+  const { error, next } = await searchParams;
+  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
-  const { error } = await searchParams;
-  return <LoginForm providerError={error} />;
+  const user = await getUser();
+  if (user) redirect(safeNext);
+
+  return <LoginForm providerError={error} next={safeNext} />;
 }
