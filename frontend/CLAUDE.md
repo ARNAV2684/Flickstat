@@ -12,19 +12,19 @@ The EPL season is done, so **`/` is now the World Cup hub**, not the EPL homepag
 - Old EPL home content moved to `app/leagues/premier-league/` (still live EPL data,
   reachable via the Leagues link). The move was a `git mv` of `home-content.tsx`.
 - When EPL/LaLiga return next season the plan is to restore `/` to EPL and archive
-  the WC hub under `/world-cup` (mirrors how `/ucl/2025-26` is an archive today).
+  the WC hub under `/worldcup` (mirrors how `/ucl/2025-26` is an archive today).
 - Root metadata (`app/layout.tsx`) is reframed to World Cup 2026.
 
 ## Area structure
 
-The **hub is at `/`** (root). All WC **sub-pages live under `/world-cup/*`**:
+The **hub is at `/`** (root). All WC **sub-pages live under `/worldcup/*`**:
 - `app/page.tsx` → `app/wc-hub-content.tsx` — the hub (hero + 12 groups + bracket teaser)
-- `app/world-cup/group/[id]/` — group detail (id = lowercase group letter `a`–`l`)
-- `app/world-cup/bracket/` — full knockout bracket
-- later (Vedant): `app/world-cup/team/[slug]/`, `app/world-cup/player/[slug]/`,
+- `app/worldcup/group/[id]/` — group detail (id = lowercase group letter `a`–`l`)
+- `app/worldcup/bracket/` — full knockout bracket
+- later (Vedant): `app/worldcup/team/[slug]/`, `app/worldcup/player/[slug]/`,
   match pages, legends showcase
 
-Components in `components/world-cup/`. Queries in `lib/queries/wc/`. Types in
+Components in `components/worldcup/`. Queries in `lib/queries/wc/`. Types in
 `types/wc.ts`. Constants/palette in `lib/constants/wc.ts`. WC is fully isolated
 from EPL/UCL (separate `wc_` tables, components, queries).
 
@@ -86,20 +86,22 @@ defensive) reuse the EPL viz components once data lands — design empty states 
 Azeem's scope is **done** (branch `azeem/wc-frontend-homepage`):
 - ✅ Hub homepage (`/`): hero + live countdown, 12 group cards, bracket teaser.
   EPL moved to `/leagues/premier-league`.
-- ✅ Group pages (`/world-cup/group/[id]`): full standings + 6 fixtures (local-tz
+- ✅ Group pages (`/worldcup/group/[id]`): full standings + 6 fixtures (local-tz
   kickoff), teams clickable, fixture rows open the match page.
-- ✅ Full bracket (`/world-cup/bracket`): two-sided drag-to-pan tree on desktop,
+- ✅ Full bracket (`/worldcup/bracket`): two-sided drag-to-pan tree on desktop,
   round-by-round columns on mobile, third-place section.
 
-Next up (**Vedant**): nation/team pages + player pages (incl. 48 legend profiles).
-Reachable links already point at `/world-cup/team/[slug]` (slug =
-`wc_teams.normalized_name`, spaces→hyphens; helper `wcTeamHref`) and
-`/world-cup/player/[slug]` — both 404 until built. The match page
-(`/world-cup/match/[match_no]`) is a placeholder; the real one is post-kickoff work.
+Nation/team pages (`/worldcup/team/[slug]`, slug = `wc_teams.normalized_name`,
+spaces→hyphens; helper `wcTeamHref`) and player pages (`/worldcup/player/[slug]`,
+incl. the 48 legend profiles) are **built** (Vedant, PRs #60/#61). The match page
+(`/worldcup/match/[match_no]`) is a static "Available after kickoff" scaffold; the
+finished-match viz + live match views are post-kickoff work.
 
-Open follow-ups (not blockers): add WC routes to `app/sitemap.ts`; fold the
+Open follow-ups (not blockers): ~~add WC routes to `app/sitemap.ts`~~ ✅ done; fold the
 direct anon table reads into `get_wc_*` RPCs now that pages are finalised;
-post-kickoff — Matchday Heroes hero + live match views + `revalidateTag` webhook.
+post-kickoff — Matchday Heroes hero + live match views. The `/api/revalidate` endpoint
+now accepts `wc` + `wc-*` tags, so the post-kickoff scrape pipeline can refresh WC pages.
+PL is now cold storage — see `frontend/RENDERING_STRATEGY_PLAN.md`.
 
 Gotchas: team slug source is `wc_teams.normalized_name` (already exists); group
 matches carry team ids, knockouts carry slot labels until groups resolve; legend-
