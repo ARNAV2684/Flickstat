@@ -32,9 +32,14 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+// COLD STORAGE (EPL 2025-26 archived): prebuild only ONE page at deploy; every other
+// team page renders on-demand on first visit and caches forever (cacheLife "max").
+// Stops World Cup redeploys from re-building the 20 frozen PL team pages.
+// `dynamicParams` stays default (true) so all other slugs still render on demand.
+// See frontend/RENDERING_STRATEGY_PLAN.md (Part A).
 export async function generateStaticParams() {
   const slugs = await getAllTeamSlugs();
-  return slugs.map((slug) => ({ slug }));
+  return slugs.slice(0, 1).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

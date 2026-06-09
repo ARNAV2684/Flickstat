@@ -12,7 +12,6 @@ import {
   getPlayerShots,
 } from "@/lib/queries/player";
 import { calculateDerivedStats } from "@/lib/utils/stats";
-import { getTopScorers } from "@/lib/queries/landing";
 import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
 import { resolveCompareColours } from "@/lib/utils/compare-colours";
@@ -57,32 +56,19 @@ interface PageProps {
  * <Suspense>".
  */
 /**
- * Cache Components mode requires generateStaticParams to return at
- * least one variant for build-time validation, even when the route
- * is meant to be fully on-demand (compare URLs are O(N^2) across
- * ~600 players — prerendering them all is impractical).
+ * Cache Components requires generateStaticParams to return ≥1 variant for build-time
+ * validation, even though compare URLs are O(N^2) across ~600 players and are meant to be
+ * fully on-demand (dynamicParams stays default true → every real pair renders on first
+ * request, then caches).
  *
- * Self-healing pair: pick the current top two PL scorers from the
- * dataset at build time. They're virtually always forwards (same
- * position bucket), so the page's bucket guard passes. Auto-adapts
- * across seasons without manual maintenance — when 26/27 ships and
- * we re-scrape, the new top two scorers become the prerendered pair
- * automatically.
- *
- * Pre-season fallback (`_pre`/`_season`) covers the brief window
- * between season rollover and the first matches when getTopScorers
- * returns < 2 rows. Real users never hit those slugs because the
- * compare button on the player page only links to actual players;
- * the prerendered URL is just there to satisfy Cache Components.
+ * COLD STORAGE (EPL 2025-26 archived): pinned to the always-valid `_pre/_season` stub so
+ * the build is deterministic and queries nothing. (It previously self-healed from the live
+ * top-2 scorers each build, which would drift the prebuilt page.) The compare button only
+ * links real players, so no user ever hits the stub; real pairs render on-demand.
+ * See frontend/RENDERING_STRATEGY_PLAN.md (Part A).
  */
 export async function generateStaticParams() {
-  const top = await getTopScorers(2);
-  const a = top[0]?.normalized_name?.replace(/ /g, "-");
-  const b = top[1]?.normalized_name?.replace(/ /g, "-");
-  if (!a || !b) {
-    return [{ slugA: "_pre", slugB: "_season" }];
-  }
-  return [{ slugA: a, slugB: b }];
+  return [{ slugA: "_pre", slugB: "_season" }];
 }
 
 
