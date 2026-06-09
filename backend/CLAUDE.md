@@ -27,6 +27,9 @@ WC history, legend trophy cabinets — see the **"World Cup 2026 — Legends & H
 schedule in `wc_matches` (72 group + 32 knockout w/ bracket linkage) + `wc_group_standings` seeded.
 Remaining: live results ingestion (BSD / WhoScored events, post-kickoff ~Jun 11) + RPCs.
 Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
+**After a scrape run, refresh the site:** `POST /api/revalidate` with `{tags:["wc"]}` — the
+endpoint accepts `wc` + any `wc-*` tag. Full contract + post-kickoff match-page wiring map:
+`wc/REVALIDATION_CONTRACT.md`.
 
 **Key decisions:**
 - **D1 Hybrid providers** — WhoScored for event-level data (pass maps/heatmaps) + BSD for

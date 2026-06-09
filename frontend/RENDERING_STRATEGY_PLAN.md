@@ -1,9 +1,11 @@
 # Rendering Strategy Plan — PL Cold-Storage Freeze + World Cup ISR (live layer deferred)
 
-> Status: PLAN (not yet implemented). Author hand-off after a full route audit of the
-> Next.js 16 Cache Components frontend. Live match layer (score/momentum/odds, relay,
-> polling islands) is **explicitly deferred** — Arnav + a collaborator will build the
-> WebSocket/live tier separately. This plan covers **everything except the live layer.**
+> Status: **IMPLEMENTED in PR #64** — Part A (PL cold storage / bake-on-demand) + Part B & D
+> (WC on-demand ISR wiring) are shipped; a clean production deploy seals PL as cold storage.
+> Author hand-off after a full route audit of the Next.js 16 Cache Components frontend. Live
+> match layer (score/momentum/odds, relay, polling islands) remains **explicitly deferred** —
+> Arnav + a collaborator will build the WebSocket/live tier separately. This plan covers
+> **everything except the live layer.**
 
 ## 0. Ground truth (from the audit)
 

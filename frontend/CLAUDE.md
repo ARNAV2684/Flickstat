@@ -14,6 +14,11 @@ The EPL season is done, so **`/` is now the World Cup hub**, not the EPL homepag
 - When EPL/LaLiga return next season the plan is to restore `/` to EPL and archive
   the WC hub under `/worldcup` (mirrors how `/ucl/2025-26` is an archive today).
 - Root metadata (`app/layout.tsx`) is reframed to World Cup 2026.
+- **PL is now true cold storage (PR #64):** EPL `player`/`team`/`match`
+  `generateStaticParams` prebuild ONE stub each, so WC redeploys no longer build the
+  ~1,000 PL pages — they bake on first visit and cache forever (`cacheLife("max")`). EPL
+  revalidate tags were removed from `/api/revalidate` and the trending-media cron paused,
+  so PL data can't change. Full design: `frontend/RENDERING_STRATEGY_PLAN.md`.
 
 ## Area structure
 
@@ -74,6 +79,11 @@ all-zero, correct). **Post-kickoff (~Jun 11):** the live ingestor calls a revali
 webhook → `revalidateTag("wc-...")`; live match views split a cached shell from an
 uncached/streamed live region under `<Suspense>`. The per-match maps (shot/pass/heat/
 defensive) reuse the EPL viz components once data lands — design empty states now.
+
+On-demand ISR is now wired (PR #64): `/api/revalidate` accepts the coarse `wc` tag + any
+`wc-*` granular tag, so the post-kickoff scrape pipeline refreshes WC pages with one
+`POST {tags:["wc"]}`. Both player cache fns also share a `wc-player` umbrella tag. Tag
+contract + the post-kickoff match-page wiring map: `backend/wc/REVALIDATION_CONTRACT.md`.
 
 ## Ownership split
 
