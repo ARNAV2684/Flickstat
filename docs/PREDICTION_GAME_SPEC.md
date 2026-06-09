@@ -84,7 +84,7 @@ The prediction flow is **identical for EPL and WC** with exactly one provider di
 
 ### Login design — keep friction near zero
 - **Google + Apple one-tap** and **magic link** (email → click → in). No forced password.
-- **Login-gated submissions (decided):** a user must be signed in to submit a prediction. The match page and the `/predict` view are browsable while signed out, but the **Submit** action prompts sign-in. Simpler to build and fewer edge cases than anonymous-first; the trade-off is a sign-in step at the door, which the one-tap providers keep light. (Anonymous-first remains a future option if drop-off proves high.)
+- **Play anonymous, sign-in at Submit (decided):** the entire `/predict` flow is interactive while signed out — fill the bars, place shots, set the banker. Sign-in is required only at **Submit**: the draft is stashed to `localStorage`, the user is sent to `/login?next=…`, and on return the draft is restored so nothing is lost (they tap Submit again to lock in). Only **saved (server) predictions** enter the leaderboard. This avoids gating the experience behind a login wall — the original reason to reconsider login-gating.
 
 ### Client
 - Use `@supabase/ssr` for the App Router (server + client clients, cookie-based sessions).
@@ -327,7 +327,7 @@ CI requirement (from existing sprint plan): every change is a branch → PR; `ts
 ## 12. Decisions (resolved in sprint planning)
 
 1. ✅ **`/predict` = full route** (`app/worldcup/match/[match_no]/predict`), not a modal — cleaner state/lock handling and a shareable URL.
-2. ✅ **Login-gated** submissions — browse signed out, sign in to submit. (Anonymous-first kept as a future option.)
+2. ✅ **Play anonymous, sign-in at Submit** — the whole predict flow is interactive signed-out; sign-in is required only to save/lock, with the draft preserved across the login round-trip via `localStorage`. Only saved predictions count for the leaderboard.
 3. ✅ **Scoring = manual "release results"** admin action per match, not automatic.
 4. ✅ **Start with Sprint A** (auth foundation) — everything depends on it.
 

@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getMatchColours } from "@/lib/utils/match-colors";
+import { WC_THEME } from "@/lib/constants/wc";
 import type {
   MatchWindow,
   PredictionEntry,
@@ -46,4 +48,37 @@ export async function getMyEntry(
     .eq("entry_id", entry.id);
 
   return { entry, items: (items ?? []) as PredictionItem[] };
+}
+
+/**
+ * Resolve the two display colours for a WC match from NATION colours
+ * (`wc_teams.colour_primary` + `colour_secondary`) — not club colours.
+ * Runs the same clash + visibility resolution as the EPL viz, with a neutral
+ * WC fallback. Returns lifted, distinguishable hex for home/away.
+ */
+export async function getNationMatchColours(
+  homeTeamId: string,
+  awayTeamId: string,
+): Promise<{ homeColor: string; awayColor: string }> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("wc_teams")
+    .select("lens_wc_team_id, colour_primary, colour_secondary")
+    .in("lens_wc_team_id", [homeTeamId, awayTeamId]);
+
+  const byId = new Map(
+    (data ?? []).map((t) => [
+      t.lens_wc_team_id as string,
+      t as { colour_primary: string | null; colour_secondary: string | null },
+    ]),
+  );
+  const h = byId.get(homeTeamId);
+  const a = byId.get(awayTeamId);
+
+  const { homeColor, awayColor } = getMatchColours(
+    { primary: h?.colour_primary ?? null, secondary: h?.colour_secondary ?? null },
+    { primary: a?.colour_primary ?? null, secondary: a?.colour_secondary ?? null },
+    WC_THEME.neutralAccent,
+  );
+  return { homeColor, awayColor };
 }

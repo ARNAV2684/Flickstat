@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { getWcMatch } from "@/lib/queries/wc/matches";
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchAnalysis } from "@/components/world-cup/wc-match-analysis";
+import { PredictCta } from "@/components/predict/predict-cta";
 
 /** Prerender all 104 match numbers (stable FIFA 1–104). */
 export async function generateStaticParams() {
@@ -67,6 +69,9 @@ export default async function WcMatchPage({
 
         <div className="space-y-8 stagger-children">
           <WcMatchHeader match={match} />
+          <Suspense fallback={null}>
+            <PredictCta matchNo={n} />
+          </Suspense>
           <WcMatchAnalysis />
         </div>
       </div>
