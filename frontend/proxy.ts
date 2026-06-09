@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { updateSession } from "@/lib/supabase/middleware";
 
 /**
  * Simple IP-based rate limiter.
@@ -31,7 +32,7 @@ function cleanup() {
   }
 }
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   cleanup();
 
   // Get client IP — Vercel provides this via x-forwarded-for
@@ -62,7 +63,9 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  // Not throttled — refresh the Supabase auth session and return its response
+  // (keeps session cookies in sync). See lib/supabase/middleware.ts.
+  return updateSession(request);
 }
 
 // Only run on pages and API routes — skip static files, images, etc.
