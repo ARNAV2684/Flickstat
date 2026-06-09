@@ -36,15 +36,18 @@ Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/pla
 - **D3 Squad folded** — no junction; `wc_players` carries `lens_wc_team_id` + `shirt_number`
   (a player is in exactly one 2026 squad). Mirrors `players.current_team_id`.
 
-**Tables (24):**
-- *Canonical / structure / history (11 + enum):* `wc_groups`, `wc_teams` (national teams;
-  has `fifa_code`, `badge_url`, `logo_url`, `colour_primary`, `colour_secondary`,
-  `wc_group_id`), `wc_players` (incl. folded squad + `is_legend`), `wc_matches` (stage,
-  bracket slots, `bsd_event_id`, `feeds_into_match_id`), `wc_group_standings`,
-  `wc_player_external_ids`, `wc_team_external_ids`, `wc_match_external_ids`,
-  `wc_player_aliases`, `wc_team_history`, `wc_player_history`; enum `wc_finish_enum`
+**Tables (26):**
+- *Canonical / structure / history / honours (12 + enum):* `wc_groups`, `wc_teams`
+  (national teams; has `fifa_code`, `badge_url`, `logo_url`, `colour_primary`,
+  `colour_secondary`, `wc_group_id`), `wc_players` (incl. folded squad + `is_legend`),
+  `wc_matches` (stage, bracket slots, `bsd_event_id`, `feeds_into_match_id`),
+  `wc_group_standings`, `wc_player_external_ids`, `wc_team_external_ids`,
+  `wc_match_external_ids`, `wc_player_aliases`, `wc_team_history`, `wc_player_history`,
+  **`wc_player_honours`** (trophy cabinet, added PR #56 — read directly via PostgREST,
+  not yet folded into the consolidated profile RPC); enum `wc_finish_enum`
   ('Winner'…'Group stage').
-- *Raw (11):* `wc_raw_transfermarkt_players`, `wc_raw_transfermarkt_teams`,
+- *Raw (12):* `wc_raw_transfermarkt_players`, `wc_raw_transfermarkt_teams`,
+  **`wc_raw_transfermarkt_squad`** (added PR #53 — TM nation → player linkage),
   `wc_raw_whoscored_player_profiles`, `wc_raw_whoscored_events_players`,
   `wc_raw_whoscored_lineups`, `wc_raw_whoscored_matches`, `wc_raw_bsd_matches`,
   `wc_raw_bsd_shots`, `wc_raw_bsd_player_stats`, `wc_raw_thesportsdb_players`,
@@ -55,6 +58,13 @@ Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/pla
 **Provider ID suffixes:** `_tm`, `_ws`, `_tsdb`, `_bsd`. **Transfermarkt is master** for
 canonical WC players (same rule as EPL). Map BSD `event_id` → `lens_wc_match_id` in
 `wc_match_external_ids` (provider='bsd') and `wc_matches.bsd_event_id`.
+
+**Player slugs (collision-safe, migration `wc_player_slug_collisions_v1`):**
+Three-tier policy in `wc_player_slug_map()` — bare `wc_slugify(normalized_name)` if
+unique; else `…-<fifa_code>` if unique within nation; else
+`…-<fifa>-<first 4 hex of lens_wc_player_id>`. Used by both
+`get_all_wc_player_slugs` (generateStaticParams) and `get_wc_player_full_profile` (resolution).
+Real cases in 2026: `emiliano-martinez-arg` / `-uru`; `danilo-bra-0df4` / `-b29a`.
 
 ## World Cup 2026 — Scrapers (BUILT; resolver next)
 
