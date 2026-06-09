@@ -34,15 +34,6 @@ export function LoginForm({
             Continue with Google
           </button>
         </form>
-        <form action={signInWithOAuth.bind(null, "apple")}>
-          <input type="hidden" name="next" value={next} />
-          <button
-            type="submit"
-            className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[14px] font-medium text-white transition hover:bg-white/[0.06]"
-          >
-            Continue with Apple
-          </button>
-        </form>
       </div>
 
       <div className="flex items-center gap-3">
