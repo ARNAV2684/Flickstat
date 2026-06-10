@@ -2,31 +2,34 @@
 
 import { useState, useTransition } from "react";
 import {
-  buildFlanksFromWhoscored,
-  type BuildFlanksResult,
-} from "@/lib/actions/build-flanks";
+  buildWhoscoredActuals,
+  type BuildWhoscoredResult,
+} from "@/lib/actions/build-whoscored-actuals";
 
-export function BuildFlanksControl() {
+export function BuildWhoscoredControl() {
   const [matchNo, setMatchNo] = useState(1);
   const [whoscoredMatchId, setWhoscoredMatchId] = useState("");
   const [isPending, startTransition] = useTransition();
-  const [result, setResult] = useState<BuildFlanksResult | null>(null);
+  const [result, setResult] = useState<BuildWhoscoredResult | null>(null);
 
   function run() {
     setResult(null);
     startTransition(async () => {
-      setResult(await buildFlanksFromWhoscored(matchNo, whoscoredMatchId));
+      setResult(await buildWhoscoredActuals(matchNo, whoscoredMatchId));
     });
   }
 
   return (
     <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
       <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
-        Build flanks actual (WhoScored)
+        Build actuals from WhoScored
       </p>
       <p className="mt-1 mb-4 text-[13px] text-white/50">
-        Aggregates final-third entries from <code className="font-mono text-[12px] text-white/70">wc_raw_whoscored_events_players</code> into
-        the L/C/R split per team and upserts into <code className="font-mono text-[12px] text-white/70">pg_actuals</code>. Needs the WhoScored events scraper to have run first.
+        Flanks (final-third entries per channel) from{" "}
+        <code className="font-mono text-[12px] text-white/70">wc_raw_whoscored_events_players</code>{" "}
+        and Formation from{" "}
+        <code className="font-mono text-[12px] text-white/70">wc_raw_whoscored_lineups</code>. Skips
+        whichever source isn&apos;t scraped yet.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-[13px] text-white/60">
@@ -46,7 +49,7 @@ export function BuildFlanksControl() {
             type="text"
             value={whoscoredMatchId}
             onChange={(e) => setWhoscoredMatchId(e.target.value)}
-            placeholder="e.g. 1234567"
+            placeholder="e.g. 1953853"
             className="w-36 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[14px] text-white placeholder:text-white/35 focus:border-white/20 focus:outline-none"
           />
         </label>
@@ -55,7 +58,7 @@ export function BuildFlanksControl() {
           disabled={isPending || !whoscoredMatchId}
           className="rounded-lg bg-white px-4 py-2 text-[14px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
         >
-          {isPending ? "Building…" : "Build flanks"}
+          {isPending ? "Building…" : "Build WhoScored"}
         </button>
       </div>
       {result && (
@@ -63,7 +66,7 @@ export function BuildFlanksControl() {
           className={`mt-3 text-[13px] ${result.ok ? "text-green-400" : "text-red-400"}`}
         >
           {result.ok
-            ? `Wrote flanks actual for match ${result.matchNo}.`
+            ? `Wrote ${result.written.join(", ") || "—"}${result.skipped.length ? ` · skipped ${result.skipped.join(", ")}` : ""}.`
             : result.error}
         </p>
       )}

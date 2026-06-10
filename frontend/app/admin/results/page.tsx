@@ -5,7 +5,7 @@ import { getUser } from "@/lib/auth/dal";
 import { isAdminEmail } from "@/lib/auth/is-admin";
 import { ReleaseControl } from "@/components/admin/release-control";
 import { BuildActualsControl } from "@/components/admin/build-actuals-control";
-import { BuildFlanksControl } from "@/components/admin/build-flanks-control";
+import { BuildWhoscoredControl } from "@/components/admin/build-whoscored-control";
 
 export const metadata: Metadata = {
   title: "Admin · Release results",
@@ -29,7 +29,7 @@ async function Gate() {
   return (
     <div className="flex flex-col gap-4">
       <BuildActualsControl />
-      <BuildFlanksControl />
+      <BuildWhoscoredControl />
       <ReleaseControl />
     </div>
   );
