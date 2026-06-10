@@ -425,6 +425,258 @@ def phase_whoscored() -> None:
     resolve_players_ws()
 
 
+# ─── PHASE 4: BSD → CANONICAL (teams + players bridge) ──
+
+import re
+
+# BSD-name → canonical: fuzzier than WhoScored since we have no dob to anchor.
+# Squad is small (~26 per nation) so candidate space is narrow; threshold can
+# afford to be permissive. Lower bound matches the WS surname gate.
+BSD_NAME_MIN = 85
+# Surname-anchored fallback: BSD often ships "A. Maamar" while canonical has
+# "Achraf Maamar" — a token_sort score in the 60-80s. Strip the initials, match
+# the surname alone against canonical last_name. Stricter threshold (no
+# first-name corroboration) AND must be a UNIQUE-surname hit within the squad.
+BSD_SURNAME_MIN = 90
+_INITIALS_RE = re.compile(r"^((?:[A-Z]\.\s*)+)(.+)$")
+
+# Editorial overrides for BSD names the fuzzy matcher can't disambiguate
+# (mononyms / nicknames). Keys are normalize_name'd BSD names; values are the
+# canonical wc_players.full_name (also normalised before lookup). Mirrors the
+# WhoScored _ws_overrides.json convention — small, hand-verified, additive.
+_BSD_ALIASES: dict[str, str] = {
+    "bono": "Yassine Bounou",   # Morocco GK
+}
+
+
+def _bsd_surname(name: str) -> str | None:
+    """Extract surname when the BSD name looks like '<initials> <surname>'.
+    Returns None for full-name strings (no initial pattern at the start)."""
+    m = _INITIALS_RE.match(name.strip())
+    return m.group(2).strip() if m else None
+
+
+def resolve_teams_bsd() -> dict[int, str]:
+    """Map every BSD team_id seen in `wc_raw_bsd_matches` to canonical
+    `lens_wc_team_id` by normalized country name. Writes
+    `wc_team_external_ids(provider='bsd')`. Returns {bsd_team_id: lens_wc_team_id}.
+    """
+    # Existing canonical teams + already-bridged BSD ids.
+    teams = supabase.table("wc_teams").select(
+        "lens_wc_team_id,country_name,normalized_name").execute().data or []
+    by_norm = {t["normalized_name"]: t["lens_wc_team_id"] for t in teams}
+
+    existing = supabase.table("wc_team_external_ids").select(
+        "external_id,lens_wc_team_id").eq("provider", "bsd").execute().data or []
+    bridged: dict[int, str] = {}
+    for r in existing:
+        try:
+            bridged[int(r["external_id"])] = r["lens_wc_team_id"]
+        except (TypeError, ValueError):
+            pass
+
+    # All (bsd_team_id, name) pairs from BSD matches.
+    raws = supabase.table("wc_raw_bsd_matches").select(
+        "home_team_id,home_team,away_team_id,away_team").execute().data or []
+    candidates: dict[int, str] = {}
+    for r in raws:
+        for tid, name in (
+            (r.get("home_team_id"), r.get("home_team")),
+            (r.get("away_team_id"), r.get("away_team")),
+        ):
+            if tid is not None and name and tid not in candidates:
+                candidates[tid] = name
+
+    out: dict[int, str] = dict(bridged)
+    new_rows: list[dict] = []
+    unmatched: list[tuple[int, str]] = []
+    for bsd_tid, name in candidates.items():
+        if bsd_tid in bridged:
+            continue
+        lens = by_norm.get(normalize_name(name))
+        if lens is None:
+            # Light fuzz fallback for cases like "USA" vs "United States" (rare —
+            # the BSD team name is generally the official short country name).
+            best, best_score = None, 0
+            for norm, lid in by_norm.items():
+                s = max(fuzz.token_sort_ratio(normalize_name(name), norm),
+                        fuzz.partial_ratio(normalize_name(name), norm))
+                if s > best_score:
+                    best, best_score = lid, s
+            if best_score >= 90:
+                lens = best
+        if lens is None:
+            unmatched.append((bsd_tid, name))
+            continue
+        out[bsd_tid] = lens
+        new_rows.append({
+            "lens_wc_team_id": lens,
+            "provider": "bsd",
+            "external_id": str(bsd_tid),
+            "provider_name": name,
+        })
+
+    if new_rows:
+        supabase.table("wc_team_external_ids").upsert(
+            new_rows, on_conflict="provider,external_id").execute()
+
+    logger.info(
+        f"BSD teams: {len(out)} bridged "
+        f"(+{len(new_rows)} new; {len(unmatched)} unmatched)"
+    )
+    for tid, name in unmatched:
+        logger.warning(f"  unmatched BSD team {tid}: {name!r}")
+    return out
+
+
+def resolve_players_bsd(team_map: dict[int, str]) -> dict:
+    """Map every (bsd_team_id, bsd_player_id, name) row in wc_raw_bsd_lineups
+    to canonical lens_wc_player_id by fuzzy name match within the resolved
+    team's squad. Writes wc_player_external_ids(provider='bsd'). Idempotent.
+
+    Strategy:
+    - Normalize the lineup name + candidate name (accent-fold + lowercase).
+    - rapidfuzz token_sort + partial; accept the best candidate if its score
+      clears BSD_NAME_MIN.
+    - Greedy assignment: same bsd_player_id may appear across many matches —
+      keep ONE row per bsd_player_id (skip subsequent collisions).
+    """
+    # Existing bridges (skip already-mapped player ids).
+    existing = supabase.table("wc_player_external_ids").select(
+        "external_id").eq("provider", "bsd").execute().data or []
+    already_mapped = {r["external_id"] for r in existing}
+
+    # Canonical players grouped by team for narrow candidate spaces.
+    players = supabase.table("wc_players").select(
+        "lens_wc_player_id,full_name,normalized_name,last_name,lens_wc_team_id"
+    ).is_("deleted_at", "null").execute().data or []
+    by_team: dict[str, list[dict]] = defaultdict(list)
+    for p in players:
+        if p.get("lens_wc_team_id"):
+            by_team[p["lens_wc_team_id"]].append(p)
+
+    # Aliases for the mononym/nickname fallback ("Bono" → Yassine Bounou).
+    aliases = supabase.table("wc_player_aliases").select(
+        "lens_wc_player_id,alias").execute().data or []
+    by_lens_to_aliases: dict[str, list[str]] = defaultdict(list)
+    for a in aliases:
+        by_lens_to_aliases[a["lens_wc_player_id"]].append(normalize_name(a["alias"]))
+
+    # All BSD lineup rows (deduplicated by bsd_player_id — first seen wins).
+    lineups = supabase.table("wc_raw_bsd_lineups").select(
+        "bsd_player_id,bsd_team_id,name").execute().data or []
+    seen: dict[int, dict] = {}
+    for r in lineups:
+        pid = r.get("bsd_player_id")
+        if pid is None or pid in seen:
+            continue
+        seen[pid] = r
+
+    new_rows: list[dict] = []
+    matched = unmatched = no_team = 0
+    weak: list[tuple[int, str, int]] = []
+    for pid, r in seen.items():
+        if str(pid) in already_mapped:
+            matched += 1
+            continue
+        lens_team = team_map.get(r["bsd_team_id"]) if r.get("bsd_team_id") else None
+        if lens_team is None:
+            no_team += 1
+            continue
+        cands = by_team.get(lens_team, [])
+        if not cands:
+            no_team += 1
+            continue
+        bsd_norm = normalize_name(r.get("name") or "")
+        # Editorial override (mononyms / nicknames) before fuzzy.
+        if bsd_norm in _BSD_ALIASES:
+            target_norm = normalize_name(_BSD_ALIASES[bsd_norm])
+            hits = [c for c in cands if c["normalized_name"] == target_norm]
+            if len(hits) == 1:
+                best, best_score = hits[0], 100
+                new_rows.append({
+                    "lens_wc_player_id": best["lens_wc_player_id"],
+                    "provider": "bsd",
+                    "external_id": str(pid),
+                    "provider_player_name": r.get("name"),
+                    "provider_team_name": None,
+                })
+                matched += 1
+                continue
+        best, best_score = None, 0
+        for c in cands:
+            s = max(
+                fuzz.token_sort_ratio(bsd_norm, c["normalized_name"]),
+                fuzz.partial_ratio(bsd_norm, c["normalized_name"]),
+            )
+            if s > best_score:
+                best, best_score = c, s
+        if best is None or best_score < BSD_NAME_MIN:
+            # Fallback 1 — surname-anchored. "A. Maamar" → "Maamar" vs last_name.
+            # Must be a UNIQUE-surname hit in the squad to avoid claiming the
+            # wrong player when two surnames share the same root.
+            surname = _bsd_surname(r.get("name") or "")
+            if surname:
+                surname_n = normalize_name(surname)
+                hits = []
+                for c in cands:
+                    last_n = normalize_name(c.get("last_name") or "")
+                    if not last_n:
+                        continue
+                    s = max(
+                        fuzz.token_sort_ratio(surname_n, last_n),
+                        fuzz.partial_ratio(surname_n, last_n),
+                    )
+                    if s >= BSD_SURNAME_MIN:
+                        hits.append((c, s))
+                if len(hits) == 1:
+                    best, best_score = hits[0]
+            # Fallback 2 — alias check (mononym / nickname). "Bono" → Bounou.
+            if best is None or best_score < BSD_NAME_MIN:
+                bsd_n = normalize_name(r.get("name") or "")
+                alias_hits = [
+                    c for c in cands
+                    if bsd_n in by_lens_to_aliases.get(c["lens_wc_player_id"], [])
+                ]
+                if len(alias_hits) == 1:
+                    best, best_score = alias_hits[0], 100
+        if best is None or best_score < BSD_NAME_MIN:
+            unmatched += 1
+            weak.append((pid, r.get("name") or "", best_score))
+            continue
+        new_rows.append({
+            "lens_wc_player_id": best["lens_wc_player_id"],
+            "provider": "bsd",
+            "external_id": str(pid),
+            "provider_player_name": r.get("name"),
+            "provider_team_name": None,
+        })
+        matched += 1
+
+    if new_rows:
+        for i in range(0, len(new_rows), 500):
+            supabase.table("wc_player_external_ids").upsert(
+                new_rows[i:i + 500], on_conflict="provider,external_id").execute()
+
+    logger.info(
+        f"BSD players: {matched} bridged (+{len(new_rows)} new), "
+        f"{unmatched} unmatched, {no_team} skipped (team not resolved or no squad)"
+    )
+    for pid, name, score in weak[:10]:
+        logger.warning(f"  unmatched BSD player {pid} ({name!r}): best score {score}")
+    if len(weak) > 10:
+        logger.warning(f"  ... and {len(weak)-10} more unmatched")
+    return {"matched": matched, "new": len(new_rows), "unmatched": unmatched, "no_team": no_team}
+
+
+def phase_bsd() -> None:
+    """Phase 4 — BSD → map onto canonical (teams + players)."""
+    logger.info("-" * 50)
+    logger.info("PHASE 4 - BSD -> map onto canonical")
+    team_map = resolve_teams_bsd()
+    resolve_players_bsd(team_map)
+
+
 # ─── VALIDATION (read-only health check) ────────────────
 
 def _fetch_all(table: str, columns: str, eq: dict | None = None,
@@ -517,10 +769,12 @@ def main(phase: str = "all"):
     # Teams always run first: cheap, idempotent, and players need the verein→lens map.
     team_map = phase_teams()
 
-    if phase in ("players", "whoscored", "all"):
-        phase_players(team_map)        # canonical players must exist before WS maps on
+    if phase in ("players", "whoscored", "bsd", "all"):
+        phase_players(team_map)        # canonical players must exist before WS/BSD map on
     if phase in ("whoscored", "all"):
         phase_whoscored()
+    if phase in ("bsd", "all"):
+        phase_bsd()                    # canonical players must exist (Phase 2) first
     if phase == "all":
         validate()                     # auto-check invariants after a full run
 
@@ -529,7 +783,8 @@ def main(phase: str = "all"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="WC 2026 Resolver")
-    parser.add_argument("--phase", choices=["teams", "players", "whoscored", "all", "validate"],
+    parser.add_argument("--phase",
+                        choices=["teams", "players", "whoscored", "bsd", "all", "validate"],
                         default="all", help="Which phase(s) to run")
     args = parser.parse_args()
     main(phase=args.phase)
