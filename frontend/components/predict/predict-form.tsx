@@ -1,0 +1,472 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { savePrediction, type SaveResult } from "@/lib/actions/predictions";
+import { ShotMapInput } from "@/components/predict/shot-map-input";
+import { FormationInput } from "@/components/predict/formation-input";
+import { PassLinksInput } from "@/components/predict/pass-links-input";
+import type {
+  FlanksPayload,
+  FormationPayload,
+  MatchLineups,
+  PassLinksPayload,
+  PossessionPayload,
+  PredictionDimension,
+  PredictionItem,
+  ShotMapPayload,
+  ShotsOnTargetPayload,
+} from "@/types/prediction";
+
+interface TeamInfo {
+  name: string;
+  color: string;
+  badge: string | null;
+}
+
+interface Props {
+  matchNo: number;
+  home: TeamInfo;
+  away: TeamInfo;
+  isAuthed: boolean;
+  lineupsOpen: boolean;
+  players: MatchLineups;
+  existingItems: PredictionItem[];
+  existingBanker: PredictionDimension | null;
+}
+
+type Channels = { left: number; center: number; right: number };
+
+function findPayload<T>(
+  items: PredictionItem[],
+  dim: PredictionDimension,
+): T | undefined {
+  return items.find((i) => i.dimension === dim)?.payload as T | undefined;
+}
+
+/** Normalise three raw channel values to integer percentages summing to 100. */
+function normChannels(z: Channels): Channels {
+  const total = z.left + z.center + z.right || 1;
+  const left = Math.round((z.left / total) * 100);
+  const center = Math.round((z.center / total) * 100);
+  return { left, center, right: 100 - left - center };
+}
+
+const DIMENSION_LABELS: Record<string, string> = {
+  possession: "Possession",
+  shots_on_target: "Shots on target",
+  flanks: "Attack by flanks",
+  shot_map: "Shot map",
+  formation: "Formation",
+  pass_links: "Pass connections",
+};
+
+export function PredictForm({
+  matchNo,
+  home,
+  away,
+  isAuthed,
+  lineupsOpen,
+  players,
+  existingItems,
+  existingBanker,
+}: Props) {
+  const router = useRouter();
+  const draftKey = `flickstat:predict:${matchNo}`;
+  const poss0 = findPayload<PossessionPayload>(existingItems, "possession");
+  const sot0 = findPayload<ShotsOnTargetPayload>(existingItems, "shots_on_target");
+  const fl0 = findPayload<FlanksPayload>(existingItems, "flanks");
+  const sm0 = findPayload<ShotMapPayload>(existingItems, "shot_map");
+  const fm0 = findPayload<FormationPayload>(existingItems, "formation");
+  const pl0 = findPayload<PassLinksPayload>(existingItems, "pass_links");
+
+  const [possession, setPossession] = useState(poss0?.home ?? 50);
+  const [sot, setSot] = useState({
+    home: sot0?.home ?? 3,
+    away: sot0?.away ?? 3,
+  });
+  const [flanks, setFlanks] = useState<FlanksPayload>(
+    fl0 ?? {
+      home: { left: 33, center: 34, right: 33 },
+      away: { left: 33, center: 34, right: 33 },
+    },
+  );
+  const [shots, setShots] = useState<ShotMapPayload>(
+    sm0 ?? { home: [], away: [] },
+  );
+  const [formation, setFormation] = useState<FormationPayload>(
+    fm0 ?? { home: "4-3-3", away: "4-3-3" },
+  );
+  const [passLinks, setPassLinks] = useState<PassLinksPayload>(
+    pl0 ?? { home: [], away: [] },
+  );
+  const [banker, setBanker] = useState<PredictionDimension | null>(
+    existingBanker,
+  );
+
+  const [isPending, startTransition] = useTransition();
+  const [result, setResult] = useState<SaveResult | null>(null);
+
+  // Restore an anonymous draft saved before a login round-trip (only when there
+  // is no server entry, which always wins). Client-only to avoid hydration drift.
+  useEffect(() => {
+    if (existingItems.length > 0) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (typeof d.possession === "number") setPossession(d.possession);
+      if (d.sot) setSot(d.sot);
+      if (d.flanks) setFlanks(d.flanks);
+      if (d.shots) setShots(d.shots);
+      if (d.formation) setFormation(d.formation);
+      if (d.passLinks) setPassLinks(d.passLinks);
+      if (d.banker !== undefined) setBanker(d.banker);
+    } catch {
+      /* ignore corrupt draft */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function submit() {
+    setResult(null);
+
+    // Not signed in: stash the draft and send to login; they return here and
+    // tap Submit again to lock in. Keeps the flow open to everyone.
+    if (!isAuthed) {
+      try {
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({ possession, sot, flanks, shots, formation, passLinks, banker }),
+        );
+      } catch {
+        /* private mode / storage full — proceed to login anyway */
+      }
+      router.push(
+        `/login?next=${encodeURIComponent(`/worldcup/match/${matchNo}/predict`)}`,
+      );
+      return;
+    }
+
+    const items: { dimension: PredictionDimension; payload: unknown }[] = [
+      { dimension: "possession", payload: { home: possession } },
+      {
+        dimension: "shots_on_target",
+        payload: { home: sot.home, away: sot.away },
+      },
+      {
+        dimension: "flanks",
+        payload: {
+          home: normChannels(flanks.home),
+          away: normChannels(flanks.away),
+        },
+      },
+      { dimension: "shot_map", payload: shots },
+    ];
+    if (lineupsOpen) {
+      items.push({ dimension: "formation", payload: formation });
+      items.push({ dimension: "pass_links", payload: passLinks });
+    }
+    startTransition(async () => {
+      const res = await savePrediction({ matchNo, banker, items });
+      if (res.ok) {
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {
+          /* ignore */
+        }
+      }
+      setResult(res);
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* How it works */}
+      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 text-[12px] leading-relaxed text-white/55">
+        <p className="mb-1 text-[13px] font-semibold text-white/75">How it works</p>
+        Predict how the match will play out below — drag the sliders, tap the pitch
+        to place shots. It&apos;s all interactive; sign in only when you&apos;re ready to
+        lock in. You can edit until kickoff.
+        <span className="mt-2 block">
+          <span className="font-semibold text-amber-300">★ Banker</span> — tap it on the
+          one prediction you&apos;re most confident about. That dimension scores{" "}
+          <span className="font-semibold text-white/80">double</span> (one banker per match).
+        </span>
+      </div>
+
+      {/* Possession */}
+      <Section
+        title="Possession"
+        desc="Your predicted share of the ball between the two teams."
+        dim="possession"
+        banker={banker}
+        setBanker={setBanker}
+      >
+        <div className="flex items-center justify-between text-[13px] font-mono mb-2">
+          <span style={{ color: home.color }}>{possession}%</span>
+          <span className="text-white/35">{home.name} vs {away.name}</span>
+          <span style={{ color: away.color }}>{100 - possession}%</span>
+        </div>
+        <div className="flex h-2 w-full overflow-hidden rounded-full">
+          <div style={{ width: `${possession}%`, background: home.color }} />
+          <div style={{ width: `${100 - possession}%`, background: away.color }} />
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={possession}
+          onChange={(e) => setPossession(Number(e.target.value))}
+          className="mt-3 w-full accent-white"
+          aria-label="Home possession percentage"
+        />
+      </Section>
+
+      {/* Shots on target */}
+      <Section
+        title="Shots on target"
+        desc="How many shots on target each team will register."
+        dim="shots_on_target"
+        banker={banker}
+        setBanker={setBanker}
+      >
+        <div className="flex items-center justify-around">
+          <Stepper
+            label={home.name}
+            color={home.color}
+            value={sot.home}
+            onChange={(v) => setSot((s) => ({ ...s, home: v }))}
+          />
+          <Stepper
+            label={away.name}
+            color={away.color}
+            value={sot.away}
+            onChange={(v) => setSot((s) => ({ ...s, away: v }))}
+          />
+        </div>
+      </Section>
+
+      {/* Attack by flanks */}
+      <Section
+        title="Attack by flanks"
+        desc="Share of each team's final-third entries by channel — auto-normalised to 100%."
+        dim="flanks"
+        banker={banker}
+        setBanker={setBanker}
+      >
+        <div className="grid grid-cols-2 gap-4">
+          <ChannelGrid
+            team={home}
+            value={flanks.home}
+            onChange={(z) => setFlanks((f) => ({ ...f, home: z }))}
+          />
+          <ChannelGrid
+            team={away}
+            value={flanks.away}
+            onChange={(z) => setFlanks((f) => ({ ...f, away: z }))}
+          />
+        </div>
+      </Section>
+
+      {/* Shot map */}
+      <Section
+        title="Shot map"
+        desc="Place where you think each team's shots will come from."
+        dim="shot_map"
+        banker={banker}
+        setBanker={setBanker}
+      >
+        <ShotMapInput value={shots} onChange={setShots} home={home} away={away} />
+      </Section>
+
+      {/* Lineup-gated dimensions — open ~1h before kickoff when the XI drops */}
+      {lineupsOpen && (
+        <>
+          <Section
+            title="Formation"
+            desc="The shape you think each team will line up in."
+            dim="formation"
+            banker={banker}
+            setBanker={setBanker}
+          >
+            <FormationInput
+              value={formation}
+              onChange={setFormation}
+              home={home}
+              away={away}
+            />
+          </Section>
+
+          <Section
+            title="Pass connections"
+            desc="The strongest passing partnerships you expect (up to 3 per team)."
+            dim="pass_links"
+            banker={banker}
+            setBanker={setBanker}
+          >
+            <PassLinksInput
+              value={passLinks}
+              onChange={setPassLinks}
+              home={{ name: home.name, color: home.color, players: players.home }}
+              away={{ name: away.name, color: away.color, players: players.away }}
+            />
+          </Section>
+        </>
+      )}
+
+      {/* Submit */}
+      <div className="sticky bottom-3 mt-2">
+        <button
+          onClick={submit}
+          disabled={isPending}
+          className="w-full rounded-lg bg-white px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+        >
+          {isPending
+            ? "Saving…"
+            : isAuthed
+              ? "Submit prediction"
+              : "Sign in to lock in"}
+        </button>
+        {!isAuthed && !result && (
+          <p className="mt-2 text-center text-[12px] text-white/40">
+            Play freely — sign in only when you&apos;re ready to lock in and join the leaderboard.
+          </p>
+        )}
+        {result && (
+          <p
+            className={`mt-2 text-center text-[13px] ${
+              result.ok ? "text-green-400" : "text-red-400"
+            }`}
+          >
+            {result.ok
+              ? `Locked in${banker ? ` · banker: ${DIMENSION_LABELS[banker] ?? banker}` : ""}. Editable until kickoff.`
+              : result.error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  desc,
+  dim,
+  banker,
+  setBanker,
+  children,
+}: {
+  title: string;
+  desc?: string;
+  dim: PredictionDimension;
+  banker: PredictionDimension | null;
+  setBanker: (d: PredictionDimension | null) => void;
+  children: React.ReactNode;
+}) {
+  const isBanker = banker === dim;
+  return (
+    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4">
+      <div className="flex items-center justify-between mb-2">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+          {title}
+        </p>
+        <button
+          onClick={() => setBanker(isBanker ? null : dim)}
+          title="Score this prediction double — pick the one you're most confident about (one per match)."
+          className={`font-mono text-[10px] font-bold uppercase tracking-wider rounded border px-2 py-0.5 transition ${
+            isBanker
+              ? "border-amber-400/60 text-amber-300 bg-amber-400/10"
+              : "border-white/10 text-white/40 hover:text-white/70 hover:border-white/25"
+          }`}
+          aria-pressed={isBanker}
+        >
+          ★ Banker
+        </button>
+      </div>
+      {desc && <p className="mb-3 text-[11px] text-white/45">{desc}</p>}
+      {children}
+    </div>
+  );
+}
+
+function Stepper({
+  label,
+  color,
+  value,
+  onChange,
+}: {
+  label: string;
+  color: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <span className="text-[12px] font-semibold" style={{ color }}>
+        {label}
+      </span>
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => onChange(Math.max(0, value - 1))}
+          className="h-8 w-8 rounded-full border border-white/15 text-white/70 hover:bg-white/[0.06]"
+          aria-label={`Decrease ${label}`}
+        >
+          −
+        </button>
+        <span className="w-8 text-center font-mono text-[20px] font-bold text-white">
+          {value}
+        </span>
+        <button
+          onClick={() => onChange(Math.min(30, value + 1))}
+          className="h-8 w-8 rounded-full border border-white/15 text-white/70 hover:bg-white/[0.06]"
+          aria-label={`Increase ${label}`}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ChannelGrid({
+  team,
+  value,
+  onChange,
+}: {
+  team: TeamInfo;
+  value: Channels;
+  onChange: (z: Channels) => void;
+}) {
+  const pct = normChannels(value);
+  const keys: (keyof Channels)[] = ["left", "center", "right"];
+  const labels = { left: "L", center: "C", right: "R" };
+  return (
+    <div>
+      <p className="text-[12px] font-semibold mb-2 text-center" style={{ color: team.color }}>
+        {team.name}
+      </p>
+      <div className="flex flex-col gap-2">
+        {keys.map((k) => (
+          <div key={k} className="flex items-center gap-2">
+            <span className="w-4 font-mono text-[11px] text-white/45">
+              {labels[k]}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={value[k]}
+              onChange={(e) => onChange({ ...value, [k]: Number(e.target.value) })}
+              className="flex-1 accent-white"
+              aria-label={`${team.name} ${k} channel`}
+            />
+            <span className="w-9 text-right font-mono text-[11px] text-white/70">
+              {pct[k]}%
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

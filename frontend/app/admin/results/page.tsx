@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { getUser } from "@/lib/auth/dal";
+import { isAdminEmail } from "@/lib/auth/is-admin";
+import { ReleaseControl } from "@/components/admin/release-control";
+
+export const metadata: Metadata = {
+  title: "Admin · Release results",
+  robots: { index: false },
+};
+
+export default function AdminResultsPage() {
+  return (
+    <main className="mx-auto max-w-xl px-4 py-8">
+      <h1 className="mb-5 text-[20px] font-bold text-white">Admin · Results</h1>
+      <Suspense fallback={<div className="h-40" />}>
+        <Gate />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Gate() {
+  const user = await getUser();
+  if (!isAdminEmail(user?.email)) notFound();
+  return <ReleaseControl />;
+}
