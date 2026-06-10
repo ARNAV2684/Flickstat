@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getUser } from "@/lib/auth/dal";
 import { isAdminEmail } from "@/lib/auth/is-admin";
 import { ReleaseControl } from "@/components/admin/release-control";
+import { BuildActualsControl } from "@/components/admin/build-actuals-control";
 
 export const metadata: Metadata = {
   title: "Admin · Release results",
@@ -24,5 +25,10 @@ export default function AdminResultsPage() {
 async function Gate() {
   const user = await getUser();
   if (!isAdminEmail(user?.email)) notFound();
-  return <ReleaseControl />;
+  return (
+    <div className="flex flex-col gap-4">
+      <BuildActualsControl />
+      <ReleaseControl />
+    </div>
+  );
 }
