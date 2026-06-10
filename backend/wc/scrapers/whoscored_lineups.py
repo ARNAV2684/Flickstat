@@ -1,0 +1,311 @@
+"""
+World Cup 2026 — WhoScored Lineups & Formations Scraper
+========================================================
+Ported from `scrapers/whoscored_lineups.py` (EPL). Writes ONLY `wc_` tables:
+    wc_raw_whoscored_lineups
+
+Method:
+  Reads soccerdata's cached matchCentreData JSON files (populated by the
+  events scraper). For matches not yet cached, triggers a fetch via
+  read_events() to populate the cache, then reads the JSON.
+
+  Extracts:
+    - Formation per team (WhoScored "4231" → "4-2-3-1")
+    - All players with match-specific position codes (GK, DC, DMC, AMR, FW…)
+    - isFirstEleven (starter vs sub)
+    - Shirt numbers
+    - lineup_index (preserves source order so the formation grid lays out
+      correctly downstream — same convention as BSD lineups)
+
+WC table differences vs EPL: bare column names (`formation`, `position`,
+`shirt_number`), no `player_name_ws`, plus `lineup_index`. Unique key is
+(match_id_ws, player_id_ws).
+
+Resume protection:
+  Skip matches already in wc_raw_whoscored_lineups.
+
+WARP OFF for WhoScored Cloudflare. Pre-kickoff the WC competition has no
+WhoScored data — first useful run is post-Jun-11 2026.
+
+Usage:
+    python -m wc.scrapers.whoscored_lineups
+    python -m wc.scrapers.whoscored_lineups --limit 10
+    python -m wc.scrapers.whoscored_lineups --match-id 1234567
+"""
+
+import argparse
+import json
+import os
+import random
+import time
+from datetime import date
+from pathlib import Path
+
+import soccerdata as sd
+
+from db.client import supabase
+from utils.logger import get_logger
+
+logger = get_logger("wc.scrapers.whoscored_lineups")
+
+# ─── CONFIG ─────────────────────────────────────────────────────────────────
+
+COMPETITION = "FIFA World Cup"
+SEASON      = "2026"
+LEAGUE      = "INT-World Cup"
+
+# soccerdata cache path. For EPL it's "ENG-Premier League_2526" (start+end
+# year of a cross-year season). WC 2026 is a single-year tournament, so
+# soccerdata's exact subdir name is best confirmed by inspecting
+# `~/soccerdata/data/WhoScored/events/` after the events scraper's first
+# run. If it differs, override via env var WC_WS_CACHE_DIR.
+DEFAULT_CACHE_SUBDIR = f"{LEAGUE}_2526"
+CACHE_DIR = Path(
+    os.environ.get(
+        "WC_WS_CACHE_DIR",
+        str(Path(os.path.expanduser("~")) / "soccerdata" / "data" / "WhoScored"
+            / "events" / DEFAULT_CACHE_SUBDIR),
+    )
+)
+
+BATCH_SIZE  = 500
+SLEEP_RANGE = (4, 7)
+RETRY_SLEEP = 90
+
+
+# ─── SOCCERDATA INIT (lazy) ─────────────────────────────────────────────────
+
+_ws: sd.WhoScored | None = None
+
+def _ws_client() -> sd.WhoScored:
+    global _ws
+    if _ws is None:
+        _ws = sd.WhoScored(leagues=LEAGUE, seasons=SEASON, no_cache=False)
+    return _ws
+
+
+# ─── HELPERS ────────────────────────────────────────────────────────────────
+
+def normalize_formation(raw: str | None) -> str | None:
+    """WhoScored "4231" → "4-2-3-1"; already-hyphenated strings pass through."""
+    if not raw:
+        return None
+    if "-" in raw:
+        return raw
+    return "-".join(raw)
+
+
+def _safe_str(val):
+    return None if val is None else str(val)
+
+
+def _safe_int(val):
+    if val is None:
+        return None
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
+# ─── PLAYED MATCHES (from wc_raw_whoscored_matches) ─────────────────────────
+
+def load_played_matches() -> list[dict]:
+    today = date.today().isoformat()
+    out: list[dict] = []
+    offset = 0
+    while True:
+        res = (
+            supabase.table("wc_raw_whoscored_matches")
+            .select("whoscored_match_id, match_date, home_team, away_team")
+            .lte("match_date", today)
+            .order("match_date", desc=True)
+            .range(offset, offset + 999)
+            .execute()
+        )
+        if not res.data:
+            break
+        out.extend(res.data)
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    logger.info(f"Found {len(out)} played matches in DB")
+    return out
+
+
+# ─── RESUME PROTECTION ──────────────────────────────────────────────────────
+
+def get_existing_lineup_match_ids() -> set[str]:
+    """Distinct match_id_ws already in wc_raw_whoscored_lineups."""
+    existing: set[str] = set()
+    offset = 0
+    while True:
+        res = (
+            supabase.table("wc_raw_whoscored_lineups")
+            .select("match_id_ws")
+            .range(offset, offset + 999)
+            .execute()
+        )
+        if not res.data:
+            break
+        for r in res.data:
+            existing.add(str(r["match_id_ws"]))
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    logger.info(f"Already have lineups for {len(existing)} matches")
+    return existing
+
+
+# ─── READ MATCH JSON (cache-first) ──────────────────────────────────────────
+
+def read_match_json(game_id: int) -> dict | None:
+    """Read matchCentreData JSON from soccerdata's cache. Triggers a fetch
+    via read_events() if the cache is empty/stale."""
+    cache_file = CACHE_DIR / f"{game_id}.json"
+
+    if cache_file.exists():
+        try:
+            with open(cache_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and "home" in data:
+                return data
+            if data is None:
+                logger.info(f"  cached None for {game_id} — re-fetching")
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning(f"  bad cache for {game_id}: {e} — re-fetching")
+
+    logger.info(f"  fetching {game_id} via soccerdata")
+    ws = _ws_client()
+    try:
+        ws.read_events(match_id=[game_id])
+    except Exception:
+        logger.warning(f"  rate limited on {game_id} — sleeping {RETRY_SLEEP}s")
+        time.sleep(RETRY_SLEEP)
+        try:
+            ws.read_events(match_id=[game_id])
+        except Exception as e:
+            logger.error(f"  failed to fetch {game_id}: {e}")
+            return None
+
+    if cache_file.exists():
+        try:
+            with open(cache_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and "home" in data:
+                return data
+        except OSError:
+            pass
+    return None
+
+
+# ─── EXTRACT LINEUPS ────────────────────────────────────────────────────────
+
+def extract_lineups(game_id: int, match_data: dict) -> list[dict]:
+    """Flatten home + away into wc_raw_whoscored_lineups rows."""
+    rows: list[dict] = []
+    for side in ("home", "away"):
+        team_data = match_data.get(side)
+        if not team_data:
+            logger.warning(f"  no {side} data for {game_id}")
+            continue
+        team_name = team_data.get("name", "Unknown")
+
+        formation = None
+        formations = team_data.get("formations") or []
+        if formations:
+            formation = normalize_formation(formations[0].get("formationName"))
+
+        players = team_data.get("players") or []
+        if not players:
+            logger.warning(f"  no players for {team_name} ({game_id})")
+            continue
+
+        # lineup_index preserves source order — WhoScored lists tactically
+        # (GK → defence → midfield → attack), and downstream rendering needs
+        # that order to lay out a formation diagram correctly. Per-side index.
+        for idx, p in enumerate(players):
+            rows.append({
+                "match_id_ws":   str(game_id),
+                "team_name_ws":  team_name,
+                "formation":     formation,
+                "player_id_ws":  _safe_str(p.get("playerId")),
+                "position":      p.get("position"),
+                "is_starter":    bool(p.get("isFirstEleven", False)),
+                "shirt_number":  _safe_int(p.get("shirtNo")),
+                "lineup_index":  idx,
+            })
+    return rows
+
+
+# ─── PROCESS MATCH ──────────────────────────────────────────────────────────
+
+def process_match(game_id: int, home: str, away: str) -> bool:
+    logger.info(f"Processing {game_id} ({home} vs {away})")
+    match_data = read_match_json(game_id)
+    if not match_data:
+        logger.info(f"  no data for {game_id} — skipping")
+        return False
+
+    rows = extract_lineups(game_id, match_data)
+    if not rows:
+        return False
+
+    starters = sum(1 for r in rows if r["is_starter"])
+    logger.info(f"  {starters} starters + {len(rows) - starters} subs")
+
+    for i in range(0, len(rows), BATCH_SIZE):
+        supabase.table("wc_raw_whoscored_lineups").upsert(
+            rows[i:i + BATCH_SIZE],
+            on_conflict="match_id_ws,player_id_ws",
+        ).execute()
+    return True
+
+
+# ─── MAIN ───────────────────────────────────────────────────────────────────
+
+def main(limit: int | None = None, only_match_id: int | None = None) -> int:
+    logger.info("=" * 60)
+    logger.info(f"  WC WhoScored lineups ({COMPETITION} {SEASON})")
+    logger.info("=" * 60)
+
+    if only_match_id is not None:
+        process_match(only_match_id, "?", "?")
+        return 0
+
+    matches = load_played_matches()
+    existing = get_existing_lineup_match_ids()
+    remaining = [m for m in matches if str(m["whoscored_match_id"]) not in existing]
+    if limit:
+        remaining = remaining[:limit]
+    logger.info(f"To process: {len(remaining)}")
+
+    success = failed = cached = 0
+    for m in remaining:
+        gid = m["whoscored_match_id"]
+        cache_file = CACHE_DIR / f"{gid}.json"
+        was_cached = cache_file.exists()
+        ok = process_match(gid, m.get("home_team", "?"), m.get("away_team", "?"))
+        if ok:
+            success += 1
+            if was_cached:
+                cached += 1
+        else:
+            failed += 1
+        if not was_cached:
+            time.sleep(random.uniform(*SLEEP_RANGE))
+
+    logger.info("=" * 60)
+    logger.info(f"  DONE -- {success} processed ({cached} from cache), {failed} skipped")
+    logger.info("=" * 60)
+    return 0
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="WC WhoScored lineups scraper")
+    ap.add_argument("--limit", type=int, default=None,
+                    help="Max matches (most recent first)")
+    ap.add_argument("--match-id", type=int, default=None,
+                    help="Restrict to a single WhoScored match_id (backfill)")
+    args = ap.parse_args()
+    raise SystemExit(main(limit=args.limit, only_match_id=args.match_id))
