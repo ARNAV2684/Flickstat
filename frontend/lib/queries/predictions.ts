@@ -173,10 +173,16 @@ export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
 
   return data.map((r, i) => {
     const p = byId.get(r.user_id as string);
+    // The chosen username is the player's identity — lead with it (as @handle).
+    // Fall back to the display name, then Anonymous, for anyone who skipped
+    // /welcome and never set a handle.
+    const name = p?.username
+      ? `@${p.username}`
+      : p?.display_name ?? "Anonymous";
     return {
       rank: i + 1,
       user_id: r.user_id as string,
-      name: p?.display_name ?? p?.username ?? "Anonymous",
+      name,
       matches_played: r.matches_played as number,
       total_points: Number(r.total_points ?? 0),
       tactical_accuracy:

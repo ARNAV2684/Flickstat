@@ -33,6 +33,12 @@ const nextConfig: NextConfig = {
         hostname: "i.ytimg.com",
         pathname: "/vi/**",
       },
+      {
+        // Google account avatars (profiles.avatar_url from OAuth sign-in),
+        // shown in the header account nav.
+        protocol: "https",
+        hostname: "lh3.googleusercontent.com",
+      },
     ],
   },
 };
