@@ -9,6 +9,10 @@ import type { WcSeasonForm } from "@/types/wc";
  * mobile- and desktop-friendly while still exposing all the WhoScored stats.
  * Renders nothing when there's no form (minor-league players WhoScored doesn't
  * track) — those still get a totals/trophies-driven page.
+ *
+ * Competitions WhoScored only has a SUMMARY for (e.g. World Cup qualifiers —
+ * apps/goals/assists present but every detailed event stat 0) keep their summary
+ * row but are NOT expandable, so we never render a grid of zeros.
  */
 
 function HeaderCell({ label }: { label: string }) {
@@ -79,9 +83,40 @@ function Detail({ r }: { r: WcSeasonForm }) {
   );
 }
 
+/**
+ * True when WhoScored actually carries the per-competition event breakdown.
+ * Some competitions only ship the apps/goals/assists summary — every detailed
+ * field is 0 — so we hide the empty grid rather than show a wall of zeros.
+ */
+function hasDetail(r: WcSeasonForm): boolean {
+  return (
+    r.shots > 0 ||
+    r.shotsOnTarget > 0 ||
+    r.keyPasses > 0 ||
+    r.totalPasses > 0 ||
+    r.totalLongBalls > 0 ||
+    r.totalCrosses > 0 ||
+    r.throughBalls > 0 ||
+    r.totalTackles > 0 ||
+    r.interceptions > 0 ||
+    r.clearances > 0 ||
+    r.aerialWon > 0 ||
+    r.aerialLost > 0 ||
+    r.dribbles > 0 ||
+    r.dispossessed > 0 ||
+    r.fouls > 0 ||
+    r.wasFouled > 0 ||
+    r.offsides > 0 ||
+    r.manOfTheMatch > 0 ||
+    r.yellow > 0 ||
+    r.red > 0
+  );
+}
+
 export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   if (form.length === 0) return null;
+  const anyDetail = form.some(hasDetail);
 
   const toggle = (c: string) =>
     setOpen((prev) => {
@@ -112,23 +147,19 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
         <div className="divide-y divide-white/[0.04]">
           {form.map((r) => {
             const apps = `${r.appsStarted}${r.appsSub > 0 ? `(${r.appsSub})` : ""}`;
-            const isOpen = open.has(r.competition);
-            return (
-              <div key={r.competition}>
-                <button
-                  type="button"
-                  onClick={() => toggle(r.competition)}
-                  aria-expanded={isOpen}
-                  className="w-full flex items-center px-3 py-3 text-left transition-colors hover:bg-white/[0.02]"
-                >
-                  <span className="flex-1 min-w-0 text-[14px] font-semibold text-white/90 truncate">
-                    {r.competition}
-                  </span>
-                  <CoreCell value={apps} />
-                  <CoreCell value={r.goals} />
-                  <CoreCell value={r.assists} />
-                  <CoreCell value={r.rating != null ? r.rating.toFixed(2) : "—"} strong />
-                  <span className="w-5 shrink-0 flex justify-center">
+            const detail = hasDetail(r);
+            const isOpen = detail && open.has(r.competition);
+            const rowContent = (
+              <>
+                <span className="flex-1 min-w-0 text-[14px] font-semibold text-white/90 truncate">
+                  {r.competition}
+                </span>
+                <CoreCell value={apps} />
+                <CoreCell value={r.goals} />
+                <CoreCell value={r.assists} />
+                <CoreCell value={r.rating != null ? r.rating.toFixed(2) : "—"} strong />
+                <span className="w-5 shrink-0 flex justify-center">
+                  {detail && (
                     <svg
                       width="12"
                       height="12"
@@ -144,8 +175,24 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
                         strokeLinejoin="round"
                       />
                     </svg>
-                  </span>
-                </button>
+                  )}
+                </span>
+              </>
+            );
+            return (
+              <div key={r.competition}>
+                {detail ? (
+                  <button
+                    type="button"
+                    onClick={() => toggle(r.competition)}
+                    aria-expanded={isOpen}
+                    className="w-full flex items-center px-3 py-3 text-left transition-colors hover:bg-white/[0.02]"
+                  >
+                    {rowContent}
+                  </button>
+                ) : (
+                  <div className="w-full flex items-center px-3 py-3">{rowContent}</div>
+                )}
                 {isOpen && <Detail r={r} />}
               </div>
             );
@@ -153,9 +200,11 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
         </div>
       </div>
 
-      <p className="mt-2 font-mono text-[11px] text-white/25">
-        Tap a competition for the full breakdown
-      </p>
+      {anyDetail && (
+        <p className="mt-2 font-mono text-[11px] text-white/25">
+          Tap a competition for the full breakdown
+        </p>
+      )}
     </section>
   );
 }

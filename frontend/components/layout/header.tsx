@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
+import { Suspense } from "react";
 import { DesktopNavLinks } from "./desktop-nav-links";
+import { AccountNav, AccountNavFallback } from "./account-nav";
 
 export function Header() {
   return (
@@ -10,32 +12,40 @@ export function Header() {
         <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority />
       </Link>
 
-      {/* Desktop nav — hidden on mobile, shown md+ */}
-      <nav className="hidden md:flex items-center gap-1">
-        <DesktopNavLinks />
-      </nav>
+      {/* Right cluster: nav (desktop) / search (mobile) + account */}
+      <div className="flex items-center gap-1.5 md:gap-3">
+        {/* Desktop nav — hidden on mobile, shown md+ */}
+        <nav className="hidden md:flex items-center gap-1">
+          <DesktopNavLinks />
+        </nav>
 
-      {/* Mobile search icon — hidden on md+ (desktop nav has search) */}
-      <Link
-        href="/search"
-        className="flex md:hidden items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors"
-        aria-label="Search players"
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="text-text-secondary"
+        {/* Mobile search icon — hidden on md+ (desktop nav has search) */}
+        <Link
+          href="/search"
+          className="flex md:hidden items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors"
+          aria-label="Search players"
         >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-      </Link>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-text-secondary"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+        </Link>
+
+        {/* Auth state — avatar when signed in, "Sign in" otherwise */}
+        <Suspense fallback={<AccountNavFallback />}>
+          <AccountNav />
+        </Suspense>
+      </div>
     </header>
   );
 }
