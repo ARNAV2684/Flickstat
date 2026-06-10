@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { getProfile, getUser } from "@/lib/auth/dal";
 import { getProfileStats } from "@/lib/queries/predictions";
+import { ProfileAvatar } from "@/components/account/avatar";
+import { UsernameEditor } from "@/components/account/username-editor";
 
 export const metadata: Metadata = {
   title: "Your profile · FlickStat",
@@ -22,7 +24,7 @@ const SPECIALIST_TITLES: Record<string, string> = {
 
 export default function AccountPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 px-5 py-12">
+    <main className="mx-auto max-w-md px-5 py-10 sm:py-12">
       <Suspense fallback={<div className="h-48" />}>
         <AccountContent />
       </Suspense>
@@ -46,15 +48,48 @@ async function AccountContent() {
   const hasPlayed = stats.matches_played > 0;
 
   return (
-    <>
-      <header>
-        <h1 className="text-[22px] font-semibold text-white">{displayName}</h1>
-        <p className="text-[13px] text-white/45">{user.email}</p>
-      </header>
+    <div className="flex flex-col gap-5">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.02] p-6">
+        <div
+          className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-accent/[0.12] blur-3xl"
+          aria-hidden
+        />
+        <div className="relative flex items-center gap-4">
+          <ProfileAvatar
+            avatarUrl={profile?.avatar_url ?? null}
+            name={displayName}
+            size={64}
+            className="ring-2 ring-white/10"
+          />
+          <div className="min-w-0">
+            <h1 className="truncate text-[21px] font-bold leading-tight text-white">
+              {displayName}
+            </h1>
+            <p className="mt-0.5 truncate text-[13px] text-white/50">
+              {profile?.username ? `@${profile.username}` : user.email}
+            </p>
+            {profile?.username && (
+              <p className="truncate text-[12px] text-white/35">{user.email}</p>
+            )}
+          </div>
+        </div>
+
+        {hasPlayed && stats.rank && (
+          <div className="relative mt-5 flex items-center gap-2">
+            <span className="rounded-full bg-accent/15 px-2.5 py-1 font-mono text-[12px] font-bold text-accent">
+              #{stats.rank}
+            </span>
+            <span className="text-[13px] text-white/55">
+              on the global leaderboard
+            </span>
+          </div>
+        )}
+      </section>
 
       {/* Tactical CV */}
       <section>
-        <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+        <p className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-white/35">
           Tactical CV
         </p>
         {hasPlayed ? (
@@ -64,12 +99,18 @@ async function AccountContent() {
                 label="Global rank"
                 value={stats.rank ? `#${stats.rank}` : "—"}
               />
-              <StatTile label="Total points" value={Math.round(stats.total_points).toString()} />
+              <StatTile
+                label="Total points"
+                value={Math.round(stats.total_points).toString()}
+              />
               <StatTile
                 label="Tactical accuracy"
                 value={stats.accuracy == null ? "—" : `${Math.round(stats.accuracy)}%`}
               />
-              <StatTile label="Matches predicted" value={stats.matches_played.toString()} />
+              <StatTile
+                label="Matches predicted"
+                value={stats.matches_played.toString()}
+              />
             </div>
 
             {(specialist || stats.called_it > 0) && (
@@ -82,45 +123,45 @@ async function AccountContent() {
                     </span>
                   </Badge>
                 )}
-                {stats.called_it > 0 && (
-                  <Badge>
-                    Called It ×{stats.called_it}
-                  </Badge>
-                )}
+                {stats.called_it > 0 && <Badge>Called It ×{stats.called_it}</Badge>}
               </div>
             )}
-            <Link
-              href="/worldcup/leaderboard"
-              className="mt-3 inline-block text-[13px] text-white/55 underline underline-offset-4 hover:text-white/85"
-            >
-              View leaderboard →
-            </Link>
           </>
         ) : (
           <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5 text-[14px] text-white/55">
-            No scored matches yet. Predict a match — your accuracy, rank, and titles
-            build up here as results come in.
+            No scored matches yet. Predict a match — your accuracy, rank, and
+            titles build up here as results come in.
           </div>
         )}
       </section>
 
-      {/* Account details */}
-      <section>
-        <dl className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-white/[0.018] p-5">
-          <Row label="Username" value={profile?.username ?? "Not set"} />
-          <Row label="User ID" value={user.id} mono />
-        </dl>
+      {/* Username — claim or change */}
+      <section className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
+        <UsernameEditor current={profile?.username ?? null} />
       </section>
 
-      <form action={signOut}>
-        <button
-          type="submit"
-          className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-[14px] font-medium text-white transition hover:bg-white/[0.06]"
+      {/* Actions */}
+      <div className="flex flex-col gap-3">
+        <Link
+          href="/worldcup/leaderboard"
+          className="flex items-center justify-between rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] px-5 py-4 text-[14px] font-medium text-white/85 transition hover:bg-white/[0.03]"
         >
-          Sign out
-        </button>
-      </form>
-    </>
+          <span>View leaderboard</span>
+          <span aria-hidden className="text-white/40">
+            →
+          </span>
+        </Link>
+
+        <form action={signOut}>
+          <button
+            type="submit"
+            className="w-full rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] px-5 py-3.5 text-[14px] font-medium text-white/70 transition hover:border-red-500/30 hover:bg-red-500/[0.06] hover:text-red-300"
+          >
+            Sign out
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 
@@ -142,26 +183,5 @@ function Badge({ children }: { children: React.ReactNode }) {
     <span className="rounded-full border border-amber-400/30 bg-amber-400/[0.08] px-3 py-1 text-[12px] font-semibold text-amber-200">
       {children}
     </span>
-  );
-}
-
-function Row({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className="text-[12px] uppercase tracking-wide text-white/40">{label}</dt>
-      <dd
-        className={`text-[14px] text-white/85 ${mono ? "font-mono text-[12px]" : ""}`}
-      >
-        {value}
-      </dd>
-    </div>
   );
 }
