@@ -205,14 +205,18 @@ def upsert_shots(event_id: int, shotmap: list[dict]) -> int:
     rows = [_shot_row(event_id, s) for s in shotmap]
     if not rows:
         return 0
+    # Natural shot identity: same event + minute + side + spot = same shot.
+    # bsd_api_id is intentionally NOT in the key, so a later scrape that fills
+    # it in (the field name shifted from `pid` to `player_id` upstream) updates
+    # the row instead of inserting a duplicate. Constraint set in migration 0009.
     deduped: dict[tuple, dict] = {}
     for r in rows:
-        deduped[(r["bsd_event_id"], r["minute"], r["bsd_api_id"], r["pos_x"], r["pos_y"])] = r
+        deduped[(r["bsd_event_id"], r["minute"], r["is_home"], r["pos_x"], r["pos_y"])] = r
     rows = list(deduped.values())
     for i in range(0, len(rows), BSD_BATCH_SIZE):
         supabase.table("wc_raw_bsd_shots").upsert(
             rows[i:i + BSD_BATCH_SIZE],
-            on_conflict="bsd_event_id,minute,bsd_api_id,pos_x,pos_y",
+            on_conflict="bsd_event_id,minute,is_home,pos_x,pos_y",
         ).execute()
     return len(rows)
 
