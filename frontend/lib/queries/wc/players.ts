@@ -49,7 +49,9 @@ async function _getWcPlayerExtrasCached(
 ): Promise<WcPlayerExtras> {
   "use cache";
   cacheLife("max");
-  cacheTag("wc", `wc-player-${lensPlayerId}`);
+  // "wc-player" = shared umbrella so a single revalidate busts BOTH this (extras,
+  // keyed by EPL lens id) and the native profile (keyed by slug) for any player.
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
 
   const empty: WcPlayerExtras = { nationality: null, honours: [] };
 
@@ -359,7 +361,8 @@ async function _getWcPlayerProfileCached(
 ): Promise<WcPlayerProfile | null> {
   "use cache";
   cacheLife("max");
-  cacheTag("wc", `wc-player-profile-${slug}`);
+  // "wc-player" umbrella (see _getWcPlayerExtrasCached) so one bust covers both tag keys.
+  cacheTag("wc", "wc-player", `wc-player-profile-${slug}`);
 
   const index = await _wcPlayerSlugIndexCached();
   const entry = index.find((e) => e.slug === slug);

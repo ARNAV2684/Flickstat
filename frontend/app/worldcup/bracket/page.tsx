@@ -2,17 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { getWcBracket } from "@/lib/queries/wc/matches";
+import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
+import { composeTournamentData } from "@/lib/wc/bracket/tournament";
 import { WcShell } from "@/components/world-cup/wc-shell";
-import { FullBracket } from "@/components/world-cup/full-bracket";
+import { TournamentBracket } from "@/components/world-cup/bracket/tournament-bracket";
 
 export const metadata: Metadata = {
   title: "Knockout Bracket — World Cup 2026 | FlickStat",
   description:
-    "The full 2026 FIFA World Cup knockout bracket: Round of 32 through the final at MetLife Stadium.",
+    "The full 2026 FIFA World Cup knockout bracket: groups through the final at MetLife Stadium — zoom from the whole shape to a single group.",
 };
 
 export default async function WcBracketPage() {
-  const nodes = await getWcBracket();
+  const [nodes, groups] = await Promise.all([
+    getWcBracket(),
+    getWcGroupsWithStandings(),
+  ]);
+  const data = composeTournamentData(nodes, groups);
 
   return (
     <WcShell>
@@ -32,7 +38,7 @@ export default async function WcBracketPage() {
         </p>
       </div>
 
-      <FullBracket nodes={nodes} />
+      <TournamentBracket data={data} />
     </WcShell>
   );
 }

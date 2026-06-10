@@ -1935,6 +1935,23 @@ CREATE TABLE IF NOT EXISTS wc_player_history (     -- per-tournament WC record f
     notable_note TEXT
 );
 
+-- Added post-plan (PR #56): trophy cabinet for legends. Currently filled
+-- for the 48 is_legend players; up to ~20 honours each.
+-- NOTE: the consolidated get_wc_player_full_profile RPC does NOT include
+-- honours yet — frontend reads this table directly via PostgREST.
+CREATE TABLE IF NOT EXISTS wc_player_honours (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lens_wc_player_id UUID NOT NULL REFERENCES wc_players(lens_wc_player_id) ON DELETE CASCADE,
+    honour            TEXT,                 -- "Premier League","UEFA Champions League","FIFA World Cup"
+    category          TEXT,                 -- club | international | individual
+    times_won         INT,
+    teams             TEXT,                 -- "Real Madrid · 5×" / "Argentina"
+    seasons           TEXT,                 -- "2014-15, 2016-17, ..." (free-text)
+    trophy_url        TEXT,
+    id_honour         TEXT,                 -- TM stable id (for dedup on rescrape)
+    created_at        TIMESTAMPTZ DEFAULT now()
+);
+
 -- ─── RAW LAYER (no FK; scrapers write here only) ────────
 -- WhoScored (event granularity, mirrors EPL):
 CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_players (
@@ -1950,6 +1967,15 @@ CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_players (
 CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_teams (   -- national teams + squad linkage
     club_id_tm TEXT PRIMARY KEY, name_tm TEXT NOT NULL, league_tm TEXT, country_tm TEXT,
     scraped_at TIMESTAMPTZ DEFAULT now()
+);
+-- Added post-plan (PR #53): TM "national-team squad page → player" link.
+-- One row per squad slot; resolver reads this to fill wc_players.lens_wc_team_id
+-- and shirt_number. (We folded squad into wc_players but kept the RAW source.)
+CREATE TABLE IF NOT EXISTS wc_raw_transfermarkt_squad (
+    verein_id      TEXT,                    -- TM club_id of the nation (FK→wc_raw_transfermarkt_teams.club_id_tm logically)
+    player_id_tm   TEXT,                    -- TM player id (FK→wc_raw_transfermarkt_players.player_id_tm logically)
+    shirt_number   INT,
+    scraped_at     TIMESTAMPTZ DEFAULT now()
 );
 -- Legend-only trophy cabinet (tribute): curated silverware + marquee individual
 -- awards. SOURCE OF TRUTH = Transfermarkt /erfolge/ (correct names/counts/years);
@@ -2075,11 +2101,12 @@ CREATE TABLE IF NOT EXISTS wc_odds_snapshots (   -- display-only odds
 -- = lower + whitespace->hyphens, applied to normalized_name (player/
 -- team) or "home-vs-away-YYYY-MM-DD" (match; coalesces slot labels for
 -- unfilled knockout slots).
---   wc_slugify(text)                       -- helper
---   get_all_wc_player_slugs()              -- generateStaticParams
+--   wc_slugify(text)                       -- helper (lowercase + ws→hyphen)
+--   wc_player_slug_map()                   -- collision-safe player slugs (3-tier policy)
+--   get_all_wc_player_slugs()              -- generateStaticParams (reads slug_map)
 --   get_all_wc_team_slugs()
 --   get_all_wc_match_slugs()
---   get_wc_player_full_profile(slug)       -- consolidated player page
+--   get_wc_player_full_profile(slug)       -- consolidated player page (uses slug_map)
 --   get_wc_team_by_slug(slug)              -- consolidated nation page
 --   get_wc_match_full(slug)                -- match + lineups + shots + player_stats
 --   get_wc_group_standings(group_label)    -- one group table (reads persisted standings)
@@ -2093,3 +2120,12 @@ CREATE TABLE IF NOT EXISTS wc_odds_snapshots (   -- display-only odds
 --   get_wc_match_heatmap(match_id, team_id)-- WhoScored event coords for a team
 --   get_wc_live_snapshot(match_id)         -- latest live state (API route)
 --   get_wc_odds_snapshot(match_id)         -- latest odds (API route)
+--
+-- Slug-collision policy (migration wc_player_slug_collisions_v1):
+--   1) wc_slugify(normalized_name)                                  if unique
+--   2) above || '-' || lower(fifa_code)                             if unique within nation
+--   3) above || '-' || substr(lens_wc_player_id::text, 1, 4)        otherwise
+-- Concrete cases in the 2026 squad:
+--   emiliano-martinez  → emiliano-martinez-arg, emiliano-martinez-uru
+--   danilo (Brazil×2)  → danilo-bra-0df4, danilo-bra-b29a
+-- Verified: 1246/1246 distinct slugs, 0 collisions remain.

@@ -63,33 +63,3 @@ export function buildBracketLayout(nodes: WcBracketNode[]): BracketLayout {
   }
   return { rounds, thirdPlace };
 }
-
-export interface TwoSidedBracket {
-  /** Feeder rounds for the left half, outer→inner: [R32, R16, QF, SF]. */
-  left: BracketRound[];
-  /** Feeder rounds for the right half, same outer→inner order (rendered mirrored). */
-  right: BracketRound[];
-  final: WcBracketNode | null;
-  thirdPlace: WcBracketNode | null;
-}
-
-/**
- * Split the bracket into the two halves that meet at the Final. The DFS in
- * buildBracketLayout visits SF-101's whole subtree before SF-102's, so the
- * FIRST half of every round's ordered array is the left side and the SECOND
- * half is the right — each already top-to-bottom ordered.
- */
-export function buildTwoSidedBracket(nodes: WcBracketNode[]): TwoSidedBracket {
-  const { rounds, thirdPlace } = buildBracketLayout(nodes);
-  const final = rounds.find((r) => r.stage === "Final")?.matches[0] ?? null;
-  const feeders = rounds.filter((r) => r.stage !== "Final");
-
-  const left: BracketRound[] = [];
-  const right: BracketRound[] = [];
-  for (const r of feeders) {
-    const mid = Math.ceil(r.matches.length / 2);
-    left.push({ stage: r.stage, matches: r.matches.slice(0, mid) });
-    right.push({ stage: r.stage, matches: r.matches.slice(mid) });
-  }
-  return { left, right, final, thirdPlace };
-}
