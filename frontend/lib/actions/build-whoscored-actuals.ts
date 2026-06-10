@@ -25,9 +25,10 @@ export async function buildWhoscoredActuals(
 
   const admin = createAdminClient();
 
-  const [flanksRes, formationRes] = await Promise.all([
+  const [flanksRes, formationRes, passLinksRes] = await Promise.all([
     admin.rpc("wc_build_flanks_actual", { p_match_id_ws: whoscoredMatchId }),
     admin.rpc("wc_build_formation_actual", { p_match_id_ws: whoscoredMatchId }),
+    admin.rpc("wc_build_pass_links_actual", { p_match_id_ws: whoscoredMatchId }),
   ]);
 
   const written: string[] = [];
@@ -53,6 +54,18 @@ export async function buildWhoscoredActuals(
     written.push("formation");
   } else {
     skipped.push("formation (no lineups)");
+  }
+
+  // Pass links — top 3 passing pairs per side. Skip if both arrays empty.
+  if (passLinksRes.error) return { ok: false, error: passLinksRes.error.message };
+  const passLinks = passLinksRes.data as
+    | { home: [string, string][]; away: [string, string][] }
+    | null;
+  if (passLinks && (passLinks.home?.length || passLinks.away?.length)) {
+    rows.push({ match_no: matchNo, dimension: "pass_links", actual: passLinks });
+    written.push("pass_links");
+  } else {
+    skipped.push("pass_links (no events)");
   }
 
   if (rows.length === 0) {

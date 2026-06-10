@@ -25,9 +25,9 @@ export function BuildWhoscoredControl() {
         Build actuals from WhoScored
       </p>
       <p className="mt-1 mb-4 text-[13px] text-white/50">
-        Flanks (final-third entries per channel) from{" "}
+        Builds <b>flanks</b> + <b>pass connections</b> from{" "}
         <code className="font-mono text-[12px] text-white/70">wc_raw_whoscored_events_players</code>{" "}
-        and Formation from{" "}
+        and <b>formation</b> from{" "}
         <code className="font-mono text-[12px] text-white/70">wc_raw_whoscored_lineups</code>. Skips
         whichever source isn&apos;t scraped yet.
       </p>
