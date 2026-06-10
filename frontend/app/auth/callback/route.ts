@@ -2,6 +2,7 @@ import { type EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { siteOrigin } from "@/lib/auth/site-url";
 
 /**
  * Auth callback for both flows:
@@ -12,6 +13,9 @@ import { createClient } from "@/lib/supabase/server";
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
+  // Redirect on the canonical host so the session cookie just set by
+  // exchangeCodeForSession (host-only) is the one the next request reads.
+  const base = siteOrigin(origin);
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
@@ -29,11 +33,11 @@ export async function GET(request: Request) {
   }
 
   if (signedIn) {
-    return NextResponse.redirect(`${origin}${await destination(supabase, next)}`);
+    return NextResponse.redirect(`${base}${await destination(supabase, next)}`);
   }
 
   return NextResponse.redirect(
-    `${origin}/login?error=${encodeURIComponent("Could not sign you in. Try a fresh link.")}`,
+    `${base}/login?error=${encodeURIComponent("Could not sign you in. Try a fresh link.")}`,
   );
 }
 
