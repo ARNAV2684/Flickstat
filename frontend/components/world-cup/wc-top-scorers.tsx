@@ -1,0 +1,94 @@
+import Image from "next/image";
+import Link from "next/link";
+import { wcPlayerHref, WC_THEME } from "@/lib/constants/wc";
+import type { WcScorerRow } from "@/types/wc";
+
+/**
+ * Golden Boot race for the WC hub — top scorers in a compact leaderboard with
+ * an inline bar relative to the leader and assists as the secondary stat
+ * (mirrors the EPL components/home/golden-boot-race.tsx). Empty until the live
+ * pipeline lands wc_raw_bsd_player_stats, so it renders nothing pre-data.
+ */
+
+const TOP_N = 5;
+
+export function WcTopScorers({ scorers }: { scorers: WcScorerRow[] }) {
+  const top = scorers.slice(0, TOP_N);
+  if (top.length === 0) return null;
+
+  const maxGoals = top[0].goals || 1;
+
+  return (
+    <div>
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3">
+        Golden Boot Race
+      </p>
+
+      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+        {top.map((p, i) => {
+          const colour = p.nation_colour ?? WC_THEME.neutralAccent;
+          const pct = maxGoals > 0 ? (p.goals / maxGoals) * 100 : 0;
+          const inner = (
+            <div
+              className="relative px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
+              style={
+                i === 0
+                  ? { background: `linear-gradient(90deg, ${colour}0c, transparent 50%)` }
+                  : undefined
+              }
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="w-4 font-mono text-[10px] font-bold text-white/25 text-center shrink-0">
+                  {i + 1}
+                </span>
+
+                {/* Photo */}
+                <div className="relative w-8 h-8 rounded-md overflow-hidden bg-white/[0.03] border border-white/[0.04] shrink-0">
+                  {p.photo_url ? (
+                    <Image src={p.photo_url} alt={p.full_name} fill sizes="32px" className="object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white/15 text-sm font-bold">
+                      {p.full_name.charAt(0)}
+                    </div>
+                  )}
+                </div>
+
+                {/* Name + nation */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-[12px] font-semibold text-white/75 truncate">{p.full_name}</p>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    {p.nation_badge && (
+                      <Image src={p.nation_badge} alt="" width={12} height={12} className="object-contain" />
+                    )}
+                    <span className="text-[10px] text-white/25 truncate">{p.country_name}</span>
+                  </div>
+                </div>
+
+                {/* Goals + assists */}
+                <div className="text-right shrink-0">
+                  <p className="font-mono text-[16px] font-black text-white/80 leading-none">{p.goals}</p>
+                  <p className="font-mono text-[10px] text-white/20 mt-0.5">{p.assists} ast</p>
+                </div>
+              </div>
+
+              <div className="mt-1.5 ml-[26px] h-[3px] rounded-full bg-white/[0.04] overflow-hidden">
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${colour}88, ${colour}44)` }}
+                />
+              </div>
+            </div>
+          );
+
+          return p.slug ? (
+            <Link key={p.lens_wc_player_id} href={wcPlayerHref(p.slug)} className="block">
+              {inner}
+            </Link>
+          ) : (
+            <div key={p.lens_wc_player_id}>{inner}</div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

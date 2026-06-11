@@ -1,29 +1,17 @@
-import { Fragment } from "react";
-import { WC_HOST_NATIONS, WC_THEME } from "@/lib/constants/wc";
-import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { WC_THEME } from "@/lib/constants/wc";
 import { WcCountdown } from "./wc-countdown";
 
 /**
  * Tournament hero — the centerpiece of the WC homepage. Mono kicker
  * (hosts) → big title with a gold "2026" accent (the way "flickstat"
- * carries coral) → live countdown to first kick-off. Sits on the shell's
- * blue+gold glow. Post-kickoff the countdown swaps for Matchday Heroes.
+ * carries coral) → live countdown to the next kick-off. Sits on the shell's
+ * blue+gold glow. `nextKickoff` (the soonest upcoming fixture) keeps the
+ * countdown ticking through the tournament; it falls back to the opener.
  */
-export function WcHero() {
+export function WcHero({ nextKickoff }: { nextKickoff?: string | null }) {
   return (
     <header className="mb-10 md:mb-16 text-center">
-      {/* <p className="font-mono text-[12px] md:text-[13px] uppercase tracking-[3px]">
-        {WC_HOST_NATIONS.map((host, i) => (
-          <Fragment key={host.name}>
-            {i > 0 && <span className="text-white/25">{"  ·  "}</span>}
-            <span style={{ color: lightenIfVisible(host.colour) }}>
-              {host.name}
-            </span>
-          </Fragment>
-        ))}
-      </p> */}
-
-      <h1 className="mt-3 text-4xl md:text-6xl font-black tracking-tight leading-[1.05]">
+      <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.05]">
         <span className="text-white">World Cup</span>{" "}
         <span style={{ color: WC_THEME.gold }}>2026</span>
       </h1>
@@ -32,7 +20,12 @@ export function WcHero() {
         48 nations · 12 groups · the road to MetLife begins June 11
       </p>
 
-      <WcCountdown />
+      {nextKickoff && (
+        <p className="mb-3 font-mono text-[10px] uppercase tracking-[3px] text-white/30">
+          Next kick-off
+        </p>
+      )}
+      <WcCountdown target={nextKickoff} />
     </header>
   );
 }

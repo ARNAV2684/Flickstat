@@ -16,19 +16,22 @@ const MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-function fallbackUtc(iso: string): string {
+function fallbackUtc(iso: string, compact: boolean): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "TBD";
   const hh = d.getUTCHours().toString().padStart(2, "0");
   const mm = d.getUTCMinutes().toString().padStart(2, "0");
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} · ${hh}:${mm} UTC`;
+  // compact drops the weekday so the date + time fit a narrow column.
+  return compact
+    ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} · ${hh}:${mm} UTC`
+    : `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} · ${hh}:${mm} UTC`;
 }
 
-function localString(iso: string): string {
+function localString(iso: string, compact: boolean): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "TBD";
   return d.toLocaleString(undefined, {
-    weekday: "short",
+    weekday: compact ? undefined : "short",
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -39,23 +42,26 @@ function localString(iso: string): string {
 export function KickoffTime({
   iso,
   className,
+  compact = false,
 }: {
   iso: string | null;
   className?: string;
+  /** Omit the weekday so date + time fit a tight column (fixtures list). */
+  compact?: boolean;
 }) {
   const [local, setLocal] = useState<string | null>(null);
 
   useEffect(() => {
     if (!iso) return;
-    const raf = requestAnimationFrame(() => setLocal(localString(iso)));
+    const raf = requestAnimationFrame(() => setLocal(localString(iso, compact)));
     return () => cancelAnimationFrame(raf);
-  }, [iso]);
+  }, [iso, compact]);
 
   if (!iso) return <span className={className}>TBD</span>;
 
   return (
     <time dateTime={iso} suppressHydrationWarning className={className}>
-      {local ?? fallbackUtc(iso)}
+      {local ?? fallbackUtc(iso, compact)}
     </time>
   );
 }

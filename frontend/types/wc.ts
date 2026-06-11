@@ -316,6 +316,99 @@ export interface WcPlayerJourney {
   notable_note: string | null;
 }
 
+/* ───────────────────────── Homepage / hub dashboard ─────────────────────────
+   Shapes returned by the get_wc_* homepage RPCs (migration 0016). Each section
+   degrades to nothing when its array is empty (results / scorers / heroes are
+   empty until the live pipeline lands match data, then fill automatically). */
+
+/**
+ * One fixture row for the hub's Upcoming / Recent strip (get_wc_upcoming_fixtures
+ * / get_wc_recent_results). Teams are flattened (home_/away_ prefixes); for
+ * knockouts the team fields are null and the slot label is shown. Scores are
+ * only present on the results RPC (optional here).
+ */
+export interface WcFixtureRow {
+  match_no: number;
+  kickoff_utc: string | null;
+  status: string | null;
+  stage: string | null;
+  stadium: string | null;
+  home_score?: number | null;
+  away_score?: number | null;
+  home_team_id: string | null;
+  home_country: string | null;
+  home_normalized: string | null;
+  home_badge: string | null;
+  home_colour: string | null;
+  home_fifa: string | null;
+  away_team_id: string | null;
+  away_country: string | null;
+  away_normalized: string | null;
+  away_badge: string | null;
+  away_colour: string | null;
+  away_fifa: string | null;
+  home_slot_label: string | null;
+  away_slot_label: string | null;
+}
+
+/** A row in the hub's golden-boot leaderboard (get_wc_top_scorers). */
+export interface WcScorerRow {
+  lens_wc_player_id: string;
+  slug: string | null;
+  full_name: string;
+  normalized_name: string;
+  photo_url: string | null;
+  pos: string | null;
+  country_name: string | null;
+  nation_badge: string | null;
+  nation_colour: string | null;
+  nation_normalized: string | null;
+  goals: number;
+  assists: number;
+  xg: number | null;
+}
+
+/**
+ * A compact player card for the Young Guns / Star Power rails
+ * (get_wc_young_players / get_wc_star_players — identical shape).
+ */
+export interface WcPlayerCard {
+  lens_wc_player_id: string;
+  slug: string | null;
+  full_name: string;
+  normalized_name: string;
+  photo_url: string | null;
+  pos: string | null;
+  date_of_birth: string | null;
+  /** Whole years, computed in SQL (the hub is statically prerendered, so the
+   *  UI must not read the current clock at render). */
+  age: number | null;
+  market_value_eur: number | null;
+  country_name: string | null;
+  nation_badge: string | null;
+  nation_colour: string | null;
+  nation_normalized: string | null;
+}
+
+export type WcHeroCategory = "scorer" | "creator" | "defender" | "keeper" | "rated";
+
+/** One Matchday Heroes card — top performer in a category (get_wc_matchday_heroes). */
+export interface WcHeroCard {
+  category: WcHeroCategory;
+  lens_wc_player_id: string;
+  slug: string | null;
+  full_name: string;
+  normalized_name: string;
+  photo_url: string | null;
+  pos: string | null;
+  country_name: string | null;
+  nation_badge: string | null;
+  nation_colour: string | null;
+  nation_normalized: string | null;
+  stat_label: string;
+  stat_value: number;
+}
+
 /** The nation block on a WC player profile. */
 export interface WcPlayerNation {
   lens_wc_team_id: string;

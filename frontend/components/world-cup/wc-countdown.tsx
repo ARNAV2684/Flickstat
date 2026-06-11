@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { WC_KICKOFF_UTC } from "@/lib/constants/wc";
 
 /**
- * Live countdown to first kick-off (Jun 11, 2026). Client-only: the value
- * is computed in an effect after mount to avoid a server/client hydration
- * mismatch — the first paint shows the cells with placeholder dashes, then
- * the ticking value fills in. Post-kickoff this whole strip is replaced by
- * the Matchday Heroes band (separate work).
+ * Live countdown to the next kick-off. Client-only: the value is computed in
+ * an effect after mount to avoid a server/client hydration mismatch — the
+ * first paint shows the cells with placeholder dashes, then the ticking value
+ * fills in. `target` defaults to the tournament opener but the hub passes the
+ * next upcoming fixture's kickoff so it keeps counting through the tournament.
+ * Once the target has passed (and there's no next match) it renders nothing —
+ * no "underway" placeholder.
  */
 
 interface Remaining {
@@ -45,9 +47,9 @@ function Cell({ value, label }: { value: string; label: string }) {
 
 const pad = (n: number) => n.toString().padStart(2, "0");
 
-export function WcCountdown() {
-  const targetMs = new Date(WC_KICKOFF_UTC).getTime();
-  // undefined = pre-mount (SSR + first paint); null = already kicked off.
+export function WcCountdown({ target }: { target?: string | null }) {
+  const targetMs = new Date(target ?? WC_KICKOFF_UTC).getTime();
+  // undefined = pre-mount (SSR + first paint); null = target already passed.
   const [t, setT] = useState<Remaining | null | undefined>(undefined);
 
   useEffect(() => {
@@ -62,13 +64,8 @@ export function WcCountdown() {
     };
   }, [targetMs]);
 
-  if (t === null) {
-    return (
-      <p className="font-mono text-[13px] uppercase tracking-[2px] text-white/60">
-        The tournament is underway
-      </p>
-    );
-  }
+  // Target passed (and no next match supplied) → render nothing.
+  if (t === null) return null;
 
   return (
     <div className="flex items-stretch justify-center gap-2.5 md:gap-3.5">

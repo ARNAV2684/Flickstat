@@ -1,28 +1,75 @@
 import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
 import { getWcBracketPreview } from "@/lib/queries/wc/matches";
+import {
+  getWcUpcomingFixtures,
+  getWcRecentResults,
+  getWcTopScorers,
+  getWcYoungPlayers,
+  getWcStarPlayers,
+  getWcMatchdayHeroes,
+} from "@/lib/queries/wc/landing";
 import { WcShell } from "@/components/world-cup/wc-shell";
 import { WcHero } from "@/components/world-cup/wc-hero";
 import { GroupsGrid } from "@/components/world-cup/groups-grid";
 import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
+import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
+import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
+import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
+import { WcPlayerRail } from "@/components/world-cup/wc-player-rail";
+import { WcPredictPromo } from "@/components/world-cup/wc-predict-promo";
 
 /**
- * World Cup 2026 tournament hub — the new Flickstat homepage while the
- * Premier League is in cold storage. Hero (countdown → matchday heroes),
- * the 12 groups, and a knockout bracket teaser. All data is anon-read +
- * cached; standings are zero pre-tournament (correct).
+ * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
+ * cold storage. A living dashboard: hero countdown, Matchday Heroes (top
+ * performers), the closest fixtures + recent results, the 12 groups, the
+ * golden-boot / young-guns / star-power leaderboards, the knockout bracket
+ * teaser, and a prediction-game sneak peek.
+ *
+ * Data is anon-read + cached (cacheTag "wc"). Sections gated on match data
+ * (results, top scorers, Matchday Heroes) render nothing pre-kickoff and fill
+ * in automatically once the live pipeline posts `{tags:["wc"]}`.
  */
 export async function WcHubContent() {
-  const [groups, bracket] = await Promise.all([
+  const [
+    groups,
+    bracket,
+    upcoming,
+    results,
+    scorers,
+    youngPlayers,
+    starPlayers,
+    heroes,
+  ] = await Promise.all([
     getWcGroupsWithStandings(),
     getWcBracketPreview(),
+    getWcUpcomingFixtures(10),
+    getWcRecentResults(6),
+    getWcTopScorers(10),
+    getWcYoungPlayers(10),
+    getWcStarPlayers(10),
+    getWcMatchdayHeroes(),
   ]);
+
+  const nextMatch = upcoming[0] ?? null;
 
   return (
     <WcShell>
-      <WcHero />
+      <WcHero nextKickoff={nextMatch?.kickoff_utc ?? null} />
       <div className="space-y-10 md:space-y-14">
+        <WcMatchdayHeroes heroes={heroes} />
+        {/* Data-rich player leaderboards lead the page (both populated pre-
+            tournament) so the top reads full; fixtures sit below them. */}
+        <section className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
+          <WcPlayerRail title="Young Guns to Watch" players={youngPlayers} stat="age" />
+          <WcPlayerRail title="Star Power" players={starPlayers} stat="value" />
+        </section>
+        {/* Golden boot is empty pre-kickoff (renders null) — sits with the
+            other leaderboards, full width when it has data. */}
+        <WcTopScorers scorers={scorers} />
+        <WcFixturesStrip upcoming={upcoming} results={results} />
         <GroupsGrid groups={groups} />
         <BracketTeaser matches={bracket} />
+        <WcPredictPromo nextMatch={nextMatch} />
       </div>
     </WcShell>
   );
