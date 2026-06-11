@@ -255,7 +255,7 @@ export function PredictForm({
         banker={banker}
         setBanker={setBanker}
       >
-        <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-5">
           <ChannelGrid
             team={home}
             value={flanks.home}
@@ -429,6 +429,14 @@ function Stepper({
   );
 }
 
+/**
+ * Attack-by-flanks input. Mirrors the EPL "Attack By Flanks" viz
+ * (components/match/flank-attack.tsx): a pitch split into Left / Center / Right
+ * channels, each a bar whose fill height is that channel's predicted share of
+ * final-third entries. − / + nudge a channel and the three auto-normalise to
+ * 100% (normChannels), so the bars visibly rise and fall — far clearer than
+ * three abstract sliders.
+ */
 function ChannelGrid({
   team,
   value,
@@ -440,30 +448,60 @@ function ChannelGrid({
 }) {
   const pct = normChannels(value);
   const keys: (keyof Channels)[] = ["left", "center", "right"];
-  const labels = { left: "L", center: "C", right: "R" };
+  const labels = { left: "Left", center: "Center", right: "Right" };
+  const bump = (k: keyof Channels, d: number) =>
+    onChange({ ...value, [k]: Math.max(0, Math.min(100, value[k] + d)) });
+
   return (
     <div>
-      <p className="text-[12px] font-semibold mb-2 text-center" style={{ color: team.color }}>
+      <p className="mb-2 text-center text-[13px] font-semibold" style={{ color: team.color }}>
         {team.name}
       </p>
-      <div className="flex flex-col gap-2">
+
+      {/* Pitch — three channels, bar height = share of final-third entries */}
+      <div className="flex h-32 gap-1.5 rounded-[10px] border border-white/[0.05] bg-white/[0.015] p-1.5">
         {keys.map((k) => (
-          <div key={k} className="flex items-center gap-2">
-            <span className="w-4 font-mono text-[11px] text-white/45">
-              {labels[k]}
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={value[k]}
-              onChange={(e) => onChange({ ...value, [k]: Number(e.target.value) })}
-              className="flex-1 accent-white"
-              aria-label={`${team.name} ${k} channel`}
+          <div
+            key={k}
+            className="relative flex-1 overflow-hidden rounded-md border border-white/[0.04] bg-white/[0.02]"
+          >
+            <div
+              className="absolute inset-x-0 bottom-0 transition-[height] duration-150"
+              style={{
+                height: `${pct[k]}%`,
+                background: `linear-gradient(to top, ${team.color}, ${team.color}55)`,
+              }}
             />
-            <span className="w-9 text-right font-mono text-[11px] text-white/70">
+            <span className="absolute inset-x-0 top-1.5 text-center font-mono text-[14px] font-bold text-white">
               {pct[k]}%
             </span>
+            <span className="absolute inset-x-0 bottom-1 text-center font-mono text-[9px] font-bold uppercase tracking-wider text-white/45">
+              {labels[k]}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Per-channel − / + */}
+      <div className="mt-2 flex gap-1.5">
+        {keys.map((k) => (
+          <div key={k} className="flex flex-1 items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => bump(k, -5)}
+              className="h-7 w-7 rounded-full border border-white/15 text-white/70 transition hover:bg-white/[0.06]"
+              aria-label={`Decrease ${team.name} ${labels[k]} attack`}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => bump(k, 5)}
+              className="h-7 w-7 rounded-full border border-white/15 text-white/70 transition hover:bg-white/[0.06]"
+              aria-label={`Increase ${team.name} ${labels[k]} attack`}
+            >
+              +
+            </button>
           </div>
         ))}
       </div>
