@@ -24,7 +24,10 @@ import { updateSession } from "@/lib/supabase/middleware";
  */
 
 const WINDOW_MS = 60_000; // 1 minute
-const MAX_REQUESTS = 100; // per window per IP
+// Applies to /api/* only (see proxy() below). 300/min/IP sits well above any
+// legitimate user's write rate (contact form, prediction submit) while still
+// capping a script hammering the write endpoints.
+const MAX_REQUESTS = 300; // per window per IP
 
 const ipHits = new Map<string, { count: number; resetAt: number }>();
 
