@@ -99,13 +99,25 @@ export interface PredictionItem {
   max_score: number | null;
 }
 
-/** True once lineups have dropped and we're still before kickoff. */
+/** Lineups drop ~1h before kickoff — the universal fallback release time when
+ *  the pipeline hasn't stamped an explicit `lineups_released_at`. */
+export const LINEUP_LEAD_MS = 60 * 60 * 1000;
+
+/**
+ * True once lineups have dropped and we're still before kickoff. The window
+ * opens at `lineups_released_at` when the pipeline has set one; otherwise it
+ * falls back to kickoff − 1h, so the lineup-gated dimensions appear
+ * automatically before every match with no per-match action. (The BSD lineup
+ * feed lands ~1h out too, so the XI is there when the gate opens; if a match's
+ * XI is late, the inputs degrade gracefully until it arrives.)
+ */
 export function lineupsOpen(w: MatchWindow, now: Date = new Date()): boolean {
-  return (
-    w.lineups_released_at != null &&
-    now < new Date(w.kickoff_at) &&
-    now >= new Date(w.lineups_released_at)
-  );
+  const kickoff = new Date(w.kickoff_at);
+  if (now >= kickoff) return false;
+  const release = w.lineups_released_at
+    ? new Date(w.lineups_released_at)
+    : new Date(kickoff.getTime() - LINEUP_LEAD_MS);
+  return now >= release;
 }
 
 /** True while early (non-lineup) dimensions can still be submitted. */
