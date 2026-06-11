@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMatchColours } from "@/lib/utils/match-colors";
 import { WC_THEME } from "@/lib/constants/wc";
 import type {
+  LineupPlayer,
   MatchLineups,
   MatchWindow,
   PredictionDimension,
@@ -53,15 +54,41 @@ export async function getMyEntry(
 }
 
 /**
- * Starting XIs for a match, for the lineup-gated dimensions. Integration seam:
- * the name-resolved WC lineup data layer (get_wc_match_full RPC) isn't built yet
- * — wc_raw_whoscored_lineups holds player_id_ws without names and is empty
- * pre-tournament. Returns empty until that RPC lands; the pass-connections input
- * shows a graceful "XI not announced" state meanwhile.
+ * Starting XIs for a match's lineup-gated dimensions (formation, pass links),
+ * read from the BSD lineup feed (`wc_raw_bsd_lineups`, populated by the live
+ * pipeline ~1h before kickoff). Resolves match_no → `wc_matches.bsd_event_id`,
+ * then returns the 11 starters per side (split by `is_home`), ordered by
+ * `lineup_index`. Player `id` is the BSD player id (stable key); the pass-links
+ * payload stores names. Returns empty (graceful "XI not announced") when the
+ * match isn't mapped to BSD yet or the lineup hasn't dropped — not cached, so
+ * a confirmed XI replacing a predicted one shows on the next load.
  */
 export async function getMatchLineups(matchNo: number): Promise<MatchLineups> {
-  void matchNo;
-  return { home: [], away: [] };
+  const supabase = await createClient();
+
+  const { data: match } = await supabase
+    .from("wc_matches")
+    .select("bsd_event_id")
+    .eq("match_no", matchNo)
+    .maybeSingle<{ bsd_event_id: number | null }>();
+  const eventId = match?.bsd_event_id;
+  if (!eventId) return { home: [], away: [] };
+
+  const { data: rows } = await supabase
+    .from("wc_raw_bsd_lineups")
+    .select("bsd_player_id, name, is_home, lineup_index")
+    .eq("bsd_event_id", eventId)
+    .eq("is_starter", true)
+    .order("lineup_index", { ascending: true });
+
+  const home: LineupPlayer[] = [];
+  const away: LineupPlayer[] = [];
+  for (const r of rows ?? []) {
+    if (!r.name) continue;
+    const player: LineupPlayer = { id: String(r.bsd_player_id), name: r.name };
+    (r.is_home ? home : away).push(player);
+  }
+  return { home, away };
 }
 
 /** Released actuals for a match, keyed by dimension (empty until released). */
