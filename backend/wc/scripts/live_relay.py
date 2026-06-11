@@ -275,33 +275,66 @@ async def relay(event_ids: list[int], match_map: dict[int, str],
     log.info(f"DONE — final counts {counts}")
 
 
+def run_watch(rediscover_secs: int, capture: bool, write: bool) -> None:
+    """Always-on mode for the deploy host: periodically re-discover live WC
+    matches and relay them. Picks up matches that kick off later, drops finished
+    ones, and idles cheaply when nothing is live. Re-reads the match map each
+    cycle so newly-mapped matches (e.g. knockouts) are included automatically."""
+    log.info(f"WATCH mode — re-discovering live WC matches every {rediscover_secs}s")
+    while True:
+        try:
+            match_map = load_match_map()
+            event_ids = discover_live_wc_events(match_map)
+            if event_ids:
+                # relay for one re-discovery window, then loop to refresh the set
+                asyncio.run(relay(event_ids, match_map, rediscover_secs / 60.0,
+                                  capture=capture, write=write))
+            else:
+                log.info(f"  nothing live — sleeping {rediscover_secs}s")
+                time.sleep(rediscover_secs)
+        except KeyboardInterrupt:
+            log.info("interrupted — bye")
+            return
+        except Exception as e:
+            log.warning(f"watch cycle error: {e} — retrying in {RECONNECT_WAIT_S}s")
+            time.sleep(RECONNECT_WAIT_S)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="WC BSD live WebSocket relay")
     ap.add_argument("--event-id", type=str, default=None,
                     help="Comma-separated BSD event ids to subscribe (default: auto-discover live WC)")
     ap.add_argument("--minutes", type=float, default=None,
                     help="Run for N minutes then stop (default: until Ctrl-C)")
+    ap.add_argument("--watch", action="store_true",
+                    help="Always-on: loop, re-discovering live WC matches (for the deploy host)")
+    ap.add_argument("--rediscover-secs", type=int, default=300,
+                    help="WATCH re-discovery interval (default 300)")
     ap.add_argument("--no-capture", action="store_true",
                     help="Don't write raw frames to wc_webhook_events")
     ap.add_argument("--no-write", action="store_true",
                     help="Capture only; never write live/odds tables")
     args = ap.parse_args()
 
-    match_map = load_match_map()
+    capture, write = not args.no_capture, not args.no_write
 
+    if args.watch:
+        run_watch(args.rediscover_secs, capture, write)
+        return 0
+
+    match_map = load_match_map()
     if args.event_id:
         event_ids = [int(x.strip()) for x in args.event_id.split(",") if x.strip()]
     else:
         event_ids = discover_live_wc_events(match_map)
         if not event_ids:
-            log.info("No live WC matches right now. Pass --event-id to test explicitly.")
+            log.info("No live WC matches right now. Pass --event-id to test, or --watch to wait.")
             return 0
 
     log.info(f"Relay starting: events={event_ids} minutes={args.minutes} "
-             f"capture={not args.no_capture} write={not args.no_write}")
+             f"capture={capture} write={write}")
     try:
-        asyncio.run(relay(event_ids, match_map, args.minutes,
-                          capture=not args.no_capture, write=not args.no_write))
+        asyncio.run(relay(event_ids, match_map, args.minutes, capture=capture, write=write))
     except KeyboardInterrupt:
         log.info("interrupted — bye")
     return 0

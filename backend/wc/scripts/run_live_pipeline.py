@@ -140,8 +140,16 @@ def run_step_5(dry_run: bool) -> None:
 
 
 def run_step_6(dry_run: bool) -> None:
-    log.info("  (resolver BSD pass not yet implemented — TODO)")
-    _ = dry_run  # silence linter
+    """Incremental BSD resolver pass — bridges any NEW bsd_player_id that just
+    appeared in a match lineup (e.g. a late call-up, or a player BSD only adds
+    once they feature) to canonical via wc_player_external_ids. Cheap + idempotent.
+    The bulk pre-tournament bridge is the squad harvest (wc.scrapers.bsd_squads),
+    run on squad updates — not here every cycle."""
+    if dry_run:
+        log.info("  [dry-run] Would run resolver BSD lineups pass")
+        return
+    from wc.resolver.resolver import phase_bsd
+    phase_bsd()
 
 
 def run_step_7(dry_run: bool) -> None:
