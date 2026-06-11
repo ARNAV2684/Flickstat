@@ -65,3 +65,11 @@ export function wcTeamHref(normalizedName: string): string {
 export function wcMatchHref(matchNo: number): string {
   return `/worldcup/match/${matchNo}`;
 }
+
+/**
+ * Player page href from a collision-safe slug (from `wc_player_slug_map()` /
+ * `getWcPlayerSlugMap()`). Resolves to /worldcup/player/[slug] (Vedant's pages).
+ */
+export function wcPlayerHref(slug: string): string {
+  return `/worldcup/player/${slug}`;
+}

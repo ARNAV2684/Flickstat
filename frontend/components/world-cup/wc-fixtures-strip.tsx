@@ -1,0 +1,150 @@
+import Image from "next/image";
+import Link from "next/link";
+import { wcMatchHref, WC_THEME } from "@/lib/constants/wc";
+import { KickoffTime } from "./kickoff-time";
+import type { WcFixtureRow } from "@/types/wc";
+
+/**
+ * The hub's "living dashboard" header strip — the 4–5 closest fixtures and the
+ * most recent results, side by side on desktop (mirrors the EPL
+ * components/home/fixtures-section.tsx layout). Saves the old two-click trip
+ * through a group page. Rows open the standalone match page. Each side hides
+ * itself when empty, so pre-tournament only Upcoming shows and Recent appears
+ * automatically once results land.
+ */
+
+function sideName(country: string | null, slot: string | null): string {
+  return country ?? slot ?? "TBD";
+}
+
+function Badge({ url, colour }: { url: string | null; colour: string | null }) {
+  return url ? (
+    <Image src={url} alt="" width={20} height={20} className="object-contain shrink-0" />
+  ) : (
+    <span
+      className="w-5 h-5 rounded-full shrink-0"
+      style={{ background: colour ?? WC_THEME.neutralAccent }}
+    />
+  );
+}
+
+function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" }) {
+  const homeWin = (m.home_score ?? 0) > (m.away_score ?? 0);
+  const awayWin = (m.away_score ?? 0) > (m.home_score ?? 0);
+  const dim = (win: boolean) => (mode === "result" && !win ? "text-white/35" : "text-white/70");
+
+  return (
+    <Link href={wcMatchHref(m.match_no)} className="block">
+      <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
+        {/* Date / kickoff (compact: "12 Jun, 18:00" — fits without truncating) */}
+        {mode === "upcoming" ? (
+          <KickoffTime
+            iso={m.kickoff_utc}
+            compact
+            className="font-mono text-[10px] text-white/30 w-[104px] shrink-0 whitespace-nowrap"
+          />
+        ) : (
+          <span className="font-mono text-[10px] uppercase tracking-wide text-white/25 w-[104px] shrink-0">
+            Full time
+          </span>
+        )}
+
+        {/* Home */}
+        <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
+          <span className={`text-[12px] font-semibold truncate ${dim(homeWin)}`}>
+            {sideName(m.home_country, m.home_slot_label)}
+          </span>
+          <Badge url={m.home_badge} colour={m.home_colour} />
+        </div>
+
+        {/* Score / vs */}
+        <div className="font-mono text-[13px] font-black w-[52px] text-center shrink-0 tracking-wider whitespace-nowrap">
+          {mode === "result" ? (
+            <span className="text-white/60">
+              {m.home_score} - {m.away_score}
+            </span>
+          ) : (
+            <span className="text-white/30 uppercase">vs</span>
+          )}
+        </div>
+
+        {/* Away */}
+        <div className="flex-1 flex items-center gap-1.5 min-w-0">
+          <Badge url={m.away_badge} colour={m.away_colour} />
+          <span className={`text-[12px] font-semibold truncate ${dim(awayWin)}`}>
+            {sideName(m.away_country, m.away_slot_label)}
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function Panel({
+  label,
+  rows,
+  mode,
+}: {
+  label: string;
+  rows: WcFixtureRow[];
+  mode: "upcoming" | "result";
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="px-4 pt-4 pb-1 relative">
+        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-0.5">
+          {label}
+        </p>
+      </div>
+      <div className="px-1 pb-2 relative">
+        {rows.map((m) => (
+          <FixtureRow key={m.match_no} m={m} mode={mode} />
+        ))}
+      </div>
+      <div className="h-[1px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+    </div>
+  );
+}
+
+const TWO_COL = "lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0";
+
+export function WcFixturesStrip({
+  upcoming,
+  results,
+}: {
+  upcoming: WcFixtureRow[];
+  results: WcFixtureRow[];
+}) {
+  if (upcoming.length === 0 && results.length === 0) return null;
+
+  // Results in → symmetric Upcoming | Recent Results.
+  if (results.length > 0) {
+    return (
+      <section className={TWO_COL}>
+        <Panel label="Upcoming Fixtures" rows={upcoming.slice(0, 6)} mode="upcoming" />
+        <Panel label="Recent Results" rows={results} mode="result" />
+      </section>
+    );
+  }
+
+  // No results yet (pre-tournament): fill BOTH columns with upcoming fixtures,
+  // split chronologically, so the right side isn't dead space.
+  if (upcoming.length > 5) {
+    const half = Math.ceil(upcoming.length / 2);
+    return (
+      <section className={TWO_COL}>
+        <Panel label="Upcoming Fixtures" rows={upcoming.slice(0, half)} mode="upcoming" />
+        <Panel label="Later Fixtures" rows={upcoming.slice(half)} mode="upcoming" />
+      </section>
+    );
+  }
+
+  // Few fixtures, no results → a single centered, width-capped column.
+  return (
+    <section className="lg:max-w-2xl lg:mx-auto">
+      <Panel label="Upcoming Fixtures" rows={upcoming} mode="upcoming" />
+    </section>
+  );
+}
