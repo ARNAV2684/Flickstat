@@ -1,0 +1,149 @@
+name: Scheduled WC Live Pipeline
+
+# World Cup 2026 live pipeline — the wc_ flow's analogue of the EPL
+# "Scheduled Daily Pipeline". Runs `python -m wc.scripts.run_live_pipeline`,
+# which chains all WC scrapers + resolver + cache refresh in dependency order.
+#
+# Triggered either:
+#  (a) manually from the GitHub Actions UI ("Run workflow" button), or
+#  (b) by an external cron service (cron-job.org) POSTing to the workflow
+#      dispatch API at a user-chosen datetime.
+#
+# All timing is owned by the external scheduler — this workflow runs the
+# pipeline immediately on trigger. Kept fully separate from the EPL workflow
+# (.github/workflows/scheduled-pipeline.yml) so the two flows schedule
+# independently (WC has multiple matches/day during the group stage).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run ("true" = no DB writes, no revalidate)'
+        required: false
+        default: "false"
+        # String (not boolean) — external API callers send strings, and
+        # workflow_dispatch does not coerce them. Compare as string below.
+        type: string
+      steps:
+        description: 'Subset of pipeline steps, e.g. "1,2,5" or "7" (blank = full 1-7)'
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60   # pipeline ~30m; headroom for rate-limit retries
+
+    env:
+      SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEY:      ${{ secrets.SUPABASE_KEY }}
+      REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+      BSD_API_TOKEN:     ${{ secrets.BSD_API_TOKEN }}    # required for steps 1-2 (BSD)
+      TSDB_API_KEY:      ${{ secrets.TSDB_API_KEY }}     # optional; falls back to "003797"
+      FRONTEND_URL:      ${{ vars.FRONTEND_URL }}
+      BSD_WC_LEAGUE_ID:  ${{ vars.BSD_WC_LEAGUE_ID }}    # WC league id (found at kickoff)
+      BSD_WC_DATE_FROM:  ${{ vars.BSD_WC_DATE_FROM }}    # optional; script default 2026-06-11
+      US_HEADLESS: "true"
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+
+      - name: Install Python dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        working-directory: backend
+        run: python -m playwright install --with-deps chromium
+
+      # ─── Cloudflare WARP ──────────────────────────────────────────────────
+      # WhoScored (pipeline steps 3 & 4) is fronted by Cloudflare, which
+      # aggressively challenges Azure/AWS datacenter IPs (where GitHub runners
+      # live). Routing the runner's outbound traffic through Cloudflare WARP
+      # gives us a Cloudflare-owned egress IP that Cloudflare's own anti-bot
+      # treats more leniently. (Locally the inverse holds — a home residential
+      # IP beats WARP — but in CI the datacenter IP is the worse option, so we
+      # keep WARP ON here, mirroring the EPL workflow.)
+      #
+      # Experimental. If WhoScored still blocks, the fallback is a self-hosted
+      # runner on residential hardware.
+      - name: Install Cloudflare WARP
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg \
+            | sudo gpg --yes --dearmor \
+                --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" \
+            | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update -qq
+          sudo apt-get install -y cloudflare-warp
+
+      - name: Connect WARP
+        run: |
+          # Start the WARP daemon in the background
+          sudo warp-svc &
+          sleep 5
+
+          # Register (anonymous, free tier) and connect
+          warp-cli --accept-tos registration new
+          warp-cli --accept-tos mode warp
+          warp-cli --accept-tos connect
+
+          # Wait up to ~20s for the tunnel to come up
+          for i in {1..10}; do
+            if curl -s https://www.cloudflare.com/cdn-cgi/trace | grep -q "warp=on"; then
+              echo "✓ WARP tunnel is up"
+              break
+            fi
+            echo "  (waiting for WARP... attempt $i/10)"
+            sleep 2
+          done
+
+      - name: Verify egress is via WARP
+        run: |
+          echo "── Runner public IP ──"
+          curl -s https://api.ipify.org || true
+          echo ""
+          echo "── Cloudflare trace ──"
+          curl -s https://www.cloudflare.com/cdn-cgi/trace || true
+          echo ""
+          # Fail fast if WARP isn't actually active — no point running the
+          # scrape if we're still on the raw runner IP.
+          if ! curl -s https://www.cloudflare.com/cdn-cgi/trace | grep -q "warp=on"; then
+            echo "::error::WARP is not active; aborting before the scrape."
+            exit 1
+          fi
+
+      - name: Run WC live pipeline
+        working-directory: backend
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          if [ -n "${{ inputs.steps }}" ]; then
+            ARGS="$ARGS --steps ${{ inputs.steps }}"
+          fi
+          echo "Running: python -m wc.scripts.run_live_pipeline $ARGS"
+          python -m wc.scripts.run_live_pipeline $ARGS
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Finished at $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+          echo "Job status: ${{ job.status }}"
