@@ -1,0 +1,6 @@
+# Minimal deps for the live relay only (no Playwright/seleniumbase browsers —
+# the relay never imports the scrapers). Keeps the image small + ARM-friendly.
+supabase>=2.4
+websockets>=12
+requests>=2.31
+python-dotenv>=1.0
