@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getProfile, getUser } from "@/lib/auth/dal";
@@ -48,6 +50,13 @@ async function WelcomeContent({
   return (
     <>
       <div className="mb-6 text-center">
+        <Link
+          href="/"
+          aria-label="FlickStat home"
+          className="mb-6 inline-flex items-center justify-center"
+        >
+          <Image src="/logo.png" alt="FlickStat" width={56} height={56} priority />
+        </Link>
         <h1 className="text-[22px] font-semibold text-white">Pick your username</h1>
         <p className="mt-2 text-[14px] text-white/55">
           One last step — choose the handle you&apos;ll compete under.

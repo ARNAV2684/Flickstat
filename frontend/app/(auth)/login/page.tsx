@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
@@ -18,6 +20,19 @@ export default function LoginPage({
     <main className="flex min-h-screen items-center justify-center px-5 py-16">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
+          <Link
+            href="/"
+            aria-label="FlickStat home"
+            className="mb-6 inline-flex items-center justify-center"
+          >
+            <Image
+              src="/logo.png"
+              alt="FlickStat"
+              width={56}
+              height={56}
+              priority
+            />
+          </Link>
           <h1 className="text-[22px] font-semibold text-white">
             Sign in to FlickStat
           </h1>

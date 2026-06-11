@@ -23,13 +23,26 @@ export async function GET(request: Request) {
   const rawNext = searchParams.get("next") ?? "/";
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
 
+  // Nothing to exchange — a bare hit on the callback (e.g. a crawler or a
+  // reload after the params were stripped). Send them to /login cleanly
+  // instead of letting the exchange path throw a 500.
+  if (!code && !(tokenHash && type)) {
+    return NextResponse.redirect(`${base}/login`);
+  }
+
   const supabase = await createClient();
 
   let signedIn = false;
-  if (code) {
-    signedIn = !(await supabase.auth.exchangeCodeForSession(code)).error;
-  } else if (tokenHash && type) {
-    signedIn = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
+  try {
+    if (code) {
+      signedIn = !(await supabase.auth.exchangeCodeForSession(code)).error;
+    } else if (tokenHash && type) {
+      signedIn = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
+    }
+  } catch {
+    // Network/transient failure mid-exchange — fall through to the error
+    // redirect below rather than surfacing a 500.
+    signedIn = false;
   }
 
   if (signedIn) {
