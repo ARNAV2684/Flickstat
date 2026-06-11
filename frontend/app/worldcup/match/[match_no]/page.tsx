@@ -6,6 +6,7 @@ import { getWcMatch } from "@/lib/queries/wc/matches";
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchAnalysis } from "@/components/world-cup/wc-match-analysis";
+import { WcLiveRegion } from "@/components/world-cup/wc-live-region";
 import { PredictCta } from "@/components/predict/predict-cta";
 
 /** Prerender all 104 match numbers (stable FIFA 1–104). */
@@ -69,6 +70,11 @@ export default async function WcMatchPage({
 
         <div className="space-y-8 stagger-children">
           <WcMatchHeader match={match} />
+          <WcLiveRegion
+            lensMatchId={match.lens_wc_match_id}
+            homeName={match.home?.country_name ?? match.home_slot_label ?? "Home"}
+            awayName={match.away?.country_name ?? match.away_slot_label ?? "Away"}
+          />
           <Suspense fallback={null}>
             <PredictCta matchNo={n} />
           </Suspense>

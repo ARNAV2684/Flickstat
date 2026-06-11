@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/browser";
+
+/**
+ * Live match region (A3). Renders nothing until the relay writes a snapshot,
+ * so pre-kickoff the match page is unchanged. Once the match is live it shows
+ * score, minute, momentum, key stats and odds — initial fetch + Supabase
+ * Realtime subscription (no polling) on wc_live_snapshots / wc_odds_snapshots.
+ */
+
+type Stats = Record<string, unknown>;
+
+interface LiveSnap {
+  lens_wc_match_id: string;
+  home_score: number | null;
+  away_score: number | null;
+  minute: number | null;
+  period: string | null;
+  status: string | null;
+  stats_home: Stats | null;
+  stats_away: Stats | null;
+  xg_home: number | null;
+  xg_away: number | null;
+}
+
+interface Odds {
+  match_winner?: { home?: number; draw?: number; away?: number };
+  over_under?: { over_25?: number; under_25?: number };
+  btts?: { yes?: number; no?: number };
+}
+
+export interface WcLiveRegionProps {
+  lensMatchId: string;
+  homeName: string;
+  awayName: string;
+}
+
+const PERIOD_LABEL: Record<string, string> = {
+  "1st_half": "1st half",
+  "2nd_half": "2nd half",
+  halftime: "Half time",
+  finished: "Full time",
+};
+
+function num(s: Stats | null, key: string): number | null {
+  const v = s?.[key];
+  return typeof v === "number" ? v : null;
+}
+
+export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionProps) {
+  const [snap, setSnap] = useState<LiveSnap | null>(null);
+  const [odds, setOdds] = useState<Odds | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+
+    // initial fetch
+    supabase
+      .from("wc_live_snapshots")
+      .select("*")
+      .eq("lens_wc_match_id", lensMatchId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data) setSnap(data as LiveSnap);
+      });
+    supabase
+      .from("wc_odds_snapshots")
+      .select("odds_json")
+      .eq("lens_wc_match_id", lensMatchId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data?.odds_json) setOdds(data.odds_json as Odds);
+      });
+
+    // realtime
+    const channel = supabase
+      .channel(`wc-live-${lensMatchId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wc_live_snapshots", filter: `lens_wc_match_id=eq.${lensMatchId}` },
+        (payload) => setSnap(payload.new as LiveSnap),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wc_odds_snapshots", filter: `lens_wc_match_id=eq.${lensMatchId}` },
+        (payload) => {
+          const next = (payload.new as { odds_json?: Odds }).odds_json;
+          if (next) setOdds(next);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [lensMatchId]);
+
+  // Nothing to show until the match is live.
+  if (!snap) return null;
+
+  const finished = snap.status === "finished";
+  const periodText =
+    (snap.period && PERIOD_LABEL[snap.period]) || snap.period || "Live";
+  const clock = finished
+    ? "FT"
+    : snap.minute != null
+      ? `${snap.minute}'`
+      : periodText;
+
+  const h = snap.stats_home;
+  const a = snap.stats_away;
+
+  const STAT_ROWS: { label: string; key: string; xg?: boolean }[] = [
+    { label: "Possession %", key: "ball_possession" },
+    { label: "Shots", key: "total_shots" },
+    { label: "On target", key: "shots_on_target" },
+    { label: "Corners", key: "corner_kicks" },
+    { label: "Fouls", key: "fouls" },
+  ];
+
+  const dangHome = num(h, "dangerous_attack_pct");
+  const dangAway = num(a, "dangerous_attack_pct");
+  const showMomentum = dangHome != null && dangAway != null;
+
+  return (
+    <section className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
+      <div className="mb-4 flex items-center justify-between">
+        <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-white/45">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${finished ? "bg-white/30" : "animate-pulse bg-red-500"}`}
+          />
+          {finished ? "Full time" : "Live"}
+        </span>
+        <span className="font-mono text-[12px] text-amber-300/80">{clock}</span>
+      </div>
+
+      {/* Score line */}
+      <div className="mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <span className="truncate text-right text-[15px] font-semibold text-white/90">
+          {homeName}
+        </span>
+        <span className="tabular-nums text-[26px] font-bold text-white">
+          {snap.home_score ?? 0}<span className="px-2 text-white/30">–</span>{snap.away_score ?? 0}
+        </span>
+        <span className="truncate text-[15px] font-semibold text-white/90">
+          {awayName}
+        </span>
+      </div>
+
+      {/* Momentum (dangerous-attack share) */}
+      {showMomentum && (
+        <div className="mb-5">
+          <div className="mb-1 flex justify-between font-mono text-[10px] uppercase tracking-wide text-white/35">
+            <span>{dangHome}%</span>
+            <span>Momentum</span>
+            <span>{dangAway}%</span>
+          </div>
+          <div className="flex h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="bg-amber-300/70" style={{ width: `${dangHome}%` }} />
+            <div className="ml-auto bg-sky-400/60" style={{ width: `${dangAway}%` }} />
+          </div>
+        </div>
+      )}
+
+      {/* Stat rows */}
+      <div className="space-y-2">
+        {STAT_ROWS.map((r) => {
+          const hv = num(h, r.key);
+          const av = num(a, r.key);
+          if (hv == null && av == null) return null;
+          return (
+            <div key={r.key} className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 text-[13px]">
+              <span className="text-left tabular-nums font-semibold text-white/85">{hv ?? "–"}</span>
+              <span className="text-center font-mono text-[10px] uppercase tracking-wide text-white/35">{r.label}</span>
+              <span className="text-right tabular-nums font-semibold text-white/85">{av ?? "–"}</span>
+            </div>
+          );
+        })}
+        {(snap.xg_home != null || snap.xg_away != null) && (
+          <div className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 text-[13px]">
+            <span className="text-left tabular-nums font-semibold text-white/85">{snap.xg_home ?? "–"}</span>
+            <span className="text-center font-mono text-[10px] uppercase tracking-wide text-white/35">xG</span>
+            <span className="text-right tabular-nums font-semibold text-white/85">{snap.xg_away ?? "–"}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Odds */}
+      {odds?.match_winner && (
+        <div className="mt-5 border-t border-white/[0.06] pt-4">
+          <p className="mb-2 font-mono text-[10px] uppercase tracking-[2px] text-white/30">
+            Live odds
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { k: "1", v: odds.match_winner.home },
+              { k: "X", v: odds.match_winner.draw },
+              { k: "2", v: odds.match_winner.away },
+            ].map((o) => (
+              <div key={o.k} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5 text-center">
+                <div className="font-mono text-[10px] text-white/35">{o.k}</div>
+                <div className="tabular-nums text-[14px] font-semibold text-white/90">
+                  {o.v != null ? o.v.toFixed(2) : "–"}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
