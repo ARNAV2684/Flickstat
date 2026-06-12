@@ -52,6 +52,8 @@ log = get_logger("wc.live_relay")
 WS_URL = "wss://sports.bzzoiro.com/ws/live/"
 PING_EVERY_S = 25       # keep-alive
 RECONNECT_WAIT_S = 5
+CLOCK_TTL_S = 10        # cache window for the REST clock fetch
+CLOCK_REFRESH_S = 15    # how often to re-poll REST for the authoritative clock
 
 
 def _now_iso() -> str:
@@ -118,6 +120,57 @@ _FINISHED_LABELS = {
 }
 
 
+# ─── authoritative match clock (BSD REST) ────────────────────────────────────
+# BSD's WebSocket `time.minute` is PERIOD-RELATIVE — it counts from the current
+# period's start and resets each period, so it reads ~9' at halftime and never
+# labels HT/FT. BSD's REST events/{id}/ exposes the real lifecycle
+# (current_minute / period 1H·HT·2H·FT / status), so we source minute+period+
+# status from REST and keep the WebSocket for score/stats/odds.
+
+_CLOCK_CACHE: dict[int, dict] = {}        # event_id → last good normalized clock
+_CLOCK_FETCHED_AT: dict[int, float] = {}  # event_id → monotonic time of that fetch
+_PERIOD_MAP = {"1H": "1st_half", "2H": "2nd_half", "ET": "extra_time", "P": "penalties"}
+
+
+def _normalize_clock(detail: dict) -> dict:
+    """REST events/{id}/ → frontend-friendly {minute, period, status}. `minute`
+    is None at HT/FT so the UI shows the label ("Half time"/"FT"), not a number."""
+    status = str(detail.get("status") or "").lower()
+    period = str(detail.get("period") or "").upper()
+    if status in _FINISHED_LABELS or period in ("FT", "AET", "PEN"):
+        return {"minute": None, "period": "finished", "status": "finished"}
+    if period == "HT":
+        return {"minute": None, "period": "halftime", "status": "live"}
+    if status in ("notstarted", "ns", "not_started", ""):
+        return {"minute": None, "period": "notstarted", "status": "notstarted"}
+    return {"minute": detail.get("current_minute"),
+            "period": _PERIOD_MAP.get(period, period.lower() or "live"),
+            "status": "live"}
+
+
+def fetch_rest_clock(event_id: int, ttl: float = CLOCK_TTL_S) -> dict | None:
+    """TTL-cached authoritative clock for one event. On a transient REST error
+    falls back to the last good value (never regresses to the bad WS clock).
+    Pass ttl=0 to force a fresh fetch (used by the periodic refresh)."""
+    now = time.monotonic()
+    if event_id in _CLOCK_CACHE and now - _CLOCK_FETCHED_AT.get(event_id, 0.0) < ttl:
+        return _CLOCK_CACHE[event_id]
+    try:
+        r = requests.get(
+            f"{BSD_BASE_URL}/events/{event_id}/",
+            headers={"Authorization": f"Token {BSD_API_TOKEN}"},
+            timeout=8,
+        )
+        r.raise_for_status()
+        clock = _normalize_clock(r.json())
+    except Exception as e:
+        log.warning(f"REST clock fetch failed (event {event_id}): {e}")
+        return _CLOCK_CACHE.get(event_id)
+    _CLOCK_CACHE[event_id] = clock
+    _CLOCK_FETCHED_AT[event_id] = now
+    return clock
+
+
 def _momentum(s: dict) -> dict:
     return {k: s.get(k) for k in
             ("attack", "dangerous_attack", "attack_pct", "dangerous_attack_pct",
@@ -125,27 +178,39 @@ def _momentum(s: dict) -> dict:
 
 
 def build_live_row(frame: dict, lens_match_id: str) -> dict:
-    """Pure transform: an `event` frame → a wc_live_snapshots row."""
+    """An `event` frame → a wc_live_snapshots row. Score/stats come from the
+    frame; minute/period/status are overridden from the REST clock (the WS clock
+    is period-relative — see fetch_rest_clock)."""
     stats = frame.get("stats") or {}
     home_stats = stats.get("home") or {}
     away_stats = stats.get("away") or {}
     score = frame.get("score") or {}
     t = frame.get("time") or {}
 
-    # Real feed: time.status is the period LABEL ("1st_half"/"halftime"/...),
-    # time.period is the half NUMBER (int). Derive a coarse lifecycle for `status`.
-    period_label = t.get("status")
-    match_status = (
-        "finished" if str(period_label or "").lower() in _FINISHED_LABELS else "live"
-    )
+    # Clock comes from REST (authoritative) — the WS `time.minute` is
+    # period-relative and unreliable. Use the cache (kept warm by the periodic
+    # refresh); warm it on first use; fall back to the WS clock only if REST is
+    # unavailable, so a row is never blocked on the clock.
+    eid = frame.get("event_id")
+    clock = _CLOCK_CACHE.get(int(eid)) if eid is not None else None
+    if clock is None and eid is not None:
+        clock = fetch_rest_clock(int(eid))
+    if clock:
+        minute, period_label, match_status = (
+            clock["minute"], clock["period"], clock["status"])
+    else:
+        period_label = t.get("status")
+        match_status = (
+            "finished" if str(period_label or "").lower() in _FINISHED_LABELS else "live")
+        minute = t.get("minute")
     return {
         "lens_wc_match_id": lens_match_id,
         "bsd_event_id": frame.get("event_id"),
         "home_score": score.get("home"),
         "away_score": score.get("away"),
-        "minute": t.get("minute"),
-        "period": period_label,        # human label, e.g. "1st_half"
-        "status": match_status,        # coarse lifecycle: "live" | "finished"
+        "minute": minute,
+        "period": period_label,        # human label, e.g. "1st_half"/"halftime"
+        "status": match_status,        # lifecycle: "live" | "finished" | "notstarted"
         "stats_home": home_stats,
         "stats_away": away_stats,
         "xg_home": home_stats.get("xg"),   # may be absent in some feeds → null
@@ -188,6 +253,7 @@ def persist_frame(frame: dict, ftype: str, lens_match_id: str, counts: dict) -> 
         # array). Parse the nested frames so the UI populates immediately.
         ev = frame.get("event")
         if isinstance(ev, dict):
+            ev.setdefault("event_id", frame.get("event_id"))  # for the clock lookup
             write_event_frame(ev, lens_match_id)
             counts["live_writes"] += 1
         od = frame.get("odds")
@@ -195,6 +261,29 @@ def persist_frame(frame: dict, ftype: str, lens_match_id: str, counts: dict) -> 
             write_odds_frame(od, lens_match_id)
             counts["odds_writes"] += 1
     # livedata: raw-captured only for now (key-event timeline table is a fast-follow)
+
+
+def refresh_clocks(event_ids: list[int], match_map: dict[int, str]) -> None:
+    """Re-poll REST for each live WC event and patch minute/period/status onto
+    its snapshot row. Runs independently of WS frames (a targeted .update(), so
+    it never clobbers the score/stats the WS writer owns), so the running minute
+    and the HT/FT transitions stay correct even when the socket goes quiet."""
+    for eid in event_ids:
+        lens = match_map.get(int(eid))
+        if not lens:
+            continue
+        clock = fetch_rest_clock(int(eid), ttl=0)   # force-fresh on the beat
+        if not clock:
+            continue
+        try:
+            supabase.table("wc_live_snapshots").update({
+                "minute": clock["minute"],
+                "period": clock["period"],
+                "status": clock["status"],
+                "updated_at": _now_iso(),
+            }).eq("lens_wc_match_id", lens).execute()
+        except Exception as e:
+            log.warning(f"clock refresh failed (event {eid}): {e}")
 
 
 # ─── relay loop ──────────────────────────────────────────────────────────────
@@ -220,6 +309,7 @@ async def relay(event_ids: list[int], match_map: dict[int, str],
                     log.info(f"subscribed event_id={eid} "
                              f"({'WC' if eid in match_map else 'non-WC: capture-only'})")
                 last_ping = time.monotonic()
+                last_clock = 0.0   # force an immediate clock refresh on (re)subscribe
 
                 while True:
                     if deadline and time.monotonic() >= deadline:
@@ -228,6 +318,10 @@ async def relay(event_ids: list[int], match_map: dict[int, str],
                     if time.monotonic() - last_ping >= PING_EVERY_S:
                         await ws.send(json.dumps({"action": "ping"}))
                         last_ping = time.monotonic()
+                    # Authoritative clock from REST, independent of WS frames.
+                    if write and time.monotonic() - last_clock >= CLOCK_REFRESH_S:
+                        last_clock = time.monotonic()
+                        refresh_clocks(event_ids, match_map)
                     try:
                         msg = await asyncio.wait_for(ws.recv(), timeout=PING_EVERY_S)
                     except asyncio.TimeoutError:
