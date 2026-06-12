@@ -18,7 +18,9 @@ Method:
       correctly downstream — same convention as BSD lineups)
 
 WC table differences vs EPL: bare column names (`formation`, `position`,
-`shirt_number`), no `player_name_ws`, plus `lineup_index`. Unique key is
+`shirt_number`), plus `lineup_index`. Now also stores `player_name_ws` (the
+name WhoScored carries in matchCentreData) so the match page can label the
+~7 players/match that aren't in wc_player_external_ids. Unique key is
 (match_id_ws, player_id_ws).
 
 Resume protection:
@@ -251,6 +253,11 @@ def extract_lineups(game_id: int, match_data: dict) -> list[dict]:
                 "team_name_ws":  team_name,
                 "formation":     formation,
                 "player_id_ws":  _safe_str(p.get("playerId")),
+                # player_name_ws closes the frontend "Unknown" gap: ~7 fringe/late-
+                # call-up players per match feature here but aren't in
+                # wc_player_external_ids (no TM profile to resolve against), so the
+                # match page falls back to this WhoScored-carried name.
+                "player_name_ws": p.get("name"),
                 "position":      p.get("position"),
                 "is_starter":    bool(p.get("isFirstEleven", False)),
                 "shirt_number":  _safe_int(p.get("shirtNo")),

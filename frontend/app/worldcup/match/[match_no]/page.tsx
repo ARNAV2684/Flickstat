@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { getWcMatch } from "@/lib/queries/wc/matches";
+import { getWcMatchKeyEvents, getWcMatchHighlights } from "@/lib/queries/wc/match-analysis";
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
+import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
 import { WcMatchAnalysis } from "@/components/world-cup/wc-match-analysis";
 import { WcLiveRegion } from "@/components/world-cup/wc-live-region";
 import { PredictCta } from "@/components/predict/predict-cta";
@@ -45,6 +47,12 @@ export default async function WcMatchPage({
   const match = await getWcMatch(n);
   if (!match) notFound();
 
+  // Key events feed the header (goalscorers + red cards); highlights sit up top.
+  const [keyEvents, highlights] = await Promise.all([
+    getWcMatchKeyEvents(n),
+    getWcMatchHighlights(n),
+  ]);
+
   return (
     <div className="min-h-screen relative">
       <div
@@ -69,7 +77,8 @@ export default async function WcMatchPage({
         </div>
 
         <div className="space-y-8 stagger-children">
-          <WcMatchHeader match={match} />
+          <WcMatchHeader match={match} keyEvents={keyEvents} />
+          {highlights.length > 0 && <WcMatchHighlights clips={highlights} />}
           <WcLiveRegion
             lensMatchId={match.lens_wc_match_id}
             homeName={match.home?.country_name ?? match.home_slot_label ?? "Home"}

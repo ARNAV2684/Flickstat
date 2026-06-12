@@ -3,6 +3,96 @@ import Link from "next/link";
 import { wcGroupHref, wcTeamHref } from "@/lib/constants/wc";
 import { KickoffTime } from "./kickoff-time";
 import type { WcMatchDetail, WcMatchTeam } from "@/types/wc";
+import type { MatchKeyEvent } from "@/types/match";
+
+/** Group goals by player so a multi-goal scorer shows as "Quiñones 9', 42'". */
+interface GoalLine {
+  player_name: string;
+  is_own_goal: boolean;
+  minutes: number[];
+}
+
+function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] {
+  const byKey = new Map<string, GoalLine>();
+  for (const e of events) {
+    if (e.event_type !== "Goal" || e.side !== side) continue;
+    const key = `${e.player_name}::${e.is_own_goal ? "og" : "g"}`;
+    const existing = byKey.get(key);
+    if (existing) existing.minutes.push(e.minute);
+    else
+      byKey.set(key, {
+        player_name: e.player_name,
+        is_own_goal: e.is_own_goal,
+        minutes: [e.minute],
+      });
+  }
+  return Array.from(byKey.values()).map((g) => ({
+    ...g,
+    minutes: g.minutes.sort((a, b) => a - b),
+  }));
+}
+
+/** Red cards (straight or second-yellow) for a side, in minute order. */
+function redCards(
+  events: MatchKeyEvent[],
+  side: "home" | "away",
+): { player_name: string; minute: number }[] {
+  return events
+    .filter((e) => e.event_type === "Card" && e.card_type === "Red" && e.side === side)
+    .map((e) => ({ player_name: e.player_name, minute: e.minute }))
+    .sort((a, b) => a.minute - b.minute);
+}
+
+/** One scorer/red-card row, mirrored across the score line by side. */
+function EventRow({
+  side,
+  name,
+  detail,
+  glyph,
+  isOwnGoal,
+}: {
+  side: "home" | "away";
+  name: string;
+  detail: string;
+  glyph: React.ReactNode;
+  isOwnGoal?: boolean;
+}) {
+  const nameEl = (
+    <span className="text-[11px] font-semibold text-white/85 truncate">
+      {name}
+      {isOwnGoal && <span className="ml-0.5 font-medium text-white/40">(OG)</span>}
+    </span>
+  );
+  const detailEl = (
+    <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-white/55">
+      {detail}
+    </span>
+  );
+  return (
+    <div className="flex max-w-full items-center gap-1.5">
+      {side === "home" ? (
+        <>
+          {detailEl}
+          {nameEl}
+          {glyph}
+        </>
+      ) : (
+        <>
+          {glyph}
+          {nameEl}
+          {detailEl}
+        </>
+      )}
+    </div>
+  );
+}
+
+const BALL_GLYPH = (
+  <span className="inline-block h-[5px] w-[5px] shrink-0 rounded-full bg-white/55" />
+);
+const RED_GLYPH = (
+  <span className="inline-block h-[9px] w-[6.5px] shrink-0 rounded-[1.5px] bg-result-loss" />
+);
 
 /**
  * Match page header. Shows both teams (badge + clickable name) once known, or
@@ -48,9 +138,22 @@ function TeamSide({
   );
 }
 
-export function WcMatchHeader({ match }: { match: WcMatchDetail }) {
+export function WcMatchHeader({
+  match,
+  keyEvents = [],
+}: {
+  match: WcMatchDetail;
+  keyEvents?: MatchKeyEvent[];
+}) {
   const finished = match.status === "finished";
   const live = match.status === "live";
+
+  const homeGoals = groupGoals(keyEvents, "home");
+  const awayGoals = groupGoals(keyEvents, "away");
+  const homeReds = redCards(keyEvents, "home");
+  const awayReds = redCards(keyEvents, "away");
+  const hasEvents =
+    homeGoals.length > 0 || awayGoals.length > 0 || homeReds.length > 0 || awayReds.length > 0;
 
   return (
     <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.08] bg-white/[0.02] p-5 md:p-6">
@@ -94,6 +197,57 @@ export function WcMatchHeader({ match }: { match: WcMatchDetail }) {
 
         <TeamSide team={match.away} label={match.away_slot_label} />
       </div>
+
+      {/* Goalscorers + red cards — beneath the scoreline, mirrored across it */}
+      {hasEvents && (
+        <div className="mt-4 flex items-start justify-center gap-3">
+          <div className="flex flex-1 flex-col items-end gap-[3px] min-w-0">
+            {homeGoals.map((g, i) => (
+              <EventRow
+                key={`hg-${i}`}
+                side="home"
+                name={g.player_name}
+                isOwnGoal={g.is_own_goal}
+                detail={g.minutes.map((m) => `${m}'`).join(", ")}
+                glyph={BALL_GLYPH}
+              />
+            ))}
+            {homeReds.map((r, i) => (
+              <EventRow
+                key={`hr-${i}`}
+                side="home"
+                name={r.player_name}
+                detail={`${r.minute}'`}
+                glyph={RED_GLYPH}
+              />
+            ))}
+          </div>
+
+          <div className="w-[68px] shrink-0" />
+
+          <div className="flex flex-1 flex-col items-start gap-[3px] min-w-0">
+            {awayGoals.map((g, i) => (
+              <EventRow
+                key={`ag-${i}`}
+                side="away"
+                name={g.player_name}
+                isOwnGoal={g.is_own_goal}
+                detail={g.minutes.map((m) => `${m}'`).join(", ")}
+                glyph={BALL_GLYPH}
+              />
+            ))}
+            {awayReds.map((r, i) => (
+              <EventRow
+                key={`ar-${i}`}
+                side="away"
+                name={r.player_name}
+                detail={`${r.minute}'`}
+                glyph={RED_GLYPH}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Kickoff + venue */}
       <div className="mt-5 flex flex-col items-center gap-1 text-center">

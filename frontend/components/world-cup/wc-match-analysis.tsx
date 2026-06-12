@@ -4,10 +4,11 @@ import { XgBar } from "@/components/match/xg-bar";
 import { MatchMomentum } from "@/components/match/match-momentum";
 import { MatchHeatmap } from "@/components/match/match-heatmap";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
+import { FlankAttack } from "@/components/match/flank-attack";
+import { PlayerScatter } from "@/components/match/player-scatter";
 import { FormationDisplay } from "@/components/match/formation-display";
 import { KeyEventsTimeline } from "@/components/match/key-events-timeline";
 import { MatchTabs } from "@/components/match/match-tabs";
-import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
 import {
   getWcMatchTeamStats,
   getWcMatchShots,
@@ -16,7 +17,8 @@ import {
   getWcMatchHeatmap,
   getWcMatchPassNetwork,
   getWcMatchLineups,
-  getWcMatchHighlights,
+  getWcMatchFlankStats,
+  getWcMatchPlayerStats,
 } from "@/lib/queries/wc/match-analysis";
 import { lightenIfVisible, getMatchColours } from "@/lib/utils/match-colors";
 import type { WcMatchDetail } from "@/types/wc";
@@ -45,7 +47,7 @@ const PENDING_VIEWS = [
 export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
   const n = match.match_no;
 
-  const [teamStats, shots, keyEvents, momentumEvents, heatmap, passNetwork, lineups, highlights] =
+  const [teamStats, shots, keyEvents, momentumEvents, heatmap, passNetwork, lineups, flankStats, playerStats] =
     await Promise.all([
       getWcMatchTeamStats(n),
       getWcMatchShots(n),
@@ -54,7 +56,8 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
       getWcMatchHeatmap(n),
       getWcMatchPassNetwork(n),
       getWcMatchLineups(n),
-      getWcMatchHighlights(n),
+      getWcMatchFlankStats(n),
+      getWcMatchPlayerStats(n),
     ]);
 
   const homeTeam = match.home?.country_name ?? match.home_slot_label ?? "Home";
@@ -78,12 +81,11 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
     keyEvents.length > 0 ||
     heatmap ||
     passNetwork ||
-    lineups.length > 0;
+    lineups.length > 0 ||
+    flankStats ||
+    playerStats.length > 0;
 
   return (
-    <>
-      {highlights.length > 0 && <WcMatchHighlights clips={highlights} />}
-
       <section>
         <h2 className="mb-3 font-mono text-[11px] uppercase tracking-[2.5px] text-white/25">
           Match analysis
@@ -203,6 +205,32 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
                     awayColour={awayColour}
                   />
                 )}
+
+                {flankStats && (
+                  <FlankAttack
+                    flankStats={flankStats}
+                    homeTeam={homeTeam}
+                    awayTeam={awayTeam}
+                    homeBadge={homeBadge}
+                    awayBadge={awayBadge}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                  />
+                )}
+
+                {playerStats.length > 0 && (
+                  <PlayerScatter
+                    players={playerStats}
+                    homeTeam={homeTeam}
+                    awayTeam={awayTeam}
+                    homeBadge={homeBadge}
+                    awayBadge={awayBadge}
+                    homeColour={homeColour}
+                    awayColour={awayColour}
+                    homeScore={match.home_score}
+                    awayScore={match.away_score}
+                  />
+                )}
               </div>
             }
           />
@@ -223,6 +251,5 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
           </div>
         )}
       </section>
-    </>
   );
 }
