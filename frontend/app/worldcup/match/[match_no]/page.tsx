@@ -78,7 +78,7 @@ export default async function WcMatchPage({
           <Suspense fallback={null}>
             <PredictCta matchNo={n} />
           </Suspense>
-          <WcMatchAnalysis />
+          <WcMatchAnalysis match={match} />
         </div>
       </div>
     </div>
