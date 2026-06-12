@@ -119,30 +119,15 @@ export async function getWcMatchdayHeroes(): Promise<WcHeroCard[]> {
 
 /**
  * The single match to feature at the very top of the hub. Priority:
- *   live → most recent finished result → next upcoming fixture.
- *
- * Liveness is owned by `wc_live_snapshots` (status='live') — the SAME source
- * the match page's WcLiveRegion subscribes to over Realtime — NOT
- * `wc_matches.status` (which only ever holds notstarted/scheduled/finished).
- * We return the match's `lens_wc_match_id` so the (client) featured card can
- * subscribe to the live snapshot and tick the score in real time over the
- * websocket. This cached read just picks WHICH match leads; the live score
- * itself comes from the client subscription.
+ *   live (status='live') → most recent finished result → next upcoming fixture.
+ * So a visitor lands on the most relevant match — the live score if there is
+ * one, otherwise the latest full-time score, otherwise the next kickoff.
+ * Cached like the rest of the dashboard; the live score refreshes when the
+ * pipeline posts `{tags:["wc"]}` (true second-by-second streaming is the
+ * per-match page's job, not the hub).
  */
 export type WcFeaturedKind = "live" | "result" | "upcoming";
-export type WcFeaturedLive = {
-  homeScore: number | null;
-  awayScore: number | null;
-  minute: number | null;
-  period: string | null;
-};
-export type WcFeatured = {
-  match: WcFixtureRow;
-  lensMatchId: string;
-  kind: WcFeaturedKind;
-  /** Initial live score from the server snapshot when kind='live'. */
-  live: WcFeaturedLive | null;
-} | null;
+export type WcFeatured = { match: WcFixtureRow; kind: WcFeaturedKind } | null;
 
 /** Map a raw wc_matches row + its two teams into the WcFixtureRow shape. */
 async function _resolveFixture(row: {
@@ -196,77 +181,39 @@ async function _resolveFixture(row: {
 }
 
 const _FIXTURE_COLS =
-  "lens_wc_match_id, match_no, kickoff_utc, status, stage, stadium, home_score, away_score, home_team_id, away_team_id, home_slot_label, away_slot_label";
-
-/** Load one wc_matches row → {fixture row, lens id} (teams resolved). */
-async function _featuredFromRow(
-  row: { lens_wc_match_id: string } & Parameters<typeof _resolveFixture>[0],
-): Promise<{ match: WcFixtureRow; lensMatchId: string }> {
-  return { match: await _resolveFixture(row), lensMatchId: row.lens_wc_match_id };
-}
+  "match_no, kickoff_utc, status, stage, stadium, home_score, away_score, home_team_id, away_team_id, home_slot_label, away_slot_label";
 
 async function _getWcFeaturedMatchCached(): Promise<WcFeatured> {
   "use cache";
   cacheLife("max");
   cacheTag("wc", "wc-landing");
 
-  // 1. Live match — source of truth is wc_live_snapshots.status='live'
-  //    (wc_matches.status never holds 'live'). Pick the most recently updated.
-  const { data: liveSnaps } = await supabase
-    .from("wc_live_snapshots")
-    .select("lens_wc_match_id, home_score, away_score, minute, period")
+  // 1. A live match wins the top slot.
+  const { data: liveRows, error: liveErr } = await supabase
+    .from("wc_matches")
+    .select(_FIXTURE_COLS)
     .eq("status", "live")
-    .order("updated_at", { ascending: false })
-    .limit(1);
-  const snap = liveSnaps?.[0];
-  if (snap) {
-    const { data: row } = await supabase
-      .from("wc_matches")
-      .select(_FIXTURE_COLS)
-      .eq("lens_wc_match_id", snap.lens_wc_match_id)
-      .maybeSingle();
-    if (row) {
-      const { match, lensMatchId } = await _featuredFromRow(row);
-      // Snapshot score is more current than wc_matches.
-      match.home_score = snap.home_score;
-      match.away_score = snap.away_score;
-      return {
-        match,
-        lensMatchId,
-        kind: "live",
-        live: {
-          homeScore: snap.home_score,
-          awayScore: snap.away_score,
-          minute: snap.minute,
-          period: snap.period,
-        },
-      };
-    }
-  }
-
-  // 2. Most recent finished result.
-  const { data: finishedRows } = await supabase
-    .from("wc_matches")
-    .select(_FIXTURE_COLS)
-    .eq("status", "finished")
-    .order("kickoff_utc", { ascending: false })
-    .limit(1);
-  if (finishedRows && finishedRows.length) {
-    const { match, lensMatchId } = await _featuredFromRow(finishedRows[0]);
-    return { match, lensMatchId, kind: "result", live: null };
-  }
-
-  // 3. Next upcoming fixture (not yet started).
-  const { data: upRows } = await supabase
-    .from("wc_matches")
-    .select(_FIXTURE_COLS)
-    .in("status", ["scheduled", "notstarted"])
     .order("kickoff_utc", { ascending: true })
     .limit(1);
-  if (upRows && upRows.length) {
-    const { match, lensMatchId } = await _featuredFromRow(upRows[0]);
-    return { match, lensMatchId, kind: "upcoming", live: null };
+  if (liveErr) throw new Error(`getWcFeaturedMatch live select failed: ${liveErr.message}`);
+  if (liveRows && liveRows.length) {
+    return { match: await _resolveFixture(liveRows[0]), kind: "live" };
   }
+
+  // 2. Else the most recent finished result.
+  const { data: recent, error: recentErr } = await supabase.rpc(
+    "get_wc_recent_results",
+    { lim: 1 },
+  );
+  if (recentErr) throw new Error(`getWcFeaturedMatch recent RPC failed: ${recentErr.message}`);
+  if (recent && recent.length) return { match: recent[0] as WcFixtureRow, kind: "result" };
+
+  // 3. Else the next upcoming fixture.
+  const { data: up, error: upErr } = await supabase.rpc("get_wc_upcoming_fixtures", {
+    lim: 1,
+  });
+  if (upErr) throw new Error(`getWcFeaturedMatch upcoming RPC failed: ${upErr.message}`);
+  if (up && up.length) return { match: up[0] as WcFixtureRow, kind: "upcoming" };
 
   return null;
 }
