@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const navItems = [
   { label: "Home", href: "/" },
-  { label: "Matches", href: "/matches" },
+  { label: "Survivors", href: "/worldcup/bracket" },
   { label: "Leagues", href: "/leagues/premier-league" },
   { label: "Search", href: "/search" },
 ];
