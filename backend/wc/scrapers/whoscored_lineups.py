@@ -60,13 +60,19 @@ LEAGUE      = "INT-World Cup"
 # `~/soccerdata/data/WhoScored/events/` after the events scraper's first
 # run. If it differs, override via env var WC_WS_CACHE_DIR.
 DEFAULT_CACHE_SUBDIR = f"{LEAGUE}_2526"
-CACHE_DIR = Path(
-    os.environ.get(
-        "WC_WS_CACHE_DIR",
-        str(Path(os.path.expanduser("~")) / "soccerdata" / "data" / "WhoScored"
-            / "events" / DEFAULT_CACHE_SUBDIR),
-    )
-)
+CACHE_ROOT = Path(os.path.expanduser("~")) / "soccerdata" / "data" / "WhoScored" / "events"
+CACHE_DIR = Path(os.environ.get("WC_WS_CACHE_DIR", str(CACHE_ROOT / DEFAULT_CACHE_SUBDIR)))
+
+
+def _find_cache_file(game_id: int) -> Path | None:
+    """Locate soccerdata's matchCentreData JSON for a game. soccerdata's WC season
+    subdir name isn't stable (single-year tournament), so try the configured dir
+    first, then glob every league subdir — robust to the exact name."""
+    direct = CACHE_DIR / f"{game_id}.json"
+    if direct.exists():
+        return direct
+    hits = sorted(CACHE_ROOT.glob(f"*/{game_id}.json"))
+    return hits[0] if hits else None
 
 BATCH_SIZE  = 500
 SLEEP_RANGE = (4, 7)
@@ -159,21 +165,25 @@ def get_existing_lineup_match_ids() -> set[str]:
 
 # ─── READ MATCH JSON (cache-first) ──────────────────────────────────────────
 
+def _read_cache(cache_file: Path | None) -> dict | None:
+    if not cache_file or not cache_file.exists():
+        return None
+    try:
+        with open(cache_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and "home" in data:
+            return data
+    except (json.JSONDecodeError, OSError) as e:
+        logger.warning(f"  bad cache {cache_file}: {e}")
+    return None
+
+
 def read_match_json(game_id: int) -> dict | None:
     """Read matchCentreData JSON from soccerdata's cache. Triggers a fetch
     via read_events() if the cache is empty/stale."""
-    cache_file = CACHE_DIR / f"{game_id}.json"
-
-    if cache_file.exists():
-        try:
-            with open(cache_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict) and "home" in data:
-                return data
-            if data is None:
-                logger.info(f"  cached None for {game_id} — re-fetching")
-        except (json.JSONDecodeError, OSError) as e:
-            logger.warning(f"  bad cache for {game_id}: {e} — re-fetching")
+    data = _read_cache(_find_cache_file(game_id))
+    if data is not None:
+        return data
 
     logger.info(f"  fetching {game_id} via soccerdata")
     ws = _ws_client()
@@ -188,15 +198,26 @@ def read_match_json(game_id: int) -> dict | None:
             logger.error(f"  failed to fetch {game_id}: {e}")
             return None
 
-    if cache_file.exists():
-        try:
-            with open(cache_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict) and "home" in data:
-                return data
-        except OSError:
-            pass
-    return None
+    return _read_cache(_find_cache_file(game_id))
+
+
+def persist_lineups_for_game(game_id: int) -> int:
+    """Read the cached matchCentreData JSON for game_id and upsert its lineups;
+    returns rows written (0 if no cache/data). Reused by the events scraper —
+    which caches the same JSON as a side effect of read_events — so lineups land
+    in the SAME pass as events, removing the separate-step / cross-host local-
+    cache dependency that previously left wc_raw_whoscored_lineups empty."""
+    match_data = read_match_json(game_id)
+    if not match_data:
+        return 0
+    rows = extract_lineups(game_id, match_data)
+    if not rows:
+        return 0
+    for i in range(0, len(rows), BATCH_SIZE):
+        supabase.table("wc_raw_whoscored_lineups").upsert(
+            rows[i:i + BATCH_SIZE], on_conflict="match_id_ws,player_id_ws",
+        ).execute()
+    return len(rows)
 
 
 # ─── EXTRACT LINEUPS ────────────────────────────────────────────────────────
@@ -242,23 +263,11 @@ def extract_lineups(game_id: int, match_data: dict) -> list[dict]:
 
 def process_match(game_id: int, home: str, away: str) -> bool:
     logger.info(f"Processing {game_id} ({home} vs {away})")
-    match_data = read_match_json(game_id)
-    if not match_data:
+    n = persist_lineups_for_game(game_id)
+    if not n:
         logger.info(f"  no data for {game_id} — skipping")
         return False
-
-    rows = extract_lineups(game_id, match_data)
-    if not rows:
-        return False
-
-    starters = sum(1 for r in rows if r["is_starter"])
-    logger.info(f"  {starters} starters + {len(rows) - starters} subs")
-
-    for i in range(0, len(rows), BATCH_SIZE):
-        supabase.table("wc_raw_whoscored_lineups").upsert(
-            rows[i:i + BATCH_SIZE],
-            on_conflict="match_id_ws,player_id_ws",
-        ).execute()
+    logger.info(f"  {n} lineup rows")
     return True
 
 

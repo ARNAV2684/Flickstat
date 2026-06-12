@@ -256,6 +256,21 @@ def process_match(game_id: int, match_row) -> None:
             ).execute()
 
     logger.info(f"  OK {len(payload)} events for match {game_id}")
+
+    # Lineups come from the SAME matchCentreData JSON read_events just cached, so
+    # extract them in this pass — no separate Step 4 / cross-host cache hop (which
+    # previously left wc_raw_whoscored_lineups empty). Best-effort: never let a
+    # lineup hiccup fail the events persist.
+    try:
+        from wc.scrapers.whoscored_lineups import persist_lineups_for_game
+        n_lu = persist_lineups_for_game(game_id)
+        if n_lu:
+            logger.info(f"  + {n_lu} lineup rows for match {game_id}")
+        else:
+            logger.warning(f"  no lineups extracted for {game_id}")
+    except Exception as e:
+        logger.warning(f"  lineup extraction failed for {game_id}: {e}")
+
     time.sleep(random.uniform(*SLEEP_RANGE))
 
 
