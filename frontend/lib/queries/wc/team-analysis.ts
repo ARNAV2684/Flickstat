@@ -33,3 +33,33 @@ async function _getWcTeamMatchesCached(lensTeamId: string): Promise<WcTeamMatchR
 export async function getWcTeamMatches(lensTeamId: string): Promise<WcTeamMatchRef[]> {
   return safeFallback(() => _getWcTeamMatchesCached(lensTeamId), [], "getWcTeamMatches");
 }
+
+/* ── Team analytics (tournament aggregates → EPL team viz) ─────────────────── */
+
+export interface WcZonePoint { x: number; y: number; event_type: string }
+export interface WcGoalBand { band: string; goals_for: number; goals_against: number }
+export interface WcNetworkPlayer {
+  player_id: string; name: string; short_name: string;
+  avg_x: number; avg_y: number; passes: number;
+}
+export interface WcConnection { from_id: string; to_id: string; count: number }
+export interface WcTeamAnalyticsData {
+  chance_creation: WcZonePoint[];
+  goal_timing: WcGoalBand[];
+  pass_network: { players: WcNetworkPlayer[]; connections: WcConnection[] };
+  pressing_zones: WcZonePoint[];
+  press_rank: number;
+}
+
+async function _getWcTeamAnalyticsCached(lensTeamId: string): Promise<WcTeamAnalyticsData | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-team", `wc-team-${lensTeamId}`);
+  const { data, error } = await supabase.rpc("get_wc_team_analytics", { p_lens_team_id: lensTeamId });
+  if (error) throw new Error(`getWcTeamAnalytics RPC failed: ${error.message}`);
+  return (data ?? null) as WcTeamAnalyticsData | null;
+}
+
+export async function getWcTeamAnalytics(lensTeamId: string): Promise<WcTeamAnalyticsData | null> {
+  return safeFallback(() => _getWcTeamAnalyticsCached(lensTeamId), null, "getWcTeamAnalytics");
+}

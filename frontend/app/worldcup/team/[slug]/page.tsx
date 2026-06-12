@@ -11,6 +11,7 @@ import { WcTeamHistory } from "@/components/world-cup/wc-team-history";
 import { WcTabs } from "@/components/world-cup/wc-tabs";
 import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
 import { WcTeamLineups } from "@/components/world-cup/wc-team-lineups";
+import { WcTeamAnalytics } from "@/components/world-cup/wc-team-analytics";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -100,13 +101,7 @@ export default async function WcTeamPage({ params }: PageProps) {
               },
               {
                 label: "Analytics",
-                content: (
-                  <WcComingSoon
-                    title="Team analytics"
-                    description="Shot maps, pass networks, xG and momentum — populated once matches are played."
-                    footer="Live once the tournament begins"
-                  />
-                ),
+                content: <WcTeamAnalytics team={team} accent={accent} />,
               },
               {
                 label: "Highlights",
