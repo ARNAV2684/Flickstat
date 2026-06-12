@@ -50,7 +50,7 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
           )}
         </div>
 
-        {/* Identity + hook */}
+        {/* Identity */}
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-bold text-white/90 truncate">{p.full_name}</p>
           <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
@@ -59,9 +59,6 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
             )}
             <span className="text-[11px] text-white/30 truncate">{metaBits.join(" · ")}</span>
           </div>
-          {p.hook && (
-            <p className="mt-1 text-[12px] text-amber-200/70 truncate">{p.hook}</p>
-          )}
         </div>
 
         {/* The last-dance stat: which World Cup this is for them */}
@@ -77,15 +74,23 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
           </p>
         </div>
       </div>
+
+      {/* The hook (marquee honour) gets its own full-width line — in the
+          squeezed middle column it overflowed the card on narrow phones. */}
+      {p.hook && (
+        <p className="mt-2 text-[12px] leading-snug text-amber-200/70 line-clamp-2">
+          {p.hook}
+        </p>
+      )}
     </div>
   );
 
   return p.slug ? (
-    <Link href={wcPlayerHref(p.slug)} className="block h-full">
+    <Link href={wcPlayerHref(p.slug)} className="block h-full min-w-0">
       {inner}
     </Link>
   ) : (
-    <div className="h-full">{inner}</div>
+    <div className="h-full min-w-0">{inner}</div>
   );
 }
 
