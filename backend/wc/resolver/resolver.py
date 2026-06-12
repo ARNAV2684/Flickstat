@@ -677,6 +677,99 @@ def phase_bsd() -> None:
     resolve_players_bsd(team_map)
 
 
+# ─── PHASE 5: WHOSCORED MATCH → CANONICAL wc_matches BRIDGE ──
+# Unlike the EPL match resolver (which CREATES canonical matches), wc_matches
+# already exist (seeded from fixtures, carry bsd_event_id). We only need the
+# mapping wc_match_external_ids(provider='whoscored') so the match page's
+# pass-network / heatmap readers can resolve match_id_ws → lens_wc_match_id.
+# Without this the WhoScored events are orphaned.
+
+# WhoScored country name → canonical wc_teams.normalized_name, for the only two WS
+# names that don't match after normalization (all other 46 match exactly). Keyed
+# on the RAW name (re-normalized at runtime so it tracks normalize_name's rules).
+_WS_TEAM_ALIASES = {
+    "Republic of Korea": "South Korea",
+    "Bosnia and Herzegovina": "Bosnia",
+}
+
+
+def _resolve_ws_team(ws_name: str | None, by_norm: dict[str, str]) -> str | None:
+    """WhoScored team name → lens_wc_team_id: exact normalized, then explicit
+    alias, then a >=90 fuzzy fallback (mirrors resolve_teams_bsd)."""
+    n = normalize_name(ws_name or "")
+    if not n:
+        return None
+    if n in by_norm:
+        return by_norm[n]
+    for raw, canon in _WS_TEAM_ALIASES.items():
+        if n == normalize_name(raw):
+            return by_norm.get(normalize_name(canon))
+    best, best_score = None, 0
+    for norm, lid in by_norm.items():
+        s = max(fuzz.token_sort_ratio(n, norm), fuzz.partial_ratio(n, norm))
+        if s > best_score:
+            best, best_score = lid, s
+    return best if best_score >= 90 else None
+
+
+def resolve_matches_whoscored() -> dict:
+    """Bridge WhoScored match ids → canonical wc_matches via the (home, away)
+    team PAIR. Each WC group pairing is unique, so the unordered team-id pair is
+    an unambiguous key (knockout matches still carry slot labels / null team ids,
+    so they're naturally excluded). Idempotent (upsert on provider,external_id)."""
+    teams = supabase.table("wc_teams").select(
+        "lens_wc_team_id,normalized_name").execute().data or []
+    by_norm = {t["normalized_name"]: t["lens_wc_team_id"] for t in teams}
+
+    matches = supabase.table("wc_matches").select(
+        "lens_wc_match_id,home_team_id,away_team_id").execute().data or []
+    by_pair: dict[frozenset, str] = {}
+    for m in matches:
+        h, a = m.get("home_team_id"), m.get("away_team_id")
+        if h and a:
+            by_pair[frozenset((h, a))] = m["lens_wc_match_id"]
+
+    ws_matches = supabase.table("wc_raw_whoscored_matches").select(
+        "whoscored_match_id,home_team,away_team").execute().data or []
+
+    new_rows: list[dict] = []
+    unmatched: list[tuple] = []
+    for w in ws_matches:
+        ext_id = str(w["whoscored_match_id"])
+        hid = _resolve_ws_team(w.get("home_team"), by_norm)
+        aid = _resolve_ws_team(w.get("away_team"), by_norm)
+        if not hid or not aid:
+            unmatched.append((ext_id, w.get("home_team"), w.get("away_team"), "team"))
+            continue
+        lens = by_pair.get(frozenset((hid, aid)))
+        if not lens:
+            unmatched.append((ext_id, w.get("home_team"), w.get("away_team"), "fixture"))
+            continue
+        new_rows.append({
+            "lens_wc_match_id": lens,
+            "provider": "whoscored",
+            "external_id": ext_id,
+            "provider_home": w.get("home_team"),
+            "provider_away": w.get("away_team"),
+        })
+
+    for i in range(0, len(new_rows), 500):
+        supabase.table("wc_match_external_ids").upsert(
+            new_rows[i:i + 500], on_conflict="provider,external_id").execute()
+
+    logger.info(f"WhoScored matches: {len(new_rows)} bridged, {len(unmatched)} unmatched")
+    for ext_id, h, a, why in unmatched[:10]:
+        logger.warning(f"  unmatched WS match {ext_id} ({h} vs {a}): {why}")
+    return {"matched": len(new_rows), "unmatched": len(unmatched)}
+
+
+def phase_matches() -> None:
+    """Phase 5 — WhoScored match-id → canonical wc_matches bridge."""
+    logger.info("-" * 50)
+    logger.info("PHASE 5 - WhoScored -> canonical matches")
+    resolve_matches_whoscored()
+
+
 # ─── VALIDATION (read-only health check) ────────────────
 
 def _fetch_all(table: str, columns: str, eq: dict | None = None,
@@ -775,6 +868,8 @@ def main(phase: str = "all"):
         phase_whoscored()
     if phase in ("bsd", "all"):
         phase_bsd()                    # canonical players must exist (Phase 2) first
+    if phase in ("matches", "all"):
+        phase_matches()                # WhoScored match-id → wc_matches bridge
     if phase == "all":
         validate()                     # auto-check invariants after a full run
 
@@ -784,7 +879,8 @@ def main(phase: str = "all"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="WC 2026 Resolver")
     parser.add_argument("--phase",
-                        choices=["teams", "players", "whoscored", "bsd", "all", "validate"],
+                        choices=["teams", "players", "whoscored", "bsd", "matches",
+                                 "all", "validate"],
                         default="all", help="Which phase(s) to run")
     args = parser.parse_args()
     main(phase=args.phase)

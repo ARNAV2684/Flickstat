@@ -10,7 +10,7 @@ STEPS (run in order; each is independent — a failure logs + continues):
   Step 3 → WhoScored events              (wc_raw_whoscored_matches + events)
   Step 4 → WhoScored lineups             (wc_raw_whoscored_lineups)
   Step 5 → Recompute standings           (wc_group_standings)
-  Step 6 → Resolver BSD pass             (wc_player_external_ids — not built yet)
+  Step 6 → Resolver pass                 (wc_player_external_ids[bsd] + wc_match_external_ids[whoscored])
   Step 7 → Revalidate frontend           (POST /api/revalidate, tag "wc")
 
 Usage:
@@ -50,14 +50,15 @@ STEP_NAMES = {
     3: "WhoScored events",
     4: "WhoScored lineups",
     5: "Recompute standings",
-    6: "Resolver BSD pass",
+    6: "Resolver pass (BSD players + WS matches)",
     7: "Revalidate frontend",
 }
 
 DEPENDENCIES = {
-    2: [1],   # detail scrape needs match-state for linked event ids
-    5: [1],   # standings need final scores
-    7: [1, 2, 3, 4, 5],
+    2: [1],      # detail scrape needs match-state for linked event ids
+    5: [1],      # standings need final scores
+    6: [2, 3],   # BSD bridge needs lineups (2); WS match bridge needs ws matches (3)
+    7: [1, 2, 3, 4, 5, 6],
 }
 
 
@@ -140,16 +141,19 @@ def run_step_5(dry_run: bool) -> None:
 
 
 def run_step_6(dry_run: bool) -> None:
-    """Incremental BSD resolver pass — bridges any NEW bsd_player_id that just
-    appeared in a match lineup (e.g. a late call-up, or a player BSD only adds
-    once they feature) to canonical via wc_player_external_ids. Cheap + idempotent.
-    The bulk pre-tournament bridge is the squad harvest (wc.scrapers.bsd_squads),
-    run on squad updates — not here every cycle."""
+    """Incremental resolver pass — two cheap, idempotent bridges:
+    - phase_bsd: any NEW bsd_player_id that just appeared in a match lineup
+      (late call-up / a player BSD only adds once they feature) → canonical via
+      wc_player_external_ids. (Bulk pre-tournament bridge is wc.scrapers.bsd_squads.)
+    - phase_matches: WhoScored match-id → canonical wc_matches via
+      wc_match_external_ids(whoscored), so the match page's pass-network/heatmap
+      readers can resolve the WhoScored events (otherwise orphaned)."""
     if dry_run:
-        log.info("  [dry-run] Would run resolver BSD lineups pass")
+        log.info("  [dry-run] Would run resolver pass (BSD players + WS matches)")
         return
-    from wc.resolver.resolver import phase_bsd
+    from wc.resolver.resolver import phase_bsd, phase_matches
     phase_bsd()
+    phase_matches()
 
 
 def run_step_7(dry_run: bool) -> None:
