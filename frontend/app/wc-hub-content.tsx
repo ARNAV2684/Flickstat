@@ -61,29 +61,28 @@ export async function WcHubContent() {
 
   return (
     <WcShell>
-      <WcHero nextKickoff={nextMatch?.kickoff_utc ?? null} />
+      <WcHero />
       <div className="space-y-10 md:space-y-14">
-        {/* Live / last / next-kickoff match + predict bar, pinned right below
-            the "World Cup 2026" hero. */}
+        {/* Tournament top performers lead, right under the headline. */}
+        <WcMatchdayHeroes heroes={heroes} />
+        {/* Live / last / next-kickoff match + predict bar. */}
         <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
+        {/* Data-rich player leaderboards. */}
+        <section className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
+          <WcPlayerRail title="Young Guns to Watch" players={youngPlayers} stat="age" />
+          <WcPlayerRail title="Star Power" players={starPlayers} stat="value" />
+        </section>
+        {/* Golden boot is empty pre-kickoff (renders null). */}
+        <WcTopScorers scorers={scorers} />
+        <WcFixturesStrip upcoming={upcoming} results={results} />
+        <GroupsGrid groups={groups} />
+        <BracketTeaser matches={bracket} />
+        {/* Trending highlights close the page. */}
         {trending.length > 0 && (
           <div className="lg:max-w-3xl lg:mx-auto w-full">
             <TrendingRail media={trending} />
           </div>
         )}
-        <WcMatchdayHeroes heroes={heroes} />
-        {/* Data-rich player leaderboards lead the page (both populated pre-
-            tournament) so the top reads full; fixtures sit below them. */}
-        <section className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
-          <WcPlayerRail title="Young Guns to Watch" players={youngPlayers} stat="age" />
-          <WcPlayerRail title="Star Power" players={starPlayers} stat="value" />
-        </section>
-        {/* Golden boot is empty pre-kickoff (renders null) — sits with the
-            other leaderboards, full width when it has data. */}
-        <WcTopScorers scorers={scorers} />
-        <WcFixturesStrip upcoming={upcoming} results={results} />
-        <GroupsGrid groups={groups} />
-        <BracketTeaser matches={bracket} />
       </div>
     </WcShell>
   );

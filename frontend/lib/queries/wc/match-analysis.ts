@@ -462,6 +462,33 @@ async function _getWcMatchLineupsCached(
   if (error) throw new Error(`getWcMatchLineups failed: ${error.message}`);
   if (!rows || rows.length === 0) return [];
 
+  // Map WhoScored team names → canonical country_name. FormationDisplay groups
+  // players by the canonical home/away names the page passes, so a provider
+  // variant ("Republic of Korea" vs canonical "South Korea") would otherwise
+  // drop that whole XI. Resolve via the match bridge + wc_teams.
+  const canonByWs = new Map<string, string>();
+  {
+    const { data: bx } = await supabase
+      .from("wc_match_external_ids")
+      .select("provider_home, provider_away, lens_wc_match_id")
+      .eq("provider", "whoscored")
+      .eq("external_id", wsMatchId)
+      .limit(1);
+    const bridge = bx?.[0];
+    if (bridge?.lens_wc_match_id) {
+      const { data: mm } = await supabase
+        .from("wc_matches")
+        .select("home:wc_teams!home_team_id(country_name), away:wc_teams!away_team_id(country_name)")
+        .eq("lens_wc_match_id", bridge.lens_wc_match_id)
+        .limit(1);
+      const m = mm?.[0];
+      const home = Array.isArray(m?.home) ? m?.home[0] : m?.home;
+      const away = Array.isArray(m?.away) ? m?.away[0] : m?.away;
+      if (bridge.provider_home && home?.country_name) canonByWs.set(bridge.provider_home, home.country_name);
+      if (bridge.provider_away && away?.country_name) canonByWs.set(bridge.provider_away, away.country_name);
+    }
+  }
+
   // Resolve player name + canonical id via the WhoScored bridge, then map the id
   // to its collision-safe profile slug so the formation links to the WC player page.
   const ids = Array.from(new Set((rows as WsLineupRow[]).map((r) => r.player_id_ws)));
@@ -501,7 +528,7 @@ async function _getWcMatchLineupsCached(
       position_ws: r.position ?? "",
       shirt_number: r.shirt_number,
       is_starter: r.is_starter,
-      team: r.team_name_ws,
+      team: canonByWs.get(r.team_name_ws) ?? r.team_name_ws,
       formation: r.formation ?? "",
       player_slug: lens ? slugByLens.get(lens) ?? null : null,
     };
