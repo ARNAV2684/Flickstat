@@ -770,6 +770,88 @@ def phase_matches() -> None:
     resolve_matches_whoscored()
 
 
+def resolve_players_whoscored_lineups() -> dict:
+    """Bridge WhoScored lineup players that the profile-based Phase 3 missed.
+
+    Phase 3 maps WhoScored *profiles* (scraped pre-kickoff by name search) onto
+    canonical players. Players with no scraped profile — late call-ups, fringe
+    squad members, backup keepers — therefore stay unmapped, and once they feature
+    in a match their events/lineups show up as "Unknown" on the match page.
+
+    They ARE in the canonical squad, though, so we bridge them by their match-day
+    SHIRT NUMBER: jersey numbers are unique within a national squad, and the
+    match's own team mapping (wc_match_external_ids.provider_home/away →
+    wc_matches.home/away_team_id) resolves the nation without relying on team-name
+    spelling (WhoScored "Republic of Korea" vs canonical naming). Only UNIQUE
+    (team, shirt) matches are bridged; ambiguous/missing ones are left for the
+    name-based fallback. Idempotent — skips player_id_ws already bridged.
+    """
+    existing = {r["external_id"] for r in _fetch_all(
+        "wc_player_external_ids", "external_id,provider", eq={"provider": "whoscored"})}
+
+    mx = _fetch_all("wc_match_external_ids",
+                    "external_id,lens_wc_match_id,provider_home,provider_away",
+                    eq={"provider": "whoscored"})
+    matches = {m["lens_wc_match_id"]: m for m in _fetch_all(
+        "wc_matches", "lens_wc_match_id,home_team_id,away_team_id")}
+    match_team: dict[str, dict] = {}
+    for x in mx:
+        m = matches.get(x["lens_wc_match_id"])
+        if m:
+            match_team[x["external_id"]] = {**x, **m}
+
+    # Canonical squad index: (lens_wc_team_id, shirt) → [players]; >1 ⇒ ambiguous.
+    squad: dict[tuple, list] = {}
+    for p in _fetch_all("wc_players",
+                        "lens_wc_player_id,lens_wc_team_id,shirt_number,full_name",
+                        is_null=["deleted_at"]):
+        if p.get("lens_wc_team_id") is None or p.get("shirt_number") is None:
+            continue
+        squad.setdefault((p["lens_wc_team_id"], p["shirt_number"]), []).append(p)
+
+    lineups = _fetch_all(
+        "wc_raw_whoscored_lineups",
+        "whoscored_lineup_id,match_id_ws,player_id_ws,team_name_ws,shirt_number")
+
+    seen: set[str] = set()
+    new_rows: list[dict] = []
+    for ln in lineups:
+        pid = ln.get("player_id_ws")
+        if not pid or pid in existing or pid in seen or ln.get("shirt_number") is None:
+            continue
+        mt = match_team.get(ln.get("match_id_ws"))
+        if not mt:
+            continue
+        team_id = (mt["home_team_id"] if ln.get("team_name_ws") == mt.get("provider_home")
+                   else mt["away_team_id"])
+        cands = squad.get((team_id, ln["shirt_number"]))
+        if not cands or len(cands) != 1:
+            continue
+        p = cands[0]
+        seen.add(pid)
+        new_rows.append({
+            "provider": "whoscored",
+            "external_id": pid,
+            "lens_wc_player_id": p["lens_wc_player_id"],
+            "provider_player_name": p["full_name"],
+            "provider_team_name": ln.get("team_name_ws"),
+            "last_synced": _now_iso(),
+        })
+
+    for i in range(0, len(new_rows), 500):
+        supabase.table("wc_player_external_ids").upsert(
+            new_rows[i:i + 500], on_conflict="provider,external_id").execute()
+    logger.info(f"WhoScored lineup players: {len(new_rows)} newly bridged by shirt")
+    return {"bridged": len(new_rows)}
+
+
+def phase_lineups() -> None:
+    """Phase 6 — bridge WhoScored lineup players the profile match missed (by shirt)."""
+    logger.info("-" * 50)
+    logger.info("PHASE 6 - WhoScored lineup players -> canonical (by shirt)")
+    resolve_players_whoscored_lineups()
+
+
 # ─── VALIDATION (read-only health check) ────────────────
 
 def _fetch_all(table: str, columns: str, eq: dict | None = None,
@@ -870,6 +952,8 @@ def main(phase: str = "all"):
         phase_bsd()                    # canonical players must exist (Phase 2) first
     if phase in ("matches", "all"):
         phase_matches()                # WhoScored match-id → wc_matches bridge
+    if phase in ("matches", "lineups", "all"):
+        phase_lineups()                # WhoScored lineup players → canonical (by shirt)
     if phase == "all":
         validate()                     # auto-check invariants after a full run
 
@@ -880,7 +964,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="WC 2026 Resolver")
     parser.add_argument("--phase",
                         choices=["teams", "players", "whoscored", "bsd", "matches",
-                                 "all", "validate"],
+                                 "lineups", "all", "validate"],
                         default="all", help="Which phase(s) to run")
     args = parser.parse_args()
     main(phase=args.phase)

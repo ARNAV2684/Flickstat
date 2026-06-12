@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { TrendingMedia, TrendingMediaCategory } from "@/types/media";
 
 interface Props {
@@ -43,6 +43,12 @@ function relativeTime(iso: string): string {
 
 export function MediaGrid({ media, teamColour }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
+  // Relative time reads the clock, which Next 16 disallows during prerender of a
+  // client component. Gate it behind hydration (useSyncExternalStore: false on
+  // the server, true on the client) so SSR/prerender skips the Date.now() read
+  // and it fills in after hydration — the WC nation pages are fully prerendered,
+  // unlike the cold-storage EPL team pages.
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   const filtered = filter === "all" ? media : media.filter((m) => m.category === filter);
 
@@ -121,7 +127,7 @@ export function MediaGrid({ media, teamColour }: Props) {
               {m.title}
             </p>
             <p className="mt-0.5 text-[10px] md:text-[11px] text-white/35">
-              {formatViews(m.view_count)} views · {relativeTime(m.published_at)}
+              {formatViews(m.view_count)} views{mounted ? ` · ${relativeTime(m.published_at)}` : ""}
             </p>
           </a>
         ))}

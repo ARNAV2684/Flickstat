@@ -131,9 +131,13 @@ interface ShotMapProps {
   teamColour: string | null;
   teamName: string | null;
   teams?: TeamBadge[];
+  /** No-match-selected subtitle (default EPL). WC passes "World Cup 2026". */
+  competitionLabel?: string;
+  /** Hide the (H)/(A) venue tag — WC fixtures are neutral single-legs. */
+  neutralVenue?: boolean;
 }
 
-export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [] }: ShotMapProps) {
+export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [], competitionLabel = "2025/26 · Premier League", neutralVenue = false }: ShotMapProps) {
   const uid = useId();
   const [selectedShot, setSelectedShot] = useState<Shot | null>(null);
   const [activeFilter, setActiveFilter] = useState<ShotFilter>("all");
@@ -181,8 +185,8 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
   /* ─── Subtitle for selected match ─── */
   const selectedMatch = matchSelection !== "all" ? matchOptions.find((m) => m.key === matchSelection) : null;
   const subtitle = selectedMatch
-    ? `vs ${selectedMatch.opponent} (${selectedMatch.venue}) · ${selectedMatch.dateLabel}`
-    : "2025/26 · Premier League";
+    ? `vs ${selectedMatch.opponent}${neutralVenue ? "" : ` (${selectedMatch.venue})`} · ${selectedMatch.dateLabel}`
+    : competitionLabel;
 
   /* ─── Legend ─── */
   const legend = [
@@ -419,6 +423,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
         <MatchFilterStrip
           matches={matchOptions}
           selected={matchSelection}
+          neutralVenue={neutralVenue}
           onChange={(next) => { setMatchSelection(next); setSelectedShot(null); }}
         />
 

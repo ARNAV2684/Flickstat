@@ -341,13 +341,88 @@ def upsert_live_snapshot(event_id: int, detail: dict, stats: dict | None) -> boo
     return True
 
 
-def upsert_odds_snapshot(event_id: int, odds: dict | None) -> bool:
+# Markets we surface from BSD's rich odds/?event_id= feed (per-bookmaker prices
+# across ~16 books). The two "consensus" pseudo-books are the reference line;
+# everything else is a real bookmaker we scan for the best (highest) price.
+_DETAILED_MARKETS = {
+    "1x2", "double_chance", "draw_no_bet",
+    "over_under_15", "over_under_25", "over_under_35",
+    "btts", "total_corners", "corners_1x2",
+}
+_CONSENSUS_BOOKS = {"consensus", "oddssafari-consensus"}
+
+
+def _transform_detailed_odds(rows: list[dict]) -> dict | None:
+    """Collapse the per-bookmaker feed into a compact, display-ready blob:
+    market → outcome → {consensus, best, best_book, movement, line}. Keeps only
+    the reference (consensus) price + the single best bookmaker price per
+    outcome, so the stored JSON stays small while still powering best-price
+    highlighting and movement arrows."""
+    markets: dict[str, dict] = {}
+    books: set[str] = set()
+    for r in rows:
+        mk = r.get("market")
+        if mk not in _DETAILED_MARKETS:
+            continue
+        d = r.get("decimal_odds")
+        if not isinstance(d, (int, float)):
+            continue
+        book = r.get("bookmaker_slug")
+        line = r.get("line")
+        outcome = r.get("outcome")
+        key = f"{outcome}@{line}" if line is not None else str(outcome)
+        slot = markets.setdefault(mk, {}).setdefault(key, {
+            "outcome": outcome,
+            "outcome_name": r.get("outcome_name"),
+            "line": line,
+            "consensus": None,
+            "best": None,
+            "best_book": None,
+            "movement": None,
+        })
+        if book in _CONSENSUS_BOOKS:
+            if slot["consensus"] is None:
+                slot["consensus"] = d
+            if not slot["movement"]:
+                slot["movement"] = r.get("movement") or None
+        else:
+            books.add(book)
+            if slot["best"] is None or d > slot["best"]:
+                slot["best"] = d
+                slot["best_book"] = r.get("bookmaker_name")
+    markets = {m: o for m, o in markets.items() if o}
+    if not markets:
+        return None
+    return {"markets": markets, "bookmaker_count": len(books)}
+
+
+def fetch_detailed_odds(event_id: int) -> dict | None:
+    """Soft fetch of the rich per-bookmaker odds feed for one event. Failure is
+    non-fatal (returns None) so it can never block the consensus odds write."""
+    try:
+        rows = _paginate("odds/", {"event_id": event_id})
+    except BSDError as e:
+        logger.warning(f"  detailed odds fetch failed for {event_id}: {e}")
+        return None
+    return _transform_detailed_odds(rows)
+
+
+def upsert_odds_snapshot(
+    event_id: int, odds: dict | None, detailed: dict | None = None
+) -> bool:
     lens_id = _lens_match_id(event_id)
-    if not lens_id or not odds:
+    if not lens_id or (not odds and not detailed):
         return False
+    # Only include columns we actually have — a PostgREST upsert leaves omitted
+    # columns untouched on conflict, so the consensus and detailed blobs don't
+    # clobber each other when one fetch succeeds and the other doesn't.
+    row: dict = {"lens_wc_match_id": lens_id, "bsd_event_id": event_id}
+    if odds is not None:
+        row["odds_json"] = odds
+    if detailed is not None:
+        row["odds_detailed_json"] = detailed
     supabase.table("wc_odds_snapshots").upsert(
-        {"lens_wc_match_id": lens_id, "bsd_event_id": event_id, "odds_json": odds},
-        on_conflict="lens_wc_match_id",
+        row, on_conflict="lens_wc_match_id",
     ).execute()
     return True
 
@@ -364,6 +439,7 @@ def process_event_details(event_id: int) -> None:
     lineups = _safe_get(f"events/{event_id}/lineups/")
     pstats  = _safe_get(f"events/{event_id}/player-stats/") if finished else None
     odds    = _safe_get(f"events/{event_id}/odds/")
+    odds_detailed = fetch_detailed_odds(event_id)
 
     upsert_match(detail, stats=stats)
     n_shots = upsert_shots(event_id, (stats or {}).get("shotmap", [])) if stats else None
@@ -373,7 +449,7 @@ def process_event_details(event_id: int) -> None:
     ) if lineups else None
     n_ps    = upsert_player_stats((pstats or {}).get("player_stats", [])) if pstats else None
     live    = upsert_live_snapshot(event_id, detail, stats)
-    odds_ok = upsert_odds_snapshot(event_id, odds)
+    odds_ok = upsert_odds_snapshot(event_id, odds, odds_detailed)
 
     def _f(v):
         return "skip" if v is None else str(v)

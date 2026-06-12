@@ -189,6 +189,10 @@ interface DefensiveActionsMapProps {
   teamName: string | null;
   eventStats: PlayerEventStats | null;
   teams?: TeamBadge[];
+  /** No-match-selected subtitle (default EPL). WC passes "World Cup 2026". */
+  competitionLabel?: string;
+  /** Hide the (H)/(A) venue tag — WC fixtures are neutral single-legs. */
+  neutralVenue?: boolean;
 }
 
 export function DefensiveActionsMap({
@@ -198,6 +202,8 @@ export function DefensiveActionsMap({
   teamName,
   eventStats,
   teams = [],
+  competitionLabel = "2025/26 · Premier League",
+  neutralVenue = false,
 }: DefensiveActionsMapProps) {
   const [activeFilter, setActiveFilter] = useState<DefensiveFilter>("all");
   const [selectedAction, setSelectedAction] = useState<DefensiveAction | null>(null);
@@ -313,8 +319,8 @@ export function DefensiveActionsMap({
           <p className="text-white/20 text-xs mt-0.5">
             {matchSelection !== "all" && (() => {
               const m = matchOptions.find((mo) => mo.key === matchSelection);
-              return m ? `vs ${m.opponent} (${m.venue}) · ${m.dateLabel}` : null;
-            })() || "2025/26 · Premier League"}
+              return m ? `vs ${m.opponent}${neutralVenue ? "" : ` (${m.venue})`} · ${m.dateLabel}` : null;
+            })() || competitionLabel}
           </p>
         </div>
 
@@ -472,6 +478,7 @@ export function DefensiveActionsMap({
         <MatchFilterStrip
           matches={matchOptions}
           selected={matchSelection}
+          neutralVenue={neutralVenue}
           onChange={(next) => { setMatchSelection(next); setSelectedAction(null); }}
         />
 

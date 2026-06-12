@@ -18,6 +18,8 @@ import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
 import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
 import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
 import { WcPlayerRail } from "@/components/world-cup/wc-player-rail";
+import { TrendingRail } from "@/components/home/trending-rail";
+import { getWcTrendingRail } from "@/lib/queries/wc/media";
 
 /**
  * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
@@ -41,6 +43,7 @@ export async function WcHubContent() {
     starPlayers,
     heroes,
     featured,
+    trending,
   ] = await Promise.all([
     getWcGroupsWithStandings(),
     getWcBracketPreview(),
@@ -51,30 +54,35 @@ export async function WcHubContent() {
     getWcStarPlayers(10),
     getWcMatchdayHeroes(),
     getWcFeaturedMatch(),
+    getWcTrendingRail(12),
   ]);
 
   const nextMatch = upcoming[0] ?? null;
 
   return (
     <WcShell>
-      <WcHero nextKickoff={nextMatch?.kickoff_utc ?? null} />
+      <WcHero />
       <div className="space-y-10 md:space-y-14">
-        {/* Live / last / next-kickoff match + predict bar, pinned right below
-            the "World Cup 2026" hero. */}
-        <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
+        {/* Tournament top performers lead, right under the headline. */}
         <WcMatchdayHeroes heroes={heroes} />
-        {/* Data-rich player leaderboards lead the page (both populated pre-
-            tournament) so the top reads full; fixtures sit below them. */}
+        {/* Live / last / next-kickoff match + predict bar. */}
+        <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
+        {/* Data-rich player leaderboards. */}
         <section className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
           <WcPlayerRail title="Young Guns to Watch" players={youngPlayers} stat="age" />
           <WcPlayerRail title="Star Power" players={starPlayers} stat="value" />
         </section>
-        {/* Golden boot is empty pre-kickoff (renders null) — sits with the
-            other leaderboards, full width when it has data. */}
+        {/* Golden boot is empty pre-kickoff (renders null). */}
         <WcTopScorers scorers={scorers} />
         <WcFixturesStrip upcoming={upcoming} results={results} />
         <GroupsGrid groups={groups} />
         <BracketTeaser matches={bracket} />
+        {/* Trending highlights close the page. */}
+        {trending.length > 0 && (
+          <div className="lg:max-w-3xl lg:mx-auto w-full">
+            <TrendingRail media={trending} />
+          </div>
+        )}
       </div>
     </WcShell>
   );

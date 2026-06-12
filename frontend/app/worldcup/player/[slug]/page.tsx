@@ -8,7 +8,8 @@ import { WcPlayerHeader } from "@/components/world-cup/wc-player-header";
 import { WcSeasonTotals } from "@/components/world-cup/wc-season-totals";
 import { WcSeasonFormTable } from "@/components/world-cup/wc-season-form";
 import { WcJourney } from "@/components/world-cup/wc-player-journey";
-import { WcMapsPlaceholder } from "@/components/world-cup/wc-maps-placeholder";
+import { WcPlayerMaps } from "@/components/world-cup/wc-player-maps";
+import { WcTournamentStats } from "@/components/world-cup/wc-tournament-stats";
 import { WcTrophyCabinet } from "@/components/world-cup/wc-trophy-cabinet";
 import { WcTrophyList } from "@/components/world-cup/wc-trophy-list";
 import { BackLink } from "@/components/match/back-link";
@@ -114,6 +115,9 @@ export default async function WcPlayerPage({ params }: PageProps) {
             </Link>
           )}
 
+          {/* Tournament totals (this World Cup) lead; club-season stats follow. */}
+          <WcTournamentStats player={player} />
+
           {player.seasonTotals && <WcSeasonTotals totals={player.seasonTotals} />}
 
           <WcSeasonFormTable form={player.seasonForm} />
@@ -128,8 +132,9 @@ export default async function WcPlayerPage({ params }: PageProps) {
             <WcTrophyList trophies={player.tmTrophies} accent={accent} />
           )}
 
-          {/* Per-match viz — empty states until the tournament kicks off */}
-          <WcMapsPlaceholder nation={player.nation?.country_name ?? null} />
+          {/* Per-tournament event maps (shot/touch/pass/defensive); falls back
+              to the empty-state scaffold until the player has on-pitch data. */}
+          <WcPlayerMaps player={player} />
         </div>
       </div>
     </div>

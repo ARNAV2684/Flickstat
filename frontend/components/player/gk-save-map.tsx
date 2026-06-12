@@ -16,7 +16,9 @@ const GOAL_Y = 10;
 /* Attacker's view: high y = keeper's left = attacker's right → flip horizontally */
 
 function toGoalX(wsY: number): number {
-  const norm = (wsY - 42) / 16; // 0→1 across goal
+  // Clamp to the goal width — a wide save (wsY outside ~42–58) must pin to the
+  // frame edge, not render outside the goal box.
+  const norm = Math.max(0, Math.min(1, (wsY - 42) / 16)); // 0→1 across goal
   return GOAL_X + (1 - norm) * GOAL_W; // flip for attacker view
 }
 
@@ -33,9 +35,11 @@ interface GkSaveMapProps {
   saves: GoalkeeperEvent[];
   playerName: string;
   teamColour: string | null;
+  /** Subtitle (default EPL). WC passes "World Cup 2026". */
+  competitionLabel?: string;
 }
 
-export function GkSaveMap({ saves, playerName, teamColour }: GkSaveMapProps) {
+export function GkSaveMap({ saves, playerName, teamColour, competitionLabel = "2025/26 · Premier League" }: GkSaveMapProps) {
   const [selectedSave, setSelectedSave] = useState<GoalkeeperEvent | null>(null);
 
   const colour = teamColour || "#ffffff";
@@ -101,7 +105,7 @@ export function GkSaveMap({ saves, playerName, teamColour }: GkSaveMapProps) {
         <div className="flex justify-between items-start mb-3">
           <div>
             <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-            <p className="text-white/20 text-xs mt-0.5">2025/26 · Premier League</p>
+            <p className="text-white/20 text-xs mt-0.5">{competitionLabel}</p>
           </div>
           <div className="text-center">
             <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{saves.length}</p>
