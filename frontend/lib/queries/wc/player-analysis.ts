@@ -1,0 +1,282 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { supabase } from "@/lib/supabase/client";
+import { safeFallback } from "../safe-cache";
+import type { Shot } from "@/types/feed";
+import type { PassEvent, TouchEvent, DefensiveAction } from "@/types/player";
+
+/**
+ * World Cup 2026 — per-player event-map readers (shot / pass / touch /
+ * defensive), the player-page analogue of `match-analysis.ts`. Each filters the
+ * raw provider tables to ONE player across ALL their tournament matches and
+ * reshapes into the EPL player-viz types so the existing components render
+ * unchanged.
+ *
+ * Sources, resolved from the player's `wc_player_external_ids`:
+ *   • BSD shots      → `wc_raw_bsd_shots.bsd_api_id`        (the api/player-stats id space)
+ *   • WhoScored events → `wc_raw_whoscored_events_players.player_id_ws`
+ *
+ * Cache: house `"use cache"` + `safeFallback`, tagged `wc-player` + a per-player
+ * tag so the live pipeline's `revalidateTag("wc")`/`"wc-player"` refreshes every
+ * map on each run — a player's shot/pass map updates as new matches land.
+ *
+ * Group-stage event volumes per player sit well under PostgREST's 1000-row cap;
+ * revisit as an RPC if a deep tournament run pushes a heavy-touch player past it.
+ */
+
+function num(v: unknown): number {
+  const n = typeof v === "string" ? parseFloat(v) : (v as number);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** BSD shot_type → Understat-style result the shot maps render. */
+function shotResult(shotType: string | null): string {
+  switch (shotType) {
+    case "goal": return "Goal";
+    case "save": return "SavedShot";
+    case "miss": return "MissedShots";
+    case "block": return "BlockedShot";
+    case "post": return "ShotOnPost";
+    default: return shotType ?? "MissedShots";
+  }
+}
+
+interface MatchCtx {
+  home: string;
+  away: string;
+  date: string;
+}
+
+/** A player's provider ids (null when that provider didn't map this player). */
+async function playerExternals(
+  lensPlayerId: string,
+): Promise<{ bsdId: string | null; wsId: string | null }> {
+  const { data, error } = await supabase
+    .from("wc_player_external_ids")
+    .select("provider, external_id")
+    .eq("lens_wc_player_id", lensPlayerId)
+    .in("provider", ["bsd", "whoscored"]);
+  if (error) throw new Error(`playerExternals failed: ${error.message}`);
+  let bsdId: string | null = null;
+  let wsId: string | null = null;
+  for (const r of data ?? []) {
+    if (r.provider === "bsd") bsdId = r.external_id;
+    else if (r.provider === "whoscored") wsId = r.external_id;
+  }
+  return { bsdId, wsId };
+}
+
+/** WhoScored match-id → {home, away, date} for the per-match filter strip. */
+async function wsMatchContext(matchIds: string[]): Promise<Map<string, MatchCtx>> {
+  const out = new Map<string, MatchCtx>();
+  if (matchIds.length === 0) return out;
+  const { data } = await supabase
+    .from("wc_match_external_ids")
+    .select("external_id, provider_home, provider_away, wc_matches!inner(kickoff_utc)")
+    .eq("provider", "whoscored")
+    .in("external_id", matchIds);
+  for (const r of data ?? []) {
+    // supabase-js types a to-one embed as an array; it's really 0/1 row.
+    const m = Array.isArray(r.wc_matches) ? r.wc_matches[0] : r.wc_matches;
+    const ko = (m as { kickoff_utc: string | null } | null | undefined)?.kickoff_utc ?? null;
+    out.set(String(r.external_id), {
+      home: r.provider_home ?? "",
+      away: r.provider_away ?? "",
+      date: ko ? ko.slice(0, 10) : "",
+    });
+  }
+  return out;
+}
+
+/** BSD event-id → {home, away, date}, names resolved through wc_teams. */
+async function bsdMatchContext(eventIds: number[]): Promise<Map<number, MatchCtx>> {
+  const out = new Map<number, MatchCtx>();
+  if (eventIds.length === 0) return out;
+  const { data } = await supabase
+    .from("wc_matches")
+    .select(
+      "bsd_event_id, kickoff_utc, home:wc_teams!home_team_id(country_name), away:wc_teams!away_team_id(country_name)",
+    )
+    .in("bsd_event_id", eventIds);
+  for (const r of data ?? []) {
+    const home = Array.isArray(r.home) ? r.home[0] : r.home;
+    const away = Array.isArray(r.away) ? r.away[0] : r.away;
+    out.set(r.bsd_event_id as number, {
+      home: home?.country_name ?? "",
+      away: away?.country_name ?? "",
+      date: r.kickoff_utc ? String(r.kickoff_utc).slice(0, 10) : "",
+    });
+  }
+  return out;
+}
+
+/* ── Shot map (BSD) ─────────────────────────────────────────────────────── */
+
+async function _getWcPlayerShotsCached(lensPlayerId: string): Promise<Shot[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+
+  const { bsdId } = await playerExternals(lensPlayerId);
+  if (!bsdId) return [];
+
+  const { data: shots, error } = await supabase
+    .from("wc_raw_bsd_shots")
+    .select("bsd_event_id, minute, shot_type, situation, body_part, pos_x, pos_y, xg")
+    .eq("bsd_api_id", Number(bsdId))
+    .order("minute", { ascending: true });
+  if (error) throw new Error(`getWcPlayerShots failed: ${error.message}`);
+  if (!shots || shots.length === 0) return [];
+
+  const ctx = await bsdMatchContext(
+    Array.from(new Set(shots.map((s) => s.bsd_event_id as number))),
+  );
+
+  return shots.map((s) => {
+    const c = ctx.get(s.bsd_event_id as number);
+    return {
+      x: 1 - num(s.pos_x) / 100,
+      y: num(s.pos_y) / 100,
+      xg: num(s.xg),
+      result: shotResult(s.shot_type),
+      situation: s.situation ?? "",
+      shot_type: s.shot_type ?? "",
+      last_action: s.body_part ?? null,
+      minute: num(s.minute),
+      player_id_us: bsdId,
+      home_team: c?.home ?? "",
+      away_team: c?.away ?? "",
+      match_date: c?.date ?? "",
+    } satisfies Shot;
+  });
+}
+
+export async function getWcPlayerShots(lensPlayerId: string): Promise<Shot[]> {
+  return safeFallback(() => _getWcPlayerShotsCached(lensPlayerId), [], "getWcPlayerShots");
+}
+
+/* ── WhoScored event maps (pass / touch / defensive) ──────────────────────── */
+
+interface WsEventRow {
+  match_id_ws: string;
+  event_type: string;
+  outcome: string | null;
+  x: number | null;
+  y: number | null;
+  end_x: number | null;
+  end_y: number | null;
+  minute: number | null;
+  is_key_pass: boolean | null;
+  is_progressive: boolean | null;
+}
+
+const DEFENSIVE_TYPES = ["Tackle", "Interception", "BallRecovery", "Aerial", "Clearance"];
+
+/** Shared fetch of a player's on-ball WhoScored events + their match context. */
+async function loadPlayerEvents(
+  lensPlayerId: string,
+  filter: (q: ReturnType<typeof eventsQuery>) => ReturnType<typeof eventsQuery>,
+): Promise<{ rows: WsEventRow[]; ctx: Map<string, MatchCtx> }> {
+  const { wsId } = await playerExternals(lensPlayerId);
+  if (!wsId) return { rows: [], ctx: new Map() };
+  const { data, error } = await filter(eventsQuery(wsId));
+  if (error) throw new Error(`loadPlayerEvents failed: ${error.message}`);
+  const rows = (data ?? []) as WsEventRow[];
+  const ctx = await wsMatchContext(Array.from(new Set(rows.map((r) => r.match_id_ws))));
+  return { rows, ctx };
+}
+
+function eventsQuery(wsId: string) {
+  return supabase
+    .from("wc_raw_whoscored_events_players")
+    .select("match_id_ws, event_type, outcome, x, y, end_x, end_y, minute, is_key_pass, is_progressive")
+    .eq("player_id_ws", wsId)
+    .order("minute", { ascending: true });
+}
+
+async function _getWcPlayerPassesCached(lensPlayerId: string): Promise<PassEvent[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+  const { rows, ctx } = await loadPlayerEvents(lensPlayerId, (q) => q.eq("event_type", "Pass"));
+  return rows
+    .filter((r) => r.x != null && r.y != null && r.end_x != null && r.end_y != null)
+    .map((r) => {
+      const c = ctx.get(r.match_id_ws);
+      return {
+        x: r.x!, y: r.y!, end_x: r.end_x!, end_y: r.end_y!,
+        minute: num(r.minute),
+        outcome: r.outcome ?? "",
+        is_key_pass: !!r.is_key_pass,
+        is_progressive: !!r.is_progressive,
+        home_team: c?.home ?? "",
+        away_team: c?.away ?? "",
+        match_date: c?.date ?? "",
+      } satisfies PassEvent;
+    });
+}
+
+export async function getWcPlayerPasses(lensPlayerId: string): Promise<PassEvent[]> {
+  return safeFallback(() => _getWcPlayerPassesCached(lensPlayerId), [], "getWcPlayerPasses");
+}
+
+async function _getWcPlayerTouchEventsCached(lensPlayerId: string): Promise<TouchEvent[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+  const { rows, ctx } = await loadPlayerEvents(lensPlayerId, (q) =>
+    q.not("x", "is", null).not("y", "is", null),
+  );
+  return rows.map((r) => {
+    const c = ctx.get(r.match_id_ws);
+    return {
+      x: r.x!, y: r.y!,
+      event_type: r.event_type,
+      outcome: r.outcome,
+      minute: num(r.minute),
+      is_key_pass: r.is_key_pass,
+      is_progressive: r.is_progressive,
+      home_team: c?.home ?? null,
+      away_team: c?.away ?? null,
+      match_date: c?.date ?? null,
+    } satisfies TouchEvent;
+  });
+}
+
+export async function getWcPlayerTouchEvents(lensPlayerId: string): Promise<TouchEvent[]> {
+  return safeFallback(() => _getWcPlayerTouchEventsCached(lensPlayerId), [], "getWcPlayerTouchEvents");
+}
+
+async function _getWcPlayerDefensiveActionsCached(
+  lensPlayerId: string,
+): Promise<DefensiveAction[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+  const { rows, ctx } = await loadPlayerEvents(lensPlayerId, (q) =>
+    q.in("event_type", DEFENSIVE_TYPES),
+  );
+  return rows
+    .filter((r) => r.x != null && r.y != null)
+    .map((r) => {
+      const c = ctx.get(r.match_id_ws);
+      return {
+        x: r.x!, y: r.y!,
+        event_type: r.event_type,
+        outcome: r.outcome ?? "",
+        minute: num(r.minute),
+        home_team: c?.home ?? "",
+        away_team: c?.away ?? "",
+        match_date: c?.date ?? "",
+      } satisfies DefensiveAction;
+    });
+}
+
+export async function getWcPlayerDefensiveActions(
+  lensPlayerId: string,
+): Promise<DefensiveAction[]> {
+  return safeFallback(
+    () => _getWcPlayerDefensiveActionsCached(lensPlayerId),
+    [],
+    "getWcPlayerDefensiveActions",
+  );
+}
