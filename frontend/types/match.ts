@@ -40,6 +40,8 @@ export interface MatchLineupPlayer {
   is_starter: boolean;
   team: string;
   formation: string;
+  /** Collision-safe profile slug (WC). Optional — EPL derives it from the name. */
+  player_slug?: string | null;
 }
 
 /** Key match event (goal, card, substitution) */

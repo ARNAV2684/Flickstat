@@ -462,36 +462,50 @@ async function _getWcMatchLineupsCached(
   if (error) throw new Error(`getWcMatchLineups failed: ${error.message}`);
   if (!rows || rows.length === 0) return [];
 
-  // Resolve player names via the WhoScored bridge.
+  // Resolve player name + canonical id via the WhoScored bridge, then map the id
+  // to its collision-safe profile slug so the formation links to the WC player page.
   const ids = Array.from(new Set((rows as WsLineupRow[]).map((r) => r.player_id_ws)));
   const nameById = new Map<string, string>();
+  const lensById = new Map<string, string>();
   if (ids.length > 0) {
-    const { data: names, error: nameErr } = await supabase
+    const { data: bridge, error: bErr } = await supabase
       .from("wc_player_external_ids")
-      .select("external_id, provider_player_name")
+      .select("external_id, provider_player_name, lens_wc_player_id")
       .eq("provider", "whoscored")
       .in("external_id", ids);
-    if (nameErr) {
-      console.error("getWcMatchLineups name resolve error:", nameErr.message);
+    if (bErr) {
+      console.error("getWcMatchLineups bridge resolve error:", bErr.message);
     } else {
-      for (const r of names ?? []) {
-        if (r.external_id && r.provider_player_name)
-          nameById.set(String(r.external_id), r.provider_player_name);
+      for (const r of bridge ?? []) {
+        if (!r.external_id) continue;
+        if (r.provider_player_name) nameById.set(String(r.external_id), r.provider_player_name);
+        if (r.lens_wc_player_id) lensById.set(String(r.external_id), String(r.lens_wc_player_id));
       }
     }
   }
 
+  // lens_wc_player_id → collision-safe slug (the same map the player pages use).
+  const slugByLens = new Map<string, string>();
+  const { data: slugRows } = await supabase.rpc("wc_player_slug_map");
+  for (const s of (slugRows ?? []) as { lens_wc_player_id: string; slug: string }[]) {
+    if (s.lens_wc_player_id && s.slug) slugByLens.set(String(s.lens_wc_player_id), s.slug);
+  }
+
   // Prefer the canonical bridge name (accents/slug parity); fall back to the
   // name WhoScored itself carried in the lineup for players the resolver missed.
-  return (rows as WsLineupRow[]).map((r) => ({
-    player_name: nameById.get(r.player_id_ws) ?? r.player_name_ws ?? "Unknown",
-    player_id_ws: r.player_id_ws,
-    position_ws: r.position ?? "",
-    shirt_number: r.shirt_number,
-    is_starter: r.is_starter,
-    team: r.team_name_ws,
-    formation: r.formation ?? "",
-  }));
+  return (rows as WsLineupRow[]).map((r) => {
+    const lens = lensById.get(r.player_id_ws);
+    return {
+      player_name: nameById.get(r.player_id_ws) ?? r.player_name_ws ?? "Unknown",
+      player_id_ws: r.player_id_ws,
+      position_ws: r.position ?? "",
+      shirt_number: r.shirt_number,
+      is_starter: r.is_starter,
+      team: r.team_name_ws,
+      formation: r.formation ?? "",
+      player_slug: lens ? slugByLens.get(lens) ?? null : null,
+    };
+  });
 }
 
 export async function getWcMatchLineups(

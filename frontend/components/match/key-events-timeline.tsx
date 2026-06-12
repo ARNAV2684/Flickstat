@@ -7,13 +7,24 @@ interface Props {
   awayTeam: string;
   homeColour: string;
   awayColour: string;
+  /** Base path for player profile links, e.g. "/player/" (EPL) or
+   *  "/worldcup/player/" (WC). Trailing slash included. */
+  playerHrefBase?: string;
 }
 
-function PlayerLink({ name, slug }: { name: string; slug: string | null }) {
+function PlayerLink({
+  name,
+  slug,
+  base,
+}: {
+  name: string;
+  slug: string | null;
+  base: string;
+}) {
   if (!slug) return <span className="text-white/75 font-semibold text-[12px]">{name}</span>;
   return (
     <Link
-      href={`/player/${slug}`}
+      href={`${base}${slug}`}
       className="text-white/75 font-semibold text-[12px] hover:text-white/95 transition-colors"
     >
       {name}
@@ -45,11 +56,19 @@ function EventIcon({ event }: { event: MatchKeyEvent }) {
   return null;
 }
 
-function EventContent({ event, side }: { event: MatchKeyEvent; side: "home" | "away" }) {
+function EventContent({
+  event,
+  side,
+  base,
+}: {
+  event: MatchKeyEvent;
+  side: "home" | "away";
+  base: string;
+}) {
   if (event.event_type === "Goal") {
     return (
       <div className="flex items-center gap-1">
-        <PlayerLink name={event.player_name} slug={event.player_slug} />
+        <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />
         {event.is_own_goal && (
           <span className="text-[10px] font-mono font-bold text-red-400/85">(OG)</span>
         )}
@@ -57,7 +76,7 @@ function EventContent({ event, side }: { event: MatchKeyEvent; side: "home" | "a
     );
   }
   if (event.event_type === "Card") {
-    return <PlayerLink name={event.player_name} slug={event.player_slug} />;
+    return <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />;
   }
   // Substitution: ON player (green) and OFF player (red), one per line.
   // Arrow sits in a fixed-width box so the player-name column lines up
@@ -74,10 +93,10 @@ function EventContent({ event, side }: { event: MatchKeyEvent; side: "home" | "a
     </span>
   );
   const onPlayer = (
-    <PlayerLink name={event.player_name} slug={event.player_slug} />
+    <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />
   );
   const offPlayer = event.secondary_name ? (
-    <PlayerLink name={event.secondary_name} slug={event.secondary_slug} />
+    <PlayerLink name={event.secondary_name} slug={event.secondary_slug} base={base} />
   ) : null;
 
   return (
@@ -120,6 +139,7 @@ export function KeyEventsTimeline({
   awayTeam,
   homeColour,
   awayColour,
+  playerHrefBase = "/player/",
 }: Props) {
   // Filter out events for unknown players (e.g. manager cards)
   const filtered = events.filter((e) => e.player_name && e.player_name !== "Unknown");
@@ -151,7 +171,7 @@ export function KeyEventsTimeline({
                 <div className="flex-1 min-w-0 flex items-start justify-end gap-2 pr-2 sm:pr-3">
                   {isHome && (
                     <>
-                      <EventContent event={event} side="home" />
+                      <EventContent event={event} side="home" base={playerHrefBase} />
                       <EventIcon event={event} />
                     </>
                   )}
@@ -176,7 +196,7 @@ export function KeyEventsTimeline({
                   {!isHome && (
                     <>
                       <EventIcon event={event} />
-                      <EventContent event={event} side="away" />
+                      <EventContent event={event} side="away" base={playerHrefBase} />
                     </>
                   )}
                 </div>

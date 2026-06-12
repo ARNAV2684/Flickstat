@@ -10,6 +10,8 @@ interface Props {
   awayBadge: string | null;
   homeColour: string;
   awayColour: string;
+  /** Base path for player profile links ("/player/" EPL, "/worldcup/player/" WC). */
+  playerHrefBase?: string;
 }
 
 /**
@@ -112,6 +114,7 @@ function TeamFormation({
   colour,
   formation,
   invert,
+  base,
 }: {
   starters: MatchLineupPlayer[];
   teamName: string;
@@ -119,6 +122,7 @@ function TeamFormation({
   colour: string;
   formation: string;
   invert?: boolean;
+  base: string;
 }) {
   const rows = groupIntoRows(starters);
   // For the away team, reverse the row order so they face the opposite direction
@@ -144,11 +148,13 @@ function TeamFormation({
               className="flex items-center justify-center gap-1"
             >
               {row.players.map((entry) => {
-                const slug = playerSlug(entry.player.player_name);
+                // Prefer the explicit per-player slug (WC carries a collision-safe
+                // slug); fall back to deriving it from the name (EPL).
+                const slug = entry.player.player_slug ?? playerSlug(entry.player.player_name);
                 return (
                   <Link
                     key={entry.player.player_id_ws}
-                    href={`/player/${slug}`}
+                    href={`${base}${slug}`}
                     className="flex flex-col items-center w-[52px] group"
                   >
                     {/* Circle with shirt number */}
@@ -186,6 +192,7 @@ export function FormationDisplay({
   awayBadge,
   homeColour,
   awayColour,
+  playerHrefBase = "/player/",
 }: Props) {
   // RPC now resolves WS team names to canonical names, so direct match works
   const homeStarters = lineups.filter(
@@ -220,6 +227,7 @@ export function FormationDisplay({
             colour={homeColour}
             formation={homeFormation}
             invert
+            base={playerHrefBase}
           />
         )}
 
@@ -232,6 +240,7 @@ export function FormationDisplay({
             colour={awayColour}
             formation={awayFormation}
             invert
+            base={playerHrefBase}
           />
         )}
       </div>

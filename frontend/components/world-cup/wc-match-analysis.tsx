@@ -102,6 +102,7 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
                     awayTeam={awayTeam}
                     homeColour={homeColour}
                     awayColour={awayColour}
+                    playerHrefBase="/worldcup/player/"
                   />
                 )}
 
@@ -114,6 +115,7 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
                     awayBadge={awayBadge}
                     homeColour={homeColour}
                     awayColour={awayColour}
+                    playerHrefBase="/worldcup/player/"
                   />
                 )}
 
