@@ -9,6 +9,7 @@ import { WcSeasonTotals } from "@/components/world-cup/wc-season-totals";
 import { WcSeasonFormTable } from "@/components/world-cup/wc-season-form";
 import { WcJourney } from "@/components/world-cup/wc-player-journey";
 import { WcPlayerMaps } from "@/components/world-cup/wc-player-maps";
+import { WcTournamentStats } from "@/components/world-cup/wc-tournament-stats";
 import { WcTrophyCabinet } from "@/components/world-cup/wc-trophy-cabinet";
 import { WcTrophyList } from "@/components/world-cup/wc-trophy-list";
 import { BackLink } from "@/components/match/back-link";
@@ -113,6 +114,9 @@ export default async function WcPlayerPage({ params }: PageProps) {
               </span>
             </Link>
           )}
+
+          {/* Tournament totals (this World Cup) lead; club-season stats follow. */}
+          <WcTournamentStats player={player} />
 
           {player.seasonTotals && <WcSeasonTotals totals={player.seasonTotals} />}
 

@@ -393,3 +393,72 @@ async function _getWcTeamBadgesCached(): Promise<TeamBadge[]> {
 export async function getWcTeamBadges(): Promise<TeamBadge[]> {
   return safeFallback(() => _getWcTeamBadgesCached(), [], "getWcTeamBadges");
 }
+
+/* ── Tournament key stats (headline numbers strip) ────────────────────────── */
+
+export interface WcPlayerTournamentStats {
+  apps: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  xg: number;
+  xa: number;
+  shots: number;
+  shots_on_target: number;
+  key_passes: number;
+  pass_accuracy: number;
+  tackles: number;
+  interceptions: number;
+  rating: number | null;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+async function _getWcPlayerTournamentStatsCached(
+  lensPlayerId: string,
+): Promise<WcPlayerTournamentStats | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+
+  const { bsdId } = await playerExternals(lensPlayerId);
+  if (!bsdId) return null;
+  const { data, error } = await supabase
+    .from("wc_raw_bsd_player_stats")
+    .select("minutes_played, rating, goals, goal_assist, expected_goals, expected_assists, total_shots, shots_on_target, key_pass, total_pass, accurate_pass, total_tackle, interception")
+    .eq("bsd_player_id", Number(bsdId));
+  if (error) throw new Error(`getWcPlayerTournamentStats failed: ${error.message}`);
+  const rows = (data ?? []) as Record<string, unknown>[];
+  if (rows.length === 0) return null;
+
+  const sum = (f: string) => rows.reduce((s, r) => s + num(r[f]), 0);
+  const passes = sum("total_pass");
+  const ratings = rows.map((r) => num(r.rating)).filter((v) => v > 0);
+  const rating = ratings.length ? round2(ratings.reduce((s, v) => s + v, 0) / ratings.length) : null;
+
+  return {
+    apps: rows.length,
+    minutes: sum("minutes_played"),
+    goals: sum("goals"),
+    assists: sum("goal_assist"),
+    xg: round2(sum("expected_goals")),
+    xa: round2(sum("expected_assists")),
+    shots: sum("total_shots"),
+    shots_on_target: sum("shots_on_target"),
+    key_passes: sum("key_pass"),
+    pass_accuracy: passes > 0 ? Math.round((sum("accurate_pass") / passes) * 100) : 0,
+    tackles: sum("total_tackle"),
+    interceptions: sum("interception"),
+    rating,
+  };
+}
+
+export async function getWcPlayerTournamentStats(
+  lensPlayerId: string,
+): Promise<WcPlayerTournamentStats | null> {
+  return safeFallback(
+    () => _getWcPlayerTournamentStatsCached(lensPlayerId),
+    null,
+    "getWcPlayerTournamentStats",
+  );
+}
