@@ -24,18 +24,18 @@ export function WcSeasonTotals({ totals }: { totals: WcSeasonTotals }) {
   const ratio = (acc: number, total: number) => `${acc}/${total}`;
 
   const tiles: { label: string; value: string | number }[] = [
-    { label: "Apps", value: totals.apps },
+    { label: "Matches", value: totals.apps },
     { label: "Goals", value: totals.goals },
     { label: "Assists", value: totals.assists },
     ...(totals.rating != null
       ? [{ label: "Avg rating", value: totals.rating.toFixed(2) }]
       : []),
-    { label: "MotM", value: totals.manOfTheMatch },
+    { label: "Man of the match", value: totals.manOfTheMatch },
     { label: "Shots", value: totals.shots },
-    { label: "On target", value: totals.shotsOnTarget },
+    { label: "Shots on target", value: totals.shotsOnTarget },
     { label: "Key passes", value: totals.keyPasses },
     ...(totals.passAccuracyPct != null
-      ? [{ label: "Pass %", value: `${totals.passAccuracyPct}%` }]
+      ? [{ label: "Pass accuracy", value: `${totals.passAccuracyPct}%` }]
       : []),
     { label: "Long balls", value: ratio(totals.accurateLongBalls, totals.totalLongBalls) },
     { label: "Crosses", value: ratio(totals.accurateCrosses, totals.totalCrosses) },
@@ -48,10 +48,10 @@ export function WcSeasonTotals({ totals }: { totals: WcSeasonTotals }) {
     { label: "Dribbles", value: totals.dribbles },
     { label: "Dispossessed", value: totals.dispossessed },
     { label: "Fouls", value: totals.fouls },
-    { label: "Fouled", value: totals.wasFouled },
+    { label: "Fouls won", value: totals.wasFouled },
     { label: "Offsides", value: totals.offsides },
-    { label: "Yellow", value: totals.yellow },
-    { label: "Red", value: totals.red },
+    { label: "Yellow cards", value: totals.yellow },
+    { label: "Red cards", value: totals.red },
   ];
 
   return (
@@ -64,6 +64,9 @@ export function WcSeasonTotals({ totals }: { totals: WcSeasonTotals }) {
           <Tile key={t.label} label={t.label} value={t.value} />
         ))}
       </div>
+      <p className="mt-2 font-mono text-[11px] text-white/25">
+        Long balls &amp; crosses read accurate / attempted
+      </p>
     </section>
   );
 }

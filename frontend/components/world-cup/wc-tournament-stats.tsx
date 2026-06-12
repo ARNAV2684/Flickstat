@@ -28,8 +28,8 @@ export async function WcTournamentStats({ player }: { player: WcPlayerProfile })
   const f1 = (n: number) => n.toFixed(1);
 
   const cells: Cell[] = [
-    { label: "Apps", value: String(s.apps) },
-    { label: "Mins", value: String(s.minutes) },
+    { label: "Matches", value: String(s.apps) },
+    { label: "Minutes", value: String(s.minutes) },
     { label: "Goals", value: String(s.goals), accent: true },
     { label: "Assists", value: String(s.assists), accent: true },
     { label: "xG", value: f1(s.xg) },
@@ -38,7 +38,7 @@ export async function WcTournamentStats({ player }: { player: WcPlayerProfile })
     { label: "Key Passes", value: String(s.key_passes) },
     { label: "Pass %", value: `${s.pass_accuracy}%` },
     { label: "Tackles", value: String(s.tackles) },
-    { label: "Intercept.", value: String(s.interceptions) },
+    { label: "Interceptions", value: String(s.interceptions) },
     ...(s.rating != null ? [{ label: "Rating", value: s.rating.toFixed(2), accent: true }] : []),
   ];
 
