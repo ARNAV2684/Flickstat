@@ -4,9 +4,10 @@ import { useState } from "react";
 import type { WcSeasonForm } from "@/types/wc";
 
 /**
- * Club-season form per competition. Compact by default (Apps · G · A · Rating);
- * tap a row to expand the full per-competition breakdown. Keeps the table
- * mobile- and desktop-friendly while still exposing all the WhoScored stats.
+ * Club-season form per competition. Compact by default (Played · Goals ·
+ * Assists · Rating); tap a row to expand the full per-competition breakdown.
+ * Keeps the table mobile- and desktop-friendly while still exposing all the
+ * WhoScored stats.
  * Renders nothing when there's no form (minor-league players WhoScored doesn't
  * track) — those still get a totals/trophies-driven page.
  *
@@ -17,7 +18,7 @@ import type { WcSeasonForm } from "@/types/wc";
 
 function HeaderCell({ label }: { label: string }) {
   return (
-    <span className="w-10 text-center font-mono text-[11px] uppercase tracking-wide text-white/30 shrink-0">
+    <span className="w-12 text-center font-mono text-[10px] uppercase tracking-wide text-white/30 shrink-0">
       {label}
     </span>
   );
@@ -26,7 +27,7 @@ function HeaderCell({ label }: { label: string }) {
 function CoreCell({ value, strong }: { value: string | number; strong?: boolean }) {
   return (
     <span
-      className={`w-10 text-center font-mono text-[13px] shrink-0 ${
+      className={`w-12 text-center font-mono text-[13px] shrink-0 ${
         strong ? "font-black text-white" : "text-white/55"
       }`}
     >
@@ -52,10 +53,10 @@ function Detail({ r }: { r: WcSeasonForm }) {
   const ratio = (a: number, t: number) => `${a}/${t}`;
   const stats: { label: string; value: string | number }[] = [
     { label: "Shots", value: r.shots },
-    { label: "On target", value: r.shotsOnTarget },
+    { label: "Shots on target", value: r.shotsOnTarget },
     { label: "Key passes", value: r.keyPasses },
     ...(r.passAccuracyPct != null
-      ? [{ label: "Pass %", value: `${r.passAccuracyPct}%` }]
+      ? [{ label: "Pass accuracy", value: `${r.passAccuracyPct}%` }]
       : []),
     { label: "Long balls", value: ratio(r.accurateLongBalls, r.totalLongBalls) },
     { label: "Crosses", value: ratio(r.accurateCrosses, r.totalCrosses) },
@@ -68,11 +69,11 @@ function Detail({ r }: { r: WcSeasonForm }) {
     { label: "Dribbles", value: r.dribbles },
     { label: "Dispossessed", value: r.dispossessed },
     { label: "Fouls", value: r.fouls },
-    { label: "Fouled", value: r.wasFouled },
+    { label: "Fouls won", value: r.wasFouled },
     { label: "Offsides", value: r.offsides },
-    { label: "MotM", value: r.manOfTheMatch },
-    { label: "Yellow", value: r.yellow },
-    { label: "Red", value: r.red },
+    { label: "Man of the match", value: r.manOfTheMatch },
+    { label: "Yellow cards", value: r.yellow },
+    { label: "Red cards", value: r.red },
   ];
   return (
     <div className="px-3 pb-3 pt-1 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
@@ -117,6 +118,11 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   if (form.length === 0) return null;
   const anyDetail = form.some(hasDetail);
+  const anySub = form.some((r) => r.appsSub > 0);
+  const footnotes = [
+    ...(anySub ? ["7(2) = 7 starts + 2 as substitute"] : []),
+    ...(anyDetail ? ["tap a competition for the full breakdown"] : []),
+  ];
 
   const toggle = (c: string) =>
     setOpen((prev) => {
@@ -137,10 +143,10 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
           <span className="flex-1 min-w-0 font-mono text-[11px] uppercase tracking-wide text-white/30">
             Competition
           </span>
-          <HeaderCell label="Apps" />
-          <HeaderCell label="G" />
-          <HeaderCell label="A" />
-          <HeaderCell label="Rat" />
+          <HeaderCell label="Played" />
+          <HeaderCell label="Goals" />
+          <HeaderCell label="Assists" />
+          <HeaderCell label="Rating" />
           <span className="w-5 shrink-0" />
         </div>
 
@@ -200,9 +206,9 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
         </div>
       </div>
 
-      {anyDetail && (
+      {footnotes.length > 0 && (
         <p className="mt-2 font-mono text-[11px] text-white/25">
-          Tap a competition for the full breakdown
+          {footnotes.join(" · ")}
         </p>
       )}
     </section>
