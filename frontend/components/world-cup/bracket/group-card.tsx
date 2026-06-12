@@ -46,21 +46,22 @@ function Row({ row, cfg }: { row: GroupRow; cfg: ZoomConfig }) {
         {row.position}
       </span>
 
-      {detail !== "code" &&
-        (row.badgeUrl ? (
-          <Image
-            src={row.badgeUrl}
-            alt=""
-            width={cfg.badgePx}
-            height={cfg.badgePx}
-            className="shrink-0 object-contain"
-          />
-        ) : (
-          <span
-            className="shrink-0 rounded-full bg-white/[0.07]"
-            style={{ width: cfg.badgePx, height: cfg.badgePx }}
-          />
-        ))}
+      {/* Badge shows at every density (incl. code/L3) so the bracket isn't
+          logo-less at the desktop default zoom. */}
+      {row.badgeUrl ? (
+        <Image
+          src={row.badgeUrl}
+          alt=""
+          width={cfg.badgePx}
+          height={cfg.badgePx}
+          className="shrink-0 object-contain"
+        />
+      ) : (
+        <span
+          className="shrink-0 rounded-full bg-white/[0.07]"
+          style={{ width: cfg.badgePx, height: cfg.badgePx }}
+        />
+      )}
 
       <span
         className="min-w-0 flex-1 truncate font-semibold text-white/85"
