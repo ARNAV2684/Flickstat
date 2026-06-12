@@ -9,7 +9,11 @@ import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
 import { WcMatchAnalysis } from "@/components/world-cup/wc-match-analysis";
 import { WcLiveRegion } from "@/components/world-cup/wc-live-region";
+import { WcMatchOdds } from "@/components/world-cup/wc-match-odds";
 import { PredictCta } from "@/components/predict/predict-cta";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
+
+const NEUTRAL = "#9ca3af";
 
 /** Prerender all 104 match numbers (stable FIFA 1–104). */
 export async function generateStaticParams() {
@@ -47,11 +51,21 @@ export default async function WcMatchPage({
   const match = await getWcMatch(n);
   if (!match) notFound();
 
-  // Key events feed the header (goalscorers + red cards); highlights sit up top.
-  const [keyEvents, highlights] = await Promise.all([
-    getWcMatchKeyEvents(n),
-    getWcMatchHighlights(n),
-  ]);
+  // Two distinct pages, mirroring the EPL flow:
+  //   • finished  → POST-MATCH: highlights + the rich analysis viz.
+  //   • otherwise → PRE-MATCH (scheduled or in-play): the live island (live
+  //     score/stats once the relay writes a snapshot) + BSD pre-match odds.
+  const finished = match.status === "finished";
+
+  // Key events (header goals/cards) + highlights are post-match only.
+  const [keyEvents, highlights] = finished
+    ? await Promise.all([getWcMatchKeyEvents(n), getWcMatchHighlights(n)])
+    : [[], []];
+
+  const homeName = match.home?.country_name ?? match.home_slot_label ?? "Home";
+  const awayName = match.away?.country_name ?? match.away_slot_label ?? "Away";
+  const homeColour = lightenIfVisible(match.home?.colour_primary ?? NEUTRAL);
+  const awayColour = lightenIfVisible(match.away?.colour_primary ?? NEUTRAL);
 
   return (
     <div className="min-h-screen relative">
@@ -78,16 +92,31 @@ export default async function WcMatchPage({
 
         <div className="space-y-8 stagger-children">
           <WcMatchHeader match={match} keyEvents={keyEvents} />
-          {highlights.length > 0 && <WcMatchHighlights clips={highlights} />}
-          <WcLiveRegion
-            lensMatchId={match.lens_wc_match_id}
-            homeName={match.home?.country_name ?? match.home_slot_label ?? "Home"}
-            awayName={match.away?.country_name ?? match.away_slot_label ?? "Away"}
-          />
-          <Suspense fallback={null}>
-            <PredictCta matchNo={n} />
-          </Suspense>
-          <WcMatchAnalysis match={match} />
+
+          {finished ? (
+            <>
+              {highlights.length > 0 && <WcMatchHighlights clips={highlights} />}
+              <WcMatchAnalysis match={match} />
+            </>
+          ) : (
+            <>
+              <WcLiveRegion
+                lensMatchId={match.lens_wc_match_id}
+                homeName={homeName}
+                awayName={awayName}
+              />
+              <WcMatchOdds
+                lensMatchId={match.lens_wc_match_id}
+                homeName={homeName}
+                awayName={awayName}
+                homeColour={homeColour}
+                awayColour={awayColour}
+              />
+              <Suspense fallback={null}>
+                <PredictCta matchNo={n} />
+              </Suspense>
+            </>
+          )}
         </div>
       </div>
     </div>
