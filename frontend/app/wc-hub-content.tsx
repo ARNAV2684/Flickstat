@@ -18,6 +18,8 @@ import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
 import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
 import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
 import { WcPlayerRail } from "@/components/world-cup/wc-player-rail";
+import { TrendingRail } from "@/components/home/trending-rail";
+import { getWcTrendingRail } from "@/lib/queries/wc/media";
 
 /**
  * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
@@ -41,6 +43,7 @@ export async function WcHubContent() {
     starPlayers,
     heroes,
     featured,
+    trending,
   ] = await Promise.all([
     getWcGroupsWithStandings(),
     getWcBracketPreview(),
@@ -51,6 +54,7 @@ export async function WcHubContent() {
     getWcStarPlayers(10),
     getWcMatchdayHeroes(),
     getWcFeaturedMatch(),
+    getWcTrendingRail(12),
   ]);
 
   const nextMatch = upcoming[0] ?? null;
@@ -62,6 +66,11 @@ export async function WcHubContent() {
         {/* Live / last / next-kickoff match + predict bar, pinned right below
             the "World Cup 2026" hero. */}
         <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
+        {trending.length > 0 && (
+          <div className="lg:max-w-3xl lg:mx-auto w-full">
+            <TrendingRail media={trending} />
+          </div>
+        )}
         <WcMatchdayHeroes heroes={heroes} />
         {/* Data-rich player leaderboards lead the page (both populated pre-
             tournament) so the top reads full; fixtures sit below them. */}

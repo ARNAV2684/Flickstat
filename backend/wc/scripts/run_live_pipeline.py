@@ -51,7 +51,7 @@ STEP_NAMES = {
     4: "WhoScored lineups",
     5: "Recompute standings",
     6: "Resolver pass (BSD players + WS matches + WS lineups)",
-    7: "Revalidate frontend",
+    7: "Ingest WC YouTube media + revalidate frontend",
 }
 
 DEPENDENCIES = {
@@ -161,8 +161,26 @@ def run_step_6(dry_run: bool) -> None:
 
 def run_step_7(dry_run: bool) -> None:
     if dry_run:
-        log.info("  [dry-run] Would POST /api/revalidate with tag 'wc'")
+        log.info("  [dry-run] Would ingest WC YouTube media + POST /api/revalidate 'wc'")
         return
+
+    # Ingest fresh YouTube highlights (FIFA channel) before busting the cache, so
+    # the revalidate picks up newly-attributed match/nation clips. Non-fatal.
+    sb_url = os.environ.get("SUPABASE_URL")
+    sb_key = os.environ.get("SUPABASE_KEY")
+    if sb_url and sb_key:
+        try:
+            with httpx.Client(timeout=180) as client:
+                r = client.post(
+                    f"{sb_url}/functions/v1/ingest-wc-trending-media?max=50",
+                    headers={"Authorization": f"Bearer {sb_key}"},
+                )
+            log.info(f"  WC media ingest: {r.status_code} {r.text[:200]}")
+        except Exception as e:
+            log.warning(f"  WC media ingest failed (non-fatal): {e}")
+    else:
+        log.warning("  SUPABASE_URL/KEY not set — skipping WC media ingest")
+
     secret = os.environ.get("REVALIDATE_SECRET")
     base_url = os.environ.get("FRONTEND_URL", "https://www.flickstat.com")
     if not secret:

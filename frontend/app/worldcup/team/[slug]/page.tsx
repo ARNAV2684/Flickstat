@@ -9,9 +9,9 @@ import { WcTeamGroup } from "@/components/world-cup/wc-team-group";
 import { WcSquad } from "@/components/world-cup/wc-squad";
 import { WcTeamHistory } from "@/components/world-cup/wc-team-history";
 import { WcTabs } from "@/components/world-cup/wc-tabs";
-import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
 import { WcTeamLineups } from "@/components/world-cup/wc-team-lineups";
 import { WcTeamAnalytics } from "@/components/world-cup/wc-team-analytics";
+import { WcTeamMedia } from "@/components/world-cup/wc-team-media";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -105,13 +105,7 @@ export default async function WcTeamPage({ params }: PageProps) {
               },
               {
                 label: "Highlights",
-                content: (
-                  <WcComingSoon
-                    title="Highlights"
-                    description={`Match highlights and clips for ${team.country_name} will appear here as they're published.`}
-                    footer="Released during the tournament"
-                  />
-                ),
+                content: <WcTeamMedia team={team} accent={accent} />,
               },
             ]}
           />

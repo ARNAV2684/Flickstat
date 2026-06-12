@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { getWcMatch } from "@/lib/queries/wc/matches";
 import { getWcMatchKeyEvents, getWcMatchHighlights } from "@/lib/queries/wc/match-analysis";
+import { getWcMatchVideos } from "@/lib/queries/wc/media";
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
@@ -58,9 +59,16 @@ export default async function WcMatchPage({
   const finished = match.status === "finished";
 
   // Key events (header goals/cards) + highlights are post-match only.
-  const [keyEvents, highlights] = finished
-    ? await Promise.all([getWcMatchKeyEvents(n), getWcMatchHighlights(n)])
-    : [[], []];
+  // Highlights: prefer real YouTube match clips (FIFA channel); fall back to
+  // BSD's clip feed (press conferences pre-recap) when none are attributed yet.
+  const [keyEvents, ytVideos, bsdClips] = finished
+    ? await Promise.all([
+        getWcMatchKeyEvents(n),
+        getWcMatchVideos(match.lens_wc_match_id),
+        getWcMatchHighlights(n),
+      ])
+    : [[], [], []];
+  const highlights = ytVideos.length > 0 ? ytVideos : bsdClips;
 
   const homeName = match.home?.country_name ?? match.home_slot_label ?? "Home";
   const awayName = match.away?.country_name ?? match.away_slot_label ?? "Away";
