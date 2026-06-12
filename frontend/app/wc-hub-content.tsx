@@ -7,8 +7,10 @@ import {
   getWcYoungPlayers,
   getWcStarPlayers,
   getWcMatchdayHeroes,
+  getWcFeaturedMatch,
 } from "@/lib/queries/wc/landing";
 import { WcShell } from "@/components/world-cup/wc-shell";
+import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
 import { WcHero } from "@/components/world-cup/wc-hero";
 import { GroupsGrid } from "@/components/world-cup/groups-grid";
 import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
@@ -39,6 +41,7 @@ export async function WcHubContent() {
     youngPlayers,
     starPlayers,
     heroes,
+    featured,
   ] = await Promise.all([
     getWcGroupsWithStandings(),
     getWcBracketPreview(),
@@ -48,12 +51,14 @@ export async function WcHubContent() {
     getWcYoungPlayers(10),
     getWcStarPlayers(10),
     getWcMatchdayHeroes(),
+    getWcFeaturedMatch(),
   ]);
 
   const nextMatch = upcoming[0] ?? null;
 
   return (
     <WcShell>
+      <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
       <WcHero nextKickoff={nextMatch?.kickoff_utc ?? null} />
       <div className="space-y-10 md:space-y-14">
         <WcMatchdayHeroes heroes={heroes} />
