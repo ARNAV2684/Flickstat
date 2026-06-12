@@ -153,9 +153,13 @@ interface PassMapProps {
   teamColour: string | null;
   teamName: string | null;
   teams?: TeamBadge[];
+  /** No-match-selected subtitle (default EPL). WC passes "World Cup 2026". */
+  competitionLabel?: string;
+  /** Hide the (H)/(A) venue tag — WC fixtures are neutral single-legs. */
+  neutralVenue?: boolean;
 }
 
-export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }: PassMapProps) {
+export function PassMap({ passes, playerName, teamColour, teamName, teams = [], competitionLabel = "2025/26 · Premier League", neutralVenue = false }: PassMapProps) {
   const uid = useId();
   const [activeFilter, setActiveFilter] = useState<PassFilter>("all");
   const [selectedPass, setSelectedPass] = useState<PassEvent | null>(null);
@@ -545,8 +549,8 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
   /* ─── Subtitle for selected match ─── */
   const selectedMatch = matchSelection !== "all" ? matchOptions.find((m) => m.key === matchSelection) : null;
   const subtitleText = selectedMatch
-    ? `vs ${selectedMatch.opponent} (${selectedMatch.venue}) · ${selectedMatch.dateLabel}`
-    : "2025/26 · Premier League";
+    ? `vs ${selectedMatch.opponent}${neutralVenue ? "" : ` (${selectedMatch.venue})`} · ${selectedMatch.dateLabel}`
+    : competitionLabel;
 
   return (
     <div>
@@ -990,6 +994,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [] }
         <MatchFilterStrip
           matches={matchOptions}
           selected={matchSelection}
+          neutralVenue={neutralVenue}
           onChange={(next) => { setMatchSelection(next); setSelectedPass(null); }}
         />
 
