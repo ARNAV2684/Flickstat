@@ -6,11 +6,17 @@ import { createClient } from "@/lib/supabase/browser";
 /**
  * Match odds island (pre-match / in-play page). Two tiers, both from BSD:
  *   • odds_detailed_json — the rich per-bookmaker feed, collapsed by the scraper
- *     to {market → outcome → {consensus, best, best_book, movement}}. Preferred:
- *     shows the BEST available price + which book + line movement, across 1X2,
- *     Double Chance, Draw No Bet, Over/Under, BTTS and Corners.
+ *     to {market → outcome → {consensus, best, best_book, movement}}. Preferred.
  *   • odds_json — the older consensus blob ({home_win, draw, ...}). Fallback so
  *     the island still renders if the detailed feed hasn't landed for a match.
+ *
+ * Display policy: the headline price is the MARKET CONSENSUS (average across
+ * books), not the best available price, and bookmaker names are never shown —
+ * FlickStat has no click-through, so "2.10 at Betano" is information a reader
+ * can't act on (and most readers only know their own platform). The book
+ * COUNT stays in the header as a credibility signal, and the movement arrows
+ * + implied-probability bar carry the analytics story.
+ *
  * Reads by lens_wc_match_id + subscribes to realtime; renders nothing until odds
  * exist. Polymarket is shown only if BSD ever exposes it (none for WC matches yet).
  */
@@ -62,23 +68,17 @@ function Movement({ m }: { m?: string | null }) {
   return null;
 }
 
-/** One priced outcome: best available price big, book chip + movement, avg faint. */
+/** One priced outcome: the market-consensus price + movement. No book names. */
 function OutcomeCell({ label, o }: { label: string; o?: Outcome }) {
-  const best = o?.best ?? o?.consensus ?? null;
-  const showBook = o?.best != null && o?.best_book && o?.consensus != null && o.best > o.consensus;
+  const price = o?.consensus ?? o?.best ?? null;
   return (
     <div className="flex flex-col items-center rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-2">
       <span className="max-w-full truncate font-mono text-[10px] uppercase tracking-wide text-white/35">
         {label}
       </span>
       <span className="mt-0.5 flex items-center gap-1 tabular-nums text-[15px] font-semibold text-white/90">
-        {fmt(best)} <Movement m={o?.movement} />
+        {fmt(price)} <Movement m={o?.movement} />
       </span>
-      {showBook ? (
-        <span className="mt-0.5 max-w-full truncate text-[9px] text-accent/70">{o!.best_book}</span>
-      ) : o?.consensus != null && o?.best != null && o.best !== o.consensus ? (
-        <span className="mt-0.5 text-[9px] text-white/25">avg {fmt(o.consensus)}</span>
-      ) : null}
     </div>
   );
 }
@@ -159,7 +159,7 @@ export function WcMatchOdds({
             Match Odds
           </span>
           <span className="font-mono text-[10px] uppercase tracking-wide text-white/25">
-            {detailed?.bookmaker_count ? `${detailed.bookmaker_count} books · best price` : "Best price"}
+            {detailed?.bookmaker_count ? `market avg · ${detailed.bookmaker_count} books` : "Market avg"}
           </span>
         </div>
 
@@ -190,10 +190,10 @@ export function WcMatchOdds({
                 <div key={l} className="grid grid-cols-3 items-center border-t border-white/[0.04] px-3 py-2 text-[13px]">
                   <span className="font-semibold text-white/70">{l}</span>
                   <span className="flex items-center justify-center gap-1 tabular-nums font-semibold text-white/90">
-                    {fmt(mk[`over@${l}`]?.best ?? mk[`over@${l}`]?.consensus)} <Movement m={mk[`over@${l}`]?.movement} />
+                    {fmt(mk[`over@${l}`]?.consensus ?? mk[`over@${l}`]?.best)} <Movement m={mk[`over@${l}`]?.movement} />
                   </span>
                   <span className="flex items-center justify-end gap-1 tabular-nums font-semibold text-white/90">
-                    {fmt(mk[`under@${l}`]?.best ?? mk[`under@${l}`]?.consensus)} <Movement m={mk[`under@${l}`]?.movement} />
+                    {fmt(mk[`under@${l}`]?.consensus ?? mk[`under@${l}`]?.best)} <Movement m={mk[`under@${l}`]?.movement} />
                   </span>
                 </div>
               ))}
@@ -277,9 +277,9 @@ export function WcMatchOdds({
       {has1x2 && (
         <MarketBlock title="Match result">
           <div className="grid grid-cols-3 gap-2">
-            <OutcomeCell label={homeName} o={{ outcome: "HOME", best: c.home_win }} />
-            <OutcomeCell label="Draw" o={{ outcome: "DRAW", best: c.draw }} />
-            <OutcomeCell label={awayName} o={{ outcome: "AWAY", best: c.away_win }} />
+            <OutcomeCell label={homeName} o={{ outcome: "HOME", consensus: c.home_win }} />
+            <OutcomeCell label="Draw" o={{ outcome: "DRAW", consensus: c.draw }} />
+            <OutcomeCell label={awayName} o={{ outcome: "AWAY", consensus: c.away_win }} />
           </div>
           {(cH != null || cD != null || cA != null) && (
             <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
@@ -311,8 +311,8 @@ export function WcMatchOdds({
       {(c.btts_yes != null || c.btts_no != null) && (
         <MarketBlock title="Both teams to score">
           <div className="grid grid-cols-2 gap-2">
-            <OutcomeCell label="Yes" o={{ outcome: "yes", best: c.btts_yes }} />
-            <OutcomeCell label="No" o={{ outcome: "no", best: c.btts_no }} />
+            <OutcomeCell label="Yes" o={{ outcome: "yes", consensus: c.btts_yes }} />
+            <OutcomeCell label="No" o={{ outcome: "no", consensus: c.btts_no }} />
           </div>
         </MarketBlock>
       )}
