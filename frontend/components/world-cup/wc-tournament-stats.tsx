@@ -53,13 +53,6 @@ export async function WcTournamentStats({ player }: { player: WcPlayerProfile })
             `radial-gradient(ellipse 50% 80% at 0% 0%, ${WC_THEME.gold}1a, transparent 55%)`,
         }}
       />
-      {/* Faint FIFA trophy mark in the corner */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/2026_FIFA_World_Cup.svg"
-        alt=""
-        className="pointer-events-none absolute -right-4 -top-5 h-20 w-auto opacity-[0.06] mix-blend-lighten"
-      />
       {/* Gold hairline accent */}
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px"
