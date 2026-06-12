@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
 import type { Shot } from "@/types/feed";
-import type { PassEvent, TouchEvent, DefensiveAction, PlayerEventStats } from "@/types/player";
+import type { PassEvent, TouchEvent, DefensiveAction, PlayerEventStats, GoalkeeperEvent } from "@/types/player";
 import type { TeamBadge } from "@/components/player/match-filter-strip";
 
 /**
@@ -300,6 +300,34 @@ export async function getWcPlayerDefensiveActions(
     [],
     "getWcPlayerDefensiveActions",
   );
+}
+
+/* ── Goalkeeper events (save map / sweeper map) ───────────────────────────── */
+
+const GK_EVENT_TYPES = ["Save", "Claim", "KeeperSweeper", "Punch", "KeeperPickup", "Smother"];
+
+async function _getWcGoalkeeperEventsCached(
+  lensPlayerId: string,
+): Promise<GoalkeeperEvent[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+  const { rows } = await loadPlayerEvents(lensPlayerId, (q) => q.in("event_type", GK_EVENT_TYPES));
+  return rows
+    .filter((r) => r.x != null && r.y != null)
+    .map((r) => ({
+      x: r.x!,
+      y: r.y!,
+      event_type: r.event_type,
+      outcome: r.outcome ?? "",
+      minute: num(r.minute),
+    }));
+}
+
+export async function getWcGoalkeeperEvents(
+  lensPlayerId: string,
+): Promise<GoalkeeperEvent[]> {
+  return safeFallback(() => _getWcGoalkeeperEventsCached(lensPlayerId), [], "getWcGoalkeeperEvents");
 }
 
 /* ── Aggregate event stats (header counters on the maps + Key Stats) ──────── */
