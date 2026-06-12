@@ -403,6 +403,30 @@ export interface WcPlayerCard {
   nation_normalized: string | null;
 }
 
+/**
+ * One "The Last Dance" hub card — a current squad member with prior World Cup
+ * history (wc_player_history), i.e. the 48 curated legends. Built by
+ * getWcLegends (lib/queries/wc/landing.ts).
+ */
+export interface WcLegendCard {
+  lens_wc_player_id: string;
+  slug: string | null;
+  full_name: string;
+  photo_url: string | null;
+  country_name: string | null;
+  nation_badge: string | null;
+  nation_colour: string | null;
+  /** Whole years at the 2026 kickoff (fixed date — the hub is statically
+   *  prerendered, so the UI must not read the current clock at render). */
+  age: number | null;
+  caps: number | null;
+  goals: number | null;
+  /** Which World Cup 2026 is for them (past tournaments + 1, e.g. Messi = 6). */
+  tournament_no: number;
+  /** One-line hook: best finish + marquee honour ("Champion 2022 · Golden Ball ×2"). */
+  hook: string;
+}
+
 export type WcHeroCategory = "scorer" | "creator" | "defender" | "keeper" | "rated";
 
 /** One Matchday Heroes card — top performer in a category (get_wc_matchday_heroes). */
