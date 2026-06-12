@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getUser } from "@/lib/auth/dal";
 import { isAdminEmail } from "@/lib/auth/is-admin";
 import { ReleaseControl } from "@/components/admin/release-control";
+import { ScoreMatchControl } from "@/components/admin/score-match-control";
 import { BuildActualsControl } from "@/components/admin/build-actuals-control";
 import { BuildWhoscoredControl } from "@/components/admin/build-whoscored-control";
 
@@ -28,9 +29,17 @@ async function Gate() {
   if (!isAdminEmail(user?.email)) notFound();
   return (
     <div className="flex flex-col gap-4">
-      <BuildActualsControl />
-      <BuildWhoscoredControl />
-      <ReleaseControl />
+      <ScoreMatchControl />
+      <details className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.012] p-3">
+        <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[2px] text-white/35">
+          Advanced · per-dimension controls
+        </summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <BuildActualsControl />
+          <BuildWhoscoredControl />
+          <ReleaseControl />
+        </div>
+      </details>
     </div>
   );
 }
