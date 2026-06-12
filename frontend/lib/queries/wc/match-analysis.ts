@@ -1,7 +1,16 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
-import type { MatchTeamStats } from "@/types/match";
+import type {
+  MatchTeamStats,
+  MatchShot,
+  MatchKeyEvent,
+  MatchMomentumEvent,
+  MatchHeatmapData,
+  MatchPassNetwork,
+  MatchLineupPlayer,
+} from "@/types/match";
+import type { WcMatchHighlight } from "@/types/wc";
 
 /**
  * World Cup 2026 — post-match analysis readers.
@@ -125,4 +134,353 @@ export async function getWcMatchTeamStats(
     null,
     "getWcMatchTeamStats",
   );
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * ID resolution helpers (plain async, called inside the cached fns below).
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/** match_no → BSD event id (null if the match isn't bridged to BSD yet). */
+async function resolveBsdEventId(matchNo: number): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("wc_matches")
+    .select("bsd_event_id")
+    .eq("match_no", matchNo)
+    .limit(1);
+  if (error) throw new Error(`resolveBsdEventId failed: ${error.message}`);
+  return (data?.[0]?.bsd_event_id as number | null) ?? null;
+}
+
+/** match_no → WhoScored match id (null until the WhoScored bridge lands). */
+async function resolveWsMatchId(matchNo: number): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("wc_match_external_ids")
+    .select("external_id, wc_matches!inner(match_no)")
+    .eq("provider", "whoscored")
+    .eq("wc_matches.match_no", matchNo)
+    .limit(1);
+  if (error) throw new Error(`resolveWsMatchId failed: ${error.message}`);
+  return (data?.[0]?.external_id as string | null) ?? null;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Highlights — BSD `wc_raw_bsd_matches.highlights` (a JSON-encoded *string*
+ * holding an array of YouTube clips). Mirrors how the EPL match page surfaces
+ * its YouTube highlight, but the source is BSD's own clip feed (no YouTube API).
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/** Parse the `v=` id from a YouTube watch/share URL (null if not YouTube). */
+function youtubeId(url: string): string | null {
+  const m = url.match(/[?&]v=([\w-]{11})/) ?? url.match(/youtu\.be\/([\w-]{11})/);
+  return m ? m[1] : null;
+}
+
+async function _getWcMatchHighlightsCached(
+  matchNo: number,
+): Promise<WcMatchHighlight[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+
+  const bsdEventId = await resolveBsdEventId(matchNo);
+  if (!bsdEventId) return [];
+
+  const { data, error } = await supabase
+    .from("wc_raw_bsd_matches")
+    .select("highlights")
+    .eq("bsd_event_id", bsdEventId)
+    .limit(1);
+  if (error) throw new Error(`getWcMatchHighlights failed: ${error.message}`);
+
+  const raw = data?.[0]?.highlights;
+  if (!raw) return [];
+
+  // BSD stores the array as a JSON *string*; tolerate an already-parsed array.
+  let clips: unknown;
+  try {
+    clips = typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(clips)) return [];
+
+  return clips
+    .map((c): WcMatchHighlight | null => {
+      const url = typeof c?.url === "string" ? c.url : null;
+      if (!url) return null;
+      return {
+        url,
+        youtube_id: youtubeId(url),
+        title: typeof c?.title === "string" ? c.title : "Match highlights",
+        thumbnail: typeof c?.thumbnail === "string" ? c.thumbnail : null,
+        kind: typeof c?.kind === "string" ? c.kind : null,
+        published_at: typeof c?.published_at === "string" ? c.published_at : null,
+      };
+    })
+    .filter((c): c is WcMatchHighlight => c !== null);
+}
+
+export async function getWcMatchHighlights(
+  matchNo: number,
+): Promise<WcMatchHighlight[]> {
+  return safeFallback(
+    () => _getWcMatchHighlightsCached(matchNo),
+    [],
+    "getWcMatchHighlights",
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Shot map — BSD `wc_raw_bsd_shots` → `MatchShot[]`. Player names resolve via
+ * the BSD player bridge (`wc_player_external_ids`, provider='bsd'). BSD `pos`
+ * is distance-from-attacked-goal on 0–100, so x = 1 - pos_x/100 puts both
+ * sides in the attacking half the ShotMap expects (x > 0.5). Few rows/match
+ * (no 1000-row cap concern) so it's a plain JS transform, not an RPC.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+interface BsdShotRow {
+  is_home: boolean;
+  minute: number | null;
+  shot_type: string | null;
+  situation: string | null;
+  body_part: string | null;
+  pos_x: string | number | null;
+  pos_y: string | number | null;
+  xg: string | number | null;
+  bsd_api_id: number | null;
+}
+
+/** BSD `shot_type` → the Understat-style `result` the ShotMap renders. */
+function shotResult(shotType: string | null): string {
+  switch (shotType) {
+    case "goal":
+      return "Goal";
+    case "save":
+      return "SavedShot";
+    case "miss":
+      return "MissedShots";
+    case "block":
+      return "BlockedShot";
+    case "post":
+      return "ShotOnPost";
+    default:
+      return shotType ?? "MissedShots";
+  }
+}
+
+async function _getWcMatchShotsCached(matchNo: number): Promise<MatchShot[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+
+  const bsdEventId = await resolveBsdEventId(matchNo);
+  if (!bsdEventId) return [];
+
+  const { data: shots, error } = await supabase
+    .from("wc_raw_bsd_shots")
+    .select("is_home, minute, shot_type, situation, body_part, pos_x, pos_y, xg, bsd_api_id")
+    .eq("bsd_event_id", bsdEventId)
+    .order("minute", { ascending: true });
+  if (error) throw new Error(`getWcMatchShots failed: ${error.message}`);
+  if (!shots || shots.length === 0) return [];
+
+  // Resolve shooter names via the BSD bridge. Name failure is non-fatal — the
+  // shot map still renders, just without labels (matches EPL behaviour).
+  const playerIds = Array.from(
+    new Set((shots as BsdShotRow[]).map((s) => s.bsd_api_id).filter((id): id is number => id != null)),
+  ).map(String);
+
+  const nameById = new Map<string, string>();
+  if (playerIds.length > 0) {
+    const { data: names, error: nameErr } = await supabase
+      .from("wc_player_external_ids")
+      .select("external_id, provider_player_name")
+      .eq("provider", "bsd")
+      .in("external_id", playerIds);
+    if (nameErr) {
+      console.error("getWcMatchShots name resolve error:", nameErr.message);
+    } else {
+      for (const r of names ?? []) {
+        if (r.external_id && r.provider_player_name)
+          nameById.set(String(r.external_id), r.provider_player_name);
+      }
+    }
+  }
+
+  return (shots as BsdShotRow[]).map((s) => {
+    const apiId = s.bsd_api_id != null ? String(s.bsd_api_id) : "";
+    return {
+      player_id_us: apiId,
+      side: s.is_home ? "h" : "a",
+      minute: num(s.minute),
+      x: 1 - num(s.pos_x) / 100,
+      y: num(s.pos_y) / 100,
+      xg: num(s.xg),
+      result: shotResult(s.shot_type),
+      situation: s.situation ?? "",
+      shot_type: s.shot_type ?? "",
+      last_action: "",
+      player_name: nameById.get(apiId),
+    } satisfies MatchShot;
+  });
+}
+
+export async function getWcMatchShots(matchNo: number): Promise<MatchShot[]> {
+  return safeFallback(() => _getWcMatchShotsCached(matchNo), [], "getWcMatchShots");
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * WhoScored event-derived cards — server-side aggregation via the WC RPCs
+ * (migration 0017). Each returns the exact EPL viz shape, keyed by match_no.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+async function _getWcMatchKeyEventsCached(matchNo: number): Promise<MatchKeyEvent[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+  const { data, error } = await supabase.rpc("get_wc_match_key_events", {
+    p_match_no: matchNo,
+  });
+  if (error) throw new Error(`getWcMatchKeyEvents RPC failed: ${error.message}`);
+  return (data ?? []) as MatchKeyEvent[];
+}
+
+export async function getWcMatchKeyEvents(matchNo: number): Promise<MatchKeyEvent[]> {
+  return safeFallback(() => _getWcMatchKeyEventsCached(matchNo), [], "getWcMatchKeyEvents");
+}
+
+async function _getWcMatchMomentumEventsCached(
+  matchNo: number,
+): Promise<MatchMomentumEvent[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+  const { data, error } = await supabase.rpc("get_wc_match_momentum_events", {
+    p_match_no: matchNo,
+  });
+  if (error) throw new Error(`getWcMatchMomentumEvents RPC failed: ${error.message}`);
+  return (data ?? []) as MatchMomentumEvent[];
+}
+
+export async function getWcMatchMomentumEvents(
+  matchNo: number,
+): Promise<MatchMomentumEvent[]> {
+  return safeFallback(
+    () => _getWcMatchMomentumEventsCached(matchNo),
+    [],
+    "getWcMatchMomentumEvents",
+  );
+}
+
+async function _getWcMatchHeatmapCached(
+  matchNo: number,
+): Promise<MatchHeatmapData | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+  const { data, error } = await supabase.rpc("get_wc_match_heatmap", {
+    p_match_no: matchNo,
+  });
+  if (error) throw new Error(`getWcMatchHeatmap RPC failed: ${error.message}`);
+  return (data ?? null) as MatchHeatmapData | null;
+}
+
+export async function getWcMatchHeatmap(
+  matchNo: number,
+): Promise<MatchHeatmapData | null> {
+  return safeFallback(() => _getWcMatchHeatmapCached(matchNo), null, "getWcMatchHeatmap");
+}
+
+async function _getWcMatchPassNetworkCached(
+  matchNo: number,
+): Promise<MatchPassNetwork | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+  const { data, error } = await supabase.rpc("get_wc_match_pass_network", {
+    p_match_no: matchNo,
+  });
+  if (error) throw new Error(`getWcMatchPassNetwork RPC failed: ${error.message}`);
+  return (data ?? null) as MatchPassNetwork | null;
+}
+
+export async function getWcMatchPassNetwork(
+  matchNo: number,
+): Promise<MatchPassNetwork | null> {
+  return safeFallback(
+    () => _getWcMatchPassNetworkCached(matchNo),
+    null,
+    "getWcMatchPassNetwork",
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Lineups — WhoScored `wc_raw_whoscored_lineups` → `MatchLineupPlayer[]` for
+ * `FormationDisplay` (it lays out by WhoScored position codes: GK/DC/DMC/…).
+ * Empty until the WhoScored-lineups backfill runs; returns [] so the card just
+ * stays hidden, then lights up automatically on the next revalidate.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+interface WsLineupRow {
+  player_id_ws: string;
+  team_name_ws: string;
+  position: string | null;
+  shirt_number: number | null;
+  is_starter: boolean;
+  formation: string | null;
+  lineup_index: number | null;
+}
+
+async function _getWcMatchLineupsCached(
+  matchNo: number,
+): Promise<MatchLineupPlayer[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+
+  const wsMatchId = await resolveWsMatchId(matchNo);
+  if (!wsMatchId) return [];
+
+  const { data: rows, error } = await supabase
+    .from("wc_raw_whoscored_lineups")
+    .select("player_id_ws, team_name_ws, position, shirt_number, is_starter, formation, lineup_index")
+    .eq("match_id_ws", wsMatchId)
+    .order("lineup_index", { ascending: true });
+  if (error) throw new Error(`getWcMatchLineups failed: ${error.message}`);
+  if (!rows || rows.length === 0) return [];
+
+  // Resolve player names via the WhoScored bridge.
+  const ids = Array.from(new Set((rows as WsLineupRow[]).map((r) => r.player_id_ws)));
+  const nameById = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data: names, error: nameErr } = await supabase
+      .from("wc_player_external_ids")
+      .select("external_id, provider_player_name")
+      .eq("provider", "whoscored")
+      .in("external_id", ids);
+    if (nameErr) {
+      console.error("getWcMatchLineups name resolve error:", nameErr.message);
+    } else {
+      for (const r of names ?? []) {
+        if (r.external_id && r.provider_player_name)
+          nameById.set(String(r.external_id), r.provider_player_name);
+      }
+    }
+  }
+
+  return (rows as WsLineupRow[]).map((r) => ({
+    player_name: nameById.get(r.player_id_ws) ?? "Unknown",
+    player_id_ws: r.player_id_ws,
+    position_ws: r.position ?? "",
+    shirt_number: r.shirt_number,
+    is_starter: r.is_starter,
+    team: r.team_name_ws,
+    formation: r.formation ?? "",
+  }));
+}
+
+export async function getWcMatchLineups(
+  matchNo: number,
+): Promise<MatchLineupPlayer[]> {
+  return safeFallback(() => _getWcMatchLineupsCached(matchNo), [], "getWcMatchLineups");
 }

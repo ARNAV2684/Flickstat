@@ -50,6 +50,19 @@ export interface WcMatchTeam {
   colour_primary: string | null;
 }
 
+/** A single video highlight/clip for a match, from BSD's `highlights` blob. */
+export interface WcMatchHighlight {
+  /** YouTube watch URL. */
+  url: string;
+  /** YouTube video id, parsed from the url (null if unparseable). */
+  youtube_id: string | null;
+  title: string;
+  thumbnail: string | null;
+  /** BSD clip kind, e.g. "clip" / "highlight"; display-only. */
+  kind: string | null;
+  published_at: string | null;
+}
+
 /** One group-stage fixture for the group detail page. */
 export interface WcGroupFixture {
   lens_wc_match_id: string;
