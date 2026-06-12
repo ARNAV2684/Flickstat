@@ -35,45 +35,49 @@ function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" 
 
   return (
     <Link href={wcMatchHref(m.match_no)} className="block">
-      <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
-        {/* Date / kickoff (compact: "12 Jun, 18:00" — fits without truncating) */}
+      <div className="py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
+        {/* Line 1: date + kickoff (or Full time). On its own row so the matchup
+            below gets the full width and the team names stop truncating. */}
         {mode === "upcoming" ? (
           <KickoffTime
             iso={m.kickoff_utc}
             compact
-            className="font-mono text-[10px] text-white/30 w-[104px] shrink-0 whitespace-nowrap"
+            className="font-mono text-[10px] text-white/30 whitespace-nowrap"
           />
         ) : (
-          <span className="font-mono text-[10px] uppercase tracking-wide text-white/25 w-[104px] shrink-0">
+          <span className="font-mono text-[10px] uppercase tracking-wide text-white/25">
             Full time
           </span>
         )}
 
-        {/* Home */}
-        <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
-          <span className={`text-[12px] font-semibold truncate ${dim(homeWin)}`}>
-            {sideName(m.home_country, m.home_slot_label)}
-          </span>
-          <Badge url={m.home_badge} colour={m.home_colour} />
-        </div>
-
-        {/* Score / vs */}
-        <div className="font-mono text-[13px] font-black w-[52px] text-center shrink-0 tracking-wider whitespace-nowrap">
-          {mode === "result" ? (
-            <span className="text-white/60">
-              {m.home_score} - {m.away_score}
+        {/* Line 2: the matchup, spanning the full row width */}
+        <div className="mt-1.5 flex items-center gap-2">
+          {/* Home */}
+          <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
+            <span className={`text-[13px] font-semibold truncate ${dim(homeWin)}`}>
+              {sideName(m.home_country, m.home_slot_label)}
             </span>
-          ) : (
-            <span className="text-white/30 uppercase">vs</span>
-          )}
-        </div>
+            <Badge url={m.home_badge} colour={m.home_colour} />
+          </div>
 
-        {/* Away */}
-        <div className="flex-1 flex items-center gap-1.5 min-w-0">
-          <Badge url={m.away_badge} colour={m.away_colour} />
-          <span className={`text-[12px] font-semibold truncate ${dim(awayWin)}`}>
-            {sideName(m.away_country, m.away_slot_label)}
-          </span>
+          {/* Score / vs */}
+          <div className="font-mono text-[13px] font-black w-[52px] text-center shrink-0 tracking-wider whitespace-nowrap">
+            {mode === "result" ? (
+              <span className="text-white/60">
+                {m.home_score} - {m.away_score}
+              </span>
+            ) : (
+              <span className="text-white/30 uppercase">vs</span>
+            )}
+          </div>
+
+          {/* Away */}
+          <div className="flex-1 flex items-center gap-1.5 min-w-0">
+            <Badge url={m.away_badge} colour={m.away_colour} />
+            <span className={`text-[13px] font-semibold truncate ${dim(awayWin)}`}>
+              {sideName(m.away_country, m.away_slot_label)}
+            </span>
+          </div>
         </div>
       </div>
     </Link>

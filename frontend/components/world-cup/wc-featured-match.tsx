@@ -238,18 +238,21 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
             </span>
           </div>
 
-          {/* teams + score */}
-          <div className="flex items-center gap-3">
-            <div className="flex flex-1 items-center justify-end gap-2.5 min-w-0">
-              <span className={`text-[15px] font-bold truncate ${dim(homeWin)}`}>
+          {/* teams + score — stacked (badge on top, full-width name below) so
+              the names never fight the badges for horizontal room. The old
+              single-row layout truncated "Canada"/"Bosnia" to "Can…" on narrow
+              phones; this mirrors the match-page header and can't clip. */}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 md:gap-4">
+            <div className="flex min-w-0 flex-col items-center gap-2">
+              <Badge url={m.home_badge} colour={m.home_colour} />
+              <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight ${dim(homeWin)}`}>
                 {side(m.home_country, m.home_slot_label)}
               </span>
-              <Badge url={m.home_badge} colour={m.home_colour} />
             </div>
 
             <div className="shrink-0 px-1 text-center">
               {showScore ? (
-                <span className="font-mono text-[26px] font-black tracking-wider text-white whitespace-nowrap tabular-nums">
+                <span className="font-mono text-[26px] md:text-[30px] font-black tracking-wider text-white whitespace-nowrap tabular-nums">
                   {homeScore}<span className="text-white/30">–</span>{awayScore}
                 </span>
               ) : (
@@ -261,9 +264,9 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
               )}
             </div>
 
-            <div className="flex flex-1 items-center gap-2.5 min-w-0">
+            <div className="flex min-w-0 flex-col items-center gap-2">
               <Badge url={m.away_badge} colour={m.away_colour} />
-              <span className={`text-[15px] font-bold truncate ${dim(awayWin)}`}>
+              <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight ${dim(awayWin)}`}>
                 {side(m.away_country, m.away_slot_label)}
               </span>
             </div>
