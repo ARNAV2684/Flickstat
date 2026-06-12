@@ -79,7 +79,7 @@ async function _getWcMatchTeamStatsCached(
       .limit(1),
     supabase
       .from("wc_raw_bsd_player_stats")
-      .select("team_id, key_pass")
+      .select("bsd_team_id, key_pass")
       .eq("bsd_event_id", bsdEventId),
   ]);
   if (bsdRes.error)
@@ -96,8 +96,8 @@ async function _getWcMatchTeamStatsCached(
   let keyHome = 0;
   let keyAway = 0;
   for (const r of psRes.data ?? []) {
-    if (r.team_id === m?.home_team_id) keyHome += num(r.key_pass);
-    else if (r.team_id === m?.away_team_id) keyAway += num(r.key_pass);
+    if (r.bsd_team_id === m?.home_team_id) keyHome += num(r.key_pass);
+    else if (r.bsd_team_id === m?.away_team_id) keyAway += num(r.key_pass);
   }
 
   return {
