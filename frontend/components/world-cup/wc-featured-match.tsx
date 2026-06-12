@@ -13,15 +13,18 @@ import { KickoffTime } from "./kickoff-time";
 /**
  * The match pinned at the very top of the hub — the first thing a visitor
  * sees. The server picks WHICH match leads (live → last result → next kickoff,
- * see getWcFeaturedMatch); this client component then subscribes to that
- * match's `wc_live_snapshots` row over Supabase Realtime — the same websocket
- * the match page's WcLiveRegion uses — so the score ticks live with no polling
- * and no cache revalidation. An upcoming featured match flips to "Live"
- * automatically the moment its first snapshot lands at kickoff.
+ * see getWcFeaturedMatch) plus a ≤2-deep predict queue; this client component
+ * subscribes to BOTH the featured match's and the queue-head's
+ * `wc_live_snapshots` rows over Supabase Realtime (the same websocket the
+ * match page's WcLiveRegion uses), so the whole strip rolls forward between
+ * cache revalidations with no polling:
  *
- * Directly below sits a slim "Predict this match" bar. Predictions lock at
- * kickoff, so once the featured match is live/finished the bar points at the
- * next predictable fixture instead.
+ *   Canada–Bosnia live          → score ticks · predict USA–Paraguay
+ *   Canada–Bosnia finishes      → FT score    · predict USA–Paraguay
+ *   USA–Paraguay kicks off      → featured slot promotes to USA–Paraguay live
+ *                                 · predict rolls to Qatar–Switzerland
+ *
+ * Predictions lock at kickoff, so the bar never points at an ongoing match.
  */
 
 interface LiveSnap {
@@ -71,20 +74,12 @@ function StatusPill({ status, clock }: { status: EffStatus; clock: string | null
 }
 
 function PredictBar({
-  effStatus,
-  featured,
-  nextMatch,
+  target,
+  isThisMatch,
 }: {
-  effStatus: EffStatus;
-  featured: NonNullable<WcFeatured>;
-  nextMatch: WcFixtureRow | null;
+  target: WcFixtureRow | null;
+  isThisMatch: boolean;
 }) {
-  // Only an upcoming (not-yet-started) featured match is itself predictable;
-  // once it's live/finished, point at the next fixture.
-  const isUpcoming = effStatus === "upcoming";
-  const target = isUpcoming ? featured.match : nextMatch;
-  const hasTeams = !!(target && target.home_country && target.away_country);
-
   if (!target) {
     return (
       <Link
@@ -96,7 +91,8 @@ function PredictBar({
     );
   }
 
-  const label = isUpcoming
+  const hasTeams = !!(target.home_country && target.away_country);
+  const label = isThisMatch
     ? "Predict this match"
     : hasTeams
       ? `Predict next: ${target.home_country} v ${target.away_country}`
@@ -112,13 +108,7 @@ function PredictBar({
   );
 }
 
-export function WcFeaturedMatch({
-  featured,
-  nextMatch,
-}: {
-  featured: WcFeatured;
-  nextMatch: WcFixtureRow | null;
-}) {
+export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   // Seed from the server snapshot so the very first paint already shows the
   // live score (when kind='live'); Realtime then takes over.
   const seed: LiveSnap | null =
@@ -132,63 +122,98 @@ export function WcFeaturedMatch({
         }
       : null;
   const [snap, setSnap] = useState<LiveSnap | null>(seed);
+  // Snapshot of the predict queue's HEAD — lets the card notice queue[0]
+  // kicking off and promote it to the featured slot in realtime.
+  const [q0Snap, setQ0Snap] = useState<LiveSnap | null>(null);
 
   const lensMatchId = featured?.lensMatchId ?? null;
+  const q0Id = featured?.predictQueue[0]?.lensMatchId ?? null;
+
   useEffect(() => {
     if (!lensMatchId) return;
     const supabase = createClient();
     let cancelled = false;
 
+    const ids = [lensMatchId, ...(q0Id ? [q0Id] : [])];
     supabase
       .from("wc_live_snapshots")
-      .select("home_score, away_score, minute, period, status")
-      .eq("lens_wc_match_id", lensMatchId)
-      .maybeSingle()
+      .select("lens_wc_match_id, home_score, away_score, minute, period, status")
+      .in("lens_wc_match_id", ids)
       .then(({ data }) => {
-        if (!cancelled && data) setSnap(data as LiveSnap);
+        if (cancelled) return;
+        for (const row of data ?? []) {
+          if (row.lens_wc_match_id === lensMatchId) setSnap(row as LiveSnap);
+          else if (row.lens_wc_match_id === q0Id) setQ0Snap(row as LiveSnap);
+        }
       });
 
-    const channel = supabase
-      .channel(`wc-featured-${lensMatchId}`)
-      .on(
+    let channel = supabase.channel(`wc-featured-${lensMatchId}`).on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "wc_live_snapshots",
+        filter: `lens_wc_match_id=eq.${lensMatchId}`,
+      },
+      (payload) => setSnap(payload.new as LiveSnap),
+    );
+    if (q0Id) {
+      channel = channel.on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "wc_live_snapshots",
-          filter: `lens_wc_match_id=eq.${lensMatchId}`,
+          filter: `lens_wc_match_id=eq.${q0Id}`,
         },
-        (payload) => setSnap(payload.new as LiveSnap),
-      )
-      .subscribe();
+        (payload) => setQ0Snap(payload.new as LiveSnap),
+      );
+    }
+    channel.subscribe();
 
     return () => {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [lensMatchId]);
+  }, [lensMatchId, q0Id]);
 
   if (!featured) return null;
-  const m = featured.match;
 
-  // Effective status: prefer the live snapshot, fall back to the server kind.
+  const q0 = featured.predictQueue[0] ?? null;
+  const q1 = featured.predictQueue[1] ?? null;
+
+  const featuredLive = snap?.status === "live";
+  const q0Started = q0Snap?.status === "live" || q0Snap?.status === "finished";
+
+  // Promote queue[0] into the featured slot once it kicks off (or finishes),
+  // unless the original featured match is still in play — live always wins.
+  const promoted = !featuredLive && !!q0 && q0Started;
+  const m = promoted ? q0!.match : featured.match;
+  const dispSnap = promoted ? q0Snap : snap;
+
+  // Effective status of the DISPLAYED match: snapshot first, server kind after.
   const effStatus: EffStatus =
-    snap?.status === "live"
+    dispSnap?.status === "live"
       ? "live"
-      : snap?.status === "finished" || featured.kind === "result"
+      : dispSnap?.status === "finished" || (!promoted && featured.kind === "result")
         ? "finished"
         : "upcoming";
 
+  // Predict target: an upcoming (not-yet-started) featured match is itself
+  // predictable; otherwise the first queue entry that hasn't kicked off.
+  const isThisMatch = !promoted && effStatus === "upcoming";
+  const target = isThisMatch ? featured.match : q0 && !q0Started ? q0.match : (q1?.match ?? null);
+
   // Score: live snapshot wins; else the static fixture score (result).
-  const homeScore = snap?.home_score ?? m.home_score ?? 0;
-  const awayScore = snap?.away_score ?? m.away_score ?? 0;
+  const homeScore = dispSnap?.home_score ?? m.home_score ?? 0;
+  const awayScore = dispSnap?.away_score ?? m.away_score ?? 0;
   const showScore = effStatus !== "upcoming";
 
   const clock =
     effStatus === "live"
-      ? snap?.minute != null
-        ? `${snap.minute}'`
-        : snap?.period || null
+      ? dispSnap?.minute != null
+        ? `${dispSnap.minute}'`
+        : dispSnap?.period || null
       : null;
 
   const homeWin = effStatus === "finished" && homeScore > awayScore;
@@ -247,7 +272,7 @@ export function WcFeaturedMatch({
       </Link>
 
       <div className="mt-2.5">
-        <PredictBar effStatus={effStatus} featured={featured} nextMatch={nextMatch} />
+        <PredictBar target={target} isThisMatch={isThisMatch} />
       </div>
     </section>
   );

@@ -54,14 +54,12 @@ export async function WcHubContent() {
     getWcTrendingRail(12),
   ]);
 
-  const nextMatch = upcoming[0] ?? null;
-
   return (
     <WcShell>
       <WcHero />
       <div className="space-y-10 md:space-y-14">
         {/* 1 — the live score (or last result / next kickoff) + predict bar. */}
-        <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
+        <WcFeaturedMatch featured={featured} />
         {/* 2 — what's next + what just happened. */}
         <WcFixturesStrip upcoming={upcoming} results={results} />
         {/* 3 — the household names chasing one final World Cup. */}

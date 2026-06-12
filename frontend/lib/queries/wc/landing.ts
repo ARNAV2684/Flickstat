@@ -264,12 +264,29 @@ export type WcFeaturedLive = {
   minute: number | null;
   period: string | null;
 };
+/** A fixture the predict bar can point at; lensMatchId lets the client
+ *  subscribe to its live snapshot so the bar rolls forward at kickoff. */
+export type WcPredictTarget = { match: WcFixtureRow; lensMatchId: string };
+
 export type WcFeatured = {
   match: WcFixtureRow;
   lensMatchId: string;
   kind: WcFeaturedKind;
   /** Initial live score from the server snapshot when kind='live'. */
   live: WcFeaturedLive | null;
+  /**
+   * The next matches a user can actually PREDICT (≤2), in kickoff order —
+   * earliest not-yet-started fixtures excluding every currently-live match
+   * (live matches still carry status 'notstarted' in wc_matches; predictions
+   * lock at kickoff) and excluding the featured match itself.
+   *
+   * Two entries so the rolling works client-side between cache revalidations:
+   * the card subscribes to queue[0]'s snapshot, and the moment it kicks off it
+   * is promoted to the featured slot while the predict bar rolls to queue[1]
+   * (e.g. Canada–Bosnia live → predict USA–Paraguay; USA–Paraguay kicks off →
+   * featured slot shows it live, predict rolls to Qatar–Switzerland).
+   */
+  predictQueue: WcPredictTarget[];
 } | null;
 
 /** Map a raw wc_matches row + its two teams into the WcFixtureRow shape. */
@@ -333,19 +350,42 @@ async function _featuredFromRow(
   return { match: await _resolveFixture(row), lensMatchId: row.lens_wc_match_id };
 }
 
+/**
+ * The next ≤2 not-yet-started fixtures in kickoff order, excluding
+ * `excludeIds` (live matches + the featured match). Live matches must be
+ * excluded by id — their wc_matches.status still says 'notstarted', so a
+ * status filter alone would offer an ongoing match for prediction.
+ */
+async function _predictQueue(excludeIds: string[]): Promise<WcPredictTarget[]> {
+  let q = supabase
+    .from("wc_matches")
+    .select(_FIXTURE_COLS)
+    .in("status", ["scheduled", "notstarted"])
+    .order("kickoff_utc", { ascending: true })
+    .limit(2);
+  if (excludeIds.length) {
+    q = q.not("lens_wc_match_id", "in", `(${excludeIds.join(",")})`);
+  }
+  const { data } = await q;
+  return Promise.all((data ?? []).map((row) => _featuredFromRow(row)));
+}
+
 async function _getWcFeaturedMatchCached(): Promise<WcFeatured> {
   "use cache";
   cacheLife("max");
   cacheTag("wc", "wc-landing");
 
-  // 1. Live match — source of truth is wc_live_snapshots.status='live'
-  //    (wc_matches.status never holds 'live'). Pick the most recently updated.
+  // ALL currently-live matches (group stage has simultaneous kickoffs) —
+  // source of truth is wc_live_snapshots.status='live' (wc_matches.status
+  // never holds 'live'). Most recently updated leads the featured slot.
   const { data: liveSnaps } = await supabase
     .from("wc_live_snapshots")
     .select("lens_wc_match_id, home_score, away_score, minute, period")
     .eq("status", "live")
-    .order("updated_at", { ascending: false })
-    .limit(1);
+    .order("updated_at", { ascending: false });
+  const liveIds = (liveSnaps ?? []).map((s) => s.lens_wc_match_id);
+
+  // 1. A live match wins the top slot.
   const snap = liveSnaps?.[0];
   if (snap) {
     const { data: row } = await supabase
@@ -368,6 +408,7 @@ async function _getWcFeaturedMatchCached(): Promise<WcFeatured> {
           minute: snap.minute,
           period: snap.period,
         },
+        predictQueue: await _predictQueue(liveIds),
       };
     }
   }
@@ -381,19 +422,38 @@ async function _getWcFeaturedMatchCached(): Promise<WcFeatured> {
     .limit(1);
   if (finishedRows && finishedRows.length) {
     const { match, lensMatchId } = await _featuredFromRow(finishedRows[0]);
-    return { match, lensMatchId, kind: "result", live: null };
+    return {
+      match,
+      lensMatchId,
+      kind: "result",
+      live: null,
+      predictQueue: await _predictQueue(liveIds),
+    };
   }
 
-  // 3. Next upcoming fixture (not yet started).
-  const { data: upRows } = await supabase
+  // 3. Next upcoming fixture (not yet started, not live).
+  let upQ = supabase
     .from("wc_matches")
     .select(_FIXTURE_COLS)
     .in("status", ["scheduled", "notstarted"])
     .order("kickoff_utc", { ascending: true })
     .limit(1);
+  if (liveIds.length) {
+    upQ = upQ.not("lens_wc_match_id", "in", `(${liveIds.join(",")})`);
+  }
+  const { data: upRows } = await upQ;
   if (upRows && upRows.length) {
     const { match, lensMatchId } = await _featuredFromRow(upRows[0]);
-    return { match, lensMatchId, kind: "upcoming", live: null };
+    return {
+      match,
+      lensMatchId,
+      kind: "upcoming",
+      live: null,
+      // Exclude the featured match itself: when it kicks off (the client
+      // flips it to Live over the websocket), the predict bar must roll to
+      // the FOLLOWING fixture, not point back at the now-ongoing match.
+      predictQueue: await _predictQueue([...liveIds, lensMatchId]),
+    };
   }
 
   return null;
