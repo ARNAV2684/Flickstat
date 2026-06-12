@@ -64,20 +64,21 @@ export async function WcHubContent() {
         <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
         {/* 2 — what's next + what just happened. */}
         <WcFixturesStrip upcoming={upcoming} results={results} />
-        {/* 3 — the household names chasing one final World Cup. */}
-        <WcLastDance legends={legends} />
-        {/* 4 — tournament top performers (fills in once matches finish). */}
-        <WcMatchdayHeroes heroes={heroes} />
-        {/* Golden boot is empty pre-kickoff (renders null). */}
-        <WcTopScorers scorers={scorers} />
-        <GroupsGrid groups={groups} />
-        <BracketTeaser matches={bracket} />
-        {/* Trending highlights close the page. */}
+        {/* 3 — trending highlights complete the matchday catch-up block:
+            see the score above, watch the goals here. */}
         {trending.length > 0 && (
           <div className="lg:max-w-3xl lg:mx-auto w-full">
             <TrendingRail media={trending} />
           </div>
         )}
+        {/* 4 — the household names chasing one final World Cup. */}
+        <WcLastDance legends={legends} />
+        {/* 5 — tournament top performers (fills in once matches finish). */}
+        <WcMatchdayHeroes heroes={heroes} />
+        {/* Golden boot is empty pre-kickoff (renders null). */}
+        <WcTopScorers scorers={scorers} />
+        <GroupsGrid groups={groups} />
+        <BracketTeaser matches={bracket} />
       </div>
     </WcShell>
   );
