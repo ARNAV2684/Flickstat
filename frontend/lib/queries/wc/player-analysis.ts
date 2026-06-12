@@ -2,7 +2,8 @@ import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
 import type { Shot } from "@/types/feed";
-import type { PassEvent, TouchEvent, DefensiveAction } from "@/types/player";
+import type { PassEvent, TouchEvent, DefensiveAction, PlayerEventStats } from "@/types/player";
+import type { TeamBadge } from "@/components/player/match-filter-strip";
 
 /**
  * World Cup 2026 — per-player event-map readers (shot / pass / touch /
@@ -65,24 +66,44 @@ async function playerExternals(
   return { bsdId, wsId };
 }
 
-/** WhoScored match-id → {home, away, date} for the per-match filter strip. */
+/** WhoScored match-id → {home, away, date} with CANONICAL team names (wc_teams
+ *  country_name), not the WhoScored provider names. The match-filter strip
+ *  identifies the player's own team by matching the canonical nation name we
+ *  pass (player.nation.country_name) against these, so they must agree —
+ *  otherwise the wrong team is shown as the opponent. */
 async function wsMatchContext(matchIds: string[]): Promise<Map<string, MatchCtx>> {
   const out = new Map<string, MatchCtx>();
   if (matchIds.length === 0) return out;
-  const { data } = await supabase
+
+  const { data: bridge } = await supabase
     .from("wc_match_external_ids")
-    .select("external_id, provider_home, provider_away, wc_matches!inner(kickoff_utc)")
+    .select("external_id, lens_wc_match_id")
     .eq("provider", "whoscored")
     .in("external_id", matchIds);
-  for (const r of data ?? []) {
-    // supabase-js types a to-one embed as an array; it's really 0/1 row.
-    const m = Array.isArray(r.wc_matches) ? r.wc_matches[0] : r.wc_matches;
-    const ko = (m as { kickoff_utc: string | null } | null | undefined)?.kickoff_utc ?? null;
-    out.set(String(r.external_id), {
-      home: r.provider_home ?? "",
-      away: r.provider_away ?? "",
-      date: ko ? ko.slice(0, 10) : "",
+  const lensByWs = new Map<string, string>();
+  for (const r of bridge ?? []) {
+    if (r.external_id && r.lens_wc_match_id) lensByWs.set(String(r.external_id), String(r.lens_wc_match_id));
+  }
+  const lensIds = Array.from(new Set(lensByWs.values()));
+  if (lensIds.length === 0) return out;
+
+  const { data: matches } = await supabase
+    .from("wc_matches")
+    .select("lens_wc_match_id, kickoff_utc, home:wc_teams!home_team_id(country_name), away:wc_teams!away_team_id(country_name)")
+    .in("lens_wc_match_id", lensIds);
+  const ctxByLens = new Map<string, MatchCtx>();
+  for (const r of matches ?? []) {
+    const home = Array.isArray(r.home) ? r.home[0] : r.home;
+    const away = Array.isArray(r.away) ? r.away[0] : r.away;
+    ctxByLens.set(String(r.lens_wc_match_id), {
+      home: home?.country_name ?? "",
+      away: away?.country_name ?? "",
+      date: r.kickoff_utc ? String(r.kickoff_utc).slice(0, 10) : "",
     });
+  }
+  for (const [ws, lens] of lensByWs) {
+    const ctx = ctxByLens.get(lens);
+    if (ctx) out.set(ws, ctx);
   }
   return out;
 }
@@ -279,4 +300,96 @@ export async function getWcPlayerDefensiveActions(
     [],
     "getWcPlayerDefensiveActions",
   );
+}
+
+/* ── Aggregate event stats (header counters on the maps + Key Stats) ──────── */
+
+async function _getWcPlayerEventStatsCached(
+  lensPlayerId: string,
+): Promise<PlayerEventStats | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+
+  const { wsId } = await playerExternals(lensPlayerId);
+  if (!wsId) return null;
+  const { data, error } = await supabase
+    .from("wc_raw_whoscored_events_players")
+    .select("event_type, outcome, is_key_pass, is_progressive, card_type")
+    .eq("player_id_ws", wsId);
+  if (error) throw new Error(`getWcPlayerEventStats failed: ${error.message}`);
+  const rows = (data ?? []) as {
+    event_type: string; outcome: string | null;
+    is_key_pass: boolean | null; is_progressive: boolean | null; card_type: string | null;
+  }[];
+  if (rows.length === 0) return null;
+
+  const c = (t: string) => rows.filter((r) => r.event_type === t).length;
+  const cs = (t: string) => rows.filter((r) => r.event_type === t && r.outcome === "Successful").length;
+  const SHOT_TYPES = ["Goal", "MissedShots", "SavedShot", "ShotOnPost"];
+
+  return {
+    total_passes: c("Pass"),
+    successful_passes: cs("Pass"),
+    key_passes_event: rows.filter((r) => r.is_key_pass).length,
+    progressive_passes: rows.filter((r) => r.event_type === "Pass" && r.is_progressive).length,
+    total_tackles: c("Tackle"),
+    successful_tackles: cs("Tackle"),
+    total_aerials: c("Aerial"),
+    successful_aerials: cs("Aerial"),
+    clearances: c("Clearance"),
+    interceptions: c("Interception"),
+    ball_recoveries: c("BallRecovery"),
+    saves: c("Save"),
+    claims: c("Claim"),
+    keeper_sweeper: c("KeeperSweeper"),
+    punches: c("Punch"),
+    smothers: c("Smother"),
+    keeper_pickups: c("KeeperPickup"),
+    total_take_ons: c("TakeOn"),
+    successful_take_ons: cs("TakeOn"),
+    total_shots_event: rows.filter((r) => SHOT_TYPES.includes(r.event_type)).length,
+    yellow_cards: rows.filter((r) => r.event_type === "Card" && r.card_type === "Yellow").length,
+    straight_red_cards: rows.filter((r) => r.event_type === "Card" && r.card_type === "Red").length,
+    second_yellow_cards: 0,
+    fouls_committed: c("Foul"),
+    fouls_won: 0,
+    dispossessions: c("Dispossessed"),
+    challenges_lost: c("Challenge"),
+    blocked_passes: c("BlockedPass"),
+    passes_into_box: 0,
+    passes_into_final_third: 0,
+    crosses_attempted: 0,
+    crosses_completed: 0,
+    poss_in_pen_area: 0,
+    subs_on: 0,
+    subs_off: 0,
+  } satisfies PlayerEventStats;
+}
+
+export async function getWcPlayerEventStats(
+  lensPlayerId: string,
+): Promise<PlayerEventStats | null> {
+  return safeFallback(() => _getWcPlayerEventStatsCached(lensPlayerId), null, "getWcPlayerEventStats");
+}
+
+/* ── Nation badges for the per-match filter strip (opponent chips) ────────── */
+
+async function _getWcTeamBadgesCached(): Promise<TeamBadge[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-team-slugs");
+  const { data, error } = await supabase
+    .from("wc_teams")
+    .select("country_name, normalized_name, badge_url");
+  if (error) throw new Error(`getWcTeamBadges failed: ${error.message}`);
+  return (data ?? []).map((t) => ({
+    name: t.country_name,
+    normalized_name: t.normalized_name,
+    badge_url: t.badge_url,
+  }));
+}
+
+export async function getWcTeamBadges(): Promise<TeamBadge[]> {
+  return safeFallback(() => _getWcTeamBadgesCached(), [], "getWcTeamBadges");
 }

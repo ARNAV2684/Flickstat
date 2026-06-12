@@ -385,6 +385,10 @@ interface TouchHeatmapProps {
   /** All teams (with badges) — used by the match filter strip to
    *  resolve opponent badges. */
   teams?: TeamBadge[];
+  /** No-match-selected subtitle (default EPL). WC passes "World Cup 2026". */
+  competitionLabel?: string;
+  /** Hide the (H)/(A) venue tag — WC fixtures are neutral single-legs. */
+  neutralVenue?: boolean;
 }
 
 export function TouchHeatmap({
@@ -393,6 +397,8 @@ export function TouchHeatmap({
   isGoalkeeper = false,
   teamName = null,
   teams = [],
+  competitionLabel = "2025/26 · Premier League",
+  neutralVenue = false,
 }: TouchHeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
@@ -562,7 +568,12 @@ export function TouchHeatmap({
               {playerName}
             </p>
             <p className="text-white/25 text-xs mt-0.5">
-              2025/26 · Premier League · excl. corners
+              {(() => {
+                const m = matchSelection !== "all" ? matchOptions.find((mo) => mo.key === matchSelection) : null;
+                return m
+                  ? `vs ${m.opponent}${neutralVenue ? "" : ` (${m.venue})`} · ${m.dateLabel}`
+                  : `${competitionLabel} · excl. corners`;
+              })()}
             </p>
           </div>
           <div className="flex gap-4">
@@ -675,6 +686,7 @@ export function TouchHeatmap({
           <MatchFilterStrip
             matches={matchOptions}
             selected={matchSelection}
+            neutralVenue={neutralVenue}
             onChange={handleMatchChange}
           />
         </div>

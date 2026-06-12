@@ -10,8 +10,12 @@ import {
   getWcPlayerPasses,
   getWcPlayerTouchEvents,
   getWcPlayerDefensiveActions,
+  getWcPlayerEventStats,
+  getWcTeamBadges,
 } from "@/lib/queries/wc/player-analysis";
 import type { WcPlayerProfile } from "@/types/wc";
+
+const WC_LABEL = "World Cup 2026";
 
 /**
  * Per-tournament event maps for the WC player page — the player-side analogue
@@ -31,11 +35,13 @@ function isKeeper(position: string | null): boolean {
 
 export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
   const id = player.lens_wc_player_id;
-  const [shots, passes, touches, defensive] = await Promise.all([
+  const [shots, passes, touches, defensive, eventStats, teams] = await Promise.all([
     getWcPlayerShots(id),
     getWcPlayerPasses(id),
     getWcPlayerTouchEvents(id),
     getWcPlayerDefensiveActions(id),
+    getWcPlayerEventStats(id),
+    getWcTeamBadges(),
   ]);
 
   const hasAny =
@@ -71,7 +77,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
           shareTitle={`${name} — World Cup Shot Map`}
           exportContext={context}
         >
-          <ShotMapFull shots={shots} playerName={name} teamColour={colour} teamName={teamName} />
+          <ShotMapFull shots={shots} playerName={name} teamColour={colour} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
         </Shareable>
       )}
 
@@ -86,6 +92,9 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
             playerName={name}
             isGoalkeeper={keeper}
             teamName={teamName}
+            teams={teams}
+            competitionLabel={WC_LABEL}
+            neutralVenue
           />
         </Shareable>
       )}
@@ -96,7 +105,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
           shareTitle={`${name} — World Cup Pass Map`}
           exportContext={context}
         >
-          <PassMap passes={passes} playerName={name} teamColour={colour} teamName={teamName} />
+          <PassMap passes={passes} playerName={name} teamColour={colour} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
         </Shareable>
       )}
 
@@ -111,7 +120,10 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
             playerName={name}
             teamColour={colour}
             teamName={teamName}
-            eventStats={null}
+            eventStats={eventStats}
+            teams={teams}
+            competitionLabel={WC_LABEL}
+            neutralVenue
           />
         </Shareable>
       )}

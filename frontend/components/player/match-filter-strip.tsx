@@ -150,12 +150,15 @@ interface MatchFilterStripProps {
   matches: MatchOption[];
   selected: MatchSelection;
   onChange: (next: MatchSelection) => void;
+  /** WC fixtures are neutral single-legs — hide the (H)/(A) venue tag. */
+  neutralVenue?: boolean;
 }
 
 export function MatchFilterStrip({
   matches,
   selected,
   onChange,
+  neutralVenue = false,
 }: MatchFilterStripProps) {
   if (matches.length <= 1) return null;
 
@@ -215,7 +218,9 @@ export function MatchFilterStrip({
               <span className="flex flex-col items-start leading-tight">
                 <span className="whitespace-nowrap">
                   {m.opponentShort}
-                  <span className="text-white/20 font-normal ml-1">({m.venue})</span>
+                  {!neutralVenue && (
+                    <span className="text-white/20 font-normal ml-1">({m.venue})</span>
+                  )}
                 </span>
                 <span className="text-[7px] text-white/15 font-normal">{m.dateLabel}</span>
               </span>
