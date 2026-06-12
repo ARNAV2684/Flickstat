@@ -10,6 +10,7 @@ import { WcSquad } from "@/components/world-cup/wc-squad";
 import { WcTeamHistory } from "@/components/world-cup/wc-team-history";
 import { WcTabs } from "@/components/world-cup/wc-tabs";
 import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
+import { WcTeamLineups } from "@/components/world-cup/wc-team-lineups";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -95,13 +96,7 @@ export default async function WcTeamPage({ params }: PageProps) {
               },
               {
                 label: "Lineups",
-                content: (
-                  <WcComingSoon
-                    title="Lineups"
-                    description={`Starting XI and formation for each of ${team.country_name}'s matches, as they're played.`}
-                    footer="From the group stage · June 11"
-                  />
-                ),
+                content: <WcTeamLineups team={team} />,
               },
               {
                 label: "Analytics",
