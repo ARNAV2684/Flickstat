@@ -1,10 +1,11 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
+import { getWcPlayerSlugMap } from "@/lib/queries/wc/players";
 import type {
   WcFixtureRow,
   WcHeroCard,
-  WcPlayerCard,
+  WcLegendCard,
   WcScorerRow,
 } from "@/types/wc";
 
@@ -71,36 +72,163 @@ export async function getWcTopScorers(lim = 10): Promise<WcScorerRow[]> {
   return safeFallback(() => _getWcTopScorersCached(lim), [], "getWcTopScorers");
 }
 
-async function _getWcYoungPlayersCached(lim: number): Promise<WcPlayerCard[]> {
+// ─── "The Last Dance" legends rail ───────────────────────────────────────────
+// (Replaced the Young Guns / Star Power rails — unfamiliar names + a money
+// stat made a weak hub lead. The get_wc_young_players / get_wc_star_players
+// RPCs still exist in the DB, just unused.)
+
+/** Fixed reference date (tournament kickoff) for age — the hub is statically
+ *  prerendered, so we must never read the current clock at render. */
+const WC_KICKOFF = { y: 2026, m: 6, d: 11 };
+
+function ageAtKickoff(dob: string | null): number | null {
+  if (!dob) return null;
+  const [y, m, d] = dob.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  let age = WC_KICKOFF.y - y;
+  if (m > WC_KICKOFF.m || (m === WC_KICKOFF.m && d > WC_KICKOFF.d)) age -= 1;
+  return age;
+}
+
+/** Higher = deeper run. Matches the wc_finish_enum labels. */
+const FINISH_RANK: Record<string, number> = {
+  Winner: 7,
+  "Runner-up": 6,
+  Third: 5,
+  Fourth: 4,
+  "Quarter-final": 3,
+  "Round of 16": 2,
+  "Group stage": 1,
+};
+
+const FINISH_LABEL: Record<string, string> = {
+  Winner: "Champion",
+  "Runner-up": "Finalist",
+  Third: "Semi-finalist",
+  Fourth: "Semi-finalist",
+  "Quarter-final": "Quarter-finalist",
+  "Round of 16": "Last 16",
+  "Group stage": "Group stage",
+};
+
+type HistoryRow = {
+  lens_wc_player_id: string;
+  tournament_year: number;
+  finish_with_team: string | null;
+  notable_note: string | null;
+};
+
+/** "Champion 2022 · Golden Ball ×2" — best finish, then the marquee honour. */
+function buildHook(rows: HistoryRow[]): string {
+  let best: HistoryRow | null = null;
+  for (const r of rows) {
+    const rank = r.finish_with_team ? (FINISH_RANK[r.finish_with_team] ?? 0) : 0;
+    const bestRank = best?.finish_with_team
+      ? (FINISH_RANK[best.finish_with_team] ?? 0)
+      : 0;
+    if (!best || rank > bestRank || (rank === bestRank && r.tournament_year > best.tournament_year)) {
+      best = r;
+    }
+  }
+  const parts: string[] = [];
+  if (best?.finish_with_team) {
+    parts.push(`${FINISH_LABEL[best.finish_with_team] ?? best.finish_with_team} ${best.tournament_year}`);
+  }
+
+  const goldenBalls = rows.filter((r) => /golden ball/i.test(r.notable_note ?? ""));
+  if (goldenBalls.length > 1) {
+    parts.push(`Golden Ball ×${goldenBalls.length}`);
+  } else if (goldenBalls.length === 1) {
+    parts.push(`Golden Ball ${goldenBalls[0].tournament_year}`);
+  } else {
+    // No Golden Ball — fall back to the most recent curated note, if any.
+    const noted = rows
+      .filter((r) => r.notable_note)
+      .sort((a, b) => b.tournament_year - a.tournament_year)[0];
+    if (noted?.notable_note) parts.push(noted.notable_note);
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * The 48 curated legends (current squad members with `wc_player_history`
+ * rows), ranked by international goals then caps — surfacing the household
+ * names (Ronaldo, Messi, Lewandowski, Kane, Neymar…) first. Keyed off the
+ * history table, NOT `wc_players.is_legend` (that flag was found wiped by a
+ * resolver re-run; the history rows are the durable source).
+ */
+async function _getWcLegendsCached(lim: number): Promise<WcLegendCard[]> {
   "use cache";
   cacheLife("max");
   cacheTag("wc", "wc-landing");
 
-  const { data, error } = await supabase.rpc("get_wc_young_players", { lim });
-  if (error) throw new Error(`getWcYoungPlayers RPC failed: ${error.message}`);
-  return (data ?? []) as WcPlayerCard[];
-}
+  const { data: hist, error: hErr } = await supabase
+    .from("wc_player_history")
+    .select("lens_wc_player_id, tournament_year, finish_with_team, notable_note");
+  if (hErr) throw new Error(`getWcLegends history select failed: ${hErr.message}`);
+  const rows = (hist ?? []) as HistoryRow[];
+  if (rows.length === 0) return [];
 
-export async function getWcYoungPlayers(lim = 10): Promise<WcPlayerCard[]> {
-  return safeFallback(
-    () => _getWcYoungPlayersCached(lim),
-    [],
-    "getWcYoungPlayers",
+  const byPlayer = new Map<string, HistoryRow[]>();
+  for (const r of rows) {
+    const list = byPlayer.get(r.lens_wc_player_id);
+    if (list) list.push(r);
+    else byPlayer.set(r.lens_wc_player_id, [r]);
+  }
+  const ids = [...byPlayer.keys()];
+
+  const [playersRes, slugMap] = await Promise.all([
+    supabase
+      .from("wc_players")
+      .select(
+        "lens_wc_player_id, full_name, date_of_birth, photo_url, cutout_url, international_caps, international_goals, lens_wc_team_id",
+      )
+      .in("lens_wc_player_id", ids)
+      .is("deleted_at", null),
+    getWcPlayerSlugMap(),
+  ]);
+  if (playersRes.error)
+    throw new Error(`getWcLegends players select failed: ${playersRes.error.message}`);
+  const players = playersRes.data ?? [];
+
+  const teamIds = [...new Set(players.map((p) => p.lens_wc_team_id).filter(Boolean))];
+  const { data: teams, error: tErr } = teamIds.length
+    ? await supabase
+        .from("wc_teams")
+        .select("lens_wc_team_id, country_name, badge_url, colour_primary")
+        .in("lens_wc_team_id", teamIds)
+    : { data: [], error: null };
+  if (tErr) throw new Error(`getWcLegends teams select failed: ${tErr.message}`);
+  const teamById = new Map((teams ?? []).map((t) => [t.lens_wc_team_id, t]));
+
+  const cards: WcLegendCard[] = players.map((p) => {
+    const history = byPlayer.get(p.lens_wc_player_id) ?? [];
+    const team = p.lens_wc_team_id ? teamById.get(p.lens_wc_team_id) : null;
+    return {
+      lens_wc_player_id: p.lens_wc_player_id,
+      slug: slugMap[p.lens_wc_player_id] ?? null,
+      full_name: p.full_name,
+      photo_url: p.photo_url ?? p.cutout_url ?? null,
+      country_name: team?.country_name ?? null,
+      nation_badge: team?.badge_url ?? null,
+      nation_colour: team?.colour_primary ?? null,
+      age: ageAtKickoff(p.date_of_birth),
+      caps: p.international_caps,
+      goals: p.international_goals,
+      tournament_no: history.length + 1,
+      hook: buildHook(history),
+    };
+  });
+
+  // Household names first: goalscoring legends, then by caps.
+  cards.sort(
+    (a, b) => (b.goals ?? 0) - (a.goals ?? 0) || (b.caps ?? 0) - (a.caps ?? 0),
   );
+  return cards.slice(0, lim);
 }
 
-async function _getWcStarPlayersCached(lim: number): Promise<WcPlayerCard[]> {
-  "use cache";
-  cacheLife("max");
-  cacheTag("wc", "wc-landing");
-
-  const { data, error } = await supabase.rpc("get_wc_star_players", { lim });
-  if (error) throw new Error(`getWcStarPlayers RPC failed: ${error.message}`);
-  return (data ?? []) as WcPlayerCard[];
-}
-
-export async function getWcStarPlayers(lim = 10): Promise<WcPlayerCard[]> {
-  return safeFallback(() => _getWcStarPlayersCached(lim), [], "getWcStarPlayers");
+export async function getWcLegends(lim = 8): Promise<WcLegendCard[]> {
+  return safeFallback(() => _getWcLegendsCached(lim), [], "getWcLegends");
 }
 
 async function _getWcMatchdayHeroesCached(): Promise<WcHeroCard[]> {

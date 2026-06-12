@@ -4,8 +4,7 @@ import {
   getWcUpcomingFixtures,
   getWcRecentResults,
   getWcTopScorers,
-  getWcYoungPlayers,
-  getWcStarPlayers,
+  getWcLegends,
   getWcMatchdayHeroes,
   getWcFeaturedMatch,
 } from "@/lib/queries/wc/landing";
@@ -17,16 +16,16 @@ import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
 import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
 import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
 import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
-import { WcPlayerRail } from "@/components/world-cup/wc-player-rail";
+import { WcLastDance } from "@/components/world-cup/wc-last-dance";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getWcTrendingRail } from "@/lib/queries/wc/media";
 
 /**
  * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
- * cold storage. A living dashboard: hero countdown, Matchday Heroes (top
- * performers), the closest fixtures + recent results, the 12 groups, the
- * golden-boot / young-guns / star-power leaderboards, the knockout bracket
- * teaser, and a prediction-game sneak peek.
+ * cold storage. Ordered by what a returning visitor wants first: the live
+ * score (featured match + predict bar), then upcoming fixtures + recent
+ * results, then The Last Dance (household-name legends), Matchday Heroes,
+ * golden boot, the 12 groups, the bracket teaser, and trending highlights.
  *
  * Data is anon-read + cached (cacheTag "wc"). Sections gated on match data
  * (results, top scorers, Matchday Heroes) render nothing pre-kickoff and fill
@@ -39,8 +38,7 @@ export async function WcHubContent() {
     upcoming,
     results,
     scorers,
-    youngPlayers,
-    starPlayers,
+    legends,
     heroes,
     featured,
     trending,
@@ -50,8 +48,7 @@ export async function WcHubContent() {
     getWcUpcomingFixtures(10),
     getWcRecentResults(6),
     getWcTopScorers(10),
-    getWcYoungPlayers(10),
-    getWcStarPlayers(10),
+    getWcLegends(8),
     getWcMatchdayHeroes(),
     getWcFeaturedMatch(),
     getWcTrendingRail(12),
@@ -63,18 +60,16 @@ export async function WcHubContent() {
     <WcShell>
       <WcHero />
       <div className="space-y-10 md:space-y-14">
-        {/* Tournament top performers lead, right under the headline. */}
-        <WcMatchdayHeroes heroes={heroes} />
-        {/* Live / last / next-kickoff match + predict bar. */}
+        {/* 1 — the live score (or last result / next kickoff) + predict bar. */}
         <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
-        {/* Data-rich player leaderboards. */}
-        <section className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
-          <WcPlayerRail title="Young Guns to Watch" players={youngPlayers} stat="age" />
-          <WcPlayerRail title="Star Power" players={starPlayers} stat="value" />
-        </section>
+        {/* 2 — what's next + what just happened. */}
+        <WcFixturesStrip upcoming={upcoming} results={results} />
+        {/* 3 — the household names chasing one final World Cup. */}
+        <WcLastDance legends={legends} />
+        {/* 4 — tournament top performers (fills in once matches finish). */}
+        <WcMatchdayHeroes heroes={heroes} />
         {/* Golden boot is empty pre-kickoff (renders null). */}
         <WcTopScorers scorers={scorers} />
-        <WcFixturesStrip upcoming={upcoming} results={results} />
         <GroupsGrid groups={groups} />
         <BracketTeaser matches={bracket} />
         {/* Trending highlights close the page. */}
