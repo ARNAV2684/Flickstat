@@ -7,7 +7,6 @@ import { createClient } from "@/lib/supabase/browser";
 import { wcMatchHref, WC_THEME } from "@/lib/constants/wc";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import type { WcFeatured } from "@/lib/queries/wc/landing";
-import type { WcFixtureRow } from "@/types/wc";
 import { KickoffTime } from "./kickoff-time";
 
 /**
@@ -73,16 +72,16 @@ function StatusPill({ status, clock }: { status: EffStatus; clock: string | null
 function PredictBar({
   effStatus,
   featured,
-  nextMatch,
 }: {
   effStatus: EffStatus;
   featured: NonNullable<WcFeatured>;
-  nextMatch: WcFixtureRow | null;
 }) {
-  // Only an upcoming (not-yet-started) featured match is itself predictable;
-  // once it's live/finished, point at the next fixture.
+  // Only an upcoming (not-yet-started) featured match is itself predictable
+  // (predictions lock at kickoff). Once it's live/finished, point at
+  // nextPredictable — computed server-side to exclude every live match AND
+  // this featured match, so an ongoing game is never offered for prediction.
   const isUpcoming = effStatus === "upcoming";
-  const target = isUpcoming ? featured.match : nextMatch;
+  const target = isUpcoming ? featured.match : featured.nextPredictable;
   const hasTeams = !!(target && target.home_country && target.away_country);
 
   if (!target) {
@@ -112,13 +111,7 @@ function PredictBar({
   );
 }
 
-export function WcFeaturedMatch({
-  featured,
-  nextMatch,
-}: {
-  featured: WcFeatured;
-  nextMatch: WcFixtureRow | null;
-}) {
+export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   // Seed from the server snapshot so the very first paint already shows the
   // live score (when kind='live'); Realtime then takes over.
   const seed: LiveSnap | null =
@@ -247,7 +240,7 @@ export function WcFeaturedMatch({
       </Link>
 
       <div className="mt-2.5">
-        <PredictBar effStatus={effStatus} featured={featured} nextMatch={nextMatch} />
+        <PredictBar effStatus={effStatus} featured={featured} />
       </div>
     </section>
   );
