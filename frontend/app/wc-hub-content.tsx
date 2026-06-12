@@ -18,7 +18,6 @@ import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
 import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
 import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
 import { WcPlayerRail } from "@/components/world-cup/wc-player-rail";
-import { WcPredictPromo } from "@/components/world-cup/wc-predict-promo";
 
 /**
  * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
@@ -58,9 +57,11 @@ export async function WcHubContent() {
 
   return (
     <WcShell>
-      <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
       <WcHero nextKickoff={nextMatch?.kickoff_utc ?? null} />
       <div className="space-y-10 md:space-y-14">
+        {/* Live / last / next-kickoff match + predict bar, pinned right below
+            the "World Cup 2026" hero. */}
+        <WcFeaturedMatch featured={featured} nextMatch={nextMatch} />
         <WcMatchdayHeroes heroes={heroes} />
         {/* Data-rich player leaderboards lead the page (both populated pre-
             tournament) so the top reads full; fixtures sit below them. */}
@@ -74,7 +75,6 @@ export async function WcHubContent() {
         <WcFixturesStrip upcoming={upcoming} results={results} />
         <GroupsGrid groups={groups} />
         <BracketTeaser matches={bracket} />
-        <WcPredictPromo nextMatch={nextMatch} />
       </div>
     </WcShell>
   );

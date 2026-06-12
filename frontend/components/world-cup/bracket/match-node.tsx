@@ -38,7 +38,10 @@ function Side({
     ? lightenIfVisible(slot.colourPrimary)
     : WC_THEME.neutralAccent;
   const text = nodeText(slot, cfg.knockoutLabel);
-  const showBadge = cfg.knockoutLabel !== "code"; // codes are dense; drop badges
+  // Show the badge at every density — a 14px badge still fits the code-level
+  // node, and dropping it left the whole bracket logo-less at the desktop
+  // default zoom (L3).
+  const showBadge = true;
 
   return (
     <div
