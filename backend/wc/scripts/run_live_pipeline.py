@@ -50,7 +50,7 @@ STEP_NAMES = {
     3: "WhoScored events",
     4: "WhoScored lineups",
     5: "Recompute standings",
-    6: "Resolver pass (BSD players + WS matches)",
+    6: "Resolver pass (BSD players + WS matches + WS lineups)",
     7: "Revalidate frontend",
 }
 
@@ -151,11 +151,12 @@ def run_step_6(dry_run: bool) -> None:
       wc_match_external_ids(whoscored), so the match page's pass-network/heatmap
       readers can resolve the WhoScored events (otherwise orphaned)."""
     if dry_run:
-        log.info("  [dry-run] Would run resolver pass (BSD players + WS matches)")
+        log.info("  [dry-run] Would run resolver pass (BSD players + WS matches + WS lineups)")
         return
-    from wc.resolver.resolver import phase_bsd, phase_matches
+    from wc.resolver.resolver import phase_bsd, phase_matches, phase_lineups
     phase_bsd()
     phase_matches()
+    phase_lineups()   # bridge WhoScored lineup players missed by profile match (by shirt)
 
 
 def run_step_7(dry_run: bool) -> None:
