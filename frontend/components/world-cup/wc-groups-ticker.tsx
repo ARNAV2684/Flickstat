@@ -7,11 +7,13 @@ import wcColors from "@/color";
 
 // Static brand-colour gradient for the ticker bar, built from the United 2026
 // bid palette in color.js: torch-red → neutral-green → hermes-blue, wrapping
-// back toward red (the blue→red blend yields the purple at the right edge).
+// back toward red. Rendered as a SUBTLE low-opacity wash (~13%) over the same
+// warm base as the header (#1A1819) — matching the house language of colour
+// as quiet gradient washes, not saturated bands.
 const RED = wcColors["world-cup-torch-red"];
 const GREEN = wcColors["world-cup-neutral-green"];
 const BLUE = wcColors["world-cup-hermes"];
-const WC_TICKER_GRADIENT = `linear-gradient(90deg, ${RED} 0%, ${GREEN} 38%, ${BLUE} 72%, ${RED} 100%)`;
+const WC_TICKER_GRADIENT = `linear-gradient(90deg, ${RED}24 0%, ${GREEN}1f 38%, ${BLUE}26 72%, ${RED}24 100%)`;
 
 /**
  * Site-wide World Cup groups ticker — a full-width marquee pinned above the
@@ -73,15 +75,14 @@ function GroupCell({
 
 export function WcGroupsTicker() {
   return (
-    <div className="sticky top-0 z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated">
-      {/* Static WC brand-colour gradient background */}
+    <div className="sticky top-0 z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated bg-[#1A1819]">
+      {/* Subtle WC brand-colour wash over the warm base (no dark overlay
+          needed — the base is already dark, labels stay legible). */}
       <div
         aria-hidden
         className="absolute inset-0 pointer-events-none"
         style={{ background: WC_TICKER_GRADIENT }}
       />
-      {/* Dark overlay so the white labels + badges stay legible */}
-      <div aria-hidden className="absolute inset-0 pointer-events-none bg-black/40" />
 
       {/* FIFA World Cup 2026 emblem pinned to the left, height = the bar */}
       <div className="absolute left-0 top-0 bottom-0 z-20 flex items-center pl-2.5 pointer-events-none">
