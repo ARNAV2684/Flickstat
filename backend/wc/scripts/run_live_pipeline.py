@@ -101,19 +101,21 @@ def run_step_1(bsd_league_id: int | None, date_from: str, dry_run: bool) -> list
 
 
 def run_step_2(event_ids: list[int], dry_run: bool) -> None:
-    """Per-event detail scrape (stats, shots, lineups, player-stats, odds)."""
-    if not event_ids:
-        log.info("  no linked event_ids — nothing to scrape")
-        return
+    """Per-event detail scrape (stats, shots, lineups, player-stats, odds), then a
+    self-healing backfill that re-fetches any FINISHED match still missing
+    player-stats (BSD's /player-stats/ is sometimes not ready right at FT)."""
     if dry_run:
-        log.info(f"  [dry-run] Would detail-scrape {len(event_ids)} events")
+        log.info(f"  [dry-run] Would detail-scrape {len(event_ids)} events + backfill gaps")
         return
-    from wc.scrapers.bsd import BSDError, process_event_details
+    from wc.scrapers.bsd import BSDError, process_event_details, backfill_finished_gaps
     for eid in event_ids:
         try:
             process_event_details(eid)
         except BSDError as e:
             log.error(f"  FAIL event {eid}: {e}")
+    if not event_ids:
+        log.info("  no linked event_ids this cycle")
+    backfill_finished_gaps()   # self-heal past gaps regardless of this cycle's events
 
 
 def run_step_3(dry_run: bool) -> None:

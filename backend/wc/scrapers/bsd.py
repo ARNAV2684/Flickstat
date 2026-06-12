@@ -384,6 +384,52 @@ def process_event_details(event_id: int) -> None:
         f"player_stats={_f(n_ps)} live={'y' if live else 'unmapped'} odds={'y' if odds_ok else 'unmapped'}"
     )
 
+    # Visibility: a FINISHED match with no player-stats means BSD's slow,
+    # 504-prone /player-stats/ endpoint wasn't ready/failed. Surface it loudly so
+    # the gap isn't silent; backfill_finished_gaps() re-fetches it next cycle.
+    if finished and not n_ps:
+        logger.warning(
+            f"  event {event_id} FINISHED but player_stats missing — "
+            f"BSD /player-stats/ not ready or failed; will self-heal next cycle"
+        )
+
+
+def backfill_finished_gaps() -> int:
+    """Self-heal: re-process FINISHED, bridged matches whose player-stats didn't
+    land. BSD's /player-stats/ is its slowest, most 504-prone sub-endpoint and is
+    sometimes not ready right at FT — this catches those gaps on a later cycle.
+    Idempotent (process_event_details re-fetches + upserts). Returns # reprocessed."""
+    finished = (
+        supabase.table("wc_matches")
+        .select("bsd_event_id")
+        .eq("status", "finished")
+        .not_.is_("bsd_event_id", "null")
+        .execute().data or []
+    )
+    gaps: list[int] = []
+    for r in finished:
+        eid = r["bsd_event_id"]
+        cnt = (
+            supabase.table("wc_raw_bsd_player_stats")
+            .select("bsd_event_id", count="exact", head=True)
+            .eq("bsd_event_id", eid)
+            .execute().count or 0
+        )
+        if cnt == 0:
+            gaps.append(eid)
+
+    if not gaps:
+        logger.info("backfill: all finished matches have player-stats")
+        return 0
+    logger.warning(f"backfill: {len(gaps)} finished match(es) missing player-stats "
+                   f"{gaps} — re-fetching")
+    for eid in gaps:
+        try:
+            process_event_details(eid)
+        except BSDError as e:
+            logger.error(f"  backfill FAIL event {eid}: {e}")
+    return len(gaps)
+
 
 # ─── MATCH-STATE SYNC ────────────────────────────────────────────────
 
