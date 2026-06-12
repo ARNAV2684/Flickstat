@@ -43,12 +43,16 @@ export interface WcNetworkPlayer {
   avg_x: number; avg_y: number; passes: number;
 }
 export interface WcConnection { from_id: string; to_id: string; count: number }
+export interface WcPressRow { team_name: string; avg_x: number; badge_url: string | null }
+export interface WcFoulRow { team_name: string; fouls: number; avg_x: number; badge_url: string | null }
 export interface WcTeamAnalyticsData {
   chance_creation: WcZonePoint[];
   goal_timing: WcGoalBand[];
   pass_network: { players: WcNetworkPlayer[]; connections: WcConnection[] };
   pressing_zones: WcZonePoint[];
   press_rank: number;
+  press_height: WcPressRow[];
+  foul_data: WcFoulRow[];
 }
 
 async function _getWcTeamAnalyticsCached(lensTeamId: string): Promise<WcTeamAnalyticsData | null> {

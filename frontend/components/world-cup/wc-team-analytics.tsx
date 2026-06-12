@@ -2,6 +2,8 @@ import { PassNetwork } from "@/components/team/pass-network";
 import { GoalTimingChart } from "@/components/team/goal-timing-chart";
 import { ChanceHeatmap } from "@/components/team/chance-heatmap";
 import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
+import { PressHeightTable } from "@/components/team/press-height-table";
+import { FoulMatrix } from "@/components/team/foul-matrix";
 import { Shareable } from "@/components/ui/shareable";
 import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
 import { getWcTeamAnalytics } from "@/lib/queries/wc/team-analysis";
@@ -73,6 +75,18 @@ export async function WcTeamAnalytics({ team, accent }: { team: WcTeamProfile; a
       {a.goal_timing.length > 0 && (
         <Shareable filename={`flickstat-wc-${team.normalized_name}-goal-timing`} shareTitle={`${name} — Goal Timing`} exportContext={context}>
           <GoalTimingChart bands={a.goal_timing} teamName={name} teamColour={accent} />
+        </Shareable>
+      )}
+
+      {a.press_height.length > 0 && (
+        <Shareable filename={`flickstat-wc-${team.normalized_name}-press-height`} shareTitle={`${name} — Press Height`} exportContext={context}>
+          <PressHeightTable rows={a.press_height} currentTeamName={name} teamColour={accent} />
+        </Shareable>
+      )}
+
+      {a.foul_data.length > 0 && (
+        <Shareable filename={`flickstat-wc-${team.normalized_name}-fouls`} shareTitle={`${name} — Fouls`} exportContext={context}>
+          <FoulMatrix data={a.foul_data} currentTeamName={name} teamColour={accent} />
         </Shareable>
       )}
     </div>
