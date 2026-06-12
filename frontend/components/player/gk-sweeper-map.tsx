@@ -32,9 +32,11 @@ interface GkSweeperMapProps {
   sweepers: GoalkeeperEvent[];
   playerName: string;
   teamColour: string | null;
+  /** Subtitle (default EPL). WC passes "World Cup 2026". */
+  competitionLabel?: string;
 }
 
-export function GkSweeperMap({ sweepers, playerName, teamColour }: GkSweeperMapProps) {
+export function GkSweeperMap({ sweepers, playerName, teamColour, competitionLabel = "2025/26 · Premier League" }: GkSweeperMapProps) {
   const [selectedSweeper, setSelectedSweeper] = useState<GoalkeeperEvent | null>(null);
 
   const colour = teamColour || "#ffffff";
@@ -123,7 +125,7 @@ export function GkSweeperMap({ sweepers, playerName, teamColour }: GkSweeperMapP
         <div className="flex justify-between items-start mb-3">
           <div>
             <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-            <p className="text-white/20 text-xs mt-0.5">2025/26 · Premier League</p>
+            <p className="text-white/20 text-xs mt-0.5">{competitionLabel}</p>
           </div>
           <div className="text-center">
             <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{sweepers.length}</p>
