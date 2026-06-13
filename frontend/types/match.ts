@@ -180,4 +180,7 @@ export interface MatchShot {
   last_action: string;
   player_name?: string;
   player_photo_url?: string;
+  /** True when this "goal" is an own goal — render distinctly, never as the
+   *  shooter's scored goal. Optional: only WC (BSD) shots set it. */
+  is_own_goal?: boolean;
 }

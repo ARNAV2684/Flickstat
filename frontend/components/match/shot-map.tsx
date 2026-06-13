@@ -24,6 +24,10 @@ const PITCH_Y = H - PAD * 2;
  *  large circles obscuring smaller ones in cluttered six-yard areas. */
 const SHOT_R = 4.75;
 
+/** Own goals render red (not the shooter's team colour) so they never read as
+ *  a goal that player scored. Only WC (BSD) shots set `is_own_goal`. */
+const OWN_GOAL_COL = "#F4516C";
+
 /* ── Zoom constants ── */
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
@@ -99,6 +103,7 @@ export function ShotMap({
   } | null>(null);
 
   const isGoal = (s: MatchShot) => s.result === "Goal";
+  const isOwnGoal = (s: MatchShot) => s.is_own_goal === true;
 
   // Sorted shots: non-goals first, goals on top
   const sortedShots = [...shots].sort((a, b) => {
@@ -531,6 +536,8 @@ export function ShotMap({
                 const { px, py } = toPixel(shot);
                 const colour = shot.side === "h" ? homeColour : awayColour;
                 const goal = isGoal(shot);
+                const own = isOwnGoal(shot);
+                const markerColour = own ? OWN_GOAL_COL : colour;
                 const isActive = activeIdx === i;
                 const r = SHOT_R / transform.scale;
                 const sw = (isActive ? 2 : 1.4) / transform.scale;
@@ -541,13 +548,13 @@ export function ShotMap({
                     cx={px}
                     cy={py}
                     r={r}
-                    fill={goal ? colour : `${colour}1F`}
-                    stroke={colour}
+                    fill={goal ? markerColour : `${colour}1F`}
+                    stroke={markerColour}
                     strokeWidth={sw}
                     className="cursor-pointer transition-[fill,stroke,filter] duration-200"
                     style={{
-                      filter: isActive 
-                        ? `drop-shadow(0 0 2.5px ${colour}) drop-shadow(0 0 1px ${colour})` 
+                      filter: isActive
+                        ? `drop-shadow(0 0 2.5px ${markerColour}) drop-shadow(0 0 1px ${markerColour})`
                         : "none",
                     }}
                     onMouseEnter={() => {
@@ -647,7 +654,12 @@ export function ShotMap({
 
               <div className="mt-3 bg-white/[0.04] rounded-lg border border-white/[0.06] px-2.5 py-1.5 flex items-center justify-between">
                 <span className="text-[10px] font-bold text-white/70 uppercase tracking-widest flex items-center gap-1.5">
-                   {activeShot.result === "Goal" ? (
+                   {activeShot.result === "Goal" && activeShot.is_own_goal ? (
+                      <>
+                        <span className="w-2 h-2 rounded-full" style={{ background: OWN_GOAL_COL }} />
+                        Own Goal
+                      </>
+                   ) : activeShot.result === "Goal" ? (
                       <>
                         <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
                         Goal Scored
@@ -704,6 +716,14 @@ export function ShotMap({
           </svg>
           <span className="text-[10px] text-white/45 font-medium">Goal</span>
         </div>
+        {shots.some(isOwnGoal) && (
+          <div className="flex items-center gap-1.5">
+            <svg width="12" height="12" viewBox="0 0 12 12">
+              <circle cx="6" cy="6" r="4.5" fill={OWN_GOAL_COL} stroke={OWN_GOAL_COL} strokeWidth="1.4" />
+            </svg>
+            <span className="text-[10px] text-white/45 font-medium">Own goal</span>
+          </div>
+        )}
       </div>
     </div>
   );

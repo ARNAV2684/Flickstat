@@ -246,6 +246,7 @@ interface BsdShotRow {
   is_home: boolean;
   minute: number | null;
   shot_type: string | null;
+  goal_type: string | null;
   situation: string | null;
   body_part: string | null;
   pos_x: string | number | null;
@@ -282,7 +283,7 @@ async function _getWcMatchShotsCached(matchNo: number): Promise<MatchShot[]> {
 
   const { data: shots, error } = await supabase
     .from("wc_raw_bsd_shots")
-    .select("is_home, minute, shot_type, situation, body_part, pos_x, pos_y, xg, bsd_api_id")
+    .select("is_home, minute, shot_type, goal_type, situation, body_part, pos_x, pos_y, xg, bsd_api_id")
     .eq("bsd_event_id", bsdEventId)
     .order("minute", { ascending: true });
   if (error) throw new Error(`getWcMatchShots failed: ${error.message}`);
@@ -333,6 +334,7 @@ async function _getWcMatchShotsCached(matchNo: number): Promise<MatchShot[]> {
       last_action: "",
       player_name: info?.name ?? undefined,
       player_photo_url: info?.photo ?? undefined,
+      is_own_goal: s.goal_type === "own",
     } satisfies MatchShot;
   });
 }
@@ -354,7 +356,52 @@ async function _getWcMatchKeyEventsCached(matchNo: number): Promise<MatchKeyEven
     p_match_no: matchNo,
   });
   if (error) throw new Error(`getWcMatchKeyEvents RPC failed: ${error.message}`);
-  return (data ?? []) as MatchKeyEvent[];
+  const events = (data ?? []) as MatchKeyEvent[];
+
+  // The WhoScored-derived RPC doesn't reliably flag own goals, so cross-check
+  // BSD's authoritative goal_type='own' and tag the matching goal event. Match
+  // on the scorer's NAME (accent-folded), not minute — the two providers'
+  // minute can differ by one (BSD logged Bobadilla's OG at 7', the header at 6').
+  const ogNames = await bsdOwnGoalScorers(matchNo);
+  if (ogNames.size > 0) {
+    for (const e of events) {
+      if (e.event_type === "Goal" && ogNames.has(foldName(e.player_name))) {
+        e.is_own_goal = true;
+      }
+    }
+  }
+  return events;
+}
+
+/** Accent-fold + lowercase a name for cross-provider matching. */
+function foldName(s: string | null): string {
+  return (s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
+/** Folded names of players with a BSD own goal (goal_type='own') in this match. */
+async function bsdOwnGoalScorers(matchNo: number): Promise<Set<string>> {
+  const out = new Set<string>();
+  const bsdEventId = await resolveBsdEventId(matchNo);
+  if (!bsdEventId) return out;
+  const { data: ogShots } = await supabase
+    .from("wc_raw_bsd_shots")
+    .select("bsd_api_id")
+    .eq("bsd_event_id", bsdEventId)
+    .eq("goal_type", "own");
+  const ids = Array.from(
+    new Set((ogShots ?? []).map((s) => s.bsd_api_id).filter((id): id is number => id != null)),
+  ).map(String);
+  if (ids.length === 0) return out;
+  const { data: rows } = await supabase
+    .from("wc_player_external_ids")
+    .select("provider_player_name")
+    .eq("provider", "bsd")
+    .in("external_id", ids);
+  for (const r of rows ?? []) {
+    const folded = foldName(r.provider_player_name);
+    if (folded) out.add(folded);
+  }
+  return out;
 }
 
 export async function getWcMatchKeyEvents(matchNo: number): Promise<MatchKeyEvent[]> {
