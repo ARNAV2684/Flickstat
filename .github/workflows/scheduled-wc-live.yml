@@ -1,0 +1,81 @@
+name: Scheduled WC Live (fast)
+
+# World Cup 2026 — FAST path of the split live pipeline.
+# Runs ONLY the time-critical, user-facing steps:
+#   1 BSD match-state sync · 2 BSD detail scrape · 5 standings · 7 revalidate
+# These are all pure-HTTP (BSD is a REST API + token) — NO browser, NO
+# Cloudflare WARP, NO Playwright — so setup is ~1 min and the whole job
+# finishes in a few minutes even on a 4-match day.
+#
+# The slow WhoScored events/lineups scrape lives in the SEPARATE
+# `scheduled-wc-analysis.yml` so a scrape slowdown can never delay the live
+# score, standings, or the cache-bust. The two paths write different tables
+# (BSD/standings here vs WhoScored/bridges there); the only overlap is the
+# idempotent revalidate, so they can run concurrently with no conflict.
+#
+# Trigger this often (e.g. every ~15 min on match days) from the external
+# scheduler (cron-job.org), the same way the original workflow was triggered.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run ("true" = no DB writes, no revalidate)'
+        required: false
+        default: "false"
+        type: string
+
+# A new fast run supersedes a stuck one — never let live updates pile up.
+concurrency:
+  group: wc-live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20   # BSD + standings + revalidate is a few minutes; headroom only
+
+    env:
+      SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEY:      ${{ secrets.SUPABASE_KEY }}
+      REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+      BSD_API_TOKEN:     ${{ secrets.BSD_API_TOKEN }}
+      TSDB_API_KEY:      ${{ secrets.TSDB_API_KEY }}
+      FRONTEND_URL:      ${{ vars.FRONTEND_URL }}
+      BSD_WC_LEAGUE_ID:  ${{ vars.BSD_WC_LEAGUE_ID }}
+      BSD_WC_DATE_FROM:  ${{ vars.BSD_WC_DATE_FROM }}
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # No xvfb / Playwright / WARP — steps 1,2,5,7 are pure HTTP. The script's
+      # WhoScored imports are lazy (inside steps 3/4), so they're never loaded.
+      - name: Run WC live pipeline (fast steps 1,2,5,7)
+        working-directory: backend
+        run: |
+          ARGS="--steps 1,2,5,7"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          echo "Running: python -m wc.scripts.run_live_pipeline $ARGS"
+          python -m wc.scripts.run_live_pipeline $ARGS
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Finished at $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+          echo "Job status: ${{ job.status }}"
