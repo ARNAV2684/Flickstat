@@ -13,6 +13,13 @@ name: Scheduled WC Live Pipeline
 # pipeline immediately on trigger. Kept fully separate from the EPL workflow
 # (.github/workflows/scheduled-pipeline.yml) so the two flows schedule
 # independently (WC has multiple matches/day during the group stage).
+#
+# NOTE: the recurring cron cadence now uses the SPLIT workflows —
+#   • scheduled-wc-live.yml      (fast: steps 1,2,5,7 — BSD score + standings + revalidate)
+#   • scheduled-wc-analysis.yml  (slow: steps 3,4,6,7 — WhoScored events/lineups + resolver)
+# This full 1-7 workflow is retained as the manual "run everything in order"
+# button (one-shot recovery / backfill). It shares the `wc-analysis` concurrency
+# group so a manual full run never races the scheduled slow path on the resolver.
 
 on:
   workflow_dispatch:
@@ -30,10 +37,20 @@ on:
         default: ""
         type: string
 
+# Share the slow path's group so a manual full run and the scheduled
+# scheduled-wc-analysis.yml run can't overlap on the resolver (step 6).
+concurrency:
+  group: wc-analysis
+  cancel-in-progress: false
+
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # pipeline ~30m; headroom for rate-limit retries
+    timeout-minutes: 120  # runtime grows as more matches are played (soccerdata
+                          # re-fetches the schedule per match); 60m was cut off
+                          # mid-run on Jun 13 (group stage). Stopgap — the real
+                          # fix is splitting the fast live path from the slow
+                          # WhoScored events/lineups scrape.
 
     env:
       SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
