@@ -13,8 +13,17 @@ import type { TeamBadge } from "@/components/player/match-filter-strip";
  * unchanged.
  *
  * Sources, resolved from the player's `wc_player_external_ids`:
- *   • BSD shots      → `wc_raw_bsd_shots.bsd_api_id`        (the api/player-stats id space)
+ *   • BSD shots      → `wc_raw_bsd_shots.bsd_api_id`        (BSD's squad/stats id space)
  *   • WhoScored events → `wc_raw_whoscored_events_players.player_id_ws`
+ *
+ * NB: BSD exposes a player under TWO id-spaces — the squad/stats id (used by
+ * `wc_raw_bsd_squads` / `_player_stats` / `_shots`) and a separate lineup-feed
+ * id. The resolver bridges BOTH as provider='bsd', so a played player has two
+ * `wc_player_external_ids(bsd)` rows. `playerExternals` therefore returns ALL
+ * bsd ids and the readers query with `.in(...)`, so it doesn't matter which
+ * id-space a row lives in — only the stats/shots id matches rows here. (Picking
+ * a single id non-deterministically was the bug that blanked some nations'
+ * stats + shot maps.)
  *
  * Cache: house `"use cache"` + `safeFallback`, tagged `wc-player` + a per-player
  * tag so the live pipeline's `revalidateTag("wc")`/`"wc-player"` refreshes every
@@ -47,23 +56,27 @@ interface MatchCtx {
   date: string;
 }
 
-/** A player's provider ids (null when that provider didn't map this player). */
+/** A player's provider ids. `bsdIds` is ALL bsd bridges (a played player has
+ *  two — squad/stats id + lineup id — see header note); readers query `.in()`
+ *  so the id-space doesn't matter. `wsId` is the single WhoScored id (null when
+ *  unmapped). */
 async function playerExternals(
   lensPlayerId: string,
-): Promise<{ bsdId: string | null; wsId: string | null }> {
+): Promise<{ bsdIds: string[]; wsId: string | null }> {
   const { data, error } = await supabase
     .from("wc_player_external_ids")
     .select("provider, external_id")
     .eq("lens_wc_player_id", lensPlayerId)
     .in("provider", ["bsd", "whoscored"]);
   if (error) throw new Error(`playerExternals failed: ${error.message}`);
-  let bsdId: string | null = null;
+  const bsdIds: string[] = [];
   let wsId: string | null = null;
   for (const r of data ?? []) {
-    if (r.provider === "bsd") bsdId = r.external_id;
-    else if (r.provider === "whoscored") wsId = r.external_id;
+    if (r.provider === "bsd") {
+      if (r.external_id) bsdIds.push(r.external_id);
+    } else if (r.provider === "whoscored") wsId = r.external_id;
   }
-  return { bsdId, wsId };
+  return { bsdIds, wsId };
 }
 
 /** WhoScored match-id → {home, away, date} with CANONICAL team names (wc_teams
@@ -137,13 +150,13 @@ async function _getWcPlayerShotsCached(lensPlayerId: string): Promise<Shot[]> {
   cacheLife("max");
   cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
 
-  const { bsdId } = await playerExternals(lensPlayerId);
-  if (!bsdId) return [];
+  const { bsdIds } = await playerExternals(lensPlayerId);
+  if (bsdIds.length === 0) return [];
 
   const { data: shots, error } = await supabase
     .from("wc_raw_bsd_shots")
-    .select("bsd_event_id, minute, shot_type, situation, body_part, pos_x, pos_y, xg")
-    .eq("bsd_api_id", Number(bsdId))
+    .select("bsd_event_id, minute, shot_type, goal_type, situation, body_part, pos_x, pos_y, xg")
+    .in("bsd_api_id", bsdIds.map(Number))
     .order("minute", { ascending: true });
   if (error) throw new Error(`getWcPlayerShots failed: ${error.message}`);
   if (!shots || shots.length === 0) return [];
@@ -163,10 +176,11 @@ async function _getWcPlayerShotsCached(lensPlayerId: string): Promise<Shot[]> {
       shot_type: s.shot_type ?? "",
       last_action: s.body_part ?? null,
       minute: num(s.minute),
-      player_id_us: bsdId,
+      player_id_us: bsdIds[0] ?? "",
       home_team: c?.home ?? "",
       away_team: c?.away ?? "",
       match_date: c?.date ?? "",
+      is_own_goal: s.goal_type === "own",
     } satisfies Shot;
   });
 }
@@ -449,12 +463,12 @@ async function _getWcPlayerTournamentStatsCached(
   cacheLife("max");
   cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
 
-  const { bsdId } = await playerExternals(lensPlayerId);
-  if (!bsdId) return null;
+  const { bsdIds } = await playerExternals(lensPlayerId);
+  if (bsdIds.length === 0) return null;
   const { data, error } = await supabase
     .from("wc_raw_bsd_player_stats")
     .select("minutes_played, rating, goals, goal_assist, expected_goals, expected_assists, total_shots, shots_on_target, key_pass, total_pass, accurate_pass, total_tackle, interception")
-    .eq("bsd_player_id", Number(bsdId));
+    .in("bsd_player_id", bsdIds.map(Number));
   if (error) throw new Error(`getWcPlayerTournamentStats failed: ${error.message}`);
   const rows = (data ?? []) as Record<string, unknown>[];
   if (rows.length === 0) return null;

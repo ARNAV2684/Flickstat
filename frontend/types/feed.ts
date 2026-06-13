@@ -36,6 +36,9 @@ export interface Shot {
   home_team: string;
   away_team: string;
   match_date: string;
+  /** True when this "goal" is an own goal — render distinctly, never count it
+   *  as a goal the player scored. Optional: only WC (BSD) shots set it. */
+  is_own_goal?: boolean;
 }
 
 export interface HeadToHeadCard {
