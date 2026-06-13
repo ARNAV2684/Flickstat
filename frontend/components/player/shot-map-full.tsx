@@ -24,6 +24,11 @@ const FILTERS: { key: ShotFilter; label: string }[] = [
   { key: "on_target", label: "On target" },
 ];
 
+/** Own goals get their own red marker so they never read as a goal the player
+ *  scored — and they're excluded from his goal / on-target tallies. */
+const OWN_GOAL_COL = "#F4516C";
+const isOwnGoal = (s: Shot) => s.is_own_goal === true;
+
 /* ─── SVG dimensions ─── */
 const VB_W = 400;
 const VB_H = 440;
@@ -85,7 +90,7 @@ function ZoneSummary({ shots }: { shots: Shot[] }) {
     const z = classifyZone(s.x, s.y);
     if (!zones[z]) zones[z] = { shots: 0, goals: 0 };
     zones[z].shots++;
-    if (s.result === "Goal") zones[z].goals++;
+    if (s.result === "Goal" && !isOwnGoal(s)) zones[z].goals++;
   }
 
   const entries = Object.entries(zones)
@@ -164,23 +169,27 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
   /* ─── Apply match filter first ─── */
   const matchFiltered = filterByMatch(shots, matchSelection);
 
-  /* ─── Stats (reflect match filter) ─── */
-  const goals = matchFiltered.filter((s) => s.result === "Goal").length;
+  /* ─── Stats (reflect match filter; own goals are NOT the player's goals) ─── */
+  const goals = matchFiltered.filter((s) => s.result === "Goal" && !isOwnGoal(s)).length;
   const onTarget = matchFiltered.filter(
-    (s) => s.result === "Goal" || s.result === "SavedShot",
+    (s) => (s.result === "Goal" || s.result === "SavedShot") && !isOwnGoal(s),
   ).length;
   const totalXg = matchFiltered.reduce((sum, s) => sum + Number(s.xg), 0);
   const conversion =
     matchFiltered.length > 0 ? ((goals / matchFiltered.length) * 100).toFixed(0) : "0";
 
-  /* ─── Filter shots by type ─── */
+  /* ─── Filter shots by type (own goals only surface under "All shots") ─── */
   const filtered = matchFiltered.filter((s) => {
-    if (activeFilter === "goals") return s.result === "Goal";
-    if (activeFilter === "on_target") return s.result === "Goal" || s.result === "SavedShot";
+    if (activeFilter === "goals") return s.result === "Goal" && !isOwnGoal(s);
+    if (activeFilter === "on_target") return (s.result === "Goal" || s.result === "SavedShot") && !isOwnGoal(s);
     return true;
   });
 
-  const { missedBlocked, saved, posts, goalShots } = splitLayers(filtered);
+  const layers = splitLayers(filtered);
+  const { missedBlocked, saved, posts } = layers;
+  // Split goals into the player's real goals (gold) and own goals (red marker).
+  const ownGoalShots = layers.goalShots.filter(isOwnGoal);
+  const goalShots = layers.goalShots.filter((shot) => !isOwnGoal(shot));
 
   /* ─── Subtitle for selected match ─── */
   const selectedMatch = matchSelection !== "all" ? matchOptions.find((m) => m.key === matchSelection) : null;
@@ -191,6 +200,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
   /* ─── Legend ─── */
   const legend = [
     { key: "Goal", label: "Goal", count: goalShots.length, colour: colour, filled: true },
+    { key: "OwnGoal", label: "Own goal", count: ownGoalShots.length, colour: OWN_GOAL_COL, filled: true },
     { key: "Save", label: "Saved", count: saved.length, colour: COL.SavedShot, filled: false },
     { key: "Post", label: "Post", count: posts.length, colour: COL.ShotOnPost, filled: false },
     { key: "Miss", label: "Missed", count: missedBlocked.length, colour: "rgba(150,150,160,0.5)", filled: true },
@@ -310,6 +320,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
             saved={saved}
             posts={posts}
             goalShots={goalShots}
+            ownGoalShots={ownGoalShots}
             filtered={filtered}
             selectedShot={selectedShot}
             setSelectedShot={setSelectedShot}
@@ -339,6 +350,11 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
                 {l.key === "Goal" ? (
                   <>
                     <circle cx="6" cy="6" r="5.5" fill={l.colour} opacity="0.12" />
+                    <circle cx="6" cy="6" r="4" fill={l.colour} opacity="0.9" />
+                  </>
+                ) : l.key === "OwnGoal" ? (
+                  <>
+                    <circle cx="6" cy="6" r="5.5" fill={l.colour} opacity="0.14" />
                     <circle cx="6" cy="6" r="4" fill={l.colour} opacity="0.9" />
                   </>
                 ) : l.key === "Save" ? (
@@ -387,7 +403,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
         {selectedShot && (
           <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
             <p className="text-white/80 text-[13px] font-medium mb-1.5">
-              {resultLabel(selectedShot.result)} · {selectedShot.minute}&apos;
+              {isOwnGoal(selectedShot) ? "Own goal" : resultLabel(selectedShot.result)} · {selectedShot.minute}&apos;
               <span className="text-white/35 font-normal ml-1.5">
                 {formatMatchLabel(selectedShot.home_team, selectedShot.away_team, selectedShot.match_date, teamName)}
               </span>
@@ -493,6 +509,7 @@ interface ShotMapSvgProps {
   saved: Shot[];
   posts: Shot[];
   goalShots: Shot[];
+  ownGoalShots: Shot[];
   filtered: Shot[];
   selectedShot: Shot | null;
   setSelectedShot: (s: Shot | null) => void;
@@ -531,6 +548,7 @@ function ShotMapSvg({
   saved,
   posts,
   goalShots,
+  ownGoalShots,
   filtered,
   selectedShot,
   setSelectedShot,
@@ -900,6 +918,33 @@ function ShotMapSvg({
                   <circle cx={cx} cy={cy} r={8 / s} fill={colour} opacity="0.04" />
                   <circle cx={cx} cy={cy} r={5.5 / s} fill={colour} opacity="0.07" />
                   <circle cx={cx} cy={cy} r={4 / s} fill={colour} opacity="0.88" filter={`url(#${glowId})`} />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Layer 5: Own goals — distinct red + "OG" so they never read as a
+              goal the player scored (BSD goal_type='own'). */}
+          <g>
+            {ownGoalShots.map((shot, i) => {
+              const cx = toSvgX(shot.x);
+              const cy = toSvgY(shot.y);
+              return (
+                <g key={`og-${i}`}>
+                  <circle cx={cx} cy={cy} r={8 / s} fill={OWN_GOAL_COL} opacity="0.05" />
+                  <circle cx={cx} cy={cy} r={5.5 / s} fill={OWN_GOAL_COL} opacity="0.08" />
+                  <circle cx={cx} cy={cy} r={4 / s} fill={OWN_GOAL_COL} opacity="0.9" filter={`url(#${glowId})`} />
+                  <text
+                    x={cx}
+                    y={cy + 1.3 / s}
+                    textAnchor="middle"
+                    fontSize={3.4 / s}
+                    fontWeight="700"
+                    fill="#fff"
+                    style={{ pointerEvents: "none" }}
+                  >
+                    OG
+                  </text>
                 </g>
               );
             })}
