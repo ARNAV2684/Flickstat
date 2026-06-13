@@ -280,8 +280,9 @@ export function PredictForm({
         <ShotMapInput value={shots} onChange={setShots} home={home} away={away} />
       </Section>
 
-      {/* Lineup-gated dimensions — open ~1h before kickoff when the XI drops */}
-      {lineupsOpen && (
+      {/* Lineup-gated dimensions — open ~1h before kickoff when the XI drops.
+          Until then, show a locked teaser so players know more is coming. */}
+      {lineupsOpen ? (
         <>
           <Section
             title="Formation"
@@ -308,11 +309,13 @@ export function PredictForm({
             <PassLinksInput
               value={passLinks}
               onChange={setPassLinks}
-              home={{ name: home.name, color: home.color, players: players.home }}
-              away={{ name: away.name, color: away.color, players: players.away }}
+              home={{ name: home.name, color: home.color, players: players.home, formation: players.homeFormation }}
+              away={{ name: away.name, color: away.color, players: players.away, formation: players.awayFormation }}
             />
           </Section>
         </>
+      ) : (
+        <LineupGatedTeaser />
       )}
 
       {/* Submit */}
@@ -346,6 +349,73 @@ export function PredictForm({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Placeholder shown in place of the two lineup-gated dimensions (Formation,
+ * Pass connections) before they unlock. They open ~1h before kickoff once the
+ * starting XIs are confirmed — without this, the sections simply don't render
+ * and players have no idea more predictions are coming. Mirrors the locked
+ * dimensions so it reads as "two more, on the way".
+ */
+function LineupGatedTeaser() {
+  const upcoming = [
+    { title: "Formation", desc: "Predict the shape each team lines up in." },
+    {
+      title: "Pass connections",
+      desc: "Pick each team's strongest passing partnerships.",
+    },
+  ];
+  return (
+    <div className="rounded-[var(--radius-card)] border border-dashed border-white/[0.08] bg-white/[0.012] p-4">
+      <div className="mb-1 flex items-center gap-2">
+        <LockGlyph />
+        <p className="text-[13px] font-semibold text-white/75">
+          2 more unlock when lineups drop
+        </p>
+        <span className="ml-auto rounded-full border border-amber-400/25 bg-amber-400/[0.07] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+          ~1h before kickoff
+        </span>
+      </div>
+      <p className="mb-3 text-[12px] leading-relaxed text-white/50">
+        Once the starting XIs are confirmed (about an hour before kickoff), two
+        more predictions open up here. Lock in the ones below now — you can come
+        back to add these, and keep editing everything until kickoff.
+      </p>
+      <div className="flex flex-col gap-2">
+        {upcoming.map((u) => (
+          <div
+            key={u.title}
+            className="flex items-center gap-3 rounded-lg border border-white/[0.04] bg-white/[0.015] px-3 py-2.5"
+          >
+            <LockGlyph muted />
+            <div>
+              <p className="text-[13px] font-medium text-white/70">{u.title}</p>
+              <p className="text-[12px] text-white/40">{u.desc}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LockGlyph({ muted = false }: { muted?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`h-4 w-4 shrink-0 ${muted ? "text-white/30" : "text-amber-300/80"}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
   );
 }
 

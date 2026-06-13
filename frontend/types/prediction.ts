@@ -54,10 +54,14 @@ export interface FormationPayload {
 export interface LineupPlayer {
   id: string;
   name: string;
+  pos?: string;          // coarse line: 'G' | 'D' | 'M' | 'F' (for the pitch layout)
+  jersey?: number | null;
 }
 export interface MatchLineups {
   home: LineupPlayer[];
   away: LineupPlayer[];
+  homeFormation?: string | null;
+  awayFormation?: string | null;
 }
 
 export type PredictionPayload =

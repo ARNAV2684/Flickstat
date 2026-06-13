@@ -55,13 +55,13 @@ export async function getMyEntry(
 
 /**
  * Starting XIs for a match's lineup-gated dimensions (formation, pass links),
- * read from the BSD lineup feed (`wc_raw_bsd_lineups`, populated by the live
- * pipeline ~1h before kickoff). Resolves match_no → `wc_matches.bsd_event_id`,
- * then returns the 11 starters per side (split by `is_home`), ordered by
- * `lineup_index`. Player `id` is the BSD player id (stable key); the pass-links
- * payload stores names. Returns empty (graceful "XI not announced") when the
- * match isn't mapped to BSD yet or the lineup hasn't dropped — not cached, so
- * a confirmed XI replacing a predicted one shows on the next load.
+ * via get_wc_predict_lineup (migration 0024). BSD stores each player under TWO
+ * id-spaces in wc_raw_bsd_lineups (PR #96); the RPC selects the squad/stats
+ * id-space (the authoritative 11/side) and resolves each to its CANONICAL full
+ * name so the predicted pass-link names match the scoring actuals. Returns the
+ * 11 per side with coarse line (G/D/M/F) + jersey + formation for the pitch.
+ * Empty (graceful "XI not announced") when unmapped / lineup not dropped yet;
+ * not cached, so a confirmed XI shows on the next load.
  */
 export async function getMatchLineups(matchNo: number): Promise<MatchLineups> {
   const supabase = await createClient();
@@ -74,21 +74,38 @@ export async function getMatchLineups(matchNo: number): Promise<MatchLineups> {
   const eventId = match?.bsd_event_id;
   if (!eventId) return { home: [], away: [] };
 
-  const { data: rows } = await supabase
-    .from("wc_raw_bsd_lineups")
-    .select("bsd_player_id, name, is_home, lineup_index")
-    .eq("bsd_event_id", eventId)
-    .eq("is_starter", true)
-    .order("lineup_index", { ascending: true });
+  const { data: rows } = await supabase.rpc("get_wc_predict_lineup", {
+    p_event_id: eventId,
+  });
 
   const home: LineupPlayer[] = [];
   const away: LineupPlayer[] = [];
-  for (const r of rows ?? []) {
+  let homeFormation: string | null = null;
+  let awayFormation: string | null = null;
+  for (const r of (rows ?? []) as {
+    is_home: boolean;
+    jersey: number | null;
+    pos: string | null;
+    formation: string | null;
+    player_id: string;
+    name: string;
+  }[]) {
     if (!r.name) continue;
-    const player: LineupPlayer = { id: String(r.bsd_player_id), name: r.name };
-    (r.is_home ? home : away).push(player);
+    const player: LineupPlayer = {
+      id: r.player_id,
+      name: r.name,
+      pos: r.pos ?? undefined,
+      jersey: r.jersey,
+    };
+    if (r.is_home) {
+      home.push(player);
+      homeFormation = r.formation;
+    } else {
+      away.push(player);
+      awayFormation = r.formation;
+    }
   }
-  return { home, away };
+  return { home, away, homeFormation, awayFormation };
 }
 
 /** Released actuals for a match, keyed by dimension (empty until released). */
@@ -176,17 +193,43 @@ export interface LeaderboardRow {
   tactical_accuracy: number | null;
 }
 
-/** Global leaderboard from the pg_leaderboard view, joined to profile names. */
-export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
+export interface RoundOption {
+  round_key: string;
+  round_label: string;
+  round_order: number;
+}
+export interface MatchOption {
+  match_no: number;
+  label: string;
+  round_label: string;
+}
+
+/**
+ * Leaderboard, joined to profile names. Scope:
+ *   - {} (default)             → Overall (every scored match)
+ *   - { roundKey }             → one round (a matchday or a knockout stage)
+ *   - { matchNo }              → a single match
+ * Backed by the pg_leaderboard_scoped RPC (same honest entry-total + item-
+ * accuracy math as the global view, just filtered to the scope's matches).
+ */
+export async function getLeaderboard(
+  opts: { roundKey?: string | null; matchNo?: number | null; limit?: number } = {},
+): Promise<LeaderboardRow[]> {
+  const { roundKey = null, matchNo = null, limit = 100 } = opts;
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("pg_leaderboard")
-    .select("user_id, matches_played, total_points, tactical_accuracy")
-    .order("total_points", { ascending: false })
-    .limit(limit);
+
+  const { data } = await supabase.rpc("pg_leaderboard_scoped", {
+    p_round_key: roundKey,
+    p_match_no: matchNo,
+  });
   if (!data || data.length === 0) return [];
 
-  const ids = data.map((r) => r.user_id as string);
+  // The RPC doesn't order/limit — rank here (small result set).
+  const ranked = [...data]
+    .sort((a, b) => Number(b.total_points ?? 0) - Number(a.total_points ?? 0))
+    .slice(0, limit);
+
+  const ids = ranked.map((r) => r.user_id as string);
   const { data: profiles } = await supabase
     .from("profiles")
     .select("id, username, display_name")
@@ -198,11 +241,8 @@ export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
     ]),
   );
 
-  return data.map((r, i) => {
+  return ranked.map((r, i) => {
     const p = byId.get(r.user_id as string);
-    // The chosen username is the player's identity — lead with it (as @handle).
-    // Fall back to the display name, then Anonymous, for anyone who skipped
-    // /welcome and never set a handle.
     const name = p?.username
       ? `@${p.username}`
       : p?.display_name ?? "Anonymous";
@@ -210,10 +250,82 @@ export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
       rank: i + 1,
       user_id: r.user_id as string,
       name,
-      matches_played: r.matches_played as number,
+      matches_played: Number(r.matches_played ?? 0),
       total_points: Number(r.total_points ?? 0),
       tactical_accuracy:
         r.tactical_accuracy == null ? null : Number(r.tactical_accuracy),
+    };
+  });
+}
+
+/** Rounds that have at least one scored entry (for the Round tab selector). */
+export async function getAvailableRounds(): Promise<RoundOption[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("pg_available_rounds");
+  return (data ?? []) as RoundOption[];
+}
+
+/** Matches that have a scored entry (for the Game tab selector), newest first. */
+export async function getScoredMatches(): Promise<MatchOption[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("pg_scored_matches");
+  return ((data ?? []) as { match_no: number; label: string; round_label: string }[]).map(
+    (m) => ({ match_no: m.match_no, label: m.label, round_label: m.round_label }),
+  );
+}
+
+export interface MyPrediction {
+  match_no: number;
+  label: string;
+  status: string; // 'draft' | 'scored'
+  total_score: number | null;
+  kicked_off: boolean; // kickoff has passed (so a draft is locked, awaiting results)
+}
+
+/**
+ * The signed-in user's own predictions (any status), newest match first — for
+ * the account page's history list. Each links to the match's predict page,
+ * which already renders the prediction-vs-actual overlay once scored. RLS lets
+ * a user read their own entries.
+ */
+export async function getMyPredictions(userId: string): Promise<MyPrediction[]> {
+  const supabase = await createClient();
+  const { data: entries } = await supabase
+    .from("pg_entries")
+    .select("match_no, status, total_score")
+    .eq("user_id", userId)
+    .order("match_no", { ascending: false });
+  if (!entries || entries.length === 0) return [];
+
+  const matchNos = entries.map((e) => e.match_no);
+  const { data: matches } = await supabase
+    .from("wc_matches")
+    .select("match_no, home_team_id, away_team_id, home_slot_label, away_slot_label, kickoff_utc")
+    .in("match_no", matchNos);
+  const teamIds = [
+    ...new Set(
+      (matches ?? [])
+        .flatMap((m) => [m.home_team_id, m.away_team_id])
+        .filter(Boolean) as string[],
+    ),
+  ];
+  const { data: teams } = teamIds.length
+    ? await supabase.from("wc_teams").select("lens_wc_team_id, country_name").in("lens_wc_team_id", teamIds)
+    : { data: [] };
+  const teamName = new Map((teams ?? []).map((t) => [t.lens_wc_team_id, t.country_name]));
+  const byMatch = new Map((matches ?? []).map((m) => [m.match_no, m]));
+
+  const now = Date.now();
+  return entries.map((e) => {
+    const m = byMatch.get(e.match_no);
+    const home = m ? teamName.get(m.home_team_id) ?? m.home_slot_label ?? "TBD" : "TBD";
+    const away = m ? teamName.get(m.away_team_id) ?? m.away_slot_label ?? "TBD" : "TBD";
+    return {
+      match_no: e.match_no,
+      label: `${home} v ${away}`,
+      status: e.status as string,
+      total_score: e.total_score as number | null,
+      kicked_off: m?.kickoff_utc ? new Date(m.kickoff_utc).getTime() <= now : false,
     };
   });
 }
