@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { getProfile, getUser } from "@/lib/auth/dal";
-import { getProfileStats } from "@/lib/queries/predictions";
+import { getProfileStats, getMyPredictions, type MyPrediction } from "@/lib/queries/predictions";
 import { ProfileAvatar } from "@/components/account/avatar";
 import { UsernameEditor } from "@/components/account/username-editor";
 
@@ -36,9 +36,10 @@ async function AccountContent() {
   const user = await getUser();
   if (!user) redirect("/login?next=/account");
 
-  const [profile, stats] = await Promise.all([
+  const [profile, stats, predictions] = await Promise.all([
     getProfile(),
     getProfileStats(user.id),
+    getMyPredictions(user.id),
   ]);
 
   const displayName = profile?.display_name ?? profile?.username ?? "You";
@@ -135,6 +136,20 @@ async function AccountContent() {
         )}
       </section>
 
+      {/* Your predictions — tap any to see prediction vs what happened */}
+      {predictions.length > 0 && (
+        <section>
+          <p className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-white/35">
+            Your predictions
+          </p>
+          <div className="flex flex-col gap-2">
+            {predictions.map((p) => (
+              <PredictionRow key={p.match_no} p={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Username — claim or change */}
       <section className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
         <UsernameEditor current={profile?.username ?? null} />
@@ -175,6 +190,45 @@ function StatTile({ label, value }: { label: string; value: string }) {
         {label}
       </div>
     </div>
+  );
+}
+
+function PredictionRow({ p }: { p: MyPrediction }) {
+  const scored = p.status === "scored";
+  const kickedOff = p.kicked_off;
+
+  // Right-side state: scored → points; locked (kicked off, awaiting release);
+  // open (still editable before kickoff).
+  let right: React.ReactNode;
+  if (scored) {
+    right = (
+      <span className="font-mono text-[14px] font-bold text-white">
+        {p.total_score == null ? "—" : Math.round(p.total_score)}
+        <span className="ml-1 text-[11px] font-normal text-white/40">pts</span>
+      </span>
+    );
+  } else if (kickedOff) {
+    right = <span className="text-[12px] text-white/40">Awaiting results</span>;
+  } else {
+    right = <span className="text-[12px] text-amber-300/80">Open · editable</span>;
+  }
+
+  return (
+    <Link
+      href={`/worldcup/match/${p.match_no}/predict`}
+      className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] px-4 py-3 transition hover:bg-white/[0.03]"
+    >
+      <span className="min-w-0">
+        <span className="block truncate text-[14px] text-white/90">{p.label}</span>
+        <span className="font-mono text-[11px] uppercase tracking-wide text-white/35">
+          {scored ? "Tap to see your prediction vs actual" : `Match ${p.match_no}`}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2">
+        {right}
+        <span aria-hidden className="text-white/30">→</span>
+      </span>
+    </Link>
   );
 }
 
