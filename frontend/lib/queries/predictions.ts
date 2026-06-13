@@ -55,13 +55,13 @@ export async function getMyEntry(
 
 /**
  * Starting XIs for a match's lineup-gated dimensions (formation, pass links),
- * read from the BSD lineup feed (`wc_raw_bsd_lineups`, populated by the live
- * pipeline ~1h before kickoff). Resolves match_no → `wc_matches.bsd_event_id`,
- * then returns the 11 starters per side (split by `is_home`), ordered by
- * `lineup_index`. Player `id` is the BSD player id (stable key); the pass-links
- * payload stores names. Returns empty (graceful "XI not announced") when the
- * match isn't mapped to BSD yet or the lineup hasn't dropped — not cached, so
- * a confirmed XI replacing a predicted one shows on the next load.
+ * via get_wc_predict_lineup (migration 0024). BSD stores each player under TWO
+ * id-spaces in wc_raw_bsd_lineups (PR #96); the RPC selects the squad/stats
+ * id-space (the authoritative 11/side) and resolves each to its CANONICAL full
+ * name so the predicted pass-link names match the scoring actuals. Returns the
+ * 11 per side with coarse line (G/D/M/F) + jersey + formation for the pitch.
+ * Empty (graceful "XI not announced") when unmapped / lineup not dropped yet;
+ * not cached, so a confirmed XI shows on the next load.
  */
 export async function getMatchLineups(matchNo: number): Promise<MatchLineups> {
   const supabase = await createClient();
@@ -74,21 +74,38 @@ export async function getMatchLineups(matchNo: number): Promise<MatchLineups> {
   const eventId = match?.bsd_event_id;
   if (!eventId) return { home: [], away: [] };
 
-  const { data: rows } = await supabase
-    .from("wc_raw_bsd_lineups")
-    .select("bsd_player_id, name, is_home, lineup_index")
-    .eq("bsd_event_id", eventId)
-    .eq("is_starter", true)
-    .order("lineup_index", { ascending: true });
+  const { data: rows } = await supabase.rpc("get_wc_predict_lineup", {
+    p_event_id: eventId,
+  });
 
   const home: LineupPlayer[] = [];
   const away: LineupPlayer[] = [];
-  for (const r of rows ?? []) {
+  let homeFormation: string | null = null;
+  let awayFormation: string | null = null;
+  for (const r of (rows ?? []) as {
+    is_home: boolean;
+    jersey: number | null;
+    pos: string | null;
+    formation: string | null;
+    player_id: string;
+    name: string;
+  }[]) {
     if (!r.name) continue;
-    const player: LineupPlayer = { id: String(r.bsd_player_id), name: r.name };
-    (r.is_home ? home : away).push(player);
+    const player: LineupPlayer = {
+      id: r.player_id,
+      name: r.name,
+      pos: r.pos ?? undefined,
+      jersey: r.jersey,
+    };
+    if (r.is_home) {
+      home.push(player);
+      homeFormation = r.formation;
+    } else {
+      away.push(player);
+      awayFormation = r.formation;
+    }
   }
-  return { home, away };
+  return { home, away, homeFormation, awayFormation };
 }
 
 /** Released actuals for a match, keyed by dimension (empty until released). */
