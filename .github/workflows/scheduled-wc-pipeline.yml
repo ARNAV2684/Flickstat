@@ -33,7 +33,11 @@ on:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # pipeline ~30m; headroom for rate-limit retries
+    timeout-minutes: 120  # runtime grows as more matches are played (soccerdata
+                          # re-fetches the schedule per match); 60m was cut off
+                          # mid-run on Jun 13 (group stage). Stopgap — the real
+                          # fix is splitting the fast live path from the slow
+                          # WhoScored events/lineups scrape.
 
     env:
       SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
