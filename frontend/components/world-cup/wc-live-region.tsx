@@ -31,6 +31,14 @@ interface Odds {
   btts?: { yes?: number; no?: number };
 }
 
+interface LiveGoal {
+  minute: number | null;
+  added_time: number | null;
+  is_home: boolean | null;
+  player: string | null;
+  goal_type: string | null;
+}
+
 export interface WcLiveRegionProps {
   lensMatchId: string;
   homeName: string;
@@ -52,6 +60,7 @@ function num(s: Stats | null, key: string): number | null {
 export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionProps) {
   const [snap, setSnap] = useState<LiveSnap | null>(null);
   const [odds, setOdds] = useState<Odds | null>(null);
+  const [goals, setGoals] = useState<LiveGoal[]>([]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -75,6 +84,20 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
         if (!cancelled && data?.odds_json) setOdds(data.odds_json as Odds);
       });
 
+    // Goal scorers (the live timeline is delete-then-inserted each poll, so
+    // re-fetch the whole goal list on any change rather than diffing payloads).
+    const loadGoals = () =>
+      supabase
+        .from("wc_live_events")
+        .select("minute, added_time, is_home, player, goal_type")
+        .eq("lens_wc_match_id", lensMatchId)
+        .eq("type", "goal")
+        .order("minute", { ascending: true })
+        .then(({ data }) => {
+          if (!cancelled && data) setGoals(data as LiveGoal[]);
+        });
+    loadGoals();
+
     // realtime
     const channel = supabase
       .channel(`wc-live-${lensMatchId}`)
@@ -90,6 +113,11 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
           const next = (payload.new as { odds_json?: Odds }).odds_json;
           if (next) setOdds(next);
         },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wc_live_events", filter: `lens_wc_match_id=eq.${lensMatchId}` },
+        () => loadGoals(),
       )
       .subscribe();
 
@@ -110,6 +138,20 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
     : snap.minute != null
       ? `${snap.minute}'`
       : periodText;
+
+  // "Player 45+2' (P)" — penalty / own-goal marker from BSD goal_type.
+  const fmtGoal = (g: LiveGoal) => {
+    const mins =
+      g.minute != null ? `${g.minute}${g.added_time ? `+${g.added_time}` : ""}'` : "";
+    const mark = /pen/i.test(g.goal_type ?? "")
+      ? " (P)"
+      : /own/i.test(g.goal_type ?? "")
+        ? " (OG)"
+        : "";
+    return `${g.player ?? "—"} ${mins}${mark}`.trim();
+  };
+  const homeGoals = goals.filter((g) => g.is_home);
+  const awayGoals = goals.filter((g) => g.is_home === false);
 
   const h = snap.stats_home;
   const a = snap.stats_away;
@@ -150,6 +192,27 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
           {awayName}
         </span>
       </div>
+
+      {/* Goal scorers — home (right of their score), away (left of theirs) */}
+      {goals.length > 0 && (
+        <div className="mb-5 grid grid-cols-[1fr_auto_1fr] gap-3">
+          <ul className="space-y-0.5 text-right text-[12px] text-white/55">
+            {homeGoals.map((g, i) => (
+              <li key={`h${i}`}>
+                {fmtGoal(g)} <span className="text-white/25">⚽</span>
+              </li>
+            ))}
+          </ul>
+          <span />
+          <ul className="space-y-0.5 text-left text-[12px] text-white/55">
+            {awayGoals.map((g, i) => (
+              <li key={`a${i}`}>
+                <span className="text-white/25">⚽</span> {fmtGoal(g)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Momentum (dangerous-attack share) */}
       {showMomentum && (

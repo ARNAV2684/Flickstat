@@ -286,6 +286,64 @@ def refresh_clocks(event_ids: list[int], match_map: dict[int, str]) -> None:
             log.warning(f"clock refresh failed (event {eid}): {e}")
 
 
+# Incident types surfaced on the live timeline (period/injuryTime markers excluded).
+_LIVE_EVENT_TYPES = {"goal", "card", "substitution", "varDecision"}
+
+
+def _live_event_row(inc: dict, lens: str, event_id: int) -> dict:
+    """A BSD incident → a wc_live_events row (display-ready)."""
+    return {
+        "lens_wc_match_id": lens,
+        "bsd_event_id": event_id,
+        "type": "var" if inc.get("type") == "varDecision" else inc.get("type"),
+        "minute": inc.get("minute"),
+        "added_time": inc.get("added_time"),
+        "is_home": inc.get("is_home"),
+        "player": inc.get("player"),
+        "bsd_player_id": inc.get("player_id"),
+        "assist": inc.get("assist"),
+        "card_type": inc.get("card_type"),
+        "goal_type": inc.get("goal_type"),
+        "player_in": inc.get("player_in"),
+        "player_out": inc.get("player_out"),
+        "bsd_player_in_id": inc.get("player_in_id"),
+        "bsd_player_out_id": inc.get("player_out_id"),
+        "home_score": inc.get("home_score"),
+        "away_score": inc.get("away_score"),
+        "updated_at": _now_iso(),
+    }
+
+
+def refresh_incidents(event_ids: list[int], match_map: dict[int, str]) -> None:
+    """Poll BSD REST incidents for each live WC match and rebuild its live timeline
+    (goals/cards/subs/VAR) in wc_live_events. Delete-then-insert the current set
+    per match, so a VAR-disallowed goal self-corrects on the next poll. The match
+    page's live region reads this via Realtime to show goal scorers as they land."""
+    for eid in event_ids:
+        lens = match_map.get(int(eid))
+        if not lens:
+            continue
+        try:
+            r = requests.get(
+                f"{BSD_BASE_URL}/events/{eid}/incidents/",
+                headers={"Authorization": f"Token {BSD_API_TOKEN}"},
+                timeout=8,
+            )
+            r.raise_for_status()
+            incidents = r.json().get("incidents") or []
+        except Exception as e:
+            log.warning(f"incidents fetch failed (event {eid}): {e}")
+            continue
+        rows = [_live_event_row(inc, lens, int(eid))
+                for inc in incidents if inc.get("type") in _LIVE_EVENT_TYPES]
+        try:
+            supabase.table("wc_live_events").delete().eq("lens_wc_match_id", lens).execute()
+            if rows:
+                supabase.table("wc_live_events").insert(rows).execute()
+        except Exception as e:
+            log.warning(f"live events write failed (event {eid}): {e}")
+
+
 # ─── relay loop ──────────────────────────────────────────────────────────────
 
 async def relay(event_ids: list[int], match_map: dict[int, str],
@@ -318,10 +376,12 @@ async def relay(event_ids: list[int], match_map: dict[int, str],
                     if time.monotonic() - last_ping >= PING_EVERY_S:
                         await ws.send(json.dumps({"action": "ping"}))
                         last_ping = time.monotonic()
-                    # Authoritative clock from REST, independent of WS frames.
+                    # Authoritative clock + live timeline (scorers/cards/subs)
+                    # from REST, independent of WS frames.
                     if write and time.monotonic() - last_clock >= CLOCK_REFRESH_S:
                         last_clock = time.monotonic()
                         refresh_clocks(event_ids, match_map)
+                        refresh_incidents(event_ids, match_map)
                     try:
                         msg = await asyncio.wait_for(ws.recv(), timeout=PING_EVERY_S)
                     except asyncio.TimeoutError:
