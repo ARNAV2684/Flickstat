@@ -38,7 +38,7 @@ import argparse
 import asyncio
 import json
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 import websockets
@@ -54,6 +54,7 @@ PING_EVERY_S = 25       # keep-alive
 RECONNECT_WAIT_S = 5
 CLOCK_TTL_S = 10        # cache window for the REST clock fetch
 CLOCK_REFRESH_S = 15    # how often to re-poll REST for the authoritative clock
+PREKICKOFF_WINDOW_MIN = 90   # grab confirmed lineups for matches kicking off within this
 
 
 def _now_iso() -> str:
@@ -96,6 +97,55 @@ def discover_live_wc_events(match_map: dict[int, str]) -> list[int]:
     wc_live = sorted(live_ids & set(match_map))
     log.info(f"Live now: {len(live_ids)}; of those WC: {len(wc_live)} {wc_live}")
     return wc_live
+
+
+def discover_upcoming_wc_events(match_map: dict[int, str],
+                                window_min: int = PREKICKOFF_WINDOW_MIN) -> list[int]:
+    """WC matches kicking off within the next `window_min` minutes (not yet
+    started/finished) that are bridged to BSD. The relay grabs their lineups in
+    this window so the predict page has the CONFIRMED XI before kickoff (official
+    XIs drop ~1h out). Matches already kicked off are excluded — those are live
+    and handled by the WebSocket path."""
+    now = datetime.now(timezone.utc)
+    try:
+        rows = (
+            supabase.table("wc_matches")
+            .select("bsd_event_id,status")
+            .not_.is_("bsd_event_id", "null")
+            .gte("kickoff_utc", now.isoformat())
+            .lte("kickoff_utc", (now + timedelta(minutes=window_min)).isoformat())
+            .execute()
+            .data
+            or []
+        )
+    except Exception as e:
+        log.warning(f"upcoming discovery failed: {e}")
+        return []
+    out = [
+        int(r["bsd_event_id"])
+        for r in rows
+        if str(r.get("status") or "").lower() != "finished"
+        and int(r["bsd_event_id"]) in match_map
+    ]
+    if out:
+        log.info(f"Upcoming (<={window_min}m to kickoff): {len(out)} {out}")
+    return out
+
+
+def capture_prekickoff_lineups(event_ids: list[int], match_map: dict[int, str]) -> None:
+    """For each soon-to-kick-off WC match, scrape its BSD lineup — reusing the
+    scraper's upsert_lineups (the SAME function the post-match pipeline uses, same
+    conflict key), so this is idempotent and cannot duplicate or fight the pipeline.
+    Captures the confirmed XI as soon as BSD publishes it; lineups-only (no live
+    snapshot), so the live island doesn't appear before kickoff."""
+    from wc.scrapers.bsd import BSDError, scrape_lineups
+    for eid in event_ids:
+        if not match_map.get(int(eid)):
+            continue
+        try:
+            scrape_lineups(int(eid))
+        except BSDError as e:
+            log.warning(f"pre-kickoff lineup scrape failed (event {eid}): {e}")
 
 
 # ─── writers ─────────────────────────────────────────────────────────────────
@@ -438,6 +488,13 @@ def run_watch(rediscover_secs: int, capture: bool, write: bool) -> None:
     while True:
         try:
             match_map = load_match_map()
+            # Pre-kickoff: capture confirmed lineups for matches kicking off soon.
+            # Runs every cycle (even while another match is live, since relay()
+            # returns each window), so the predict page has a real XI before KO.
+            if write:
+                upcoming = discover_upcoming_wc_events(match_map)
+                if upcoming:
+                    capture_prekickoff_lineups(upcoming, match_map)
             event_ids = discover_live_wc_events(match_map)
             if event_ids:
                 # relay for one re-discovery window, then loop to refresh the set

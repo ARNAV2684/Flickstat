@@ -470,6 +470,27 @@ def process_event_details(event_id: int) -> None:
         )
 
 
+def scrape_lineups(event_id: int) -> int | None:
+    """Fetch + upsert ONLY the lineups for one event — the lineups-only slice of
+    process_event_details, for pre-kickoff capture by the live relay. Lets us grab
+    the CONFIRMED XI in the ~kickoff-1h window WITHOUT writing a premature
+    'notstarted' live snapshot (or pulling stats/odds). Reuses upsert_lineups (same
+    (bsd_event_id, bsd_player_id) conflict key), so it is idempotent and cannot
+    duplicate or diverge from the post-match scrape. Returns rows upserted."""
+    detail = _get(f"events/{event_id}/")
+    lineups = _safe_get(f"events/{event_id}/lineups/")
+    if not lineups:
+        return None
+    n = upsert_lineups(
+        event_id, (lineups or {}).get("lineups") or {},
+        detail.get("home_team_id"), detail.get("away_team_id"),
+    )
+    logger.info(f"  lineups event {event_id} "
+                f"({detail.get('home_team')} v {detail.get('away_team')}, "
+                f"{detail.get('status')}): {n}")
+    return n
+
+
 def backfill_finished_gaps() -> int:
     """Self-heal: re-process FINISHED, bridged matches whose player-stats didn't
     land. BSD's /player-stats/ is its slowest, most 504-prone sub-endpoint and is
