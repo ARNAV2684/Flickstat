@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
      honoured by all current browsers. */
   async headers() {
     const frameAncestors =
-      "frame-ancestors 'self' https://arnav.works https://www.arnav.works";
+      "frame-ancestors 'self' https://arnav.works https://www.arnav.works https://arnav2684.github.io";
     return [
       {
         source: "/:path*",
