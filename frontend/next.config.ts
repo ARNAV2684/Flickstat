@@ -15,6 +15,28 @@ const nextConfig: NextConfig = {
      but we cache at the function level via 'use cache' + cacheLife(). */
   cacheComponents: true,
 
+  /* Iframe-embedding policy. The portfolio site (arnav.works) embeds the
+     Flickstat hub in an iframe; allow it (+ its www variant) to frame us, and
+     block every OTHER origin — clickjacking protection for the sign-in /
+     prediction pages, which Flickstat previously lacked entirely (no framing
+     headers were sent).
+
+     CSP `frame-ancestors` is the modern, cross-origin-capable mechanism.
+     We deliberately do NOT send `X-Frame-Options`: its SAMEORIGIN can't allow a
+     cross-origin parent, and `ALLOW-FROM` is unsupported in Chrome — either
+     would silently block arnav.works in some browsers. frame-ancestors is
+     honoured by all current browsers. */
+  async headers() {
+    const frameAncestors =
+      "frame-ancestors 'self' https://arnav.works https://www.arnav.works";
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "Content-Security-Policy", value: frameAncestors }],
+      },
+    ];
+  },
+
   images: {
     remotePatterns: [
       {
