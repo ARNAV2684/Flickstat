@@ -39,7 +39,7 @@ concurrency:
 jobs:
   analysis:
     runs-on: ubuntu-latest
-    timeout-minutes: 120   # soccerdata re-fetches the schedule per match; grows through the group stage
+    timeout-minutes: 180   # soccerdata re-fetches the schedule per match; grows through the group stage (bumped 120 → 180, was hitting the cap again)
 
     env:
       SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}

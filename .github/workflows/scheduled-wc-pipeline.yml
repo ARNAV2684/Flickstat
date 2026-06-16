@@ -46,11 +46,11 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 120  # runtime grows as more matches are played (soccerdata
+    timeout-minutes: 180  # runtime grows as more matches are played (soccerdata
                           # re-fetches the schedule per match); 60m was cut off
-                          # mid-run on Jun 13 (group stage). Stopgap — the real
-                          # fix is splitting the fast live path from the slow
-                          # WhoScored events/lineups scrape.
+                          # mid-run on Jun 13 (group stage), then 120m hit the cap
+                          # again — bumped to 180m. Stopgap; the real fix is the
+                          # split fast/slow workflows (scheduled-wc-live/analysis).
 
     env:
       SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
