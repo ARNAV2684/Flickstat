@@ -5,6 +5,31 @@ import { KickoffTime } from "./kickoff-time";
 import type { WcMatchDetail, WcMatchTeam } from "@/types/wc";
 import type { MatchKeyEvent } from "@/types/match";
 
+/** Nobiliary particles kept with the surname ("van Dijk", "De Bruyne"). */
+const NAME_PARTICLES = new Set([
+  "van", "von", "de", "der", "den", "del", "della", "di", "da", "dos", "das",
+  "do", "du", "la", "le", "el", "bin", "ibn", "al", "mac", "mc", "st",
+]);
+
+/**
+ * Surname for the compact header scorer line (full names live in the timeline) —
+ * matches the broadcast convention ("Haaland", "Østigård"). Keeps trailing
+ * particles; single-token names (mononyms) are returned as-is. Romanised East-
+ * Asian names where the family name is written first are an accepted limitation.
+ */
+function surname(full: string): string {
+  const parts = full.trim().split(/\s+/);
+  if (parts.length <= 1) return full.trim();
+  let i = parts.length - 1;
+  while (i > 0 && NAME_PARTICLES.has(parts[i - 1].toLowerCase().replace(/\.$/, ""))) i--;
+  return parts.slice(i).join(" ");
+}
+
+/** Minute with the stoppage convention: 95 → "90+5'", 90 and under unchanged. */
+function fmtMinute(m: number): string {
+  return m > 90 ? `90+${m - 90}'` : `${m}'`;
+}
+
 /** Group goals by player so a multi-goal scorer shows as "Quiñones 9', 42'". */
 interface GoalLine {
   player_name: string;
@@ -215,9 +240,9 @@ export function WcMatchHeader({
               <EventRow
                 key={`hg-${i}`}
                 side="home"
-                name={g.player_name}
+                name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map((m) => `${m}'`).join(", ")}
+                detail={g.minutes.map(fmtMinute).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -225,8 +250,8 @@ export function WcMatchHeader({
               <EventRow
                 key={`hr-${i}`}
                 side="home"
-                name={r.player_name}
-                detail={`${r.minute}'`}
+                name={surname(r.player_name)}
+                detail={fmtMinute(r.minute)}
                 glyph={RED_GLYPH}
               />
             ))}
@@ -239,9 +264,9 @@ export function WcMatchHeader({
               <EventRow
                 key={`ag-${i}`}
                 side="away"
-                name={g.player_name}
+                name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map((m) => `${m}'`).join(", ")}
+                detail={g.minutes.map(fmtMinute).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -249,8 +274,8 @@ export function WcMatchHeader({
               <EventRow
                 key={`ar-${i}`}
                 side="away"
-                name={r.player_name}
-                detail={`${r.minute}'`}
+                name={surname(r.player_name)}
+                detail={fmtMinute(r.minute)}
                 glyph={RED_GLYPH}
               />
             ))}
