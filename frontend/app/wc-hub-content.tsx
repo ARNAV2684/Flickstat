@@ -23,9 +23,9 @@ import { getWcTrendingRail } from "@/lib/queries/wc/media";
 /**
  * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
  * cold storage. Ordered by what a returning visitor wants first: the live
- * score (featured match + predict bar), then upcoming fixtures + recent
- * results, then The Last Dance (household-name legends), Matchday Heroes,
- * golden boot, the 12 groups, the bracket teaser, and trending highlights.
+ * score (featured match + predict bar), then tournament top performers, then
+ * upcoming fixtures + recent results, trending highlights, The Last Dance
+ * (household-name legends), the golden boot, the 12 groups, and the bracket.
  *
  * Data is anon-read + cached (cacheTag "wc"). Sections gated on match data
  * (results, top scorers, Matchday Heroes) render nothing pre-kickoff and fill
@@ -60,19 +60,20 @@ export async function WcHubContent() {
       <div className="space-y-10 md:space-y-14">
         {/* 1 — the live score (or last result / next kickoff) + predict bar. */}
         <WcFeaturedMatch featured={featured} />
-        {/* 2 — what's next + what just happened. */}
+        {/* 2 — tournament top performers, right under the live score (fills in
+            once matches finish; renders null pre-data). */}
+        <WcMatchdayHeroes heroes={heroes} />
+        {/* 3 — what's next + what just happened. */}
         <WcFixturesStrip upcoming={upcoming} results={results} />
-        {/* 3 — trending highlights complete the matchday catch-up block:
+        {/* 4 — trending highlights complete the matchday catch-up block:
             see the score above, watch the goals here. */}
         {trending.length > 0 && (
           <div className="lg:max-w-3xl lg:mx-auto w-full">
             <TrendingRail media={trending} />
           </div>
         )}
-        {/* 4 — the household names chasing one final World Cup. */}
+        {/* 5 — the household names chasing one final World Cup. */}
         <WcLastDance legends={legends} />
-        {/* 5 — tournament top performers (fills in once matches finish). */}
-        <WcMatchdayHeroes heroes={heroes} />
         {/* Golden boot is empty pre-kickoff (renders null). */}
         <WcTopScorers scorers={scorers} />
         <GroupsGrid groups={groups} />

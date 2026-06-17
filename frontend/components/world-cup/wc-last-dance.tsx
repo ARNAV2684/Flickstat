@@ -4,7 +4,7 @@ import { wcPlayerHref, WC_THEME } from "@/lib/constants/wc";
 import type { WcLegendCard } from "@/types/wc";
 
 /**
- * "The Last Dance" — the hub's lead player section. The household names
+ * "The Icons" — the hub's lead player section. The household names
  * (Ronaldo, Messi, Modrić…) chasing one final World Cup, with the stats that
  * actually read as drama: which World Cup this is for them (6th!), age, caps,
  * goals, and their best run + marquee honour ("Champion 2022 · Golden Ball ×2").
@@ -102,7 +102,7 @@ export function WcLastDance({ legends }: { legends: WcLegendCard[] }) {
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-black tracking-tight text-white">
-            The Last Dance
+            The Icons
           </h2>
           <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mt-1">
             legends chasing one final World Cup
