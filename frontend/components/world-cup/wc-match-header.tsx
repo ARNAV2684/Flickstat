@@ -15,7 +15,16 @@ interface GoalLine {
 function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] {
   const byKey = new Map<string, GoalLine>();
   for (const e of events) {
-    if (e.event_type !== "Goal" || e.side !== side) continue;
+    if (e.event_type !== "Goal") continue;
+    // An own goal counts for the opponent — show it under the team that
+    // benefited (with the scorer's name + "(OG)"), so each side's listed
+    // goals match the scoreline.
+    const goalSide = e.is_own_goal
+      ? e.side === "home"
+        ? "away"
+        : "home"
+      : e.side;
+    if (goalSide !== side) continue;
     const key = `${e.player_name}::${e.is_own_goal ? "og" : "g"}`;
     const existing = byKey.get(key);
     if (existing) existing.minutes.push(e.minute);

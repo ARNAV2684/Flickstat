@@ -359,16 +359,25 @@ async function _getWcMatchKeyEventsCached(matchNo: number): Promise<MatchKeyEven
   const events = (data ?? []) as MatchKeyEvent[];
 
   // The WhoScored-derived RPC doesn't reliably flag own goals, so cross-check
-  // BSD's authoritative goal_type='own' and tag the matching goal event. Match
-  // on the scorer's NAME (accent-folded), not minute — the two providers'
-  // minute can differ by one (BSD logged Bobadilla's OG at 7', the header at 6').
-  const ogNames = await bsdOwnGoalScorers(matchNo);
-  if (ogNames.size > 0) {
+  // BSD's authoritative goal_type='own'. Match each BSD own goal to ONE WhoScored
+  // goal event by scorer name (accent-folded) AND closest minute: name alone
+  // over-tags a player who also scored a real goal (Aymen Hussein netted at 38'
+  // AND put through his own net in stoppage — only the latter is the OG), while
+  // minute alone is brittle (the two providers' minute can drift by a few). The
+  // nearest same-name goal is the right one even with that drift.
+  const ownGoals = await bsdOwnGoals(matchNo);
+  for (const og of ownGoals) {
+    let best: MatchKeyEvent | null = null;
+    let bestDiff = Infinity;
     for (const e of events) {
-      if (e.event_type === "Goal" && ogNames.has(foldName(e.player_name))) {
-        e.is_own_goal = true;
+      if (e.event_type !== "Goal" || foldName(e.player_name) !== og.name) continue;
+      const diff = Math.abs(e.minute - og.minute);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = e;
       }
     }
+    if (best) best.is_own_goal = true;
   }
   return events;
 }
@@ -378,30 +387,39 @@ function foldName(s: string | null): string {
   return (s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
-/** Folded names of players with a BSD own goal (goal_type='own') in this match. */
-async function bsdOwnGoalScorers(matchNo: number): Promise<Set<string>> {
-  const out = new Set<string>();
+/** BSD own goals (goal_type='own') in this match: folded scorer name + minute
+ *  (incl. stoppage) so the caller can tag the closest-minute WhoScored goal. */
+async function bsdOwnGoals(
+  matchNo: number,
+): Promise<{ name: string; minute: number }[]> {
   const bsdEventId = await resolveBsdEventId(matchNo);
-  if (!bsdEventId) return out;
+  if (!bsdEventId) return [];
   const { data: ogShots } = await supabase
     .from("wc_raw_bsd_shots")
-    .select("bsd_api_id")
+    .select("bsd_api_id, minute, added_time")
     .eq("bsd_event_id", bsdEventId)
     .eq("goal_type", "own");
+  const rows = ogShots ?? [];
   const ids = Array.from(
-    new Set((ogShots ?? []).map((s) => s.bsd_api_id).filter((id): id is number => id != null)),
+    new Set(rows.map((s) => s.bsd_api_id).filter((id): id is number => id != null)),
   ).map(String);
-  if (ids.length === 0) return out;
-  const { data: rows } = await supabase
+  if (ids.length === 0) return [];
+  const { data: nameRows } = await supabase
     .from("wc_player_external_ids")
-    .select("provider_player_name")
+    .select("external_id, provider_player_name")
     .eq("provider", "bsd")
     .in("external_id", ids);
-  for (const r of rows ?? []) {
-    const folded = foldName(r.provider_player_name);
-    if (folded) out.add(folded);
+  const nameById = new Map<string, string>();
+  for (const r of nameRows ?? []) {
+    if (r.external_id && r.provider_player_name)
+      nameById.set(String(r.external_id), foldName(r.provider_player_name));
   }
-  return out;
+  return rows
+    .map((s) => {
+      const name = s.bsd_api_id != null ? nameById.get(String(s.bsd_api_id)) : undefined;
+      return name ? { name, minute: num(s.minute) + num(s.added_time) } : null;
+    })
+    .filter((o): o is { name: string; minute: number } => o !== null);
 }
 
 export async function getWcMatchKeyEvents(matchNo: number): Promise<MatchKeyEvent[]> {
