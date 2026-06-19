@@ -3,6 +3,7 @@ import Link from "next/link";
 import { wcPlayerHref, WC_THEME } from "@/lib/constants/wc";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { StatCarousel } from "@/components/home/stat-carousel";
+import { Shareable } from "@/components/ui/shareable";
 import { ShotMapThumb } from "@/components/home/viz/shot-map-thumb";
 import { PassMapThumb } from "@/components/home/viz/pass-map-thumb";
 import { DefensiveActionsThumb } from "@/components/home/viz/defensive-actions-thumb";
@@ -185,7 +186,12 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
             <div className="mb-2 flex items-start gap-2">
               <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/[0.05] bg-white/[0.03]">
                 {hero.photo_url ? (
-                  <Image src={hero.photo_url} alt={hero.full_name} fill sizes="48px" className="object-cover" />
+                  // unoptimized + crossOrigin: the card is wrapped in <Shareable>,
+                  // which captures it to a PNG via html-to-image. Serving the
+                  // Supabase URL directly (not via /_next/image) and tagging the
+                  // request CORS keeps the export canvas un-tainted so the photo
+                  // survives the snapshot — same fix the EPL stat cards carry.
+                  <Image src={hero.photo_url} alt={hero.full_name} fill sizes="48px" className="object-cover" unoptimized crossOrigin="anonymous" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-lg font-black text-white/20">
                     {hero.full_name.charAt(0)}
@@ -205,7 +211,7 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
             {sub && (
               <div className="flex min-w-0 items-center gap-1.5">
                 {hero.nation_badge && (
-                  <Image src={hero.nation_badge} alt="" width={13} height={13} className="shrink-0 object-contain" />
+                  <Image src={hero.nation_badge} alt="" width={13} height={13} className="shrink-0 object-contain" unoptimized crossOrigin="anonymous" />
                 )}
                 <p className="truncate text-[11px] text-white/30">{sub}</p>
               </div>
@@ -239,12 +245,35 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
     </div>
   );
 
-  return hero.slug ? (
+  const card = hero.slug ? (
     <Link href={wcPlayerHref(hero.slug)} className="block h-full">
       {body}
     </Link>
   ) : (
     <div className="h-full">{body}</div>
+  );
+
+  // Share / download — same affordance the EPL stat cards carry. <Shareable>
+  // overlays a bottom-right share button that snapshots the card to a PNG
+  // (native share sheet on mobile, download on desktop) with a flickstat.com
+  // watermark + an export-only context header.
+  const title = CATEGORY_TITLE[hero.category];
+  const slug = hero.slug ?? hero.normalized_name?.replace(/ /g, "-") ?? "player";
+
+  return (
+    <Shareable
+      filename={`flickstat-wc-${hero.category}-${slug}`}
+      shareTitle={`${title} · ${hero.full_name} — FlickStat`}
+      exportContext={
+        <>
+          <span>World Cup 2026</span>
+          <span>·</span>
+          <span>{title}</span>
+        </>
+      }
+    >
+      {card}
+    </Shareable>
   );
 }
 
