@@ -290,6 +290,27 @@ def write_odds_frame(frame: dict, lens_match_id: str) -> None:
         build_odds_row(frame, lens_match_id), on_conflict="lens_wc_match_id").execute()
 
 
+def build_ball_row(frame: dict, lens_match_id: str) -> dict:
+    """Pure transform: a `livedata` frame → the latest wc_live_ball row.
+    `coordinates` is the ball-path polyline ([{x,y}, ...]) for this ~5s tick."""
+    t = frame.get("time") or {}
+    return {
+        "lens_wc_match_id": lens_match_id,
+        "bsd_event_id": frame.get("event_id"),
+        "coordinates": frame.get("coordinates") or [],
+        "side": frame.get("side"),
+        "situation": frame.get("situation"),
+        "commentary": frame.get("commentary"),
+        "minute": t.get("minute"),
+        "updated_at": _now_iso(),
+    }
+
+
+def write_ball_frame(frame: dict, lens_match_id: str) -> None:
+    supabase.table("wc_live_ball").upsert(
+        build_ball_row(frame, lens_match_id), on_conflict="lens_wc_match_id").execute()
+
+
 def persist_frame(frame: dict, ftype: str, lens_match_id: str, counts: dict) -> None:
     """Route a parsed frame to the right live table."""
     if ftype == "event":
@@ -298,6 +319,9 @@ def persist_frame(frame: dict, ftype: str, lens_match_id: str, counts: dict) -> 
     elif ftype == "odds":
         write_odds_frame(frame, lens_match_id)
         counts["odds_writes"] += 1
+    elif ftype == "livedata":
+        # Ball trajectory + situation/commentary → latest-only wc_live_ball.
+        write_ball_frame(frame, lens_match_id)
     elif ftype == "subscribed":
         # The initial snapshot bundles the freshest event + odds (+ livedata
         # array). Parse the nested frames so the UI populates immediately.
@@ -310,7 +334,7 @@ def persist_frame(frame: dict, ftype: str, lens_match_id: str, counts: dict) -> 
         if isinstance(od, dict):
             write_odds_frame(od, lens_match_id)
             counts["odds_writes"] += 1
-    # livedata: raw-captured only for now (key-event timeline table is a fast-follow)
+    # (livedata is also raw-captured by capture_raw for replay/debug.)
 
 
 def refresh_clocks(event_ids: list[int], match_map: dict[int, str]) -> None:
