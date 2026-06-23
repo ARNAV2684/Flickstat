@@ -56,6 +56,7 @@ export async function WcTeamAnalytics({ team, accent }: { team: WcTeamProfile; a
             connections={a.pass_network.connections}
             teamName={name}
             teamColour={accent}
+            competitionLabel="World Cup 2026"
           />
         </Shareable>
       )}
