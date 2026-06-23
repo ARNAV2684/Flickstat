@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/browser";
+
+/**
+ * Live ball view. Renders a pitch with the ball's recent trajectory (the
+ * `coordinates` polyline from BSD's livedata feed, ~5s tick), the latest
+ * position as a marker, and the current situation + commentary. Latest-only:
+ * reads `wc_live_ball` (one row per match) via an initial fetch + Supabase
+ * Realtime. Renders nothing until ball data exists, so it's invisible
+ * pre-kickoff and for matches without the live feed.
+ */
+
+interface BallData {
+  coordinates: { x: number; y: number }[] | null;
+  side: string | null;
+  situation: string | null;
+  commentary: string | null;
+  minute: number | null;
+}
+
+export interface WcLiveBallProps {
+  lensMatchId: string;
+  homeColour?: string;
+  awayColour?: string;
+}
+
+// Pitch in SVG units (standard 105×68 ratio). BSD coordinates are 0–100 on
+// both axes, so scale each onto the pitch.
+const PW = 105;
+const PH = 68;
+const sx = (x: number) => (x / 100) * PW;
+const sy = (y: number) => (y / 100) * PH;
+
+const SITUATION_LABEL: Record<string, string> = {
+  safe: "In play",
+  attack: "Attack",
+  dangerous_attack: "Dangerous attack",
+  freekick: "Free kick",
+  corner: "Corner",
+  goalkick: "Goal kick",
+  throwin: "Throw-in",
+  penalty: "Penalty",
+  goal: "Goal!",
+  shot: "Shot",
+  match_ended: "Full time",
+};
+
+export function WcLiveBall({
+  lensMatchId,
+  homeColour = "#f5c518",
+  awayColour = "#38bdf8",
+}: WcLiveBallProps) {
+  const [ball, setBall] = useState<BallData | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+
+    supabase
+      .from("wc_live_ball")
+      .select("coordinates, side, situation, commentary, minute")
+      .eq("lens_wc_match_id", lensMatchId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data) setBall(data as BallData);
+      });
+
+    const channel = supabase
+      .channel(`wc-ball-${lensMatchId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wc_live_ball", filter: `lens_wc_match_id=eq.${lensMatchId}` },
+        (payload) => setBall(payload.new as BallData),
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [lensMatchId]);
+
+  const coords = ball?.coordinates ?? [];
+  if (!ball || coords.length === 0) return null;
+
+  const last = coords[coords.length - 1];
+  const ballColour = ball.side === "away" ? awayColour : homeColour;
+  const path = coords
+    .map((c, i) => `${i === 0 ? "M" : "L"} ${sx(c.x).toFixed(1)} ${sy(c.y).toFixed(1)}`)
+    .join(" ");
+  const situationText =
+    (ball.situation && (SITUATION_LABEL[ball.situation] ?? ball.situation)) || "In play";
+
+  return (
+    <section className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-white/45">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-400" />
+          Live ball
+        </span>
+        <span className="font-mono text-[11px] uppercase tracking-wide text-white/45">
+          {situationText}
+          {ball.minute != null ? ` · ${ball.minute}'` : ""}
+        </span>
+      </div>
+
+      <svg viewBox={`-2 -2 ${PW + 4} ${PH + 4}`} className="w-full" role="img" aria-label="Live ball position">
+        {/* pitch */}
+        <rect x={0} y={0} width={PW} height={PH} rx={1.5} fill="#0f2a17" stroke="rgba(255,255,255,0.14)" strokeWidth={0.4} />
+        <line x1={PW / 2} y1={0} x2={PW / 2} y2={PH} stroke="rgba(255,255,255,0.12)" strokeWidth={0.4} />
+        <circle cx={PW / 2} cy={PH / 2} r={9.15} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={0.4} />
+        {/* penalty boxes */}
+        <rect x={0} y={PH / 2 - 20.16} width={16.5} height={40.32} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={0.4} />
+        <rect x={PW - 16.5} y={PH / 2 - 20.16} width={16.5} height={40.32} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={0.4} />
+
+        {/* ball trajectory */}
+        {coords.length > 1 && (
+          <path d={path} fill="none" stroke={ballColour} strokeWidth={0.7} strokeOpacity={0.55} strokeLinejoin="round" strokeLinecap="round" />
+        )}
+        {/* latest ball position */}
+        <circle cx={sx(last.x)} cy={sy(last.y)} r={1.9} fill={ballColour}>
+          <animate attributeName="r" values="1.9;2.8;1.9" dur="1.5s" repeatCount="indefinite" />
+        </circle>
+      </svg>
+
+      {ball.commentary && (
+        <p className="mt-3 text-center text-[13px] italic text-white/55">{ball.commentary}</p>
+      )}
+    </section>
+  );
+}
