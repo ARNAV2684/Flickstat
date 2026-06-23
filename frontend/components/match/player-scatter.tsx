@@ -284,20 +284,20 @@ export function PlayerScatter({
         </p>
 
         {/* Team names + score */}
-        <div className="flex items-center justify-center gap-3.5 mb-1">
+        <div className="flex items-center justify-center gap-3 md:gap-4 mb-1.5">
           <div className="flex-1 text-center">
-            <div className="flex items-center justify-center gap-1.5">
-              {homeBadge && <Image src={homeBadge} alt={homeTeam} width={16} height={16} className="object-contain" unoptimized crossOrigin="anonymous" />}
-              <span className="text-[13px] font-extrabold tracking-tight" style={{ color: homeColour + "a8" }}>
+            <div className="flex items-center justify-center gap-2">
+              {homeBadge && <Image src={homeBadge} alt={homeTeam} width={24} height={24} className="object-contain w-5 h-5 md:w-6 md:h-6" unoptimized crossOrigin="anonymous" />}
+              <span className="text-[16px] md:text-[19px] font-extrabold tracking-tight" style={{ color: homeColour + "d8" }}>
                 {homeTeam}
               </span>
             </div>
           </div>
-          <span className="font-mono text-[10px] font-extrabold text-white/[0.12] w-8 text-center shrink-0">vs</span>
+          <span className="font-mono text-[12px] md:text-[13px] font-bold uppercase tracking-[1px] text-white/25 shrink-0">vs</span>
           <div className="flex-1 text-center">
-            <div className="flex items-center justify-center gap-1.5">
-              {awayBadge && <Image src={awayBadge} alt={awayTeam} width={16} height={16} className="object-contain" unoptimized crossOrigin="anonymous" />}
-              <span className="text-[13px] font-extrabold tracking-tight" style={{ color: awayColour + "a8" }}>
+            <div className="flex items-center justify-center gap-2">
+              {awayBadge && <Image src={awayBadge} alt={awayTeam} width={24} height={24} className="object-contain w-5 h-5 md:w-6 md:h-6" unoptimized crossOrigin="anonymous" />}
+              <span className="text-[16px] md:text-[19px] font-extrabold tracking-tight" style={{ color: awayColour + "d8" }}>
                 {awayTeam}
               </span>
             </div>
@@ -305,7 +305,7 @@ export function PlayerScatter({
         </div>
 
         {homeScore !== null && awayScore !== null && (
-          <p className="font-mono text-[28px] font-black text-center text-white/80 tracking-[6px] mb-1">
+          <p className="font-mono text-[30px] md:text-[34px] font-black text-center text-white/85 tracking-[6px] mb-1">
             {homeScore} &mdash; {awayScore}
           </p>
         )}
