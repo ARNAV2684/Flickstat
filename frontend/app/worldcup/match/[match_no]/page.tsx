@@ -10,6 +10,7 @@ import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
 import { WcMatchAnalysis } from "@/components/world-cup/wc-match-analysis";
 import { WcLiveRegion } from "@/components/world-cup/wc-live-region";
+import { WcLiveBall } from "@/components/world-cup/wc-live-ball";
 import { WcMatchOdds } from "@/components/world-cup/wc-match-odds";
 import { PredictCta } from "@/components/predict/predict-cta";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
@@ -112,6 +113,11 @@ export default async function WcMatchPage({
                 lensMatchId={match.lens_wc_match_id}
                 homeName={homeName}
                 awayName={awayName}
+              />
+              <WcLiveBall
+                lensMatchId={match.lens_wc_match_id}
+                homeColour={lightenIfVisible(match.home?.colour_primary ?? NEUTRAL)}
+                awayColour={lightenIfVisible(match.away?.colour_primary ?? NEUTRAL)}
               />
               <WcMatchOdds
                 lensMatchId={match.lens_wc_match_id}
