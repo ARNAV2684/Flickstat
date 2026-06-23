@@ -448,6 +448,13 @@ _BSD_ALIASES: dict[str, str] = {
     "bono": "Yassine Bounou",   # Morocco GK
 }
 
+# BSD TEAM-name aliases — provider names that don't normalize to the canonical
+# country. Keys/values are re-normalized at runtime. Mirrors _WS_TEAM_ALIASES.
+_BSD_TEAM_ALIASES: dict[str, str] = {
+    "Cabo Verde": "Cape Verde",
+    "Côte d'Ivoire": "Ivory Coast",
+}
+
 
 def _bsd_surname(name: str) -> str | None:
     """Extract surname when the BSD name looks like '<initials> <surname>'.
@@ -494,6 +501,13 @@ def resolve_teams_bsd() -> dict[int, str]:
         if bsd_tid in bridged:
             continue
         lens = by_norm.get(normalize_name(name))
+        if lens is None:
+            # Explicit alias (e.g. "Cabo Verde" → Cape Verde,
+            # "Côte d'Ivoire" → Ivory Coast) before the fuzzy fallback.
+            for raw, canon in _BSD_TEAM_ALIASES.items():
+                if normalize_name(name) == normalize_name(raw):
+                    lens = by_norm.get(normalize_name(canon))
+                    break
         if lens is None:
             # Light fuzz fallback for cases like "USA" vs "United States" (rare —
             # the BSD team name is generally the official short country name).
@@ -684,12 +698,16 @@ def phase_bsd() -> None:
 # pass-network / heatmap readers can resolve match_id_ws → lens_wc_match_id.
 # Without this the WhoScored events are orphaned.
 
-# WhoScored country name → canonical wc_teams.normalized_name, for the only two WS
-# names that don't match after normalization (all other 46 match exactly). Keyed
-# on the RAW name (re-normalized at runtime so it tracks normalize_name's rules).
+# WhoScored country name → canonical wc_teams.normalized_name, for the WS names
+# that don't match after normalization (all others match exactly). Keyed on the
+# RAW name (re-normalized at runtime so it tracks normalize_name's rules).
+# NOTE "Cabo Verde": WhoScored renamed Cape Verde mid-tournament, so its events
+# carry "Cabo Verde" while the canonical team is "Cape Verde" — without this
+# alias the match bridge stores a stale name and team analytics drop Cape Verde.
 _WS_TEAM_ALIASES = {
     "Republic of Korea": "South Korea",
     "Bosnia and Herzegovina": "Bosnia",
+    "Cabo Verde": "Cape Verde",
 }
 
 
