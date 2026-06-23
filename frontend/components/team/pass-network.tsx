@@ -96,8 +96,12 @@ export function PassNetwork({ players, connections, teamName, teamColour }: Prop
           <div>
             <h2 className="text-xl font-extrabold tracking-tight leading-tight">
               {teamName.split(" ")[0]}
-              <br />
-              {teamName.split(" ").slice(1).join(" ") || "FC"}
+              {teamName.split(" ").length > 1 && (
+                <>
+                  <br />
+                  {teamName.split(" ").slice(1).join(" ")}
+                </>
+              )}
             </h2>
             <p className="text-[10px] text-white/45 font-medium mt-0.5">
               Season average positions · All matches
