@@ -101,13 +101,17 @@ function ordinal(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-/* ── SVG constants ── */
-const CW = 420;
-const CH = 340;
-const ML = 46;
-const MR = 18;
-const MT = 14;
-const MB = 38;
+/* ── SVG geometry ──
+   Higher internal resolution than the old 420×340 so that when the chart
+   stretches to the card width on desktop it scales down (crisp) instead of up
+   (chunky). All type / strokes / radii are tuned as a small fraction of this
+   box so they read fine and refined at full width. */
+const CW = 760;
+const CH = 600;
+const ML = 80;
+const MR = 30;
+const MT = 26;
+const MB = 64;
 const PW = CW - ML - MR;
 const PH = CH - MT - MB;
 
@@ -134,8 +138,6 @@ export function PlayerScatter({
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-
-  if (!players.length) return null;
 
   const colourMap: Record<string, string> = {
     [homeTeam]: homeColour,
@@ -169,6 +171,47 @@ export function PlayerScatter({
 
   // Minutes range for dot sizing
   const maxMinutes = Math.max(1, ...players.map((p) => p.minutes_played));
+  const dotR = useCallback(
+    (p: MatchPlayerStat) => 4 + (p.minutes_played / maxMinutes) * 6.5,
+    [maxMinutes],
+  );
+
+  // De-clutter: fan out players sharing the EXACT same (x,y) so a stack of
+  // zeros doesn't render as one blob. Data positions are otherwise untouched.
+  const jitter = useMemo(() => {
+    const groups = new Map<string, number[]>();
+    filtered.forEach((p, i) => {
+      const key = `${p[xKey]}:${p[yKey]}`;
+      const arr = groups.get(key);
+      if (arr) arr.push(i);
+      else groups.set(key, [i]);
+    });
+    const offs = new Map<number, { dx: number; dy: number }>();
+    for (const idxs of groups.values()) {
+      if (idxs.length < 2) continue;
+      const rad = Math.min(11, 5 + idxs.length * 0.9);
+      idxs.forEach((i, k) => {
+        const ang = (2 * Math.PI * k) / idxs.length - Math.PI / 2;
+        offs.set(i, { dx: Math.cos(ang) * rad, dy: Math.sin(ang) * rad });
+      });
+    }
+    return offs;
+  }, [filtered, xKey, yKey]);
+
+  // Final on-canvas position for a dot (scale + jitter, clamped to plot).
+  const pos = useCallback(
+    (idx: number) => {
+      const p = filtered[idx];
+      const j = jitter.get(idx);
+      const r = dotR(p);
+      const cx = Math.max(ML + r, Math.min(ML + PW - r, sx(p[xKey]) + (j?.dx ?? 0)));
+      const cy = Math.max(MT + r, Math.min(MT + PH - r, sy(p[yKey]) + (j?.dy ?? 0)));
+      return { cx, cy };
+    },
+    // sx/sy are derived from xKey/yKey/xMax/yMax each render — safe to omit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filtered, jitter, dotR, xKey, yKey, xMax, yMax],
+  );
 
   // Sort: selected last (renders on top)
   const sortedIndices = useMemo(() => {
@@ -184,7 +227,7 @@ export function PlayerScatter({
   const currentPreset = PRESETS.find((p) => p.label === activePreset && p.x === xKey && p.y === yKey);
 
   const handleHover = useCallback(
-    (idx: number, e: React.MouseEvent) => {
+    (idx: number) => {
       setHovered(idx);
       const wrap = wrapRef.current;
       const svgEl = svgRef.current;
@@ -194,9 +237,7 @@ export function PlayerScatter({
       const svgR = svgEl.getBoundingClientRect();
       const scX = svgR.width / CW;
       const scY = svgR.height / CH;
-      const p = filtered[idx];
-      const cx = sx(p[xKey]);
-      const cy = sy(p[yKey]);
+      const { cx, cy } = pos(idx);
 
       let left = (svgR.left - wrapR.left) + cx * scX + 16;
       const top = (svgR.top - wrapR.top) + cy * scY - 20;
@@ -204,7 +245,7 @@ export function PlayerScatter({
 
       setTipPos({ left, top });
     },
-    [filtered, xKey, yKey],
+    [pos],
   );
 
   const handlePreset = (preset: StoryPreset) => {
@@ -221,10 +262,15 @@ export function PlayerScatter({
     setSelected(null);
   };
 
+  if (!players.length) return null;
+
   // Insight text
   const insightPlayer = selected !== null ? filtered[selected] : null;
-
   const hoveredPlayer = hovered !== null ? filtered[hovered] : null;
+
+  // Quadrant split coordinates (the avg crosshair)
+  const mx = sx(xMean);
+  const my = sy(yMean);
 
   return (
     <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
@@ -348,9 +394,22 @@ export function PlayerScatter({
         <svg ref={svgRef} viewBox={`0 0 ${CW} ${CH}`} className="w-full block relative z-[1]" style={{ overflow: "visible" }}>
           <defs>
             <filter id="dotGlow">
-              <feGaussianBlur stdDeviation="4" />
+              <feGaussianBlur stdDeviation="5" />
+            </filter>
+            <filter id="dotShadow" x="-60%" y="-60%" width="220%" height="220%">
+              <feDropShadow dx="0" dy="1" stdDeviation="1.4" floodColor="rgba(0,0,0,0.5)" />
             </filter>
           </defs>
+
+          {/* Quadrant wash — faint emphasis on the top-right "elite" cell when a
+              story preset is active, so the eye lands on the standout players. */}
+          {currentPreset && (
+            <>
+              <rect x={mx} y={MT} width={ML + PW - mx} height={my - MT} fill="rgba(255,255,255,0.022)" />
+              <rect x={ML} y={MT} width={mx - ML} height={my - MT} fill="rgba(255,255,255,0.006)" />
+              <rect x={mx} y={my} width={ML + PW - mx} height={MT + PH - my} fill="rgba(255,255,255,0.006)" />
+            </>
+          )}
 
           {/* Grid lines */}
           {Array.from({ length: yTicks + 1 }, (_, i) => {
@@ -358,8 +417,8 @@ export function PlayerScatter({
             const y = sy(v);
             return (
               <g key={`yg-${i}`}>
-                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" />
-                <text x={ML - 6} y={y + 3} textAnchor="end" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(255,255,255,0.45)">
+                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(255,255,255,0.035)" strokeWidth="0.8" />
+                <text x={ML - 9} y={y + 4} textAnchor="end" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(255,255,255,0.4)">
                   {Math.round(v)}
                 </text>
               </g>
@@ -370,8 +429,8 @@ export function PlayerScatter({
             const x = sx(v);
             return (
               <g key={`xg-${i}`}>
-                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" />
-                <text x={x} y={MT + PH + 14} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(255,255,255,0.45)">
+                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(255,255,255,0.035)" strokeWidth="0.8" />
+                <text x={x} y={MT + PH + 20} textAnchor="middle" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(255,255,255,0.4)">
                   {Math.round(v * 10) / 10}
                 </text>
               </g>
@@ -379,44 +438,40 @@ export function PlayerScatter({
           })}
 
           {/* Axes */}
-          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(255,255,255,0.12)" strokeWidth="0.7" />
-          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(255,255,255,0.12)" strokeWidth="0.7" />
+          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
 
           {/* Axis labels */}
-          <text x={ML + PW / 2} y={CH - 4} textAnchor="middle" fontFamily="monospace" fontSize="9.5" fontWeight="700" fill="rgba(255,255,255,0.55)" letterSpacing="1.2">
+          <text x={ML + PW / 2} y={CH - 6} textAnchor="middle" fontFamily="monospace" fontSize="12" fontWeight="700" fill="rgba(255,255,255,0.5)" letterSpacing="1.6">
             {LABELS[xKey].toUpperCase()}
           </text>
           <text
-            x="10" y={MT + PH / 2} textAnchor="middle" fontFamily="monospace" fontSize="9.5" fontWeight="700"
-            fill="rgba(255,255,255,0.55)" letterSpacing="1.2"
-            transform={`rotate(-90 10 ${MT + PH / 2})`}
+            x="18" y={MT + PH / 2} textAnchor="middle" fontFamily="monospace" fontSize="12" fontWeight="700"
+            fill="rgba(255,255,255,0.5)" letterSpacing="1.6"
+            transform={`rotate(-90 18 ${MT + PH / 2})`}
           >
             {LABELS[yKey].toUpperCase()}
           </text>
 
           {/* Mean crosshairs */}
-          <line x1={sx(xMean)} y1={MT} x2={sx(xMean)} y2={MT + PH} stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
-          <line x1={ML} y1={sy(yMean)} x2={ML + PW} y2={sy(yMean)} stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
-          <text x={sx(xMean) + 4} y={MT + 11} fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(255,255,255,0.45)">avg</text>
-          <text x={ML + PW - 3} y={sy(yMean) - 4} textAnchor="end" fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(255,255,255,0.45)">avg</text>
+          <line x1={mx} y1={MT} x2={mx} y2={MT + PH} stroke="rgba(255,255,255,0.07)" strokeWidth="1" strokeDasharray="5 5" />
+          <line x1={ML} y1={my} x2={ML + PW} y2={my} stroke="rgba(255,255,255,0.07)" strokeWidth="1" strokeDasharray="5 5" />
+          <text x={mx + 5} y={MT + 13} fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(255,255,255,0.4)">avg</text>
+          <text x={ML + PW - 4} y={my - 5} textAnchor="end" fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(255,255,255,0.4)">avg</text>
 
           {/* Quadrant labels (only for active preset) */}
           {currentPreset && (
             <>
-              {/* TR: high X, high Y */}
-              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={mx + (ML + PW - mx) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.34)" letterSpacing="0.5">
                 {currentPreset.quadrants[0]}
               </text>
-              {/* TL: low X, high Y */}
-              <text x={ML + (sx(xMean) - ML) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={ML + (mx - ML) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.26)" letterSpacing="0.5">
                 {currentPreset.quadrants[1]}
               </text>
-              {/* BR: high X, low Y */}
-              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={mx + (ML + PW - mx) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.26)" letterSpacing="0.5">
                 {currentPreset.quadrants[2]}
               </text>
-              {/* BL: low X, low Y */}
-              <text x={ML + (sx(xMean) - ML) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={ML + (mx - ML) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.26)" letterSpacing="0.5">
                 {currentPreset.quadrants[3]}
               </text>
             </>
@@ -424,24 +479,35 @@ export function PlayerScatter({
 
           {/* Player dots — size scaled by minutes played */}
           {(() => {
-            // Pre-compute label positions with collision avoidance
-            const LABEL_H = 11; // approximate text height
-            const LABEL_MIN_GAP = 2;
+            // Pre-compute label positions with collision avoidance. Only the
+            // strongest few players get a name so the canvas stays clean.
+            const LABEL_H = 13;
+            const LABEL_MIN_GAP = 3;
             type LabelEntry = { idx: number; cx: number; cy: number; r: number; labelY: number; surname: string };
-            const outlierLabels: LabelEntry[] = [];
+            const candidates: LabelEntry[] = [];
 
             for (const idx of sortedIndices) {
               const p = filtered[idx];
-              const cx = sx(p[xKey]);
-              const cy = sy(p[yKey]);
-              const minNorm = p.minutes_played / maxMinutes;
-              const baseR = 2.5 + minNorm * 4.5;
+              const { cx, cy } = pos(idx);
+              const r = dotR(p);
               const isOutlier = p[xKey] >= xThresh || p[yKey] >= yThresh;
               if (isOutlier && idx !== selected) {
                 const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
-                outlierLabels.push({ idx, cx, cy, r: baseR, labelY: cy - baseR - 5, surname });
+                candidates.push({ idx, cx, cy, r, labelY: cy - r - 6, surname });
               }
             }
+
+            // Keep the top 8 by distance from the plot origin (most standout).
+            candidates.sort((a, b) => (b.cx - b.cy) - (a.cx - a.cy));
+            const MAX_LABELS = 8;
+            const outlierLabels = candidates
+              .slice(0)
+              .sort((a, b) => {
+                const da = Math.hypot(a.cx - ML, MT + PH - a.cy);
+                const db = Math.hypot(b.cx - ML, MT + PH - b.cy);
+                return db - da;
+              })
+              .slice(0, MAX_LABELS);
 
             // Sort labels top-to-bottom for nudging
             outlierLabels.sort((a, b) => a.labelY - b.labelY);
@@ -451,11 +517,9 @@ export function PlayerScatter({
               for (let j = 0; j < i; j++) {
                 const a = outlierLabels[j];
                 const b = outlierLabels[i];
-                // Check horizontal proximity (labels within ~50px of each other)
-                if (Math.abs(a.cx - b.cx) < 50) {
+                if (Math.abs(a.cx - b.cx) < 70) {
                   const overlap = (a.labelY + LABEL_H + LABEL_MIN_GAP) - b.labelY;
                   if (overlap > 0) {
-                    // Push b down, a up
                     outlierLabels[j] = { ...a, labelY: a.labelY - overlap / 2 };
                     outlierLabels[i] = { ...b, labelY: b.labelY + overlap / 2 };
                   }
@@ -467,38 +531,32 @@ export function PlayerScatter({
 
             return sortedIndices.map((idx) => {
               const p = filtered[idx];
-              const cx = sx(p[xKey]);
-              const cy = sy(p[yKey]);
+              const { cx, cy } = pos(idx);
               const col = colourMap[p.team] ?? "#888";
               const isSel = idx === selected;
-
-              const minNorm = p.minutes_played / maxMinutes;
-              const baseR = 2.5 + minNorm * 4.5;
+              const baseR = dotR(p);
               const r = isSel ? baseR + 4 : baseR;
-
               const label = labelMap.get(idx);
 
               return (
                 <g key={`${p.name}-${idx}`}>
-                  {isSel && (
+                  {isSel ? (
                     <>
-                      <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#dotGlow)" />
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(255,255,255,0.5)" strokeWidth={2} />
-                      <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(255,255,255,0.92)">
+                      <circle cx={cx} cy={cy} r={r + 12} fill={col} opacity={0.07} filter="url(#dotGlow)" />
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.92} stroke="rgba(255,255,255,0.55)" strokeWidth={2.2} filter="url(#dotShadow)" />
+                      <text x={cx} y={cy - r - 8} textAnchor="middle" fontSize="13" fontWeight="800" fill="rgba(255,255,255,0.95)">
                         {p.name}
                       </text>
                     </>
-                  )}
-                  {!isSel && (
+                  ) : (
                     <>
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.55} stroke="rgba(0,0,0,0.25)" strokeWidth={0.5} />
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.82} stroke="rgba(255,255,255,0.14)" strokeWidth={0.9} filter="url(#dotShadow)" />
                       {label && (
                         <>
-                          {/* Connector line from dot to nudged label */}
-                          {Math.abs(label.labelY - (cy - baseR - 5)) > 3 && (
-                            <line x1={cx} y1={cy - baseR - 1} x2={cx} y2={label.labelY + 3} stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
+                          {Math.abs(label.labelY - (cy - baseR - 6)) > 3 && (
+                            <line x1={cx} y1={cy - baseR - 1.5} x2={cx} y2={label.labelY + 3} stroke="rgba(255,255,255,0.18)" strokeWidth="0.7" />
                           )}
-                          <text x={cx} y={label.labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.62)">
+                          <text x={cx} y={label.labelY} textAnchor="middle" fontSize="11" fontWeight="700" fill="rgba(255,255,255,0.66)">
                             {label.surname}
                           </text>
                         </>
@@ -507,9 +565,9 @@ export function PlayerScatter({
                   )}
                   {/* Hit area */}
                   <circle
-                    cx={cx} cy={cy} r={14} fill="transparent" className="cursor-pointer"
+                    cx={cx} cy={cy} r={20} fill="transparent" className="cursor-pointer"
                     onClick={() => setSelected(selected === idx ? null : idx)}
-                    onMouseEnter={(e) => handleHover(idx, e)}
+                    onMouseEnter={() => handleHover(idx)}
                     onMouseLeave={() => setHovered(null)}
                   />
                 </g>
@@ -578,10 +636,7 @@ export function PlayerScatter({
       </div>
 
       {/* Insight bar ── mb-14 (56px) reserves a bottom strip for the
-          Shareable share button (right) and watermark (left) when wrapped.
-          Outer card uses overflow-hidden so a plain pb on the wrapper
-          won't work; pushing the insight bar up via mb is the parallel
-          treatment used on the home-page SeasonPlayerScatter. */}
+          Shareable share button (right) and watermark (left) when wrapped. */}
       <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
         {insightPlayer ? (
           <span>
