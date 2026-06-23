@@ -22,9 +22,17 @@ interface Props {
   connections: Connection[];
   teamName: string;
   teamColour: string | null;
+  /** Header competition + season line. Defaults to EPL; WC passes "World Cup 2026". */
+  competitionLabel?: string;
 }
 
-export function PassNetwork({ players, connections, teamName, teamColour }: Props) {
+export function PassNetwork({
+  players,
+  connections,
+  teamName,
+  teamColour,
+  competitionLabel = "2025/26 · Premier League",
+}: Props) {
   const colour = teamColour ?? "#DA291C";
   const [filter, setFilter] = useState<"all" | "top">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -90,7 +98,7 @@ export function PassNetwork({ players, connections, teamName, teamColour }: Prop
 
       <div className="relative z-[1] px-5 pt-5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-3.5">
-          Pass Network · 2025/26 · Premier League
+          Pass Network · {competitionLabel}
         </p>
         <div className="flex justify-between items-start mb-1">
           <div>
