@@ -14,6 +14,7 @@ import { WcHero } from "@/components/world-cup/wc-hero";
 import { GroupsGrid } from "@/components/world-cup/groups-grid";
 import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
 import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
+import { WcStandoutGrades } from "@/components/world-cup/wc-standout-grades";
 import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
 import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
 import { WcLastDance } from "@/components/world-cup/wc-last-dance";
@@ -63,6 +64,8 @@ export async function WcHubContent() {
         {/* 2 — tournament top performers, right under the live score (fills in
             once matches finish; renders null pre-data). */}
         <WcMatchdayHeroes heroes={heroes} />
+        {/* 2.5 — Flickstat Grades standout leaderboards (renders null pre-data). */}
+        <WcStandoutGrades />
         {/* 3 — what's next + what just happened. */}
         <WcFixturesStrip upcoming={upcoming} results={results} />
         {/* 4 — trending highlights complete the matchday catch-up block:

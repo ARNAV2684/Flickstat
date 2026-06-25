@@ -51,7 +51,7 @@ STEP_NAMES = {
     4: "WhoScored lineups",
     5: "Recompute standings",
     6: "Resolver pass (BSD players + WS matches + WS lineups)",
-    7: "Ingest WC YouTube media + revalidate frontend",
+    7: "Ingest WC media + refresh radar MV + revalidate frontend",
 }
 
 DEPENDENCIES = {
@@ -180,6 +180,16 @@ def run_step_7(dry_run: bool) -> None:
             log.warning(f"  WC media ingest failed (non-fatal): {e}")
     else:
         log.warning("  SUPABASE_URL/KEY not set — skipping WC media ingest")
+
+    # Refresh the player-radar materialized view (migration 0025) so the player
+    # pages read up-to-date percentiles without computing them on each request.
+    # CONCURRENTLY → never blocks reads; non-fatal so a refresh hiccup can't
+    # abort the cache bust.
+    try:
+        supabase.rpc("refresh_wc_player_radar").execute()
+        log.info("  OK Refreshed mv_wc_player_radar")
+    except Exception as e:
+        log.warning(f"  mv_wc_player_radar refresh failed (non-fatal): {e}")
 
     secret = os.environ.get("REVALIDATE_SECRET")
     base_url = os.environ.get("FRONTEND_URL", "https://www.flickstat.com")

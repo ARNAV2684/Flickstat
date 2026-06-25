@@ -389,11 +389,22 @@ export function buildCompareTable(
   b: PlayerCompareInput,
   positionCat: PositionCategory,
   mode: StatViewMode,
+  /**
+   * Optional set of stat labels to omit entirely (not render as "—"). Used by
+   * the WC flow to drop rows it has no data source for (e.g. Long Ball Accuracy),
+   * so a missing metric doesn't read as the player being bad at it. EPL passes
+   * nothing → full table unchanged.
+   */
+  hide?: ReadonlySet<string>,
 ): CompareCategory[] {
-  return STAT_GROUPS[positionCat].map((group) => ({
-    label: group.label,
-    rows: group.stats.map((stat) => buildRow(stat, a, b, positionCat, mode)),
-  }));
+  return STAT_GROUPS[positionCat]
+    .map((group) => ({
+      label: group.label,
+      rows: group.stats
+        .filter((stat) => !hide?.has(stat.label))
+        .map((stat) => buildRow(stat, a, b, positionCat, mode)),
+    }))
+    .filter((cat) => cat.rows.length > 0);
 }
 
 function buildRow(

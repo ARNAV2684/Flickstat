@@ -9,6 +9,12 @@ import { WcSeasonTotals } from "@/components/world-cup/wc-season-totals";
 import { WcSeasonFormTable } from "@/components/world-cup/wc-season-form";
 import { WcJourney } from "@/components/world-cup/wc-player-journey";
 import { WcPlayerMaps } from "@/components/world-cup/wc-player-maps";
+import { WcPlayerRadar } from "@/components/world-cup/wc-player-radar";
+import { WcPlayerGrades } from "@/components/world-cup/wc-player-grades";
+import { WcPlayerBadges } from "@/components/world-cup/wc-player-badges";
+import { WcCompareButton } from "@/components/world-cup/wc-compare-button";
+import { getWcCompareCandidates } from "@/lib/queries/wc/compare";
+import { wcPositionBucket } from "@/lib/utils/wc-radar-axes";
 import { WcTournamentStats } from "@/components/world-cup/wc-tournament-stats";
 import { WcTrophyCabinet } from "@/components/world-cup/wc-trophy-cabinet";
 import { WcTrophyList } from "@/components/world-cup/wc-trophy-list";
@@ -56,6 +62,16 @@ export default async function WcPlayerPage({ params }: PageProps) {
       ACCENT_FALLBACK,
   );
 
+  // Head-to-head compare candidates — same position bucket, radar-pool only.
+  // Show the Compare button only when THIS player is in the pool (otherwise the
+  // comparison radar would collapse to an empty polygon).
+  const compareCandidates = await getWcCompareCandidates(
+    wcPositionBucket(player.position),
+  );
+  const canCompare = compareCandidates.some(
+    (c) => c.lens_wc_player_id === player.lens_wc_player_id,
+  );
+
   return (
     <div className="min-h-screen relative">
       {/* Nation-colour ambient glow */}
@@ -96,6 +112,23 @@ export default async function WcPlayerPage({ params }: PageProps) {
         <div className="space-y-8 stagger-children">
           <WcPlayerHeader player={player} accent={accent} />
 
+          {/* Flickstat Grade badges — standout-aspect chips (data-gated). */}
+          <WcPlayerBadges player={player} />
+
+          {/* Tournament radar — percentile profile vs this WC's pool (data-gated).
+              Sits directly under the header as the player's at-a-glance profile. */}
+          <WcPlayerRadar player={player} />
+
+          {/* Head-to-head compare entry (same-position picker → overlay radar). */}
+          {canCompare && (
+            <WcCompareButton
+              currentPlayerSlug={player.slug}
+              currentPlayerName={player.full_name}
+              candidates={compareCandidates}
+              teamColour={accent}
+            />
+          )}
+
           {/* Dual cross-link → EPL club profile (deep match viz) */}
           {player.eplSlug && (
             <Link
@@ -117,6 +150,9 @@ export default async function WcPlayerPage({ params }: PageProps) {
 
           {/* Tournament totals (this World Cup) lead; club-season stats follow. */}
           <WcTournamentStats player={player} />
+
+          {/* Flickstat Grade — proprietary aspect scores + overall (data-gated). */}
+          <WcPlayerGrades player={player} />
 
           {player.seasonTotals && <WcSeasonTotals totals={player.seasonTotals} />}
 

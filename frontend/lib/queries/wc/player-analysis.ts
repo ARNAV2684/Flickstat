@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
 import type { Shot } from "@/types/feed";
-import type { PassEvent, TouchEvent, DefensiveAction, PlayerEventStats, GoalkeeperEvent } from "@/types/player";
+import type { PassEvent, TouchEvent, DefensiveAction, PlayerEventStats, GoalkeeperEvent, RadarData } from "@/types/player";
 import type { TeamBadge } from "@/components/player/match-filter-strip";
 
 /**
@@ -77,6 +77,35 @@ async function playerExternals(
     } else if (r.provider === "whoscored") wsId = r.external_id;
   }
   return { bsdIds, wsId };
+}
+
+/**
+ * Tournament-scoped player radar — percentile profile vs this World Cup's pool,
+ * position-bucketed and minutes-floored (see migration 0025 `mv_wc_player_radar`).
+ * Returns the SAME shape as the EPL `getPlayerRadar` so the shared radar
+ * components render unchanged. Null when the player is below the minutes floor
+ * or has no tournament data yet (RPC returns `{}` → gated out by the caller).
+ */
+async function _getWcPlayerRadarCached(lensPlayerId: string): Promise<RadarData | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", "wc-player-radar");
+
+  const { data, error } = await supabase.rpc("get_wc_player_radar", {
+    p_lens_wc_player_id: lensPlayerId,
+  });
+  if (error) throw new Error(`getWcPlayerRadar RPC failed: ${error.message}`);
+  // The RPC returns `{}` for players below the floor / not yet in the pool.
+  if (!data || !(data as RadarData).position_category) return null;
+  return data as RadarData;
+}
+
+export async function getWcPlayerRadar(lensPlayerId: string): Promise<RadarData | null> {
+  return safeFallback(
+    () => _getWcPlayerRadarCached(lensPlayerId),
+    null,
+    "getWcPlayerRadar",
+  );
 }
 
 /** WhoScored match-id → {home, away, date} with CANONICAL team names (wc_teams
@@ -357,17 +386,41 @@ async function _getWcPlayerEventStatsCached(
   if (!wsId) return null;
   const { data, error } = await supabase
     .from("wc_raw_whoscored_events_players")
-    .select("event_type, outcome, is_key_pass, is_progressive, card_type")
+    .select("event_type, outcome, is_key_pass, is_progressive, card_type, x, y, end_x, end_y")
     .eq("player_id_ws", wsId);
   if (error) throw new Error(`getWcPlayerEventStats failed: ${error.message}`);
   const rows = (data ?? []) as {
     event_type: string; outcome: string | null;
     is_key_pass: boolean | null; is_progressive: boolean | null; card_type: string | null;
+    x: number | null; y: number | null; end_x: number | null; end_y: number | null;
   }[];
   if (rows.length === 0) return null;
 
   const c = (t: string) => rows.filter((r) => r.event_type === t).length;
   const cs = (t: string) => rows.filter((r) => r.event_type === t && r.outcome === "Successful").length;
+
+  // Geometric stats from WhoScored coords (0–100, attack-normalised left→right).
+  // Penalty box ≈ x≥83 & 21.1≤y≤78.9; final third ≈ x≥66.7.
+  const inBox = (x: number | null, y: number | null) =>
+    x != null && y != null && x >= 83 && y >= 21.1 && y <= 78.9;
+  const inFinal3 = (x: number | null) => x != null && x >= 66.7;
+  const TOUCH = new Set(["Pass", "BallTouch", "TakeOn", "Goal", "MissedShots", "SavedShot", "ShotOnPost"]);
+  let passesIntoBox = 0, passesIntoFinalThird = 0, possInPenArea = 0, crossesAtt = 0, crossesComp = 0;
+  for (const r of rows) {
+    if (TOUCH.has(r.event_type) && inBox(r.x, r.y)) possInPenArea++;
+    if (r.event_type !== "Pass") continue;
+    const ok = r.outcome === "Successful";
+    const endBox = inBox(r.end_x, r.end_y);
+    const startBox = inBox(r.x, r.y);
+    if (ok && inFinal3(r.end_x) && !inFinal3(r.x)) passesIntoFinalThird++;
+    if (ok && endBox && !startBox) passesIntoBox++;
+    // Cross ≈ pass from a wide final-third channel into the box.
+    const wide = r.y != null && (r.y <= 21.1 || r.y >= 78.9);
+    if (wide && inFinal3(r.x) && endBox) {
+      crossesAtt++;
+      if (ok) crossesComp++;
+    }
+  }
   const SHOT_TYPES = ["Goal", "MissedShots", "SavedShot", "ShotOnPost"];
 
   return {
@@ -394,16 +447,19 @@ async function _getWcPlayerEventStatsCached(
     yellow_cards: rows.filter((r) => r.event_type === "Card" && r.card_type === "Yellow").length,
     straight_red_cards: rows.filter((r) => r.event_type === "Card" && r.card_type === "Red").length,
     second_yellow_cards: 0,
-    fouls_committed: c("Foul"),
-    fouls_won: 0,
+    // WhoScored logs a paired Foul event per foul: the committer's row is
+    // outcome='Unsuccessful', the fouled player's is 'Successful'. (Counting all
+    // Foul events double-counted committed fouls and zeroed fouls won.)
+    fouls_committed: rows.filter((r) => r.event_type === "Foul" && r.outcome === "Unsuccessful").length,
+    fouls_won: rows.filter((r) => r.event_type === "Foul" && r.outcome === "Successful").length,
     dispossessions: c("Dispossessed"),
     challenges_lost: c("Challenge"),
     blocked_passes: c("BlockedPass"),
-    passes_into_box: 0,
-    passes_into_final_third: 0,
-    crosses_attempted: 0,
-    crosses_completed: 0,
-    poss_in_pen_area: 0,
+    passes_into_box: passesIntoBox,
+    passes_into_final_third: passesIntoFinalThird,
+    crosses_attempted: crossesAtt,
+    crosses_completed: crossesComp,
+    poss_in_pen_area: possInPenArea,
     subs_on: 0,
     subs_off: 0,
   } satisfies PlayerEventStats;
@@ -413,6 +469,80 @@ export async function getWcPlayerEventStats(
   lensPlayerId: string,
 ): Promise<PlayerEventStats | null> {
   return safeFallback(() => _getWcPlayerEventStatsCached(lensPlayerId), null, "getWcPlayerEventStats");
+}
+
+/* ── Defensive record (goals conceded / clean sheets) ─────────────────────── */
+
+export interface WcDefensiveRecord {
+  goals_conceded: number;
+  clean_sheets: number;
+}
+
+/**
+ * Per-player goals conceded + clean sheets across the tournament. WC has no
+ * per-player GK/appearance feed, so we derive it: the player's matches + minutes
+ * (BSD per-match stats) → the match score → goals their NATION conceded. Counted
+ * only for matches the player featured ≥60' (a meaningful appearance), so a
+ * brief cameo isn't charged a full match's goals. Used for the compare table's
+ * defender rows; left to "—" otherwise.
+ */
+async function _getWcPlayerDefensiveRecordCached(
+  lensPlayerId: string,
+): Promise<WcDefensiveRecord | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+
+  const { bsdIds } = await playerExternals(lensPlayerId);
+  if (bsdIds.length === 0) return null;
+
+  const { data: prow } = await supabase
+    .from("wc_players")
+    .select("lens_wc_team_id")
+    .eq("lens_wc_player_id", lensPlayerId)
+    .limit(1);
+  const teamId = prow?.[0]?.lens_wc_team_id;
+  if (!teamId) return null;
+
+  const { data: stats, error } = await supabase
+    .from("wc_raw_bsd_player_stats")
+    .select("bsd_event_id, minutes_played")
+    .in("bsd_player_id", bsdIds.map(Number));
+  if (error) throw new Error(`getWcPlayerDefensiveRecord stats failed: ${error.message}`);
+  if (!stats || stats.length === 0) return null;
+
+  // Dedupe the dual BSD id-spaces: keep the max minutes seen per match.
+  const minsByEvent = new Map<number, number>();
+  for (const s of stats) {
+    const ev = s.bsd_event_id as number;
+    minsByEvent.set(ev, Math.max(minsByEvent.get(ev) ?? 0, s.minutes_played ?? 0));
+  }
+
+  const { data: matches } = await supabase
+    .from("wc_matches")
+    .select("bsd_event_id, home_team_id, away_team_id, home_score, away_score, status")
+    .in("bsd_event_id", Array.from(minsByEvent.keys()))
+    .eq("status", "finished");
+
+  let goalsConceded = 0;
+  let cleanSheets = 0;
+  for (const m of matches ?? []) {
+    const mins = minsByEvent.get(m.bsd_event_id as number) ?? 0;
+    if (mins < 60) continue; // meaningful appearance only
+    let conceded: number | null = null;
+    if (m.home_team_id === teamId) conceded = m.away_score;
+    else if (m.away_team_id === teamId) conceded = m.home_score;
+    if (conceded == null) continue;
+    goalsConceded += conceded;
+    if (conceded === 0) cleanSheets++;
+  }
+  return { goals_conceded: goalsConceded, clean_sheets: cleanSheets };
+}
+
+export async function getWcPlayerDefensiveRecord(
+  lensPlayerId: string,
+): Promise<WcDefensiveRecord | null> {
+  return safeFallback(() => _getWcPlayerDefensiveRecordCached(lensPlayerId), null, "getWcPlayerDefensiveRecord");
 }
 
 /* ── Nation badges for the per-match filter strip (opponent chips) ────────── */
