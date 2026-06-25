@@ -370,7 +370,8 @@ async function _getWcMatchKeyEventsCached(matchNo: number): Promise<MatchKeyEven
     let best: MatchKeyEvent | null = null;
     let bestDiff = Infinity;
     for (const e of events) {
-      if (e.event_type !== "Goal" || foldName(e.player_name) !== og.name) continue;
+      if (e.event_type !== "Goal" || !foldedNamesMatch(foldName(e.player_name), og.name))
+        continue;
       const diff = Math.abs(e.minute - og.minute);
       if (diff < bestDiff) {
         bestDiff = diff;
@@ -385,6 +386,27 @@ async function _getWcMatchKeyEventsCached(matchNo: number): Promise<MatchKeyEven
 /** Accent-fold + lowercase a name for cross-provider matching. */
 function foldName(s: string | null): string {
   return (s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
+/**
+ * Tolerant comparison of two ALREADY-FOLDED names. WC providers disagree on
+ * spelling: BSD truncated a surname here (BSD "mahmud abunad" vs WhoScored
+ * "mahmud abunada"), and first-name forms can differ ("m." vs "mahmud"). So
+ * accept an exact match, a trailing-char drift on the full name, or the same on
+ * the surname (last token). This only picks the right PLAYER for an own-goal
+ * tag — the nearest-minute tiebreak still disambiguates that player's events,
+ * so a slightly looser name test can't mis-tag a different goal.
+ */
+function foldedNamesMatch(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const prefixDrift = (x: string, y: string) => {
+    const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+    return short.length >= 4 && long.startsWith(short);
+  };
+  if (a === b || prefixDrift(a, b)) return true;
+  const sa = a.split(/\s+/).pop() ?? a;
+  const sb = b.split(/\s+/).pop() ?? b;
+  return sa === sb || prefixDrift(sa, sb);
 }
 
 /** BSD own goals (goal_type='own') in this match: folded scorer name + minute
