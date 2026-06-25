@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import type { RadarData, RadarProfile, PositionCategory } from "@/types/player";
-import { getRadarAxes } from "@/lib/utils/radar-axes";
+import { getRadarAxes, type RadarAxis } from "@/lib/utils/radar-axes";
 
 /* ─── SVG geometry ─── */
 const VB = 440;            // viewBox size — generous for labels
@@ -106,6 +106,14 @@ interface RadarChartProps {
   playerName: string;
   positionCategory: PositionCategory;
   teamColour: string | null;
+  /** Header season/tournament label (default EPL season). WC passes "World Cup 2026". */
+  seasonLabel?: string;
+  /** Footer competition label (default EPL). WC passes "World Cup 2026". */
+  competitionLabel?: string;
+  /** Per-profile axis override (default: EPL `getRadarAxes`). WC passes a set
+   *  that substitutes the Understat-only xG Chain/Buildup axes. Plain arrays so
+   *  it crosses the server→client boundary. */
+  axesByProfile?: Record<RadarProfile, RadarAxis[]>;
 }
 
 export function RadarChart({
@@ -113,6 +121,9 @@ export function RadarChart({
   playerName,
   positionCategory,
   teamColour,
+  seasonLabel = "2025/26",
+  competitionLabel = "Premier League 2025/26",
+  axesByProfile,
 }: RadarChartProps) {
   const isGoalkeeper = positionCategory === "Goalkeeper";
 
@@ -132,8 +143,8 @@ export function RadarChart({
   );
 
   const axes = useMemo(
-    () => getRadarAxes(positionCategory, profile),
-    [positionCategory, profile],
+    () => axesByProfile?.[profile] ?? getRadarAxes(positionCategory, profile),
+    [axesByProfile, positionCategory, profile],
   );
 
   // Outfield + Full → percentiles vs all outfield players (radarData.full)
@@ -177,7 +188,7 @@ export function RadarChart({
           <div>
             <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
             <p className="text-white/20 text-xs mt-0.5">
-              2025/26 · vs {compareLabel} · {compareCount} players
+              {seasonLabel} · vs {compareLabel} · {compareCount} players
             </p>
           </div>
         </div>
@@ -338,7 +349,7 @@ export function RadarChart({
 
         {/* Percentile legend */}
         <p className="text-center text-[10px] font-mono text-white/45 uppercase tracking-widest mt-2">
-          Percentile Rank · Per 90 · Premier League 2025/26
+          Percentile Rank · Per 90 · {competitionLabel}
         </p>
       </div>
     </div>

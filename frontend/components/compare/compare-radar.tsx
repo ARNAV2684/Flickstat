@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import type { RadarData, RadarProfile, PositionCategory } from "@/types/player";
-import { getRadarAxes } from "@/lib/utils/radar-axes";
+import { getRadarAxes, type RadarAxis } from "@/lib/utils/radar-axes";
 
 /**
  * Dual-overlay radar — both players' percentile polygons drawn on the
@@ -229,6 +229,10 @@ interface CompareRadarProps {
   colourA: string | null;
   colourB: string | null;
   positionCategory: PositionCategory;
+  /** Per-profile axis override (default: EPL `getRadarAxes`). WC passes a set
+   *  that substitutes the Understat-only xG Chain/Buildup axes. Plain arrays so
+   *  it crosses the server→client boundary. */
+  axesByProfile?: Record<RadarProfile, RadarAxis[]>;
 }
 
 export function CompareRadar({
@@ -239,6 +243,7 @@ export function CompareRadar({
   colourA,
   colourB,
   positionCategory,
+  axesByProfile,
 }: CompareRadarProps) {
   const isGoalkeeper = positionCategory === "Goalkeeper";
   const [profile, setProfile] = useState<RadarProfile>(
@@ -289,8 +294,8 @@ export function CompareRadar({
   );
 
   const axes = useMemo(
-    () => getRadarAxes(positionCategory, profile),
-    [positionCategory, profile],
+    () => axesByProfile?.[profile] ?? getRadarAxes(positionCategory, profile),
+    [axesByProfile, positionCategory, profile],
   );
 
   const valuesA = useMemo(() => {

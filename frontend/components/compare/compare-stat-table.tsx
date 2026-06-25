@@ -40,6 +40,8 @@ interface Props {
   nameB: string;
   colourA: string | null;
   colourB: string | null;
+  /** Stat labels to omit entirely (WC drops rows it has no source for). */
+  hideStats?: string[];
 }
 
 export function CompareStatTable({
@@ -50,8 +52,14 @@ export function CompareStatTable({
   nameB,
   colourA,
   colourB,
+  hideStats,
 }: Props) {
   const [mode, setMode] = useState<StatViewMode>("overall");
+
+  const hide = useMemo(
+    () => (hideStats && hideStats.length > 0 ? new Set(hideStats) : undefined),
+    [hideStats],
+  );
 
   // Colours are pre-resolved by the page via resolveCompareColours()
   // — they're already guaranteed to be visually distinct (Player B
@@ -60,8 +68,8 @@ export function CompareStatTable({
   const cB = colourB || "#f5b945";
 
   const categories = useMemo(
-    () => buildCompareTable(playerA, playerB, positionCategory, mode),
-    [playerA, playerB, positionCategory, mode],
+    () => buildCompareTable(playerA, playerB, positionCategory, mode, hide),
+    [playerA, playerB, positionCategory, mode, hide],
   );
 
   const tally = useMemo(() => tallyWinners(categories), [categories]);
