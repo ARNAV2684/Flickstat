@@ -251,19 +251,19 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
           <div className="flex gap-4">
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{matchFiltered.length}</p>
-              <p className="text-white/25 text-[11px]">shots</p>
+              <p className="text-white/25 text-[12px]">shots</p>
             </div>
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{onTarget}</p>
-              <p className="text-white/25 text-[11px]">on target</p>
+              <p className="text-white/25 text-[12px]">on target</p>
             </div>
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{totalXg.toFixed(1)}</p>
-              <p className="text-white/25 text-[11px]">xG</p>
+              <p className="text-white/25 text-[12px]">xG</p>
             </div>
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{conversion}%</p>
-              <p className="text-white/25 text-[11px]">conv.</p>
+              <p className="text-white/25 text-[12px]">conv.</p>
             </div>
           </div>
         </div>
@@ -388,7 +388,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
                 setActiveFilter(f.key);
                 setSelectedShot(null);
               }}
-              className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
+              className={`shrink-0 px-3 py-1 rounded-full text-[12px] border transition-all ${
                 activeFilter === f.key
                   ? "bg-white/[0.07] border-white/20 text-white/70"
                   : "bg-transparent border-white/[0.08] text-white/25"
@@ -452,7 +452,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
             (button is 32px tall at bottom-3, reaches 44px up from the
             card bottom). pr-14 reserves right edge space for the button
             on the same horizontal row as the indicator. */}
-        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-[11px] pr-14">
+        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-[12px] pr-14">
           <span>Attack</span>
           <div className="flex items-center gap-0.5">
             <div className="w-8 h-[1.5px] bg-white/15" />

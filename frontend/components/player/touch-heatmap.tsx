@@ -581,19 +581,19 @@ export function TouchHeatmap({
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                 {stats.total}
               </p>
-              <p className="text-white/25 text-[11px]">touches</p>
+              <p className="text-white/25 text-[12px]">touches</p>
             </div>
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium">
                 {stats.mainZone}
               </p>
-              <p className="text-white/25 text-[11px]">main zone</p>
+              <p className="text-white/25 text-[12px]">main zone</p>
             </div>
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                 {stats.attPct}%
               </p>
-              <p className="text-white/25 text-[11px]">att. half</p>
+              <p className="text-white/25 text-[12px]">att. half</p>
             </div>
           </div>
         </div>
@@ -663,7 +663,7 @@ export function TouchHeatmap({
             <button
               key={f.key}
               onClick={() => handleFilterChange(f.key)}
-              className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
+              className={`shrink-0 px-3 py-1 rounded-full text-[12px] border transition-all ${
                 activeFilter === f.key
                   ? "bg-white/[0.07] border-white/20 text-white/70"
                   : "bg-transparent border-white/[0.08] text-white/25"
@@ -741,7 +741,7 @@ export function TouchHeatmap({
         {/* Footer: legend + direction */}
         <div className="relative flex items-center justify-between mt-3 flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-white/30 text-[11px]">Low</span>
+            <span className="text-white/30 text-[12px]">Low</span>
             <div
               className="w-[100px] h-2.5 rounded-full border border-white/[0.08]"
               style={{
@@ -749,9 +749,9 @@ export function TouchHeatmap({
                   "linear-gradient(to right, rgba(30,60,20,0.4), rgba(170,200,40,0.7), rgba(235,220,55,0.85), rgba(245,170,45,0.9), rgba(235,90,35,0.95), rgb(195,25,25))",
               }}
             />
-            <span className="text-white/30 text-[11px]">High</span>
+            <span className="text-white/30 text-[12px]">High</span>
           </div>
-          <div className="flex items-center gap-1.5 text-white/25 text-[11px]">
+          <div className="flex items-center gap-1.5 text-white/25 text-[12px]">
             <span>Attack</span>
             <div className="flex items-center gap-0.5">
               <div className="w-8 h-[1.5px] bg-white/20" />

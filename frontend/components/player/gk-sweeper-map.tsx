@@ -129,7 +129,7 @@ export function GkSweeperMap({ sweepers, playerName, teamColour, competitionLabe
           </div>
           <div className="text-center">
             <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{sweepers.length}</p>
-            <p className="text-white/25 text-[11px]">sweeper actions</p>
+            <p className="text-white/25 text-[12px]">sweeper actions</p>
           </div>
         </div>
 
