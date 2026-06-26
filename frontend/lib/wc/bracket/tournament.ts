@@ -56,6 +56,51 @@ function toSlot(team: WcMatchTeam | null, seedLabel: string | null): TeamSlot {
   return { resolved: false, seedLabel: seedLabel ?? "TBD" };
 }
 
+/**
+ * Resolve a group seed label to the team that actually qualified — so a R32
+ * node shows "Mexico" instead of "Winner Group A" as soon as the group is
+ * decided. The DB leaves knockout `home_team_id`/`away_team_id` null (no
+ * backend slot-resolution step), but the group standings already carry the
+ * final ranks, so we derive the advancing team here.
+ *
+ * Only "Winner Group X" / "Runner-up Group X" are resolved, and only once that
+ * group is mathematically COMPLETE (every team has played all three games) so
+ * a mid-group provisional rank never shows as "through". Third-place seeds
+ * ("3rd Group A/B/C/…", whose best-thirds allocation isn't known until all 12
+ * groups finish) and match-winner feeders ("Winner Match 73") keep their
+ * placeholder label.
+ */
+function buildSeedResolver(
+  groups: WcGroupWithTeams[],
+): (seedLabel: string | null) => TeamSlot | null {
+  const byGroup = new Map<string, WcGroupWithTeams>();
+  for (const g of groups) byGroup.set(g.group_label.toUpperCase(), g);
+
+  return (seedLabel) => {
+    if (!seedLabel) return null;
+    const m = /^(Winner|Runner-up) Group ([A-L])$/i.exec(seedLabel.trim());
+    if (!m) return null;
+
+    const group = byGroup.get(m[2].toUpperCase());
+    if (!group || group.teams.length < 4) return null;
+    // Gate on completion — all four teams have played their three games.
+    if (!group.teams.every((t) => (t.played ?? 0) >= 3)) return null;
+
+    const wantRank = /^winner$/i.test(m[1]) ? 1 : 2;
+    const team = group.teams.find((t) => t.rank_in_group === wantRank);
+    if (!team) return null;
+
+    return {
+      resolved: true,
+      teamId: team.lens_wc_team_id,
+      teamName: team.country_name,
+      teamCode: teamCode(team.country_name, team.fifa_code),
+      badgeUrl: team.badge_url,
+      colourPrimary: team.colour_primary,
+    };
+  };
+}
+
 /** All 12 groups → ranked `GroupStanding`s (rows already sorted by the fetcher). */
 function composeGroups(groups: WcGroupWithTeams[]): GroupStanding[] {
   return groups.map((g) => ({
@@ -82,7 +127,10 @@ function composeGroups(groups: WcGroupWithTeams[]): GroupStanding[] {
 }
 
 /** Knockout nodes → flat `KnockoutMatch[]` with round + slotIndex + feeders. */
-function composeKnockout(nodes: WcBracketNode[]): KnockoutMatch[] {
+function composeKnockout(
+  nodes: WcBracketNode[],
+  resolveSeed: (seedLabel: string | null) => TeamSlot | null,
+): KnockoutMatch[] {
   const { rounds, thirdPlace } = buildBracketLayout(nodes);
 
   const toMatch = (node: WcBracketNode, slotIndex: number): KnockoutMatch => {
@@ -100,8 +148,14 @@ function composeKnockout(nodes: WcBracketNode[]): KnockoutMatch[] {
       matchId: node.match_no,
       round: STAGE_TO_ROUND[node.stage] ?? "R32",
       slotIndex,
-      home: toSlot(node.home, node.home_slot_label),
-      away: toSlot(node.away, node.away_slot_label),
+      // DB team ids win when present; otherwise derive the team from the group
+      // seed label (resolved only for completed groups), else the placeholder.
+      home: node.home
+        ? toSlot(node.home, node.home_slot_label)
+        : resolveSeed(node.home_slot_label) ?? toSlot(null, node.home_slot_label),
+      away: node.away
+        ? toSlot(node.away, node.away_slot_label)
+        : resolveSeed(node.away_slot_label) ?? toSlot(null, node.away_slot_label),
       kickoffISO: node.kickoff_utc,
       ...(feeders ? { feeders } : {}),
     };
@@ -125,6 +179,6 @@ export function composeTournamentData(
 ): TournamentData {
   return {
     groups: composeGroups(groups),
-    knockout: composeKnockout(nodes),
+    knockout: composeKnockout(nodes, buildSeedResolver(groups)),
   };
 }
