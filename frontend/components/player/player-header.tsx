@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import type { PlayerProfile } from "@/types/player";
 import { formatMarketValue } from "@/lib/utils/stats";
 import worldCupColors from "@/color";
 import wcGroups from "@/lib/constants/wc-groups.json";
+import { WcPlayerBadges } from "@/components/world-cup/wc-player-badges";
 
 // Map of normalized nationality → team badge URL, built once from the WC
 // groups data. Keyed by both normalized_name and a normalized country_name so
@@ -149,19 +151,14 @@ export function PlayerHeader({
               )}
               {(() => {
                 const badge = getWorldCupBadge(player.nationality);
+                if (!badge) return null;
                 return (
                   <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full overflow-hidden border border-white/20 bg-neutral-900 shadow-md flex items-center justify-center">
-                    {badge ? (
-                      <img
-                        src={badge}
-                        alt={player.nationality ?? ""}
-                        className="w-full h-full object-contain p-0.5"
-                      />
-                    ) : (
-                      // Dummy fallback flag disabled — render nothing when the
-                      // nation has no badge_url (was: getNationalityFlag(player.nationality)).
-                      null
-                    )}
+                    <img
+                      src={badge}
+                      alt={player.nationality ?? ""}
+                      className="w-full h-full object-contain p-0.5"
+                    />
                   </div>
                 );
               })()}
@@ -169,7 +166,7 @@ export function PlayerHeader({
 
             {/* Name + meta */}
             <div className="flex-1 min-w-0">
-              <h1 className="text-[22px] font-bold text-white truncate leading-tight">
+              <h1 className="text-[26px] font-bold text-white truncate leading-tight">
                 {player.name}
               </h1>
               {/* WC UX: nation is the prominent line, club drops to the meta
@@ -205,6 +202,9 @@ export function PlayerHeader({
               </p>
             </div>
           </div>
+          <Suspense fallback={null}>
+            <WcPlayerBadges player={player} />
+          </Suspense>
         </div>
       </div>
     );
@@ -346,9 +346,12 @@ export function PlayerHeader({
                 </span>
               </>
             )}
-          </p>
+            </p>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <WcPlayerBadges player={player} />
+      </Suspense>
     </div>
   );
 }

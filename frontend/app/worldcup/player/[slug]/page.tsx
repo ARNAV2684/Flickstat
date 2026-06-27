@@ -11,7 +11,6 @@ import { WcJourney } from "@/components/world-cup/wc-player-journey";
 import { WcPlayerMaps } from "@/components/world-cup/wc-player-maps";
 import { WcPlayerRadar } from "@/components/world-cup/wc-player-radar";
 import { WcPlayerGrades } from "@/components/world-cup/wc-player-grades";
-import { WcPlayerBadges } from "@/components/world-cup/wc-player-badges";
 import { WcCompareButton } from "@/components/world-cup/wc-compare-button";
 import { getWcCompareCandidates } from "@/lib/queries/wc/compare";
 import { wcPositionBucket } from "@/lib/utils/wc-radar-axes";
@@ -111,9 +110,6 @@ export default async function WcPlayerPage({ params }: PageProps) {
 
         <div className="space-y-8 stagger-children">
           <WcPlayerHeader player={player} accent={accent} />
-
-          {/* Flickstat Grade badges — standout-aspect chips (data-gated). */}
-          <WcPlayerBadges player={player} />
 
           {/* Tournament radar — percentile profile vs this WC's pool (data-gated).
               Sits directly under the header as the player's at-a-glance profile. */}

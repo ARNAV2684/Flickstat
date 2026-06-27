@@ -1,6 +1,5 @@
 import { getWcPlayerGrades } from "@/lib/queries/wc/grades";
-import { badgeAspects, tierFor, scoreColour, ASPECT_NOUN } from "@/lib/utils/wc-grades";
-import type { WcPlayerProfile } from "@/types/wc";
+import { badgeAspects, tierFor, ASPECT_NOUN } from "@/lib/utils/wc-grades";
 
 /**
  * Flickstat Grade badges — compact "Elite Finisher" style chips surfacing a
@@ -8,30 +7,30 @@ import type { WcPlayerProfile } from "@/types/wc";
  * grade engine. Data-gated (nothing until the player clears the minutes floor /
  * has a standout aspect ≥ 80).
  */
-export async function WcPlayerBadges({ player }: { player: WcPlayerProfile }) {
-  const grades = await getWcPlayerGrades(player.lens_wc_player_id);
+export async function WcPlayerBadges({ player }: { player: { lens_wc_player_id?: string; lens_player_id?: string } }) {
+  const playerId = player.lens_wc_player_id ?? player.lens_player_id;
+  if (!playerId) return null;
+  const grades = await getWcPlayerGrades(playerId);
   if (!grades) return null;
 
   const badges = badgeAspects(grades);
   if (badges.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="mt-2 flex flex-wrap gap-2 border-t border-white/10 pt-3">
       {badges.map((b) => {
-        const colour = scoreColour(b.score);
         return (
           <div
             key={b.key}
-            className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5"
-            style={{ borderColor: `${colour}3a`, background: `${colour}14` }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FF4F38]/20 bg-[#FF4F38]/10 px-3 py-1 text-xs font-bold tracking-wide text-[#FF4F38] shadow-[0_0_12px_rgba(255,79,56,0.15)] z-50"
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill={colour} aria-hidden>
-              <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77 5.82 21l1.18-6.86-5-4.87 7.1-1.01L12 2z" />
+            <svg className="h-6 w-6 fill-current" viewBox="0 0 24 24">
+              <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
             </svg>
-            <span className="text-[12.5px] font-bold uppercase tracking-wide" style={{ color: colour }}>
+            <span className="uppercase font-mono text-[12px]">
               {tierFor(b.score)} {ASPECT_NOUN[b.key]}
             </span>
-            <span className="font-mono text-[12.5px] font-bold tabular-nums" style={{ color: colour }}>
+            <span className="ml-1 rounded-full bg-accent px-1.5 py-0.5 text-[12px] font-black text-bg-primary">
               {b.score}
             </span>
           </div>
