@@ -42,10 +42,15 @@ const PH = 68;
 const sx = (x: number) => (x / 100) * PW;
 const sy = (y: number) => (y / 100) * PH;
 
-// How long the marker takes to glide to a freshly-received position, and how
-// often the safety-net poll re-checks the row when realtime is quiet.
+// How long the marker takes to glide to a freshly-received position.
 const TWEEN_MS = 850;
-const POLL_MS = 2500;
+// Safety-net poll: we *check* every POLL_MS, but only actually hit the DB when
+// realtime has been silent for STALE_MS — so when realtime is healthy (the
+// normal case) the fallback never queries and adds ~zero load. It only fires
+// when a realtime frame is genuinely missed, keeping the ball fresh with no
+// manual refresh.
+const POLL_MS = 3000;
+const STALE_MS = 5000;
 
 const SITUATION_LABEL: Record<string, string> = {
   safe: "In play",
@@ -74,6 +79,9 @@ export function WcLiveBall({
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
+    // Timestamp of the last position we received (realtime OR poll). The poll
+    // uses it to stay idle while realtime is flowing.
+    let lastUpdate = 0;
 
     const fetchBall = () =>
       supabase
@@ -82,7 +90,10 @@ export function WcLiveBall({
         .eq("lens_wc_match_id", lensMatchId)
         .maybeSingle()
         .then(({ data }) => {
-          if (!cancelled && data) setBall(data as BallData);
+          if (!cancelled && data) {
+            setBall(data as BallData);
+            lastUpdate = Date.now();
+          }
         });
 
     fetchBall();
@@ -92,17 +103,23 @@ export function WcLiveBall({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "wc_live_ball", filter: `lens_wc_match_id=eq.${lensMatchId}` },
-        (payload) => setBall(payload.new as BallData),
+        (payload) => {
+          setBall(payload.new as BallData);
+          lastUpdate = Date.now();
+        },
       )
       .subscribe();
 
-    // Poll only while the tab is visible — catches any realtime frame the
-    // socket misses without hammering the DB when nobody's watching.
+    // Adaptive safety-net poll: only queries when realtime has gone quiet
+    // (>STALE_MS) and the tab is visible — so it stays idle during healthy
+    // realtime and only steps in to cover a missed frame. No manual refresh.
     let pollId: ReturnType<typeof setInterval> | undefined;
     const startPoll = () => {
       stopPoll();
       pollId = setInterval(() => {
-        if (document.visibilityState === "visible") fetchBall();
+        if (document.visibilityState === "visible" && Date.now() - lastUpdate > STALE_MS) {
+          fetchBall();
+        }
       }, POLL_MS);
     };
     const stopPoll = () => {
