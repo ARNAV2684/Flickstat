@@ -276,6 +276,12 @@ export function WcLiveBall({
 
   const marker = pos ?? target;
   const ballColour = ball.side === "away" ? awayColour : homeColour;
+  // The figure trails the ball (stands a step behind it in the direction of
+  // travel) so the body + legs sit BESIDE the ball rather than on top of it —
+  // it reads as a player running with the ball at their feet, not merged.
+  const bx = sx(marker.x);
+  const by = sy(marker.y);
+  const figCx = bx - facing * 1.9;
   const path = coords
     .map((c, i) => `${i === 0 ? "M" : "L"} ${sx(c.x).toFixed(1)} ${sy(c.y).toFixed(1)}`)
     .join(" ");
@@ -308,18 +314,18 @@ export function WcLiveBall({
         {coords.length > 1 && (
           <path d={path} fill="none" stroke={ballColour} strokeWidth={0.7} strokeOpacity={0.55} strokeLinejoin="round" strokeLinecap="round" />
         )}
-        {/* ball-carrier figure (decorative) — runs while the ball moves */}
+        {/* ball-carrier figure (decorative) — runs a step behind the ball */}
         <BallCarrier
-          cx={sx(marker.x)}
-          cy={sy(marker.y)}
+          cx={figCx}
+          cy={by}
           colour={ballColour}
           running={moving && !reduced}
           facing={facing}
         />
-        {/* animated ball position — glides to each new tick, sits at the feet */}
-        <circle cx={sx(marker.x)} cy={sy(marker.y)} r={2.6} fill={ballColour} fillOpacity={0.18} />
-        <circle cx={sx(marker.x)} cy={sy(marker.y)} r={1.4} fill={ballColour}>
-          <animate attributeName="r" values="1.4;2.0;1.4" dur="1.5s" repeatCount="indefinite" />
+        {/* animated ball position — glides to each new tick, just ahead of the feet */}
+        <circle cx={bx} cy={by} r={1.7} fill={ballColour} fillOpacity={0.16} />
+        <circle cx={bx} cy={by} r={1.3} fill={ballColour}>
+          <animate attributeName="r" values="1.3;1.8;1.3" dur="1.5s" repeatCount="indefinite" />
         </circle>
       </svg>
 
