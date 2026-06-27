@@ -41,7 +41,7 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
 
   return (
     <section>
-      <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25 mb-4">
+      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-white/25 mb-4">
         Standings
       </p>
 
@@ -49,7 +49,7 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
         {/* Header */}
         <div className="flex items-center px-3 py-2.5 border-b border-white/[0.05]">
           <span className="w-6 shrink-0" />
-          <span className="flex-1 min-w-0 font-mono text-[11px] uppercase tracking-wide text-white/30 pl-1">
+          <span className="flex-1 min-w-0 font-mono text-[12px] uppercase tracking-wide text-white/30 pl-1">
             Team
           </span>
           <HeaderCell label="P" />

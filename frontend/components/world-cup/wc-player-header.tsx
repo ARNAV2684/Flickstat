@@ -1,8 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { wcTeamHref } from "@/lib/constants/wc";
 import { PlayerAge } from "./player-age";
 import type { WcPlayerProfile } from "@/types/wc";
+import { WcPlayerBadges } from "./wc-player-badges";
 
 /**
  * WC player profile header — the compact "Flickstat" card look (photo + name +
@@ -112,7 +114,7 @@ export function WcPlayerHeader({
                 Legend
               </span>
             )}
-            <h1 className="text-[22px] font-bold text-white leading-tight">
+            <h1 className="text-[26px] font-bold text-white leading-tight">
               {player.full_name}
             </h1>
 
@@ -185,6 +187,9 @@ export function WcPlayerHeader({
             )}
           </div>
         </div>
+        <Suspense fallback={null}>
+          <WcPlayerBadges player={player} />
+        </Suspense>
       </div>
     </div>
   );
