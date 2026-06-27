@@ -68,12 +68,92 @@ const SITUATION_LABEL: Record<string, string> = {
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
+/**
+ * Stylized "ball-carrier" figure tethered to the ball — possession-tinted, with
+ * legs/arms pumping while the ball is moving and an idle stance when it settles.
+ * Purely decorative flair: the live feed has no real player tracking, so this is
+ * kept deliberately abstract (a small silhouette) to read as a marker, not as a
+ * positional tracker. `facing` mirrors it toward the direction of travel; the
+ * limb animation is dropped under reduced motion. Drawn in pitch units with the
+ * feet at the origin (the ball sits at the feet); body extends upward (−y).
+ */
+function BallCarrier({
+  cx,
+  cy,
+  colour,
+  running,
+  facing,
+}: {
+  cx: number;
+  cy: number;
+  colour: string;
+  running: boolean;
+  facing: 1 | -1;
+}) {
+  const HIP = -1.9;
+  const SHOULDER = -3.4;
+  const swing = (pivotY: number, lead: boolean, amp: number) =>
+    running ? (
+      <animateTransform
+        attributeName="transform"
+        type="rotate"
+        dur="0.5s"
+        repeatCount="indefinite"
+        values={
+          lead
+            ? `${amp} 0 ${pivotY};${-amp} 0 ${pivotY};${amp} 0 ${pivotY}`
+            : `${-amp} 0 ${pivotY};${amp} 0 ${pivotY};${-amp} 0 ${pivotY}`
+        }
+      />
+    ) : null;
+
+  return (
+    <g transform={`translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${facing} 1)`} opacity={0.9}>
+      {/* back limbs (under the torso) */}
+      <g>
+        {swing(HIP, false, 22)}
+        <line x1={0} y1={HIP} x2={-0.5} y2={0} stroke={colour} strokeWidth={0.42} strokeLinecap="round" />
+      </g>
+      <g>
+        {swing(SHOULDER, true, 26)}
+        <line x1={0} y1={SHOULDER} x2={-0.75} y2={-2.5} stroke={colour} strokeWidth={0.36} strokeLinecap="round" />
+      </g>
+      {/* torso + head */}
+      <line x1={0} y1={HIP} x2={0} y2={-3.55} stroke={colour} strokeWidth={0.5} strokeLinecap="round" />
+      <circle cx={0} cy={-4.25} r={0.72} fill={colour} />
+      {/* front limbs */}
+      <g>
+        {swing(HIP, true, 22)}
+        <line x1={0} y1={HIP} x2={0.5} y2={0} stroke={colour} strokeWidth={0.42} strokeLinecap="round" />
+      </g>
+      <g>
+        {swing(SHOULDER, false, 26)}
+        <line x1={0} y1={SHOULDER} x2={0.75} y2={-2.5} stroke={colour} strokeWidth={0.36} strokeLinecap="round" />
+      </g>
+    </g>
+  );
+}
+
 export function WcLiveBall({
   lensMatchId,
   homeColour = "#f5c518",
   awayColour = "#38bdf8",
 }: WcLiveBallProps) {
   const [ball, setBall] = useState<BallData | null>(null);
+  // Reduced-motion preference, the running state of the carrier figure, and the
+  // direction it faces (set from the ball's travel direction each tick).
+  const [reduced, setReduced] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [facing, setFacing] = useState<1 | -1>(1);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    setReduced(mq.matches);
+    const onChange = () => setReduced(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
 
   // ── Data: initial fetch + Realtime + a visibility-aware safety-net poll ──
   useEffect(() => {
@@ -158,17 +238,22 @@ export function WcLiveBall({
   useEffect(() => {
     if (tx == null || ty == null) return;
     const dest = { x: tx, y: ty };
-
-    const reduce =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const from = posRef.current;
-    if (reduce || !from) {
+
+    // Face the way the ball is travelling (ignore tiny jitters).
+    if (from) {
+      const dx = dest.x - from.x;
+      if (Math.abs(dx) > 0.4) setFacing(dx >= 0 ? 1 : -1);
+    }
+
+    if (reduced || !from) {
       posRef.current = dest;
       setPos(dest);
+      setMoving(false);
       return;
     }
 
+    setMoving(true);
     const start = performance.now();
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / TWEEN_MS);
@@ -177,6 +262,7 @@ export function WcLiveBall({
       posRef.current = next;
       setPos(next);
       if (t < 1) rafRef.current = requestAnimationFrame(tick);
+      else setMoving(false);
     };
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(tick);
@@ -184,7 +270,7 @@ export function WcLiveBall({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [tx, ty]);
+  }, [tx, ty, reduced]);
 
   if (!ball || !target) return null;
 
@@ -222,10 +308,18 @@ export function WcLiveBall({
         {coords.length > 1 && (
           <path d={path} fill="none" stroke={ballColour} strokeWidth={0.7} strokeOpacity={0.55} strokeLinejoin="round" strokeLinecap="round" />
         )}
-        {/* animated ball position — glides to each new tick */}
+        {/* ball-carrier figure (decorative) — runs while the ball moves */}
+        <BallCarrier
+          cx={sx(marker.x)}
+          cy={sy(marker.y)}
+          colour={ballColour}
+          running={moving && !reduced}
+          facing={facing}
+        />
+        {/* animated ball position — glides to each new tick, sits at the feet */}
         <circle cx={sx(marker.x)} cy={sy(marker.y)} r={2.6} fill={ballColour} fillOpacity={0.18} />
-        <circle cx={sx(marker.x)} cy={sy(marker.y)} r={1.9} fill={ballColour}>
-          <animate attributeName="r" values="1.9;2.6;1.9" dur="1.5s" repeatCount="indefinite" />
+        <circle cx={sx(marker.x)} cy={sy(marker.y)} r={1.4} fill={ballColour}>
+          <animate attributeName="r" values="1.4;2.0;1.4" dur="1.5s" repeatCount="indefinite" />
         </circle>
       </svg>
 
