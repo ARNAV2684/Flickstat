@@ -240,3 +240,47 @@ export async function getWcGroupDetail(
     "getWcGroupDetail",
   );
 }
+
+export interface WcGroupLineupPlayer {
+  lens_wc_player_id: string;
+  full_name: string;
+  normalized_name: string;
+  player_position: string;
+  country_name: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  rating: number | null;
+  matches_played: number;
+  pos_category: "GK" | "DEF" | "MID" | "FWD";
+}
+
+async function _getWcGroupTopLineupCached(
+  letter: string,
+): Promise<WcGroupLineupPlayer[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-group-${letter}`);
+
+  const label = letter.toUpperCase();
+
+  const { data, error } = await supabase.rpc("get_wc_group_top_lineup", {
+    p_group_label: label,
+  });
+
+  if (error) {
+    throw new Error(`getWcGroupTopLineup failed: ${error.message}`);
+  }
+
+  return (data ?? []) as WcGroupLineupPlayer[];
+}
+
+export async function getWcGroupTopLineup(
+  letter: string,
+): Promise<WcGroupLineupPlayer[]> {
+  return safeFallback(
+    () => _getWcGroupTopLineupCached(letter),
+    [],
+    "getWcGroupTopLineup",
+  );
+}
+

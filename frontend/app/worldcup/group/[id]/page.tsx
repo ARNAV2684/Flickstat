@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getWcGroupDetail } from "@/lib/queries/wc/groups";
+import { getWcGroupDetail, getWcGroupTopLineup } from "@/lib/queries/wc/groups";
 import { WcShell } from "@/components/world-cup/wc-shell";
 import { GroupStandingsTable } from "@/components/world-cup/group-standings-table";
 import { GroupFixtures } from "@/components/world-cup/group-fixtures";
+import { WcGroupTeamOfTheGroup } from "@/components/world-cup/wc-group-team-of-the-group";
 
 const GROUP_IDS = "abcdefghijkl".split("");
 
@@ -34,7 +35,11 @@ export default async function WcGroupPage({
   const { id } = await params;
   if (!GROUP_IDS.includes(id.toLowerCase())) notFound();
 
-  const detail = await getWcGroupDetail(id.toLowerCase());
+  const [detail, lineup] = await Promise.all([
+    getWcGroupDetail(id.toLowerCase()),
+    getWcGroupTopLineup(id.toLowerCase()),
+  ]);
+
   if (!detail) notFound();
 
   return (
@@ -51,10 +56,16 @@ export default async function WcGroupPage({
         </h1>
       </div>
 
-      <div className="space-y-10 md:space-y-12">
-        <GroupStandingsTable rows={detail.standings} />
-        <GroupFixtures fixtures={detail.fixtures} />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12 items-start">
+        <div className="lg:col-span-2 space-y-10 md:space-y-12">
+          <GroupStandingsTable rows={detail.standings} />
+          <GroupFixtures fixtures={detail.fixtures} />
+        </div>
+        <div className="lg:col-span-1">
+          <WcGroupTeamOfTheGroup groupLabel={detail.group_label} players={lineup} />
+        </div>
       </div>
     </WcShell>
   );
 }
+
