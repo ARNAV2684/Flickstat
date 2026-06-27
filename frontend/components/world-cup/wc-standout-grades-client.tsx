@@ -69,7 +69,7 @@ function TeaserChip({ board }: { board: GradeBoard }) {
       href={`/worldcup/player/${top.slug}`}
       className="flex items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.02] py-1.5 pl-2 pr-3 transition-colors hover:bg-white/[0.05]"
     >
-      <span className="font-mono text-[10px] uppercase tracking-wide text-white/35">{board.rankBy}</span>
+      <span className="font-mono text-[12px] uppercase tracking-wide text-white/50">{board.rankBy}</span>
       {top.badge && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={top.badge} alt="" className="h-3.5 w-3.5 object-contain" />

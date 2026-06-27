@@ -60,7 +60,10 @@ async function _getWcTeamAnalyticsCached(lensTeamId: string): Promise<WcTeamAnal
   cacheLife("max");
   cacheTag("wc", "wc-team", `wc-team-${lensTeamId}`);
   const { data, error } = await supabase.rpc("get_wc_team_analytics", { p_lens_team_id: lensTeamId });
-  if (error) throw new Error(`getWcTeamAnalytics RPC failed: ${error.message}`);
+  if (error) {
+    console.warn(`getWcTeamAnalytics RPC failed for ${lensTeamId}: ${error.message}. Returning null to prevent build failure.`);
+    return null;
+  }
   return (data ?? null) as WcTeamAnalyticsData | null;
 }
 

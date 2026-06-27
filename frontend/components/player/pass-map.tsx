@@ -227,7 +227,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
   const successfulPasses = statsSource.filter((p) => p.outcome === "Successful").length;
   const accuracy = totalPasses > 0 ? Math.round((successfulPasses / totalPasses) * 100) : 0;
   const progressiveCount = openPlay.filter((p) => p.is_progressive).length;
-  const keyPassCount = statsSource.filter((p) => p.is_key_pass).length;
+  const keyPassCount = matchFiltered.filter((p) => p.is_key_pass).length;
 
   // Corners-only: "to box" = successful corners landing in the 18-yard box
   const toBoxCount = isCornerView
@@ -268,7 +268,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
   } else if (activeFilter === "progressive") {
     progressivePasses = statsSource.filter((p) => p.is_progressive);
   } else if (activeFilter === "key") {
-    keyPasses = allKeyPasses;
+    keyPasses = matchFiltered.filter((p) => p.is_key_pass);
   } else {
     // corner view — key corners highlighted on top of regular corners
     keyPasses = allKeyPasses;
@@ -569,9 +569,9 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
             </p>
             <p className="text-white/20 text-xs mt-0.5">
               {subtitleText}
-              {!isCornerView && showCornerTab && (
+              {/* {!isCornerView && activeFilter !== "key" && showCornerTab && (
                 <span className="text-white/15"> · excl. corners</span>
-              )}
+              )} */}
             </p>
           </div>
           <div className="flex gap-4">
@@ -579,7 +579,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                 {totalPasses}
               </p>
-              <p className="text-white/25 text-[11px]">
+              <p className="text-white/25 text-[12px]">
                 {isCornerView ? "corners" : "passes"}
               </p>
             </div>
@@ -587,28 +587,28 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                 {accuracy}%
               </p>
-              <p className="text-white/25 text-[11px]">accuracy</p>
+              <p className="text-white/25 text-[12px]">accuracy</p>
             </div>
             {isCornerView ? (
               <div className="text-center">
                 <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                   {toBoxCount}
                 </p>
-                <p className="text-white/25 text-[11px]">to box</p>
+                <p className="text-white/25 text-[12px]">to box</p>
               </div>
             ) : (
               <div className="text-center">
                 <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                   {progressiveCount}
                 </p>
-                <p className="text-white/25 text-[11px]">prog.</p>
+                <p className="text-white/25 text-[12px]">prog.</p>
               </div>
             )}
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                 {keyPassCount}
               </p>
-              <p className="text-white/25 text-[11px]">key</p>
+              <p className="text-white/25 text-[12px]">key</p>
             </div>
           </div>
         </div>
@@ -919,7 +919,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
                 setActiveFilter(f.key);
                 setSelectedPass(null);
               }}
-              className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
+              className={`shrink-0 px-3 py-1 rounded-full text-[12px] border transition-all ${
                 activeFilter === f.key
                   ? "bg-white/[0.07] border-white/20 text-white/70"
                   : "bg-transparent border-white/[0.08] text-white/25"
@@ -1005,7 +1005,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
             card bottom). pr-14 reserves right-edge space for the button
             on the same horizontal row as the indicator, with ~20px
             clearance between the arrow and the button. */}
-        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-[11px] pr-14">
+        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-[12px] pr-14">
           <span>Attack</span>
           <div className="flex items-center gap-0.5">
             <div className="w-8 h-[1.5px] bg-white/15" />

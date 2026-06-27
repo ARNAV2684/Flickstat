@@ -109,7 +109,7 @@ export function GkSaveMap({ saves, playerName, teamColour, competitionLabel = "2
           </div>
           <div className="text-center">
             <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{saves.length}</p>
-            <p className="text-white/25 text-[11px]">saves</p>
+            <p className="text-white/25 text-[12px]">saves</p>
           </div>
         </div>
 
