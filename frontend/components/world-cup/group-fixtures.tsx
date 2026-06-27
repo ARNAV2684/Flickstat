@@ -133,7 +133,7 @@ export function GroupFixtures({ fixtures }: { fixtures: WcGroupFixture[] }) {
 
   return (
     <section>
-      <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25 mb-4">
+      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-white/25 mb-4">
         Fixtures
       </p>
       <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden divide-y divide-white/[0.04]">
