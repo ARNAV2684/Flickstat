@@ -1,15 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 
 /**
  * Live ball view. Renders a pitch with the ball's recent trajectory (the
- * `coordinates` polyline from BSD's livedata feed, ~5s tick), the latest
- * position as a marker, and the current situation + commentary. Latest-only:
- * reads `wc_live_ball` (one row per match) via an initial fetch + Supabase
- * Realtime. Renders nothing until ball data exists, so it's invisible
- * pre-kickoff and for matches without the live feed.
+ * `coordinates` polyline from BSD's livedata feed), a comet-style marker, and
+ * the current situation + commentary. Reads `wc_live_ball` (one row per match).
+ *
+ * Staying current without a manual refresh has two parts:
+ *   1. Supabase Realtime on `wc_live_ball` pushes each new tick (same channel
+ *      mechanism as the live score in WcLiveRegion), PLUS a lightweight
+ *      visibility-aware poll as a safety net so a missed realtime frame never
+ *      leaves the ball frozen until the user reloads.
+ *   2. The marker is TWEENED toward each new position with requestAnimationFrame
+ *      (respecting prefers-reduced-motion), so the ball visibly glides in real
+ *      time instead of snapping between discrete ticks.
+ *
+ * Renders nothing until ball data exists, so it's invisible pre-kickoff and for
+ * matches without the live feed.
  */
 
 interface BallData {
@@ -33,6 +42,11 @@ const PH = 68;
 const sx = (x: number) => (x / 100) * PW;
 const sy = (y: number) => (y / 100) * PH;
 
+// How long the marker takes to glide to a freshly-received position, and how
+// often the safety-net poll re-checks the row when realtime is quiet.
+const TWEEN_MS = 850;
+const POLL_MS = 2500;
+
 const SITUATION_LABEL: Record<string, string> = {
   safe: "In play",
   attack: "Attack",
@@ -47,6 +61,8 @@ const SITUATION_LABEL: Record<string, string> = {
   match_ended: "Full time",
 };
 
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
 export function WcLiveBall({
   lensMatchId,
   homeColour = "#f5c518",
@@ -54,18 +70,22 @@ export function WcLiveBall({
 }: WcLiveBallProps) {
   const [ball, setBall] = useState<BallData | null>(null);
 
+  // ── Data: initial fetch + Realtime + a visibility-aware safety-net poll ──
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
 
-    supabase
-      .from("wc_live_ball")
-      .select("coordinates, side, situation, commentary, minute")
-      .eq("lens_wc_match_id", lensMatchId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled && data) setBall(data as BallData);
-      });
+    const fetchBall = () =>
+      supabase
+        .from("wc_live_ball")
+        .select("coordinates, side, situation, commentary, minute")
+        .eq("lens_wc_match_id", lensMatchId)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!cancelled && data) setBall(data as BallData);
+        });
+
+    fetchBall();
 
     const channel = supabase
       .channel(`wc-ball-${lensMatchId}`)
@@ -76,16 +96,82 @@ export function WcLiveBall({
       )
       .subscribe();
 
+    // Poll only while the tab is visible — catches any realtime frame the
+    // socket misses without hammering the DB when nobody's watching.
+    let pollId: ReturnType<typeof setInterval> | undefined;
+    const startPoll = () => {
+      stopPoll();
+      pollId = setInterval(() => {
+        if (document.visibilityState === "visible") fetchBall();
+      }, POLL_MS);
+    };
+    const stopPoll = () => {
+      if (pollId) clearInterval(pollId);
+      pollId = undefined;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchBall();
+        startPoll();
+      } else {
+        stopPoll();
+      }
+    };
+    startPoll();
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
       cancelled = true;
+      stopPoll();
+      document.removeEventListener("visibilitychange", onVisibility);
       supabase.removeChannel(channel);
     };
   }, [lensMatchId]);
 
+  // ── Motion: glide the marker toward the newest position each tick ──
   const coords = ball?.coordinates ?? [];
-  if (!ball || coords.length === 0) return null;
+  const target = coords.length > 0 ? coords[coords.length - 1] : null;
 
-  const last = coords[coords.length - 1];
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const posRef = useRef<{ x: number; y: number } | null>(null);
+  const rafRef = useRef<number | undefined>(undefined);
+  const tx = target?.x ?? null;
+  const ty = target?.y ?? null;
+
+  useEffect(() => {
+    if (tx == null || ty == null) return;
+    const dest = { x: tx, y: ty };
+
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const from = posRef.current;
+    if (reduce || !from) {
+      posRef.current = dest;
+      setPos(dest);
+      return;
+    }
+
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / TWEEN_MS);
+      const e = easeOutCubic(t);
+      const next = { x: from.x + (dest.x - from.x) * e, y: from.y + (dest.y - from.y) * e };
+      posRef.current = next;
+      setPos(next);
+      if (t < 1) rafRef.current = requestAnimationFrame(tick);
+    };
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [tx, ty]);
+
+  if (!ball || !target) return null;
+
+  const marker = pos ?? target;
   const ballColour = ball.side === "away" ? awayColour : homeColour;
   const path = coords
     .map((c, i) => `${i === 0 ? "M" : "L"} ${sx(c.x).toFixed(1)} ${sy(c.y).toFixed(1)}`)
@@ -115,13 +201,14 @@ export function WcLiveBall({
         <rect x={0} y={PH / 2 - 20.16} width={16.5} height={40.32} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={0.4} />
         <rect x={PW - 16.5} y={PH / 2 - 20.16} width={16.5} height={40.32} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={0.4} />
 
-        {/* ball trajectory */}
+        {/* ball trajectory (recent path) */}
         {coords.length > 1 && (
           <path d={path} fill="none" stroke={ballColour} strokeWidth={0.7} strokeOpacity={0.55} strokeLinejoin="round" strokeLinecap="round" />
         )}
-        {/* latest ball position */}
-        <circle cx={sx(last.x)} cy={sy(last.y)} r={1.9} fill={ballColour}>
-          <animate attributeName="r" values="1.9;2.8;1.9" dur="1.5s" repeatCount="indefinite" />
+        {/* animated ball position — glides to each new tick */}
+        <circle cx={sx(marker.x)} cy={sy(marker.y)} r={2.6} fill={ballColour} fillOpacity={0.18} />
+        <circle cx={sx(marker.x)} cy={sy(marker.y)} r={1.9} fill={ballColour}>
+          <animate attributeName="r" values="1.9;2.6;1.9" dur="1.5s" repeatCount="indefinite" />
         </circle>
       </svg>
 
