@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { getWcMatch } from "@/lib/queries/wc/matches";
+import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
+import { resolveMatchTeams } from "@/lib/wc/bracket/tournament";
 import { getWcMatchKeyEvents, getWcMatchHighlights } from "@/lib/queries/wc/match-analysis";
 import { getWcMatchVideos } from "@/lib/queries/wc/media";
 import { BackLink } from "@/components/match/back-link";
@@ -28,8 +30,10 @@ export async function generateMetadata({
   params: Promise<{ match_no: string }>;
 }): Promise<Metadata> {
   const { match_no } = await params;
-  const match = await getWcMatch(Number(match_no));
-  if (!match) return { title: `Match ${match_no} — World Cup 2026 | FlickStat` };
+  const raw = await getWcMatch(Number(match_no));
+  if (!raw) return { title: `Match ${match_no} — World Cup 2026 | FlickStat` };
+  // Resolve knockout slot labels ("Winner Group E") to the qualified nations.
+  const match = raw.home && raw.away ? raw : resolveMatchTeams(raw, await getWcGroupsWithStandings());
   const home = match.home?.country_name ?? match.home_slot_label ?? "TBD";
   const away = match.away?.country_name ?? match.away_slot_label ?? "TBD";
   const title = `${home} vs ${away} — World Cup 2026 | FlickStat`;
@@ -50,8 +54,12 @@ export default async function WcMatchPage({
   const n = Number(match_no);
   if (!Number.isInteger(n) || n < 1 || n > 104) notFound();
 
-  const match = await getWcMatch(n);
-  if (!match) notFound();
+  const raw = await getWcMatch(n);
+  if (!raw) notFound();
+  // Knockout matches carry null team ids in the DB until the pipeline bridges
+  // them; resolve home/away from the group standings so the page shows the
+  // qualified nations (e.g. "Germany vs Paraguay"), same as the bracket.
+  const match = raw.home && raw.away ? raw : resolveMatchTeams(raw, await getWcGroupsWithStandings());
 
   // Two distinct pages, mirroring the EPL flow:
   //   • finished  → POST-MATCH: highlights + the rich analysis viz.
