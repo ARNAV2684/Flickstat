@@ -27,7 +27,7 @@ const ACCENT_FALLBACK = "#FF4F38";
 
 export async function generateStaticParams() {
   const slugs = await getAllWcPlayerSlugs();
-  return slugs.map((slug) => ({ slug }));
+  return slugs.slice(0, 1).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
