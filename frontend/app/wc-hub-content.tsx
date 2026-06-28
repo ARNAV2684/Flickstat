@@ -20,7 +20,6 @@ import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
 import { WcLastDance } from "@/components/world-cup/wc-last-dance";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getWcTrendingRail } from "@/lib/queries/wc/media";
-import { resolveFixtureTeams } from "@/lib/wc/bracket/tournament";
 
 /**
  * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
@@ -67,13 +66,8 @@ export async function WcHubContent() {
         <WcMatchdayHeroes heroes={heroes} />
         {/* 2.5 — Flickstat Grades standout leaderboards (renders null pre-data). */}
         <WcStandoutGrades />
-        {/* 3 — what's next + what just happened. Resolve knockout slot labels
-            ("Winner Group E") to the qualified nations so R32 fixtures show real
-            names + flags, same as the bracket. */}
-        <WcFixturesStrip
-          upcoming={resolveFixtureTeams(upcoming, groups)}
-          results={resolveFixtureTeams(results, groups)}
-        />
+        {/* 3 — what's next + what just happened. */}
+        <WcFixturesStrip upcoming={upcoming} results={results} />
         {/* 4 — trending highlights complete the matchday catch-up block:
             see the score above, watch the goals here. */}
         {trending.length > 0 && (

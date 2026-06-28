@@ -8,7 +8,7 @@
  */
 
 import { buildBracketLayout, parseMatchRef } from "@/lib/utils/wc-bracket";
-import type { WcBracketNode, WcFixtureRow, WcGroupWithTeams, WcMatchTeam, WcStandingRow } from "@/types/wc";
+import type { WcBracketNode, WcGroupWithTeams, WcMatchTeam, WcStandingRow } from "@/types/wc";
 import type {
   GroupRow,
   GroupStanding,
@@ -147,52 +147,6 @@ function buildSeedResolver(
     }
     return null;
   };
-}
-
-/**
- * Fill in the qualified teams for knockout fixtures whose DB team ids are still
- * null — the home page's Upcoming Fixtures / Recent Results strips otherwise
- * show only the slot label (or a blank) for Round-of-32 matches. Reuses the
- * bracket seed resolver, so the strip and the bracket page resolve identically
- * (winners / runners-up, plus the best thirds once the group stage is complete).
- * Already-resolved rows (group stage) and unresolvable feeders ("Winner Match
- * 73") pass through untouched.
- */
-export function resolveFixtureTeams(
-  rows: WcFixtureRow[],
-  groups: WcGroupWithTeams[],
-): WcFixtureRow[] {
-  const resolve = buildSeedResolver(groups);
-  return rows.map((r) => {
-    let out = r;
-    if (!out.home_country) {
-      const s = resolve(out.home_slot_label);
-      if (s?.resolved) {
-        out = {
-          ...out,
-          home_team_id: s.teamId ?? null,
-          home_country: s.teamName ?? null,
-          home_fifa: s.teamCode ?? null,
-          home_badge: s.badgeUrl ?? null,
-          home_colour: s.colourPrimary ?? null,
-        };
-      }
-    }
-    if (!out.away_country) {
-      const s = resolve(out.away_slot_label);
-      if (s?.resolved) {
-        out = {
-          ...out,
-          away_team_id: s.teamId ?? null,
-          away_country: s.teamName ?? null,
-          away_fifa: s.teamCode ?? null,
-          away_badge: s.badgeUrl ?? null,
-          away_colour: s.colourPrimary ?? null,
-        };
-      }
-    }
-    return out;
-  });
 }
 
 /** All 12 groups → ranked `GroupStanding`s (rows already sorted by the fetcher). */
