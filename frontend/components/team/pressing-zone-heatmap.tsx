@@ -95,8 +95,12 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank }
           <div>
             <h3 className="text-lg font-extrabold tracking-tight leading-tight">
               {teamName.split(" ")[0]}
-              <br />
-              {teamName.split(" ").slice(1).join(" ") || "FC"}
+              {teamName.split(" ").slice(1).join(" ") && (
+                <>
+                  <br />
+                  {teamName.split(" ").slice(1).join(" ")}
+                </>
+              )}
             </h3>
             <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
               Successful defensive actions · All matches
