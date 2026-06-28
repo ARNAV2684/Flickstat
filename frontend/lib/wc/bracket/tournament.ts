@@ -8,7 +8,7 @@
  */
 
 import { buildBracketLayout, parseMatchRef } from "@/lib/utils/wc-bracket";
-import type { WcBracketNode, WcGroupWithTeams, WcMatchTeam, WcStandingRow } from "@/types/wc";
+import type { WcBracketNode, WcFixtureRow, WcGroupWithTeams, WcMatchDetail, WcMatchTeam, WcStandingRow } from "@/types/wc";
 import type {
   GroupRow,
   GroupStanding,
@@ -93,29 +93,20 @@ const ALLOCATION_THIRDS = ["B", "D", "E", "F", "I", "J", "K", "L"];
  *
  * Match-winner feeders ("Winner Match 73") keep their placeholder label.
  */
-function buildSeedResolver(
+function buildTeamResolver(
   groups: WcGroupWithTeams[],
-): (seedLabel: string | null) => TeamSlot | null {
+): (seedLabel: string | null) => WcStandingRow | null {
   const byGroup = new Map<string, WcGroupWithTeams>();
   for (const g of groups) byGroup.set(g.group_label.toUpperCase(), g);
 
   const isComplete = (g: WcGroupWithTeams | undefined): boolean =>
     !!g && g.teams.length >= 4 && g.teams.every((t) => (t.played ?? 0) >= 3);
 
-  // A resolved slot for the team at `rank` in `groupLetter` (null until done).
-  const slotForRank = (groupLetter: string, rank: number): TeamSlot | null => {
+  // The standing row for the team at `rank` in `groupLetter` (null until done).
+  const teamForRank = (groupLetter: string, rank: number): WcStandingRow | null => {
     const group = byGroup.get(groupLetter.toUpperCase());
     if (!isComplete(group)) return null;
-    const team = group!.teams.find((t) => t.rank_in_group === rank);
-    if (!team) return null;
-    return {
-      resolved: true,
-      teamId: team.lens_wc_team_id,
-      teamName: team.country_name,
-      teamCode: teamCode(team.country_name, team.fifa_code),
-      badgeUrl: team.badge_url,
-      colourPrimary: team.colour_primary,
-    };
+    return group!.teams.find((t) => t.rank_in_group === rank) ?? null;
   };
 
   // Third-place seeds resolve only when every group is done AND the actual
@@ -139,13 +130,109 @@ function buildSeedResolver(
     const label = seedLabel.trim();
 
     const wr = /^(Winner|Runner-up) Group ([A-L])$/i.exec(label);
-    if (wr) return slotForRank(wr[2], /^winner$/i.test(wr[1]) ? 1 : 2);
+    if (wr) return teamForRank(wr[2], /^winner$/i.test(wr[1]) ? 1 : 2);
 
     if (thirdsAllocatable) {
       const grp = THIRD_PLACE_ALLOCATION[label];
-      if (grp) return slotForRank(grp, 3);
+      if (grp) return teamForRank(grp, 3);
     }
     return null;
+  };
+}
+
+/** Bracket resolver: a seed label → a resolved `TeamSlot` for the knockout tree. */
+function buildSeedResolver(
+  groups: WcGroupWithTeams[],
+): (seedLabel: string | null) => TeamSlot | null {
+  const resolve = buildTeamResolver(groups);
+  return (seedLabel) => {
+    const t = resolve(seedLabel);
+    if (!t) return null;
+    return {
+      resolved: true,
+      teamId: t.lens_wc_team_id,
+      teamName: t.country_name,
+      teamCode: teamCode(t.country_name, t.fifa_code),
+      badgeUrl: t.badge_url,
+      colourPrimary: t.colour_primary,
+    };
+  };
+}
+
+/**
+ * Fill in the qualified teams for knockout fixtures whose DB team ids are still
+ * null — the home page's Upcoming Fixtures / Recent Results strips otherwise
+ * show only the slot label (or a blank) for Round-of-32 matches. Reuses the
+ * bracket seed resolver, so the strip and the bracket page resolve identically
+ * (winners / runners-up, plus the best thirds once the group stage is complete).
+ * Already-resolved rows (group stage) and unresolvable feeders ("Winner Match
+ * 73") pass through untouched.
+ */
+export function resolveFixtureTeams(
+  rows: WcFixtureRow[],
+  groups: WcGroupWithTeams[],
+): WcFixtureRow[] {
+  const resolve = buildSeedResolver(groups);
+  return rows.map((r) => {
+    let out = r;
+    if (!out.home_country) {
+      const s = resolve(out.home_slot_label);
+      if (s?.resolved) {
+        out = {
+          ...out,
+          home_team_id: s.teamId ?? null,
+          home_country: s.teamName ?? null,
+          home_fifa: s.teamCode ?? null,
+          home_badge: s.badgeUrl ?? null,
+          home_colour: s.colourPrimary ?? null,
+        };
+      }
+    }
+    if (!out.away_country) {
+      const s = resolve(out.away_slot_label);
+      if (s?.resolved) {
+        out = {
+          ...out,
+          away_team_id: s.teamId ?? null,
+          away_country: s.teamName ?? null,
+          away_fifa: s.teamCode ?? null,
+          away_badge: s.badgeUrl ?? null,
+          away_colour: s.colourPrimary ?? null,
+        };
+      }
+    }
+    return out;
+  });
+}
+
+/**
+ * Resolve a knockout match's teams for the match page — fills home/away (incl.
+ * normalized_name for the team link) from the standings when the DB leaves them
+ * null. Same resolution as the bracket/fixtures (winners / runners-up + the best
+ * thirds once the group stage is complete). Group-stage matches (already
+ * resolved) and unresolvable feeders ("Winner Match 73") pass through untouched.
+ */
+export function resolveMatchTeams(
+  match: WcMatchDetail,
+  groups: WcGroupWithTeams[],
+): WcMatchDetail {
+  if (match.home && match.away) return match;
+  const resolve = buildTeamResolver(groups);
+  const toTeam = (t: WcStandingRow | null): WcMatchTeam | null =>
+    t
+      ? {
+          lens_wc_team_id: t.lens_wc_team_id,
+          country_name: t.country_name,
+          normalized_name: t.normalized_name,
+          fifa_code: t.fifa_code,
+          badge_url: t.badge_url,
+          colour_primary: t.colour_primary,
+        }
+      : null;
+  return {
+    ...match,
+    home: match.home ?? toTeam(resolve(match.home_slot_label)),
+    away: match.away ?? toTeam(resolve(match.away_slot_label)),
   };
 }
 
