@@ -8,7 +8,7 @@
  */
 
 import { buildBracketLayout, parseMatchRef } from "@/lib/utils/wc-bracket";
-import type { WcBracketNode, WcGroupWithTeams, WcMatchTeam } from "@/types/wc";
+import type { WcBracketNode, WcGroupWithTeams, WcMatchTeam, WcStandingRow } from "@/types/wc";
 import type {
   GroupRow,
   GroupStanding,
@@ -57,18 +57,41 @@ function toSlot(team: WcMatchTeam | null, seedLabel: string | null): TeamSlot {
 }
 
 /**
- * Resolve a group seed label to the team that actually qualified — so a R32
- * node shows "Mexico" instead of "Winner Group A" as soon as the group is
- * decided. The DB leaves knockout `home_team_id`/`away_team_id` null (no
- * backend slot-resolution step), but the group standings already carry the
+ * Best-third → R32-slot allocation for the FINAL qualifying set, keyed by the
+ * exact "3rd Group …" slot label. Which eight thirds advance and which slot
+ * each fills is FIFA's predetermined table, keyed by the SET of qualifying
+ * groups. The group stage is complete, so that set is final: groups
+ * B, D, E, F, I, J, K, L (FIFA "Combination 67"). Each entry maps a slot to the
+ * group whose third-placed team fills it (1E v 3D, 1I v 3F, 1A v 3E, 1L v 3K,
+ * 1D v 3B, 1G v 3I, 1B v 3J, 1K v 3L).
+ */
+const THIRD_PLACE_ALLOCATION: Record<string, string> = {
+  "3rd Group A/B/C/D/F": "D",
+  "3rd Group C/D/F/G/H": "F",
+  "3rd Group C/E/F/H/I": "E",
+  "3rd Group E/H/I/J/K": "K",
+  "3rd Group B/E/F/I/J": "B",
+  "3rd Group A/E/H/I/J": "I",
+  "3rd Group E/F/G/I/J": "J",
+  "3rd Group D/E/I/J/L": "L",
+};
+/** The qualifying-third group set the allocation above was built for. */
+const ALLOCATION_THIRDS = ["B", "D", "E", "F", "I", "J", "K", "L"];
+
+/**
+ * Resolve a knockout seed label to the team that actually qualified — so a R32
+ * node shows "Mexico" instead of "Winner Group A". The DB leaves knockout team
+ * ids null (no backend slot-resolution step), but the group standings carry the
  * final ranks, so we derive the advancing team here.
  *
- * Only "Winner Group X" / "Runner-up Group X" are resolved, and only once that
- * group is mathematically COMPLETE (every team has played all three games) so
- * a mid-group provisional rank never shows as "through". Third-place seeds
- * ("3rd Group A/B/C/…", whose best-thirds allocation isn't known until all 12
- * groups finish) and match-winner feeders ("Winner Match 73") keep their
- * placeholder label.
+ *   • "Winner/Runner-up Group X" → rank 1/2 of X, once that group is
+ *     mathematically COMPLETE (a provisional mid-group rank never shows).
+ *   • "3rd Group W/X/Y/Z/V" → the best-third allocation (THIRD_PLACE_ALLOCATION),
+ *     but ONLY once all 12 groups are done AND the computed best-eight set
+ *     matches ALLOCATION_THIRDS — otherwise we keep the label rather than risk
+ *     showing the wrong nation.
+ *
+ * Match-winner feeders ("Winner Match 73") keep their placeholder label.
  */
 function buildSeedResolver(
   groups: WcGroupWithTeams[],
@@ -76,20 +99,15 @@ function buildSeedResolver(
   const byGroup = new Map<string, WcGroupWithTeams>();
   for (const g of groups) byGroup.set(g.group_label.toUpperCase(), g);
 
-  return (seedLabel) => {
-    if (!seedLabel) return null;
-    const m = /^(Winner|Runner-up) Group ([A-L])$/i.exec(seedLabel.trim());
-    if (!m) return null;
+  const isComplete = (g: WcGroupWithTeams | undefined): boolean =>
+    !!g && g.teams.length >= 4 && g.teams.every((t) => (t.played ?? 0) >= 3);
 
-    const group = byGroup.get(m[2].toUpperCase());
-    if (!group || group.teams.length < 4) return null;
-    // Gate on completion — all four teams have played their three games.
-    if (!group.teams.every((t) => (t.played ?? 0) >= 3)) return null;
-
-    const wantRank = /^winner$/i.test(m[1]) ? 1 : 2;
-    const team = group.teams.find((t) => t.rank_in_group === wantRank);
+  // A resolved slot for the team at `rank` in `groupLetter` (null until done).
+  const slotForRank = (groupLetter: string, rank: number): TeamSlot | null => {
+    const group = byGroup.get(groupLetter.toUpperCase());
+    if (!isComplete(group)) return null;
+    const team = group!.teams.find((t) => t.rank_in_group === rank);
     if (!team) return null;
-
     return {
       resolved: true,
       teamId: team.lens_wc_team_id,
@@ -98,6 +116,36 @@ function buildSeedResolver(
       badgeUrl: team.badge_url,
       colourPrimary: team.colour_primary,
     };
+  };
+
+  // Third-place seeds resolve only when every group is done AND the actual
+  // best-eight thirds equal the set the allocation table was built for.
+  let thirdsAllocatable = false;
+  if (groups.length >= 12 && [...byGroup.values()].every(isComplete)) {
+    const thirds = [...byGroup.entries()]
+      .map(([letter, g]) => ({ letter, t: g.teams.find((x) => x.rank_in_group === 3) }))
+      .filter((x): x is { letter: string; t: WcStandingRow } => !!x.t);
+    const top8 = thirds
+      .slice()
+      .sort((a, b) => b.t.points - a.t.points || b.t.gd - a.t.gd || b.t.gf - a.t.gf)
+      .slice(0, 8)
+      .map((x) => x.letter.toUpperCase())
+      .sort();
+    thirdsAllocatable = top8.join(",") === ALLOCATION_THIRDS.join(",");
+  }
+
+  return (seedLabel) => {
+    if (!seedLabel) return null;
+    const label = seedLabel.trim();
+
+    const wr = /^(Winner|Runner-up) Group ([A-L])$/i.exec(label);
+    if (wr) return slotForRank(wr[2], /^winner$/i.test(wr[1]) ? 1 : 2);
+
+    if (thirdsAllocatable) {
+      const grp = THIRD_PLACE_ALLOCATION[label];
+      if (grp) return slotForRank(grp, 3);
+    }
+    return null;
   };
 }
 
