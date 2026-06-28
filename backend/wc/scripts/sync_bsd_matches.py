@@ -6,19 +6,27 @@ wc_match_external_ids(provider='bsd') bridge). This is what lets the live relay
 AUTO-DISCOVER every match (it intersects BSD's live list with wc_matches that
 have a bsd_event_id) — without it, only manually-wired matches are found.
 
-Scope: GROUP STAGE only. Knockout matches (73–104) carry slot labels until the
-bracket resolves, so they have no team ids to match on yet — deferred until
-groups finish (re-run then).
+Scope: GROUP STAGE + KNOCKOUT. Knockout `wc_matches` rows get their team ids
+from `wc.resolver.knockout` (run just before this in pipeline Step 1); BSD fills
+the real teams into its knockout events once decided, so the same team-pair
+matcher bridges them. Still-TBD bracket slots in BSD ("W101"/"L102") carry
+placeholder names that don't resolve to a canonical team, so they're skipped.
 
-Matching is by UNORDERED team pair (each group pairing plays exactly once, so a
-pair is unique within the group stage — robust to home/away orientation
-differences between BSD and our fixtures).
+For knockouts we ALSO write `kickoff_utc` from BSD's `event_date` (the seed left
+knockout kickoffs at a date-level 00:00 placeholder). Group kickoffs are left
+untouched (already correct + already bridged).
+
+Matching is by UNORDERED team pair within the same stage bucket (group events →
+group rows, knockout events → knockout rows), so a pairing that recurs across
+stages can't cross-map. Robust to home/away orientation differences.
 
 Run from backend/:  python -m wc.scripts.sync_bsd_matches [--dry-run]
 Idempotent / re-runnable.
 """
 
 import argparse
+import re
+from datetime import datetime
 
 import requests
 from rapidfuzz import fuzz
@@ -42,9 +50,17 @@ TEAM_ALIASES = {
 # normalized both sides so the lookup always lines up with by_norm.
 _ALIAS_NORM = {normalize_name(k): normalize_name(v) for k, v in TEAM_ALIASES.items()}
 
+# BSD's undecided-bracket placeholders: "W73" (winner of event 73), "L101" (loser).
+_PLACEHOLDER_RE = re.compile(r"^[WL]\d+$", re.I)
+
 
 def fetch_bsd_wc_events() -> list[dict]:
-    """All league-27 / season-188 events with a group_name (group stage)."""
+    """All league-27 / season-188 events with both team ids (group + knockout).
+
+    Knockout events only carry REAL team names once the tie is decided; still-TBD
+    bracket slots ("W101"/"L102") have placeholder names that won't resolve to a
+    canonical team and are dropped downstream by the team-pair matcher.
+    """
     headers = {"Authorization": f"Token {BSD_API_TOKEN}"}
     out: list[dict] = []
     offset, limit = 0, 200
@@ -64,16 +80,15 @@ def fetch_bsd_wc_events() -> list[dict]:
         if len(rows) < limit or not data.get("next"):
             break
         offset += limit
-    # Finals group stage only.
-    group = [
+    fixtures = [
         e for e in out
         if e.get("season_id") == WC_SEASON_ID
-        and e.get("group_name")
         and e.get("home_team_id") and e.get("away_team_id")
     ]
-    log.info(f"BSD league {WC_LEAGUE_ID}: {len(out)} events, "
-             f"{len(group)} group-stage finals fixtures")
-    return group
+    n_group = sum(1 for e in fixtures if e.get("group_name"))
+    log.info(f"BSD league {WC_LEAGUE_ID}: {len(out)} events, {len(fixtures)} finals "
+             f"fixtures ({n_group} group, {len(fixtures) - n_group} knockout incl. TBD)")
+    return fixtures
 
 
 def build_team_map(events: list[dict]) -> dict[int, str]:
@@ -93,6 +108,10 @@ def build_team_map(events: list[dict]) -> dict[int, str]:
     out: dict[int, str] = {}
     unmatched: list[tuple[int, str]] = []
     for tid, name in bsd_teams.items():
+        # Undecided bracket slots ("W101", "L102") are BSD placeholders, not real
+        # teams — skip quietly so they don't spam "UNMATCHED" every cycle.
+        if _PLACEHOLDER_RE.match(name.strip()):
+            continue
         n = normalize_name(name)
         n = _ALIAS_NORM.get(n, n)
         lens = by_norm.get(n)
@@ -115,58 +134,88 @@ def build_team_map(events: list[dict]) -> dict[int, str]:
     return out
 
 
+def _same_instant(a: str | None, b: str | None) -> bool:
+    """True if two ISO timestamps are the same instant (avoids needless rewrites
+    from format/offset differences)."""
+    if not a or not b:
+        return a == b
+    try:
+        return datetime.fromisoformat(a) == datetime.fromisoformat(b)
+    except ValueError:
+        return a == b
+
+
 def run(dry_run: bool = False) -> None:
     events = fetch_bsd_wc_events()
     if not events:
-        log.warning("No BSD WC group fixtures found — nothing to map.")
+        log.warning("No BSD WC fixtures found — nothing to map.")
         return
     team_map = build_team_map(events)
 
-    # canonical group matches keyed by unordered lens-team pair
     matches = supabase.table("wc_matches").select(
-        "match_no,lens_wc_match_id,home_team_id,away_team_id,bsd_event_id"
-    ).eq("stage", "Group stage").execute().data or []
-    by_pair: dict[frozenset, dict] = {}
+        "match_no,lens_wc_match_id,stage,home_team_id,away_team_id,bsd_event_id,kickoff_utc"
+    ).execute().data or []
+
+    # Bucket canonical rows by stage so a pairing that recurs across stages can't
+    # cross-map (group event → group row; knockout event → knockout row).
+    def is_group(stage: str | None) -> bool:
+        return stage == "Group stage"
+
+    by_pair_group: dict[frozenset, dict] = {}
+    by_pair_ko: dict[frozenset, dict] = {}
     for m in matches:
         if m["home_team_id"] and m["away_team_id"]:
-            by_pair[frozenset((m["home_team_id"], m["away_team_id"]))] = m
+            bucket = by_pair_group if is_group(m["stage"]) else by_pair_ko
+            bucket[frozenset((m["home_team_id"], m["away_team_id"]))] = m
 
     mapped = skipped = already = unresolved = 0
     for e in events:
         hl = team_map.get(e["home_team_id"])
         al = team_map.get(e["away_team_id"])
         if not hl or not al:
-            unresolved += 1
+            unresolved += 1   # TBD bracket slot or an unmapped team — skip quietly
             continue
-        m = by_pair.get(frozenset((hl, al)))
+        ev_is_group = bool(e.get("group_name"))
+        m = (by_pair_group if ev_is_group else by_pair_ko).get(frozenset((hl, al)))
         if not m:
-            log.warning(f"  no wc_matches group row for BSD {e['id']} "
-                        f"({e['home_team']} v {e['away_team']})")
+            log.warning(f"  no wc_matches {'group' if ev_is_group else 'knockout'} row "
+                        f"for BSD {e['id']} ({e['home_team']} v {e['away_team']})")
             skipped += 1
             continue
-        if m.get("bsd_event_id") == e["id"]:
+
+        upd: dict = {}
+        if m.get("bsd_event_id") != e["id"]:
+            upd["bsd_event_id"] = e["id"]
+        # Knockout kickoffs were seeded as date-level placeholders — adopt BSD's
+        # real event_date. Group kickoffs are already correct; leave them be.
+        if not is_group(m["stage"]):
+            ed = e.get("event_date")
+            if ed and not _same_instant(ed, m.get("kickoff_utc")):
+                upd["kickoff_utc"] = ed
+        if not upd:
             already += 1
             continue
+
         if dry_run:
-            log.info(f"  [dry] match_no {m['match_no']:>2} <- BSD {e['id']} "
-                     f"({e['home_team']} v {e['away_team']})")
+            log.info(f"  [dry] match_no {m['match_no']:>3} ({m['stage']}) <- BSD {e['id']} "
+                     f"({e['home_team']} v {e['away_team']}) {sorted(upd)}")
             mapped += 1
             continue
-        supabase.table("wc_matches").update({"bsd_event_id": e["id"]}).eq(
-            "match_no", m["match_no"]).execute()
-        supabase.table("wc_match_external_ids").upsert({
-            "lens_wc_match_id": m["lens_wc_match_id"],
-            "provider": "bsd",
-            "external_id": str(e["id"]),
-            "provider_home": e["home_team"],
-            "provider_away": e["away_team"],
-        }, on_conflict="provider,external_id").execute()
+
+        supabase.table("wc_matches").update(upd).eq("match_no", m["match_no"]).execute()
+        if "bsd_event_id" in upd:
+            supabase.table("wc_match_external_ids").upsert({
+                "lens_wc_match_id": m["lens_wc_match_id"],
+                "provider": "bsd",
+                "external_id": str(e["id"]),
+                "provider_home": e["home_team"],
+                "provider_away": e["away_team"],
+            }, on_conflict="provider,external_id").execute()
         mapped += 1
 
     log.info("=" * 56)
     log.info(f"  mapped {mapped} | already {already} | "
-             f"no-canonical-row {skipped} | team-unresolved {unresolved}")
-    log.info(f"  (knockouts deferred — re-run after groups resolve)")
+             f"no-canonical-row {skipped} | team-unresolved/TBD {unresolved}")
     log.info("=" * 56)
 
 
