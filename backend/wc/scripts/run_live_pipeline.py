@@ -5,7 +5,9 @@ One command that runs every WC scraper + resolver + cache refresh in
 dependency order. Mirrors the EPL `scripts/run_pipeline.py` pattern.
 
 STEPS (run in order; each is independent — a failure logs + continues):
-  Step 1 → BSD match-state sync          (wc_matches: status/scores)
+  Step 1 → Knockout resolve + BSD bridge + match-state sync
+                                         (wc_matches: knockout team ids +
+                                          bsd_event_id + kickoff + status/scores)
   Step 2 → BSD detail scrape             (wc_raw_bsd_* + live/odds snapshots)
   Step 3 → WhoScored events              (wc_raw_whoscored_matches + events)
   Step 4 → WhoScored lineups             (wc_raw_whoscored_lineups)
@@ -45,7 +47,7 @@ log = get_logger("wc.pipeline")
 
 
 STEP_NAMES = {
-    1: "BSD match-state sync",
+    1: "Resolve knockout teams + BSD bridge + match-state sync",
     2: "BSD detail scrape",
     3: "WhoScored events",
     4: "WhoScored lineups",
@@ -88,15 +90,25 @@ def _check_dependencies(steps: list[int]):
 # ─── STEP RUNNERS ────────────────────────────────────────────────────────────
 
 def run_step_1(bsd_league_id: int | None, date_from: str, dry_run: bool) -> list[int]:
-    """Sync wc_matches state from BSD; return event_ids linked to wc_matches."""
+    """Resolve knockout teams → bridge BSD ids/kickoffs → sync wc_matches state.
+
+    Order matters: knockout `wc_matches` rows get their team ids first (from
+    standings / prior results), so the BSD bridge can match the now-decided
+    fixtures by team pair and set their `bsd_event_id` + real kickoff — which the
+    match-state sync (and the live relay) then pick up the SAME cycle.
+    """
     if bsd_league_id is None:
         log.warning("  no BSD_WC_LEAGUE_ID — skipping match-state sync")
         return []
     if dry_run:
-        log.info(f"  [dry-run] Would sync BSD events for league {bsd_league_id} "
-                 f"from {date_from}")
+        log.info("  [dry-run] Would resolve knockout teams, bridge BSD ids/kickoffs, "
+                 f"then sync BSD events for league {bsd_league_id} from {date_from}")
         return []
+    from wc.resolver.knockout import resolve_knockout_teams
+    from wc.scripts.sync_bsd_matches import run as sync_bsd_matches
     from wc.scrapers.bsd import sync_match_state
+    resolve_knockout_teams()      # fill decided knockout team ids
+    sync_bsd_matches()            # bridge bsd_event_id + knockout kickoff_utc
     return sync_match_state(bsd_league_id, date_from)
 
 
