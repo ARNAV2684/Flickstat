@@ -2,6 +2,7 @@ import { getWcPlayerGrades } from "@/lib/queries/wc/grades";
 import { standoutAspect, tierFor, type GradeTier, type AspectScore } from "@/lib/utils/wc-grades";
 import { WC_THEME } from "@/lib/constants/wc";
 import type { WcPlayerProfile } from "@/types/wc";
+import { Shareable } from "@/components/ui/shareable";
 
 /**
  * Flickstat Grade card — the marquee "standout" surface on the WC player page.
@@ -79,7 +80,7 @@ function AspectBar({ aspect }: { aspect: AspectScore }) {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="text-[14px] font-semibold text-white/90">{aspect.label}</span>
+        <span className="text-[14px] font-bold tracking-wide text-white/90">{aspect.label}</span>
         <span className="font-mono text-[16px] font-bold tabular-nums leading-none" style={{ color: colour }}>
           {aspect.score}
         </span>
@@ -94,7 +95,7 @@ function AspectBar({ aspect }: { aspect: AspectScore }) {
           }}
         />
       </div>
-      <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wide text-white/40">
+      <p className="mt-2 font-mono text-[12px] leading-relaxed tracking-wide text-white/60">
         {aspect.components.map((c) => `${METRIC_LABEL[c.key] ?? c.key} ${c.value}`).join("   ·   ")}
       </p>
     </div>
@@ -111,72 +112,78 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
   const aspects = [...grades.aspects].sort((a, b) => b.score - a.score);
 
   return (
-    <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.08] p-5 md:p-6">
-      {/* Layered background: deep base + tier wash + gold hairline */}
-      <div className="pointer-events-none absolute inset-0" style={{ background: "#0c0b0a" }} />
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            `radial-gradient(ellipse 70% 110% at 100% -10%, ${overallColour}22, transparent 55%),` +
-            `radial-gradient(ellipse 60% 90% at -5% 0%, ${WC_THEME.gold}12, transparent 55%)`,
-        }}
-      />
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px"
-        style={{ background: `linear-gradient(90deg, transparent, ${WC_THEME.gold}80, transparent)` }}
-      />
+    <Shareable
+      filename={`flickstat-wc-grades-${player.lens_wc_player_id}`}
+      shareTitle="Flickstat Grade"
+      bgColor="#0c0b0a"
+    >
+      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.08] p-5 md:p-6">
+        {/* Layered background: deep base + tier wash + gold hairline */}
+        <div className="pointer-events-none absolute inset-0" style={{ background: "#0c0b0a" }} />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              `radial-gradient(ellipse 70% 110% at 100% -10%, ${overallColour}22, transparent 55%),` +
+              `radial-gradient(ellipse 60% 90% at -5% 0%, ${WC_THEME.gold}12, transparent 55%)`,
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-px"
+          style={{ background: `linear-gradient(90deg, transparent, ${WC_THEME.gold}80, transparent)` }}
+        />
 
-      <div className="relative">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[2.5px]" style={{ color: WC_THEME.gold }}>
-            Flickstat Grade
-          </span>
-          <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-white/35">
-            vs {POSITION_PLURAL[grades.position]} · WC 2026
-          </span>
-        </div>
-
-        {/* Overall hero: gauge + tier + standout */}
-        <div className="mb-6 flex items-center gap-5">
-          <OverallGauge score={grades.overall} colour={overallColour} />
-          <div className="min-w-0 flex-1">
-            {showTier && (
-              <div
-                className="inline-flex rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-wide"
-                style={{ background: `${overallColour}22`, color: overallColour }}
-              >
-                {grades.tier}
-              </div>
-            )}
-            <p className={`font-mono text-[12px] uppercase tracking-wide text-white/45 ${showTier ? "mt-2" : ""}`}>
-              Overall grade · this World Cup
-            </p>
-            {standout && (
-              <div className="mt-3 flex items-center gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-white/35">Standout</span>
-                <span className="text-[15px] font-bold" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
-                  {standout.label}
-                </span>
-                <span className="font-mono text-[13px] font-bold tabular-nums" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
-                  {standout.score}
-                </span>
-              </div>
-            )}
+        <div className="relative">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <span className="font-mono text-[18px] font-bold uppercase tracking-[2.5px]" style={{ color: WC_THEME.gold }}>
+              Flickstat Grade
+            </span>
+            <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-[#FF4F38]">
+              vs {POSITION_PLURAL[grades.position]} · WC 2026
+            </span>
           </div>
-        </div>
 
-        {/* Aspect bars */}
-        <div className="space-y-5">
-          {aspects.map((a) => (
-            <AspectBar key={a.key} aspect={a} />
-          ))}
-        </div>
+          {/* Overall hero: gauge + tier + standout */}
+          <div className="mb-6 flex items-center gap-5">
+            <OverallGauge score={grades.overall} colour={overallColour} />
+            <div className="min-w-0 flex-1">
+              {showTier && (
+                <div
+                  className="inline-flex rounded-full px-3 py-1 text-[14px] font-bold uppercase tracking-wide"
+                  style={{ background: `${overallColour}22`, color: overallColour }}
+                >
+                  {grades.tier}
+                </div>
+              )}
+              <p className={`font-mono text-[12px] uppercase tracking-wide text-white/45 ${showTier ? "mt-2" : ""}`}>
+                Overall grade · World Cup 2026
+              </p>
+              {standout && (
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="font-mono text-[14px] uppercase tracking-[1.5px] text-[#FF4F38]">Standout</span>
+                  <span className="text-[14px] font-bold" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
+                    {standout.label}
+                  </span>
+                  <span className="font-mono text-[14px] font-bold tabular-nums" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
+                    {standout.score}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
 
-        <p className="mt-5 border-t border-white/[0.06] pt-3 font-mono text-[11px] uppercase tracking-widest text-white/30">
-          Percentile grade · weighted by role · per 90
-        </p>
-      </div>
-    </section>
+          {/* Aspect bars */}
+          <div className="space-y-5">
+            {aspects.map((a) => (
+              <AspectBar key={a.key} aspect={a} />
+            ))}
+          </div>
+
+          <p className="mt-5 border-t border-white/[0.06] pt-3 font-mono text-[11px] uppercase tracking-widest text-white/30">
+            Percentile grade · weighted by role · per 90
+          </p>
+        </div>
+      </section>
+    </Shareable>
   );
 }

@@ -8,6 +8,7 @@ import {
   getWcMatchdayHeroes,
   getWcFeaturedMatch,
 } from "@/lib/queries/wc/landing";
+import { getWcHeroTicker } from "@/lib/queries/wc/hero-ticker";
 import { WcShell } from "@/components/world-cup/wc-shell";
 import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
 import { WcHero } from "@/components/world-cup/wc-hero";
@@ -44,6 +45,7 @@ export async function WcHubContent() {
     heroes,
     featured,
     trending,
+    ticker,
   ] = await Promise.all([
     getWcGroupsWithStandings(),
     getWcBracketPreview(),
@@ -54,11 +56,12 @@ export async function WcHubContent() {
     getWcMatchdayHeroes(),
     getWcFeaturedMatch(),
     getWcTrendingRail(12),
+    getWcHeroTicker(),
   ]);
 
   return (
     <WcShell>
-      <WcHero />
+      <WcHero ticker={ticker} />
       <div className="space-y-10 md:space-y-14">
         {/* 1 — the live score (or last result / next kickoff) + predict bar. */}
         <WcFeaturedMatch featured={featured} />

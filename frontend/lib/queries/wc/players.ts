@@ -378,7 +378,7 @@ async function _getWcPlayerProfileCached(
     .is("deleted_at", null)
     .limit(1);
   if (pErr)
-    throw new Error(`getWcPlayerProfile player failed: ${pErr.message}`);
+    throw new Error(`getWcPlayerProfile player failed: ${pErr.message ?? JSON.stringify(pErr)}`);
   const p = prows?.[0];
   if (!p) return null;
 
@@ -389,7 +389,7 @@ async function _getWcPlayerProfileCached(
     .eq("lens_wc_player_id", id)
     .in("provider", ["whoscored", "transfermarkt"]);
   if (extErr)
-    throw new Error(`getWcPlayerProfile ext-ids failed: ${extErr.message}`);
+    throw new Error(`getWcPlayerProfile ext-ids failed: ${extErr.message ?? JSON.stringify(extErr)}`);
   const wsId = extIds?.find((e) => e.provider === "whoscored")?.external_id ?? null;
   const tmId =
     extIds?.find((e) => e.provider === "transfermarkt")?.external_id ?? null;
