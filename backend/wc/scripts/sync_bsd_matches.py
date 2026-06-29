@@ -211,6 +211,15 @@ def run(dry_run: bool = False) -> None:
                 "provider_home": e["home_team"],
                 "provider_away": e["away_team"],
             }, on_conflict="provider,external_id").execute()
+        # Keep the prediction-game window's kickoff in lockstep with the real
+        # knockout kickoff — its lock/lineup gating reads pg_match_windows.kickoff_at,
+        # not wc_matches. UPDATE-only (the row already exists for every match;
+        # a missing row simply no-ops) and only kickoff_at — never touches
+        # predictions_open / lineups_released_at.
+        if "kickoff_utc" in upd:
+            supabase.table("pg_match_windows").update(
+                {"kickoff_at": upd["kickoff_utc"]}
+            ).eq("match_no", m["match_no"]).execute()
         mapped += 1
 
     log.info("=" * 56)
