@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import type { LineupPlayer, PassLinksPayload } from "@/types/prediction";
+import { placeLineup } from "@/lib/wc/lineup-layout";
 
 interface TeamInfo {
   name: string;
@@ -18,17 +19,6 @@ const H = 248;
 const PAD_X = 30;
 const PAD_TOP = 30;
 const PAD_BOTTOM = 38;
-
-/** Coarse line → vertical band (0 = forwards at top, 3 = GK at bottom). */
-function band(pos?: string): number {
-  switch ((pos ?? "M").toUpperCase()) {
-    case "F": return 0;
-    case "M": return 1;
-    case "D": return 2;
-    case "G": return 3;
-    default: return 1;
-  }
-}
 
 function surname(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -94,28 +84,15 @@ function TeamPitch({
   const gid = useId().replace(/[:]/g, "");
   const c = team.color;
 
-  // Layout: group by band, spread each band across the width.
-  const byBand = new Map<number, LineupPlayer[]>();
-  for (const p of team.players) {
-    const b = band(p.pos);
-    if (!byBand.has(b)) byBand.set(b, []);
-    byBand.get(b)!.push(p);
-  }
-  const bands = [...byBand.keys()].sort((a, b) => a - b);
+  // Layout: place by formation shape (GK at the back → forwards up the pitch).
   const nodes = new Map<string, { x: number; y: number; p: LineupPlayer }>();
   const byName = new Map<string, { x: number; y: number; p: LineupPlayer }>();
-  bands.forEach((b, bi) => {
-    const row = byBand.get(b)!;
-    const y =
-      PAD_TOP +
-      (bands.length === 1 ? 0.5 : bi / (bands.length - 1)) * (H - PAD_TOP - PAD_BOTTOM);
-    row.forEach((p, i) => {
-      const x = PAD_X + ((i + 0.5) / row.length) * (W - 2 * PAD_X);
-      const node = { x, y, p };
-      nodes.set(p.id, node);
-      byName.set(p.name, node);
-    });
-  });
+  for (const { player: p, x: xf, y: yf } of placeLineup(team.players, team.formation)) {
+    const x = PAD_X + xf * (W - 2 * PAD_X);
+    const y = PAD_TOP + (1 - yf) * (H - PAD_TOP - PAD_BOTTOM); // yf=1 (attack) → top
+    nodes.set(p.id, { x, y, p });
+    byName.set(p.name, { x, y, p });
+  }
 
   const armedName = armed ? nodes.get(armed)?.p.name ?? null : null;
   const isLinked = (id: string) => {
