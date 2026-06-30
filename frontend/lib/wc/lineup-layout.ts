@@ -77,7 +77,10 @@ export function placeLineup<T extends { pos?: string | null }>(
   lines.forEach((row, li) => {
     const y = n <= 1 ? 0 : li / (n - 1);
     row.forEach((player, i) => {
-      out.push({ player, x: (i + 0.5) / row.length, y });
+      // BSD lists each line in the reverse of screen left→right (its lineup_index
+      // runs the opposite way), which mirrored every XI — a left winger showed on
+      // the right. Flip the within-line axis so left-sided players sit on the left.
+      out.push({ player, x: 1 - (i + 0.5) / row.length, y });
     });
   });
   return out;
