@@ -183,17 +183,26 @@ _PERIOD_MAP = {"1H": "1st_half", "2H": "2nd_half", "ET": "extra_time", "P": "pen
 
 
 def _normalize_clock(detail: dict) -> dict:
-    """REST events/{id}/ → frontend-friendly {minute, period, status}. `minute`
-    is None at HT/FT so the UI shows the label ("Half time"/"FT"), not a number."""
+    """REST events/{id}/ → frontend-friendly {minute, period, status, penalty_home,
+    penalty_away}. `minute` is None at HT/FT/penalties so the UI shows the label,
+    not a stale number. A penalty shootout (`period == "PEN"`) is a LIVE phase —
+    it must NOT read as finished until `status` actually flips, or the page shows
+    "FT" mid-shootout. Penalty tallies come from `detail.penalty_shootout` and are
+    carried on every result so the final score can show e.g. "1-1 (4-3 pens)"."""
     status = str(detail.get("status") or "").lower()
     period = str(detail.get("period") or "").upper()
-    if status in _FINISHED_LABELS or period in ("FT", "AET", "PEN"):
-        return {"minute": None, "period": "finished", "status": "finished"}
+    pen = detail.get("penalty_shootout") or {}
+    base = {"penalty_home": pen.get("home"), "penalty_away": pen.get("away")}
+
+    if status in _FINISHED_LABELS or period in ("FT", "AET"):
+        return {**base, "minute": None, "period": "finished", "status": "finished"}
+    if period == "PEN":   # shootout in progress — live, not FT
+        return {**base, "minute": None, "period": "penalties", "status": "live"}
     if period == "HT":
-        return {"minute": None, "period": "halftime", "status": "live"}
+        return {**base, "minute": None, "period": "halftime", "status": "live"}
     if status in ("notstarted", "ns", "not_started", ""):
-        return {"minute": None, "period": "notstarted", "status": "notstarted"}
-    return {"minute": detail.get("current_minute"),
+        return {**base, "minute": None, "period": "notstarted", "status": "notstarted"}
+    return {**base, "minute": detail.get("current_minute"),
             "period": _PERIOD_MAP.get(period, period.lower() or "live"),
             "status": "live"}
 
@@ -354,6 +363,8 @@ def refresh_clocks(event_ids: list[int], match_map: dict[int, str]) -> None:
                 "minute": clock["minute"],
                 "period": clock["period"],
                 "status": clock["status"],
+                "penalty_home": clock.get("penalty_home"),
+                "penalty_away": clock.get("penalty_away"),
                 "updated_at": _now_iso(),
             }).eq("lens_wc_match_id", lens).execute()
         except Exception as e:
@@ -408,8 +419,11 @@ def refresh_incidents(event_ids: list[int], match_map: dict[int, str]) -> None:
         except Exception as e:
             log.warning(f"incidents fetch failed (event {eid}): {e}")
             continue
+        # Manager bookings (is_manager: pre-match, player_id null, minute -5)
+        # would render as "Unknown -5'" — they're not player events, so drop them.
         rows = [_live_event_row(inc, lens, int(eid))
-                for inc in incidents if inc.get("type") in _LIVE_EVENT_TYPES]
+                for inc in incidents
+                if inc.get("type") in _LIVE_EVENT_TYPES and not inc.get("is_manager")]
         try:
             supabase.table("wc_live_events").delete().eq("lens_wc_match_id", lens).execute()
             if rows:

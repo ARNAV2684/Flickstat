@@ -16,6 +16,8 @@ interface LiveSnap {
   lens_wc_match_id: string;
   home_score: number | null;
   away_score: number | null;
+  penalty_home: number | null;
+  penalty_away: number | null;
   minute: number | null;
   period: string | null;
   status: string | null;
@@ -185,9 +187,16 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
         <span className="truncate text-right text-[15px] font-semibold text-white/90">
           {homeName}
         </span>
-        <span className="tabular-nums text-[26px] font-bold text-white">
-          {snap.home_score ?? 0}<span className="px-2 text-white/30">–</span>{snap.away_score ?? 0}
-        </span>
+        <div className="flex flex-col items-center">
+          <span className="tabular-nums text-[26px] font-bold text-white">
+            {snap.home_score ?? 0}<span className="px-2 text-white/30">–</span>{snap.away_score ?? 0}
+          </span>
+          {snap.penalty_home != null && snap.penalty_away != null && (
+            <span className="mt-0.5 whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-wide text-amber-300/80">
+              {snap.penalty_home}–{snap.penalty_away} pens
+            </span>
+          )}
+        </div>
         <span className="truncate text-[15px] font-semibold text-white/90">
           {awayName}
         </span>
