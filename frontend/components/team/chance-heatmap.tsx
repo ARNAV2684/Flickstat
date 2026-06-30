@@ -18,12 +18,12 @@ export function ChanceHeatmap({ chances, teamName, teamColour }: Props) {
   const colour = teamColour ?? "#DA291C";
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  if (!chances || chances.length === 0) return null;
-
   const totalChances = chances.length;
 
-  // Count right channel (y < 50 in WS coords = right side)
-  const rightPct = totalChances > 0 ? Math.round((chances.filter((c) => c.y < 50).length / totalChances) * 100) : 0;
+  // Left-channel share. The pitch is drawn attacking right (y=0 plots at the
+  // top), so when attacking right the LEFT flank is the top band — i.e. y < 50.
+  // (Previously mislabelled as "right".)
+  const leftPct = totalChances > 0 ? Math.round((chances.filter((c) => c.y < 50).length / totalChances) * 100) : 0;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -116,6 +116,8 @@ export function ChanceHeatmap({ chances, teamName, teamColour }: Props) {
     ctx.globalAlpha = 1;
   }, [chances, colour]);
 
+  if (!chances || chances.length === 0) return null;
+
   return (
     <div className="bg-[#0a0a0f] rounded-2xl border border-white/[0.04] overflow-hidden relative">
       <div
@@ -152,8 +154,8 @@ export function ChanceHeatmap({ chances, teamName, teamColour }: Props) {
               <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Chances</p>
             </div>
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">{rightPct}%</p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Right Ch.</p>
+              <p className="font-mono font-extrabold text-[15px]">{leftPct}%</p>
+              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Left Ch.</p>
             </div>
           </div>
         </div>
