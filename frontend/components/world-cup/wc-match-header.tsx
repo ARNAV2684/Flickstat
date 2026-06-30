@@ -4,6 +4,7 @@ import { wcGroupHref, wcTeamHref } from "@/lib/constants/wc";
 import { KickoffTime } from "./kickoff-time";
 import type { WcMatchDetail, WcMatchTeam } from "@/types/wc";
 import type { MatchKeyEvent } from "@/types/match";
+import type { WcMatchOutcome } from "@/lib/queries/wc/match-analysis";
 
 /** Nobiliary particles kept with the surname ("van Dijk", "De Bruyne"). */
 const NAME_PARTICLES = new Set([
@@ -175,12 +176,27 @@ function TeamSide({
 export function WcMatchHeader({
   match,
   keyEvents = [],
+  outcome = null,
 }: {
   match: WcMatchDetail;
   keyEvents?: MatchKeyEvent[];
+  outcome?: WcMatchOutcome | null;
 }) {
   const finished = match.status === "finished";
   const live = match.status === "live";
+
+  // Knockout extra time / penalty shootout. penaltyHome/Away present → decided
+  // on penalties; show the tally + winner under the (level) scoreline.
+  const ph = outcome?.penaltyHome ?? null;
+  const pa = outcome?.penaltyAway ?? null;
+  const hasPens = ph != null && pa != null;
+  const penWinner = hasPens
+    ? ph! > pa!
+      ? match.home?.country_name ?? match.home_slot_label ?? "Home"
+      : match.away?.country_name ?? match.away_slot_label ?? "Away"
+    : null;
+  const penHi = hasPens ? Math.max(ph!, pa!) : 0;
+  const penLo = hasPens ? Math.min(ph!, pa!) : 0;
 
   const homeGoals = groupGoals(keyEvents, "home");
   const awayGoals = groupGoals(keyEvents, "away");
@@ -227,10 +243,28 @@ export function WcMatchHeader({
               vs
             </span>
           )}
+          {outcome?.aet && (
+            <div className="mt-1 font-mono text-[10px] uppercase tracking-[2px] text-white/35">
+              AET
+            </div>
+          )}
         </div>
 
         <TeamSide team={match.away} label={match.away_slot_label} />
       </div>
+
+      {/* Penalty shootout result, beneath the level scoreline */}
+      {hasPens && penWinner && (
+        <div className="mt-2.5 flex items-center justify-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[2px] text-white/35">
+            Penalties
+          </span>
+          <span className="text-white/20">·</span>
+          <span className="text-[13px] font-semibold text-white/85">
+            {penWinner} win {penHi}–{penLo}
+          </span>
+        </div>
+      )}
 
       {/* Goalscorers + red cards — beneath the scoreline, mirrored across it */}
       {hasEvents && (

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { getWcMatch } from "@/lib/queries/wc/matches";
 import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
 import { resolveMatchTeams } from "@/lib/wc/bracket/tournament";
-import { getWcMatchKeyEvents, getWcMatchHighlights } from "@/lib/queries/wc/match-analysis";
+import { getWcMatchKeyEvents, getWcMatchHighlights, getWcMatchOutcome } from "@/lib/queries/wc/match-analysis";
 import { getWcMatchVideos } from "@/lib/queries/wc/media";
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
@@ -71,13 +71,14 @@ export default async function WcMatchPage({
   // Key events (header goals/cards) + highlights are post-match only.
   // Highlights: prefer real YouTube match clips (FIFA channel); fall back to
   // BSD's clip feed (press conferences pre-recap) when none are attributed yet.
-  const [keyEvents, ytVideos, bsdClips] = finished
+  const [keyEvents, ytVideos, bsdClips, outcome] = finished
     ? await Promise.all([
         getWcMatchKeyEvents(n),
         getWcMatchVideos(match.lens_wc_match_id),
         getWcMatchHighlights(n),
+        getWcMatchOutcome(n),
       ])
-    : [[], [], []];
+    : [[], [], [], null];
   const highlights = ytVideos.length > 0 ? ytVideos : bsdClips;
 
   const homeName = match.home?.country_name ?? match.home_slot_label ?? "Home";
@@ -109,7 +110,7 @@ export default async function WcMatchPage({
         </div>
 
         <div className="space-y-8 stagger-children">
-          <WcMatchHeader match={match} keyEvents={keyEvents} />
+          <WcMatchHeader match={match} keyEvents={keyEvents} outcome={outcome} />
 
           {finished ? (
             <>

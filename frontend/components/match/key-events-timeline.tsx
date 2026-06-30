@@ -146,6 +146,61 @@ export function KeyEventsTimeline({
 
   if (filtered.length === 0) return null;
 
+  // Split regulation from extra time (WC knockouts). Penalty-shootout kicks are
+  // already excluded upstream; EPL events have no phase → all 'regular' (no
+  // divider). Partition (not minute-sort) so 2nd-half stoppage never lands in ET.
+  const regular = filtered.filter((e) => e.phase !== "extra_time");
+  const extra = filtered.filter((e) => e.phase === "extra_time");
+
+  const renderRow = (event: MatchKeyEvent, key: number) => {
+    const isHome = event.side === "home";
+    const teamColour = isHome ? homeColour : awayColour;
+    const minuteLabel =
+      event.phase === "extra_time"
+        ? `${event.minute}'` // real ET minute (91–120), not "90+X"
+        : event.minute >= 90
+          ? `90+${event.minute - 90}'`
+          : `${event.minute}'`;
+
+    return (
+      <div key={key} className="flex items-start gap-0 min-h-[32px]">
+        {/* Home side (left of timeline) — anchored to the centre line */}
+        <div className="flex-1 min-w-0 flex items-start justify-end gap-2 pr-2 sm:pr-3">
+          {isHome && (
+            <>
+              <EventContent event={event} side="home" base={playerHrefBase} />
+              <EventIcon event={event} />
+            </>
+          )}
+        </div>
+
+        {/* Center minute marker */}
+        <div className="w-[40px] sm:w-[44px] shrink-0 flex flex-col items-center relative">
+          <div
+            className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
+            style={{
+              borderColor: `${teamColour}80`,
+              background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
+            }}
+          />
+          <span className="font-mono text-[9px] font-semibold text-white/45 mt-0.5">
+            {minuteLabel}
+          </span>
+        </div>
+
+        {/* Away side (right of timeline) — anchored to the centre line */}
+        <div className="flex-1 min-w-0 flex items-start gap-2 pl-2 sm:pl-3">
+          {!isHome && (
+            <>
+              <EventIcon event={event} />
+              <EventContent event={event} side="away" base={playerHrefBase} />
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
       {/* Glass sheen */}
@@ -159,51 +214,26 @@ export function KeyEventsTimeline({
         {/* Center line */}
         <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.04] -translate-x-1/2" />
 
-        <div className="flex flex-col gap-1">
-          {filtered.map((event, i) => {
-            const isHome = event.side === "home";
-            const teamColour = isHome ? homeColour : awayColour;
-            const minuteLabel = event.minute >= 90 ? `90+${event.minute - 90}'` : `${event.minute}'`;
+        <div className="flex flex-col gap-1">{regular.map(renderRow)}</div>
 
-            return (
-              <div key={i} className="flex items-start gap-0 min-h-[32px]">
-                {/* Home side (left of timeline) — anchored to the centre line */}
-                <div className="flex-1 min-w-0 flex items-start justify-end gap-2 pr-2 sm:pr-3">
-                  {isHome && (
-                    <>
-                      <EventContent event={event} side="home" base={playerHrefBase} />
-                      <EventIcon event={event} />
-                    </>
-                  )}
-                </div>
-
-                {/* Center minute marker */}
-                <div className="w-[40px] sm:w-[44px] shrink-0 flex flex-col items-center relative">
-                  <div
-                    className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
-                    style={{
-                      borderColor: `${teamColour}80`,
-                      background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
-                    }}
-                  />
-                  <span className="font-mono text-[9px] font-semibold text-white/45 mt-0.5">
-                    {minuteLabel}
-                  </span>
-                </div>
-
-                {/* Away side (right of timeline) — anchored to the centre line */}
-                <div className="flex-1 min-w-0 flex items-start gap-2 pl-2 sm:pl-3">
-                  {!isHome && (
-                    <>
-                      <EventIcon event={event} />
-                      <EventContent event={event} side="away" base={playerHrefBase} />
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {extra.length > 0 && (
+          <>
+            {/* Full Time → Extra Time boundary */}
+            <div className="relative my-3 flex items-center gap-3">
+              <div className="h-px flex-1 bg-white/[0.07]" />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/40">
+                Full Time
+              </span>
+              <div className="h-px flex-1 bg-white/[0.07]" />
+            </div>
+            <p className="relative mb-2 text-center font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/30">
+              Extra Time
+            </p>
+            <div className="flex flex-col gap-1">
+              {extra.map((e, i) => renderRow(e, regular.length + i))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

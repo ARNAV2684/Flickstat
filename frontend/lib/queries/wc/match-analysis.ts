@@ -289,11 +289,17 @@ async function _getWcMatchShotsCached(matchNo: number): Promise<MatchShot[]> {
   if (error) throw new Error(`getWcMatchShots failed: ${error.message}`);
   if (!shots || shots.length === 0) return [];
 
+  // Drop penalty-shootout spot-kicks — they belong on the result line, not the
+  // in-game shot map (BSD tags them situation='shootout'; all sit on the spot).
+  // In-game penalties keep their own situation, so they stay.
+  const inPlay = (shots as BsdShotRow[]).filter((s) => s.situation !== "shootout");
+  if (inPlay.length === 0) return [];
+
   // Resolve shooter name + photo via the BSD bridge → canonical wc_players
   // (so the shot-map popup shows the player's cutout, like the EPL page).
   // Resolution failure is non-fatal — the map still renders without labels.
   const playerIds = Array.from(
-    new Set((shots as BsdShotRow[]).map((s) => s.bsd_api_id).filter((id): id is number => id != null)),
+    new Set(inPlay.map((s) => s.bsd_api_id).filter((id): id is number => id != null)),
   ).map(String);
 
   const infoById = new Map<string, { name: string | null; photo: string | null }>();
@@ -318,7 +324,7 @@ async function _getWcMatchShotsCached(matchNo: number): Promise<MatchShot[]> {
     }
   }
 
-  return (shots as BsdShotRow[]).map((s) => {
+  return inPlay.map((s) => {
     const apiId = s.bsd_api_id != null ? String(s.bsd_api_id) : "";
     const info = infoById.get(apiId);
     return {
@@ -341,6 +347,54 @@ async function _getWcMatchShotsCached(matchNo: number): Promise<MatchShot[]> {
 
 export async function getWcMatchShots(matchNo: number): Promise<MatchShot[]> {
   return safeFallback(() => _getWcMatchShotsCached(matchNo), [], "getWcMatchShots");
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Match outcome extras (extra time / penalty shootout) for the header. BSD
+ * keeps the level scoreline in home/away_score and puts the shootout in
+ * `penalty_shootout {home,away}`; `extra_time_score` is set only when ET had
+ * goals. So went-to-ET = either is present (penalties only follow ET). Returns
+ * null for a normal-time result, so the header shows nothing extra.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+export interface WcMatchOutcome {
+  penaltyHome: number | null;
+  penaltyAway: number | null;
+  /** true when the tie went to extra time (and/or penalties) → show "AET". */
+  aet: boolean;
+}
+
+async function _getWcMatchOutcomeCached(matchNo: number): Promise<WcMatchOutcome | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", `wc-match-${matchNo}`);
+
+  const bsdEventId = await resolveBsdEventId(matchNo);
+  if (!bsdEventId) return null;
+
+  const { data, error } = await supabase
+    .from("wc_raw_bsd_matches")
+    .select("penalty_shootout, extra_time_score")
+    .eq("bsd_event_id", bsdEventId)
+    .limit(1);
+  if (error) throw new Error(`getWcMatchOutcome failed: ${error.message}`);
+
+  const row = data?.[0];
+  if (!row) return null;
+  const pen = row.penalty_shootout as { home?: number; away?: number } | null;
+  const hasPen = !!pen && (pen.home != null || pen.away != null);
+  const hasEt = row.extra_time_score != null;
+  if (!hasPen && !hasEt) return null; // regulation result — nothing extra to show
+
+  return {
+    penaltyHome: hasPen ? pen!.home ?? null : null,
+    penaltyAway: hasPen ? pen!.away ?? null : null,
+    aet: hasPen || hasEt,
+  };
+}
+
+export async function getWcMatchOutcome(matchNo: number): Promise<WcMatchOutcome | null> {
+  return safeFallback(() => _getWcMatchOutcomeCached(matchNo), null, "getWcMatchOutcome");
 }
 
 /* ──────────────────────────────────────────────────────────────────────────

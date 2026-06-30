@@ -59,6 +59,8 @@ export interface MatchKeyEvent {
   /** For subs: player coming off. For goals/cards: null */
   secondary_name: string | null;
   secondary_slug: string | null;
+  /** Match phase (WC knockouts): "regular" | "extra_time". Absent for EPL. */
+  phase?: "regular" | "extra_time";
 }
 
 /** Flank attack zone data */
