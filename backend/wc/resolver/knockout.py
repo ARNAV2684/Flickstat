@@ -67,8 +67,13 @@ def _load_group_standings() -> dict[str, list[dict]]:
     return by_group
 
 
-def _build_resolver(by_group: dict[str, list[dict]], matches_by_no: dict[int, dict]):
+def _build_resolver(
+    by_group: dict[str, list[dict]],
+    matches_by_no: dict[int, dict],
+    pens_by_no: dict[int, dict] | None = None,
+):
     """Return resolve(seed_label) -> lens_wc_team_id | None."""
+    pens_by_no = pens_by_no or {}
 
     def is_complete(rows: list[dict] | None) -> bool:
         return bool(rows) and len(rows) >= 4 and all((r.get("played") or 0) >= 3 for r in rows)
@@ -99,12 +104,17 @@ def _build_resolver(by_group: dict[str, list[dict]], matches_by_no: dict[int, di
         if hs is None or a_s is None:
             return None
         if hs == a_s:
-            # Level after 90'/ET → decided on penalties; BSD's penalty_shootout
-            # shape isn't observable yet (no knockout has finished). Leave the
-            # feeder unresolved (warn) rather than guess — revisit with real data.
-            log.warning(f"  match {n} level {hs}-{a_s}: penalty winner unhandled — feeder left unresolved")
-            return None
-        home_wins = hs > a_s
+            # Level after 90'/ET → decided on penalties. BSD: penalty_shootout
+            # {home,away}; winner = the side with more spot-kicks.
+            pen = pens_by_no.get(n)
+            ph = (pen or {}).get("home")
+            pa = (pen or {}).get("away")
+            if ph is None or pa is None or ph == pa:
+                log.warning(f"  match {n} level {hs}-{a_s}, no decisive penalty_shootout — feeder unresolved")
+                return None
+            home_wins = ph > pa
+        else:
+            home_wins = hs > a_s
         if want_winner:
             return m["home_team_id"] if home_wins else m["away_team_id"]
         return m["away_team_id"] if home_wins else m["home_team_id"]
@@ -133,7 +143,7 @@ def resolve_knockout_teams(dry_run: bool = False) -> int:
     by_group = _load_group_standings()
     matches = (
         supabase.table("wc_matches")
-        .select("match_no,stage,home_team_id,away_team_id,home_slot_label,away_slot_label,home_score,away_score")
+        .select("match_no,stage,home_team_id,away_team_id,home_slot_label,away_slot_label,home_score,away_score,bsd_event_id")
         .neq("stage", "Group stage")
         .order("match_no")
         .execute()
@@ -141,7 +151,27 @@ def resolve_knockout_teams(dry_run: bool = False) -> int:
         or []
     )
     matches_by_no = {m["match_no"]: m for m in matches}
-    resolve = _build_resolver(by_group, matches_by_no)
+
+    # Penalty shootouts (for "Winner/Loser Match N" feeders decided on pens).
+    # BSD keeps the level scoreline in wc_matches; the shootout lives in
+    # wc_raw_bsd_matches.penalty_shootout {home,away}. Map match_no → that.
+    pens_by_no: dict[int, dict] = {}
+    eid_to_no = {m["bsd_event_id"]: m["match_no"] for m in matches if m.get("bsd_event_id")}
+    if eid_to_no:
+        rows = (
+            supabase.table("wc_raw_bsd_matches")
+            .select("bsd_event_id,penalty_shootout")
+            .in_("bsd_event_id", list(eid_to_no.keys()))
+            .execute()
+            .data
+            or []
+        )
+        for r in rows:
+            pen = r.get("penalty_shootout")
+            if pen and isinstance(pen, dict):
+                pens_by_no[eid_to_no[r["bsd_event_id"]]] = pen
+
+    resolve = _build_resolver(by_group, matches_by_no, pens_by_no)
 
     filled = 0
     for m in matches:  # match_no order → earlier rounds fill before later feeders read them
