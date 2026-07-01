@@ -68,8 +68,6 @@ export async function WcHubContent() {
         {/* 2 — tournament top performers, right under the live score (fills in
             once matches finish; renders null pre-data). */}
         <WcMatchdayHeroes heroes={heroes} />
-        {/* 2.5 — Flickstat Grades standout leaderboards (renders null pre-data). */}
-        <WcStandoutGrades />
         {/* 3 — what's next + what just happened. Resolve knockout slot labels
             ("Winner Group E") to the qualified nations so R32 fixtures show real
             names + flags, same as the bracket. */}
@@ -77,17 +75,21 @@ export async function WcHubContent() {
           upcoming={resolveFixtureTeams(upcoming, groups)}
           results={resolveFixtureTeams(results, groups)}
         />
-        {/* 4 — trending highlights complete the matchday catch-up block:
-            see the score above, watch the goals here. */}
+        {/* 4 — golden boot right under the fixtures/results catch-up.
+            Empty pre-kickoff (renders null). */}
+        <WcTopScorers scorers={scorers} />
+        {/* 4.5 — Flickstat Grades standout leaderboards, below fixtures/results
+            AND golden boot (renders null pre-data). */}
+        <WcStandoutGrades />
+        {/* 5 — the household names chasing one final World Cup. */}
+        <WcLastDance legends={legends} />
+        {/* 6 — trending highlights: see the score/scorers above, watch the
+            goals here. */}
         {trending.length > 0 && (
           <div className="lg:max-w-3xl lg:mx-auto w-full">
             <TrendingRail media={trending} />
           </div>
         )}
-        {/* 5 — the household names chasing one final World Cup. */}
-        <WcLastDance legends={legends} />
-        {/* Golden boot is empty pre-kickoff (renders null). */}
-        <WcTopScorers scorers={scorers} />
         <GroupsGrid groups={groups} />
         <BracketTeaser matches={bracket} />
       </div>

@@ -1,8 +1,8 @@
 import { InfiniteSlider } from "@/components/motion-primitives/infinite-slider";
 
 /**
- * Leagues marquee — the `/leagues/*` counterpart to the WC groups ticker
- * (WcGroupsTicker). Same chrome (sticky bar at --spacing-wc-ticker, blur +
+ * Leagues marquee — the `/leagues/*` counterpart to the WC fixtures ticker
+ * (WcFixturesTicker). Same chrome (sticky bar at --spacing-wc-ticker, blur +
  * border, gradient bg + dark overlay, InfiniteSlider underneath) so the two
  * read as one ticker slot that swaps by route (see SiteTicker). Pure static
  * content — teases the leagues FlickStat is expanding to next, beyond the
