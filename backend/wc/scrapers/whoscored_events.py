@@ -46,6 +46,12 @@ BATCH_SIZE  = 500
 SLEEP_RANGE = (4, 7)
 RETRY_SLEEP = 90
 
+# The resume check (get_scraped_match_ids) only looks at the N most recently
+# played matches — keeps it flat/cheap regardless of how many matches the
+# tournament has played so far. A genuine gap older than this window is assumed
+# already resolved; rerun with --match-id manually if not.
+RESUME_WINDOW = 18
+
 
 # ─── SOCCERDATA INIT (lazy — heavy import) ──────────────────────────────────
 
@@ -127,31 +133,30 @@ def insert_match(match_row) -> None:
 
 # ─── RESUME PROTECTION ──────────────────────────────────────────────────────
 
-def get_scraped_match_ids() -> set[int]:
-    """Distinct match_id_ws values in wc_raw_whoscored_events_players.
-    A match counts as "done" only when it has events persisted (the
-    completeness guard skips partial / pre-FT data, so this is correct).
+def get_scraped_match_ids(candidate_ids: list[int]) -> set[int]:
+    """Which of `candidate_ids` already have events persisted in
+    wc_raw_whoscored_events_players (a match counts as "done" only when it has
+    events — the completeness guard skips partial / pre-FT data, so this is
+    correct). Scoped to the given candidates via .in_() instead of paginating the
+    entire events table (120k+ rows and climbing) just to derive a small
+    "already done" set — the candidate list is expected to be a small recent
+    window (see RESUME_WINDOW), so this stays a single cheap query.
     """
+    if not candidate_ids:
+        return set()
+    res = (
+        supabase.table("wc_raw_whoscored_events_players")
+        .select("match_id_ws")
+        .in_("match_id_ws", [str(m) for m in candidate_ids])
+        .execute()
+    )
     existing: set[int] = set()
-    offset = 0
-    while True:
-        res = (
-            supabase.table("wc_raw_whoscored_events_players")
-            .select("match_id_ws")
-            .range(offset, offset + 999)
-            .execute()
-        )
-        if not res.data:
-            break
-        for r in res.data:
-            try:
-                existing.add(int(r["match_id_ws"]))
-            except (TypeError, ValueError):
-                pass
-        if len(res.data) < 1000:
-            break
-        offset += 1000
-    logger.info(f"Already scraped (has events): {len(existing)} matches")
+    for r in (res.data or []):
+        try:
+            existing.add(int(r["match_id_ws"]))
+        except (TypeError, ValueError):
+            pass
+    logger.info(f"Already scraped (has events): {len(existing)}/{len(candidate_ids)} in window")
     return existing
 
 
@@ -276,7 +281,8 @@ def process_match(game_id: int, match_row) -> None:
 
 # ─── MAIN ───────────────────────────────────────────────────────────────────
 
-def main(since_date: str | None = None, only_match_id: int | None = None) -> int:
+def main(since_date: str | None = None, only_match_id: int | None = None,
+         window: int = RESUME_WINDOW) -> int:
     logger.info("=" * 60)
     logger.info(f"  WC WhoScored events ({COMPETITION} {SEASON})")
     logger.info("=" * 60)
@@ -292,19 +298,38 @@ def main(since_date: str | None = None, only_match_id: int | None = None) -> int
         process_match(only_match_id, schedule_map[only_match_id])
         return 0
 
-    existing = get_scraped_match_ids()
-    remaining = [m for m in match_ids if m not in existing]
+    # Future/dateless fixtures are always processed — cheap metadata-only
+    # upserts (process_match returns early, no events fetch), no resume check
+    # needed since a match that hasn't kicked off never has events yet. The
+    # expensive resume check only applies to PLAYED matches, and is windowed to
+    # the most recent `window` of them so it stays flat regardless of how many
+    # matches the tournament has played so far.
+    today = date.today()
+    future = [
+        m for m in match_ids
+        if pd.isna(schedule_map[m].get("date")) or schedule_map[m]["date"].date() > today
+    ]
+    played = [
+        m for m in match_ids
+        if pd.notna(schedule_map[m].get("date")) and schedule_map[m]["date"].date() <= today
+    ]
+    played.sort(key=lambda m: schedule_map[m]["date"], reverse=True)
+    candidates = played[:window]
 
     if since_date:
-        before = len(remaining)
-        remaining = [
-            m for m in remaining
-            if pd.notna(schedule_map[m].get("date"))
-            and schedule_map[m]["date"].isoformat() > since_date
+        before = len(candidates)
+        candidates = [
+            m for m in candidates
+            if schedule_map[m]["date"].isoformat() > since_date
         ]
-        logger.info(f"--since {since_date}: skipped {before - len(remaining)}")
+        logger.info(f"--since {since_date}: narrowed window {before} -> {len(candidates)}")
 
-    logger.info(f"To scrape: {len(remaining)}")
+    existing = get_scraped_match_ids(candidates)
+    remaining = [m for m in candidates if m not in existing] + future
+
+    logger.info(f"Window: {len(candidates)} most recent played matches "
+                f"({len(future)} future/dateless fixtures always included); "
+                f"To scrape: {len(remaining)}")
     for game_id in remaining:
         process_match(game_id, schedule_map[game_id])
 

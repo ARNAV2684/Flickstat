@@ -80,6 +80,11 @@ BATCH_SIZE  = 500
 SLEEP_RANGE = (4, 7)
 RETRY_SLEEP = 90
 
+# Resume checks only look at the N most recently played matches — keeps them
+# flat/cheap regardless of tournament progress, consistent with the other
+# resume-check windows in this pipeline.
+RESUME_WINDOW = 18
+
 
 # ─── SOCCERDATA INIT (lazy) ─────────────────────────────────────────────────
 
@@ -118,50 +123,43 @@ def _safe_int(val):
 
 # ─── PLAYED MATCHES (from wc_raw_whoscored_matches) ─────────────────────────
 
-def load_played_matches() -> list[dict]:
+def load_played_matches(window: int = RESUME_WINDOW) -> list[dict]:
+    """Most recent `window` played matches (by date). Windowed for consistency
+    with the other resume checks in this pipeline — this table is small (one row
+    per match) so it was never a major cost on its own, but capping it here keeps
+    every step bounded the same way and avoids re-checking matches long since
+    confirmed done."""
     today = date.today().isoformat()
-    out: list[dict] = []
-    offset = 0
-    while True:
-        res = (
-            supabase.table("wc_raw_whoscored_matches")
-            .select("whoscored_match_id, match_date, home_team, away_team")
-            .lte("match_date", today)
-            .order("match_date", desc=True)
-            .range(offset, offset + 999)
-            .execute()
-        )
-        if not res.data:
-            break
-        out.extend(res.data)
-        if len(res.data) < 1000:
-            break
-        offset += 1000
-    logger.info(f"Found {len(out)} played matches in DB")
+    res = (
+        supabase.table("wc_raw_whoscored_matches")
+        .select("whoscored_match_id, match_date, home_team, away_team")
+        .lte("match_date", today)
+        .order("match_date", desc=True)
+        .order("whoscored_match_id", desc=True)  # stable tiebreaker for same-day matches
+        .limit(window)
+        .execute()
+    )
+    out = res.data or []
+    logger.info(f"Found {len(out)} played matches in DB (most recent {window})")
     return out
 
 
 # ─── RESUME PROTECTION ──────────────────────────────────────────────────────
 
-def get_existing_lineup_match_ids() -> set[str]:
-    """Distinct match_id_ws already in wc_raw_whoscored_lineups."""
-    existing: set[str] = set()
-    offset = 0
-    while True:
-        res = (
-            supabase.table("wc_raw_whoscored_lineups")
-            .select("match_id_ws")
-            .range(offset, offset + 999)
-            .execute()
-        )
-        if not res.data:
-            break
-        for r in res.data:
-            existing.add(str(r["match_id_ws"]))
-        if len(res.data) < 1000:
-            break
-        offset += 1000
-    logger.info(f"Already have lineups for {len(existing)} matches")
+def get_existing_lineup_match_ids(candidate_ids: list[str]) -> set[str]:
+    """Which of `candidate_ids` already have lineup rows in
+    wc_raw_whoscored_lineups. Scoped via .in_() instead of paginating the whole
+    table, consistent with the other resume checks in this pipeline."""
+    if not candidate_ids:
+        return set()
+    res = (
+        supabase.table("wc_raw_whoscored_lineups")
+        .select("match_id_ws")
+        .in_("match_id_ws", candidate_ids)
+        .execute()
+    )
+    existing = {str(r["match_id_ws"]) for r in (res.data or [])}
+    logger.info(f"Already have lineups for {len(existing)}/{len(candidate_ids)} in window")
     return existing
 
 
@@ -280,7 +278,8 @@ def process_match(game_id: int, home: str, away: str) -> bool:
 
 # ─── MAIN ───────────────────────────────────────────────────────────────────
 
-def main(limit: int | None = None, only_match_id: int | None = None) -> int:
+def main(limit: int | None = None, only_match_id: int | None = None,
+         window: int = RESUME_WINDOW) -> int:
     logger.info("=" * 60)
     logger.info(f"  WC WhoScored lineups ({COMPETITION} {SEASON})")
     logger.info("=" * 60)
@@ -289,12 +288,13 @@ def main(limit: int | None = None, only_match_id: int | None = None) -> int:
         process_match(only_match_id, "?", "?")
         return 0
 
-    matches = load_played_matches()
-    existing = get_existing_lineup_match_ids()
+    matches = load_played_matches(window)
+    candidate_ids = [str(m["whoscored_match_id"]) for m in matches]
+    existing = get_existing_lineup_match_ids(candidate_ids)
     remaining = [m for m in matches if str(m["whoscored_match_id"]) not in existing]
     if limit:
         remaining = remaining[:limit]
-    logger.info(f"To process: {len(remaining)}")
+    logger.info(f"Window: {len(matches)} most recent played matches; To process: {len(remaining)}")
 
     success = failed = cached = 0
     for m in remaining:
