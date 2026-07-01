@@ -555,30 +555,42 @@ def resolve_players_bsd(team_map: dict[int, str]) -> dict:
     - Greedy assignment: same bsd_player_id may appear across many matches —
       keep ONE row per bsd_player_id (skip subsequent collisions).
     """
-    # Existing bridges (skip already-mapped player ids).
-    existing = supabase.table("wc_player_external_ids").select(
-        "external_id").eq("provider", "bsd").execute().data or []
+    # Existing bridges (skip already-mapped player ids). Paginated — this table
+    # is already past Supabase's 1000-row default cap (2,400+ bsd bridges), so an
+    # unpaginated select was silently dropping rows past row 1000 and causing
+    # already-mapped players to look unmapped (wasted re-matching work, not data
+    # loss, but still wrong bookkeeping).
+    existing = _fetch_all(
+        "wc_player_external_ids", "id,external_id", eq={"provider": "bsd"})
     already_mapped = {r["external_id"] for r in existing}
 
-    # Canonical players grouped by team for narrow candidate spaces.
-    players = supabase.table("wc_players").select(
-        "lens_wc_player_id,full_name,normalized_name,last_name,lens_wc_team_id"
-    ).is_("deleted_at", "null").execute().data or []
+    # Canonical players grouped by team for narrow candidate spaces. Paginated —
+    # wc_players is ~1,248 rows (past the 1000-row cap from the start of the
+    # tournament), so an unpaginated select was silently missing ~248 players as
+    # match candidates, causing real BSD lineup entries to go unmatched.
+    players = _fetch_all(
+        "wc_players",
+        "lens_wc_player_id,full_name,normalized_name,last_name,lens_wc_team_id",
+        is_null=["deleted_at"],
+    )
     by_team: dict[str, list[dict]] = defaultdict(list)
     for p in players:
         if p.get("lens_wc_team_id"):
             by_team[p["lens_wc_team_id"]].append(p)
 
     # Aliases for the mononym/nickname fallback ("Bono" → Yassine Bounou).
-    aliases = supabase.table("wc_player_aliases").select(
-        "lens_wc_player_id,alias").execute().data or []
+    # Paginated defensively — under 1000 rows today but will grow.
+    aliases = _fetch_all("wc_player_aliases", "id,lens_wc_player_id,alias")
     by_lens_to_aliases: dict[str, list[str]] = defaultdict(list)
     for a in aliases:
         by_lens_to_aliases[a["lens_wc_player_id"]].append(normalize_name(a["alias"]))
 
     # All BSD lineup rows (deduplicated by bsd_player_id — first seen wins).
-    lineups = supabase.table("wc_raw_bsd_lineups").select(
-        "bsd_player_id,bsd_team_id,name").execute().data or []
+    # Paginated — this table is ~9,800 rows (nearly 10x the 1000-row cap), so an
+    # unpaginated select was silently working from only the first ~1,000 rows,
+    # missing the large majority of lineup entries every single run.
+    lineups = _fetch_all(
+        "wc_raw_bsd_lineups", "bsd_lineup_id,bsd_player_id,bsd_team_id,name")
     seen: dict[int, dict] = {}
     for r in lineups:
         pid = r.get("bsd_player_id")
