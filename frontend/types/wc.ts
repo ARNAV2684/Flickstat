@@ -362,6 +362,11 @@ export interface WcFixtureRow {
   away_fifa: string | null;
   home_slot_label: string | null;
   away_slot_label: string | null;
+  /** Present only on get_wc_recent_results, and only when the match was
+   *  decided on penalties after a level score (e.g. {home: 2, away: 3}).
+   *  Null for every other match, including genuine draws and upcoming
+   *  fixtures (get_wc_upcoming_fixtures never sets this field). */
+  penalty_shootout?: { home: number; away: number } | null;
 }
 
 /** A row in the hub's golden-boot leaderboard (get_wc_top_scorers). */

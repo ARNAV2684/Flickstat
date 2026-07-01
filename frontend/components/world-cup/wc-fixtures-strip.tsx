@@ -28,9 +28,32 @@ function Badge({ url, colour }: { url: string | null; colour: string | null }) {
   );
 }
 
+/** Regulation score decides it; a level score falls back to the penalty
+ *  shootout sub-score (knockout matches only — get_wc_recent_results joins it
+ *  in from wc_raw_bsd_matches). A genuine draw has no penalty_shootout, so
+ *  both sides correctly come back false. */
+function matchResult(m: WcFixtureRow): { homeWin: boolean; awayWin: boolean } {
+  const hs = m.home_score ?? 0;
+  const as = m.away_score ?? 0;
+  if (hs !== as) return { homeWin: hs > as, awayWin: as > hs };
+  const pens = m.penalty_shootout;
+  if (pens) return { homeWin: pens.home > pens.away, awayWin: pens.away > pens.home };
+  return { homeWin: false, awayWin: false };
+}
+
+/** Small "won this match" tag beside the winner's name — plain, boundaryless
+ *  green mono letter (no pill/box), so a match decided on penalties (level
+ *  scoreline) reads as clearly as a regulation win at a glance. */
+function WinBadge() {
+  return (
+    <span className="text-[10px] font-black text-green-400 font-mono leading-none shrink-0">
+      W
+    </span>
+  );
+}
+
 function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" }) {
-  const homeWin = (m.home_score ?? 0) > (m.away_score ?? 0);
-  const awayWin = (m.away_score ?? 0) > (m.home_score ?? 0);
+  const { homeWin, awayWin } = matchResult(m);
   const dim = (win: boolean) => (mode === "result" && !win ? "text-white/35" : "text-white/70");
 
   return (
@@ -54,6 +77,7 @@ function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" 
         <div className="mt-1.5 flex items-center gap-2">
           {/* Home */}
           <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
+            {mode === "result" && homeWin && <WinBadge />}
             <span className={`text-[13px] font-semibold truncate ${dim(homeWin)}`}>
               {sideName(m.home_country, m.home_slot_label)}
             </span>
@@ -77,6 +101,7 @@ function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" 
             <span className={`text-[13px] font-semibold truncate ${dim(awayWin)}`}>
               {sideName(m.away_country, m.away_slot_label)}
             </span>
+            {mode === "result" && awayWin && <WinBadge />}
           </div>
         </div>
       </div>

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
  * Route-aware ticker slot. The site has one ticker pinned above the header;
  * its content swaps by route so we never stack two bars:
  *   /leagues/*  → the leagues "Expanding" marquee (LeaguesTicker)
- *   everywhere else → the WC groups marquee (WcGroupsTicker)
+ *   everywhere else → the WC fixtures marquee (WcFixturesTicker)
  *
  * Both variants are rendered server-side and passed in as props (the slots
  * pattern) — this client component only chooses which prebuilt element to
