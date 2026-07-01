@@ -60,6 +60,17 @@ const PCT_COLS = [
 
 const TOP_N = 5;
 
+/**
+ * Minimum minutes to appear on a headline leaderboard (2 full matches). The MV
+ * itself still floors at 90 min + shrinks rates toward the position mean (see
+ * migration 0030), so a 90-179 min player's own grade card is honest — this is
+ * a SEPARATE, higher bar for promotion to a public "Top N" board, where a small
+ * sample landing in the top 5 is misleading regardless of how well the rate is
+ * shrunk (shrinkage narrows the distortion, it doesn't guarantee ranking order
+ * is trustworthy at N=5).
+ */
+const LEADERBOARD_MIN_MINUTES = 180;
+
 async function _getWcGradeLeadersCached(): Promise<GradeBoard[]> {
   "use cache";
   cacheLife("max");
@@ -68,21 +79,23 @@ async function _getWcGradeLeadersCached(): Promise<GradeBoard[]> {
   const { data, error } = await supabase
     .from("mv_wc_player_radar")
     .select(
-      ["lens_wc_player_id", "pos_cat", "apps", ...PCT_COLS.map((c) => `pos_pct_${c}`)].join(", "),
+      ["lens_wc_player_id", "pos_cat", "minutes", "apps", ...PCT_COLS.map((c) => `pos_pct_${c}`)].join(", "),
     );
   if (error) throw new Error(`getWcGradeLeaders MV read failed: ${error.message}`);
   const rows = (data ?? []) as unknown as Record<string, number | string | null>[];
   if (rows.length === 0) return [];
 
   // Compute grades for every player (aspect scores + overall).
-  const graded = rows.map((r) => {
-    const pct: Percentiles = {};
-    for (const c of PCT_COLS) pct[c] = r[`pos_pct_${c}`] as number | null;
-    const g = computeGrades(r.pos_cat as PositionCategory, pct);
-    const aspectScore: Record<string, number> = { overall: g.overall };
-    for (const a of g.aspects) aspectScore[a.key] = a.score;
-    return { id: r.lens_wc_player_id as string, pos: r.pos_cat as PositionCategory, scores: aspectScore };
-  });
+  const graded = rows
+    .filter((r) => (r.minutes as number) >= LEADERBOARD_MIN_MINUTES)
+    .map((r) => {
+      const pct: Percentiles = {};
+      for (const c of PCT_COLS) pct[c] = r[`pos_pct_${c}`] as number | null;
+      const g = computeGrades(r.pos_cat as PositionCategory, pct);
+      const aspectScore: Record<string, number> = { overall: g.overall };
+      for (const a of g.aspects) aspectScore[a.key] = a.score;
+      return { id: r.lens_wc_player_id as string, pos: r.pos_cat as PositionCategory, scores: aspectScore };
+    });
 
   // Build each board (top N of the relevant position by the relevant score).
   const boards = BOARD_CONFIG.map((cfg) => {
