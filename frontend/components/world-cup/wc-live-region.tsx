@@ -283,6 +283,15 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
           </div>
         </div>
       )}
+
+      {/* Full match breakdown (shot map, pass network, flank stats) needs the
+          post-match event pipeline, which lands a few minutes after full time —
+          separate from this live snapshot, which already has the basics above. */}
+      {finished && (
+        <p className="mt-5 rounded-lg border border-dashed border-white/[0.08] bg-white/[0.01] p-3 text-[12px] text-white/45">
+          Full match breakdown — shot map, pass network, flank stats — lands here in about 20 minutes.
+        </p>
+      )}
     </section>
   );
 }
