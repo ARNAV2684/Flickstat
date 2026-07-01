@@ -8,8 +8,9 @@ import { Shareable } from "@/components/ui/shareable";
  * Flickstat Grade card — the marquee "standout" surface on the WC player page.
  * Proprietary aspect scores + an overall grade from this player's within-position
  * percentiles (`lib/utils/wc-grades`). A radial gauge anchors the overall; each
- * aspect is a gradient bar (glowing when elite) with its component percentiles
- * shown beneath (transparent, not a black box). Data-gated, tagged `wc-player`.
+ * aspect is a labelled section whose component percentiles render as a tile grid
+ * (big number + percentile pill + dot-marker rail), so the breakdown is
+ * transparent rather than a black box. Data-gated, tagged `wc-player`.
  */
 
 const TIER_COLOR: Record<GradeTier, string> = {
@@ -73,31 +74,68 @@ function OverallGauge({ score, colour }: { score: number; colour: string }) {
   );
 }
 
-/* ── Aspect bar ───────────────────────────────────────────────────────────── */
-function AspectBar({ aspect }: { aspect: AspectScore }) {
-  const colour = TIER_COLOR[tierFor(aspect.score)];
-  const elite = aspect.score >= 85;
+/** 62 -> "62nd", 91 -> "91st", 13 -> "13th". */
+function ordinal(n: number): string {
+  const r = n % 100;
+  if (r >= 11 && r <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1: return `${n}st`;
+    case 2: return `${n}nd`;
+    case 3: return `${n}rd`;
+    default: return `${n}th`;
+  }
+}
+
+/* ── Percentile stat tile — one component metric behind an aspect ───────────── */
+function StatTile({ label, value }: { label: string; value: number }) {
+  const pct = Math.max(0, Math.min(100, value));
+  const colour = TIER_COLOR[tierFor(pct)];
   return (
-    <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="text-[14px] font-bold tracking-wide text-white/90">{aspect.label}</span>
-        <span className="font-mono text-[16px] font-bold tabular-nums leading-none" style={{ color: colour }}>
-          {aspect.score}
-        </span>
+    <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.02] p-3">
+      <div className="font-mono text-[20px] font-extrabold leading-none tabular-nums text-white/95">
+        {Math.round(pct)}
       </div>
-      <div className="h-[8px] w-full overflow-hidden rounded-full bg-white/[0.05]">
+      <div className="mt-1.5 truncate font-mono text-[10.5px] uppercase tracking-wide text-white/40">
+        {label}
+      </div>
+      <div
+        className="mt-2 inline-block rounded-full border px-1.5 py-[1px] font-mono text-[10px] uppercase tracking-wide"
+        style={{ borderColor: `${colour}55`, color: colour, background: `${colour}14` }}
+      >
+        {ordinal(Math.round(pct))} pct
+      </div>
+      <div className="relative mt-2.5 h-[4px] w-full rounded-full bg-white/[0.07]">
+        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: colour }} />
         <div
-          className="h-full rounded-full transition-[width] duration-700"
+          className="absolute top-1/2 h-[8px] w-[8px] -translate-y-1/2 rounded-full border-2"
           style={{
-            width: `${aspect.score}%`,
-            background: `linear-gradient(90deg, ${colour}80, ${colour})`,
-            boxShadow: elite ? `0 0 10px ${colour}80` : undefined,
+            left: `calc(${pct}% - 4px)`,
+            background: colour,
+            borderColor: "#0c0b0a",
+            boxShadow: `0 0 6px ${colour}90`,
           }}
         />
       </div>
-      <p className="mt-2 font-mono text-[12px] leading-relaxed tracking-wide text-white/60">
-        {aspect.components.map((c) => `${METRIC_LABEL[c.key] ?? c.key} ${c.value}`).join("   ·   ")}
-      </p>
+    </div>
+  );
+}
+
+/* ── Aspect section — label + score, then a tile grid of its component percentiles ── */
+function AspectSection({ aspect }: { aspect: AspectScore }) {
+  const colour = TIER_COLOR[tierFor(aspect.score)];
+  return (
+    <div>
+      <div className="mb-2.5 flex items-baseline justify-between gap-2 border-b border-white/[0.06] pb-2">
+        <span className="text-[14px] font-bold tracking-wide text-white/90">{aspect.label}</span>
+        <span className="font-mono text-[15px] font-bold tabular-nums" style={{ color: colour }}>
+          {aspect.score}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {aspect.components.map((c) => (
+          <StatTile key={c.key} label={METRIC_LABEL[c.key] ?? c.key} value={c.value} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -117,15 +155,13 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
       shareTitle="Flickstat Grade"
       bgColor="#0c0b0a"
     >
-      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.08] p-5 md:p-6">
-        {/* Layered background: deep base + tier wash + gold hairline */}
+      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.06] p-5 md:p-6">
+        {/* Layered background: deep base + a single subtle tier wash + gold hairline */}
         <div className="pointer-events-none absolute inset-0" style={{ background: "#0c0b0a" }} />
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            background:
-              `radial-gradient(ellipse 70% 110% at 100% -10%, ${overallColour}22, transparent 55%),` +
-              `radial-gradient(ellipse 60% 90% at -5% 0%, ${WC_THEME.gold}12, transparent 55%)`,
+            background: `radial-gradient(ellipse 65% 90% at 100% -10%, ${overallColour}14, transparent 55%)`,
           }}
         />
         <div
@@ -172,10 +208,10 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
             </div>
           </div>
 
-          {/* Aspect bars */}
-          <div className="space-y-5">
+          {/* Aspect breakdown — one tile grid per aspect */}
+          <div className="space-y-6">
             {aspects.map((a) => (
-              <AspectBar key={a.key} aspect={a} />
+              <AspectSection key={a.key} aspect={a} />
             ))}
           </div>
 
