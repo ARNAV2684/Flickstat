@@ -133,6 +133,8 @@ export default async function WcMatchPage({
                 matchNo={n}
                 homeName={homeName}
                 awayName={awayName}
+                homeBadge={match.home?.badge_url ?? null}
+                awayBadge={match.away?.badge_url ?? null}
                 homeColour={homeColour}
                 awayColour={awayColour}
               />

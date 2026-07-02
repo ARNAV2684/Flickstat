@@ -41,12 +41,6 @@ from utils.logger import get_logger
 
 logger = get_logger("wc.scrapers.bsd")
 
-# Self-heal (backfill_finished_gaps) only looks at the N most recent finished
-# matches — keeps that check flat/cheap regardless of tournament progress. A real
-# gap older than this window is assumed already resolved; rerun with --event-id
-# manually if not.
-BACKFILL_WINDOW = 18
-
 
 # ─── HTTP HELPERS ────────────────────────────────────────────────────
 
@@ -310,8 +304,24 @@ def _lineup_rows(event_id: int, lineups: dict, home_id: int | None, away_id: int
     return rows
 
 
-def upsert_lineups(event_id: int, lineups: dict, home_id: int | None, away_id: int | None) -> int:
-    rows = _lineup_rows(event_id, lineups, home_id, away_id)
+def upsert_lineups(event_id: int, lineups_response: dict, home_id: int | None, away_id: int | None) -> int:
+    """Persists ONLY confirmed lineups. BSD's `/lineups/` endpoint returns an
+    AI-PREDICTED probable XI (per-player `ai_score`) until the real one is
+    announced — flagged by the top-level `lineup_status` field ('predicted' vs
+    'confirmed'). Predicted rows use unstable, ephemeral player ids that don't
+    line up with our stable roster ids (`wc_raw_bsd_squads`): the same real
+    player gets a different numeric id almost every poll, which caused wrong
+    players to display (an id collision with an unrelated already-bridged
+    player) and whole squads to vanish (predicted ids that never matched the
+    squad table at all). Takes the RAW top-level response (not pre-unwrapped)
+    so this status check can't be bypassed by a caller forgetting to check it."""
+    if lineups_response.get("lineup_status") != "confirmed":
+        logger.debug(
+            f"  event {event_id} lineups not confirmed yet "
+            f"(status={lineups_response.get('lineup_status')!r}) — skipping"
+        )
+        return 0
+    rows = _lineup_rows(event_id, lineups_response.get("lineups") or {}, home_id, away_id)
     if not rows:
         return 0
     for i in range(0, len(rows), BSD_BATCH_SIZE):
@@ -450,7 +460,7 @@ def process_event_details(event_id: int) -> None:
     upsert_match(detail, stats=stats)
     n_shots = upsert_shots(event_id, (stats or {}).get("shotmap", [])) if stats else None
     n_lu    = upsert_lineups(
-        event_id, (lineups or {}).get("lineups") or {},
+        event_id, lineups or {},
         detail.get("home_team_id"), detail.get("away_team_id"),
     ) if lineups else None
     n_ps    = upsert_player_stats((pstats or {}).get("player_stats", [])) if pstats else None
@@ -480,15 +490,18 @@ def scrape_lineups(event_id: int) -> int | None:
     """Fetch + upsert ONLY the lineups for one event — the lineups-only slice of
     process_event_details, for pre-kickoff capture by the live relay. Lets us grab
     the CONFIRMED XI in the ~kickoff-1h window WITHOUT writing a premature
-    'notstarted' live snapshot (or pulling stats/odds). Reuses upsert_lineups (same
-    (bsd_event_id, bsd_player_id) conflict key), so it is idempotent and cannot
-    duplicate or diverge from the post-match scrape. Returns rows upserted."""
+    'notstarted' live snapshot (or pulling stats/odds). upsert_lineups itself
+    no-ops until BSD's `lineup_status` actually flips to 'confirmed', so a poll
+    inside the window before the real announcement correctly writes nothing.
+    Reuses upsert_lineups (same (bsd_event_id, bsd_player_id) conflict key), so
+    it is idempotent and cannot duplicate or diverge from the post-match scrape.
+    Returns rows upserted."""
     detail = _get(f"events/{event_id}/")
     lineups = _safe_get(f"events/{event_id}/lineups/")
     if not lineups:
         return None
     n = upsert_lineups(
-        event_id, (lineups or {}).get("lineups") or {},
+        event_id, lineups,
         detail.get("home_team_id"), detail.get("away_team_id"),
     )
     logger.info(f"  lineups event {event_id} "
@@ -497,43 +510,35 @@ def scrape_lineups(event_id: int) -> int | None:
     return n
 
 
-def backfill_finished_gaps(window: int = BACKFILL_WINDOW) -> int:
-    """Self-heal: re-process the most recent `window` FINISHED, bridged matches
-    whose player-stats didn't land. BSD's /player-stats/ is its slowest, most
-    504-prone sub-endpoint and is sometimes not ready right at FT — this catches
-    those gaps on a later cycle. Windowed to the most recent matches (2 queries
-    total) instead of scanning every finished match one-by-one, so this stays
-    cheap and flat no matter how far into the tournament we are. Idempotent
-    (process_event_details re-fetches + upserts). Returns # reprocessed."""
+def backfill_finished_gaps() -> int:
+    """Self-heal: re-process FINISHED, bridged matches whose player-stats didn't
+    land. BSD's /player-stats/ is its slowest, most 504-prone sub-endpoint and is
+    sometimes not ready right at FT — this catches those gaps on a later cycle.
+    Idempotent (process_event_details re-fetches + upserts). Returns # reprocessed."""
     finished = (
         supabase.table("wc_matches")
         .select("bsd_event_id")
         .eq("status", "finished")
         .not_.is_("bsd_event_id", "null")
-        .order("kickoff_utc", desc=True)
-        .order("match_no", desc=True)  # stable tiebreaker for same-instant kickoffs
-        .limit(window)
         .execute().data or []
     )
-    candidate_ids = [r["bsd_event_id"] for r in finished]
-    if not candidate_ids:
-        logger.info("backfill: no finished/bridged matches in window")
-        return 0
-
-    have_stats = (
-        supabase.table("wc_raw_bsd_player_stats")
-        .select("bsd_event_id")
-        .in_("bsd_event_id", candidate_ids)
-        .execute().data or []
-    )
-    have_ids = {r["bsd_event_id"] for r in have_stats}
-    gaps = [eid for eid in candidate_ids if eid not in have_ids]
+    gaps: list[int] = []
+    for r in finished:
+        eid = r["bsd_event_id"]
+        cnt = (
+            supabase.table("wc_raw_bsd_player_stats")
+            .select("bsd_event_id", count="exact", head=True)
+            .eq("bsd_event_id", eid)
+            .execute().count or 0
+        )
+        if cnt == 0:
+            gaps.append(eid)
 
     if not gaps:
-        logger.info(f"backfill: all {len(candidate_ids)} recent finished matches have player-stats")
+        logger.info("backfill: all finished matches have player-stats")
         return 0
-    logger.warning(f"backfill: {len(gaps)}/{len(candidate_ids)} recent finished match(es) "
-                   f"missing player-stats {gaps} — re-fetching")
+    logger.warning(f"backfill: {len(gaps)} finished match(es) missing player-stats "
+                   f"{gaps} — re-fetching")
     for eid in gaps:
         try:
             process_event_details(eid)
@@ -546,65 +551,30 @@ def backfill_finished_gaps(window: int = BACKFILL_WINDOW) -> int:
 
 def sync_match_state(league_id: int, date_from: str) -> list[int]:
     """List BSD WC events and update wc_matches (status/scores) for events already
-    linked via bsd_event_id. Returns event_ids to detail-scrape in Step 2 — ONLY
-    those whose status/score actually changed this cycle, or that aren't finished
-    yet (still live/upcoming, so their stats keep evolving even if the score
-    hasn't moved). A finished match whose stored state already matches BSD's is
-    left completely untouched — no write, not flagged for re-scrape. This is what
-    stops Step 2 from re-detail-scraping every past match on every run; a finished
-    match with a genuine data gap (e.g. BSD's /player-stats/ not ready at FT) is a
-    separate concern handled by backfill_finished_gaps().
-
-    NOTE: linking a brand-new BSD event to a wc_matches row (by team) is kickoff
-    work — BSD team ids must first be bridged in wc_team_external_ids(provider='bsd')."""
+    linked via bsd_event_id. Returns event_ids to detail-scrape. NOTE: linking a
+    brand-new BSD event to a wc_matches row (by team) is kickoff work — BSD team
+    ids must first be bridged in wc_team_external_ids(provider='bsd')."""
     events = _paginate("events/", params={"league_id": league_id, "date_from": date_from})
     logger.info(f"Sync: {len(events)} BSD events for league {league_id}")
-
-    current = (
-        supabase.table("wc_matches")
-        .select("bsd_event_id,status,home_score,away_score")
-        .not_.is_("bsd_event_id", "null")
-        .execute().data or []
-    )
-    current_by_eid = {r["bsd_event_id"]: r for r in current}
-
     linked: list[int] = []
-    updated = unchanged = unmapped = 0
+    unmapped = 0
     for ev in events:
         eid = ev["id"]
-        row = current_by_eid.get(eid)
-        if row is None:
-            unmapped += 1
-            continue
-
-        new_status = ev.get("status")
-        new_home   = ev.get("home_score")
-        new_away   = ev.get("away_score")
-        changed = (
-            row["status"] != new_status
-            or row["home_score"] != new_home
-            or row["away_score"] != new_away
+        res = (
+            supabase.table("wc_matches")
+            .update({
+                "status":     ev.get("status"),
+                "home_score": ev.get("home_score"),
+                "away_score": ev.get("away_score"),
+            })
+            .eq("bsd_event_id", eid)
+            .execute()
         )
-        not_finished = row["status"] != "finished"
-
-        if not changed and not not_finished:
-            unchanged += 1
-            continue
-
-        if changed:
-            supabase.table("wc_matches").update({
-                "status":     new_status,
-                "home_score": new_home,
-                "away_score": new_away,
-            }).eq("bsd_event_id", eid).execute()
-            updated += 1
-
-        linked.append(eid)
-
-    logger.info(
-        f"Sync done — {updated} updated, {len(linked)} flagged for detail scrape, "
-        f"{unchanged} unchanged (skipped), {unmapped} unmapped (need team bridge)"
-    )
+        if res.data:
+            linked.append(eid)
+        else:
+            unmapped += 1
+    logger.info(f"Sync done — {len(linked)} linked events updated, {unmapped} unmapped (need team bridge)")
     return linked
 
 
