@@ -1,16 +1,24 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/browser";
-import { placeLineup } from "@/lib/wc/lineup-layout";
+import { lineupLines } from "@/lib/wc/lineup-layout";
 
 /**
- * Confirmed starting XIs on the pre-match page. BSD publishes the lineups ~90 min
- * before kickoff (the live relay captures them into wc_raw_bsd_lineups); this
- * reads them via get_wc_predict_lineup — the SAME source the predict page uses —
- * so the announced XI shows here too. Client-side + realtime (like the odds/live
- * islands) so the cached page shell still lights up the moment lineups drop;
- * renders nothing until they do.
+ * Confirmed starting XIs on the pre-match page. Reads get_wc_predict_lineup —
+ * the SAME source the predict page uses — which only ever returns rows once
+ * BSD's confirmed lineup lands (the scraper rejects BSD's earlier AI-predicted
+ * lineup at ingestion, so there is nothing premature to filter here). Client-
+ * side + realtime (like the odds/live islands) so the cached page shell still
+ * lights up the moment the real XI drops; renders nothing until then.
+ *
+ * Visual language matches the post-match FormationDisplay (components/match)
+ * for consistency — row-based flex layout, glass-sheen card, glowing shirt-
+ * number circles. Row grouping still comes from lineupLines (formation-size
+ * slicing), not FormationDisplay's precise position-code grouping: pre-match
+ * BSD only gives a coarse G/D/M/F line per player, not WhoScored's granular
+ * DL/DC/DR-style codes, so exact left/right ordering isn't derivable here.
  */
 
 interface LP {
@@ -36,78 +44,72 @@ interface Lineups {
   awayFormation: string | null;
 }
 
-// SVG pitch geometry (per team, stacked full-width for legibility).
-const W = 320;
-const H = 236;
-const PAD_X = 28;
-const PAD_TOP = 26;
-const PAD_BOTTOM = 30;
-
 function surname(name: string): string {
   const parts = name.trim().split(/\s+/);
   return parts.length > 1 ? parts[parts.length - 1] : name;
 }
 
-function TeamPitch({
+/** White/near-white shirt-number circles need a dark digit, not white-on-white. */
+function isWhiteColour(hex: string): boolean {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
+  const r = parseInt(full.substring(0, 2), 16);
+  const g = parseInt(full.substring(2, 4), 16);
+  const b = parseInt(full.substring(4, 6), 16);
+  return r >= 240 && g >= 240 && b >= 240;
+}
+
+function TeamXI({
   name,
-  color,
+  badge,
+  colour,
   players,
   formation,
 }: {
   name: string;
-  color: string;
+  badge: string | null;
+  colour: string;
   players: LP[];
   formation: string | null;
 }) {
-  const gid = useId().replace(/:/g, "");
-  const placed = placeLineup(players, formation);
+  // GK -> forwards, then reversed so forwards render at the top (attacking
+  // upward) and the GK anchors the bottom — matches the post-match convention.
+  const rows = [...lineupLines(players, formation)].reverse();
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.05] bg-white/[0.012] p-3">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-[12px] font-semibold" style={{ color }}>
-          {name}
-        </span>
+    <div>
+      <div className="mb-3 flex items-center justify-center gap-2">
+        {badge && (
+          <Image src={badge} alt={name} width={20} height={20} className="object-contain" />
+        )}
+        <span className="text-[13px] font-semibold text-white/85">{name}</span>
         {formation && (
-          <span className="rounded-full border border-white/[0.08] bg-white/[0.02] px-2 py-0.5 font-mono text-[11px] tracking-wider text-white/45">
-            {formation}
-          </span>
+          <span className="font-mono text-[10px] font-bold text-white/45">{formation}</span>
         )}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${name} starting eleven`}>
-        <defs>
-          <radialGradient id={`wash-${gid}`} cx="50%" cy="40%" r="75%">
-            <stop offset="0%" stopColor={color} stopOpacity={0.1} />
-            <stop offset="100%" stopColor={color} stopOpacity={0} />
-          </radialGradient>
-        </defs>
-        <rect x={0} y={0} width={W} height={H} fill={`url(#wash-${gid})`} />
-        {/* halfway + attacking box, faint */}
-        <line x1={8} y1={H / 2} x2={W - 8} y2={H / 2} stroke="rgba(255,255,255,0.05)" />
-        <rect x={W / 2 - 46} y={6} width={92} height={30} rx={2} fill="none" stroke="rgba(255,255,255,0.05)" />
-        {placed.map(({ player: p, x: xf, y: yf }) => {
-          const cx = PAD_X + xf * (W - 2 * PAD_X);
-          const cy = PAD_TOP + (1 - yf) * (H - PAD_TOP - PAD_BOTTOM); // yf=1 (attack) → top
-          return (
-            <g key={p.id}>
-              <circle cx={cx} cy={cy} r={12} fill="#211d1e" stroke={color} strokeWidth={1.5} />
-              <text
-                x={cx}
-                y={cy}
-                textAnchor="middle"
-                dominantBaseline="central"
-                style={{ fontSize: 11, fontWeight: 700 }}
-                className="fill-white/90"
-              >
-                {p.jersey ?? ""}
-              </text>
-              <text x={cx} y={cy + 21} textAnchor="middle" style={{ fontSize: 10 }} className="fill-white/65">
-                {surname(p.name)}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+      <div className="rounded-lg border border-white/[0.04] bg-white/[0.015] px-2 py-4">
+        <div className="flex flex-col gap-4">
+          {rows.map((row, i) => (
+            <div key={i} className="flex items-center justify-center gap-1">
+              {row.map((p) => (
+                <div key={p.id} className="flex w-[54px] shrink-0 flex-col items-center">
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                      isWhiteColour(colour) ? "text-black/60" : "text-white/90"
+                    }`}
+                    style={{ background: `${colour}CC`, boxShadow: `0 0 8px ${colour}40` }}
+                  >
+                    {p.jersey ?? ""}
+                  </div>
+                  <span className="mt-1 w-full truncate text-center text-[10px] font-medium text-white/60">
+                    {surname(p.name)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -116,12 +118,16 @@ export function WcPrematchLineups({
   matchNo,
   homeName,
   awayName,
+  homeBadge,
+  awayBadge,
   homeColour,
   awayColour,
 }: {
   matchNo: number;
   homeName: string;
   awayName: string;
+  homeBadge: string | null;
+  awayBadge: string | null;
   homeColour: string;
   awayColour: string;
 }) {
@@ -184,21 +190,20 @@ export function WcPrematchLineups({
   if (!data || (data.home.length === 0 && data.away.length === 0)) return null;
 
   return (
-    <section className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-white/45">
-          Confirmed XI
-        </span>
-        <span className="font-mono text-[10px] uppercase tracking-wide text-white/25">
-          Starting lineups
-        </span>
-      </div>
-      <div className="flex flex-col gap-4">
+    <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4">
+      {/* Glass sheen — matches the post-match FormationDisplay card. */}
+      <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-white/[0.012] to-transparent" />
+
+      <p className="relative mb-4 font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+        Confirmed Lineups
+      </p>
+
+      <div className="relative space-y-6">
         {data.home.length > 0 && (
-          <TeamPitch name={homeName} color={homeColour} players={data.home} formation={data.homeFormation} />
+          <TeamXI name={homeName} badge={homeBadge} colour={homeColour} players={data.home} formation={data.homeFormation} />
         )}
         {data.away.length > 0 && (
-          <TeamPitch name={awayName} color={awayColour} players={data.away} formation={data.awayFormation} />
+          <TeamXI name={awayName} badge={awayBadge} colour={awayColour} players={data.away} formation={data.awayFormation} />
         )}
       </div>
     </section>
