@@ -111,7 +111,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
           style={{
             left: `calc(${pct}% - 4px)`,
             background: colour,
-            borderColor: "#0c0b0a",
+            borderColor: "#1A1819",
             boxShadow: `0 0 6px ${colour}90`,
           }}
         />
@@ -155,9 +155,9 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
       shareTitle="Flickstat Grade"
       bgColor="#0c0b0a"
     >
-      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.06] p-5 md:p-6">
-        {/* Layered background: deep base + a single subtle tier wash + gold hairline */}
-        <div className="pointer-events-none absolute inset-0" style={{ background: "#0c0b0a" }} />
+      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-5 md:p-6">
+        {/* Glass card, matching the rest of the page — a subtle tier wash + gold
+            hairline are the only "hero" accents, no solid backdrop underneath. */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
