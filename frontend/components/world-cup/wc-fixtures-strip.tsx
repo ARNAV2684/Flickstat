@@ -88,10 +88,26 @@ function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" 
           </div>
 
           {/* Score / vs */}
-          <div className="font-mono text-[13px] font-black w-[52px] text-center shrink-0 tracking-wider whitespace-nowrap">
+          <div
+            className={`font-mono text-[13px] font-black text-center shrink-0 tracking-wider whitespace-nowrap ${
+              mode === "result" && m.penalty_shootout ? "w-[76px]" : "w-[52px]"
+            }`}
+          >
             {mode === "result" ? (
               <span className="text-white/60">
-                {m.home_score} - {m.away_score}
+                {m.home_score}
+                {m.penalty_shootout && (
+                  <span className="text-[10px] font-semibold text-white/35 tracking-normal">
+                    ({m.penalty_shootout.home})
+                  </span>
+                )}
+                {" - "}
+                {m.away_score}
+                {m.penalty_shootout && (
+                  <span className="text-[10px] font-semibold text-white/35 tracking-normal">
+                    ({m.penalty_shootout.away})
+                  </span>
+                )}
               </span>
             ) : (
               <span className="text-white/30 uppercase">vs</span>

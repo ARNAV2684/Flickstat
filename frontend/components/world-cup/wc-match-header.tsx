@@ -27,7 +27,8 @@ function surname(full: string): string {
 }
 
 /** Minute with the stoppage convention: 95 → "90+5'", 90 and under unchanged. */
-function fmtMinute(m: number): string {
+function fmtMinute(m: number, isAet?: boolean): string {
+  if (isAet && m > 90) return `${m}'`;
   return m > 90 ? `90+${m - 90}'` : `${m}'`;
 }
 
@@ -123,7 +124,7 @@ function EventRow({
 }
 
 const BALL_GLYPH = (
-  <span className="inline-block h-[5px] w-[5px] shrink-0 rounded-full bg-white/55" />
+  <span className="inline-block h-[5px] w-[5px] shrink-0 rounded-full bg" />
 );
 const RED_GLYPH = (
   <span className="inline-block h-[9px] w-[6.5px] shrink-0 rounded-[1.5px] bg-result-loss" />
@@ -243,11 +244,11 @@ export function WcMatchHeader({
               vs
             </span>
           )}
-          {outcome?.aet && (
+          {/* {outcome?.aet && (
             <div className="mt-1 font-mono text-[10px] uppercase tracking-[2px] text-white/35">
               AET
             </div>
-          )}
+          )} */}
         </div>
 
         <TeamSide team={match.away} label={match.away_slot_label} />
@@ -276,7 +277,7 @@ export function WcMatchHeader({
                 side="home"
                 name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map(fmtMinute).join(", ")}
+                detail={g.minutes.map((m) => fmtMinute(m, !!outcome?.aet)).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -285,7 +286,7 @@ export function WcMatchHeader({
                 key={`hr-${i}`}
                 side="home"
                 name={surname(r.player_name)}
-                detail={fmtMinute(r.minute)}
+                detail={fmtMinute(r.minute, !!outcome?.aet)}
                 glyph={RED_GLYPH}
               />
             ))}
@@ -300,7 +301,7 @@ export function WcMatchHeader({
                 side="away"
                 name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map(fmtMinute).join(", ")}
+                detail={g.minutes.map((m) => fmtMinute(m, !!outcome?.aet)).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -309,7 +310,7 @@ export function WcMatchHeader({
                 key={`ar-${i}`}
                 side="away"
                 name={surname(r.player_name)}
-                detail={fmtMinute(r.minute)}
+                detail={fmtMinute(r.minute, !!outcome?.aet)}
                 glyph={RED_GLYPH}
               />
             ))}
@@ -321,7 +322,7 @@ export function WcMatchHeader({
       <div className="mt-5 flex flex-col items-center gap-1 text-center">
         {finished ? (
           <span className="font-mono text-[12px] uppercase tracking-wide text-white/40">
-            Full time
+            {outcome?.aet ? "AET" : "Full time"}
           </span>
         ) : (
           <KickoffTime

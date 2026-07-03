@@ -30,8 +30,8 @@ const OWN_GOAL_COL = "#F4516C";
 const isOwnGoal = (s: Shot) => s.is_own_goal === true;
 
 /* ─── SVG dimensions ─── */
-const VB_W = 400;
-const VB_H = 440;
+const VB_W = 350;
+const VB_H = 270;
 const PAD_X = 16;
 const PAD_Y = 15;
 const PITCH_W = VB_W - PAD_X * 2;
@@ -285,6 +285,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
         </div>
 
         {/* ── Pitch container ── */}
+        <div className="relative">
         <div
           className="relative w-full overflow-hidden rounded-lg"
           style={{
@@ -340,6 +341,71 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
             goalPostBot={goalPostBot}
             goalNetRight={goalNetRight}
           />
+        </div>
+
+        {/* ── Click tooltip (positioned over the shot) ── */}
+        {selectedShot && (() => {
+          const sx = toSvgX(selectedShot.x);
+          const sy = toSvgY(selectedShot.y);
+          const screenX = transform.tx + transform.scale * sx;
+          const screenY = transform.ty + transform.scale * sy;
+          const pctX = (screenX / VB_W) * 100;
+          const pctY = (screenY / VB_H) * 100;
+          const showBelow = pctY < 35;
+          const translateX = pctX > 75 ? '-90%' : pctX < 25 ? '-10%' : '-50%';
+          const matchKey = `${selectedShot.home_team}|${selectedShot.away_team}|${selectedShot.match_date}`;
+          const shotMatch = matchOptions.find((m) => m.key === matchKey);
+          return (
+            <div
+              className="absolute pointer-events-none z-20"
+              style={{
+                left: `${pctX}%`,
+                top: `${pctY}%`,
+                transform: `translateX(${translateX}) ${showBelow ? 'translateY(14px)' : 'translateY(calc(-100% - 12px))'}`,
+              }}
+            >
+              <div className="bg-[#141414]/95 backdrop-blur-sm border border-white/[0.08] rounded-lg px-3.5 py-2.5 w-[260px] shadow-xl">
+                <p className="text-white/80 text-[12px] font-medium mb-1">
+                  {isOwnGoal(selectedShot) ? "Own goal" : resultLabel(selectedShot.result)} · {selectedShot.minute}&apos;
+                </p>
+                <div className="flex items-center gap-1.5 mb-2">
+                  {shotMatch?.badgeUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={shotMatch.badgeUrl} alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
+                  )}
+                  <span className="text-white/30 text-[10px]">
+                    vs {shotMatch?.opponent ?? formatMatchLabel(selectedShot.home_team, selectedShot.away_team, selectedShot.match_date, teamName)}
+                    {shotMatch && ` · ${shotMatch.dateLabel}`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-white/25 text-[10px]">xG</span>
+                    <span className="text-white/60 text-[10px] font-medium tabular-nums">{Number(selectedShot.xg).toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-white/25 text-[10px]">Zone</span>
+                    <span className="text-white/60 text-[10px] font-medium">{classifyZone(selectedShot.x, selectedShot.y)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-white/25 text-[10px]">Situation</span>
+                    <span className="text-white/60 text-[10px] font-medium">{SITUATION_LABELS[selectedShot.situation] ?? selectedShot.situation}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-white/25 text-[10px]">Body part</span>
+                    <span className="text-white/60 text-[10px] font-medium">{BODY_LABELS[selectedShot.shot_type] ?? selectedShot.shot_type}</span>
+                  </div>
+                  {selectedShot.last_action && (
+                    <div className="flex justify-between col-span-2">
+                      <span className="text-white/25 text-[10px]">Assist type</span>
+                      <span className="text-white/60 text-[10px] font-medium">{selectedShot.last_action}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         </div>
 
         {/* ── Legend ── */}
@@ -399,7 +465,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
           ))}
         </div>
 
-        {/* ── Info bar (on tap) ── */}
+        {/* ── Info bar (on tap) — commented out in favour of hover tooltip
         {selectedShot && (
           <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
             <p className="text-white/80 text-[13px] font-medium mb-1.5">
@@ -434,6 +500,7 @@ export function ShotMapFull({ shots, playerName, teamColour, teamName, teams = [
             </div>
           </div>
         )}
+        */}
 
         {/* ── Match filter ── */}
         <MatchFilterStrip
@@ -810,13 +877,11 @@ function ShotMapSvg({
       onClick={handleBackgroundClick}
       onMouseLeave={() => {
         if (Date.now() - lastTouchRef.current < 400) return;
-        // Intentionally no longer clears selectedShot on mouse-leave — if
-        // we cleared here, moving the cursor toward the Shareable share
-        // button (which sits outside the SVG) would dismiss the info box
-        // before the capture runs, so it could never appear in the shared
-        // image. Selection now persists until the user clicks a different
-        // shot, clicks empty space, or changes the filter/match, matching
-        // the touch-device behaviour where a tap pins a shot indefinitely.
+        // Intentionally does NOT clear selectedShot — the shareable button
+        // sits outside the SVG, so clearing on mouse-leave would dismiss
+        // the tooltip before the screenshot capture runs. Selection now
+        // persists until the user clicks a different shot, clicks empty
+        // space, or changes the filter/match, matching touch behaviour.
         (mouseDragRef as React.MutableRefObject<typeof mouseDragRef.current>).current = null;
       }}
       onMouseDown={handleMouseDown}
