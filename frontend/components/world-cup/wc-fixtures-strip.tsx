@@ -28,14 +28,17 @@ function Badge({ url, colour }: { url: string | null; colour: string | null }) {
   );
 }
 
-/** Regulation score decides it; a level score falls back to the penalty
- *  shootout sub-score (knockout matches only — get_wc_recent_results joins it
- *  in from wc_raw_bsd_matches). A genuine draw has no penalty_shootout, so
- *  both sides correctly come back false. */
+/** Regulation score decides it; a level score falls back to extra_time_score
+ *  (decisive ET play settles it without penalties), then penalty_shootout if
+ *  ET was ALSO level (knockout matches only — get_wc_recent_results joins both
+ *  in from wc_raw_bsd_matches). A genuine draw has neither, so both sides
+ *  correctly come back false. */
 function matchResult(m: WcFixtureRow): { homeWin: boolean; awayWin: boolean } {
   const hs = m.home_score ?? 0;
   const as = m.away_score ?? 0;
   if (hs !== as) return { homeWin: hs > as, awayWin: as > hs };
+  const et = m.extra_time_score;
+  if (et && et.home !== et.away) return { homeWin: et.home > et.away, awayWin: et.away > et.home };
   const pens = m.penalty_shootout;
   if (pens) return { homeWin: pens.home > pens.away, awayWin: pens.away > pens.home };
   return { homeWin: false, awayWin: false };
