@@ -31,6 +31,28 @@ Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/pla
 endpoint accepts `wc` + any `wc-*` tag. Full contract + post-kickoff match-page wiring map:
 `wc/REVALIDATION_CONTRACT.md`.
 
+**Known gotchas (live-tournament era, learned the hard way — July 2026):**
+- **`main` now has branch protection**: a PR must be rebased/merged up to date with `main` AND
+  pass CI ("Type Check & Build") before it can merge. This exists because a stale-base PR
+  (#136) silently reverted a performance fix in `bsd.py` with zero merge conflict — Git only
+  flags *line*-level conflicts, not semantic ones. If you're opening a PR that touches
+  `wc/scrapers/bsd.py`, `wc/resolver/knockout.py`, or the frontend match-header/fixtures-strip
+  components (all hot files with several contributors active), **rebase onto latest `main`
+  right before opening the PR**, not just when you started the branch.
+- **Extra-time / penalty-shootout win detection — check BOTH, in this priority order.**
+  `wc_matches.home_score`/`away_score` is normally the regulation-time score; `sync_match_state()`
+  in `bsd.py` folds `extra_time_score` (from `wc_raw_bsd_matches`) into it, so a match settled by
+  an actual ET goal ends up with the true final score stored (e.g. Belgium 3-2 Senegal, not a
+  misleading 2-2). `penalty_shootout` is separate and deliberately NEVER folded in — a match
+  decided on penalties stays level in the stored score by design, since the shootout isn't part
+  of the match score. **Any code that decides "who won" from a level `home_score`/`away_score`
+  must check `extra_time_score` first, then `penalty_shootout`** — not just one, not neither.
+  This exact gap caused three separate bugs before being caught: the knockout bracket resolver
+  (`wc/resolver/knockout.py`) never auto-advanced an ET/penalty winner, the hub's Recent Results
+  "W" badge showed no winner, and the match header's minute formatting used a match-level "was
+  this AET" flag instead of checking each event's own phase (wrongly reformatted a regular-time
+  goal). If you add a new "who won this match" check anywhere, follow this same priority order.
+
 **Key decisions:**
 - **D1 Hybrid providers** — WhoScored for event-level data (pass maps/heatmaps) + BSD for
   shots, per-player stats/xG, live score, momentum, odds. **Understat dropped** for WC

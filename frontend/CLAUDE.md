@@ -116,3 +116,14 @@ PL is now cold storage — see `frontend/RENDERING_STRATEGY_PLAN.md`.
 Gotchas: team slug source is `wc_teams.normalized_name` (already exists); group
 matches carry team ids, knockouts carry slot labels until groups resolve; legend-
 only tables (`wc_player_history`, `wc_player_honours`) have rows for 48 players only.
+
+**Extra-time / penalty win detection (learned July 2026 — see backend/CLAUDE.md for the full
+story):** a level `home_score`/`away_score` on a knockout match can mean a genuine draw (group
+stage only) OR an ET/penalty-decided knockout that hasn't had its extra data checked yet. Always
+check `extra_time_score` first, then `penalty_shootout`, before concluding "no winner" — never
+just one or neither. This bit three places independently (`wc-fixtures-strip.tsx`'s W-badge,
+`wc-match-header.tsx`'s minute formatting used a match-level flag instead of each event's own
+`phase`, and the backend bracket resolver) before being caught. `main` also has branch
+protection now (must be up to date + CI passing to merge) — rebase onto latest `main` right
+before opening a PR, especially for `wc-match-header.tsx` / `wc-fixtures-strip.tsx`, which have
+had multiple people editing them in the same week.
