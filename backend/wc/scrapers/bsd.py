@@ -337,6 +337,46 @@ def upsert_lineups(event_id: int, lineups_response: dict, home_id: int | None, a
     return len(rows)
 
 
+# ─── authoritative match clock (shared with the live relay) ──────────
+# BSD's REST events/{id}/ carries the real lifecycle (current_minute /
+# period 1H·HT·2H·FT·AET·PEN / status). We normalize it to frontend-friendly
+# fields and carry the penalty-shootout tally on EVERY result, so a knockout
+# decided on penalties renders "1-1 (4-2 pens)" instead of a bare level score.
+# This is the canonical copy; live_relay.py imports it so both the live path
+# and the post-match pipeline agree on minute/period/status/penalty handling.
+# (Consistent with sync_match_state's rule: home_score/away_score already fold
+# in extra_time_score; the shootout tally is carried separately, never folded.)
+FINISHED_LABELS = {
+    "finished", "ended", "ft", "after_extra_time", "aet",
+    "penalties", "after_penalties", "aftermatch",
+}
+PERIOD_MAP = {"1H": "1st_half", "2H": "2nd_half", "ET": "extra_time", "P": "penalties"}
+
+
+def normalize_clock(detail: dict) -> dict:
+    """REST events/{id}/ → {minute, period, status, penalty_home, penalty_away}.
+    `minute` is None at HT/FT/penalties so the UI shows the label, not a stale
+    number (BSD's WS `minute` is period-relative and reads garbage in a
+    shootout). A shootout (period "PEN") stays LIVE until `status` flips to a
+    finished label; only then does the final shootout tally settle."""
+    status = str(detail.get("status") or "").lower()
+    period = str(detail.get("period") or "").upper()
+    pen = detail.get("penalty_shootout") or {}
+    base = {"penalty_home": pen.get("home"), "penalty_away": pen.get("away")}
+
+    if status in FINISHED_LABELS or period in ("FT", "AET"):
+        return {**base, "minute": None, "period": "finished", "status": "finished"}
+    if period == "PEN":   # shootout in progress — live, not FT
+        return {**base, "minute": None, "period": "penalties", "status": "live"}
+    if period == "HT":
+        return {**base, "minute": None, "period": "halftime", "status": "live"}
+    if status in ("notstarted", "ns", "not_started", ""):
+        return {**base, "minute": None, "period": "notstarted", "status": "notstarted"}
+    return {**base, "minute": detail.get("current_minute"),
+            "period": PERIOD_MAP.get(period, period.lower() or "live"),
+            "status": "live"}
+
+
 # ─── LIVE + ODDS SNAPSHOTS (latest-only; need a mapped match) ────────
 
 def upsert_live_snapshot(event_id: int, detail: dict, stats: dict | None) -> bool:
@@ -345,14 +385,17 @@ def upsert_live_snapshot(event_id: int, detail: dict, stats: dict | None) -> boo
         return False
     s = (stats or {}).get("stats", {}) or {}
     home, away = s.get("home") or {}, s.get("away") or {}
+    clock = normalize_clock(detail)
     row = {
         "lens_wc_match_id": lens_id,
         "bsd_event_id":     event_id,
         "home_score":       detail.get("home_score"),
         "away_score":       detail.get("away_score"),
-        "minute":           detail.get("current_minute"),
-        "period":           detail.get("period"),
-        "status":           detail.get("status"),
+        "minute":           clock["minute"],
+        "period":           clock["period"],
+        "status":           clock["status"],
+        "penalty_home":     clock["penalty_home"],
+        "penalty_away":     clock["penalty_away"],
         "stats_home":       home or None,
         "stats_away":       away or None,
         "xg_home":          (home.get("xg") or {}).get("actual") if isinstance(home.get("xg"), dict) else home.get("xg"),

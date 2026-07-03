@@ -163,48 +163,22 @@ def capture_raw(frame: dict) -> None:
         log.warning(f"raw capture failed: {e}")
 
 
-# Period labels (time.status in the real feed) that mean the match is over.
-_FINISHED_LABELS = {
-    "finished", "ended", "ft", "after_extra_time", "aet",
-    "penalties", "after_penalties", "aftermatch",
-}
-
-
 # ─── authoritative match clock (BSD REST) ────────────────────────────────────
 # BSD's WebSocket `time.minute` is PERIOD-RELATIVE — it counts from the current
 # period's start and resets each period, so it reads ~9' at halftime and never
 # labels HT/FT. BSD's REST events/{id}/ exposes the real lifecycle
-# (current_minute / period 1H·HT·2H·FT / status), so we source minute+period+
-# status from REST and keep the WebSocket for score/stats/odds.
+# (current_minute / period 1H·HT·2H·FT·PEN / status), so we source minute+period+
+# status from REST and keep the WebSocket for score/stats/odds. The normalizer
+# lives in wc.scrapers.bsd so the post-match pipeline reuses the exact same
+# logic — the relay's live snapshot and the pipeline's final snapshot never
+# disagree on how a shootout/finish is rendered.
+from wc.scrapers.bsd import (  # noqa: E402  (kept next to the clock it documents)
+    FINISHED_LABELS as _FINISHED_LABELS,
+    normalize_clock as _normalize_clock,
+)
 
 _CLOCK_CACHE: dict[int, dict] = {}        # event_id → last good normalized clock
 _CLOCK_FETCHED_AT: dict[int, float] = {}  # event_id → monotonic time of that fetch
-_PERIOD_MAP = {"1H": "1st_half", "2H": "2nd_half", "ET": "extra_time", "P": "penalties"}
-
-
-def _normalize_clock(detail: dict) -> dict:
-    """REST events/{id}/ → frontend-friendly {minute, period, status, penalty_home,
-    penalty_away}. `minute` is None at HT/FT/penalties so the UI shows the label,
-    not a stale number. A penalty shootout (`period == "PEN"`) is a LIVE phase —
-    it must NOT read as finished until `status` actually flips, or the page shows
-    "FT" mid-shootout. Penalty tallies come from `detail.penalty_shootout` and are
-    carried on every result so the final score can show e.g. "1-1 (4-3 pens)"."""
-    status = str(detail.get("status") or "").lower()
-    period = str(detail.get("period") or "").upper()
-    pen = detail.get("penalty_shootout") or {}
-    base = {"penalty_home": pen.get("home"), "penalty_away": pen.get("away")}
-
-    if status in _FINISHED_LABELS or period in ("FT", "AET"):
-        return {**base, "minute": None, "period": "finished", "status": "finished"}
-    if period == "PEN":   # shootout in progress — live, not FT
-        return {**base, "minute": None, "period": "penalties", "status": "live"}
-    if period == "HT":
-        return {**base, "minute": None, "period": "halftime", "status": "live"}
-    if status in ("notstarted", "ns", "not_started", ""):
-        return {**base, "minute": None, "period": "notstarted", "status": "notstarted"}
-    return {**base, "minute": detail.get("current_minute"),
-            "period": _PERIOD_MAP.get(period, period.lower() or "live"),
-            "status": "live"}
 
 
 def fetch_rest_clock(event_id: int, ttl: float = CLOCK_TTL_S) -> dict | None:
