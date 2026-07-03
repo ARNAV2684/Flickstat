@@ -603,8 +603,23 @@ def sync_match_state(league_id: int, date_from: str) -> list[int]:
             continue
 
         new_status = ev.get("status")
-        new_home   = ev.get("home_score")
-        new_away   = ev.get("away_score")
+        # BSD keeps home_score/away_score as the REGULATION-time score and, for a
+        # match settled by a goal in actual extra time (not a shootout), reports
+        # the extra goal(s) separately in extra_time_score — it never folds them
+        # into home_score/away_score itself. wc_matches.home_score/away_score is
+        # the canonical FINAL score every reader trusts (recent-results panel,
+        # knockout bracket resolver, etc.), so it must be the sum. (Shootout kicks
+        # are deliberately excluded — extra_time_score stays {home:0,away:0} for a
+        # 0-0-after-ET match decided on penalties, so this is a no-op for those;
+        # the penalty winner is read separately from penalty_shootout.) Without
+        # this, a match settled by an ET goal (e.g. Belgium 2-2 Senegal, won 1-0 in
+        # ET) sat in wc_matches as a misleading level scoreline.
+        new_home = ev.get("home_score")
+        new_away = ev.get("away_score")
+        ets = ev.get("extra_time_score") or {}
+        if ets.get("home") or ets.get("away"):
+            new_home = (new_home or 0) + (ets.get("home") or 0)
+            new_away = (new_away or 0) + (ets.get("away") or 0)
         changed = (
             row["status"] != new_status
             or row["home_score"] != new_home
