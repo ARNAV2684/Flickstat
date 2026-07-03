@@ -34,7 +34,7 @@ export function NationRow({ row }: { row: WcStandingRow }) {
         <span className="w-[22px] h-[22px] rounded-full bg-white/10 shrink-0" />
       )}
 
-      <span className="flex-1 min-w-0 text-[14px] font-semibold text-white/90 truncate">
+      <span className="flex-1 min-w-0 font-mono text-[14px] font-medium text-white/90 truncate">
         {row.country_name}
       </span>
 
