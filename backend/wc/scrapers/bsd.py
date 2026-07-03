@@ -41,6 +41,12 @@ from utils.logger import get_logger
 
 logger = get_logger("wc.scrapers.bsd")
 
+# Self-heal (backfill_finished_gaps) only looks at the N most recent finished
+# matches — keeps that check flat/cheap regardless of tournament progress. A real
+# gap older than this window is assumed already resolved; rerun with --event-id
+# manually if not.
+BACKFILL_WINDOW = 18
+
 
 # ─── HTTP HELPERS ────────────────────────────────────────────────────
 
@@ -510,35 +516,43 @@ def scrape_lineups(event_id: int) -> int | None:
     return n
 
 
-def backfill_finished_gaps() -> int:
-    """Self-heal: re-process FINISHED, bridged matches whose player-stats didn't
-    land. BSD's /player-stats/ is its slowest, most 504-prone sub-endpoint and is
-    sometimes not ready right at FT — this catches those gaps on a later cycle.
-    Idempotent (process_event_details re-fetches + upserts). Returns # reprocessed."""
+def backfill_finished_gaps(window: int = BACKFILL_WINDOW) -> int:
+    """Self-heal: re-process the most recent `window` FINISHED, bridged matches
+    whose player-stats didn't land. BSD's /player-stats/ is its slowest, most
+    504-prone sub-endpoint and is sometimes not ready right at FT — this catches
+    those gaps on a later cycle. Windowed to the most recent matches (2 queries
+    total) instead of scanning every finished match one-by-one, so this stays
+    cheap and flat no matter how far into the tournament we are. Idempotent
+    (process_event_details re-fetches + upserts). Returns # reprocessed."""
     finished = (
         supabase.table("wc_matches")
         .select("bsd_event_id")
         .eq("status", "finished")
         .not_.is_("bsd_event_id", "null")
+        .order("kickoff_utc", desc=True)
+        .order("match_no", desc=True)  # stable tiebreaker for same-instant kickoffs
+        .limit(window)
         .execute().data or []
     )
-    gaps: list[int] = []
-    for r in finished:
-        eid = r["bsd_event_id"]
-        cnt = (
-            supabase.table("wc_raw_bsd_player_stats")
-            .select("bsd_event_id", count="exact", head=True)
-            .eq("bsd_event_id", eid)
-            .execute().count or 0
-        )
-        if cnt == 0:
-            gaps.append(eid)
+    candidate_ids = [r["bsd_event_id"] for r in finished]
+    if not candidate_ids:
+        logger.info("backfill: no finished/bridged matches in window")
+        return 0
+
+    have_stats = (
+        supabase.table("wc_raw_bsd_player_stats")
+        .select("bsd_event_id")
+        .in_("bsd_event_id", candidate_ids)
+        .execute().data or []
+    )
+    have_ids = {r["bsd_event_id"] for r in have_stats}
+    gaps = [eid for eid in candidate_ids if eid not in have_ids]
 
     if not gaps:
-        logger.info("backfill: all finished matches have player-stats")
+        logger.info(f"backfill: all {len(candidate_ids)} recent finished matches have player-stats")
         return 0
-    logger.warning(f"backfill: {len(gaps)} finished match(es) missing player-stats "
-                   f"{gaps} — re-fetching")
+    logger.warning(f"backfill: {len(gaps)}/{len(candidate_ids)} recent finished match(es) "
+                   f"missing player-stats {gaps} — re-fetching")
     for eid in gaps:
         try:
             process_event_details(eid)
@@ -551,30 +565,86 @@ def backfill_finished_gaps() -> int:
 
 def sync_match_state(league_id: int, date_from: str) -> list[int]:
     """List BSD WC events and update wc_matches (status/scores) for events already
-    linked via bsd_event_id. Returns event_ids to detail-scrape. NOTE: linking a
-    brand-new BSD event to a wc_matches row (by team) is kickoff work — BSD team
-    ids must first be bridged in wc_team_external_ids(provider='bsd')."""
+    linked via bsd_event_id. Returns event_ids to detail-scrape in Step 2 — ONLY
+    those whose status/score actually changed this cycle, or that aren't finished
+    yet (still live/upcoming, so their stats keep evolving even if the score
+    hasn't moved). A finished match whose stored state already matches BSD's is
+    left completely untouched — no write, not flagged for re-scrape. This is what
+    stops Step 2 from re-detail-scraping every past match on every run; a finished
+    match with a genuine data gap (e.g. BSD's /player-stats/ not ready at FT) is a
+    separate concern handled by backfill_finished_gaps().
+
+    NOTE: linking a brand-new BSD event to a wc_matches row (by team) is kickoff
+    work — BSD team ids must first be bridged in wc_team_external_ids(provider='bsd').
+
+    IMPORTANT for future edits: this function and backfill_finished_gaps() were
+    silently reverted once already (PR #136) by a branch that was based on a
+    commit before this fix existed — no merge conflict was raised, since Git only
+    flags line-level conflicts, not semantic ones. If you're touching this file,
+    make sure your branch is rebased onto the LATEST main first."""
     events = _paginate("events/", params={"league_id": league_id, "date_from": date_from})
     logger.info(f"Sync: {len(events)} BSD events for league {league_id}")
+
+    current = (
+        supabase.table("wc_matches")
+        .select("bsd_event_id,status,home_score,away_score")
+        .not_.is_("bsd_event_id", "null")
+        .execute().data or []
+    )
+    current_by_eid = {r["bsd_event_id"]: r for r in current}
+
     linked: list[int] = []
-    unmapped = 0
+    updated = unchanged = unmapped = 0
     for ev in events:
         eid = ev["id"]
-        res = (
-            supabase.table("wc_matches")
-            .update({
-                "status":     ev.get("status"),
-                "home_score": ev.get("home_score"),
-                "away_score": ev.get("away_score"),
-            })
-            .eq("bsd_event_id", eid)
-            .execute()
-        )
-        if res.data:
-            linked.append(eid)
-        else:
+        row = current_by_eid.get(eid)
+        if row is None:
             unmapped += 1
-    logger.info(f"Sync done — {len(linked)} linked events updated, {unmapped} unmapped (need team bridge)")
+            continue
+
+        new_status = ev.get("status")
+        # BSD keeps home_score/away_score as the REGULATION-time score and, for a
+        # match settled by a goal in actual extra time (not a shootout), reports
+        # the extra goal(s) separately in extra_time_score — it never folds them
+        # into home_score/away_score itself. wc_matches.home_score/away_score is
+        # the canonical FINAL score every reader trusts (recent-results panel,
+        # knockout bracket resolver, etc.), so it must be the sum. (Shootout kicks
+        # are deliberately excluded — extra_time_score stays {home:0,away:0} for a
+        # 0-0-after-ET match decided on penalties, so this is a no-op for those;
+        # the penalty winner is read separately from penalty_shootout.) Without
+        # this, a match settled by an ET goal (e.g. Belgium 2-2 Senegal, won 1-0 in
+        # ET) sat in wc_matches as a misleading level scoreline.
+        new_home = ev.get("home_score")
+        new_away = ev.get("away_score")
+        ets = ev.get("extra_time_score") or {}
+        if ets.get("home") or ets.get("away"):
+            new_home = (new_home or 0) + (ets.get("home") or 0)
+            new_away = (new_away or 0) + (ets.get("away") or 0)
+        changed = (
+            row["status"] != new_status
+            or row["home_score"] != new_home
+            or row["away_score"] != new_away
+        )
+        not_finished = row["status"] != "finished"
+
+        if not changed and not not_finished:
+            unchanged += 1
+            continue
+
+        if changed:
+            supabase.table("wc_matches").update({
+                "status":     new_status,
+                "home_score": new_home,
+                "away_score": new_away,
+            }).eq("bsd_event_id", eid).execute()
+            updated += 1
+
+        linked.append(eid)
+
+    logger.info(
+        f"Sync done — {updated} updated, {len(linked)} flagged for detail scrape, "
+        f"{unchanged} unchanged (skipped), {unmapped} unmapped (need team bridge)"
+    )
     return linked
 
 

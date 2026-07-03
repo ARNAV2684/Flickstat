@@ -362,6 +362,12 @@ export interface WcFixtureRow {
   away_fifa: string | null;
   home_slot_label: string | null;
   away_slot_label: string | null;
+  /** Present only on get_wc_recent_results, and only when the match went to
+   *  extra time (e.g. {home: 1, away: 0}). Null otherwise, including genuine
+   *  draws and upcoming fixtures. Decisive ET play (a non-level extra_time_score)
+   *  settles the match without penalties; if ET was ALSO level, penalty_shootout
+   *  is the tiebreaker instead. */
+  extra_time_score?: { home: number; away: number } | null;
   /** Present only on get_wc_recent_results, and only when the match was
    *  decided on penalties after a level score (e.g. {home: 2, away: 3}).
    *  Null for every other match, including genuine draws and upcoming

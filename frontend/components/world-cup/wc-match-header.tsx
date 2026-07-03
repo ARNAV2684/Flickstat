@@ -26,9 +26,17 @@ function surname(full: string): string {
   return parts.slice(i).join(" ");
 }
 
-/** Minute with the stoppage convention: 95 → "90+5'", 90 and under unchanged. */
-function fmtMinute(m: number, isAet?: boolean): string {
-  if (isAet && m > 90) return `${m}'`;
+/**
+ * Minute with the correct convention per phase — extra time shows the real
+ * minute (91-120+) with no prefix; regular time uses the "90+X" stoppage
+ * convention past 90'. Checked PER EVENT (not a single match-level flag): a
+ * match-level "is this match AET" boolean would wrongly apply the extra-time
+ * format to a goal scored in regular time too. Without the phase check, a
+ * 124' extra-time goal was rendered as "90+34'" (re-deriving the same minute
+ * through the wrong formula).
+ */
+function fmtMinute(m: number, phase?: MatchKeyEvent["phase"]): string {
+  if (phase === "extra_time") return `${m}'`;
   return m > 90 ? `90+${m - 90}'` : `${m}'`;
 }
 
@@ -36,7 +44,7 @@ function fmtMinute(m: number, isAet?: boolean): string {
 interface GoalLine {
   player_name: string;
   is_own_goal: boolean;
-  minutes: number[];
+  minutes: { minute: number; phase: MatchKeyEvent["phase"] }[];
 }
 
 function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] {
@@ -53,18 +61,19 @@ function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] 
       : e.side;
     if (goalSide !== side) continue;
     const key = `${e.player_name}::${e.is_own_goal ? "og" : "g"}`;
+    const entry = { minute: e.minute, phase: e.phase };
     const existing = byKey.get(key);
-    if (existing) existing.minutes.push(e.minute);
+    if (existing) existing.minutes.push(entry);
     else
       byKey.set(key, {
         player_name: e.player_name,
         is_own_goal: e.is_own_goal,
-        minutes: [e.minute],
+        minutes: [entry],
       });
   }
   return Array.from(byKey.values()).map((g) => ({
     ...g,
-    minutes: g.minutes.sort((a, b) => a - b),
+    minutes: g.minutes.sort((a, b) => a.minute - b.minute),
   }));
 }
 
@@ -72,10 +81,10 @@ function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] 
 function redCards(
   events: MatchKeyEvent[],
   side: "home" | "away",
-): { player_name: string; minute: number }[] {
+): { player_name: string; minute: number; phase: MatchKeyEvent["phase"] }[] {
   return events
     .filter((e) => e.event_type === "Card" && e.card_type === "Red" && e.side === side)
-    .map((e) => ({ player_name: e.player_name, minute: e.minute }))
+    .map((e) => ({ player_name: e.player_name, minute: e.minute, phase: e.phase }))
     .sort((a, b) => a.minute - b.minute);
 }
 
@@ -124,7 +133,7 @@ function EventRow({
 }
 
 const BALL_GLYPH = (
-  <span className="inline-block h-[5px] w-[5px] shrink-0 rounded-full bg" />
+  <span className="inline-block h-[5px] w-[5px] shrink-0 rounded-full bg-white/55" />
 );
 const RED_GLYPH = (
   <span className="inline-block h-[9px] w-[6.5px] shrink-0 rounded-[1.5px] bg-result-loss" />
@@ -244,11 +253,8 @@ export function WcMatchHeader({
               vs
             </span>
           )}
-          {/* {outcome?.aet && (
-            <div className="mt-1 font-mono text-[10px] uppercase tracking-[2px] text-white/35">
-              AET
-            </div>
-          )} */}
+          {/* No separate AET line here — the "Full time" label below already
+              swaps to "AET" for these matches, so one indicator is enough. */}
         </div>
 
         <TeamSide team={match.away} label={match.away_slot_label} />
@@ -277,7 +283,7 @@ export function WcMatchHeader({
                 side="home"
                 name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map((m) => fmtMinute(m, !!outcome?.aet)).join(", ")}
+                detail={g.minutes.map((m) => fmtMinute(m.minute, m.phase)).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -286,7 +292,7 @@ export function WcMatchHeader({
                 key={`hr-${i}`}
                 side="home"
                 name={surname(r.player_name)}
-                detail={fmtMinute(r.minute, !!outcome?.aet)}
+                detail={fmtMinute(r.minute, r.phase)}
                 glyph={RED_GLYPH}
               />
             ))}
@@ -301,7 +307,7 @@ export function WcMatchHeader({
                 side="away"
                 name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map((m) => fmtMinute(m, !!outcome?.aet)).join(", ")}
+                detail={g.minutes.map((m) => fmtMinute(m.minute, m.phase)).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -310,7 +316,7 @@ export function WcMatchHeader({
                 key={`ar-${i}`}
                 side="away"
                 name={surname(r.player_name)}
-                detail={fmtMinute(r.minute, !!outcome?.aet)}
+                detail={fmtMinute(r.minute, r.phase)}
                 glyph={RED_GLYPH}
               />
             ))}

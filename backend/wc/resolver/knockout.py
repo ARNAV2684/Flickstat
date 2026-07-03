@@ -99,12 +99,29 @@ def _build_resolver(by_group: dict[str, list[dict]], matches_by_no: dict[int, di
         if hs is None or a_s is None:
             return None
         if hs == a_s:
-            # Level after 90'/ET → decided on penalties; BSD's penalty_shootout
-            # shape isn't observable yet (no knockout has finished). Leave the
-            # feeder unresolved (warn) rather than guess — revisit with real data.
-            log.warning(f"  match {n} level {hs}-{a_s}: penalty winner unhandled — feeder left unresolved")
-            return None
-        home_wins = hs > a_s
+            # Level after 90' -> decided in extra time, or on penalties if ET was
+            # ALSO level. Prefer extra_time_score (played out first); fall back to
+            # penalty_shootout. Both come from the raw BSD layer (joined onto `m`
+            # below wc_matches itself only carries the regulation score). Real
+            # cases: Belgium 2-2 Senegal won 1-0 in ET (no pens); Germany 1-1
+            # Paraguay won 4-3 on pens (ET also level).
+            et = m.get("extra_time_score") or {}
+            et_h, et_a = et.get("home"), et.get("away")
+            if et_h is not None and et_a is not None and et_h != et_a:
+                home_wins = et_h > et_a
+            else:
+                pens = m.get("penalty_shootout") or {}
+                p_h, p_a = pens.get("home"), pens.get("away")
+                if p_h is not None and p_a is not None and p_h != p_a:
+                    home_wins = p_h > p_a
+                else:
+                    log.warning(
+                        f"  match {n} level {hs}-{a_s}: no decisive ET/penalty data "
+                        f"yet — feeder left unresolved"
+                    )
+                    return None
+        else:
+            home_wins = hs > a_s
         if want_winner:
             return m["home_team_id"] if home_wins else m["away_team_id"]
         return m["away_team_id"] if home_wins else m["home_team_id"]
@@ -133,13 +150,37 @@ def resolve_knockout_teams(dry_run: bool = False) -> int:
     by_group = _load_group_standings()
     matches = (
         supabase.table("wc_matches")
-        .select("match_no,stage,home_team_id,away_team_id,home_slot_label,away_slot_label,home_score,away_score")
+        .select(
+            "match_no,stage,home_team_id,away_team_id,home_slot_label,away_slot_label,"
+            "home_score,away_score,bsd_event_id"
+        )
         .neq("stage", "Group stage")
         .order("match_no")
         .execute()
         .data
         or []
     )
+
+    # Extra-time / penalty-shootout sub-scores live in the raw BSD layer, not on
+    # wc_matches itself — needed by winner_loser() to decide a match that's level
+    # after 90'. Joined here by bsd_event_id rather than duplicated onto wc_matches.
+    event_ids = [m["bsd_event_id"] for m in matches if m.get("bsd_event_id")]
+    raw_by_event: dict[int, dict] = {}
+    if event_ids:
+        raw = (
+            supabase.table("wc_raw_bsd_matches")
+            .select("bsd_event_id,extra_time_score,penalty_shootout")
+            .in_("bsd_event_id", event_ids)
+            .execute()
+            .data
+            or []
+        )
+        raw_by_event = {r["bsd_event_id"]: r for r in raw}
+    for m in matches:
+        raw = raw_by_event.get(m.get("bsd_event_id")) or {}
+        m["extra_time_score"] = raw.get("extra_time_score")
+        m["penalty_shootout"] = raw.get("penalty_shootout")
+
     matches_by_no = {m["match_no"]: m for m in matches}
     resolve = _build_resolver(by_group, matches_by_no)
 
