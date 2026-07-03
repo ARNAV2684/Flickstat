@@ -560,12 +560,27 @@ def sync_match_state(league_id: int, date_from: str) -> list[int]:
     unmapped = 0
     for ev in events:
         eid = ev["id"]
+        # BSD keeps home_score/away_score as the REGULATION-time score and, for a
+        # match settled by a goal in actual extra time (not a shootout), reports
+        # the extra goal(s) separately in extra_time_score — it never folds them
+        # into home_score/away_score itself. wc_matches.home_score/away_score is
+        # the canonical FINAL score every reader trusts, so it must be the sum.
+        # (Shootout kicks are deliberately excluded — extra_time_score stays
+        # {home:0,away:0} for a 0-0-after-ET match decided on penalties, so this
+        # is a no-op for those.) Without this, every pipeline run silently
+        # reverted an ET-goal-decided match back to its pre-extra-time score.
+        home = ev.get("home_score")
+        away = ev.get("away_score")
+        ets = ev.get("extra_time_score") or {}
+        if ets.get("home") or ets.get("away"):
+            home = (home or 0) + (ets.get("home") or 0)
+            away = (away or 0) + (ets.get("away") or 0)
         res = (
             supabase.table("wc_matches")
             .update({
                 "status":     ev.get("status"),
-                "home_score": ev.get("home_score"),
-                "away_score": ev.get("away_score"),
+                "home_score": home,
+                "away_score": away,
             })
             .eq("bsd_event_id", eid)
             .execute()

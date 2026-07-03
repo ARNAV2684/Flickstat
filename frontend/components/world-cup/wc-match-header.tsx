@@ -26,8 +26,15 @@ function surname(full: string): string {
   return parts.slice(i).join(" ");
 }
 
-/** Minute with the stoppage convention: 95 → "90+5'", 90 and under unchanged. */
-function fmtMinute(m: number): string {
+/**
+ * Minute with the correct convention per phase — mirrors
+ * key-events-timeline.tsx exactly: extra time shows the real minute (91-120+)
+ * with no prefix; regular time uses the "90+X" stoppage convention past 90'.
+ * Without the phase check, a 124' extra-time goal was rendered as "90+34'"
+ * (blindly re-deriving the same minute through the wrong formula).
+ */
+function fmtMinute(m: number, phase?: MatchKeyEvent["phase"]): string {
+  if (phase === "extra_time") return `${m}'`;
   return m > 90 ? `90+${m - 90}'` : `${m}'`;
 }
 
@@ -35,7 +42,7 @@ function fmtMinute(m: number): string {
 interface GoalLine {
   player_name: string;
   is_own_goal: boolean;
-  minutes: number[];
+  minutes: { minute: number; phase: MatchKeyEvent["phase"] }[];
 }
 
 function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] {
@@ -52,18 +59,19 @@ function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] 
       : e.side;
     if (goalSide !== side) continue;
     const key = `${e.player_name}::${e.is_own_goal ? "og" : "g"}`;
+    const entry = { minute: e.minute, phase: e.phase };
     const existing = byKey.get(key);
-    if (existing) existing.minutes.push(e.minute);
+    if (existing) existing.minutes.push(entry);
     else
       byKey.set(key, {
         player_name: e.player_name,
         is_own_goal: e.is_own_goal,
-        minutes: [e.minute],
+        minutes: [entry],
       });
   }
   return Array.from(byKey.values()).map((g) => ({
     ...g,
-    minutes: g.minutes.sort((a, b) => a - b),
+    minutes: g.minutes.sort((a, b) => a.minute - b.minute),
   }));
 }
 
@@ -71,10 +79,10 @@ function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] 
 function redCards(
   events: MatchKeyEvent[],
   side: "home" | "away",
-): { player_name: string; minute: number }[] {
+): { player_name: string; minute: number; phase: MatchKeyEvent["phase"] }[] {
   return events
     .filter((e) => e.event_type === "Card" && e.card_type === "Red" && e.side === side)
-    .map((e) => ({ player_name: e.player_name, minute: e.minute }))
+    .map((e) => ({ player_name: e.player_name, minute: e.minute, phase: e.phase }))
     .sort((a, b) => a.minute - b.minute);
 }
 
@@ -276,7 +284,7 @@ export function WcMatchHeader({
                 side="home"
                 name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map(fmtMinute).join(", ")}
+                detail={g.minutes.map((m) => fmtMinute(m.minute, m.phase)).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -285,7 +293,7 @@ export function WcMatchHeader({
                 key={`hr-${i}`}
                 side="home"
                 name={surname(r.player_name)}
-                detail={fmtMinute(r.minute)}
+                detail={fmtMinute(r.minute, r.phase)}
                 glyph={RED_GLYPH}
               />
             ))}
@@ -300,7 +308,7 @@ export function WcMatchHeader({
                 side="away"
                 name={surname(g.player_name)}
                 isOwnGoal={g.is_own_goal}
-                detail={g.minutes.map(fmtMinute).join(", ")}
+                detail={g.minutes.map((m) => fmtMinute(m.minute, m.phase)).join(", ")}
                 glyph={BALL_GLYPH}
               />
             ))}
@@ -309,7 +317,7 @@ export function WcMatchHeader({
                 key={`ar-${i}`}
                 side="away"
                 name={surname(r.player_name)}
-                detail={fmtMinute(r.minute)}
+                detail={fmtMinute(r.minute, r.phase)}
                 glyph={RED_GLYPH}
               />
             ))}
