@@ -86,7 +86,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
         <>
           {gkSaves.length > 0 && (
             <Shareable filename={`${fileBase}-savemap`} shareTitle={`${name} — World Cup Save Map`} exportContext={context}>
-              <GkSaveMap saves={gkSaves} playerName={name} teamColour={colour} competitionLabel={WC_LABEL} />
+              <GkSaveMap saves={gkSaves} playerName={name} teamColour={colour} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
             </Shareable>
           )}
 
@@ -94,7 +94,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
 
           {gkSweepers.length > 0 && (
             <Shareable filename={`${fileBase}-sweeper`} shareTitle={`${name} — World Cup Sweeper Map`} exportContext={context}>
-              <GkSweeperMap sweepers={gkSweepers} playerName={name} teamColour={colour} competitionLabel={WC_LABEL} />
+              <GkSweeperMap sweepers={gkSweepers} playerName={name} teamColour={colour} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
             </Shareable>
           )}
 

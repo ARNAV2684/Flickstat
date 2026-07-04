@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { GoalkeeperEvent } from "@/types/player";
+import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
 
 /* ─── SVG dimensions — defensive third focus ─── */
 const VB_W = 360;
@@ -34,24 +35,44 @@ interface GkSweeperMapProps {
   teamColour: string | null;
   /** Subtitle (default EPL). WC passes "World Cup 2026". */
   competitionLabel?: string;
+  /** Needed for the per-match filter pills — omit (EPL) to skip the filter. */
+  teamName?: string | null;
+  teams?: TeamBadge[];
+  /** WC fixtures are neutral single-legs — hide the (H)/(A) venue tag. */
+  neutralVenue?: boolean;
 }
 
-export function GkSweeperMap({ sweepers, playerName, teamColour, competitionLabel = "2025/26 · Premier League" }: GkSweeperMapProps) {
+export function GkSweeperMap({
+  sweepers,
+  playerName,
+  teamColour,
+  competitionLabel = "2025/26 · Premier League",
+  teamName = null,
+  teams = [],
+  neutralVenue = false,
+}: GkSweeperMapProps) {
   const [selectedSweeper, setSelectedSweeper] = useState<GoalkeeperEvent | null>(null);
+  const [matchSelection, setMatchSelection] = useState<MatchSelection>("all");
 
   const colour = teamColour || "#ffffff";
 
+  /* ─── Match filter options ─── */
+  const matchOptions = useMemo(() => extractMatches(sweepers, teamName, teams), [sweepers, teamName, teams]);
+
   if (sweepers.length === 0) return null;
+
+  /* ─── Apply match filter ─── */
+  const filteredSweepers = filterByMatch(sweepers, matchSelection);
 
   /* Average position */
   let avgX = 0;
   let avgY = 0;
-  for (const s of sweepers) {
+  for (const s of filteredSweepers) {
     avgX += s.x;
     avgY += s.y;
   }
-  avgX /= sweepers.length;
-  avgY /= sweepers.length;
+  avgX /= filteredSweepers.length;
+  avgY /= filteredSweepers.length;
   const avgCx = toSvgX(avgX);
   const avgCy = toSvgY(avgY);
 
@@ -95,7 +116,7 @@ export function GkSweeperMap({ sweepers, playerName, teamColour, competitionLabe
 
     let best: GoalkeeperEvent | null = null;
     let bestDist = Infinity;
-    for (const s of sweepers) {
+    for (const s of filteredSweepers) {
       const dx = wsX - s.x;
       const dy = wsY - s.y;
       const d = dx * dx + dy * dy;
@@ -125,10 +146,15 @@ export function GkSweeperMap({ sweepers, playerName, teamColour, competitionLabe
         <div className="flex justify-between items-start mb-3">
           <div>
             <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-            <p className="text-white/20 text-xs mt-0.5">{competitionLabel}</p>
+            <p className="text-white/20 text-xs mt-0.5">
+              {matchSelection !== "all" && (() => {
+                const m = matchOptions.find((mo) => mo.key === matchSelection);
+                return m ? `vs ${m.opponent}${neutralVenue ? "" : ` (${m.venue})`} · ${m.dateLabel}` : null;
+              })() || competitionLabel}
+            </p>
           </div>
           <div className="text-center">
-            <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{sweepers.length}</p>
+            <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{filteredSweepers.length}</p>
             <p className="text-white/25 text-[12px]">sweeper actions</p>
           </div>
         </div>
@@ -198,7 +224,7 @@ export function GkSweeperMap({ sweepers, playerName, teamColour, competitionLabe
             </text>
 
             {/* Sweeper dots — team colour */}
-            {sweepers.map((s, i) => {
+            {filteredSweepers.map((s, i) => {
               const cx = toSvgX(s.x);
               const cy = toSvgY(s.y);
               const dist = Math.sqrt((s.x - avgX) ** 2 + (s.y - avgY) ** 2);
@@ -260,6 +286,14 @@ export function GkSweeperMap({ sweepers, playerName, teamColour, competitionLabe
             </div>
           </div>
         )}
+
+        {/* Match filter */}
+        <MatchFilterStrip
+          matches={matchOptions}
+          selected={matchSelection}
+          neutralVenue={neutralVenue}
+          onChange={(next) => { setMatchSelection(next); setSelectedSweeper(null); }}
+        />
       </div>
     </div>
   );
