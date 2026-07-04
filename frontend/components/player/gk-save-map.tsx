@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { GoalkeeperEvent } from "@/types/player";
+import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
 
 /* ─── SVG dimensions — goal mouth, attacker's view ─── */
 const VB_W = 320;
@@ -37,14 +38,34 @@ interface GkSaveMapProps {
   teamColour: string | null;
   /** Subtitle (default EPL). WC passes "World Cup 2026". */
   competitionLabel?: string;
+  /** Needed for the per-match filter pills — omit (EPL) to skip the filter. */
+  teamName?: string | null;
+  teams?: TeamBadge[];
+  /** WC fixtures are neutral single-legs — hide the (H)/(A) venue tag. */
+  neutralVenue?: boolean;
 }
 
-export function GkSaveMap({ saves, playerName, teamColour, competitionLabel = "2025/26 · Premier League" }: GkSaveMapProps) {
+export function GkSaveMap({
+  saves,
+  playerName,
+  teamColour,
+  competitionLabel = "2025/26 · Premier League",
+  teamName = null,
+  teams = [],
+  neutralVenue = false,
+}: GkSaveMapProps) {
   const [selectedSave, setSelectedSave] = useState<GoalkeeperEvent | null>(null);
+  const [matchSelection, setMatchSelection] = useState<MatchSelection>("all");
 
   const colour = teamColour || "#ffffff";
 
+  /* ─── Match filter options ─── */
+  const matchOptions = useMemo(() => extractMatches(saves, teamName, teams), [saves, teamName, teams]);
+
   if (saves.length === 0) return null;
+
+  /* ─── Apply match filter ─── */
+  const filteredSaves = filterByMatch(saves, matchSelection);
 
 
 
@@ -70,10 +91,10 @@ export function GkSaveMap({ saves, playerName, teamColour, competitionLabel = "2
 
     let best: GoalkeeperEvent | null = null;
     let bestDist = Infinity;
-    for (const s of saves) {
+    for (const s of filteredSaves) {
       const cx = toGoalX(s.y);
       // Use seeded scatter for cy (same as render)
-      const idx = saves.indexOf(s);
+      const idx = filteredSaves.indexOf(s);
       const seed = Math.sin(idx * 73.17) * 0.5 + 0.5;
       const cy = Math.round((GOAL_Y + 8 + seed * (GOAL_H - 16)) * 100) / 100;
       const dx = svgX - cx;
@@ -105,10 +126,15 @@ export function GkSaveMap({ saves, playerName, teamColour, competitionLabel = "2
         <div className="flex justify-between items-start mb-3">
           <div>
             <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-            <p className="text-white/20 text-xs mt-0.5">{competitionLabel}</p>
+            <p className="text-white/20 text-xs mt-0.5">
+              {matchSelection !== "all" && (() => {
+                const m = matchOptions.find((mo) => mo.key === matchSelection);
+                return m ? `vs ${m.opponent}${neutralVenue ? "" : ` (${m.venue})`} · ${m.dateLabel}` : null;
+              })() || competitionLabel}
+            </p>
           </div>
           <div className="text-center">
-            <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{saves.length}</p>
+            <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{filteredSaves.length}</p>
             <p className="text-white/25 text-[12px]">saves</p>
           </div>
         </div>
@@ -205,7 +231,7 @@ export function GkSaveMap({ saves, playerName, teamColour, competitionLabel = "2
             />
 
             {/* Save dots — team colour */}
-            {saves.map((s, i) => {
+            {filteredSaves.map((s, i) => {
               const cx = toGoalX(s.y);
               const seed = Math.sin(i * 73.17) * 0.5 + 0.5;
               const cy = Math.round((GOAL_Y + 8 + seed * (GOAL_H - 16)) * 100) / 100;
@@ -253,6 +279,14 @@ export function GkSaveMap({ saves, playerName, teamColour, competitionLabel = "2
             </div>
           </div>
         )}
+
+        {/* Match filter */}
+        <MatchFilterStrip
+          matches={matchOptions}
+          selected={matchSelection}
+          neutralVenue={neutralVenue}
+          onChange={(next) => { setMatchSelection(next); setSelectedSave(null); }}
+        />
 
       </div>
     </div>

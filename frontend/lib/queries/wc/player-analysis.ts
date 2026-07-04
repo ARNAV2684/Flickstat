@@ -355,16 +355,22 @@ async function _getWcGoalkeeperEventsCached(
   "use cache";
   cacheLife("max");
   cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
-  const { rows } = await loadPlayerEvents(lensPlayerId, (q) => q.in("event_type", GK_EVENT_TYPES));
+  const { rows, ctx } = await loadPlayerEvents(lensPlayerId, (q) => q.in("event_type", GK_EVENT_TYPES));
   return rows
     .filter((r) => r.x != null && r.y != null)
-    .map((r) => ({
-      x: r.x!,
-      y: r.y!,
-      event_type: r.event_type,
-      outcome: r.outcome ?? "",
-      minute: num(r.minute),
-    }));
+    .map((r) => {
+      const c = ctx.get(r.match_id_ws);
+      return {
+        x: r.x!,
+        y: r.y!,
+        event_type: r.event_type,
+        outcome: r.outcome ?? "",
+        minute: num(r.minute),
+        home_team: c?.home ?? "",
+        away_team: c?.away ?? "",
+        match_date: c?.date ?? "",
+      } satisfies GoalkeeperEvent;
+    });
 }
 
 export async function getWcGoalkeeperEvents(
