@@ -34,6 +34,12 @@ export function Footer() {
               >
                 About Us
               </Link>
+              <Link
+                href="/privacy"
+                className="text-text-secondary text-xs hover:text-accent transition-colors"
+              >
+                Privacy Policy
+              </Link>
               <a
                 href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
                 className="text-text-secondary text-xs hover:text-accent transition-colors"
