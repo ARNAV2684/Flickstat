@@ -6,19 +6,14 @@ import { createClient } from "@/lib/supabase/browser";
 import { lineupLines } from "@/lib/wc/lineup-layout";
 
 /**
- * Confirmed starting XIs on the pre-match page. Reads get_wc_predict_lineup —
- * the SAME source the predict page uses — which only ever returns rows once
- * BSD's confirmed lineup lands (the scraper rejects BSD's earlier AI-predicted
- * lineup at ingestion, so there is nothing premature to filter here). Client-
- * side + realtime (like the odds/live islands) so the cached page shell still
- * lights up the moment the real XI drops; renders nothing until then.
+ * Confirmed starting XIs on the pre-match page, rendered as a single continuous
+ * vertical pitch. Away team GK anchors the top; home team GK anchors the bottom.
+ * This makes tactical matchups (e.g. Mané vs Castagne) immediately legible.
  *
- * Visual language matches the post-match FormationDisplay (components/match)
- * for consistency — row-based flex layout, glass-sheen card, glowing shirt-
- * number circles. Row grouping still comes from lineupLines (formation-size
- * slicing), not FormationDisplay's precise position-code grouping: pre-match
- * BSD only gives a coarse G/D/M/F line per player, not WhoScored's granular
- * DL/DC/DR-style codes, so exact left/right ordering isn't derivable here.
+ * Data source: get_wc_predict_lineup — only fires once BSD's confirmed XI lands
+ * (AI-predicted lineups are rejected at ingestion), so there is nothing premature
+ * to filter. Client-side + realtime so the cached page shell lights up the moment
+ * the real XI drops.
  */
 
 interface LP {
@@ -49,7 +44,6 @@ function surname(name: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : name;
 }
 
-/** White/near-white shirt-number circles need a dark digit, not white-on-white. */
 function isWhiteColour(hex: string): boolean {
   const h = hex.replace("#", "");
   const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
@@ -59,57 +53,69 @@ function isWhiteColour(hex: string): boolean {
   return r >= 240 && g >= 240 && b >= 240;
 }
 
-function TeamXI({
+function TeamHeader({
   name,
   badge,
-  colour,
-  players,
   formation,
 }: {
   name: string;
   badge: string | null;
-  colour: string;
-  players: LP[];
   formation: string | null;
 }) {
-  // GK -> forwards, then reversed so forwards render at the top (attacking
-  // upward) and the GK anchors the bottom — matches the post-match convention.
-  const rows = [...lineupLines(players, formation)].reverse();
+  return (
+    <div className="flex items-center justify-center gap-2">
+      {badge && (
+        <Image src={badge} alt={name} width={20} height={20} className="object-contain" />
+      )}
+      <span className="text-[13px] font-semibold text-white/85">{name}</span>
+      {formation && (
+        <span className="font-mono text-[10px] font-bold text-white/45">{formation}</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Renders one team's rows on the shared pitch — no surrounding card or header.
+ * lineupLines returns [GK, DEF, …, FWD].
+ *   gkAtTop=true  → keep order     → GK at top   (away team)
+ *   gkAtTop=false → reverse order  → GK at bottom (home team)
+ */
+function PitchRows({
+  players,
+  formation,
+  colour,
+  gkAtTop,
+}: {
+  players: LP[];
+  formation: string | null;
+  colour: string;
+  gkAtTop: boolean;
+}) {
+  const rawRows = lineupLines(players, formation);
+  const rows = gkAtTop ? rawRows : [...rawRows].reverse();
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-center gap-2">
-        {badge && (
-          <Image src={badge} alt={name} width={20} height={20} className="object-contain" />
-        )}
-        <span className="text-[13px] font-semibold text-white/85">{name}</span>
-        {formation && (
-          <span className="font-mono text-[10px] font-bold text-white/45">{formation}</span>
-        )}
-      </div>
-      <div className="rounded-lg border border-white/[0.04] bg-white/[0.015] px-2 py-4">
-        <div className="flex flex-col gap-4">
-          {rows.map((row, i) => (
-            <div key={i} className="flex items-center justify-center gap-1">
-              {row.map((p) => (
-                <div key={p.id} className="flex w-[54px] shrink-0 flex-col items-center">
-                  <div
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                      isWhiteColour(colour) ? "text-black/60" : "text-white/90"
-                    }`}
-                    style={{ background: `${colour}CC`, boxShadow: `0 0 8px ${colour}40` }}
-                  >
-                    {p.jersey ?? ""}
-                  </div>
-                  <span className="mt-1 w-full truncate text-center text-[10px] font-medium text-white/60">
-                    {surname(p.name)}
-                  </span>
-                </div>
-              ))}
+    <div className="flex flex-col gap-4">
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-center justify-center gap-1">
+          {row.map((p) => (
+            <div key={p.id} className="flex w-[54px] shrink-0 flex-col items-center">
+              <div
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                  isWhiteColour(colour) ? "text-black/60" : "text-white/90"
+                }`}
+                style={{ background: `${colour}CC`, boxShadow: `0 0 8px ${colour}40` }}
+              >
+                {p.jersey ?? ""}
+              </div>
+              <span className="mt-1 w-full truncate text-center text-[10px] font-medium text-white/60">
+                {surname(p.name)}
+              </span>
             </div>
           ))}
         </div>
-      </div>
+      ))}
     </div>
   );
 }
@@ -189,21 +195,57 @@ export function WcPrematchLineups({
 
   if (!data || (data.home.length === 0 && data.away.length === 0)) return null;
 
+  const hasBoth = data.away.length > 0 && data.home.length > 0;
+
   return (
     <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4">
-      {/* Glass sheen — matches the post-match FormationDisplay card. */}
+      {/* Glass sheen */}
       <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-white/[0.012] to-transparent" />
 
       <p className="relative mb-4 font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
         Confirmed Lineups
       </p>
 
-      <div className="relative space-y-6">
-        {data.home.length > 0 && (
-          <TeamXI name={homeName} badge={homeBadge} colour={homeColour} players={data.home} formation={data.homeFormation} />
-        )}
+      {/* Single continuous pitch */}
+      <div className="relative rounded-lg border border-white/[0.04] bg-white/[0.015] px-3 py-5">
+
+        {/* Away team — GK anchors the top */}
         {data.away.length > 0 && (
-          <TeamXI name={awayName} badge={awayBadge} colour={awayColour} players={data.away} formation={data.awayFormation} />
+          <>
+            <TeamHeader name={awayName} badge={awayBadge} formation={data.awayFormation} />
+            <div className="mt-4">
+              <PitchRows
+                players={data.away}
+                formation={data.awayFormation}
+                colour={awayColour}
+                gkAtTop
+              />
+            </div>
+          </>
+        )}
+
+        {/* Centre-line — dashed with a centre-circle dot */}
+        {hasBoth && (
+          <div className="relative my-5 flex items-center">
+            <div className="h-px flex-1 border-t border-dashed border-white/[0.1]" />
+            <div className="mx-3 h-4 w-4 shrink-0 rounded-full border border-dashed border-white/[0.1]" />
+            <div className="h-px flex-1 border-t border-dashed border-white/[0.1]" />
+          </div>
+        )}
+
+        {/* Home team — GK anchors the bottom */}
+        {data.home.length > 0 && (
+          <>
+            <PitchRows
+              players={data.home}
+              formation={data.homeFormation}
+              colour={homeColour}
+              gkAtTop={false}
+            />
+            <div className="mt-4">
+              <TeamHeader name={homeName} badge={homeBadge} formation={data.homeFormation} />
+            </div>
+          </>
         )}
       </div>
     </section>
