@@ -380,7 +380,6 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
     const handleTouchMove = (e: TouchEvent) => {
       const g = gestureRef.current;
       if (g.mode === "none") return;
-      e.preventDefault();
 
       if (
         g.mode === "pinch" &&
@@ -389,6 +388,8 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
         g.startDist &&
         g.startCenterWorld
       ) {
+        // Two fingers → zoom/pan the map; suppress the browser default.
+        e.preventDefault();
         const a = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
         const b = clientToViewBox(e.touches[1].clientX, e.touches[1].clientY);
         const dist = Math.hypot(b.x - a.x, b.y - a.y);
@@ -401,27 +402,12 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
           tx: cx - g.startCenterWorld.x * clamped,
           ty: cy - g.startCenterWorld.y * clamped,
         });
-      } else if (
-        (g.mode === "tap" || g.mode === "pan") &&
-        e.touches.length === 1 &&
-        g.startTouch &&
-        g.startTransform
-      ) {
+      } else if (g.mode === "tap" && e.touches.length === 1 && g.startTouch) {
+        // Single finger → let the browser scroll the page (touch-action: pan-y).
+        // Track movement so a scroll isn't mistaken for a tap-to-select.
         const t = clientToViewBox(e.touches[0].clientX, e.touches[0].clientY);
-        const dx = t.x - g.startTouch.x;
-        const dy = t.y - g.startTouch.y;
-        const moved = Math.hypot(dx, dy);
+        const moved = Math.hypot(t.x - g.startTouch.x, t.y - g.startTouch.y);
         if (moved > g.totalMove) g.totalMove = moved;
-        if (g.mode === "tap" && moved > TAP_MOVE_THRESHOLD && g.startTransform.scale > 1) {
-          g.mode = "pan";
-        }
-        if (g.mode === "pan") {
-          setT({
-            scale: g.startTransform.scale,
-            tx: g.startTransform.tx + dx,
-            ty: g.startTransform.ty + dy,
-          });
-        }
       }
     };
 
@@ -443,6 +429,10 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
     };
 
     const handleWheel = (e: WheelEvent) => {
+      // Plain scroll (mouse wheel / two-finger trackpad) passes through so the
+      // page scrolls. Zoom only on the pinch signal: a trackpad pinch fires a
+      // wheel event with ctrlKey=true; on a mouse, hold Ctrl/Cmd to zoom.
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const v = clientToViewBox(e.clientX, e.clientY);
       const cur = transformRef.current;
@@ -627,7 +617,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
             </button>
           ) : (
             <span className="font-mono text-[9px] font-medium text-white/25 tracking-wide">
-              Pinch to zoom
+              Pinch or Ctrl + scroll to zoom
             </span>
           )}
         </div>
@@ -660,7 +650,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
             preserveAspectRatio="none"
             className="absolute inset-0 w-full h-full"
             style={{
-              touchAction: "none",
+              touchAction: "pan-y",
               cursor: isZoomed ? (mouseDragRef.current?.moving ? "grabbing" : "grab") : "default",
             }}
             onClick={handleSvgClick}
