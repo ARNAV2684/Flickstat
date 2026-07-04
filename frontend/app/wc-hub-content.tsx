@@ -65,8 +65,9 @@ export async function WcHubContent() {
       <div className="space-y-10 md:space-y-14">
         {/* 1 — the live score (or last result / next kickoff) + predict bar. */}
         <WcFeaturedMatch featured={featured} />
-        {/* 2 — tournament top performers, right under the live score (fills in
-            once matches finish; renders null pre-data). */}
+        {/* 2 — top performers (last-3-match form, not career totals), right
+            under the live score (fills in once matches finish; renders null
+            pre-data). */}
         <WcMatchdayHeroes heroes={heroes} />
         {/* 3 — what's next + what just happened. Resolve knockout slot labels
             ("Winner Group E") to the qualified nations so R32 fixtures show real
