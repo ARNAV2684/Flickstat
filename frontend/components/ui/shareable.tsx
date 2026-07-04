@@ -196,6 +196,7 @@ export function Shareable({
         disabled={busy}
         aria-label="Share as image"
         data-shareable-share-button
+        data-cursor="wrap"
         className="absolute bottom-3 right-3 z-20 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 border border-white/10 hover:border-white/20 flex items-center justify-center text-white/65 hover:text-white transition-colors backdrop-blur-sm disabled:opacity-40 disabled:cursor-wait"
       >
         {busy ? <Spinner /> : <ShareIcon />}

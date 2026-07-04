@@ -50,7 +50,9 @@ export interface WcLiveRegionProps {
 const PERIOD_LABEL: Record<string, string> = {
   "1st_half": "1st half",
   "2nd_half": "2nd half",
+  extra_time: "Extra time",
   halftime: "Half time",
+  penalties: "Penalties",
   finished: "Full time",
 };
 
@@ -133,13 +135,24 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
   if (!snap) return null;
 
   const finished = snap.status === "finished";
+  // A real shootout is never level, so gate the pens tally on a non-zero sum:
+  // this hides a stale "0–0 pens" (relay's pre-shootout capture) and matches
+  // that BSD only settles penalty_shootout once kicks are scored.
+  const pens =
+    snap.penalty_home != null &&
+    snap.penalty_away != null &&
+    snap.penalty_home + snap.penalty_away > 0;
   const periodText =
     (snap.period && PERIOD_LABEL[snap.period]) || snap.period || "Live";
+  // During penalties BSD's minute is a period-relative counter (garbage), so
+  // never show a number — fall back to the "Penalties" label.
   const clock = finished
     ? "FT"
-    : snap.minute != null
-      ? `${snap.minute}'`
-      : periodText;
+    : snap.period === "penalties"
+      ? "Penalties"
+      : snap.minute != null
+        ? `${snap.minute}'`
+        : periodText;
 
   // "Player 45+2' (P)" — penalty / own-goal marker from BSD goal_type.
   const fmtGoal = (g: LiveGoal) => {
@@ -182,25 +195,30 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
         <span className="font-mono text-[12px] text-amber-300/80">{clock}</span>
       </div>
 
-      {/* Score line */}
-      <div className="mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      {/* Score line — the score stays baseline-aligned with the team names;
+          the shootout result sits on its own centered row so it never lifts
+          or shifts the scoreline. */}
+      <div className={`grid grid-cols-[1fr_auto_1fr] items-center gap-3 ${pens ? "mb-2.5" : "mb-5"}`}>
         <span className="truncate text-right text-[15px] font-semibold text-white/90">
           {homeName}
         </span>
-        <div className="flex flex-col items-center">
-          <span className="tabular-nums text-[26px] font-bold text-white">
-            {snap.home_score ?? 0}<span className="px-2 text-white/30">–</span>{snap.away_score ?? 0}
-          </span>
-          {snap.penalty_home != null && snap.penalty_away != null && (
-            <span className="mt-0.5 whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-wide text-amber-300/80">
-              {snap.penalty_home}–{snap.penalty_away} pens
-            </span>
-          )}
-        </div>
+        <span className="tabular-nums text-[26px] font-bold text-white">
+          {snap.home_score ?? 0}<span className="px-2 text-white/30">–</span>{snap.away_score ?? 0}
+        </span>
         <span className="truncate text-[15px] font-semibold text-white/90">
           {awayName}
         </span>
       </div>
+      {pens && (
+        <div className="mb-5 flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/20 bg-amber-300/[0.08] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-amber-300/90">
+            <span className="tabular-nums text-white">
+              {snap.penalty_home}<span className="px-1 text-amber-300/50">–</span>{snap.penalty_away}
+            </span>
+            on penalties
+          </span>
+        </div>
+      )}
 
       {/* Goal scorers — home (right of their score), away (left of theirs) */}
       {goals.length > 0 && (

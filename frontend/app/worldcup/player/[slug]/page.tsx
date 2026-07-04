@@ -129,6 +129,7 @@ export default async function WcPlayerPage({ params }: PageProps) {
           {player.eplSlug && (
             <Link
               href={`/player/${player.eplSlug}`}
+              data-cursor="wrap"
               className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-[var(--radius-card)] border border-white/[0.07] bg-white/[0.02] px-4 py-3 hover:bg-white/[0.04] transition-colors"
             >
               <span className="text-[13px] leading-snug text-white/70">
