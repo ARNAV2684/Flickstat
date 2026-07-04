@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { WC_THEME, wcMatchHref } from "@/lib/constants/wc";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { WinBadge } from "@/components/world-cup/win-badge";
 import {
   formatKnockoutDate,
   shortenSeed,
@@ -72,6 +73,7 @@ function Side({
       >
         {text}
       </span>
+      {slot.won && <WinBadge />}
     </div>
   );
 }

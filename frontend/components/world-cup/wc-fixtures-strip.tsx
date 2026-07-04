@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { wcMatchHref, WC_THEME } from "@/lib/constants/wc";
 import { KickoffTime } from "./kickoff-time";
+import { WinBadge } from "./win-badge";
+import { matchResult } from "@/lib/utils/match-result";
 import type { WcFixtureRow } from "@/types/wc";
 
 /**
@@ -25,33 +27,6 @@ function Badge({ url, colour }: { url: string | null; colour: string | null }) {
       className="w-5 h-5 rounded-full shrink-0"
       style={{ background: colour ?? WC_THEME.neutralAccent }}
     />
-  );
-}
-
-/** Regulation score decides it; a level score falls back to extra_time_score
- *  (decisive ET play settles it without penalties), then penalty_shootout if
- *  ET was ALSO level (knockout matches only — get_wc_recent_results joins both
- *  in from wc_raw_bsd_matches). A genuine draw has neither, so both sides
- *  correctly come back false. */
-function matchResult(m: WcFixtureRow): { homeWin: boolean; awayWin: boolean } {
-  const hs = m.home_score ?? 0;
-  const as = m.away_score ?? 0;
-  if (hs !== as) return { homeWin: hs > as, awayWin: as > hs };
-  const et = m.extra_time_score;
-  if (et && et.home !== et.away) return { homeWin: et.home > et.away, awayWin: et.away > et.home };
-  const pens = m.penalty_shootout;
-  if (pens) return { homeWin: pens.home > pens.away, awayWin: pens.away > pens.home };
-  return { homeWin: false, awayWin: false };
-}
-
-/** Small "won this match" tag beside the winner's name — plain, boundaryless
- *  green mono letter (no pill/box), so a match decided on penalties (level
- *  scoreline) reads as clearly as a regulation win at a glance. */
-function WinBadge() {
-  return (
-    <span className="text-[10px] font-black text-green-400 font-mono leading-none shrink-0">
-      W
-    </span>
   );
 }
 

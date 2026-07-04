@@ -90,26 +90,33 @@ def _check_dependencies(steps: list[int]):
 # ─── STEP RUNNERS ────────────────────────────────────────────────────────────
 
 def run_step_1(bsd_league_id: int | None, date_from: str, dry_run: bool) -> list[int]:
-    """Resolve knockout teams → bridge BSD ids/kickoffs → sync wc_matches state.
+    """Sync wc_matches state → resolve knockout teams → bridge BSD ids/kickoffs.
 
-    Order matters: knockout `wc_matches` rows get their team ids first (from
-    standings / prior results), so the BSD bridge can match the now-decided
-    fixtures by team pair and set their `bsd_event_id` + real kickoff — which the
-    match-state sync (and the live relay) then pick up the SAME cycle.
+    Order matters, and it changed (July 2026): `sync_match_state` now runs FIRST
+    so a match that just finished THIS cycle has its fresh status/score written
+    before `resolve_knockout_teams` reads `wc_matches` — otherwise the knockout
+    resolver was always one cycle behind (it saw last cycle's score), so a
+    decisive Round-of-32 result didn't advance the winner into the next round's
+    slot until the NEXT scrape cycle ran. `resolve_knockout_teams` then runs
+    BEFORE the BSD bridge so a fixture that JUST got its team ids filled in this
+    cycle can still be matched to its real BSD event + kickoff the SAME cycle
+    (that ordering benefit is unaffected by moving the sync first).
     """
     if bsd_league_id is None:
         log.warning("  no BSD_WC_LEAGUE_ID — skipping match-state sync")
         return []
     if dry_run:
-        log.info("  [dry-run] Would resolve knockout teams, bridge BSD ids/kickoffs, "
-                 f"then sync BSD events for league {bsd_league_id} from {date_from}")
+        log.info("  [dry-run] Would sync BSD events for league "
+                 f"{bsd_league_id} from {date_from}, then resolve knockout teams "
+                 "and bridge BSD ids/kickoffs")
         return []
     from wc.resolver.knockout import resolve_knockout_teams
     from wc.scripts.sync_bsd_matches import run as sync_bsd_matches
     from wc.scrapers.bsd import sync_match_state
-    resolve_knockout_teams()      # fill decided knockout team ids
-    sync_bsd_matches()            # bridge bsd_event_id + knockout kickoff_utc
-    return sync_match_state(bsd_league_id, date_from)
+    linked = sync_match_state(bsd_league_id, date_from)  # fresh scores/status first
+    resolve_knockout_teams()      # now sees THIS cycle's result — no more 1-cycle lag
+    sync_bsd_matches()            # bridge any newly-resolved fixture's bsd_event_id + kickoff
+    return linked
 
 
 def run_step_2(event_ids: list[int], dry_run: bool) -> None:

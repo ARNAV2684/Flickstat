@@ -143,6 +143,10 @@ export interface WcBracketNode {
   away_score: number | null;
   stadium: string | null;
   feeds_into_match_id: string | null;
+  /** From wc_raw_bsd_matches, joined by bsd_event_id. Null unless the match
+   *  went to extra time / penalties — see lib/utils/match-result.ts. */
+  extra_time_score?: { home: number; away: number } | null;
+  penalty_shootout?: { home: number; away: number } | null;
 }
 
 /**

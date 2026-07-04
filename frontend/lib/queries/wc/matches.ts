@@ -56,7 +56,7 @@ async function _getWcBracketCached(): Promise<WcBracketNode[]> {
     supabase
       .from("wc_matches")
       .select(
-        "lens_wc_match_id, match_no, stage, home_team_id, away_team_id, home_slot_label, away_slot_label, kickoff_utc, status, home_score, away_score, stadium, feeds_into_match_id",
+        "lens_wc_match_id, match_no, stage, home_team_id, away_team_id, home_slot_label, away_slot_label, kickoff_utc, status, home_score, away_score, stadium, feeds_into_match_id, bsd_event_id",
       )
       .neq("stage", "Group stage")
       .order("match_no", { ascending: true }),
@@ -90,21 +90,44 @@ async function _getWcBracketCached(): Promise<WcBracketNode[]> {
       : null;
   };
 
-  return (matchesRes.data ?? []).map((m) => ({
-    lens_wc_match_id: m.lens_wc_match_id,
-    match_no: m.match_no,
-    stage: m.stage,
-    home: toTeam(m.home_team_id),
-    away: toTeam(m.away_team_id),
-    home_slot_label: m.home_slot_label,
-    away_slot_label: m.away_slot_label,
-    kickoff_utc: m.kickoff_utc,
-    status: m.status,
-    home_score: m.home_score,
-    away_score: m.away_score,
-    stadium: m.stadium,
-    feeds_into_match_id: m.feeds_into_match_id,
-  }));
+  // Extra-time / penalty sub-scores for the bracket's W-badge — live in the raw
+  // BSD layer, not wc_matches itself (see lib/utils/match-result.ts).
+  const bsdEventIds = (matchesRes.data ?? [])
+    .map((m) => m.bsd_event_id)
+    .filter((id): id is number => id != null);
+  const rawByEvent = new Map<
+    number,
+    { extra_time_score: { home: number; away: number } | null; penalty_shootout: { home: number; away: number } | null }
+  >();
+  if (bsdEventIds.length > 0) {
+    const { data: rawRows, error: rawErr } = await supabase
+      .from("wc_raw_bsd_matches")
+      .select("bsd_event_id, extra_time_score, penalty_shootout")
+      .in("bsd_event_id", bsdEventIds);
+    if (rawErr) throw new Error(`getWcBracket raw BSD select failed: ${rawErr.message}`);
+    for (const r of rawRows ?? []) rawByEvent.set(r.bsd_event_id, r);
+  }
+
+  return (matchesRes.data ?? []).map((m) => {
+    const raw = m.bsd_event_id != null ? rawByEvent.get(m.bsd_event_id) : undefined;
+    return {
+      lens_wc_match_id: m.lens_wc_match_id,
+      match_no: m.match_no,
+      stage: m.stage,
+      home: toTeam(m.home_team_id),
+      away: toTeam(m.away_team_id),
+      home_slot_label: m.home_slot_label,
+      away_slot_label: m.away_slot_label,
+      kickoff_utc: m.kickoff_utc,
+      status: m.status,
+      home_score: m.home_score,
+      away_score: m.away_score,
+      stadium: m.stadium,
+      feeds_into_match_id: m.feeds_into_match_id,
+      extra_time_score: raw?.extra_time_score ?? null,
+      penalty_shootout: raw?.penalty_shootout ?? null,
+    };
+  });
 }
 
 export async function getWcBracket(): Promise<WcBracketNode[]> {
