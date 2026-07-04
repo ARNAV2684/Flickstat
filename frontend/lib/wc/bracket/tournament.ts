@@ -8,6 +8,7 @@
  */
 
 import { buildBracketLayout, parseMatchRef } from "@/lib/utils/wc-bracket";
+import { matchResult } from "@/lib/utils/match-result";
 import type { WcBracketNode, WcFixtureRow, WcGroupWithTeams, WcMatchDetail, WcMatchTeam, WcStandingRow } from "@/types/wc";
 import type {
   GroupRow,
@@ -42,7 +43,7 @@ function zoneForPosition(position: number): QualificationZone {
 }
 
 /** Resolved team → filled slot; otherwise a seed-label placeholder. */
-function toSlot(team: WcMatchTeam | null, seedLabel: string | null): TeamSlot {
+function toSlot(team: WcMatchTeam | null, seedLabel: string | null, won?: boolean): TeamSlot {
   if (team) {
     return {
       resolved: true,
@@ -51,6 +52,7 @@ function toSlot(team: WcMatchTeam | null, seedLabel: string | null): TeamSlot {
       teamCode: teamCode(team.country_name, team.fifa_code),
       badgeUrl: team.badge_url,
       colourPrimary: team.colour_primary,
+      ...(won ? { won: true } : {}),
     };
   }
   return { resolved: false, seedLabel: seedLabel ?? "TBD" };
@@ -279,6 +281,16 @@ function composeKnockout(
           }
         : undefined;
 
+    // W badge: only for a FINISHED match with both sides already resolved to
+    // real teams (backend-resolved — a group-seed guess isn't "this match's
+    // winner"). Same priority order (regulation -> ET -> penalties) as the
+    // hub's Recent Results panel, via the shared matchResult() util.
+    let homeWin = false;
+    let awayWin = false;
+    if (node.status === "finished" && node.home && node.away) {
+      ({ homeWin, awayWin } = matchResult(node));
+    }
+
     return {
       matchId: node.match_no,
       round: STAGE_TO_ROUND[node.stage] ?? "R32",
@@ -286,10 +298,10 @@ function composeKnockout(
       // DB team ids win when present; otherwise derive the team from the group
       // seed label (resolved only for completed groups), else the placeholder.
       home: node.home
-        ? toSlot(node.home, node.home_slot_label)
+        ? toSlot(node.home, node.home_slot_label, homeWin)
         : resolveSeed(node.home_slot_label) ?? toSlot(null, node.home_slot_label),
       away: node.away
-        ? toSlot(node.away, node.away_slot_label)
+        ? toSlot(node.away, node.away_slot_label, awayWin)
         : resolveSeed(node.away_slot_label) ?? toSlot(null, node.away_slot_label),
       kickoffISO: node.kickoff_utc,
       ...(feeders ? { feeders } : {}),

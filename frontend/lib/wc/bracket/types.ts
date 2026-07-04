@@ -55,6 +55,10 @@ export interface TeamSlot {
   badgeUrl?: string | null;
   colourPrimary?: string | null;
   seedLabel?: string; // verbatim slot label when unresolved
+  /** True when this side won a FINISHED match — regulation, extra time, or
+   *  penalties (see lib/utils/match-result.ts). Undefined/false otherwise
+   *  (not yet played, or this side lost/drew). */
+  won?: boolean;
 }
 
 /** One knockout match node. */
