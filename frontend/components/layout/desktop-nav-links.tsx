@@ -25,6 +25,7 @@ export function DesktopNavLinks() {
           <Link
             key={item.label}
             href={item.href}
+            data-cursor="wrap"
             className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors ${
               isActive
                 ? "text-accent bg-accent/[0.08]"

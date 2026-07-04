@@ -314,6 +314,9 @@ function computeSeasonTotals(form: WcSeasonForm[]): WcSeasonTotals | null {
     offsides: sum((f) => f.offsides),
     yellow: sum((f) => f.yellow),
     red: sum((f) => f.red),
+    dribblesAttempted: null,
+    xG: null,
+    xA: null,
   };
 }
 

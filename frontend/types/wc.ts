@@ -226,12 +226,15 @@ export interface WcSeasonTotals {
   aerialWon: number;
   aerialLost: number;
   dribbles: number;
+  dribblesAttempted: number | null;
   dispossessed: number;
   fouls: number;
   wasFouled: number;
   offsides: number;
   yellow: number;
   red: number;
+  xG: number | null;
+  xA: number | null;
 }
 
 /** A Transfermarkt headline trophy (non-legend cabinet). */

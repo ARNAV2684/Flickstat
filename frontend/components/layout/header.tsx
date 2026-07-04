@@ -8,7 +8,7 @@ export function Header() {
   return (
     <header className="sticky top-[var(--spacing-wc-ticker)] z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
       {/* Logo */}
-      <Link href="/" className="flex items-center">
+      <Link href="/" data-cursor="wrap" className="flex items-center">
         <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority />
       </Link>
 
@@ -22,6 +22,7 @@ export function Header() {
         {/* Mobile search icon — hidden on md+ (desktop nav has search) */}
         <Link
           href="/search"
+          data-cursor="wrap"
           className="flex md:hidden items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors"
           aria-label="Search players"
         >

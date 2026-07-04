@@ -31,6 +31,7 @@ export function BackLink({ className }: { className?: string }) {
     <a
       href="/"
       onClick={handleClick}
+      data-cursor="wrap"
       className={
         className ??
         "inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"

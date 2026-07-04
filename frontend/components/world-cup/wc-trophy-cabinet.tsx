@@ -44,7 +44,7 @@ export function WcTrophyCabinet({
 
   return (
     <div>
-      <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-[#FF4F38] mb-3">
         Trophy Cabinet
       </h2>
 
@@ -53,7 +53,7 @@ export function WcTrophyCabinet({
           const items = byCategory.get(category)!;
           return (
             <div key={category}>
-              <p className="text-[11px] uppercase tracking-wider text-white/40 font-semibold mb-2">
+              <p className="font-mono text-[16px] uppercase tracking-wider text-white/40 font-semibold mb-2">
                 {CATEGORY_LABEL[category]}
               </p>
 

@@ -26,7 +26,7 @@ export function WcTeamGroup({
         </h2>
         <Link
           href={wcGroupHref(groupLabel)}
-          className="text-[12px] font-semibold text-white/40 hover:text-white/70 transition-colors"
+          className="text-[12px] font-semibold text-white/40 hover:text-[#FF4F38] transition-colors"
         >
           View group →
         </Link>

@@ -110,6 +110,30 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Magnetic Data Dot — hide the native cursor while the custom-cursor overlay
+   is mounted (see components/ui/custom-cursor.tsx). Component only adds this
+   class on fine-pointer devices, so touch/mobile is unaffected. */
+body.has-custom-cursor,
+body.has-custom-cursor * {
+  cursor: none !important;
+}
+
+/* Idle "breathe" — barely-perceptible opacity oscillation so the cursor feels
+   alive between interactions. Amplitude is small enough that it composes fine
+   with the aware/wrap state changes (both of which override via inline glow). */
+@keyframes cursor-breathe {
+  0%, 100% { opacity: 0.88; }
+  50% { opacity: 1; }
+}
+.cursor-overlay {
+  animation: cursor-breathe 3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor-overlay {
+    animation: none;
+  }
+}
+
 /* Scrollbar styling for dark theme */
 ::-webkit-scrollbar {
   width: 6px;
