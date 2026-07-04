@@ -88,6 +88,13 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        {/* Google AdSense — site verification + ad serving. Server-rendered so
+            Google's crawler sees it without executing JS. */}
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3138525107521336"
+          crossOrigin="anonymous"
+        />
         <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
         <Header />
         <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
