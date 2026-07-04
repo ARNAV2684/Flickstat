@@ -19,18 +19,27 @@ import type { PassEvent, DefensiveAction, TouchEvent } from "@/types/player";
 import type { WcHeroCard, WcHeroCategory } from "@/types/wc";
 
 /**
- * Tournament Top Performers — the EPL "stat cards on top" idea ported to the
- * WC, now with the same hero VISUALIZATION the EPL homepage cards carry:
- * each top performer's tournament-aggregated event map sits on the left, the
- * player photo + headline stat on the right.
+ * Top Performers — the EPL "stat cards on top" idea ported to the WC, with
+ * the same hero VISUALIZATION the EPL homepage cards carry: each performer's
+ * event map sits on the left, the player photo + headline stat on the right.
  *
- *   Top Scorer    → shot map      (goals across the tournament)
+ * Ranking is FORM, not career totals: `get_wc_matchday_heroes` aggregates
+ * each player's stats over only their most recent 3 finished matches (a
+ * rolling window per player, not a calendar window), so someone who exploded
+ * in an early group match but has gone quiet since won't keep outranking
+ * players who are in form right now.
+ *
+ *   Top Scorer    → shot map      (goals over the player's last 3 matches)
  *   Top Rated     → position-aware: keeper → save map · forward → shot map ·
  *                   defender → defensive map · midfielder → key-pass map,
  *                   and the headline number follows suit (saves / goals / …)
  *   Top Creator   → key-pass map
  *   Defensive Rock→ defensive-actions map
  *   Wall in Goal  → save map
+ *
+ * The event-map visualizations below (shot/pass/defensive/save) still plot
+ * ALL of the player's WC events — only the ranking/headline-stat RPC is
+ * windowed to last 3 matches; the map itself is unfiltered.
  *
  * Data is the WC player-analysis layer (this player's BSD shots + WhoScored
  * events across all their WC matches), the same source the player page maps
@@ -293,7 +302,7 @@ export async function WcMatchdayHeroes({ heroes }: { heroes: WcHeroCard[] }) {
   return (
     <section>
       <p className="mb-3 px-0.5 font-mono text-[10px] uppercase tracking-[2.5px] text-white/25">
-        Tournament Top Performers
+        Top Performers
       </p>
       <StatCarousel>
         {ordered.map((h, i) => (
