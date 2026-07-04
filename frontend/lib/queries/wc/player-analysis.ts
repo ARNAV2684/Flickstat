@@ -609,7 +609,12 @@ async function _getWcPlayerTournamentStatsCached(
   const rating = ratings.length ? round2(ratings.reduce((s, v) => s + v, 0) / ratings.length) : null;
 
   return {
-    apps: rows.length,
+    // BSD emits a player-stats row for every squad member listed for a match,
+    // including unused substitutes (minutes_played = 0) — rows.length alone
+    // counted those as "matches", inflating apps for anyone with a bench-only
+    // appearance mixed in among real ones (e.g. a 14-min cameo + one unused
+    // bench row showed as "2 matches" instead of 1).
+    apps: rows.filter((r) => num(r.minutes_played) > 0).length,
     minutes: sum("minutes_played"),
     goals: sum("goals"),
     assists: sum("goal_assist"),
