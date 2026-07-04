@@ -78,7 +78,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
 
   return (
     <section className="space-y-6">
-      <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25">
+      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-[#FF4F38]">
         Tournament maps
       </h2>
 
