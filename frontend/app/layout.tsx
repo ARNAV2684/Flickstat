@@ -9,6 +9,7 @@ import { SiteTicker } from "@/components/layout/site-ticker";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
+import { CustomCursor } from "@/components/ui/custom-cursor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("h-full", outfit.variable, geistMono.variable, "font-sans", geist.variable)}>
+    <html
+      lang="en"
+      className={cn("h-full", outfit.variable, geistMono.variable, "font-sans", geist.variable)}
+      // Some browser extensions (screen-recorder/step-recorder tools) inject
+      // attributes like `data-scribe-recorder-ready` onto <html> before React
+      // hydrates, which trips React's hydration-mismatch warning. That's not
+      // a real SSR/client mismatch in our markup — just an extension mutating
+      // the DOM ahead of hydration — so we suppress warnings on this element only.
+      suppressHydrationWarning
+    >
       <body className="min-h-full flex flex-col">
         <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
         <Header />
@@ -86,6 +96,7 @@ export default function RootLayout({
         </main>
         <BottomNav />
         <PwaInstallBanner />
+        <CustomCursor />
         <Analytics />
         <SpeedInsights />
         {/* Service worker registration — production only.

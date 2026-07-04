@@ -67,6 +67,7 @@ export function ShareButton({
   return (
     <button
       onClick={handleShare}
+      data-cursor="wrap"
       className={`${padding} rounded-full transition-all duration-200 group
         bg-white/[0.04] hover:bg-white/[0.1] active:scale-90
         border border-white/[0.06] hover:border-white/[0.15]`}

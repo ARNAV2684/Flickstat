@@ -53,6 +53,7 @@ export function CompareButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Compare ${currentPlayerName} with another player`}
+        data-cursor="wrap"
         className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-[var(--radius-card)] border bg-white/[0.02] hover:bg-white/[0.04] transition-colors group"
         style={{ borderColor: `${colour}28` }}
       >
