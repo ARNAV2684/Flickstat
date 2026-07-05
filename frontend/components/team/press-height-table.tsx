@@ -4,16 +4,37 @@ interface PressRow {
   badge_url: string | null;
 }
 
+interface HighlightTeam {
+  name: string;
+  colour: string;
+}
+
 interface Props {
   rows: PressRow[];
   currentTeamName: string;
   teamColour: string | null;
+  /**
+   * Optional: highlight MULTIPLE teams, each in its own colour (e.g. both sides
+   * of a fixture on the pre-match page). When provided and non-empty this takes
+   * precedence over the single `currentTeamName` highlight; otherwise the
+   * component falls back to highlighting just `currentTeamName` (EPL/team-page
+   * behaviour, unchanged).
+   */
+  highlightTeams?: HighlightTeam[];
 }
 
-export function PressHeightTable({ rows, currentTeamName, teamColour }: Props) {
+export function PressHeightTable({ rows, currentTeamName, teamColour, highlightTeams }: Props) {
   const colour = teamColour ?? "#DA291C";
 
   if (!rows || rows.length === 0) return null;
+
+  // team_name → highlight colour. Multi-team fixture highlight wins; else the
+  // single current team (its own row colour is `colour`).
+  const highlightColour = new Map<string, string>(
+    highlightTeams && highlightTeams.length > 0
+      ? highlightTeams.map((h) => [h.name, h.colour])
+      : [[currentTeamName, colour]],
+  );
 
   const values = rows.map((r) => r.avg_x);
   const minV = Math.min(...values);
@@ -48,12 +69,13 @@ export function PressHeightTable({ rows, currentTeamName, teamColour }: Props) {
           row for the Shareable share button (right) and watermark (left). */}
       <div className="relative z-[1] pb-12">
         {rows.map((row, i) => {
-          const isCurrent = row.team_name === currentTeamName;
+          const rowColour = highlightColour.get(row.team_name);
+          const isCurrent = rowColour != null;
           const pct = maxV === minV ? 50 : ((row.avg_x - minV) / (maxV - minV)) * 100;
           return (
             <div
               key={row.team_name}
-              className={`flex items-center gap-2 px-5 mb-1.5 ${isCurrent ? "" : ""}`}
+              className="flex items-center gap-2 px-5 mb-1.5"
             >
               <span className="font-mono font-bold text-[10px] text-white/30 w-4 text-right shrink-0">
                 {i + 1}
@@ -62,7 +84,7 @@ export function PressHeightTable({ rows, currentTeamName, teamColour }: Props) {
                 className={`font-semibold text-[11px] w-[100px] truncate shrink-0 ${
                   isCurrent ? "" : "text-white/[0.7]"
                 }`}
-                style={isCurrent ? { color: colour } : undefined}
+                style={isCurrent ? { color: rowColour } : undefined}
               >
                 {row.team_name}
               </span>
@@ -71,7 +93,7 @@ export function PressHeightTable({ rows, currentTeamName, teamColour }: Props) {
                   className="h-full rounded transition-all duration-500"
                   style={{
                     width: `${pct}%`,
-                    background: isCurrent ? colour : "rgba(255,255,255,0.12)",
+                    background: isCurrent ? rowColour : "rgba(255,255,255,0.12)",
                     opacity: isCurrent ? 0.7 : 1,
                   }}
                 />
@@ -80,7 +102,7 @@ export function PressHeightTable({ rows, currentTeamName, teamColour }: Props) {
                 className={`font-mono font-bold text-[10.5px] w-8 text-right shrink-0 ${
                   isCurrent ? "opacity-90" : "text-white/[0.55]"
                 }`}
-                style={isCurrent ? { color: colour } : undefined}
+                style={isCurrent ? { color: rowColour } : undefined}
               >
                 {row.avg_x}
               </span>

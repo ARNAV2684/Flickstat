@@ -131,8 +131,8 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
     };
   }, [lensMatchId]);
 
-  // Nothing to show until the match is live.
-  if (!snap) return null;
+  // Nothing to show until the match is actually in play.
+  if (!snap || snap.status === "notstarted") return null;
 
   const finished = snap.status === "finished";
   // A real shootout is never level, so gate the pens tally on a non-zero sum:
