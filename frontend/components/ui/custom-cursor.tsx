@@ -47,7 +47,7 @@ export function CustomCursor() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(pointer: coarse)").matches) return;
+    if (!window.matchMedia("(any-pointer: fine)").matches) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const lerp = reduced ? 1 : LERP;
