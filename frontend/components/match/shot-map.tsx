@@ -389,24 +389,24 @@ export function ShotMap({
   return (
     <div
       ref={containerRef}
-      className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative"
+      className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 relative"
     >
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
       <div className="flex items-center justify-between mb-3 relative">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
           Shot Map
         </p>
         {isZoomed ? (
           <button
             onClick={resetTransform}
-            className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/55 hover:text-white/85 px-2 py-0.5 rounded border border-white/10 hover:border-white/25 transition-colors"
+            className="font-mono text-[9px] font-bold uppercase tracking-wider text-text-primary/55 hover:text-text-primary/85 px-2 py-0.5 rounded border border-text-primary/10 hover:border-text-primary/25 transition-colors"
           >
             Reset · {transform.scale.toFixed(1)}×
           </button>
         ) : (
-          <span className="font-mono text-[9px] font-medium text-white/25 tracking-wide">
+          <span className="font-mono text-[9px] font-medium text-text-primary/25 tracking-wide">
             Pinch to zoom
           </span>
         )}
@@ -458,8 +458,8 @@ export function ShotMap({
                 width={PITCH_X}
                 height={PITCH_Y}
                 rx={3}
-                fill="rgba(255,255,255,0.015)"
-                stroke="rgba(255,255,255,0.06)"
+                fill="rgba(var(--fs-ink-rgb),0.015)"
+                stroke="rgba(var(--fs-ink-rgb),0.06)"
                 strokeWidth={1 / transform.scale}
               />
 
@@ -469,7 +469,7 @@ export function ShotMap({
                 y1={PAD}
                 x2={PAD}
                 y2={PAD + PITCH_Y}
-                stroke="rgba(255,255,255,0.06)"
+                stroke="rgba(var(--fs-ink-rgb),0.06)"
                 strokeWidth={1 / transform.scale}
               />
 
@@ -487,7 +487,7 @@ export function ShotMap({
                       width={boxW}
                       height={boxH}
                       fill="none"
-                      stroke="rgba(255,255,255,0.06)"
+                      stroke="rgba(var(--fs-ink-rgb),0.06)"
                       strokeWidth={1 / transform.scale}
                     />
                     {/* 6-yard box */}
@@ -503,7 +503,7 @@ export function ShotMap({
                           width={sixW}
                           height={sixH}
                           fill="none"
-                          stroke="rgba(255,255,255,0.06)"
+                          stroke="rgba(var(--fs-ink-rgb),0.06)"
                           strokeWidth={1 / transform.scale}
                         />
                       );
@@ -518,7 +518,7 @@ export function ShotMap({
                 y1={PAD + PITCH_Y * 0.37}
                 x2={PAD + PITCH_X}
                 y2={PAD + PITCH_Y * 0.63}
-                stroke="rgba(255,255,255,0.15)"
+                stroke="rgba(var(--fs-ink-rgb),0.15)"
                 strokeWidth={2.5 / transform.scale}
               />
 
@@ -527,7 +527,7 @@ export function ShotMap({
                 cx={PAD + PITCH_X * 0.78}
                 cy={PAD + PITCH_Y / 2}
                 r={2 / transform.scale}
-                fill="rgba(255,255,255,0.1)"
+                fill="rgba(var(--fs-ink-rgb),0.1)"
               />
 
               {/* Shot markers — uniform size in screen space (divide by scale).
@@ -696,32 +696,32 @@ export function ShotMap({
           <svg width="12" height="12" viewBox="0 0 12 12">
             <circle cx="6" cy="6" r="4.5" fill={`${homeColour}1F`} stroke={homeColour} strokeWidth="1.4" />
           </svg>
-          <span className="text-[10px] text-white/45 font-medium">{homeTeam}</span>
+          <span className="text-[10px] text-text-primary/45 font-medium">{homeTeam}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <svg width="12" height="12" viewBox="0 0 12 12">
             <circle cx="6" cy="6" r="4.5" fill={`${awayColour}1F`} stroke={awayColour} strokeWidth="1.4" />
           </svg>
-          <span className="text-[10px] text-white/45 font-medium">{awayTeam}</span>
+          <span className="text-[10px] text-text-primary/45 font-medium">{awayTeam}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <svg width="12" height="12" viewBox="0 0 12 12">
-            <circle cx="6" cy="6" r="4.5" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+            <circle cx="6" cy="6" r="4.5" fill="rgba(var(--fs-ink-rgb),0.12)" stroke="rgba(var(--fs-ink-rgb),0.55)" strokeWidth="1.4" />
           </svg>
-          <span className="text-[10px] text-white/45 font-medium">Shot</span>
+          <span className="text-[10px] text-text-primary/45 font-medium">Shot</span>
         </div>
         <div className="flex items-center gap-1.5">
           <svg width="12" height="12" viewBox="0 0 12 12">
-            <circle cx="6" cy="6" r="4.5" fill="rgba(255,255,255,0.85)" stroke="rgba(255,255,255,0.85)" strokeWidth="1.4" />
+            <circle cx="6" cy="6" r="4.5" fill="rgba(var(--fs-ink-rgb),0.85)" stroke="rgba(var(--fs-ink-rgb),0.85)" strokeWidth="1.4" />
           </svg>
-          <span className="text-[10px] text-white/45 font-medium">Goal</span>
+          <span className="text-[10px] text-text-primary/45 font-medium">Goal</span>
         </div>
         {shots.some(isOwnGoal) && (
           <div className="flex items-center gap-1.5">
             <svg width="12" height="12" viewBox="0 0 12 12">
               <circle cx="6" cy="6" r="4.5" fill={OWN_GOAL_COL} stroke={OWN_GOAL_COL} strokeWidth="1.4" />
             </svg>
-            <span className="text-[10px] text-white/45 font-medium">Own goal</span>
+            <span className="text-[10px] text-text-primary/45 font-medium">Own goal</span>
           </div>
         )}
       </div>
