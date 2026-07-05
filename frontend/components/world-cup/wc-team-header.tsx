@@ -25,7 +25,7 @@ function SummaryTile({
     >
       <div
         className="font-mono text-[20px] font-black leading-tight"
-        style={accent ? { color: accent } : { color: "#fff" }}
+        style={accent ? { color: accent } : { color: "var(--color-text-primary)" }}
       >
         {value}
       </div>

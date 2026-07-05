@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       <h1 className="text-lg font-bold text-text-primary mb-1">
         Privacy Policy
       </h1>
-      <p className="font-mono text-[10px] uppercase tracking-[2px] text-white/20 mb-8">
+      <p className="font-mono text-[10px] uppercase tracking-[2px] text-text-primary/20 mb-8">
         Last updated: July 5, 2026
       </p>
 

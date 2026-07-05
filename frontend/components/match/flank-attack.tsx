@@ -52,10 +52,11 @@ function HalfPitch({
           x={x} y={P} width={ZW} height={FH}
           fill={colour} opacity={baseOp}
         />
-        {/* White brightness — the main visual driver */}
+        {/* Ink brightness — the main visual driver. Lightens toward white
+            on dark theme, darkens toward ink on light theme. */}
         <rect
           x={x} y={P} width={ZW} height={FH}
-          fill="#ffffff" opacity={whiteOp}
+          fill={`rgba(var(--fs-ink-rgb), ${whiteOp})`}
         />
       </g>
     );

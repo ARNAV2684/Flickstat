@@ -99,10 +99,13 @@ function TeamTerritorial({ zones, colour }: { zones: TerritorialZone[]; colour: 
                 x={x} y={y} width={COL_W} height={ROW_H}
                 fill={colour} opacity={0.03 + norm * 0.2}
               />
-              {/* White brightness driver */}
+              {/* Ink brightness driver — lightens toward white on the dark
+                  theme, darkens toward ink on the light theme, so the
+                  gradient reads as "brighter = more territorial share" in
+                  both instead of just washing out on a light card. */}
               <rect
                 x={x} y={y} width={COL_W} height={ROW_H}
-                fill="#ffffff" opacity={norm * 0.18}
+                fill={`rgba(var(--fs-ink-rgb), ${norm * 0.18})`}
               />
             </g>
           );

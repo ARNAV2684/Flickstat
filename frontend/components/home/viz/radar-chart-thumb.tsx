@@ -109,10 +109,10 @@ export function RadarChartThumb({ radarData, colour, profile }: Props) {
     <div
       className="relative w-full h-full overflow-hidden rounded-lg"
       style={{
-        background: "rgba(255,255,255,0.018)",
-        border: "1px solid rgba(255,255,255,0.045)",
+        background: "rgba(var(--fs-ink-rgb),0.018)",
+        border: "1px solid rgba(var(--fs-ink-rgb),0.045)",
         boxShadow:
-          "inset 0 1px 0 rgba(255,255,255,0.03), 0 0 20px rgba(0,0,0,0.25)",
+          "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.03), 0 0 20px rgba(0,0,0,0.25)",
       }}
     >
       {/* Glass sheen */}
@@ -120,7 +120,7 @@ export function RadarChartThumb({ radarData, colour, profile }: Props) {
         className="absolute top-0 left-0 w-1/2 h-1/2 pointer-events-none z-10"
         style={{
           background:
-            "linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%)",
+            "linear-gradient(135deg, rgba(var(--fs-ink-rgb),0.025) 0%, transparent 60%)",
           borderRadius: "8px 0 0 0",
         }}
       />
@@ -172,7 +172,7 @@ export function RadarChartThumb({ radarData, colour, profile }: Props) {
               key={ring}
               points={pts}
               fill="none"
-              stroke={isOuter ? colour : "rgba(255,255,255,0.10)"}
+              stroke={isOuter ? colour : "rgba(var(--fs-ink-rgb),0.10)"}
               strokeWidth={isOuter ? "1.2" : "0.4"}
               opacity={isOuter ? 0.45 : 1}
               filter={isOuter ? `url(#${outerGlowId})` : undefined}
@@ -190,7 +190,7 @@ export function RadarChartThumb({ radarData, colour, profile }: Props) {
               y1={CY}
               x2={px(a, R)}
               y2={py(a, R)}
-              stroke="rgba(255,255,255,0.08)"
+              stroke="rgba(var(--fs-ink-rgb),0.08)"
               strokeWidth="0.4"
             />
           );
@@ -237,7 +237,7 @@ export function RadarChartThumb({ radarData, colour, profile }: Props) {
               y={ly}
               textAnchor={anchor}
               dominantBaseline="central"
-              fill="rgba(255,255,255,0.35)"
+              fill="rgba(var(--fs-ink-rgb),0.35)"
               fontSize="7.5"
               fontFamily="ui-monospace, monospace"
               fontWeight="600"

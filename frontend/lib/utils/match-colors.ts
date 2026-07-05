@@ -37,6 +37,14 @@
 const CLASH_THRESHOLD = 100;
 const CLASH_FALLBACK = "#FFD700"; // bright gold — last-resort, only fires if both primary AND secondary clash
 const MIN_LUMINANCE = 0.12; // below this a colour disappears on the dark card bg
+// This runs server-side with no way to know which theme the visitor will
+// see, so the same computed colour has to hold up on BOTH a near-black and
+// a near-white card. Above this, a colour (e.g. Ghana/Germany/Switzerland's
+// near-white primary) disappears on the light card the same way a too-dark
+// colour disappears on the dark one. 0.3 is the WCAG "large text" 3:1 floor
+// against a ~white (luminance ≈1.0) card: (1.05)/(0.3+0.05) ≈ 3:1. (0.55
+// was a mistake — that only clears ~1.75:1 against white.)
+const MAX_LUMINANCE = 0.3;
 
 /** Parse a CSS hex string (`#RRGGBB` or `#RGB`) into an [r, g, b] tuple. */
 function parseHex(hex: string): [number, number, number] {
@@ -126,27 +134,45 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 }
 
 /**
- * If a colour is too dark to read against the dark card background, lift its
- * HSL lightness channel until relative luminance clears MIN_LUMINANCE.
- * Hue and saturation are preserved — so Spurs navy stays "navy, but lighter"
- * rather than becoming alien gold. Black becomes mid-grey.
+ * Push a colour's luminance into a band that's legible on BOTH the dark and
+ * light card background — too-dark colours get lifted (as before), and
+ * too-light colours (a team/nation whose primary is white or near-white,
+ * e.g. Ghana, Germany, Switzerland) now get pulled back down. Hue and
+ * saturation are preserved either way — Spurs navy stays "navy, but
+ * lighter", Ghana white becomes "white, but dimmed enough to read".
  *
- * For pure black / very desaturated blacks (S ≈ 0), the result is grey —
- * unavoidable since pure black has no hue to preserve.
+ * For pure black / white (S ≈ 0) the result is grey — unavoidable since
+ * there's no hue to preserve.
  */
 export function lightenIfVisible(hex: string, minLuminance: number = MIN_LUMINANCE): string {
-  if (relativeLuminance(hex) >= minLuminance) return hex;
+  const lum = relativeLuminance(hex);
+  if (lum >= minLuminance && lum <= MAX_LUMINANCE) return hex;
+
   const [r, g, b] = parseHex(hex);
-  const [h, s] = rgbToHsl(r, g, b);
-  // Iteratively raise lightness until luminance clears threshold.
-  // Cap L at 0.75 so we don't wash colours out to near-white.
-  let l = rgbToHsl(r, g, b)[2];
+  const [h, s, startL] = rgbToHsl(r, g, b);
+  let l = startL;
+
+  if (lum < minLuminance) {
+    // Too dark — iteratively raise lightness until luminance clears the
+    // floor. Cap L at 0.75 so we don't wash colours out to near-white.
+    for (let step = 0; step < 30; step++) {
+      l += 0.03;
+      if (l > 0.75) l = 0.75;
+      const [nr, ng, nb] = hslToRgb(h, s, l);
+      const hex2 = toHex(nr, ng, nb);
+      if (relativeLuminance(hex2) >= minLuminance || l >= 0.75) return hex2;
+    }
+    return hex; // should be unreachable
+  }
+
+  // Too light — iteratively lower lightness until luminance clears the
+  // ceiling. Floor L at 0.3 so it stays a colour, not mud.
   for (let step = 0; step < 30; step++) {
-    l += 0.03;
-    if (l > 0.75) l = 0.75;
+    l -= 0.03;
+    if (l < 0.3) l = 0.3;
     const [nr, ng, nb] = hslToRgb(h, s, l);
     const hex2 = toHex(nr, ng, nb);
-    if (relativeLuminance(hex2) >= minLuminance || l >= 0.75) return hex2;
+    if (relativeLuminance(hex2) <= MAX_LUMINANCE || l <= 0.3) return hex2;
   }
   return hex; // should be unreachable
 }

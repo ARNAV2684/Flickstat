@@ -131,7 +131,7 @@ export function MatchesClient() {
       {/* Match list */}
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <div className="w-5 h-5 border-2 border-text-primary/10 border-t-white/40 rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-text-primary/10 border-t-text-primary/40 rounded-full animate-spin" />
         </div>
       ) : matches.length === 0 ? (
         <div className="text-center py-16">

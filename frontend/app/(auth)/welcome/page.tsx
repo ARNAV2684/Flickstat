@@ -57,8 +57,8 @@ async function WelcomeContent({
         >
           <Image src="/logo.png" alt="FlickStat" width={56} height={56} priority />
         </Link>
-        <h1 className="text-[22px] font-semibold text-white">Pick your username</h1>
-        <p className="mt-2 text-[14px] text-white/55">
+        <h1 className="text-[22px] font-semibold text-text-primary">Pick your username</h1>
+        <p className="mt-2 text-[14px] text-text-primary/55">
           One last step — choose the handle you&apos;ll compete under.
         </p>
       </div>

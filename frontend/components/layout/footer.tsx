@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="relative mt-12 border-t border-white/[0.04]">
+    <footer className="relative mt-12 border-t border-text-primary/[0.04]">
       {/* Subtle gradient top edge */}
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/20 to-transparent" />
 
@@ -49,7 +49,7 @@ export function Footer() {
             </div>
 
             {/* Data correction callout */}
-            <div className="mt-6 p-3 rounded-[var(--radius-card)] bg-white/[0.02] border border-white/[0.04]">
+            <div className="mt-6 p-3 rounded-[var(--radius-card)] bg-text-primary/[0.02] border border-text-primary/[0.04]">
               <p className="text-text-secondary text-[11px] leading-relaxed">
                 Spotted a mistake? We take data accuracy seriously.
                 If you find any discrepancies in player stats, match data, or profiles,{" "}
@@ -66,11 +66,11 @@ export function Footer() {
         </div>
 
         {/* Source attribution */}
-        <div className="mt-6 pt-4 border-t border-white/[0.03]">
-          <p className="font-mono text-[8px] text-white/[0.08] tracking-[1.5px] uppercase">
+        <div className="mt-6 pt-4 border-t border-text-primary/[0.03]">
+          <p className="font-mono text-[8px] text-text-primary/[0.08] tracking-[1.5px] uppercase">
             Data sourced from Transfermarkt, WhoScored, Understat &amp; TheSportsDB
           </p>
-          <p className="font-mono text-[7px] text-white/[0.06] tracking-[1px] mt-1.5">
+          <p className="font-mono text-[7px] text-text-primary/[0.06] tracking-[1px] mt-1.5">
             &copy; 2026 FlickStat. Not affiliated with the Premier League.
           </p>
         </div>

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { DesktopNavLinks } from "./desktop-nav-links";
 import { AccountNav, AccountNavFallback } from "./account-nav";
 import { ThemeToggle } from "./theme-toggle";
+import { ContactButton } from "./contact-modal";
 
 const TOGGLE_CLASSNAME =
   "flex items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors text-text-secondary [&_svg]:h-[18px] [&_svg]:w-[18px]";
@@ -11,10 +12,18 @@ const TOGGLE_CLASSNAME =
 export function Header() {
   return (
     <header className="sticky top-[var(--spacing-wc-ticker)] z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
-      {/* Logo */}
-      <Link href="/" data-cursor="wrap" className="flex items-center">
-        <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority />
-      </Link>
+      {/* Logo + Contact trigger */}
+      <div className="flex items-center gap-1">
+        <Link href="/" data-cursor="wrap" className="flex items-center">
+          {/* Theme-aware logo swap via pure CSS (no JS/hydration flash) — the
+              "S" is a light cream fill in the original artwork (fine on the
+              dark header) but disappears on the light header, so logo-light.png
+              recolors just that glyph to ink; the accent "F" stays identical. */}
+          <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority className="dark:block hidden" />
+          <Image src="/logo-light.png" alt="FlickStat" width={38} height={38} priority className="dark:hidden block" />
+        </Link>
+        <ContactButton />
+      </div>
 
       {/* Right cluster: nav (desktop) / search (mobile) + account */}
       <div className="flex items-center gap-1.5 md:gap-3">

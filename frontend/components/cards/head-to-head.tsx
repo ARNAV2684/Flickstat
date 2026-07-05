@@ -9,7 +9,7 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
   const bWins = card.valueB > card.valueA;
 
   return (
-    <div className="bg-bg-card rounded-[var(--radius-card)] p-5 border border-white/[0.06]">
+    <div className="bg-bg-card rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06]">
       <p className="text-text-muted text-xs uppercase tracking-wider mb-4 text-center">
         {card.stat} &middot; Head to Head
       </p>

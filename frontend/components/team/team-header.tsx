@@ -111,7 +111,7 @@ export function TeamHeader({ team }: Props) {
             />
           ) : (
             <div
-              className="w-[52px] h-[52px] shrink-0 rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl font-bold"
+              className="w-[52px] h-[52px] shrink-0 rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-xl font-bold"
               style={{
                 borderColor: `${colour}50`,
                 boxShadow: `0 0 20px ${colour}30`,
@@ -121,13 +121,15 @@ export function TeamHeader({ team }: Props) {
             </div>
           )}
 
-          <h1 className="text-2xl font-bold text-text-primary whitespace-pre-line leading-tight">
+          {/* This card's own dark glass overlay (Layer 2) always stays dark
+              regardless of site theme, so its text stays literal white. */}
+          <h1 className="text-2xl font-bold text-white whitespace-pre-line leading-tight">
             {team.name}
           </h1>
         </div>
 
         {/* Meta line */}
-        <p className="text-text-primary/60 text-sm mt-2">
+        <p className="text-white/60 text-sm mt-2">
           {team.league ?? "League"}
           {" \u00B7 2025/26"}
         </p>
@@ -165,7 +167,7 @@ export function TeamHeader({ team }: Props) {
               >
                 {s.value}
               </p>
-              <p className="text-[8px] uppercase tracking-wide text-text-primary/45 mt-0.5 font-semibold whitespace-nowrap">
+              <p className="text-[8px] uppercase tracking-wide text-white/45 mt-0.5 font-semibold whitespace-nowrap">
                 {s.label}
               </p>
             </div>

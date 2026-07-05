@@ -45,7 +45,7 @@ export function KeyStatsScroller({ children }: { children: ReactNode }) {
       <div
         className="absolute right-0 top-0 bottom-0 w-8 z-10 pointer-events-none md:hidden transition-opacity duration-200"
         style={{
-          background: "linear-gradient(to right, transparent, rgba(10,10,15,0.95))",
+          background: "linear-gradient(to right, transparent, var(--color-bg-primary))",
           opacity: showRightFade ? 1 : 0,
         }}
       />
