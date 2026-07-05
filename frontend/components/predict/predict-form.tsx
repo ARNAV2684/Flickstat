@@ -183,15 +183,15 @@ export function PredictForm({
   return (
     <div className="flex flex-col gap-4">
       {/* How it works */}
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 text-[12px] leading-relaxed text-white/55">
-        <p className="mb-1 text-[13px] font-semibold text-white/75">How it works</p>
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 text-[12px] leading-relaxed text-text-primary/55">
+        <p className="mb-1 text-[13px] font-semibold text-text-primary/75">How it works</p>
         Predict how the match will play out below — drag the sliders, tap the pitch
         to place shots. It&apos;s all interactive; sign in only when you&apos;re ready to
         lock in. You can edit until kickoff.
         <span className="mt-2 block">
           <span className="font-semibold text-amber-300">★ Banker</span> — tap it on the
           one prediction you&apos;re most confident about. That dimension scores{" "}
-          <span className="font-semibold text-white/80">double</span> (one banker per match).
+          <span className="font-semibold text-text-primary/80">double</span> (one banker per match).
         </span>
       </div>
 
@@ -205,7 +205,7 @@ export function PredictForm({
       >
         <div className="flex items-center justify-between text-[13px] font-mono mb-2">
           <span style={{ color: home.color }}>{possession}%</span>
-          <span className="text-white/35">{home.name} vs {away.name}</span>
+          <span className="text-text-primary/35">{home.name} vs {away.name}</span>
           <span style={{ color: away.color }}>{100 - possession}%</span>
         </div>
         <div className="flex h-2 w-full overflow-hidden rounded-full">
@@ -218,7 +218,7 @@ export function PredictForm({
           max={100}
           value={possession}
           onChange={(e) => setPossession(Number(e.target.value))}
-          className="mt-3 w-full accent-white"
+          className="mt-3 w-full accent-text-primary"
           aria-label="Home possession percentage"
         />
       </Section>
@@ -323,7 +323,7 @@ export function PredictForm({
         <button
           onClick={submit}
           disabled={isPending}
-          className="w-full rounded-lg bg-white px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+          className="w-full rounded-lg bg-text-primary px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-text-primary/90 disabled:opacity-60"
         >
           {isPending
             ? "Saving…"
@@ -332,7 +332,7 @@ export function PredictForm({
               : "Sign in to lock in"}
         </button>
         {!isAuthed && !result && (
-          <p className="mt-2 text-center text-[12px] text-white/40">
+          <p className="mt-2 text-center text-[12px] text-text-primary/40">
             Play freely — sign in only when you&apos;re ready to lock in and join the leaderboard.
           </p>
         )}
@@ -368,17 +368,17 @@ function LineupGatedTeaser() {
     },
   ];
   return (
-    <div className="rounded-[var(--radius-card)] border border-dashed border-white/[0.08] bg-white/[0.012] p-4">
+    <div className="rounded-[var(--radius-card)] border border-dashed border-text-primary/[0.08] bg-text-primary/[0.012] p-4">
       <div className="mb-1 flex items-center gap-2">
         <LockGlyph />
-        <p className="text-[13px] font-semibold text-white/75">
+        <p className="text-[13px] font-semibold text-text-primary/75">
           2 more unlock when lineups drop
         </p>
         <span className="ml-auto rounded-full border border-amber-400/25 bg-amber-400/[0.07] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
           ~1h before kickoff
         </span>
       </div>
-      <p className="mb-3 text-[12px] leading-relaxed text-white/50">
+      <p className="mb-3 text-[12px] leading-relaxed text-text-primary/50">
         Once the starting XIs are confirmed (about an hour before kickoff), two
         more predictions open up here. Lock in the ones below now — you can come
         back to add these, and keep editing everything until kickoff.
@@ -387,12 +387,12 @@ function LineupGatedTeaser() {
         {upcoming.map((u) => (
           <div
             key={u.title}
-            className="flex items-center gap-3 rounded-lg border border-white/[0.04] bg-white/[0.015] px-3 py-2.5"
+            className="flex items-center gap-3 rounded-lg border border-text-primary/[0.04] bg-text-primary/[0.015] px-3 py-2.5"
           >
             <LockGlyph muted />
             <div>
-              <p className="text-[13px] font-medium text-white/70">{u.title}</p>
-              <p className="text-[12px] text-white/40">{u.desc}</p>
+              <p className="text-[13px] font-medium text-text-primary/70">{u.title}</p>
+              <p className="text-[12px] text-text-primary/40">{u.desc}</p>
             </div>
           </div>
         ))}
@@ -405,7 +405,7 @@ function LockGlyph({ muted = false }: { muted?: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={`h-4 w-4 shrink-0 ${muted ? "text-white/30" : "text-amber-300/80"}`}
+      className={`h-4 w-4 shrink-0 ${muted ? "text-text-primary/30" : "text-amber-300/80"}`}
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
@@ -436,9 +436,9 @@ function Section({
 }) {
   const isBanker = banker === dim;
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4">
       <div className="flex items-center justify-between mb-2">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
           {title}
         </p>
         <button
@@ -447,14 +447,14 @@ function Section({
           className={`font-mono text-[10px] font-bold uppercase tracking-wider rounded border px-2 py-0.5 transition ${
             isBanker
               ? "border-amber-400/60 text-amber-300 bg-amber-400/10"
-              : "border-white/10 text-white/40 hover:text-white/70 hover:border-white/25"
+              : "border-text-primary/10 text-text-primary/40 hover:text-text-primary/70 hover:border-text-primary/25"
           }`}
           aria-pressed={isBanker}
         >
           ★ Banker
         </button>
       </div>
-      {desc && <p className="mb-3 text-[11px] text-white/45">{desc}</p>}
+      {desc && <p className="mb-3 text-[11px] text-text-primary/45">{desc}</p>}
       {children}
     </div>
   );
@@ -479,17 +479,17 @@ function Stepper({
       <div className="flex items-center gap-3">
         <button
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="h-8 w-8 rounded-full border border-white/15 text-white/70 hover:bg-white/[0.06]"
+          className="h-8 w-8 rounded-full border border-text-primary/15 text-text-primary/70 hover:bg-text-primary/[0.06]"
           aria-label={`Decrease ${label}`}
         >
           −
         </button>
-        <span className="w-8 text-center font-mono text-[20px] font-bold text-white">
+        <span className="w-8 text-center font-mono text-[20px] font-bold text-text-primary">
           {value}
         </span>
         <button
           onClick={() => onChange(Math.min(30, value + 1))}
-          className="h-8 w-8 rounded-full border border-white/15 text-white/70 hover:bg-white/[0.06]"
+          className="h-8 w-8 rounded-full border border-text-primary/15 text-text-primary/70 hover:bg-text-primary/[0.06]"
           aria-label={`Increase ${label}`}
         >
           +
@@ -529,11 +529,11 @@ function ChannelGrid({
       </p>
 
       {/* Pitch — three channels, bar height = share of final-third entries */}
-      <div className="flex h-32 gap-1.5 rounded-[10px] border border-white/[0.05] bg-white/[0.015] p-1.5">
+      <div className="flex h-32 gap-1.5 rounded-[10px] border border-text-primary/[0.05] bg-text-primary/[0.015] p-1.5">
         {keys.map((k) => (
           <div
             key={k}
-            className="relative flex-1 overflow-hidden rounded-md border border-white/[0.04] bg-white/[0.02]"
+            className="relative flex-1 overflow-hidden rounded-md border border-text-primary/[0.04] bg-text-primary/[0.02]"
           >
             <div
               className="absolute inset-x-0 bottom-0 transition-[height] duration-150"
@@ -542,10 +542,10 @@ function ChannelGrid({
                 background: `linear-gradient(to top, ${team.color}, ${team.color}55)`,
               }}
             />
-            <span className="absolute inset-x-0 top-1.5 text-center font-mono text-[14px] font-bold text-white">
+            <span className="absolute inset-x-0 top-1.5 text-center font-mono text-[14px] font-bold text-text-primary">
               {pct[k]}%
             </span>
-            <span className="absolute inset-x-0 bottom-1 text-center font-mono text-[9px] font-bold uppercase tracking-wider text-white/45">
+            <span className="absolute inset-x-0 bottom-1 text-center font-mono text-[9px] font-bold uppercase tracking-wider text-text-primary/45">
               {labels[k]}
             </span>
           </div>
@@ -559,7 +559,7 @@ function ChannelGrid({
             <button
               type="button"
               onClick={() => bump(k, -5)}
-              className="h-7 w-7 rounded-full border border-white/15 text-white/70 transition hover:bg-white/[0.06]"
+              className="h-7 w-7 rounded-full border border-text-primary/15 text-text-primary/70 transition hover:bg-text-primary/[0.06]"
               aria-label={`Decrease ${team.name} ${labels[k]} attack`}
             >
               −
@@ -567,7 +567,7 @@ function ChannelGrid({
             <button
               type="button"
               onClick={() => bump(k, 5)}
-              className="h-7 w-7 rounded-full border border-white/15 text-white/70 transition hover:bg-white/[0.06]"
+              className="h-7 w-7 rounded-full border border-text-primary/15 text-text-primary/70 transition hover:bg-text-primary/[0.06]"
               aria-label={`Increase ${team.name} ${labels[k]} attack`}
             >
               +

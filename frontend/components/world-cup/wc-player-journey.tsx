@@ -15,7 +15,7 @@ export function WcJourney({ journey }: { journey: WcPlayerJourney[] }) {
         World Cup journey
       </h2>
 
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] divide-y divide-white/[0.04]">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] divide-y divide-text-primary/[0.04]">
         {journey.map((j) => {
           const tally = [
             j.appearances != null ? `${j.appearances} apps` : null,
@@ -30,16 +30,16 @@ export function WcJourney({ journey }: { journey: WcPlayerJourney[] }) {
               key={j.tournament_year}
               className="flex items-center gap-4 px-4 py-3.5"
             >
-              <span className="font-mono text-[15px] font-black text-white shrink-0 w-12">
+              <span className="font-mono text-[15px] font-black text-text-primary shrink-0 w-12">
                 {j.tournament_year}
               </span>
               <div className="flex-1 min-w-0">
                 {j.finish_with_team && (
-                  <p className="text-[14px] font-semibold text-white/90 truncate">
+                  <p className="text-[14px] font-semibold text-text-primary/90 truncate">
                     {j.finish_with_team}
                   </p>
                 )}
-                <p className="text-[12px] text-white/45 truncate">
+                <p className="text-[12px] text-text-primary/45 truncate">
                   {[tally, j.notable_note].filter(Boolean).join(" · ") || "—"}
                 </p>
               </div>

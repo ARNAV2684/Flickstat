@@ -38,16 +38,16 @@ export function SaveMapThumb({ saves, colour }: Props) {
     <div
       className="relative w-full h-full overflow-hidden rounded-lg"
       style={{
-        background: "rgba(255,255,255,0.015)",
-        border: "1px solid rgba(255,255,255,0.045)",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03), 0 0 20px rgba(0,0,0,0.2)",
+        background: "rgba(var(--fs-ink-rgb),0.015)",
+        border: "1px solid rgba(var(--fs-ink-rgb),0.045)",
+        boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.03), 0 0 20px rgba(0,0,0,0.2)",
       }}
     >
       {/* Glass sheen */}
       <div
         className="absolute top-0 left-0 w-1/2 h-1/2 pointer-events-none z-10"
         style={{
-          background: "linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 60%)",
+          background: "linear-gradient(135deg, rgba(var(--fs-ink-rgb),0.02) 0%, transparent 60%)",
           borderRadius: "8px 0 0 0",
         }}
       />
@@ -80,8 +80,8 @@ export function SaveMapThumb({ saves, colour }: Props) {
           width={GOAL_W}
           height={GOAL_H}
           rx="2"
-          fill="rgba(255,255,255,0.012)"
-          stroke="rgba(255,255,255,0.08)"
+          fill="rgba(var(--fs-ink-rgb),0.012)"
+          stroke="rgba(var(--fs-ink-rgb),0.08)"
           strokeWidth="1.5"
         />
         {/* Crossbar */}
@@ -90,7 +90,7 @@ export function SaveMapThumb({ saves, colour }: Props) {
           y1={GOAL_Y}
           x2={GOAL_X + GOAL_W}
           y2={GOAL_Y}
-          stroke="rgba(255,255,255,0.15)"
+          stroke="rgba(var(--fs-ink-rgb),0.15)"
           strokeWidth="2.5"
           strokeLinecap="round"
         />
@@ -100,7 +100,7 @@ export function SaveMapThumb({ saves, colour }: Props) {
           y1={GOAL_Y}
           x2={GOAL_X}
           y2={GOAL_Y + GOAL_H}
-          stroke="rgba(255,255,255,0.12)"
+          stroke="rgba(var(--fs-ink-rgb),0.12)"
           strokeWidth="2"
           strokeLinecap="round"
         />
@@ -109,7 +109,7 @@ export function SaveMapThumb({ saves, colour }: Props) {
           y1={GOAL_Y}
           x2={GOAL_X + GOAL_W}
           y2={GOAL_Y + GOAL_H}
-          stroke="rgba(255,255,255,0.12)"
+          stroke="rgba(var(--fs-ink-rgb),0.12)"
           strokeWidth="2"
           strokeLinecap="round"
         />
@@ -122,7 +122,7 @@ export function SaveMapThumb({ saves, colour }: Props) {
             y1={GOAL_Y}
             x2={GOAL_X + (i * GOAL_W) / 8}
             y2={GOAL_Y + GOAL_H}
-            stroke="rgba(255,255,255,0.02)"
+            stroke="rgba(var(--fs-ink-rgb),0.02)"
             strokeWidth="0.4"
           />
         ))}
@@ -133,7 +133,7 @@ export function SaveMapThumb({ saves, colour }: Props) {
             y1={GOAL_Y + (i * GOAL_H) / 5}
             x2={GOAL_X + GOAL_W}
             y2={GOAL_Y + (i * GOAL_H) / 5}
-            stroke="rgba(255,255,255,0.02)"
+            stroke="rgba(var(--fs-ink-rgb),0.02)"
             strokeWidth="0.4"
           />
         ))}
@@ -144,7 +144,7 @@ export function SaveMapThumb({ saves, colour }: Props) {
           y1={GOAL_Y}
           x2={GOAL_X + GOAL_W / 3}
           y2={GOAL_Y + GOAL_H}
-          stroke="rgba(255,255,255,0.04)"
+          stroke="rgba(var(--fs-ink-rgb),0.04)"
           strokeWidth="0.5"
           strokeDasharray="3 3"
         />
@@ -153,7 +153,7 @@ export function SaveMapThumb({ saves, colour }: Props) {
           y1={GOAL_Y}
           x2={GOAL_X + (2 * GOAL_W) / 3}
           y2={GOAL_Y + GOAL_H}
-          stroke="rgba(255,255,255,0.04)"
+          stroke="rgba(var(--fs-ink-rgb),0.04)"
           strokeWidth="0.5"
           strokeDasharray="3 3"
         />

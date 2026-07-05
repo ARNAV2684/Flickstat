@@ -54,7 +54,7 @@ export function CompareButton({
         onClick={() => setOpen(true)}
         aria-label={`Compare ${currentPlayerName} with another player`}
         data-cursor="wrap"
-        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-[var(--radius-card)] border bg-white/[0.02] hover:bg-white/[0.04] transition-colors group"
+        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-[var(--radius-card)] border bg-text-primary/[0.02] hover:bg-text-primary/[0.04] transition-colors group"
         style={{ borderColor: `${colour}28` }}
       >
         <svg
@@ -66,7 +66,7 @@ export function CompareButton({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="text-white/55 group-hover:text-white/80 transition-colors"
+          className="text-text-primary/55 group-hover:text-text-primary/80 transition-colors"
         >
           {/* Two opposing arrows — "compare" glyph */}
           <path d="M8 3L4 7l4 4" />
@@ -74,7 +74,7 @@ export function CompareButton({
           <path d="M16 21l4-4-4-4" />
           <path d="M20 17H4" />
         </svg>
-        <span className="text-[13px] font-semibold text-white/75 group-hover:text-white/95 transition-colors">
+        <span className="text-[13px] font-semibold text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
           Compare Player
         </span>
       </button>

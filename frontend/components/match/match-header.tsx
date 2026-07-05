@@ -62,8 +62,8 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
     <div
       className="relative rounded-[var(--radius-card)] overflow-hidden p-5 pb-5"
       style={{
-        border: `1px solid rgba(255,255,255,0.08)`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 32px ${homeColour}18, 0 0 60px ${awayColour}10`,
+        border: `1px solid rgba(var(--fs-ink-rgb),0.08)`,
+        boxShadow: `inset 0 1px 0 rgba(var(--fs-ink-rgb),0.06), 0 4px 32px ${homeColour}18, 0 0 60px ${awayColour}10`,
       }}
     >
       {/* ─── Layer 1: Two-team colour base — home left, away right ─── */}
@@ -95,9 +95,9 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
         className="absolute inset-0 pointer-events-none"
         style={{
           background: `
-            radial-gradient(ellipse 55% 75% at 18% 0%, rgba(255,255,255,0.10) 0%, transparent 55%),
-            radial-gradient(ellipse 55% 75% at 82% 0%, rgba(255,255,255,0.10) 0%, transparent 55%),
-            linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 30%, transparent 60%)
+            radial-gradient(ellipse 55% 75% at 18% 0%, rgba(var(--fs-ink-rgb),0.10) 0%, transparent 55%),
+            radial-gradient(ellipse 55% 75% at 82% 0%, rgba(var(--fs-ink-rgb),0.10) 0%, transparent 55%),
+            linear-gradient(180deg, rgba(var(--fs-ink-rgb),0.05) 0%, rgba(var(--fs-ink-rgb),0.01) 30%, transparent 60%)
           `,
         }}
       />
@@ -121,7 +121,7 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
       {/* ═══ CONTENT ═══ */}
       <div className="relative">
         {/* Competition + season */}
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/45 text-center mb-4">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/45 text-center mb-4">
           {match.competition ?? "Premier League"} · {match.season ?? "2025/26"}
         </p>
 
@@ -139,7 +139,7 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
                 />
               ) : (
                 <div
-                  className="w-[56px] h-[56px] rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-xl font-bold"
+                  className="w-[56px] h-[56px] rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl font-bold"
                   style={{
                     borderColor: `${homeColour}50`,
                     boxShadow: `0 0 20px ${homeColour}30`,
@@ -161,11 +161,11 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
           {/* Score */}
           <div className="shrink-0 text-center pt-3">
             {played ? (
-              <p className="font-mono font-black text-[34px] leading-none tracking-[4px] text-white">
-                {match.home_score} <span className="text-white/35">—</span> {match.away_score}
+              <p className="font-mono font-black text-[34px] leading-none tracking-[4px] text-text-primary">
+                {match.home_score} <span className="text-text-primary/35">—</span> {match.away_score}
               </p>
             ) : (
-              <p className="font-mono font-bold text-[13px] text-white/30 pt-3">vs</p>
+              <p className="font-mono font-bold text-[13px] text-text-primary/30 pt-3">vs</p>
             )}
           </div>
 
@@ -181,7 +181,7 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
                 />
               ) : (
                 <div
-                  className="w-[56px] h-[56px] rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-xl font-bold"
+                  className="w-[56px] h-[56px] rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl font-bold"
                   style={{
                     borderColor: `${awayColour}50`,
                     boxShadow: `0 0 20px ${awayColour}30`,
@@ -224,7 +224,7 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
         )}
 
         {/* Date line */}
-        <p className="font-mono text-[10px] font-semibold text-white/35 text-center mt-4 tracking-wide">
+        <p className="font-mono text-[10px] font-semibold text-text-primary/35 text-center mt-4 tracking-wide">
           {formatMatchDate(match.match_date)}
         </p>
       </div>
@@ -237,19 +237,19 @@ function GoalLineRow({ goal, side }: { goal: GoalLine; side: "home" | "away" }) 
   const dot = (
     <span
       className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
-      style={{ background: "rgba(255,255,255,0.55)" }}
+      style={{ background: "rgba(var(--fs-ink-rgb),0.55)" }}
     />
   );
   const name = (
-    <span className="text-[11px] font-semibold text-white/85 truncate">
+    <span className="text-[11px] font-semibold text-text-primary/85 truncate">
       {goal.player_name}
       {goal.is_own_goal && (
-        <span className="text-white/40 font-medium ml-0.5">(OG)</span>
+        <span className="text-text-primary/40 font-medium ml-0.5">(OG)</span>
       )}
     </span>
   );
   const mins = (
-    <span className="font-mono text-[10px] font-bold text-white/55 tabular-nums shrink-0">
+    <span className="font-mono text-[10px] font-bold text-text-primary/55 tabular-nums shrink-0">
       {minutes}
     </span>
   );

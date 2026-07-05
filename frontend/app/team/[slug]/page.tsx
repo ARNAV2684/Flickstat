@@ -155,7 +155,7 @@ export default async function TeamPage({ params }: PageProps) {
                 {/* Formation pitch */}
                 {formation && formation.players.length > 0 && (
                   <div>
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-3.5">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-3.5">
                       Latest Match Formation
                     </p>
                     <FormationPitch

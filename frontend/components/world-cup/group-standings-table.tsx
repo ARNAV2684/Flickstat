@@ -12,7 +12,7 @@ import type { WcStandingRow } from "@/types/wc";
 
 function HeaderCell({ label }: { label: string }) {
   return (
-    <span className="w-7 text-center font-mono text-[11px] uppercase tracking-wide text-white/30 shrink-0">
+    <span className="w-7 text-center font-mono text-[11px] uppercase tracking-wide text-text-primary/30 shrink-0">
       {label}
     </span>
   );
@@ -28,7 +28,7 @@ function StatCell({
   return (
     <span
       className={`w-7 text-center font-mono text-[13px] shrink-0 ${
-        strong ? "font-black text-white" : "text-white/50"
+        strong ? "font-black text-text-primary" : "text-text-primary/50"
       }`}
     >
       {value}
@@ -41,15 +41,15 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
 
   return (
     <section>
-      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-white/25 mb-4">
+      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-text-primary/25 mb-4">
         Standings
       </p>
 
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center px-3 py-2.5 border-b border-white/[0.05]">
+        <div className="flex items-center px-3 py-2.5 border-b border-text-primary/[0.05]">
           <span className="w-6 shrink-0" />
-          <span className="flex-1 min-w-0 font-mono text-[12px] uppercase tracking-wide text-white/30 pl-1">
+          <span className="flex-1 min-w-0 font-mono text-[12px] uppercase tracking-wide text-text-primary/30 pl-1">
             Team
           </span>
           <HeaderCell label="P" />
@@ -62,7 +62,7 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
           <HeaderCell label="Pts" />
         </div>
 
-        <div className="divide-y divide-white/[0.04]">
+        <div className="divide-y divide-text-primary/[0.04]">
           {rows.map((row, i) => {
             const accent = row.colour_primary ?? WC_THEME.neutralAccent;
             const gd = row.gd > 0 ? `+${row.gd}` : `${row.gd}`;
@@ -71,10 +71,10 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
               <Link
                 key={row.lens_wc_team_id}
                 href={wcTeamHref(row.normalized_name)}
-                className="flex items-center px-3 py-3 transition-colors hover:bg-white/[0.02]"
+                className="flex items-center px-3 py-3 transition-colors hover:bg-text-primary/[0.02]"
                 style={{ borderLeft: `3px solid ${accent}` }}
               >
-                <span className="w-6 text-center font-mono text-[13px] font-bold text-white/35 shrink-0">
+                <span className="w-6 text-center font-mono text-[13px] font-bold text-text-primary/35 shrink-0">
                   {i + 1}
                 </span>
 
@@ -88,9 +88,9 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
                       className="object-contain shrink-0"
                     />
                   ) : (
-                    <span className="w-[22px] h-[22px] rounded-full bg-white/10 shrink-0" />
+                    <span className="w-[22px] h-[22px] rounded-full bg-text-primary/10 shrink-0" />
                   )}
-                  <span className="text-[14px] font-semibold text-white/90 truncate">
+                  <span className="text-[14px] font-semibold text-text-primary/90 truncate">
                     {row.country_name}
                   </span>
                 </span>

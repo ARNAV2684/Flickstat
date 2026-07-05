@@ -8,18 +8,17 @@
  * not a different canvas.
  */
 
-/** Top-of-page glow: blue dome with a warm gold core, fading to nothing. */
-const HERO_GLOW =
-  "radial-gradient(ellipse 75% 55% at 50% -12%, rgba(11,95,255,0.16), transparent 60%)," +
-  "radial-gradient(ellipse 45% 35% at 50% -8%, rgba(245,197,24,0.09), transparent 55%)";
-
 export function WcShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative overflow-hidden">
+      {/* Top-of-page glow: blue dome with a warm gold core, fading to
+          nothing. Lower alpha in light mode — the same values read as a
+          moody dark-blue depth cue on the dark bg, but muddy toward pink
+          on a light one, see --wc-hero-glow in globals.css. */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[460px]"
-        style={{ background: HERO_GLOW }}
+        style={{ background: "var(--wc-hero-glow)" }}
       />
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-6 md:py-10">
         {children}

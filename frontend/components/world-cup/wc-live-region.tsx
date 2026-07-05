@@ -184,11 +184,11 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
   const showMomentum = dangHome != null && dangAway != null;
 
   return (
-    <section className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
+    <section className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5">
       <div className="mb-4 flex items-center justify-between">
-        <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-white/45">
+        <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/45">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${finished ? "bg-white/30" : "animate-pulse bg-red-500"}`}
+            className={`h-1.5 w-1.5 rounded-full ${finished ? "bg-text-primary/30" : "animate-pulse bg-red-500"}`}
           />
           {finished ? "Full time" : "Live"}
         </span>
@@ -199,20 +199,20 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
           the shootout result sits on its own centered row so it never lifts
           or shifts the scoreline. */}
       <div className={`grid grid-cols-[1fr_auto_1fr] items-center gap-3 ${pens ? "mb-2.5" : "mb-5"}`}>
-        <span className="truncate text-right text-[15px] font-semibold text-white/90">
+        <span className="truncate text-right text-[15px] font-semibold text-text-primary/90">
           {homeName}
         </span>
-        <span className="tabular-nums text-[26px] font-bold text-white">
-          {snap.home_score ?? 0}<span className="px-2 text-white/30">–</span>{snap.away_score ?? 0}
+        <span className="tabular-nums text-[26px] font-bold text-text-primary">
+          {snap.home_score ?? 0}<span className="px-2 text-text-primary/30">–</span>{snap.away_score ?? 0}
         </span>
-        <span className="truncate text-[15px] font-semibold text-white/90">
+        <span className="truncate text-[15px] font-semibold text-text-primary/90">
           {awayName}
         </span>
       </div>
       {pens && (
         <div className="mb-5 flex justify-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/20 bg-amber-300/[0.08] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-amber-300/90">
-            <span className="tabular-nums text-white">
+            <span className="tabular-nums text-text-primary">
               {snap.penalty_home}<span className="px-1 text-amber-300/50">–</span>{snap.penalty_away}
             </span>
             on penalties
@@ -223,18 +223,18 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
       {/* Goal scorers — home (right of their score), away (left of theirs) */}
       {goals.length > 0 && (
         <div className="mb-5 grid grid-cols-[1fr_auto_1fr] gap-3">
-          <ul className="space-y-0.5 text-right text-[12px] text-white/55">
+          <ul className="space-y-0.5 text-right text-[12px] text-text-primary/55">
             {homeGoals.map((g, i) => (
               <li key={`h${i}`}>
-                {fmtGoal(g)} <span className="text-white/25">⚽</span>
+                {fmtGoal(g)} <span className="text-text-primary/25">⚽</span>
               </li>
             ))}
           </ul>
           <span />
-          <ul className="space-y-0.5 text-left text-[12px] text-white/55">
+          <ul className="space-y-0.5 text-left text-[12px] text-text-primary/55">
             {awayGoals.map((g, i) => (
               <li key={`a${i}`}>
-                <span className="text-white/25">⚽</span> {fmtGoal(g)}
+                <span className="text-text-primary/25">⚽</span> {fmtGoal(g)}
               </li>
             ))}
           </ul>
@@ -244,12 +244,12 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
       {/* Momentum (dangerous-attack share) */}
       {showMomentum && (
         <div className="mb-5">
-          <div className="mb-1 flex justify-between font-mono text-[10px] uppercase tracking-wide text-white/35">
+          <div className="mb-1 flex justify-between font-mono text-[10px] uppercase tracking-wide text-text-primary/35">
             <span>{dangHome}%</span>
             <span>Momentum</span>
             <span>{dangAway}%</span>
           </div>
-          <div className="flex h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="flex h-1.5 overflow-hidden rounded-full bg-text-primary/[0.06]">
             <div className="bg-amber-300/70" style={{ width: `${dangHome}%` }} />
             <div className="ml-auto bg-sky-400/60" style={{ width: `${dangAway}%` }} />
           </div>
@@ -264,25 +264,25 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
           if (hv == null && av == null) return null;
           return (
             <div key={r.key} className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 text-[13px]">
-              <span className="text-left tabular-nums font-semibold text-white/85">{hv ?? "–"}</span>
-              <span className="text-center font-mono text-[10px] uppercase tracking-wide text-white/35">{r.label}</span>
-              <span className="text-right tabular-nums font-semibold text-white/85">{av ?? "–"}</span>
+              <span className="text-left tabular-nums font-semibold text-text-primary/85">{hv ?? "–"}</span>
+              <span className="text-center font-mono text-[10px] uppercase tracking-wide text-text-primary/35">{r.label}</span>
+              <span className="text-right tabular-nums font-semibold text-text-primary/85">{av ?? "–"}</span>
             </div>
           );
         })}
         {(snap.xg_home != null || snap.xg_away != null) && (
           <div className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2 text-[13px]">
-            <span className="text-left tabular-nums font-semibold text-white/85">{snap.xg_home ?? "–"}</span>
-            <span className="text-center font-mono text-[10px] uppercase tracking-wide text-white/35">xG</span>
-            <span className="text-right tabular-nums font-semibold text-white/85">{snap.xg_away ?? "–"}</span>
+            <span className="text-left tabular-nums font-semibold text-text-primary/85">{snap.xg_home ?? "–"}</span>
+            <span className="text-center font-mono text-[10px] uppercase tracking-wide text-text-primary/35">xG</span>
+            <span className="text-right tabular-nums font-semibold text-text-primary/85">{snap.xg_away ?? "–"}</span>
           </div>
         )}
       </div>
 
       {/* Odds */}
       {odds?.match_winner && (
-        <div className="mt-5 border-t border-white/[0.06] pt-4">
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[2px] text-white/30">
+        <div className="mt-5 border-t border-text-primary/[0.06] pt-4">
+          <p className="mb-2 font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30">
             Live odds
           </p>
           <div className="grid grid-cols-3 gap-2">
@@ -291,9 +291,9 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
               { k: "X", v: odds.match_winner.draw },
               { k: "2", v: odds.match_winner.away },
             ].map((o) => (
-              <div key={o.k} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5 text-center">
-                <div className="font-mono text-[10px] text-white/35">{o.k}</div>
-                <div className="tabular-nums text-[14px] font-semibold text-white/90">
+              <div key={o.k} className="rounded-lg border border-text-primary/[0.06] bg-text-primary/[0.02] px-2 py-1.5 text-center">
+                <div className="font-mono text-[10px] text-text-primary/35">{o.k}</div>
+                <div className="tabular-nums text-[14px] font-semibold text-text-primary/90">
                   {o.v != null ? o.v.toFixed(2) : "–"}
                 </div>
               </div>
@@ -306,7 +306,7 @@ export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionPr
           post-match event pipeline, which lands a few minutes after full time —
           separate from this live snapshot, which already has the basics above. */}
       {finished && (
-        <p className="mt-5 rounded-lg border border-dashed border-white/[0.08] bg-white/[0.01] p-3 text-[12px] text-white/45">
+        <p className="mt-5 rounded-lg border border-dashed border-text-primary/[0.08] bg-text-primary/[0.01] p-3 text-[12px] text-text-primary/45">
           Full match breakdown — shot map, pass network, flank stats — lands here in about 20 minutes.
         </p>
       )}

@@ -102,9 +102,9 @@ function FormationSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`${team.name} formation`}
-        className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-card)] border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-left transition hover:border-white/[0.14] hover:bg-white/[0.04]"
+        className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-card)] border border-text-primary/[0.08] bg-text-primary/[0.025] px-4 py-2.5 text-left transition hover:border-text-primary/[0.14] hover:bg-text-primary/[0.04]"
       >
-        <span className="font-mono text-[15px] font-semibold tracking-wide text-white/90">
+        <span className="font-mono text-[15px] font-semibold tracking-wide text-text-primary/90">
           {value}
         </span>
         <svg
@@ -112,7 +112,7 @@ function FormationSelect({
           height="16"
           viewBox="0 0 16 16"
           aria-hidden
-          className={`shrink-0 text-white/40 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          className={`shrink-0 text-text-primary/40 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"
@@ -121,6 +121,8 @@ function FormationSelect({
         </svg>
       </button>
 
+      {/* Fixed-dark popup (not the page card) — stays dark in both themes,
+          so its own text stays literal white regardless. */}
       {open && (
         <div
           role="listbox"

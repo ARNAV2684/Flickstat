@@ -22,7 +22,7 @@ export function KnockoutColumn({
 }) {
   return (
     <div className="relative flex h-full w-full flex-col justify-around">
-      <span className="pointer-events-none absolute inset-x-0 -top-[26px] truncate text-center font-mono text-[10px] uppercase tracking-[2px] text-white/25">
+      <span className="pointer-events-none absolute inset-x-0 -top-[26px] truncate text-center font-mono text-[10px] uppercase tracking-[2px] text-text-primary/25">
         {label}
       </span>
       {matches.map((m) => (

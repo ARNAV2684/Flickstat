@@ -65,7 +65,7 @@ export default async function WcTeamPage({ params }: PageProps) {
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/2026_FIFA_World_Cup.svg" alt="" className="h-8 w-auto opacity-80" />
-            <span className="text-[11px] font-bold tracking-wider text-white/50 uppercase">
+            <span className="text-[11px] font-bold tracking-wider text-text-primary/50 uppercase">
               World Cup 2026
             </span>
           </div>

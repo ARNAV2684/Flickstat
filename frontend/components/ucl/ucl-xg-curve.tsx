@@ -40,19 +40,19 @@ export function UclXgCurve({ data, homeTeam, awayTeam }: Props) {
   for (let v = 0; v <= yMax + 0.001; v += 0.5) gridY.push(v);
 
   return (
-    <div className="rounded-xl bg-white/[0.04] backdrop-blur-md ring-1 ring-white/10 overflow-hidden">
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">xG curve</h3>
-        <div className="flex items-center gap-4 text-[11px] tabular-nums text-white/65">
+    <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 overflow-hidden">
+      <div className="flex items-center justify-between border-b border-text-primary/10 px-4 py-2.5">
+        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/60">xG curve</h3>
+        <div className="flex items-center gap-4 text-[11px] tabular-nums text-text-primary/65">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full" style={{ backgroundColor: hc }} aria-hidden />
             {homeTeam.short_name ?? homeTeam.name}
-            <span className="ml-1 text-white">{finalHome.toFixed(2)}</span>
+            <span className="ml-1 text-text-primary">{finalHome.toFixed(2)}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full" style={{ backgroundColor: ac }} aria-hidden />
             {awayTeam.short_name ?? awayTeam.name}
-            <span className="ml-1 text-white">{finalAway.toFixed(2)}</span>
+            <span className="ml-1 text-text-primary">{finalAway.toFixed(2)}</span>
           </span>
         </div>
       </div>
@@ -60,14 +60,14 @@ export function UclXgCurve({ data, homeTeam, awayTeam }: Props) {
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="xG curve">
           {gridY.map((v) => (
             <g key={v}>
-              <line x1={PAD_L} y1={yScale(v)} x2={W - PAD_R} y2={yScale(v)} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
-              <text x={PAD_L - 6} y={yScale(v) + 3} fill="rgba(255,255,255,0.4)" fontSize={10} textAnchor="end">{v.toFixed(1)}</text>
+              <line x1={PAD_L} y1={yScale(v)} x2={W - PAD_R} y2={yScale(v)} stroke="rgba(var(--fs-ink-rgb),0.08)" strokeWidth={1} />
+              <text x={PAD_L - 6} y={yScale(v) + 3} fill="rgba(var(--fs-ink-rgb),0.4)" fontSize={10} textAnchor="end">{v.toFixed(1)}</text>
             </g>
           ))}
           {[0, 15, 30, 45, 60, 75, 90].filter((m) => m <= xMax).map((m) => (
             <g key={m}>
-              <line x1={xScale(m)} y1={PAD_T} x2={xScale(m)} y2={H - PAD_B} stroke="rgba(255,255,255,0.05)" strokeWidth={1} />
-              <text x={xScale(m)} y={H - 8} fill="rgba(255,255,255,0.4)" fontSize={10} textAnchor="middle">{m}&apos;</text>
+              <line x1={xScale(m)} y1={PAD_T} x2={xScale(m)} y2={H - PAD_B} stroke="rgba(var(--fs-ink-rgb),0.05)" strokeWidth={1} />
+              <text x={xScale(m)} y={H - 8} fill="rgba(var(--fs-ink-rgb),0.4)" fontSize={10} textAnchor="middle">{m}&apos;</text>
             </g>
           ))}
           <path d={stepPath("cum_home")} stroke={hc} strokeWidth={2.5} fill="none" />

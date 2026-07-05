@@ -575,7 +575,7 @@ function ValueBar({ pct, teamColour }: { pct: number; teamColour: string }) {
   return (
     <div
       className="w-[60px] h-[3px] rounded-full overflow-hidden shrink-0"
-      style={{ background: "rgba(255,255,255,0.06)" }}
+      style={{ background: "rgba(var(--fs-ink-rgb),0.06)" }}
     >
       <div
         className="h-full rounded-full"
@@ -614,7 +614,7 @@ function CardChips({ count, kind }: { count: number; kind: "yellow" | "red" }) {
         />
       ))}
       {overflow > 0 && (
-        <span className="text-[9px] text-white/40 ml-0.5 tabular-nums">
+        <span className="text-[9px] text-text-primary/40 ml-0.5 tabular-nums">
           +{overflow}
         </span>
       )}
@@ -640,13 +640,13 @@ function PercentileBar({
   //   < 50 → muted red
   let barColour: string;
   if (value >= 80) barColour = teamColour;
-  else if (value >= 50) barColour = "rgba(255,255,255,0.55)";
+  else if (value >= 50) barColour = "rgba(var(--fs-ink-rgb),0.55)";
   else barColour = "rgba(194,96,90,0.75)";
 
   return (
     <div
       className="w-[60px] h-[3px] rounded-full overflow-hidden shrink-0"
-      style={{ background: "rgba(255,255,255,0.06)" }}
+      style={{ background: "rgba(var(--fs-ink-rgb),0.06)" }}
     >
       <div
         className="h-full rounded-full"
@@ -730,17 +730,17 @@ export function AdvancedStats({
           <div key={section.title}>
             {/* Subtle section subheading */}
             <div className="mb-1.5 px-1 flex items-baseline justify-between gap-3">
-              <p className="text-[9px] uppercase tracking-[0.15em] text-white/30 font-semibold">
+              <p className="text-[9px] uppercase tracking-[0.15em] text-text-primary/30 font-semibold">
                 {section.title}
               </p>
               {sectionCaption && (
-                <p className="text-[9px] text-white/30 normal-case tracking-normal font-normal text-right">
+                <p className="text-[9px] text-text-primary/30 normal-case tracking-normal font-normal text-right">
                   {sectionCaption}
                 </p>
               )}
             </div>
 
-            <div className="bg-bg-card rounded-[var(--radius-card)] border border-white/[0.06] divide-y divide-white/[0.04]">
+            <div className="bg-bg-card rounded-[var(--radius-card)] border border-text-primary/[0.06] divide-y divide-text-primary/[0.04]">
               {section.rows.map((r) => {
                 const percentile = r.percentileKey
                   ? pctMap[r.percentileKey]
@@ -779,7 +779,7 @@ export function AdvancedStats({
                               pct={percentile!}
                               teamColour={colour}
                             />
-                            <span className="text-[10px] font-mono text-white/35 tabular-nums w-[22px] text-right whitespace-nowrap">
+                            <span className="text-[10px] font-mono text-text-primary/35 tabular-nums w-[22px] text-right whitespace-nowrap">
                               {Math.round(percentile!)}
                             </span>
                           </>
@@ -808,7 +808,7 @@ export function AdvancedStats({
       </div>
 
       {/* One-line caption — matches the radar chart caption style. */}
-      <p className="text-center text-[10px] font-mono text-white/45 uppercase tracking-widest mt-3">
+      <p className="text-center text-[10px] font-mono text-text-primary/45 uppercase tracking-widest mt-3">
         Premier League 2025/26
       </p>
     </div>

@@ -60,14 +60,14 @@ function Side({
           />
         ) : (
           <span
-            className="shrink-0 rounded-full bg-white/[0.07]"
+            className="shrink-0 rounded-full bg-text-primary/[0.07]"
             style={{ width: cfg.badgePx, height: cfg.badgePx }}
           />
         )
       ) : null}
       <span
         className={`min-w-0 flex-1 truncate ${
-          slot.resolved ? "font-semibold text-white/90" : "font-medium text-white/45"
+          slot.resolved ? "font-semibold text-text-primary/90" : "font-medium text-text-primary/45"
         }`}
         style={{ fontSize: cfg.fontPx }}
       >
@@ -92,7 +92,7 @@ export function MatchNode({
   return (
     <div className="relative" style={{ height: cfg.nodeHeight }}>
       {date && (
-        <span className="absolute -top-[14px] left-0 truncate font-mono text-[10px] text-white/30">
+        <span className="absolute -top-[14px] left-0 truncate font-mono text-[10px] text-text-primary/30">
           {date}
         </span>
       )}
@@ -103,16 +103,16 @@ export function MatchNode({
           emphasis
             ? {
                 borderColor: `${WC_THEME.gold}55`,
-                background: `linear-gradient(135deg, ${WC_THEME.gold}14, rgba(255,255,255,0.02) 60%)`,
+                background: `linear-gradient(135deg, ${WC_THEME.gold}14, rgba(var(--fs-ink-rgb),0.02) 60%)`,
               }
             : {
-                borderColor: "rgba(255,255,255,0.06)",
-                background: "rgba(255,255,255,0.02)",
+                borderColor: "rgba(var(--fs-ink-rgb),0.06)",
+                background: "rgba(var(--fs-ink-rgb),0.02)",
               }
         }
       >
         <Side slot={match.home} cfg={cfg} />
-        <div className="h-px bg-white/[0.06]" />
+        <div className="h-px bg-text-primary/[0.06]" />
         <Side slot={match.away} cfg={cfg} />
       </Link>
     </div>

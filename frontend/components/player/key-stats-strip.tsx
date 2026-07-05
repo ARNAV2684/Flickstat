@@ -153,13 +153,13 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
               style={{
                 background: s.accent
                   ? `linear-gradient(135deg, ${colour}12 0%, ${colour}06 100%)`
-                  : "rgba(255,255,255,0.018)",
+                  : "rgba(var(--fs-ink-rgb),0.018)",
                 border: s.accent
                   ? `1px solid ${colour}25`
-                  : "1px solid rgba(255,255,255,0.04)",
+                  : "1px solid rgba(var(--fs-ink-rgb),0.04)",
                 boxShadow: s.accent
-                  ? `0 0 20px ${colour}08, inset 0 1px 0 rgba(255,255,255,0.04)`
-                  : "inset 0 1px 0 rgba(255,255,255,0.03)",
+                  ? `0 0 20px ${colour}08, inset 0 1px 0 rgba(var(--fs-ink-rgb),0.04)`
+                  : "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.03)",
               }}
             >
               {/* Glass sheen on accent cards */}
@@ -167,7 +167,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
                 <div
                   className="absolute top-0 left-0 w-full h-1/2 pointer-events-none"
                   style={{
-                    background: "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%)",
+                    background: "linear-gradient(180deg, rgba(var(--fs-ink-rgb),0.04) 0%, transparent 100%)",
                     borderRadius: "16px 16px 0 0",
                   }}
                 />
@@ -177,7 +177,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
               <p
                 className="text-xl font-bold tabular-nums relative z-[1]"
                 style={{
-                  color: s.accent ? colour : "rgba(255,255,255,0.88)",
+                  color: s.accent ? colour : "rgba(var(--fs-ink-rgb),0.88)",
                   textShadow: s.accent ? `0 0 12px ${colour}40` : "none",
                 }}
               >
@@ -188,7 +188,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
               <p
                 className="text-[10px] uppercase tracking-wider mt-1 relative z-[1]"
                 style={{
-                  color: s.accent ? `${colour}90` : "rgba(255,255,255,0.25)",
+                  color: s.accent ? `${colour}90` : "rgba(var(--fs-ink-rgb),0.25)",
                 }}
               >
                 {s.label}

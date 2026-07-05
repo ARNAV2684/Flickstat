@@ -102,7 +102,7 @@ export default async function WcPlayerPage({ params }: PageProps) {
               alt="FIFA World Cup 2026"
               className="h-8 w-auto opacity-80"
             />
-            <span className="text-[11px] font-bold tracking-wider text-white/50 uppercase">
+            <span className="text-[11px] font-bold tracking-wider text-text-primary/50 uppercase">
               World Cup 2026
             </span>
           </div>
@@ -130,9 +130,9 @@ export default async function WcPlayerPage({ params }: PageProps) {
             <Link
               href={`/player/${player.eplSlug}`}
               data-cursor="wrap"
-              className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-[var(--radius-card)] border border-white/[0.07] bg-white/[0.02] px-4 py-3 hover:bg-white/[0.04] transition-colors"
+              className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-[var(--radius-card)] border border-text-primary/[0.07] bg-text-primary/[0.02] px-4 py-3 hover:bg-text-primary/[0.04] transition-colors"
             >
-              <span className="text-[13px] leading-snug text-white/70">
+              <span className="text-[13px] leading-snug text-text-primary/70">
                 Also in the Premier League — see club shot maps, xG &amp; advanced
                 stats
               </span>

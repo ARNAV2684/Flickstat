@@ -16,13 +16,13 @@ import type { GroupRow, GroupStanding, QualificationZone } from "@/lib/wc/bracke
 const ZONE_COLOR: Record<QualificationZone, string> = {
   advance: "#4CAF50", // win-green: top-2 qualify
   thirdContention: "#FFC107", // gold: 3rd, in best-third contention
-  eliminated: "rgba(255,255,255,0.10)", // muted: 4th
+  eliminated: "rgba(var(--fs-ink-rgb),0.10)", // muted: 4th
 };
 
 function Stat({ value, cfg, strong }: { value: number | string; cfg: ZoomConfig; strong?: boolean }) {
   return (
     <span
-      className={`shrink-0 text-center font-mono ${strong ? "font-black text-white" : "text-white/45"}`}
+      className={`shrink-0 text-center font-mono ${strong ? "font-black text-text-primary" : "text-text-primary/45"}`}
       style={{ width: 20, fontSize: cfg.fontPx }}
     >
       {value}
@@ -40,7 +40,7 @@ function Row({ row, cfg }: { row: GroupRow; cfg: ZoomConfig }) {
       style={{ borderLeft: `3px solid ${ZONE_COLOR[row.qualificationZone]}` }}
     >
       <span
-        className="shrink-0 text-center font-mono font-bold text-white/35"
+        className="shrink-0 text-center font-mono font-bold text-text-primary/35"
         style={{ width: 14, fontSize: cfg.fontPx }}
       >
         {row.position}
@@ -58,13 +58,13 @@ function Row({ row, cfg }: { row: GroupRow; cfg: ZoomConfig }) {
         />
       ) : (
         <span
-          className="shrink-0 rounded-full bg-white/[0.07]"
+          className="shrink-0 rounded-full bg-text-primary/[0.07]"
           style={{ width: cfg.badgePx, height: cfg.badgePx }}
         />
       )}
 
       <span
-        className="min-w-0 flex-1 truncate font-semibold text-white/85"
+        className="min-w-0 flex-1 truncate font-semibold text-text-primary/85"
         style={{ fontSize: cfg.fontPx }}
       >
         {detail === "code" ? row.teamCode : row.teamName}
@@ -87,7 +87,7 @@ function Row({ row, cfg }: { row: GroupRow; cfg: ZoomConfig }) {
 function HeaderCell({ label, cfg }: { label: string; cfg: ZoomConfig }) {
   return (
     <span
-      className="shrink-0 text-center font-mono uppercase text-white/25"
+      className="shrink-0 text-center font-mono uppercase text-text-primary/25"
       style={{ width: 20, fontSize: Math.max(9, cfg.fontPx - 2.5) }}
     >
       {label}
@@ -99,23 +99,23 @@ export function GroupCard({ group, cfg }: { group: GroupStanding; cfg: ZoomConfi
   const detail = cfg.groupDetail;
 
   return (
-    <div className="overflow-hidden rounded-[10px] border border-white/[0.05] bg-white/[0.018]">
+    <div className="overflow-hidden rounded-[10px] border border-text-primary/[0.05] bg-text-primary/[0.018]">
       <Link
         href={wcGroupHref(group.group)}
-        className="flex items-center justify-between border-b border-white/[0.05] px-2 py-1.5 transition-colors hover:bg-white/[0.025]"
+        className="flex items-center justify-between border-b border-text-primary/[0.05] px-2 py-1.5 transition-colors hover:bg-text-primary/[0.025]"
       >
-        <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-white/45">
+        <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/45">
           Group {group.group}
         </span>
         {detail !== "full" && (
-          <span className="font-mono text-[10px] uppercase tracking-wide text-white/25">
+          <span className="font-mono text-[10px] uppercase tracking-wide text-text-primary/25">
             Pts
           </span>
         )}
       </Link>
 
       {detail === "full" && (
-        <div className="flex items-center gap-1.5 border-b border-white/[0.04] px-2 py-1">
+        <div className="flex items-center gap-1.5 border-b border-text-primary/[0.04] px-2 py-1">
           <span className="shrink-0" style={{ width: 14 }} />
           <span className="shrink-0" style={{ width: cfg.badgePx }} />
           <span className="min-w-0 flex-1" />
@@ -128,7 +128,7 @@ export function GroupCard({ group, cfg }: { group: GroupStanding; cfg: ZoomConfi
         </div>
       )}
 
-      <div className="divide-y divide-white/[0.04]">
+      <div className="divide-y divide-text-primary/[0.04]">
         {group.rows.map((r) => (
           <Row key={r.teamId} row={r} cfg={cfg} />
         ))}

@@ -217,8 +217,8 @@ const H = 580;
 const P = 10;
 const fW = W - P * 2;
 const fH = H - P * 2;
-const LINE = "rgba(255,255,255,0.04)";
-const ARC = "rgba(255,255,255,0.13)"; // subtle but readable line for centre-circle + penalty arc
+const LINE = "rgba(var(--fs-ink-rgb),0.04)";
+const ARC = "rgba(var(--fs-ink-rgb),0.13)"; // subtle but readable line for centre-circle + penalty arc
 
 export function FormationPitch({
   formation,
@@ -229,10 +229,10 @@ export function FormationPitch({
   const assigned = assignPlayersToSlots(formation, players);
 
   return (
-    <div className="bg-white/[0.015] border border-white/[0.04] rounded-[14px] overflow-hidden relative md:max-w-md md:mx-auto">
+    <div className="bg-text-primary/[0.015] border border-text-primary/[0.04] rounded-[14px] overflow-hidden relative md:max-w-md md:mx-auto">
       {/* Formation label */}
       <div className="absolute top-2.5 right-3 z-20">
-        <span className="font-mono text-[10px] font-bold tracking-[1px] text-white/25">
+        <span className="font-mono text-[10px] font-bold tracking-[1px] text-text-primary/25">
           {formation}
         </span>
       </div>
@@ -258,7 +258,7 @@ export function FormationPitch({
           <rect x={P} y={P} width={fW} height={fH} rx="5" stroke={LINE} strokeWidth="0.8" fill="none" />
 
           {/* Halfway line at top */}
-          <line x1={P} y1={P} x2={P + fW} y2={P} stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+          <line x1={P} y1={P} x2={P + fW} y2={P} stroke="rgba(var(--fs-ink-rgb),0.06)" strokeWidth="1" />
 
           {/* Centre circle — drawn as a full circle centred on the halfway line.
               The top half falls outside the SVG viewBox and is clipped, so only
@@ -274,7 +274,7 @@ export function FormationPitch({
             strokeWidth="1.1"
           />
           {/* Centre mark on the halfway line */}
-          <circle cx={W / 2} cy={P} r="1.8" fill="rgba(255,255,255,0.15)" />
+          <circle cx={W / 2} cy={P} r="1.8" fill="rgba(var(--fs-ink-rgb),0.15)" />
 
           {/* Penalty box */}
           <rect x={P + fW * 0.13} y={H - P - fH * 0.28} width={fW * 0.74} height={fH * 0.28} stroke={LINE} strokeWidth="0.6" fill="none" />
@@ -283,10 +283,10 @@ export function FormationPitch({
           <rect x={P + fW * 0.3} y={H - P - fH * 0.1} width={fW * 0.4} height={fH * 0.1} stroke={LINE} strokeWidth="0.5" fill="none" />
 
           {/* Goal */}
-          <rect x={P + fW * 0.36} y={H - P} width={fW * 0.28} height="8" rx="2" stroke="rgba(255,255,255,0.06)" strokeWidth="0.7" fill="none" />
+          <rect x={P + fW * 0.36} y={H - P} width={fW * 0.28} height="8" rx="2" stroke="rgba(var(--fs-ink-rgb),0.06)" strokeWidth="0.7" fill="none" />
 
           {/* Penalty spot */}
-          <circle cx={W / 2} cy={H - P - fH * 0.19} r="2" fill="rgba(255,255,255,0.04)" />
+          <circle cx={W / 2} cy={H - P - fH * 0.19} r="2" fill="rgba(var(--fs-ink-rgb),0.04)" />
 
           {/* Penalty arc */}
           <path
@@ -304,7 +304,7 @@ export function FormationPitch({
               {/* Avatar */}
               <div className="relative">
                 <div
-                  className="w-[50px] h-[50px] rounded-full overflow-hidden border-2 border-white/[0.08] shadow-[0_2px_10px_rgba(0,0,0,0.5)]"
+                  className="w-[50px] h-[50px] rounded-full overflow-hidden border-2 border-text-primary/[0.08] shadow-[0_2px_10px_rgba(0,0,0,0.5)]"
                   style={{ backgroundColor: `${colour}0d` }}
                 >
                   {p.cutout_url || p.photo_url ? (
@@ -326,7 +326,7 @@ export function FormationPitch({
 
               {/* Name */}
               <span
-                className="mt-[5px] text-[8.5px] font-bold text-white/70 text-center whitespace-nowrap"
+                className="mt-[5px] text-[8.5px] font-bold text-text-primary/70 text-center whitespace-nowrap"
                 style={{ textShadow: "0 1px 3px rgba(0,0,0,0.6)" }}
               >
                 {p.short_name}

@@ -30,7 +30,7 @@ function insightColor(sentiment?: TileInsight["sentiment"]) {
 
 function InsightBar({ ratio, color }: { ratio: number; color: string }) {
   return (
-    <div className="mt-2.5 h-[3px] rounded-full bg-white/[0.07]">
+    <div className="mt-2.5 h-[3px] rounded-full bg-text-primary/[0.07]">
       <div
         className="h-full rounded-full"
         style={{
@@ -55,6 +55,8 @@ function InsightTooltip({
   const color = insightColor(insight.sentiment);
 
   return (
+    // Fixed-dark floating tooltip (not the page card) — stays dark in both
+    // themes for contrast, so its own text stays literal white regardless.
     <div className="relative rounded-[var(--radius-card)] border border-white/[0.08] bg-[#242122] shadow-[0_8px_32px_rgba(0,0,0,0.6)] px-3.5 py-3 w-60 pointer-events-none">
       {position === "below" ? (
         <div className="absolute top-[-5px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-[#242122] border-l border-t border-white/[0.08] rotate-45" />
@@ -87,8 +89,8 @@ function InsightPanel({ insight }: { insight: TileInsight }) {
   const color = insightColor(insight.sentiment);
 
   return (
-    <div className="mt-2.5 pt-2.5 border-t border-white/[0.06]">
-      <p className="font-mono text-[9px] uppercase tracking-[2px] text-white/30 mb-1.5">
+    <div className="mt-2.5 pt-2.5 border-t border-text-primary/[0.06]">
+      <p className="font-mono text-[9px] uppercase tracking-[2px] text-text-primary/30 mb-1.5">
         {insight.label}
       </p>
       <p
@@ -99,7 +101,7 @@ function InsightPanel({ insight }: { insight: TileInsight }) {
       </p>
       {insight.bar != null && <InsightBar ratio={insight.bar} color={color} />}
       {insight.sub && (
-        <p className="font-mono text-[11px] text-white/35 mt-1.5 leading-snug">
+        <p className="font-mono text-[11px] text-text-primary/35 mt-1.5 leading-snug">
           {insight.sub}
         </p>
       )}
@@ -111,11 +113,11 @@ function InsightPanel({ insight }: { insight: TileInsight }) {
 
 function PlainTile({ value, label }: { value: string | number; label: string }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.05] bg-white/[0.02] px-3 py-2.5">
-      <div className="font-mono text-[18px] font-black text-white leading-none tabular-nums">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] px-3 py-2.5">
+      <div className="font-mono text-[18px] font-black text-text-primary leading-none tabular-nums">
         {value}
       </div>
-      <div className="font-mono text-[11px] uppercase tracking-wide text-white/35 mt-1.5">
+      <div className="font-mono text-[11px] uppercase tracking-wide text-text-primary/35 mt-1.5">
         {label}
       </div>
     </div>
@@ -177,17 +179,17 @@ function StatInsightTile({
       <div
         className={`rounded-[var(--radius-card)] border px-3 py-2.5 transition-colors cursor-pointer select-none ${
           active
-            ? "border-white/[0.10] bg-white/[0.04]"
-            : "border-white/[0.05] bg-white/[0.02]"
+            ? "border-text-primary/[0.10] bg-text-primary/[0.04]"
+            : "border-text-primary/[0.05] bg-text-primary/[0.02]"
         }`}
       >
         {/* Accent dot — signals "tap for more" */}
         <div className="absolute top-2 right-2 w-[5px] h-[5px] rounded-full bg-[#FF4F38] opacity-60" />
 
-        <div className="font-mono text-[18px] font-black text-white leading-none tabular-nums">
+        <div className="font-mono text-[18px] font-black text-text-primary leading-none tabular-nums">
           {value}
         </div>
-        <div className="font-mono text-[11px] uppercase tracking-wide text-white/35 mt-1.5">
+        <div className="font-mono text-[11px] uppercase tracking-wide text-text-primary/35 mt-1.5">
           {label}
         </div>
 
@@ -218,7 +220,7 @@ export function TileGroup({
 
   return (
     <div>
-      <h3 className="font-mono text-[16px] uppercase tracking-[2px] text-white/20 mb-2">
+      <h3 className="font-mono text-[16px] uppercase tracking-[2px] text-text-primary/20 mb-2">
         {heading}
       </h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 overflow-visible">

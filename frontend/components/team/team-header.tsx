@@ -47,7 +47,7 @@ export function TeamHeader({ team }: Props) {
       className="relative rounded-[var(--radius-card)] overflow-hidden p-5 pb-5"
       style={{
         border: `1px solid ${colour}28`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 32px ${colour}20, 0 0 60px ${colour}10`,
+        boxShadow: `inset 0 1px 0 rgba(var(--fs-ink-rgb),0.06), 0 4px 32px ${colour}20, 0 0 60px ${colour}10`,
       }}
     >
       {/* ─── Layer 1: Solid team-colour base ─── */}
@@ -76,8 +76,8 @@ export function TeamHeader({ team }: Props) {
         className="absolute inset-0 pointer-events-none"
         style={{
           background: `
-            radial-gradient(ellipse 60% 80% at 18% 0%, rgba(255,255,255,0.10) 0%, transparent 55%),
-            linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.01) 30%, transparent 60%)
+            radial-gradient(ellipse 60% 80% at 18% 0%, rgba(var(--fs-ink-rgb),0.10) 0%, transparent 55%),
+            linear-gradient(180deg, rgba(var(--fs-ink-rgb),0.06) 0%, rgba(var(--fs-ink-rgb),0.01) 30%, transparent 60%)
           `,
         }}
       />
@@ -111,7 +111,7 @@ export function TeamHeader({ team }: Props) {
             />
           ) : (
             <div
-              className="w-[52px] h-[52px] shrink-0 rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-xl font-bold"
+              className="w-[52px] h-[52px] shrink-0 rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl font-bold"
               style={{
                 borderColor: `${colour}50`,
                 boxShadow: `0 0 20px ${colour}30`,
@@ -121,13 +121,13 @@ export function TeamHeader({ team }: Props) {
             </div>
           )}
 
-          <h1 className="text-2xl font-bold text-white whitespace-pre-line leading-tight">
+          <h1 className="text-2xl font-bold text-text-primary whitespace-pre-line leading-tight">
             {team.name}
           </h1>
         </div>
 
         {/* Meta line */}
-        <p className="text-white/60 text-sm mt-2">
+        <p className="text-text-primary/60 text-sm mt-2">
           {team.league ?? "League"}
           {" \u00B7 2025/26"}
         </p>
@@ -143,12 +143,12 @@ export function TeamHeader({ team }: Props) {
                   ? {
                       background: `${colour}1f`,
                       border: `1px solid ${colour}38`,
-                      boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 18px ${colour}20`,
+                      boxShadow: `inset 0 1px 0 rgba(var(--fs-ink-rgb),0.06), 0 0 18px ${colour}20`,
                     }
                   : {
-                      background: "rgba(255,255,255,0.035)",
-                      border: "1px solid rgba(255,255,255,0.06)",
-                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
+                      background: "rgba(var(--fs-ink-rgb),0.035)",
+                      border: "1px solid rgba(var(--fs-ink-rgb),0.06)",
+                      boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.04)",
                     }
               }
             >
@@ -165,7 +165,7 @@ export function TeamHeader({ team }: Props) {
               >
                 {s.value}
               </p>
-              <p className="text-[8px] uppercase tracking-wide text-white/45 mt-0.5 font-semibold whitespace-nowrap">
+              <p className="text-[8px] uppercase tracking-wide text-text-primary/45 mt-0.5 font-semibold whitespace-nowrap">
                 {s.label}
               </p>
             </div>

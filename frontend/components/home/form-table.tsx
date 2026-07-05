@@ -32,17 +32,17 @@ export function FormTable({ formTable }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
         Form Guide &middot; Last 5
       </p>
 
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center px-4 py-2.5 border-b border-white/[0.05]">
-          <span className="w-6 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">#</span>
-          <span className="flex-1 font-mono text-[10px] uppercase tracking-[1px] text-white/20 pl-2">Team</span>
-          <span className="w-[120px] font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">Last 5</span>
-          <span className="w-12 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-right">Pts</span>
+        <div className="flex items-center px-4 py-2.5 border-b border-text-primary/[0.05]">
+          <span className="w-6 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-center">#</span>
+          <span className="flex-1 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 pl-2">Team</span>
+          <span className="w-[120px] font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-center">Last 5</span>
+          <span className="w-12 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-right">Pts</span>
         </div>
 
         {visible.map((row, i) => {
@@ -56,7 +56,7 @@ export function FormTable({ formTable }: Props) {
           return (
             <Link key={row.lens_team_id} href={`/team/${slug}`} className="block">
               <div
-                className="flex items-center px-4 py-3 transition-colors hover:bg-white/[0.02]"
+                className="flex items-center px-4 py-3 transition-colors hover:bg-text-primary/[0.02]"
                 style={{
                   borderLeft: `3px solid ${colour}`,
                   ...(i === 0
@@ -65,7 +65,7 @@ export function FormTable({ formTable }: Props) {
                 }}
               >
                 {/* Rank */}
-                <span className="w-6 font-mono text-[12px] font-black text-white/35 text-center shrink-0">
+                <span className="w-6 font-mono text-[12px] font-black text-text-primary/35 text-center shrink-0">
                   {i + 1}
                 </span>
 
@@ -74,7 +74,7 @@ export function FormTable({ formTable }: Props) {
                   {row.badge_url && (
                     <Image src={row.badge_url} alt="" width={20} height={20} className="object-contain shrink-0" />
                   )}
-                  <span className="text-[13px] font-bold text-white/80 truncate">
+                  <span className="text-[13px] font-bold text-text-primary/80 truncate">
                     {row.team_name}
                   </span>
                 </div>
@@ -98,7 +98,7 @@ export function FormTable({ formTable }: Props) {
                 </div>
 
                 {/* Form points */}
-                <span className="w-12 font-mono text-[16px] font-black text-white/90 text-right whitespace-nowrap">
+                <span className="w-12 font-mono text-[16px] font-black text-text-primary/90 text-right whitespace-nowrap">
                   {row.form_points}
                 </span>
               </div>
@@ -110,7 +110,7 @@ export function FormTable({ formTable }: Props) {
         {hasMore && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="w-full py-2.5 font-mono text-[10px] font-semibold text-white/30 hover:text-white/50 transition-colors border-t border-white/[0.04]"
+            className="w-full py-2.5 font-mono text-[10px] font-semibold text-text-primary/30 hover:text-text-primary/50 transition-colors border-t border-text-primary/[0.04]"
           >
             {expanded ? "Show Less" : `Show All ${formTable.length} Teams`}
           </button>

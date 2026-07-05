@@ -164,7 +164,7 @@ export function MatchFilterStrip({
 
   return (
     <div className="mt-3">
-      <p className="text-white/20 text-[9px] uppercase tracking-wider mb-1.5 px-0.5">
+      <p className="text-text-primary/20 text-[9px] uppercase tracking-wider mb-1.5 px-0.5">
         Tap to view a single match
       </p>
       <div className="flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
@@ -173,8 +173,8 @@ export function MatchFilterStrip({
           onClick={() => onChange("all")}
           className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-semibold border transition-all ${
             selected === "all"
-              ? "bg-white/[0.07] border-white/[0.14] text-white/65"
-              : "bg-transparent border-white/[0.06] text-white/25 hover:text-white/40"
+              ? "bg-text-primary/[0.07] border-text-primary/[0.14] text-text-primary/65"
+              : "bg-transparent border-text-primary/[0.06] text-text-primary/25 hover:text-text-primary/40"
           }`}
         >
           All matches
@@ -189,8 +189,8 @@ export function MatchFilterStrip({
               onClick={() => onChange(isActive ? "all" : m.key)}
               className={`shrink-0 inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all ${
                 isActive
-                  ? "bg-white/[0.07] border-white/[0.14] text-white/65"
-                  : "bg-transparent border-white/[0.06] text-white/25 hover:text-white/40"
+                  ? "bg-text-primary/[0.07] border-text-primary/[0.14] text-text-primary/65"
+                  : "bg-transparent border-text-primary/[0.06] text-text-primary/25 hover:text-text-primary/40"
               }`}
             >
               {/* Team badge */}
@@ -210,7 +210,7 @@ export function MatchFilterStrip({
                   className="object-contain shrink-0"
                 />
               ) : (
-                <span className="w-[18px] h-[18px] rounded-full bg-white/10 flex items-center justify-center text-[8px] text-white/40 shrink-0">
+                <span className="w-[18px] h-[18px] rounded-full bg-text-primary/10 flex items-center justify-center text-[8px] text-text-primary/40 shrink-0">
                   {m.opponent.charAt(0)}
                 </span>
               )}
@@ -219,10 +219,10 @@ export function MatchFilterStrip({
                 <span className="whitespace-nowrap">
                   {m.opponentShort}
                   {!neutralVenue && (
-                    <span className="text-white/20 font-normal ml-1">({m.venue})</span>
+                    <span className="text-text-primary/20 font-normal ml-1">({m.venue})</span>
                   )}
                 </span>
-                <span className="text-[7px] text-white/15 font-normal">{m.dateLabel}</span>
+                <span className="text-[7px] text-text-primary/15 font-normal">{m.dateLabel}</span>
               </span>
             </button>
           );

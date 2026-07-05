@@ -180,12 +180,12 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
 
   const body = (
     <div
-      className="relative h-full overflow-hidden rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] transition-colors hover:bg-white/[0.025]"
+      className="relative h-full overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] transition-colors hover:bg-text-primary/[0.025]"
       style={{ background: `linear-gradient(135deg, ${accent}14, transparent 60%)` }}
     >
       <div className="relative p-4">
         {/* Category tag */}
-        <p className="mb-3 font-mono text-[10px] uppercase tracking-[2px] text-white/30">
+        <p className="mb-3 font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30">
           {CATEGORY_TITLE[hero.category]}
         </p>
 
@@ -199,7 +199,7 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
           {/* Right: identity + stats */}
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="mb-2 flex items-start gap-2">
-              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/[0.05] bg-white/[0.03]">
+              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-text-primary/[0.05] bg-text-primary/[0.03]">
                 {hero.photo_url ? (
                   // unoptimized + crossOrigin: the card is wrapped in <Shareable>,
                   // which captures it to a PNG via html-to-image. Serving the
@@ -208,16 +208,16 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
                   // survives the snapshot — same fix the EPL stat cards carry.
                   <Image src={hero.photo_url} alt={hero.full_name} fill sizes="48px" className="object-cover" unoptimized crossOrigin="anonymous" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-lg font-black text-white/20">
+                  <div className="flex h-full w-full items-center justify-center text-lg font-black text-text-primary/20">
                     {hero.full_name.charAt(0)}
                   </div>
                 )}
               </div>
               <div className="min-w-0 pt-0.5">
                 {firstName && (
-                  <p className="truncate text-[10px] font-medium tracking-wide text-white/35">{firstName}</p>
+                  <p className="truncate text-[10px] font-medium tracking-wide text-text-primary/35">{firstName}</p>
                 )}
-                <p className="truncate text-[16px] font-black leading-tight tracking-tight text-white/90">
+                <p className="truncate text-[16px] font-black leading-tight tracking-tight text-text-primary/90">
                   {lastName}
                 </p>
               </div>
@@ -228,7 +228,7 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
                 {hero.nation_badge && (
                   <Image src={hero.nation_badge} alt="" width={13} height={13} className="shrink-0 object-contain" unoptimized crossOrigin="anonymous" />
                 )}
-                <p className="truncate text-[11px] text-white/30">{sub}</p>
+                <p className="truncate text-[11px] text-text-primary/30">{sub}</p>
               </div>
             )}
 
@@ -237,12 +237,12 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
                 <p className="font-mono text-[26px] font-black leading-none" style={{ color: accent }}>
                   {primary.value}
                 </p>
-                <p className="mt-1 font-mono text-[9.5px] uppercase tracking-wide text-white/35">{primary.label}</p>
+                <p className="mt-1 font-mono text-[9.5px] uppercase tracking-wide text-text-primary/35">{primary.label}</p>
               </div>
               {secondary && (
                 <div>
-                  <p className="font-mono text-[26px] font-black leading-none text-white/55">{secondary.value}</p>
-                  <p className="mt-1 font-mono text-[9.5px] uppercase tracking-wide text-white/35">
+                  <p className="font-mono text-[26px] font-black leading-none text-text-primary/55">{secondary.value}</p>
+                  <p className="mt-1 font-mono text-[9.5px] uppercase tracking-wide text-text-primary/35">
                     {secondary.label}
                   </p>
                 </div>
@@ -307,7 +307,7 @@ export async function WcMatchdayHeroes({ heroes }: { heroes: WcHeroCard[] }) {
 
   return (
     <section>
-      <p className="mb-3 px-0.5 font-mono text-[10px] uppercase tracking-[2.5px] text-white/25">
+      <p className="mb-3 px-0.5 font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
         Top Performers
       </p>
       <StatCarousel>

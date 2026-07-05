@@ -116,7 +116,7 @@ const PW = CW - ML - MR;
 const PH = CH - MT - MB;
 
 /* ── Shared select arrow SVG ── */
-const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='rgba(255,255,255,0.15)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
+const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='rgba(var(--fs-ink-rgb),0.15)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
 
 export function PlayerScatter({
   players,
@@ -273,13 +273,13 @@ export function PlayerScatter({
   const my = sy(yMean);
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
       {/* Header */}
       <div className="px-5 pt-5 relative z-[1]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-3.5">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3.5">
           Player Comparison Scatter &middot; Match Analysis
         </p>
 
@@ -293,7 +293,7 @@ export function PlayerScatter({
               </span>
             </div>
           </div>
-          <span className="font-mono text-[12px] md:text-[13px] font-bold uppercase tracking-[1px] text-white/25 shrink-0">vs</span>
+          <span className="font-mono text-[12px] md:text-[13px] font-bold uppercase tracking-[1px] text-text-primary/25 shrink-0">vs</span>
           <div className="flex-1 text-center">
             <div className="flex items-center justify-center gap-2">
               {awayBadge && <Image src={awayBadge} alt={awayTeam} width={24} height={24} className="object-contain w-5 h-5 md:w-6 md:h-6" unoptimized crossOrigin="anonymous" />}
@@ -305,7 +305,7 @@ export function PlayerScatter({
         </div>
 
         {homeScore !== null && awayScore !== null && (
-          <p className="font-mono text-[30px] md:text-[34px] font-black text-center text-white/85 tracking-[6px] mb-1">
+          <p className="font-mono text-[30px] md:text-[34px] font-black text-center text-text-primary/85 tracking-[6px] mb-1">
             {homeScore} &mdash; {awayScore}
           </p>
         )}
@@ -321,9 +321,9 @@ export function PlayerScatter({
               onClick={() => handlePreset(preset)}
               className="px-2.5 py-1.5 rounded-full text-[9.5px] font-bold uppercase tracking-[1px] border transition-all"
               style={{
-                background: isActive ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
-                borderColor: isActive ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)",
-                color: isActive ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.5)",
+                background: isActive ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
+                borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.06)",
+                color: isActive ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.5)",
               }}
             >
               {preset.label}
@@ -335,11 +335,11 @@ export function PlayerScatter({
       {/* Axis selectors + team filter row */}
       <div className="flex gap-2 px-5 pb-3 relative z-10">
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">X Axis</span>
+          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">X Axis</span>
           <select
             value={xKey}
             onChange={(e) => handleAxisChange("x", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-white/[0.025] border border-white/[0.05] text-white/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-white/[0.1] transition-all"
+            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
             style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
           >
             {STAT_OPTIONS.map((o) => (
@@ -348,11 +348,11 @@ export function PlayerScatter({
           </select>
         </div>
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-white/45 uppercase">Y Axis</span>
+          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Y Axis</span>
           <select
             value={yKey}
             onChange={(e) => handleAxisChange("y", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-white/[0.025] border border-white/[0.05] text-white/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-white/[0.1] transition-all"
+            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
             style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
           >
             {STAT_OPTIONS.map((o) => (
@@ -374,9 +374,9 @@ export function PlayerScatter({
               onClick={() => { setTeamFilter(f); setSelected(null); setHovered(null); }}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
               style={{
-                background: isActive ? (col ? col + "1f" : "rgba(255,255,255,0.06)") : "rgba(255,255,255,0.02)",
-                borderColor: isActive ? (col ? col + "44" : "rgba(255,255,255,0.1)") : "rgba(255,255,255,0.05)",
-                color: isActive ? (col ? col + "ee" : "rgba(255,255,255,0.8)") : "rgba(255,255,255,0.45)",
+                background: isActive ? (col ? col + "1f" : "rgba(var(--fs-ink-rgb),0.06)") : "rgba(var(--fs-ink-rgb),0.02)",
+                borderColor: isActive ? (col ? col + "44" : "rgba(var(--fs-ink-rgb),0.1)") : "rgba(var(--fs-ink-rgb),0.05)",
+                color: isActive ? (col ? col + "ee" : "rgba(var(--fs-ink-rgb),0.8)") : "rgba(var(--fs-ink-rgb),0.45)",
               }}
             >
               {f !== "all" && <div className="w-1.5 h-1.5 rounded-full" style={{ background: col, opacity: isActive ? 0.8 : 0.3 }} />}
@@ -387,9 +387,9 @@ export function PlayerScatter({
       </div>
 
       {/* Chart */}
-      <div ref={wrapRef} className="mx-2.5 rounded-xl overflow-visible relative bg-white/[0.012] border border-white/[0.04] p-1.5" style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.015)" }}>
+      <div ref={wrapRef} className="mx-2.5 rounded-xl overflow-visible relative bg-text-primary/[0.012] border border-text-primary/[0.04] p-1.5" style={{ boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.015)" }}>
         {/* Inner glass sheen */}
-        <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
+        <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
 
         <svg ref={svgRef} viewBox={`0 0 ${CW} ${CH}`} className="w-full block relative z-[1]" style={{ overflow: "visible" }}>
           <defs>
@@ -405,9 +405,9 @@ export function PlayerScatter({
               story preset is active, so the eye lands on the standout players. */}
           {currentPreset && (
             <>
-              <rect x={mx} y={MT} width={ML + PW - mx} height={my - MT} fill="rgba(255,255,255,0.022)" />
-              <rect x={ML} y={MT} width={mx - ML} height={my - MT} fill="rgba(255,255,255,0.006)" />
-              <rect x={mx} y={my} width={ML + PW - mx} height={MT + PH - my} fill="rgba(255,255,255,0.006)" />
+              <rect x={mx} y={MT} width={ML + PW - mx} height={my - MT} fill="rgba(var(--fs-ink-rgb),0.022)" />
+              <rect x={ML} y={MT} width={mx - ML} height={my - MT} fill="rgba(var(--fs-ink-rgb),0.006)" />
+              <rect x={mx} y={my} width={ML + PW - mx} height={MT + PH - my} fill="rgba(var(--fs-ink-rgb),0.006)" />
             </>
           )}
 
@@ -417,8 +417,8 @@ export function PlayerScatter({
             const y = sy(v);
             return (
               <g key={`yg-${i}`}>
-                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(255,255,255,0.035)" strokeWidth="0.8" />
-                <text x={ML - 9} y={y + 4} textAnchor="end" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(255,255,255,0.4)">
+                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(var(--fs-ink-rgb),0.035)" strokeWidth="0.8" />
+                <text x={ML - 9} y={y + 4} textAnchor="end" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.4)">
                   {Math.round(v)}
                 </text>
               </g>
@@ -429,8 +429,8 @@ export function PlayerScatter({
             const x = sx(v);
             return (
               <g key={`xg-${i}`}>
-                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(255,255,255,0.035)" strokeWidth="0.8" />
-                <text x={x} y={MT + PH + 20} textAnchor="middle" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(255,255,255,0.4)">
+                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.035)" strokeWidth="0.8" />
+                <text x={x} y={MT + PH + 20} textAnchor="middle" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.4)">
                   {Math.round(v * 10) / 10}
                 </text>
               </g>
@@ -438,40 +438,40 @@ export function PlayerScatter({
           })}
 
           {/* Axes */}
-          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.14)" strokeWidth="1" />
+          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.14)" strokeWidth="1" />
 
           {/* Axis labels */}
-          <text x={ML + PW / 2} y={CH - 6} textAnchor="middle" fontFamily="monospace" fontSize="12" fontWeight="700" fill="rgba(255,255,255,0.5)" letterSpacing="1.6">
+          <text x={ML + PW / 2} y={CH - 6} textAnchor="middle" fontFamily="monospace" fontSize="12" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.5)" letterSpacing="1.6">
             {LABELS[xKey].toUpperCase()}
           </text>
           <text
             x="18" y={MT + PH / 2} textAnchor="middle" fontFamily="monospace" fontSize="12" fontWeight="700"
-            fill="rgba(255,255,255,0.5)" letterSpacing="1.6"
+            fill="rgba(var(--fs-ink-rgb),0.5)" letterSpacing="1.6"
             transform={`rotate(-90 18 ${MT + PH / 2})`}
           >
             {LABELS[yKey].toUpperCase()}
           </text>
 
           {/* Mean crosshairs */}
-          <line x1={mx} y1={MT} x2={mx} y2={MT + PH} stroke="rgba(255,255,255,0.07)" strokeWidth="1" strokeDasharray="5 5" />
-          <line x1={ML} y1={my} x2={ML + PW} y2={my} stroke="rgba(255,255,255,0.07)" strokeWidth="1" strokeDasharray="5 5" />
-          <text x={mx + 5} y={MT + 13} fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(255,255,255,0.4)">avg</text>
-          <text x={ML + PW - 4} y={my - 5} textAnchor="end" fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(255,255,255,0.4)">avg</text>
+          <line x1={mx} y1={MT} x2={mx} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.07)" strokeWidth="1" strokeDasharray="5 5" />
+          <line x1={ML} y1={my} x2={ML + PW} y2={my} stroke="rgba(var(--fs-ink-rgb),0.07)" strokeWidth="1" strokeDasharray="5 5" />
+          <text x={mx + 5} y={MT + 13} fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.4)">avg</text>
+          <text x={ML + PW - 4} y={my - 5} textAnchor="end" fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.4)">avg</text>
 
           {/* Quadrant labels (only for active preset) */}
           {currentPreset && (
             <>
-              <text x={mx + (ML + PW - mx) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.34)" letterSpacing="0.5">
+              <text x={mx + (ML + PW - mx) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.34)" letterSpacing="0.5">
                 {currentPreset.quadrants[0]}
               </text>
-              <text x={ML + (mx - ML) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.26)" letterSpacing="0.5">
+              <text x={ML + (mx - ML) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.26)" letterSpacing="0.5">
                 {currentPreset.quadrants[1]}
               </text>
-              <text x={mx + (ML + PW - mx) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.26)" letterSpacing="0.5">
+              <text x={mx + (ML + PW - mx) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.26)" letterSpacing="0.5">
                 {currentPreset.quadrants[2]}
               </text>
-              <text x={ML + (mx - ML) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(255,255,255,0.26)" letterSpacing="0.5">
+              <text x={ML + (mx - ML) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.26)" letterSpacing="0.5">
                 {currentPreset.quadrants[3]}
               </text>
             </>
@@ -543,20 +543,20 @@ export function PlayerScatter({
                   {isSel ? (
                     <>
                       <circle cx={cx} cy={cy} r={r + 12} fill={col} opacity={0.07} filter="url(#dotGlow)" />
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.92} stroke="rgba(255,255,255,0.55)" strokeWidth={2.2} filter="url(#dotShadow)" />
-                      <text x={cx} y={cy - r - 8} textAnchor="middle" fontSize="13" fontWeight="800" fill="rgba(255,255,255,0.95)">
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.92} stroke="rgba(var(--fs-ink-rgb),0.55)" strokeWidth={2.2} filter="url(#dotShadow)" />
+                      <text x={cx} y={cy - r - 8} textAnchor="middle" fontSize="13" fontWeight="800" fill="rgba(var(--fs-ink-rgb),0.95)">
                         {p.name}
                       </text>
                     </>
                   ) : (
                     <>
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.82} stroke="rgba(255,255,255,0.14)" strokeWidth={0.9} filter="url(#dotShadow)" />
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.82} stroke="rgba(var(--fs-ink-rgb),0.14)" strokeWidth={0.9} filter="url(#dotShadow)" />
                       {label && (
                         <>
                           {Math.abs(label.labelY - (cy - baseR - 6)) > 3 && (
-                            <line x1={cx} y1={cy - baseR - 1.5} x2={cx} y2={label.labelY + 3} stroke="rgba(255,255,255,0.18)" strokeWidth="0.7" />
+                            <line x1={cx} y1={cy - baseR - 1.5} x2={cx} y2={label.labelY + 3} stroke="rgba(var(--fs-ink-rgb),0.18)" strokeWidth="0.7" />
                           )}
-                          <text x={cx} y={label.labelY} textAnchor="middle" fontSize="11" fontWeight="700" fill="rgba(255,255,255,0.66)">
+                          <text x={cx} y={label.labelY} textAnchor="middle" fontSize="11" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.66)">
                             {label.surname}
                           </text>
                         </>
@@ -579,7 +579,7 @@ export function PlayerScatter({
         {/* Tooltip */}
         {hoveredPlayer && hovered !== null && (
           <div
-            className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-white/[0.07] max-w-[220px] whitespace-nowrap"
+            className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-text-primary/[0.07] max-w-[220px] whitespace-nowrap"
             style={{
               left: tipPos.left,
               top: tipPos.top,
@@ -588,27 +588,27 @@ export function PlayerScatter({
               boxShadow: "0 8px 28px rgba(0,0,0,0.6)",
             }}
           >
-            <p className="text-[12px] font-extrabold text-white/90 mb-0.5">{hoveredPlayer.name}</p>
+            <p className="text-[12px] font-extrabold text-text-primary/90 mb-0.5">{hoveredPlayer.name}</p>
             <div className="flex items-center gap-1.5 mb-1.5">
               <span className="font-mono text-[9.5px] font-bold" style={{ color: (colourMap[hoveredPlayer.team] ?? "#888") + "ee" }}>
                 {hoveredPlayer.team}
               </span>
-              <span className="font-mono text-[9px] font-semibold text-white/45">
+              <span className="font-mono text-[9px] font-semibold text-text-primary/45">
                 {hoveredPlayer.minutes_played}&apos;
               </span>
             </div>
             <div className="grid grid-cols-3 gap-1.5">
               <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-white/85">{hoveredPlayer[xKey]}</p>
-                <p className="text-[8px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">{LABELS[xKey]}</p>
+                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">{hoveredPlayer[xKey]}</p>
+                <p className="text-[8px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">{LABELS[xKey]}</p>
               </div>
               <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-white/85">{hoveredPlayer[yKey]}</p>
-                <p className="text-[8px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">{LABELS[yKey]}</p>
+                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">{hoveredPlayer[yKey]}</p>
+                <p className="text-[8px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">{LABELS[yKey]}</p>
               </div>
               <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-white/85">{hoveredPlayer.goals}</p>
-                <p className="text-[8px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">Goals</p>
+                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">{hoveredPlayer.goals}</p>
+                <p className="text-[8px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">Goals</p>
               </div>
             </div>
           </div>
@@ -617,33 +617,33 @@ export function PlayerScatter({
 
       {/* Legend */}
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center px-5 pt-3 pb-1.5 relative z-[1]">
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
           <div className="w-2.5 h-2.5 rounded-full" style={{ background: homeColour, opacity: 0.85 }} />
           {homeTeam}
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
           <div className="w-2.5 h-2.5 rounded-full" style={{ background: awayColour, opacity: 0.85 }} />
           {awayTeam}
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
-          <div className="w-3 h-3 rounded-full border-2 border-white/60" style={{ boxShadow: "0 0 6px rgba(255,255,255,0.18)" }} />
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+          <div className="w-3 h-3 rounded-full border-2 border-text-primary/60" style={{ boxShadow: "0 0 6px rgba(var(--fs-ink-rgb),0.18)" }} />
           Selected
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
-          <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(255,255,255,0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(255,255,255,0.5)" /></svg>
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+          <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(var(--fs-ink-rgb),0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(var(--fs-ink-rgb),0.5)" /></svg>
           Size = Minutes
         </div>
       </div>
 
       {/* Insight bar ── mb-14 (56px) reserves a bottom strip for the
           Shareable share button (right) and watermark (left) when wrapped. */}
-      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
+      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-[10px] font-medium text-text-primary/60 leading-relaxed relative z-[1]">
         {insightPlayer ? (
           <span>
-            <strong className="text-white/85 font-extrabold">{insightPlayer.name}</strong>
+            <strong className="text-text-primary/85 font-extrabold">{insightPlayer.name}</strong>
             {" "}({insightPlayer.team}, {insightPlayer.minutes_played}&apos;) —{" "}
-            <span className="font-mono font-bold text-[10.5px] text-white/85">{insightPlayer[xKey]}</span> {LABELS[xKey]} ({ordinal(players.filter((p) => p[xKey] > insightPlayer[xKey]).length + 1)} in match),{" "}
-            <span className="font-mono font-bold text-[10.5px] text-white/85">{insightPlayer[yKey]}</span> {LABELS[yKey]} ({ordinal(players.filter((p) => p[yKey] > insightPlayer[yKey]).length + 1)} in match)
+            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">{insightPlayer[xKey]}</span> {LABELS[xKey]} ({ordinal(players.filter((p) => p[xKey] > insightPlayer[xKey]).length + 1)} in match),{" "}
+            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">{insightPlayer[yKey]}</span> {LABELS[yKey]} ({ordinal(players.filter((p) => p[yKey] > insightPlayer[yKey]).length + 1)} in match)
             {insightPlayer.goals > 0 && <> · {insightPlayer.goals} goal{insightPlayer.goals > 1 ? "s" : ""} scored</>}.
           </span>
         ) : (
@@ -652,7 +652,7 @@ export function PlayerScatter({
       </div>
 
       {/* Bottom accent */}
-      <div className="h-[2px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+      <div className="h-[2px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
     </div>
   );
 }

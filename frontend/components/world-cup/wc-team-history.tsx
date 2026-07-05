@@ -28,7 +28,7 @@ function finishTier(finish: string | null): Tier {
     case "Fourth":
       return { color: "#AAB2BD", bg: "rgba(170,178,189,0.10)", podium: false };
     default:
-      return { color: "rgba(255,255,255,0.72)", bg: "rgba(255,255,255,0.05)", podium: false };
+      return { color: "rgba(var(--fs-ink-rgb),0.72)", bg: "rgba(var(--fs-ink-rgb),0.05)", podium: false };
   }
 }
 
@@ -62,10 +62,10 @@ export function WcTeamHistory({ rows }: { rows: WcTeamHistoryRow[] }) {
   if (rows.length === 0) {
     return (
       <section>
-        <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25 mb-3">
+        <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
           World Cup history
         </h2>
-        <div className="rounded-[var(--radius-card)] border border-white/[0.05] bg-white/[0.018] px-4 py-6 text-center text-[14px] text-white/45">
+        <div className="rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.018] px-4 py-6 text-center text-[14px] text-text-primary/45">
           First World Cup — no previous tournaments.
         </div>
       </section>
@@ -76,10 +76,10 @@ export function WcTeamHistory({ rows }: { rows: WcTeamHistoryRow[] }) {
 
   return (
     <section>
-      <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25 mb-3">
+      <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
         World Cup history
       </h2>
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden divide-y divide-white/[0.04]">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden divide-y divide-text-primary/[0.04]">
         {visible.map((r) => {
           const tier = finishTier(r.finish);
           return (
@@ -91,7 +91,7 @@ export function WcTeamHistory({ rows }: { rows: WcTeamHistoryRow[] }) {
                 background: tier.podium ? `${tier.color}0a` : undefined,
               }}
             >
-              <span className="w-12 shrink-0 font-mono text-[15px] font-black text-white tabular-nums">
+              <span className="w-12 shrink-0 font-mono text-[15px] font-black text-text-primary tabular-nums">
                 {r.tournament_year}
               </span>
 
@@ -104,17 +104,17 @@ export function WcTeamHistory({ rows }: { rows: WcTeamHistoryRow[] }) {
                   {r.finish ?? "—"}
                 </span>
                 {r.notable_note && (
-                  <p className="text-[12px] text-white/40 truncate mt-1">
+                  <p className="text-[12px] text-text-primary/40 truncate mt-1">
                     {r.notable_note}
                   </p>
                 )}
               </div>
 
               <div className="shrink-0 text-right">
-                <p className="font-mono text-[13px] text-white/55 tabular-nums">
+                <p className="font-mono text-[13px] text-text-primary/55 tabular-nums">
                   {r.won ?? 0}W {r.drawn ?? 0}D {r.lost ?? 0}L
                 </p>
-                <p className="font-mono text-[11px] text-white/30 tabular-nums mt-0.5">
+                <p className="font-mono text-[11px] text-text-primary/30 tabular-nums mt-0.5">
                   {r.goals_for ?? 0}–{r.goals_against ?? 0} · {r.played ?? 0} gp
                 </p>
               </div>
@@ -126,7 +126,7 @@ export function WcTeamHistory({ rows }: { rows: WcTeamHistoryRow[] }) {
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="w-full py-2.5 font-mono text-[12px] font-semibold text-white/40 hover:text-white/70 transition-colors"
+            className="w-full py-2.5 font-mono text-[12px] font-semibold text-text-primary/40 hover:text-text-primary/70 transition-colors"
           >
             {expanded ? "Show less" : `Show all ${rows.length} World Cups`}
           </button>

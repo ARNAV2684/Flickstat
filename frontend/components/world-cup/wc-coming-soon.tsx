@@ -14,12 +14,12 @@ export function WcComingSoon({
   footer: string;
 }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-dashed border-white/[0.1] bg-white/[0.012] px-6 py-10 text-center">
-      <p className="text-[16px] font-semibold text-white/75">{title}</p>
-      <p className="mt-2 text-[13px] leading-relaxed text-white/40 max-w-md mx-auto">
+    <div className="rounded-[var(--radius-card)] border border-dashed border-text-primary/[0.1] bg-text-primary/[0.012] px-6 py-10 text-center">
+      <p className="text-[16px] font-semibold text-text-primary/75">{title}</p>
+      <p className="mt-2 text-[13px] leading-relaxed text-text-primary/40 max-w-md mx-auto">
         {description}
       </p>
-      <p className="mt-4 font-mono text-[11px] uppercase tracking-[1.5px] text-white/30">
+      <p className="mt-4 font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/30">
         {footer}
       </p>
     </div>

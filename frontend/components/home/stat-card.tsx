@@ -92,8 +92,8 @@ function StatValue({ value, label }: { value: string | number; label: string }) 
     // row lets cells grow to their intrinsic width and the tail gets clipped
     // by the card's overflow-hidden on narrow mobile widths.
     <div className="flex-1 min-w-0">
-      <p className="font-mono text-[20px] font-black text-white/85 leading-none">{value}</p>
-      <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-white/25 mt-1 leading-tight break-words">{label}</p>
+      <p className="font-mono text-[20px] font-black text-text-primary/85 leading-none">{value}</p>
+      <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-text-primary/25 mt-1 leading-tight break-words">{label}</p>
     </div>
   );
 }
@@ -122,22 +122,22 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
 
   return (
     <Link href={`/player/${slug}`} className="block">
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
         {/* Team colour accent glow */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{ background: `linear-gradient(135deg, ${colour}18 0%, transparent 55%)` }}
         />
         {/* Glass sheen */}
-        <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.02] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+        <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.02] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
         <div className="relative p-4">
           {/* Tag row */}
           <div className="flex items-center gap-2 mb-3">
             {rank && (
-              <span className="font-mono text-[10px] font-black text-white/20">#{rank}</span>
+              <span className="font-mono text-[10px] font-black text-text-primary/20">#{rank}</span>
             )}
-            <span className="font-mono text-[10px] uppercase tracking-[2px] text-white/[0.2]">
+            <span className="font-mono text-[10px] uppercase tracking-[2px] text-text-primary/[0.2]">
               {config.tag}
             </span>
           </div>
@@ -153,7 +153,7 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
             <div className="flex-1 min-w-0 flex flex-col">
               {/* Photo + Name */}
               <div className="flex items-start gap-2 mb-2">
-                <div className="relative w-[48px] h-[48px] shrink-0 rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.05]">
+                <div className="relative w-[48px] h-[48px] shrink-0 rounded-lg overflow-hidden bg-text-primary/[0.03] border border-text-primary/[0.05]">
                   {player.photo_url ? (
                     // unoptimized: serves the Supabase URL directly instead
                     // of proxying through /_next/image. Without this,
@@ -168,21 +168,21 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                     // CORS cache behaviour.
                     <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" unoptimized crossOrigin="anonymous" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-white/25 text-lg font-bold">
+                    <div className="w-full h-full flex items-center justify-center text-text-primary/25 text-lg font-bold">
                       {player.name.charAt(0)}
                     </div>
                   )}
                 </div>
                 <div className="min-w-0 pt-0.5">
-                  <p className="text-[10px] font-medium text-white/35 tracking-wide truncate">{firstName}</p>
-                  <p className="text-[16px] font-black tracking-tight text-white/90 leading-tight truncate">
+                  <p className="text-[10px] font-medium text-text-primary/35 tracking-wide truncate">{firstName}</p>
+                  <p className="text-[16px] font-black tracking-tight text-text-primary/90 leading-tight truncate">
                     {lastName}
                   </p>
                 </div>
               </div>
 
               {/* Position + team */}
-              <p className="text-[10px] text-white/25 truncate">
+              <p className="text-[10px] text-text-primary/25 truncate">
                 {position} &middot; {player.team_name}
               </p>
 

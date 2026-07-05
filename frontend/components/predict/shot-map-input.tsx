@@ -96,7 +96,7 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
               key={s}
               onClick={() => setSide(s)}
               className={`flex-1 rounded-lg border px-3 py-2 text-[12px] font-semibold transition ${
-                active ? "border-white/25 bg-white/[0.06]" : "border-white/[0.06] text-white/45"
+                active ? "border-text-primary/25 bg-text-primary/[0.06]" : "border-text-primary/[0.06] text-text-primary/45"
               }`}
               style={active ? { color: t.color } : undefined}
             >
@@ -106,14 +106,14 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
         })}
       </div>
 
-      <p className="mb-2 text-[11px] text-white/40">
+      <p className="mb-2 text-[11px] text-text-primary/40">
         Tap to place a shot · tap a shot to make it a goal · tap a goal to remove.
       </p>
 
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto touch-none select-none rounded-[10px] border border-white/[0.04] bg-white/[0.015]"
+        className="w-full h-auto touch-none select-none rounded-[10px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
         onClick={(e) => handleTap(e.clientX, e.clientY)}
         onTouchEnd={(e) => {
           if (e.changedTouches.length) {
@@ -123,9 +123,9 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
         }}
       >
         {/* Pitch outline */}
-        <rect x={PAD} y={PAD} width={PITCH_X} height={PITCH_Y} rx={3} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
+        <rect x={PAD} y={PAD} width={PITCH_X} height={PITCH_Y} rx={3} fill="none" stroke="rgba(var(--fs-ink-rgb),0.06)" strokeWidth={1} />
         {/* Halfway line (left edge) */}
-        <line x1={PAD} y1={PAD} x2={PAD} y2={PAD + PITCH_Y} stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
+        <line x1={PAD} y1={PAD} x2={PAD} y2={PAD + PITCH_Y} stroke="rgba(var(--fs-ink-rgb),0.06)" strokeWidth={1} />
         {/* 18-yard box (right) */}
         {(() => {
           const boxW = PITCH_X * 0.36;
@@ -136,13 +136,13 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
           const sixH = boxH * 0.46;
           return (
             <>
-              <rect x={boxX} y={boxY} width={boxW} height={boxH} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
-              <rect x={PAD + PITCH_X - sixW} y={PAD + (PITCH_Y - sixH) / 2} width={sixW} height={sixH} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
+              <rect x={boxX} y={boxY} width={boxW} height={boxH} fill="none" stroke="rgba(var(--fs-ink-rgb),0.06)" strokeWidth={1} />
+              <rect x={PAD + PITCH_X - sixW} y={PAD + (PITCH_Y - sixH) / 2} width={sixW} height={sixH} fill="none" stroke="rgba(var(--fs-ink-rgb),0.06)" strokeWidth={1} />
             </>
           );
         })()}
         {/* Goal line accent (right) */}
-        <line x1={PAD + PITCH_X} y1={PAD + PITCH_Y * 0.37} x2={PAD + PITCH_X} y2={PAD + PITCH_Y * 0.63} stroke="rgba(255,255,255,0.15)" strokeWidth={2.5} />
+        <line x1={PAD + PITCH_X} y1={PAD + PITCH_Y * 0.37} x2={PAD + PITCH_X} y2={PAD + PITCH_Y * 0.63} stroke="rgba(var(--fs-ink-rgb),0.15)" strokeWidth={2.5} />
 
         {/* Placed dots — hollow ring = shot, filled = goal */}
         {dots.map((d, i) => {
@@ -164,15 +164,15 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
       {/* Legend — explains the hollow-vs-filled convention */}
       <div className="mt-2 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5 text-[10px] font-medium text-white/45">
+          <span className="flex items-center gap-1.5 text-[10px] font-medium text-text-primary/45">
             <svg width="11" height="11" viewBox="0 0 11 11">
-              <circle cx="5.5" cy="5.5" r="3.8" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.4" />
+              <circle cx="5.5" cy="5.5" r="3.8" fill="none" stroke="rgba(var(--fs-ink-rgb),0.6)" strokeWidth="1.4" />
             </svg>
             Shot
           </span>
-          <span className="flex items-center gap-1.5 text-[10px] font-medium text-white/45">
+          <span className="flex items-center gap-1.5 text-[10px] font-medium text-text-primary/45">
             <svg width="11" height="11" viewBox="0 0 11 11">
-              <circle cx="5.5" cy="5.5" r="3.8" fill="rgba(255,255,255,0.85)" />
+              <circle cx="5.5" cy="5.5" r="3.8" fill="rgba(var(--fs-ink-rgb),0.85)" />
             </svg>
             Goal
           </span>
@@ -180,7 +180,7 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
         {dots.length > 0 && (
           <button
             onClick={() => onChange({ ...value, [side]: [] })}
-            className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/40 hover:text-white/70"
+            className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-primary/40 hover:text-text-primary/70"
           >
             Clear {side === "home" ? home.name : away.name}
           </button>

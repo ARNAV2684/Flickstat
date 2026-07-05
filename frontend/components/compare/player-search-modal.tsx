@@ -104,23 +104,23 @@ export function PlayerSearchModal({
           so the panel itself respects the visible viewport when the
           on-screen keyboard is open on iOS. */}
       <div
-        className="relative w-full max-w-md mx-auto bg-bg-card border border-white/[0.08] rounded-[var(--radius-card)] flex flex-col max-h-[75dvh] sm:max-h-[80dvh]"
+        className="relative w-full max-w-md mx-auto bg-bg-card border border-text-primary/[0.08] rounded-[var(--radius-card)] flex flex-col max-h-[75dvh] sm:max-h-[80dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 pt-4 pb-3 border-b border-white/[0.06] flex items-start justify-between gap-3">
+        <div className="px-4 pt-4 pb-3 border-b border-text-primary/[0.06] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-mono uppercase tracking-[2px] text-white/35">
+            <p className="text-[10px] font-mono uppercase tracking-[2px] text-text-primary/35">
               Compare {currentPlayerName} with…
             </p>
-            <p className="text-[12px] text-white/55 mt-0.5">
+            <p className="text-[12px] text-text-primary/55 mt-0.5">
               Pick any player to compare
             </p>
           </div>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="shrink-0 w-7 h-7 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-white/55 hover:text-white/85 flex items-center justify-center transition-colors"
+            className="shrink-0 w-7 h-7 rounded-full bg-text-primary/[0.04] hover:bg-text-primary/[0.08] text-text-primary/55 hover:text-text-primary/85 flex items-center justify-center transition-colors"
           >
             <svg
               width="14"
@@ -146,13 +146,13 @@ export function PlayerSearchModal({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search players…"
             autoFocus
-            className="w-full px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.06] focus:border-white/15 outline-none text-sm text-white/85 placeholder:text-white/30 transition-colors"
+            className="w-full px-3 py-2 rounded-lg bg-text-primary/[0.04] border border-text-primary/[0.06] focus:border-text-primary/15 outline-none text-sm text-text-primary/85 placeholder:text-text-primary/30 transition-colors"
           />
         </div>
 
         {/* Empty-state hint */}
         {query.trim().length === 0 && (
-          <p className="px-4 py-1 text-[10px] font-mono uppercase tracking-[2px] text-white/30">
+          <p className="px-4 py-1 text-[10px] font-mono uppercase tracking-[2px] text-text-primary/30">
             Suggested · most-played players
           </p>
         )}
@@ -160,11 +160,11 @@ export function PlayerSearchModal({
         {/* Result list */}
         <div className="flex-1 overflow-y-auto">
           {visible.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-white/40 text-center">
+            <p className="px-4 py-6 text-sm text-text-primary/40 text-center">
               No player match &ldquo;{query}&rdquo;
             </p>
           ) : (
-            <ul className="divide-y divide-white/[0.04]">
+            <ul className="divide-y divide-text-primary/[0.04]">
               {visible.map((c) => {
                 const otherSlug = c.normalized_name.replace(/ /g, "-");
                 const colour = c.colour_primary ?? "#888";
@@ -173,25 +173,25 @@ export function PlayerSearchModal({
                     <Link
                       href={`/compare/${currentPlayerSlug}/${otherSlug}`}
                       onClick={onClose}
-                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/[0.03] transition-colors"
+                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-text-primary/[0.03] transition-colors"
                     >
                       {c.photo_url ? (
                         <img
                           src={c.photo_url}
                           alt={c.name}
-                          className="w-9 h-9 rounded-full object-cover bg-white/[0.04] border border-white/[0.06]"
+                          className="w-9 h-9 rounded-full object-cover bg-text-primary/[0.04] border border-text-primary/[0.06]"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-white/40 text-sm">
+                        <div className="w-9 h-9 rounded-full bg-text-primary/[0.04] border border-text-primary/[0.06] flex items-center justify-center text-text-primary/40 text-sm">
                           {c.name.charAt(0)}
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-semibold text-white/85 truncate">
+                        <p className="text-[13px] font-semibold text-text-primary/85 truncate">
                           {c.name}
                         </p>
                         <p
-                          className="text-[10px] text-white/40 truncate flex items-center gap-1.5"
+                          className="text-[10px] text-text-primary/40 truncate flex items-center gap-1.5"
                         >
                           {c.badge_url && (
                             <img
@@ -205,13 +205,13 @@ export function PlayerSearchModal({
                           </span>
                           {c.position_raw && (
                             <>
-                              <span className="text-white/15">·</span>
+                              <span className="text-text-primary/15">·</span>
                               <span>{c.position_raw}</span>
                             </>
                           )}
                         </p>
                       </div>
-                      <span className="font-mono text-[10px] text-white/30 tabular-nums shrink-0">
+                      <span className="font-mono text-[10px] text-text-primary/30 tabular-nums shrink-0">
                         {c.minutes_us} mins
                       </span>
                     </Link>

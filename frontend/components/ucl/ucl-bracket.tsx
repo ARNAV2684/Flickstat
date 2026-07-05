@@ -35,7 +35,7 @@ export function UclBracket({ fixtures, season }: Props) {
 
   if (orderedRounds.length === 0) {
     return (
-      <div className="rounded-xl border border-white/10 bg-white/5 p-8 text-center text-sm text-white/60">
+      <div className="rounded-xl border border-text-primary/10 bg-text-primary/5 p-8 text-center text-sm text-text-primary/60">
         No fixtures yet.
       </div>
     );
@@ -45,7 +45,7 @@ export function UclBracket({ fixtures, season }: Props) {
     <div className="space-y-8">
       {orderedRounds.map((round) => (
         <section key={round} className="space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/60">
             {round}
           </h2>
           <div className={`grid gap-3 ${

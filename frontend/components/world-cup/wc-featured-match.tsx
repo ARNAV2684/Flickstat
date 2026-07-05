@@ -67,7 +67,7 @@ function StatusPill({ status, clock }: { status: EffStatus; clock: string | null
   }
   const label = status === "finished" ? "Full time" : "Up next";
   return (
-    <span className="rounded-full bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-white/45">
+    <span className="rounded-full bg-text-primary/[0.06] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-text-primary/45">
       {label}
     </span>
   );
@@ -219,13 +219,13 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   const homeWin = effStatus === "finished" && homeScore > awayScore;
   const awayWin = effStatus === "finished" && awayScore > homeScore;
   const dim = (win: boolean) =>
-    effStatus === "finished" && !win ? "text-white/45" : "text-white";
+    effStatus === "finished" && !win ? "text-text-primary/45" : "text-text-primary";
 
   return (
     <section className="lg:max-w-2xl lg:mx-auto">
       <Link href={wcMatchHref(m.match_no)} className="block">
         <div
-          className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] px-5 py-5 transition-colors hover:bg-white/[0.03]"
+          className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-5 py-5 transition-colors hover:bg-text-primary/[0.03]"
           style={{
             background: `linear-gradient(135deg, ${accent(m.home_colour)}14, transparent 45%, ${accent(m.away_colour)}14)`,
           }}
@@ -233,7 +233,7 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
           {/* status + stage */}
           <div className="mb-4 flex items-center justify-between">
             <StatusPill status={effStatus} clock={clock} />
-            <span className="font-mono text-[10px] uppercase tracking-wide text-white/35 truncate pl-3">
+            <span className="font-mono text-[10px] uppercase tracking-wide text-text-primary/35 truncate pl-3">
               {m.stage ?? "World Cup 2026"}
             </span>
           </div>
@@ -252,14 +252,14 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
 
             <div className="shrink-0 px-1 text-center">
               {showScore ? (
-                <span className="font-mono text-[26px] md:text-[30px] font-black tracking-wider text-white whitespace-nowrap tabular-nums">
-                  {homeScore}<span className="text-white/30">–</span>{awayScore}
+                <span className="font-mono text-[26px] md:text-[30px] font-black tracking-wider text-text-primary whitespace-nowrap tabular-nums">
+                  {homeScore}<span className="text-text-primary/30">–</span>{awayScore}
                 </span>
               ) : (
                 <KickoffTime
                   iso={m.kickoff_utc}
                   compact
-                  className="font-mono text-[12px] text-white/55 whitespace-nowrap"
+                  className="font-mono text-[12px] text-text-primary/55 whitespace-nowrap"
                 />
               )}
             </div>

@@ -21,7 +21,7 @@ export function GroupsGrid({ groups }: { groups: WcGroupWithTeams[] }) {
 
   if (groups.length === 0) {
     return (
-      <div className="rounded-[var(--radius-card)] border border-white/10 bg-white/[0.02] p-8 text-center text-[14px] text-white/50">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/10 bg-text-primary/[0.02] p-8 text-center text-[14px] text-text-primary/50">
         Groups are loading. Check back shortly.
       </div>
     );
@@ -31,7 +31,7 @@ export function GroupsGrid({ groups }: { groups: WcGroupWithTeams[] }) {
 
   return (
     <section>
-      <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25 mb-4">
+      <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25 mb-4">
         Groups
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -51,7 +51,7 @@ export function GroupsGrid({ groups }: { groups: WcGroupWithTeams[] }) {
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="md:hidden mt-4 w-full rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.02] py-3 text-[13px] font-semibold text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white/80"
+          className="md:hidden mt-4 w-full rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.02] py-3 text-[13px] font-semibold text-text-primary/60 transition-colors hover:bg-text-primary/[0.04] hover:text-text-primary/80"
         >
           Show all {groups.length} groups <span aria-hidden>↓</span>
         </button>

@@ -16,28 +16,28 @@ export function ReleaseControl() {
   }
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5">
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5">
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
         Release results
       </p>
-      <p className="mt-1 mb-4 text-[13px] text-white/50">
+      <p className="mt-1 mb-4 text-[13px] text-text-primary/50">
         Scores every prediction for a match against its released actuals, then
         publishes them to the leaderboard. Re-running re-scores.
       </p>
       <div className="flex items-center gap-3">
-        <label className="text-[13px] text-white/60">Match</label>
+        <label className="text-[13px] text-text-primary/60">Match</label>
         <input
           type="number"
           min={1}
           max={104}
           value={matchNo}
           onChange={(e) => setMatchNo(Number(e.target.value))}
-          className="w-24 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[14px] text-white focus:border-white/20 focus:outline-none"
+          className="w-24 rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 py-2 text-[14px] text-text-primary focus:border-text-primary/20 focus:outline-none"
         />
         <button
           onClick={run}
           disabled={isPending}
-          className="rounded-lg bg-white px-4 py-2 text-[14px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+          className="rounded-lg bg-text-primary px-4 py-2 text-[14px] font-semibold text-black transition hover:bg-text-primary/90 disabled:opacity-60"
         >
           {isPending ? "Scoring…" : "Release"}
         </button>

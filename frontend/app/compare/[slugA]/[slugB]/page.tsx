@@ -270,11 +270,11 @@ export default async function ComparePage({ params }: PageProps) {
                   "ranked vs {posA} peers" makes the chart honest about
                   what it shows. Skipped for same-position pairings. */}
               {isCrossOutfield && (
-                <p className="text-[11px] text-white/45 leading-relaxed">
+                <p className="text-[11px] text-text-primary/45 leading-relaxed">
                   Both polygons ranked vs{" "}
-                  <span className="text-white/70 font-semibold">{posA}s</span>{" "}
+                  <span className="text-text-primary/70 font-semibold">{posA}s</span>{" "}
                   — {profileB.name}&apos;s shape reflects how a{" "}
-                  <span className="text-white/70 font-semibold">{posB}</span>{" "}
+                  <span className="text-text-primary/70 font-semibold">{posB}</span>{" "}
                   compares to {posA.toLowerCase()} peers.
                 </p>
               )}
@@ -316,22 +316,22 @@ export default async function ComparePage({ params }: PageProps) {
                   <line x1="12" y1="8" x2="12" y2="12" />
                   <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
-                <div className="text-[12px] leading-relaxed text-white/65">
+                <div className="text-[12px] leading-relaxed text-text-primary/65">
                   {isGKvsOutfield ? (
                     <p>
                       Radar comparison hidden — a goalkeeper&apos;s
                       metrics (saves, sweeper actions, distribution)
                       don&apos;t overlap meaningfully with an outfield
                       player&apos;s (goals, take-ons, tackles).{" "}
-                      <span className="text-white/85 font-semibold">
+                      <span className="text-text-primary/85 font-semibold">
                         {profileA.name}
                       </span>{" "}
                       is a{" "}
-                      <span className="text-white/85 font-semibold">
+                      <span className="text-text-primary/85 font-semibold">
                         {posA}
                       </span>
                       , {profileB.name} is a{" "}
-                      <span className="text-white/85 font-semibold">
+                      <span className="text-text-primary/85 font-semibold">
                         {posB}
                       </span>
                       .
@@ -340,14 +340,14 @@ export default async function ComparePage({ params }: PageProps) {
                     <>
                       <p>
                         Radar comparison hidden — needs at least{" "}
-                        <span className="text-white/85 font-semibold">
+                        <span className="text-text-primary/85 font-semibold">
                           {RADAR_MIN_MINUTES} mins
                         </span>{" "}
                         played from each player for stable percentile rankings.{" "}
                         {lowMinutesPlayers.map((p, i) => (
                           <span key={p.name}>
                             {i > 0 && " and "}
-                            <span className="text-white/85 font-semibold">
+                            <span className="text-text-primary/85 font-semibold">
                               {p.name}
                             </span>{" "}
                             has{" "}
@@ -358,7 +358,7 @@ export default async function ComparePage({ params }: PageProps) {
                         ))}
                         .
                       </p>
-                      <p className="mt-1 text-white/40">
+                      <p className="mt-1 text-text-primary/40">
                         Stat-by-stat comparison below uses raw season totals
                         and per-90 rates — unaffected by the threshold.
                       </p>
@@ -419,7 +419,7 @@ export default async function ComparePage({ params }: PageProps) {
                   <line x1="12" y1="8" x2="12" y2="12" />
                   <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
-                <p className="text-[12px] leading-relaxed text-white/65">
+                <p className="text-[12px] leading-relaxed text-text-primary/65">
                   Stat-by-stat comparison hidden — a goalkeeper&apos;s
                   numbers (saves, sweeper actions, distribution) don&apos;t
                   meaningfully line up against an outfield player&apos;s

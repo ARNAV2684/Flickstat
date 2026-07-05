@@ -36,12 +36,12 @@ function PlayerChip({ player }: PlayerChipProps) {
           <img
             src={player.cutout_url ?? player.photo_url!}
             alt={player.name}
-            className="w-14 h-14 rounded-full object-cover bg-white/[0.04] border-2"
+            className="w-14 h-14 rounded-full object-cover bg-text-primary/[0.04] border-2"
             style={{ borderColor: `${colour}50` }}
           />
         ) : (
           <div
-            className="w-14 h-14 rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-xl"
+            className="w-14 h-14 rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl"
             style={{ borderColor: `${colour}50` }}
           >
             {player.name.charAt(0)}
@@ -57,11 +57,11 @@ function PlayerChip({ player }: PlayerChipProps) {
       </div>
 
       {/* Name */}
-      <p className="text-[14px] md:text-[15px] font-bold text-white leading-tight mt-1.5">
+      <p className="text-[14px] md:text-[15px] font-bold text-text-primary leading-tight mt-1.5">
         {player.team_slug ? (
           <Link
             href={`/player/${player.normalized_name?.replace(/ /g, "-") ?? ""}`}
-            className="hover:underline decoration-white/30"
+            className="hover:underline decoration-text-primary/30"
           >
             {player.name}
           </Link>
@@ -71,7 +71,7 @@ function PlayerChip({ player }: PlayerChipProps) {
       </p>
 
       {/* Position · Team */}
-      <p className="text-[10px] text-white/45 leading-tight">
+      <p className="text-[10px] text-text-primary/45 leading-tight">
         {player.position}
         {player.team_name ? (
           <>
@@ -79,7 +79,7 @@ function PlayerChip({ player }: PlayerChipProps) {
             {player.team_slug ? (
               <Link
                 href={`/team/${player.team_slug}`}
-                className="hover:text-white/70 transition-colors"
+                className="hover:text-text-primary/70 transition-colors"
               >
                 {player.team_name}
               </Link>

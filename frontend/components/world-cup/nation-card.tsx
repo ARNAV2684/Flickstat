@@ -32,7 +32,7 @@ export function NationCard({ nation }: { nation: NationCardData }) {
   return (
     <Link
       href={wcTeamHref(nation.normalized_name)}
-      className="group relative flex cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] px-4 py-5 transition-colors hover:bg-white/[0.03]"
+      className="group relative flex cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] px-4 py-5 transition-colors hover:bg-text-primary/[0.03]"
     >
       {/* Top accent bar in the nation colour */}
       <span
@@ -58,16 +58,16 @@ export function NationCard({ nation }: { nation: NationCardData }) {
           className="relative h-12 w-12 shrink-0 object-contain"
         />
       ) : (
-        <span className="relative h-12 w-12 shrink-0 rounded-full bg-white/10" />
+        <span className="relative h-12 w-12 shrink-0 rounded-full bg-text-primary/10" />
       )}
 
-      <span className="relative min-h-[2.5em] text-center text-[14px] font-semibold leading-tight text-white/90">
+      <span className="relative min-h-[2.5em] text-center text-[14px] font-semibold leading-tight text-text-primary/90">
         {nation.country_name}
       </span>
 
-      <span className="relative flex items-center gap-1.5 font-mono text-[11px] tracking-wide text-white/35">
+      <span className="relative flex items-center gap-1.5 font-mono text-[11px] tracking-wide text-text-primary/35">
         {nation.fifa_code && <span>{nation.fifa_code}</span>}
-        {nation.fifa_code && <span className="text-white/15">·</span>}
+        {nation.fifa_code && <span className="text-text-primary/15">·</span>}
         <span>Group {nation.group_label}</span>
       </span>
     </Link>

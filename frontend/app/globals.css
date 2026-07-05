@@ -17,20 +17,20 @@
   --color-world-cup-country-france: #002654;
   --color-world-cup-country-argentina: #74ACDF;
 
-  /* Backgrounds */
-  --color-bg-primary: #1A1819;
-  --color-bg-card: #242122;
-  --color-bg-elevated: #2e2b2c;
+  /* Backgrounds — themed, values in :root / .dark below */
+  --color-bg-primary: var(--fs-bg-primary);
+  --color-bg-card: var(--fs-bg-card);
+  --color-bg-elevated: var(--fs-bg-elevated);
   --color-bg-pitch: #1a472a;
 
-  /* Accent — Electric Coral */
+  /* Accent — Electric Coral (same in both themes, it's the brand colour) */
   --color-accent: #FF4F38;
   --color-accent-muted: #FF4F3844;
 
-  /* Text */
-  --color-text-primary: #FFFFFF;
-  --color-text-secondary: #A0A0B8;
-  --color-text-muted: #606078;
+  /* Text — themed, values in :root / .dark below */
+  --color-text-primary: var(--fs-text-primary);
+  --color-text-secondary: var(--fs-text-secondary);
+  --color-text-muted: var(--fs-text-muted);
 
   /* Shot map */
   --color-shot-goal: #FF4F38;
@@ -236,7 +236,7 @@ body.has-custom-cursor * {
   top: 1px;
   width: calc(100% - 2px);
   height: calc(100% - 2px);
-  background: #1A1819; /* Match body bg */
+  background: var(--color-bg-primary); /* Match body bg */
   border-radius: inherit;
 }
 
@@ -281,6 +281,21 @@ body.has-custom-cursor * {
 }
 
 :root {
+  /* FlickStat theme — light mode */
+  --fs-bg-primary: #FAF8F5;
+  --fs-bg-card: #FFFFFF;
+  --fs-bg-elevated: #EDEAE3;
+  --fs-text-primary: #17151A;
+  --fs-text-secondary: #6B6875;
+  --fs-text-muted: #9B98A3;
+  /* RGB triplet (no alpha) for inline styles doing rgba(255,255,255,X) —
+     lets those literal strings become rgba(var(--fs-ink-rgb), X) so they
+     invert with the theme instead of staying hardcoded white. */
+  --fs-ink-rgb: 23, 21, 26;
+  --wc-hero-glow:
+    radial-gradient(ellipse 75% 55% at 50% -12%, rgba(11,95,255,0.07), transparent 60%),
+    radial-gradient(ellipse 45% 35% at 50% -8%, rgba(245,197,24,0.05), transparent 55%);
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -316,6 +331,18 @@ body.has-custom-cursor * {
 }
 
 .dark {
+  /* FlickStat theme — dark mode (original values, unchanged) */
+  --fs-bg-primary: #1A1819;
+  --fs-bg-card: #242122;
+  --fs-bg-elevated: #2e2b2c;
+  --fs-text-primary: #FFFFFF;
+  --fs-text-secondary: #A0A0B8;
+  --fs-text-muted: #606078;
+  --fs-ink-rgb: 255, 255, 255;
+  --wc-hero-glow:
+    radial-gradient(ellipse 75% 55% at 50% -12%, rgba(11,95,255,0.16), transparent 60%),
+    radial-gradient(ellipse 45% 35% at 50% -8%, rgba(245,197,24,0.09), transparent 55%);
+
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -359,4 +386,9 @@ body.has-custom-cursor * {
   html {
     @apply font-sans;
   }
+}
+
+::view-transition-old(root), ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
 }

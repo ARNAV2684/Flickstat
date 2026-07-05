@@ -76,7 +76,7 @@ export function SearchInput() {
               ? "Search matches — e.g. Brazil, Final…"
               : "Search players or nations…"
           }
-          className="w-full bg-bg-card border border-white/[0.08] rounded-[var(--radius-card)] pl-10 pr-4 py-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent/40 transition-colors"
+          className="w-full bg-bg-card border border-text-primary/[0.08] rounded-[var(--radius-card)] pl-10 pr-4 py-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent/40 transition-colors"
         />
       </div>
 
@@ -110,7 +110,7 @@ function ModeButton({
       className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
         active
           ? "bg-accent/[0.12] text-accent"
-          : "bg-white/[0.03] text-text-secondary hover:text-text-primary hover:bg-white/[0.06]"
+          : "bg-text-primary/[0.03] text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.06]"
       }`}
     >
       {children}

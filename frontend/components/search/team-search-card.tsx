@@ -15,7 +15,7 @@ export function TeamSearchCard({ team }: { team: TeamSearchResult }) {
           />
         ) : (
           <div
-            className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-white text-sm font-bold"
+            className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-text-primary text-sm font-bold"
             style={{ background: team.colour_primary ?? "#333" }}
           >
             {team.name.charAt(0)}

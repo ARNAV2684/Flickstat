@@ -17,7 +17,7 @@ export async function WcPlayerBadges({ player }: { player: { lens_wc_player_id?:
   if (badges.length === 0) return null;
 
   return (
-    <div className="mt-2 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+    <div className="mt-2 flex flex-wrap gap-2 border-t border-text-primary/10 pt-3">
       {badges.map((b) => {
         return (
           <div

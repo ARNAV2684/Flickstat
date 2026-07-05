@@ -27,10 +27,10 @@ function PlayerCard({
   return (
     <Link
       href={`/worldcup/player/${player.slug}`}
-      className="flex items-center gap-3 rounded-[var(--radius-card)] border border-white/[0.05] bg-white/[0.02] px-3 py-2.5 transition-colors hover:bg-white/[0.04]"
+      className="flex items-center gap-3 rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] px-3 py-2.5 transition-colors hover:bg-text-primary/[0.04]"
     >
       <div
-        className="relative w-11 h-11 rounded-full overflow-hidden shrink-0 bg-white/[0.05]"
+        className="relative w-11 h-11 rounded-full overflow-hidden shrink-0 bg-text-primary/[0.05]"
         style={{ boxShadow: `inset 0 0 0 1px ${accent}33` }}
       >
         {img ? (
@@ -42,7 +42,7 @@ function PlayerCard({
             className="object-cover object-top"
           />
         ) : (
-          <span className="w-full h-full flex items-center justify-center text-[15px] font-black text-white/30">
+          <span className="w-full h-full flex items-center justify-center text-[15px] font-black text-text-primary/30">
             {player.full_name.charAt(0)}
           </span>
         )}
@@ -50,7 +50,7 @@ function PlayerCard({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
-          <span className="text-[14px] font-semibold text-white/90 truncate">
+          <span className="text-[14px] font-semibold text-text-primary/90 truncate">
             {player.full_name}
           </span>
           {player.is_legend && (
@@ -59,14 +59,14 @@ function PlayerCard({
             </span>
           )}
         </div>
-        <span className="block text-[12px] text-white/40 truncate">
+        <span className="block text-[12px] text-text-primary/40 truncate">
           {player.position ?? "—"}
           {player.club_team ? ` · ${player.club_team}` : ""}
         </span>
       </div>
 
       {player.shirt_number != null && (
-        <span className="shrink-0 font-mono text-[15px] font-black text-white/35 tabular-nums w-7 text-right">
+        <span className="shrink-0 font-mono text-[15px] font-black text-text-primary/35 tabular-nums w-7 text-right">
           {player.shirt_number}
         </span>
       )}
@@ -88,7 +88,7 @@ export function WcSquad({
 
   return (
     <section>
-      <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25 mb-4">
+      <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25 mb-4">
         Squad
       </h2>
       <div className="space-y-6">
@@ -104,7 +104,7 @@ export function WcSquad({
                 style={{ color: `${WC_THEME.gold}` }}
               >
                 {label}
-                <span className="text-white/25"> · {players.length}</span>
+                <span className="text-text-primary/25"> · {players.length}</span>
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {players.map((p) => (

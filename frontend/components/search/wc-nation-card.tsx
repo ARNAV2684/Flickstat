@@ -8,7 +8,7 @@ export function WcNationCard({ team }: { team: WcTeamSearchResult }) {
   return (
     <Link
       href={wcTeamHref(team.normalized_name)}
-      className="flex items-center gap-3 py-2.5 px-2 rounded-xl hover:bg-white/[0.03] transition-colors"
+      className="flex items-center gap-3 py-2.5 px-2 rounded-xl hover:bg-text-primary/[0.03] transition-colors"
     >
       {team.badge_url ? (
         <Image
@@ -28,7 +28,7 @@ export function WcNationCard({ team }: { team: WcTeamSearchResult }) {
         {team.country_name}
       </span>
       {team.fifa_code && (
-        <span className="ml-auto font-mono text-[10px] uppercase tracking-wide text-white/30">
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-wide text-text-primary/30">
           {team.fifa_code}
         </span>
       )}

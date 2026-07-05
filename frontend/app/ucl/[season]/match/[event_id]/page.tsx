@@ -50,7 +50,7 @@ export default async function UclMatchPage({ params }: PageProps) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#06122e] via-[#050b22] to-[#020613]">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        <Link href={`/ucl/${season}`} className="inline-flex items-center gap-1 text-sm text-white/55 hover:text-white">
+        <Link href={`/ucl/${season}`} className="inline-flex items-center gap-1 text-sm text-text-primary/55 hover:text-text-primary">
           ← UCL 2025/26
         </Link>
 
@@ -76,14 +76,14 @@ export default async function UclMatchPage({ params }: PageProps) {
 
         {lineups.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/55">Lineups</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/55">Lineups</h2>
             <UclLineup lineups={lineups} homeTeam={home_team} awayTeam={away_team} />
           </section>
         )}
 
         {player_stats.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/55">Player ratings</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/55">Player ratings</h2>
             <UclPlayerRatings playerStats={player_stats} homeTeam={home_team} awayTeam={away_team} />
           </section>
         )}

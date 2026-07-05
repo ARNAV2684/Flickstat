@@ -37,29 +37,29 @@ function TeaserMatch({
     <div
       className="rounded-[var(--radius-card)] border px-4 py-3"
       style={{
-        borderColor: emphasis ? `${WC_THEME.gold}55` : "rgba(255,255,255,0.04)",
+        borderColor: emphasis ? `${WC_THEME.gold}55` : "rgba(var(--fs-ink-rgb),0.04)",
         background: emphasis
           ? `linear-gradient(135deg, ${WC_THEME.gold}0e, transparent 55%)`
-          : "rgba(255,255,255,0.018)",
+          : "rgba(var(--fs-ink-rgb),0.018)",
       }}
     >
       <div className="flex items-center justify-between mb-2">
         <span
           className="font-mono text-[11px] uppercase tracking-wide"
-          style={{ color: emphasis ? WC_THEME.gold : "rgba(255,255,255,0.4)" }}
+          style={{ color: emphasis ? WC_THEME.gold : "rgba(var(--fs-ink-rgb),0.4)" }}
         >
           {match.stage}
         </span>
-        <span className="font-mono text-[12px] text-white/35">
+        <span className="font-mono text-[12px] text-text-primary/35">
           {matchDate(match.kickoff_utc)}
         </span>
       </div>
       <div className="space-y-1">
-        <p className="text-[14px] font-semibold text-white/85 truncate">{home}</p>
-        <p className="text-[14px] font-semibold text-white/85 truncate">{away}</p>
+        <p className="text-[14px] font-semibold text-text-primary/85 truncate">{home}</p>
+        <p className="text-[14px] font-semibold text-text-primary/85 truncate">{away}</p>
       </div>
       {match.stadium && (
-        <p className="mt-2 text-[12px] text-white/35 truncate">{match.stadium}</p>
+        <p className="mt-2 text-[12px] text-text-primary/35 truncate">{match.stadium}</p>
       )}
     </div>
   );
@@ -75,12 +75,12 @@ export function BracketTeaser({ matches }: { matches: WcBracketMatch[] }) {
   return (
     <section>
       <div className="flex items-baseline justify-between mb-4">
-        <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-white/25">
+        <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
           Knockouts
         </p>
         <Link
           href="/worldcup/bracket"
-          className="text-[12px] font-semibold text-white/40 hover:text-white/70 transition-colors"
+          className="text-[12px] font-semibold text-text-primary/40 hover:text-text-primary/70 transition-colors"
         >
           Full bracket →
         </Link>

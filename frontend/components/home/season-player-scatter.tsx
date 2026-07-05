@@ -170,7 +170,7 @@ const MB = 38;
 const PW = CW - ML - MR;
 const PH = CH - MT - MB;
 
-const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='rgba(255,255,255,0.15)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
+const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='rgba(var(--fs-ink-rgb),0.15)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
 
 /* ══════════════════════════════════════════════════════════════════════
    Component
@@ -511,20 +511,20 @@ export function SeasonPlayerScatter({ players }: Props) {
   if (!players.length) return null;
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
       {/* ── Header ── */}
       <div className="px-5 pt-5 relative z-[1]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-3.5">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3.5">
           Season Player Comparison &middot; EPL 2025/26
         </p>
 
-        <p className="text-[12.5px] text-white/55 font-medium leading-snug mb-1">
+        <p className="text-[12.5px] text-text-primary/55 font-medium leading-snug mb-1">
           Compare every player on any two metrics. Tap a story preset to jump to a narrative, or pick your own axes.
         </p>
-        <p className="font-mono text-[10px] text-white/25 font-medium tracking-[1px] mb-2">
+        <p className="font-mono text-[10px] text-text-primary/25 font-medium tracking-[1px] mb-2">
           {filtered.length} of {players.length} players &middot; min {minMinutes}&apos;
           {teamFilter ? ` · ${teamFilter} only` : ""}
           {positionFilter !== "ALL" ? ` · ${positionFilter}` : ""}
@@ -542,9 +542,9 @@ export function SeasonPlayerScatter({ players }: Props) {
               onClick={() => handlePreset(preset)}
               className="px-2.5 py-1.5 rounded-full text-[9.5px] font-bold uppercase tracking-[1px] border transition-all"
               style={{
-                background: isActive ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
-                borderColor: isActive ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)",
-                color: isActive ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.5)",
+                background: isActive ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
+                borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.06)",
+                color: isActive ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.5)",
               }}
             >
               {preset.label}
@@ -556,11 +556,11 @@ export function SeasonPlayerScatter({ players }: Props) {
       {/* ── Axis selectors ── */}
       <div className="flex gap-2 px-5 pb-2.5 relative z-10">
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">X Axis</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">X Axis</span>
           <select
             value={xKey}
             onChange={(e) => handleAxisChange("x", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-white/[0.025] border border-white/[0.05] text-white/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-white/[0.1] transition-all"
+            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
             style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
           >
             {STAT_OPTIONS.map((o) => (
@@ -569,11 +569,11 @@ export function SeasonPlayerScatter({ players }: Props) {
           </select>
         </div>
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">Y Axis</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Y Axis</span>
           <select
             value={yKey}
             onChange={(e) => handleAxisChange("y", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-white/[0.025] border border-white/[0.05] text-white/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-white/[0.1] transition-all"
+            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
             style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
           >
             {STAT_OPTIONS.map((o) => (
@@ -589,9 +589,9 @@ export function SeasonPlayerScatter({ players }: Props) {
           onClick={() => { setPer90((p) => !p); setActivePreset(null); }}
           className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
           style={{
-            background: per90 ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
-            borderColor: per90 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.05)",
-            color: per90 ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.5)",
+            background: per90 ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
+            borderColor: per90 ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.05)",
+            color: per90 ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.5)",
           }}
         >
           {per90 ? "PER 90 ON" : "TOTALS"}
@@ -600,9 +600,9 @@ export function SeasonPlayerScatter({ players }: Props) {
           onClick={toggleCompareMode}
           className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
           style={{
-            background: compareMode ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.02)",
-            borderColor: compareMode ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.05)",
-            color: compareMode ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)",
+            background: compareMode ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
+            borderColor: compareMode ? "rgba(var(--fs-ink-rgb),0.18)" : "rgba(var(--fs-ink-rgb),0.05)",
+            color: compareMode ? "rgba(var(--fs-ink-rgb),0.9)" : "rgba(var(--fs-ink-rgb),0.5)",
           }}
         >
           {compareMode ? `COMPARE · ${pinned.length}/2` : "COMPARE"}
@@ -619,9 +619,9 @@ export function SeasonPlayerScatter({ players }: Props) {
               onClick={() => { setPositionFilter(opt.value); setSelected(null); }}
               className="flex-1 py-1.5 rounded-[7px] text-[10px] font-bold border transition-all"
               style={{
-                background: isActive ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.02)",
-                borderColor: isActive ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.05)",
-                color: isActive ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.45)",
+                background: isActive ? "rgba(var(--fs-ink-rgb),0.07)" : "rgba(var(--fs-ink-rgb),0.02)",
+                borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.14)" : "rgba(var(--fs-ink-rgb),0.05)",
+                color: isActive ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.45)",
               }}
             >
               {opt.label}
@@ -633,11 +633,11 @@ export function SeasonPlayerScatter({ players }: Props) {
       {/* ── Team filter rail (horizontally scrollable) ── */}
       <div className="pb-2.5 relative z-10">
         <div className="flex items-center justify-between px-5 mb-1.5">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">Team</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Team</span>
           {teamFilter && (
             <button
               onClick={() => handleTeamSelect(null)}
-              className="font-mono text-[10px] font-bold tracking-[1px] text-white/55 hover:text-white/85 transition-colors uppercase"
+              className="font-mono text-[10px] font-bold tracking-[1px] text-text-primary/55 hover:text-text-primary/85 transition-colors uppercase"
             >
               clear
             </button>
@@ -655,9 +655,9 @@ export function SeasonPlayerScatter({ players }: Props) {
             onClick={() => handleTeamSelect(null)}
             className="shrink-0 h-9 px-3 rounded-[9px] border text-[10px] font-bold uppercase tracking-[1px] transition-all flex items-center justify-center"
             style={{
-              background: teamFilter === null ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.02)",
-              borderColor: teamFilter === null ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.05)",
-              color: teamFilter === null ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)",
+              background: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.07)" : "rgba(var(--fs-ink-rgb),0.02)",
+              borderColor: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.05)",
+              color: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.9)" : "rgba(var(--fs-ink-rgb),0.5)",
             }}
           >
             All
@@ -672,8 +672,8 @@ export function SeasonPlayerScatter({ players }: Props) {
                 title={t.name}
                 className="shrink-0 h-9 w-9 rounded-[9px] border transition-all flex items-center justify-center relative"
                 style={{
-                  background: isActive ? `${col}22` : "rgba(255,255,255,0.02)",
-                  borderColor: isActive ? col : "rgba(255,255,255,0.05)",
+                  background: isActive ? `${col}22` : "rgba(var(--fs-ink-rgb),0.02)",
+                  borderColor: isActive ? col : "rgba(var(--fs-ink-rgb),0.05)",
                   boxShadow: isActive ? `0 0 0 1px ${col}55, 0 4px 14px ${col}33` : "none",
                 }}
               >
@@ -691,7 +691,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                     style={{ opacity: isActive ? 1 : 0.72, filter: isActive ? "none" : "saturate(0.85)" }}
                   />
                 ) : (
-                  <span className="font-mono text-[10px] font-extrabold text-white/70">
+                  <span className="font-mono text-[10px] font-extrabold text-text-primary/70">
                     {t.name.slice(0, 3).toUpperCase()}
                   </span>
                 )}
@@ -704,8 +704,8 @@ export function SeasonPlayerScatter({ players }: Props) {
       {/* ── Min minutes slider ── */}
       <div className="px-5 pb-3.5 relative z-10">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-white/45 uppercase">Min Minutes</span>
-          <span className="font-mono text-[10px] font-extrabold text-white/70">{minMinutes}&apos;</span>
+          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Min Minutes</span>
+          <span className="font-mono text-[10px] font-extrabold text-text-primary/70">{minMinutes}&apos;</span>
         </div>
         <input
           type="range"
@@ -714,17 +714,17 @@ export function SeasonPlayerScatter({ players }: Props) {
           step={90}
           value={minMinutes}
           onChange={(e) => { setMinMinutes(Number(e.target.value)); setSelected(null); }}
-          className="w-full h-1 rounded-full appearance-none cursor-pointer accent-white/70"
-          style={{ background: "rgba(255,255,255,0.08)" }}
+          className="w-full h-1 rounded-full appearance-none cursor-pointer accent-text-primary/70"
+          style={{ background: "rgba(var(--fs-ink-rgb),0.08)" }}
         />
       </div>
 
       {/* ── Chart ── */}
       <div
         ref={wrapRef}
-        className={`mx-2.5 rounded-xl overflow-visible relative bg-white/[0.012] border border-white/[0.04] p-1.5 ${zoom > 1 ? "cursor-grab active:cursor-grabbing select-none" : ""}`}
+        className={`mx-2.5 rounded-xl overflow-visible relative bg-text-primary/[0.012] border border-text-primary/[0.04] p-1.5 ${zoom > 1 ? "cursor-grab active:cursor-grabbing select-none" : ""}`}
         style={{
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.015)",
+          boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.015)",
           touchAction: zoom > 1 ? "none" : "auto",
           WebkitUserSelect: zoom > 1 ? "none" : "auto",
         }}
@@ -734,7 +734,7 @@ export function SeasonPlayerScatter({ players }: Props) {
         onPointerCancel={endDrag}
         onPointerLeave={endDrag}
       >
-        <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
+        <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
 
         <svg ref={svgRef} viewBox={`0 0 ${CW} ${CH}`} className="w-full block relative z-[1]" style={{ overflow: "visible" }}>
           <defs>
@@ -754,8 +754,8 @@ export function SeasonPlayerScatter({ players }: Props) {
             const y = sy(v);
             return (
               <g key={`yg-${i}`}>
-                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" />
-                <text x={ML - 6} y={y + 3} textAnchor="end" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(255,255,255,0.45)">
+                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(var(--fs-ink-rgb),0.04)" strokeWidth="0.5" />
+                <text x={ML - 6} y={y + 3} textAnchor="end" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.45)">
                   {fmtValue(v, yKey, per90)}
                 </text>
               </g>
@@ -766,8 +766,8 @@ export function SeasonPlayerScatter({ players }: Props) {
             const x = sx(v);
             return (
               <g key={`xg-${i}`}>
-                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" />
-                <text x={x} y={MT + PH + 14} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(255,255,255,0.45)">
+                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.04)" strokeWidth="0.5" />
+                <text x={x} y={MT + PH + 14} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.45)">
                   {fmtValue(v, xKey, per90)}
                 </text>
               </g>
@@ -775,11 +775,11 @@ export function SeasonPlayerScatter({ players }: Props) {
           })}
 
           {/* Axis lines */}
-          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(255,255,255,0.12)" strokeWidth="0.7" />
-          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(255,255,255,0.12)" strokeWidth="0.7" />
+          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth="0.7" />
+          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth="0.7" />
 
           {/* Axis labels */}
-          <text x={ML + PW / 2} y={CH - 4} textAnchor="middle" fontFamily="monospace" fontSize="9.5" fontWeight="700" fill="rgba(255,255,255,0.55)" letterSpacing="1.2">
+          <text x={ML + PW / 2} y={CH - 4} textAnchor="middle" fontFamily="monospace" fontSize="9.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.55)" letterSpacing="1.2">
             {LABELS[xKey].toUpperCase()}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " / 90" : ""}
           </text>
           <text
@@ -789,7 +789,7 @@ export function SeasonPlayerScatter({ players }: Props) {
             fontFamily="monospace"
             fontSize="9.5"
             fontWeight="700"
-            fill="rgba(255,255,255,0.55)"
+            fill="rgba(var(--fs-ink-rgb),0.55)"
             letterSpacing="1.2"
             transform={`rotate(-90 10 ${MT + PH / 2})`}
           >
@@ -797,24 +797,24 @@ export function SeasonPlayerScatter({ players }: Props) {
           </text>
 
           {/* Mean crosshair */}
-          <line x1={sx(xMean)} y1={MT} x2={sx(xMean)} y2={MT + PH} stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
-          <line x1={ML} y1={sy(yMean)} x2={ML + PW} y2={sy(yMean)} stroke="rgba(255,255,255,0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
-          <text x={sx(xMean) + 4} y={MT + 11} fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(255,255,255,0.45)">avg</text>
-          <text x={ML + PW - 3} y={sy(yMean) - 4} textAnchor="end" fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(255,255,255,0.45)">avg</text>
+          <line x1={sx(xMean)} y1={MT} x2={sx(xMean)} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
+          <line x1={ML} y1={sy(yMean)} x2={ML + PW} y2={sy(yMean)} stroke="rgba(var(--fs-ink-rgb),0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
+          <text x={sx(xMean) + 4} y={MT + 11} fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.45)">avg</text>
+          <text x={ML + PW - 3} y={sy(yMean) - 4} textAnchor="end" fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.45)">avg</text>
 
           {/* Quadrant labels */}
           {currentPreset && (
             <>
-              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
                 {currentPreset.quadrants[0]}
               </text>
-              <text x={ML + (sx(xMean) - ML) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={ML + (sx(xMean) - ML) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
                 {currentPreset.quadrants[1]}
               </text>
-              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
                 {currentPreset.quadrants[2]}
               </text>
-              <text x={ML + (sx(xMean) - ML) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.32)" letterSpacing="0.5">
+              <text x={ML + (sx(xMean) - ML) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
                 {currentPreset.quadrants[3]}
               </text>
             </>
@@ -834,7 +834,7 @@ export function SeasonPlayerScatter({ players }: Props) {
               return (
                 <line
                   x1={ax} y1={ay} x2={bx} y2={by}
-                  stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" strokeDasharray="3 3"
+                  stroke="rgba(var(--fs-ink-rgb),0.35)" strokeWidth="1.2" strokeDasharray="3 3"
                 />
               );
             })()}
@@ -862,8 +862,8 @@ export function SeasonPlayerScatter({ players }: Props) {
                   {(isSel || isPin) && (
                     <>
                       <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#seasonDotGlow)" />
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(255,255,255,0.5)" strokeWidth={2} />
-                      <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(255,255,255,0.92)">
+                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(var(--fs-ink-rgb),0.5)" strokeWidth={2} />
+                      <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(var(--fs-ink-rgb),0.92)">
                         {p.name}
                       </text>
                     </>
@@ -872,7 +872,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                     <>
                       <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.58} stroke="rgba(0,0,0,0.28)" strokeWidth={0.5} />
                       {labelY !== undefined && (
-                        <text x={cx} y={labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(255,255,255,0.62)">
+                        <text x={cx} y={labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.62)">
                           {surname}
                         </text>
                       )}
@@ -918,9 +918,9 @@ export function SeasonPlayerScatter({ players }: Props) {
                   style={{ opacity: canZoomOut ? 1 : 0.35 }}
                 >
                   <rect x={x2} y={yB} width={BW} height={BH} rx={4}
-                    fill="rgba(20,20,24,0.8)" stroke="rgba(255,255,255,0.12)" strokeWidth={0.8} />
+                    fill="rgba(20,20,24,0.8)" stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth={0.8} />
                   <line x1={x2 + 5} y1={yB + BH / 2} x2={x2 + BW - 5} y2={yB + BH / 2}
-                    stroke="rgba(255,255,255,0.75)" strokeWidth={1.5} strokeLinecap="round" />
+                    stroke="rgba(var(--fs-ink-rgb),0.75)" strokeWidth={1.5} strokeLinecap="round" />
                 </g>
                 {/* Plus button */}
                 <g
@@ -930,11 +930,11 @@ export function SeasonPlayerScatter({ players }: Props) {
                   style={{ opacity: canZoomIn ? 1 : 0.35 }}
                 >
                   <rect x={x1} y={yB} width={BW} height={BH} rx={4}
-                    fill="rgba(20,20,24,0.8)" stroke="rgba(255,255,255,0.12)" strokeWidth={0.8} />
+                    fill="rgba(20,20,24,0.8)" stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth={0.8} />
                   <line x1={x1 + 5} y1={yB + BH / 2} x2={x1 + BW - 5} y2={yB + BH / 2}
-                    stroke="rgba(255,255,255,0.75)" strokeWidth={1.5} strokeLinecap="round" />
+                    stroke="rgba(var(--fs-ink-rgb),0.75)" strokeWidth={1.5} strokeLinecap="round" />
                   <line x1={x1 + BW / 2} y1={yB + 5} x2={x1 + BW / 2} y2={yB + BH - 5}
-                    stroke="rgba(255,255,255,0.75)" strokeWidth={1.5} strokeLinecap="round" />
+                    stroke="rgba(var(--fs-ink-rgb),0.75)" strokeWidth={1.5} strokeLinecap="round" />
                 </g>
                 {/* Current zoom level */}
                 <text
@@ -944,7 +944,7 @@ export function SeasonPlayerScatter({ players }: Props) {
                   fontFamily="monospace"
                   fontSize="9"
                   fontWeight="700"
-                  fill="rgba(255,255,255,0.55)"
+                  fill="rgba(var(--fs-ink-rgb),0.55)"
                 >
                   {zoom}×
                 </text>
@@ -956,7 +956,7 @@ export function SeasonPlayerScatter({ players }: Props) {
         {/* Tooltip */}
         {hoveredPlayer && hovered && (
           <div
-            className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-white/[0.07] max-w-[230px] whitespace-nowrap"
+            className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-text-primary/[0.07] max-w-[230px] whitespace-nowrap"
             style={{
               left: tipPos.left,
               top: tipPos.top,
@@ -965,29 +965,29 @@ export function SeasonPlayerScatter({ players }: Props) {
               boxShadow: "0 8px 28px rgba(0,0,0,0.6)",
             }}
           >
-            <p className="text-[12px] font-extrabold text-white/90 mb-0.5">{hoveredPlayer.name}</p>
+            <p className="text-[12px] font-extrabold text-text-primary/90 mb-0.5">{hoveredPlayer.name}</p>
             <div className="flex items-center gap-1.5 mb-1.5">
               <span className="font-mono text-[9.5px] font-bold" style={{ color: (hoveredPlayer.colour_primary ?? "#888") + "ee" }}>
                 {hoveredPlayer.team_name ?? ""}
               </span>
-              <span className="font-mono text-[10px] font-semibold text-white/45">
+              <span className="font-mono text-[10px] font-semibold text-text-primary/45">
                 {hoveredPlayer.position_cat ?? ""} &middot; {hoveredPlayer.minutes_us ?? 0}&apos;
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-white/85">
+                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">
                   {fmtValue(statValue(hoveredPlayer, xKey, per90), xKey, per90)}
                 </p>
-                <p className="text-[10px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
+                <p className="text-[10px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">
                   {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
                 </p>
               </div>
               <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-white/85">
+                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">
                   {fmtValue(statValue(hoveredPlayer, yKey, per90), yKey, per90)}
                 </p>
-                <p className="text-[10px] font-semibold text-white/55 uppercase tracking-wide mt-0.5">
+                <p className="text-[10px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">
                   {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
                 </p>
               </div>
@@ -1006,7 +1006,7 @@ export function SeasonPlayerScatter({ players }: Props) {
         const xWinner = ax > bx ? "a" : ax < bx ? "b" : null;
         const yWinner = ay > by ? "a" : ay < by ? "b" : null;
         return (
-          <div className="mx-5 mt-3.5 mb-1 rounded-[12px] border border-white/[0.07] bg-white/[0.03] p-3 relative z-[1]">
+          <div className="mx-5 mt-3.5 mb-1 rounded-[12px] border border-text-primary/[0.07] bg-text-primary/[0.03] p-3 relative z-[1]">
             <div className="grid grid-cols-2 gap-3">
               {[a, b].map((p, idx) => {
                 const key = idx === 0 ? "a" : "b";
@@ -1016,25 +1016,25 @@ export function SeasonPlayerScatter({ players }: Props) {
                   <div key={p.lens_player_id} className="flex flex-col">
                     <div className="flex items-center gap-1.5 mb-1.5">
                       <div className="w-2 h-2 rounded-full shrink-0" style={{ background: p.colour_primary ?? "#888" }} />
-                      <p className="text-[11px] font-extrabold text-white/90 truncate">{p.name}</p>
+                      <p className="text-[11px] font-extrabold text-text-primary/90 truncate">{p.name}</p>
                     </div>
-                    <p className="font-mono text-[8.5px] font-semibold text-white/40 mb-1.5 truncate">
+                    <p className="font-mono text-[8.5px] font-semibold text-text-primary/40 mb-1.5 truncate">
                       {p.team_name} &middot; {p.position_cat ?? ""}
                     </p>
                     <div className="flex gap-2">
                       <div className="flex-1">
-                        <p className="text-[10px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
+                        <p className="text-[10px] uppercase tracking-wide font-semibold text-text-primary/45 mb-0.5">
                           {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
                         </p>
-                        <p className={`font-mono text-[13px] font-extrabold ${xW ? "text-white/95" : "text-white/50"}`}>
+                        <p className={`font-mono text-[13px] font-extrabold ${xW ? "text-text-primary/95" : "text-text-primary/50"}`}>
                           {xW && "▲ "}{fmtValue(idx === 0 ? ax : bx, xKey, per90)}
                         </p>
                       </div>
                       <div className="flex-1">
-                        <p className="text-[10px] uppercase tracking-wide font-semibold text-white/45 mb-0.5">
+                        <p className="text-[10px] uppercase tracking-wide font-semibold text-text-primary/45 mb-0.5">
                           {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
                         </p>
-                        <p className={`font-mono text-[13px] font-extrabold ${yW ? "text-white/95" : "text-white/50"}`}>
+                        <p className={`font-mono text-[13px] font-extrabold ${yW ? "text-text-primary/95" : "text-text-primary/50"}`}>
                           {yW && "▲ "}{fmtValue(idx === 0 ? ay : by, yKey, per90)}
                         </p>
                       </div>
@@ -1049,7 +1049,7 @@ export function SeasonPlayerScatter({ players }: Props) {
 
       {/* ── Compare-mode helper line (when pinned < 2) ── */}
       {compareMode && pinnedPlayers.length < 2 && (
-        <div className="mx-5 mt-3 mb-1 rounded-[10px] border border-dashed border-white/[0.08] bg-white/[0.015] px-3 py-2 text-[10px] font-medium text-white/45 text-center relative z-[1]">
+        <div className="mx-5 mt-3 mb-1 rounded-[10px] border border-dashed border-text-primary/[0.08] bg-text-primary/[0.015] px-3 py-2 text-[10px] font-medium text-text-primary/45 text-center relative z-[1]">
           {pinnedPlayers.length === 0
             ? "Tap any two players to compare them head-to-head."
             : `1 player pinned — pick one more to compare (currently: ${pinnedPlayers[0].name}).`}
@@ -1058,12 +1058,12 @@ export function SeasonPlayerScatter({ players }: Props) {
 
       {/* ── Legend ── */}
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center px-5 pt-3 pb-1.5 relative z-[1]">
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
-          <div className="w-2.5 h-2.5 rounded-full bg-white/50" />
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+          <div className="w-2.5 h-2.5 rounded-full bg-text-primary/50" />
           Player (team colour)
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-white/60">
-          <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(255,255,255,0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(255,255,255,0.5)" /></svg>
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+          <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(var(--fs-ink-rgb),0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(var(--fs-ink-rgb),0.5)" /></svg>
           Size = Minutes
         </div>
       </div>
@@ -1074,19 +1074,19 @@ export function SeasonPlayerScatter({ players }: Props) {
           wrapped in <Shareable>. Other viz add pb-12 on their inner card
           for the same purpose; here we push the insight bar up since the
           outer wrapper uses overflow-hidden. */}
-      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-white/[0.025] border border-white/[0.05] text-[10px] font-medium text-white/60 leading-relaxed relative z-[1]">
+      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-[10px] font-medium text-text-primary/60 leading-relaxed relative z-[1]">
         {insightPlayer ? (
           <span>
-            <strong className="text-white/85 font-extrabold">{insightPlayer.name}</strong>
+            <strong className="text-text-primary/85 font-extrabold">{insightPlayer.name}</strong>
             {" "}
             ({insightPlayer.team_name ?? ""}, {insightPlayer.minutes_us ?? 0}&apos;) &mdash;{" "}
-            <span className="font-mono font-bold text-[10.5px] text-white/85">
+            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">
               {fmtValue(statValue(insightPlayer, xKey, per90), xKey, per90)}
             </span>{" "}
             {LABELS[xKey]}
             {per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? "/90" : ""}
             ,{" "}
-            <span className="font-mono font-bold text-[10.5px] text-white/85">
+            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">
               {fmtValue(statValue(insightPlayer, yKey, per90), yKey, per90)}
             </span>{" "}
             {LABELS[yKey]}
@@ -1101,7 +1101,7 @@ export function SeasonPlayerScatter({ players }: Props) {
       </div>
 
       {/* Bottom accent */}
-      <div className="h-[2px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+      <div className="h-[2px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
     </div>
   );
 }

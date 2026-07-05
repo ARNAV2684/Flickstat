@@ -55,7 +55,7 @@ export function TrendingRail({ media }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3 px-0.5">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3 px-0.5">
         Trending This Week
       </p>
 
@@ -73,7 +73,7 @@ export function TrendingRail({ media }: Props) {
               rel="noopener noreferrer"
               className="group snap-start shrink-0 w-[260px] md:w-[300px]"
             >
-              <div className="relative aspect-video overflow-hidden rounded-lg bg-black/40 border border-white/[0.06] transition-all group-hover:border-white/[0.12]">
+              <div className="relative aspect-video overflow-hidden rounded-lg bg-black/40 border border-text-primary/[0.06] transition-all group-hover:border-text-primary/[0.12]">
                 {/* YouTube serves Shorts as 16:9 thumbs with pillarbox bars
                     on the sides. Scaling the image crops them out to show
                     just the video content. 16:9 content stays untouched. */}
@@ -87,15 +87,15 @@ export function TrendingRail({ media }: Props) {
                   }`}
                 />
                 {/* Duration bottom-right */}
-                <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white/90">
+                <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-primary/90">
                   {formatDuration(m.duration_seconds)}
                 </span>
               </div>
 
-              <p className="mt-2 line-clamp-2 text-[12px] md:text-[13px] font-medium text-white/85 leading-snug">
+              <p className="mt-2 line-clamp-2 text-[12px] md:text-[13px] font-medium text-text-primary/85 leading-snug">
                 {m.title}
               </p>
-              <p className="mt-0.5 text-[10px] md:text-[11px] text-white/35">
+              <p className="mt-0.5 text-[10px] md:text-[11px] text-text-primary/35">
                 {m.team_name} · {formatViews(m.view_count)} views
               </p>
             </a>
@@ -108,7 +108,7 @@ export function TrendingRail({ media }: Props) {
             type="button"
             aria-label="Scroll left"
             onClick={() => scrollByCards(-1)}
-            className="flex absolute left-1 md:left-0 top-[36%] -translate-y-1/2 md:-translate-x-1/2 z-10 w-7 h-7 md:w-9 md:h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-white/15 text-white/85 hover:bg-black/85 hover:text-white transition-all"
+            className="flex absolute left-1 md:left-0 top-[36%] -translate-y-1/2 md:-translate-x-1/2 z-10 w-7 h-7 md:w-9 md:h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-text-primary/15 text-text-primary/85 hover:bg-black/85 hover:text-text-primary transition-all"
           >
             <svg className="w-3 h-3 md:w-4 md:h-4" viewBox="0 0 16 16" fill="none">
               <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
@@ -122,7 +122,7 @@ export function TrendingRail({ media }: Props) {
             type="button"
             aria-label="Scroll right"
             onClick={() => scrollByCards(1)}
-            className="flex absolute right-1 md:right-0 top-[36%] -translate-y-1/2 md:translate-x-1/2 z-10 w-7 h-7 md:w-9 md:h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-white/15 text-white/85 hover:bg-black/85 hover:text-white transition-all"
+            className="flex absolute right-1 md:right-0 top-[36%] -translate-y-1/2 md:translate-x-1/2 z-10 w-7 h-7 md:w-9 md:h-9 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm ring-1 ring-text-primary/15 text-text-primary/85 hover:bg-black/85 hover:text-text-primary transition-all"
           >
             <svg className="w-3 h-3 md:w-4 md:h-4" viewBox="0 0 16 16" fill="none">
               <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />

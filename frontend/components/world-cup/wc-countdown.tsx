@@ -34,11 +34,11 @@ function remainingUntil(targetMs: number): Remaining | null {
 
 function Cell({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.07] bg-white/[0.02] px-3.5 py-3 md:px-5 md:py-4 text-center min-w-[68px] md:min-w-[84px]">
-      <div className="font-mono text-[30px] md:text-[40px] font-black text-white leading-none tabular-nums">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.07] bg-text-primary/[0.02] px-3.5 py-3 md:px-5 md:py-4 text-center min-w-[68px] md:min-w-[84px]">
+      <div className="font-mono text-[30px] md:text-[40px] font-black text-text-primary leading-none tabular-nums">
         {value}
       </div>
-      <div className="font-mono text-[11px] md:text-[12px] uppercase tracking-[2px] text-white/35 mt-2">
+      <div className="font-mono text-[11px] md:text-[12px] uppercase tracking-[2px] text-text-primary/35 mt-2">
         {label}
       </div>
     </div>

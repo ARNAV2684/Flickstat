@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit, Geist } from "next/font/google";
 import { Geist_Mono } from "next/font/google";
+import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { WcFixturesTicker } from "@/components/world-cup/wc-fixtures-ticker";
@@ -95,14 +96,19 @@ export default function RootLayout({
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3138525107521336"
           crossOrigin="anonymous"
         />
-        <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
-        <Header />
-        <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
-          {children}
-          <Footer />
-        </main>
-        <BottomNav />
-        <PwaInstallBanner />
+        {/* System preference by default (enableSystem); once a visitor picks
+            a theme via the header toggle it's persisted (localStorage) and
+            wins over the system preference from then on. */}
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
+          <Header />
+          <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
+            {children}
+            <Footer />
+          </main>
+          <BottomNav />
+          <PwaInstallBanner />
+        </ThemeProvider>
         <CustomCursor />
         <Analytics />
         <SpeedInsights />

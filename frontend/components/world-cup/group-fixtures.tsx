@@ -27,11 +27,11 @@ function TeamSide({
       className="object-contain shrink-0"
     />
   ) : (
-    <span className="w-6 h-6 rounded-full bg-white/10 shrink-0" />
+    <span className="w-6 h-6 rounded-full bg-text-primary/10 shrink-0" />
   );
 
   const name = (
-    <span className="text-[14px] font-semibold text-white/90 truncate">
+    <span className="text-[14px] font-semibold text-text-primary/90 truncate">
       {team?.country_name ?? "TBD"}
     </span>
   );
@@ -78,7 +78,7 @@ function FixtureRow({ fixture }: { fixture: WcGroupFixture }) {
       : `Match ${fixture.match_no} details`;
 
   return (
-    <div className="relative px-4 py-5 md:py-6 transition-colors hover:bg-white/[0.02]">
+    <div className="relative px-4 py-5 md:py-6 transition-colors hover:bg-text-primary/[0.02]">
       {/* Row-wide overlay link to the standalone match page. Team links
           below carry relative z-10 so they stay clickable above it. */}
       <Link
@@ -90,17 +90,17 @@ function FixtureRow({ fixture }: { fixture: WcGroupFixture }) {
       {/* Meta line: kickoff (or status) + stadium */}
       <div className="flex items-center justify-between mb-4">
         {finished ? (
-          <span className="font-mono text-[12px] uppercase tracking-wide text-white/40">
+          <span className="font-mono text-[12px] uppercase tracking-wide text-text-primary/40">
             Full time
           </span>
         ) : (
           <KickoffTime
             iso={fixture.kickoff_utc}
-            className="font-mono text-[12px] text-white/40"
+            className="font-mono text-[12px] text-text-primary/40"
           />
         )}
         {fixture.stadium && (
-          <span className="text-[12px] text-white/30 truncate pl-3">
+          <span className="text-[12px] text-text-primary/30 truncate pl-3">
             {fixture.stadium}
           </span>
         )}
@@ -112,11 +112,11 @@ function FixtureRow({ fixture }: { fixture: WcGroupFixture }) {
 
         <div className="shrink-0 w-[58px] text-center">
           {finished ? (
-            <span className="font-mono text-[16px] font-black text-white tracking-wider">
+            <span className="font-mono text-[16px] font-black text-text-primary tracking-wider">
               {fixture.home_score}-{fixture.away_score}
             </span>
           ) : (
-            <span className="font-mono text-[13px] font-bold uppercase tracking-wider text-white/30">
+            <span className="font-mono text-[13px] font-bold uppercase tracking-wider text-text-primary/30">
               vs
             </span>
           )}
@@ -133,10 +133,10 @@ export function GroupFixtures({ fixtures }: { fixtures: WcGroupFixture[] }) {
 
   return (
     <section>
-      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-white/25 mb-4">
+      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-text-primary/25 mb-4">
         Fixtures
       </p>
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden divide-y divide-white/[0.04]">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden divide-y divide-text-primary/[0.04]">
         {fixtures.map((f) => (
           <FixtureRow key={f.lens_wc_match_id} fixture={f} />
         ))}
