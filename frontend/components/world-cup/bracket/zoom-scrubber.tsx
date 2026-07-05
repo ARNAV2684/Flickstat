@@ -85,7 +85,7 @@ export function ZoomScrubber({
   };
 
   return (
-    <div className="rounded-[12px] border border-text-primary/[0.06] bg-[#1A1819]/85 px-3 py-2.5 backdrop-blur-md">
+    <div className="rounded-[12px] border border-text-primary/[0.06] bg-bg-card/90 px-3 py-2.5 backdrop-blur-md">
       {/* Row 1 — round tabs */}
       <div className="flex items-center justify-between">
         {ROUND_TABS.map((t) => {
