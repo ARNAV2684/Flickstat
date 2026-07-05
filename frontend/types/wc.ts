@@ -447,8 +447,9 @@ export interface WcLegendCard {
 
 export type WcHeroCategory = "scorer" | "creator" | "defender" | "keeper" | "rated";
 
-/** One Top Performers card — best in a category over the player's last 3
- *  finished matches, not tournament-long totals (get_wc_matchday_heroes). */
+/** One Top Performers card — the category winner is decided by the player's
+ *  last 3 finished matches (current form), but stat_value is always their
+ *  full tournament total, not the windowed sum (get_wc_matchday_heroes). */
 export interface WcHeroCard {
   category: WcHeroCategory;
   lens_wc_player_id: string;

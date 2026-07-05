@@ -23,13 +23,20 @@ import type { WcHeroCard, WcHeroCategory } from "@/types/wc";
  * the same hero VISUALIZATION the EPL homepage cards carry: each performer's
  * event map sits on the left, the player photo + headline stat on the right.
  *
- * Ranking is FORM, not career totals: `get_wc_matchday_heroes` aggregates
- * each player's stats over only their most recent 3 finished matches (a
- * rolling window per player, not a calendar window), so someone who exploded
- * in an early group match but has gone quiet since won't keep outranking
- * players who are in form right now.
+ * `get_wc_matchday_heroes` splits WHO wins a category from WHAT number is
+ * shown:
+ *   - Ranking key = the player's own last 3 finished matches, restricted to
+ *     players who've played within the last 7 days of the tournament's most
+ *     recent finished match (same recency window as the EPL "Gameweek Top X"
+ *     RPCs). This is what makes it a FORM read: a keeper whose team was
+ *     eliminated after the group stage — 3 good matches, then nothing —
+ *     can't keep beating a keeper who's still playing and in form.
+ *   - Displayed stat_value = the player's full TOURNAMENT total, always.
+ *     The last-3 window only decides who qualifies; it never shrinks the
+ *     headline number (a 7-goal scorer shows "7", not "4" just because 3 of
+ *     those 7 goals fall outside their most recent 3 matches).
  *
- *   Top Scorer    → shot map      (goals over the player's last 3 matches)
+ *   Top Scorer    → shot map      (goals, tournament total)
  *   Top Rated     → position-aware: keeper → save map · forward → shot map ·
  *                   defender → defensive map · midfielder → key-pass map,
  *                   and the headline number follows suit (saves / goals / …)
@@ -37,9 +44,8 @@ import type { WcHeroCard, WcHeroCategory } from "@/types/wc";
  *   Defensive Rock→ defensive-actions map
  *   Wall in Goal  → save map
  *
- * The event-map visualizations below (shot/pass/defensive/save) still plot
- * ALL of the player's WC events — only the ranking/headline-stat RPC is
- * windowed to last 3 matches; the map itself is unfiltered.
+ * The event-map visualizations below (shot/pass/defensive/save) plot ALL of
+ * the player's WC events regardless — only the ranking RPC is windowed.
  *
  * Data is the WC player-analysis layer (this player's BSD shots + WhoScored
  * events across all their WC matches), the same source the player page maps
