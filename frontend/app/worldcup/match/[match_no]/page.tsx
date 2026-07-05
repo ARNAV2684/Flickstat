@@ -7,6 +7,7 @@ import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
 import { resolveMatchTeams } from "@/lib/wc/bracket/tournament";
 import { getWcMatchKeyEvents, getWcMatchHighlights, getWcMatchOutcome } from "@/lib/queries/wc/match-analysis";
 import { getWcMatchVideos } from "@/lib/queries/wc/media";
+import { getWcPrematchContext } from "@/lib/queries/wc/prematch";
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
@@ -15,6 +16,12 @@ import { WcLiveRegion } from "@/components/world-cup/wc-live-region";
 import { WcLiveBall } from "@/components/world-cup/wc-live-ball";
 import { WcMatchOdds } from "@/components/world-cup/wc-match-odds";
 import { WcPrematchLineups } from "@/components/world-cup/wc-prematch-lineups";
+import { WcCountdown } from "@/components/world-cup/wc-countdown";
+import { WcPrematchStakes } from "@/components/world-cup/wc-prematch-stakes";
+import { WcRoadToHere } from "@/components/world-cup/wc-road-to-here";
+import { WcHistoryComparison } from "@/components/world-cup/wc-history-comparison";
+import { WcTacticalBreakdown } from "@/components/world-cup/wc-tactical-breakdown";
+import { WcPlayersToWatch } from "@/components/world-cup/wc-players-to-watch";
 import { PredictCta } from "@/components/predict/predict-cta";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 
@@ -44,6 +51,138 @@ export async function generateMetadata({
       match.stadium ? ` at ${match.stadium}` : ""
     }. Lineups, shot maps and stats once the match is played.`,
   };
+}
+
+import type { WcMatchDetail } from "@/types/wc";
+
+async function WcPrematchContent({
+  match,
+  matchNo,
+  homeName,
+  awayName,
+  homeColour,
+  awayColour,
+}: {
+  match: WcMatchDetail;
+  matchNo: number;
+  homeName: string;
+  awayName: string;
+  homeColour: string;
+  awayColour: string;
+}) {
+  const homeTeamId = match.home?.lens_wc_team_id ?? null;
+  const awayTeamId = match.away?.lens_wc_team_id ?? null;
+
+  const prematch =
+    homeTeamId && awayTeamId
+      ? await getWcPrematchContext(matchNo, homeTeamId, awayTeamId)
+      : null;
+
+  return (
+    <>
+      {/* Live region — only shows once match is actually in play */}
+      <WcLiveRegion
+        lensMatchId={match.lens_wc_match_id}
+        homeName={homeName}
+        awayName={awayName}
+      />
+      <WcLiveBall
+        lensMatchId={match.lens_wc_match_id}
+        homeColour={homeColour}
+        awayColour={awayColour}
+      />
+
+      {/* Confirmed lineups — shown at the top when available (~90 min pre-KO) */}
+      <WcPrematchLineups
+        matchNo={matchNo}
+        homeName={homeName}
+        awayName={awayName}
+        homeBadge={match.home?.badge_url ?? null}
+        awayBadge={match.away?.badge_url ?? null}
+        homeColour={homeColour}
+        awayColour={awayColour}
+      />
+
+      {/* Stakes — "Winner advances to Quarter-final" */}
+      {prematch && (
+        <WcPrematchStakes
+          stakes={prematch.stakes}
+          home={prematch.home}
+          away={prematch.away}
+        />
+      )}
+
+      {/* Countdown to kickoff */}
+      {match.kickoff_utc && (
+        <div className="flex flex-col items-center gap-3">
+          <p className="font-mono text-[10px] uppercase tracking-[2px] text-white/30">
+            Kickoff countdown
+          </p>
+          <WcCountdown target={match.kickoff_utc} />
+        </div>
+      )}
+
+      {/* Road to here — last 3 results per team */}
+      {prematch && (
+        <WcRoadToHere
+          home={prematch.home}
+          away={prematch.away}
+          homeColour={homeColour}
+          awayColour={awayColour}
+        />
+      )}
+
+      {/* Players to watch */}
+      {prematch && (
+        <WcPlayersToWatch
+          homeStars={prematch.homeStars}
+          awayStars={prematch.awayStars}
+          homeName={homeName}
+          awayName={awayName}
+          homeBadge={match.home?.badge_url ?? null}
+          awayBadge={match.away?.badge_url ?? null}
+          homeColour={homeColour}
+          awayColour={awayColour}
+        />
+      )}
+
+      {/* All-time WC pedigree comparison */}
+      {prematch && (
+        <WcHistoryComparison
+          home={prematch.home}
+          away={prematch.away}
+          homeColour={homeColour}
+          awayColour={awayColour}
+        />
+      )}
+
+      {/* Tactical breakdown — pass networks + pressing zones side by side */}
+      {prematch && (
+        <Suspense fallback={null}>
+          <WcTacticalBreakdown
+            home={prematch.home}
+            away={prematch.away}
+            homeColour={homeColour}
+            awayColour={awayColour}
+          />
+        </Suspense>
+      )}
+
+      {/* Odds */}
+      <WcMatchOdds
+        lensMatchId={match.lens_wc_match_id}
+        homeName={homeName}
+        awayName={awayName}
+        homeColour={homeColour}
+        awayColour={awayColour}
+      />
+
+      {/* Predict CTA */}
+      <Suspense fallback={null}>
+        <PredictCta matchNo={matchNo} />
+      </Suspense>
+    </>
+  );
 }
 
 export default async function WcMatchPage({
@@ -118,37 +257,14 @@ export default async function WcMatchPage({
               <WcMatchAnalysis match={match} />
             </>
           ) : (
-            <>
-              <WcLiveRegion
-                lensMatchId={match.lens_wc_match_id}
-                homeName={homeName}
-                awayName={awayName}
-              />
-              <WcLiveBall
-                lensMatchId={match.lens_wc_match_id}
-                homeColour={lightenIfVisible(match.home?.colour_primary ?? NEUTRAL)}
-                awayColour={lightenIfVisible(match.away?.colour_primary ?? NEUTRAL)}
-              />
-              <WcPrematchLineups
-                matchNo={n}
-                homeName={homeName}
-                awayName={awayName}
-                homeBadge={match.home?.badge_url ?? null}
-                awayBadge={match.away?.badge_url ?? null}
-                homeColour={homeColour}
-                awayColour={awayColour}
-              />
-              <WcMatchOdds
-                lensMatchId={match.lens_wc_match_id}
-                homeName={homeName}
-                awayName={awayName}
-                homeColour={homeColour}
-                awayColour={awayColour}
-              />
-              <Suspense fallback={null}>
-                <PredictCta matchNo={n} />
-              </Suspense>
-            </>
+            <WcPrematchContent
+              match={match}
+              matchNo={n}
+              homeName={homeName}
+              awayName={awayName}
+              homeColour={homeColour}
+              awayColour={awayColour}
+            />
           )}
         </div>
       </div>
