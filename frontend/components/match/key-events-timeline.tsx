@@ -21,11 +21,11 @@ function PlayerLink({
   slug: string | null;
   base: string;
 }) {
-  if (!slug) return <span className="text-white/75 font-semibold text-[12px]">{name}</span>;
+  if (!slug) return <span className="text-text-primary/75 font-semibold text-[12px]">{name}</span>;
   return (
     <Link
       href={`${base}${slug}`}
-      className="text-white/75 font-semibold text-[12px] hover:text-white/95 transition-colors"
+      className="text-text-primary/75 font-semibold text-[12px] hover:text-text-primary/95 transition-colors"
     >
       {name}
     </Link>
@@ -35,7 +35,7 @@ function PlayerLink({
 function EventIcon({ event }: { event: MatchKeyEvent }) {
   if (event.event_type === "Goal") {
     return (
-      <div className="w-[22px] h-[22px] rounded-full bg-white/[0.08] flex items-center justify-center text-[11px] shrink-0">
+      <div className="w-[22px] h-[22px] rounded-full bg-text-primary/[0.08] flex items-center justify-center text-[11px] shrink-0">
         ⚽
       </div>
     );
@@ -183,7 +183,7 @@ export function KeyEventsTimeline({
               background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
             }}
           />
-          <span className="font-mono text-[9px] font-semibold text-white/45 mt-0.5">
+          <span className="font-mono text-[9px] font-semibold text-text-primary/45 mt-0.5">
             {minuteLabel}
           </span>
         </div>
@@ -202,17 +202,17 @@ export function KeyEventsTimeline({
   };
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 relative overflow-hidden">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-4 relative">
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-4 relative">
         Key Events
       </p>
 
       <div className="relative">
         {/* Center line */}
-        <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.04] -translate-x-1/2" />
+        <div className="absolute left-1/2 top-0 bottom-0 w-px bg-text-primary/[0.04] -translate-x-1/2" />
 
         <div className="flex flex-col gap-1">{regular.map(renderRow)}</div>
 
@@ -220,13 +220,13 @@ export function KeyEventsTimeline({
           <>
             {/* Full Time → Extra Time boundary */}
             <div className="relative my-3 flex items-center gap-3">
-              <div className="h-px flex-1 bg-white/[0.07]" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/40">
+              <div className="h-px flex-1 bg-text-primary/[0.07]" />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/40">
                 Full Time
               </span>
-              <div className="h-px flex-1 bg-white/[0.07]" />
+              <div className="h-px flex-1 bg-text-primary/[0.07]" />
             </div>
-            <p className="relative mb-2 text-center font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/30">
+            <p className="relative mb-2 text-center font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/30">
               Extra Time
             </p>
             <div className="flex flex-col gap-1">

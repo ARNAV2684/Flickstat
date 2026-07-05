@@ -30,8 +30,8 @@ export function WcTabs({
               aria-pressed={isActive}
               className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-bold whitespace-nowrap border transition-all ${
                 isActive
-                  ? "text-white"
-                  : "bg-transparent border-white/[0.06] text-white/35 hover:text-white/60 hover:border-white/15"
+                  ? "text-text-primary"
+                  : "bg-transparent border-text-primary/[0.06] text-text-primary/35 hover:text-text-primary/60 hover:border-text-primary/15"
               }`}
               style={
                 isActive

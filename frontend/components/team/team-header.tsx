@@ -47,7 +47,7 @@ export function TeamHeader({ team }: Props) {
       className="relative rounded-[var(--radius-card)] overflow-hidden p-5 pb-5"
       style={{
         border: `1px solid ${colour}28`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 32px ${colour}20, 0 0 60px ${colour}10`,
+        boxShadow: `inset 0 1px 0 rgba(var(--fs-ink-rgb),0.06), 0 4px 32px ${colour}20, 0 0 60px ${colour}10`,
       }}
     >
       {/* ─── Layer 1: Solid team-colour base ─── */}
@@ -76,8 +76,8 @@ export function TeamHeader({ team }: Props) {
         className="absolute inset-0 pointer-events-none"
         style={{
           background: `
-            radial-gradient(ellipse 60% 80% at 18% 0%, rgba(255,255,255,0.10) 0%, transparent 55%),
-            linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.01) 30%, transparent 60%)
+            radial-gradient(ellipse 60% 80% at 18% 0%, rgba(var(--fs-ink-rgb),0.10) 0%, transparent 55%),
+            linear-gradient(180deg, rgba(var(--fs-ink-rgb),0.06) 0%, rgba(var(--fs-ink-rgb),0.01) 30%, transparent 60%)
           `,
         }}
       />
@@ -121,6 +121,8 @@ export function TeamHeader({ team }: Props) {
             </div>
           )}
 
+          {/* This card's own dark glass overlay (Layer 2) always stays dark
+              regardless of site theme, so its text stays literal white. */}
           <h1 className="text-2xl font-bold text-white whitespace-pre-line leading-tight">
             {team.name}
           </h1>
@@ -143,12 +145,12 @@ export function TeamHeader({ team }: Props) {
                   ? {
                       background: `${colour}1f`,
                       border: `1px solid ${colour}38`,
-                      boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 18px ${colour}20`,
+                      boxShadow: `inset 0 1px 0 rgba(var(--fs-ink-rgb),0.06), 0 0 18px ${colour}20`,
                     }
                   : {
-                      background: "rgba(255,255,255,0.035)",
-                      border: "1px solid rgba(255,255,255,0.06)",
-                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
+                      background: "rgba(var(--fs-ink-rgb),0.035)",
+                      border: "1px solid rgba(var(--fs-ink-rgb),0.06)",
+                      boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.04)",
                     }
               }
             >

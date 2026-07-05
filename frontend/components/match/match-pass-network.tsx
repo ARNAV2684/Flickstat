@@ -26,7 +26,7 @@ const mx = (wx: number) => P + (wx / 100) * FW;
 const my = (wy: number) => P + ((100 - wy) / 100) * FH; // flip y
 
 /* ── Pitch markings ── */
-const L = "rgba(255,255,255,0.04)";
+const L = "rgba(var(--fs-ink-rgb),0.04)";
 
 function PitchLines() {
   return (
@@ -34,7 +34,7 @@ function PitchLines() {
       <rect x={P} y={P} width={FW} height={FH} rx="3" fill="none" stroke={L} strokeWidth="0.6" />
       <line x1={P + FW / 2} y1={P} x2={P + FW / 2} y2={P + FH} stroke={L} strokeWidth="0.5" />
       <circle cx={P + FW / 2} cy={P + FH / 2} r={FH * 0.15} fill="none" stroke={L} strokeWidth="0.5" />
-      <circle cx={P + FW / 2} cy={P + FH / 2} r="1.5" fill="rgba(255,255,255,0.03)" />
+      <circle cx={P + FW / 2} cy={P + FH / 2} r="1.5" fill="rgba(var(--fs-ink-rgb),0.03)" />
       {/* Left box */}
       <rect x={P} y={P + (FH - FH * 0.62) / 2} width={FW * 0.16} height={FH * 0.62} fill="none" stroke={L} strokeWidth="0.4" />
       <rect x={P} y={P + (FH - FH * 0.28) / 2} width={FW * 0.055} height={FH * 0.28} fill="none" stroke={L} strokeWidth="0.4" />
@@ -103,7 +103,7 @@ function TeamNetwork({
 
   return (
     <div className="flex-1">
-      <div className="rounded-[10px] overflow-hidden relative border border-white/[0.04] bg-white/[0.01]">
+      <div className="rounded-[10px] overflow-hidden relative border border-text-primary/[0.04] bg-text-primary/[0.01]">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="w-full block"
@@ -198,7 +198,7 @@ function TeamNetwork({
                   fontFamily="monospace"
                   fontSize="8.5"
                   fontWeight="700"
-                  fill={`rgba(255,255,255,${labelOp})`}
+                  fill={`rgba(var(--fs-ink-rgb),${labelOp})`}
                   letterSpacing="0.3"
                   style={{ transition: "fill 0.25s ease" }}
                 >
@@ -218,7 +218,7 @@ function TeamNetwork({
           })}
         </svg>
 
-        <p className="absolute bottom-1 right-2.5 z-[3] font-mono font-bold text-[8.5px] text-white/40 tracking-wider">
+        <p className="absolute bottom-1 right-2.5 z-[3] font-mono font-bold text-[8.5px] text-text-primary/40 tracking-wider">
           Attack &rarr;
         </p>
       </div>
@@ -231,15 +231,15 @@ function TeamNetwork({
             onClick={() => setFilter(p.value)}
             className={`px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider transition-all border ${
               filter === p.value
-                ? "bg-white/5 border-white/[0.08] text-white/75"
-                : "bg-transparent border-white/5 text-white/40 hover:border-white/[0.08] hover:text-white/55"
+                ? "bg-text-primary/5 border-text-primary/[0.08] text-text-primary/75"
+                : "bg-transparent border-text-primary/5 text-text-primary/40 hover:border-text-primary/[0.08] hover:text-text-primary/55"
             }`}
           >
             {p.label}
           </button>
         ))}
         <span
-          className="ml-auto font-mono text-[8.5px] font-semibold uppercase tracking-[1.5px] text-white/[0.4] transition-opacity duration-500"
+          className="ml-auto font-mono text-[8.5px] font-semibold uppercase tracking-[1.5px] text-text-primary/[0.4] transition-opacity duration-500"
           style={{ opacity: hasInteracted ? 0 : 1 }}
         >
           Tap a player to focus
@@ -265,19 +265,19 @@ export function MatchPassNetwork({
   const awayPasses = passNetwork.away.players.reduce((s, p) => s + p.passes, 0);
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
       {/* Header */}
       <div className="px-5 pt-5 relative z-[1]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-3">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3">
           Pass Networks &middot; Match Analysis
         </p>
         <p className="text-[18px] font-extrabold tracking-tight mb-1">
           Passing Connections
         </p>
-        <p className="text-[10px] text-white/55 font-medium mb-4">
+        <p className="text-[10px] text-text-primary/55 font-medium mb-4">
           Average positions &middot; Node size = pass volume &middot; Line width = pair frequency
         </p>
       </div>
@@ -295,7 +295,7 @@ export function MatchPassNetwork({
             <span className="text-[12px] font-extrabold" style={{ color: `${homeColour}E6` }}>
               {homeTeam}
             </span>
-            <span className="font-mono text-[10px] font-bold text-white/55 ml-1">{homePasses} passes</span>
+            <span className="font-mono text-[10px] font-bold text-text-primary/55 ml-1">{homePasses} passes</span>
           </div>
           <TeamNetwork
             players={passNetwork.home.players}
@@ -315,7 +315,7 @@ export function MatchPassNetwork({
             <span className="text-[12px] font-extrabold" style={{ color: `${awayColour}E6` }}>
               {awayTeam}
             </span>
-            <span className="font-mono text-[10px] font-bold text-white/55 ml-1">{awayPasses} passes</span>
+            <span className="font-mono text-[10px] font-bold text-text-primary/55 ml-1">{awayPasses} passes</span>
           </div>
           <TeamNetwork
             players={passNetwork.away.players}
@@ -328,27 +328,27 @@ export function MatchPassNetwork({
       {/* Legend ── pb-12 reserves a 48px strip below the legend for the
           Shareable share button / watermark, above the bottom accent line. */}
       <div className="px-5 pt-3 pb-12 relative z-[1] space-y-2">
-        <p className="text-[9.5px] font-medium text-white/55 leading-relaxed">
+        <p className="text-[9.5px] font-medium text-text-primary/55 leading-relaxed">
           Player positions averaged across all successful passes. Node size = passes attempted; line width = pair frequency.
         </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[9px] font-semibold text-white/55">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[9px] font-semibold text-text-primary/55">
           <div className="flex items-center gap-1.5">
-            <svg width="20" height="10"><circle cx="5" cy="5" r="2" fill="rgba(255,255,255,0.5)" /><circle cx="15" cy="5" r="4" fill="rgba(255,255,255,0.5)" /></svg>
+            <svg width="20" height="10"><circle cx="5" cy="5" r="2" fill="rgba(var(--fs-ink-rgb),0.5)" /><circle cx="15" cy="5" r="4" fill="rgba(var(--fs-ink-rgb),0.5)" /></svg>
             Node = passes
           </div>
           <div className="flex items-center gap-1.5">
-            <svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="rgba(255,255,255,0.55)" strokeWidth="3" strokeLinecap="round" /></svg>
+            <svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="rgba(var(--fs-ink-rgb),0.55)" strokeWidth="3" strokeLinecap="round" /></svg>
             Frequent pair
           </div>
           <div className="flex items-center gap-1.5">
-            <svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="rgba(255,255,255,0.3)" strokeWidth="0.8" /></svg>
+            <svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="rgba(var(--fs-ink-rgb),0.3)" strokeWidth="0.8" /></svg>
             Rare pair
           </div>
         </div>
       </div>
 
       {/* Bottom accent */}
-      <div className="h-[2px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+      <div className="h-[2px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
     </div>
   );
 }

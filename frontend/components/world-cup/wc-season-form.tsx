@@ -18,7 +18,7 @@ import type { WcSeasonForm } from "@/types/wc";
 
 function HeaderCell({ label }: { label: string }) {
   return (
-    <span className="w-12 text-center font-mono text-[10px] uppercase tracking-wide text-white/30 shrink-0">
+    <span className="w-12 text-center font-mono text-[10px] uppercase tracking-wide text-text-primary/30 shrink-0">
       {label}
     </span>
   );
@@ -28,7 +28,7 @@ function CoreCell({ value, strong }: { value: string | number; strong?: boolean 
   return (
     <span
       className={`w-12 text-center font-mono text-[13px] shrink-0 ${
-        strong ? "font-black text-white" : "text-white/55"
+        strong ? "font-black text-text-primary" : "text-text-primary/55"
       }`}
     >
       {value}
@@ -38,11 +38,11 @@ function CoreCell({ value, strong }: { value: string | number; strong?: boolean 
 
 function DetailStat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg border border-white/[0.05] bg-white/[0.015] px-2.5 py-2">
-      <div className="font-mono text-[14px] font-bold text-white/90 tabular-nums leading-none">
+    <div className="rounded-lg border border-text-primary/[0.05] bg-text-primary/[0.015] px-2.5 py-2">
+      <div className="font-mono text-[14px] font-bold text-text-primary/90 tabular-nums leading-none">
         {value}
       </div>
-      <div className="font-mono text-[10px] uppercase tracking-wide text-white/35 mt-1">
+      <div className="font-mono text-[10px] uppercase tracking-wide text-text-primary/35 mt-1">
         {label}
       </div>
     </div>
@@ -138,9 +138,9 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
         Club season form
       </h2>
 
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
-        <div className="flex items-center px-3 py-2.5 border-b border-white/[0.05]">
-          <span className="flex-1 min-w-0 font-mono text-[11px] uppercase tracking-wide text-white/30">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
+        <div className="flex items-center px-3 py-2.5 border-b border-text-primary/[0.05]">
+          <span className="flex-1 min-w-0 font-mono text-[11px] uppercase tracking-wide text-text-primary/30">
             Competition
           </span>
           <HeaderCell label="Played" />
@@ -150,14 +150,14 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
           <span className="w-5 shrink-0" />
         </div>
 
-        <div className="divide-y divide-white/[0.04]">
+        <div className="divide-y divide-text-primary/[0.04]">
           {form.map((r) => {
             const apps = `${r.appsStarted}${r.appsSub > 0 ? `(${r.appsSub})` : ""}`;
             const detail = hasDetail(r);
             const isOpen = detail && open.has(r.competition);
             const rowContent = (
               <>
-                <span className="flex-1 min-w-0 text-[14px] font-semibold text-white/90 truncate">
+                <span className="flex-1 min-w-0 text-[14px] font-semibold text-text-primary/90 truncate">
                   {r.competition}
                 </span>
                 <CoreCell value={apps} />
@@ -171,7 +171,7 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
                       height="12"
                       viewBox="0 0 16 16"
                       fill="none"
-                      className={`text-white/40 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                      className={`text-text-primary/40 transition-transform ${isOpen ? "rotate-180" : ""}`}
                     >
                       <path
                         d="M4 6l4 4 4-4"
@@ -192,7 +192,7 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
                     type="button"
                     onClick={() => toggle(r.competition)}
                     aria-expanded={isOpen}
-                    className="w-full flex items-center px-3 py-3 text-left transition-colors hover:bg-white/[0.02]"
+                    className="w-full flex items-center px-3 py-3 text-left transition-colors hover:bg-text-primary/[0.02]"
                   >
                     {rowContent}
                   </button>
@@ -207,7 +207,7 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
       </div>
 
       {footnotes.length > 0 && (
-        <p className="mt-2 font-mono text-[11px] text-white/25">
+        <p className="mt-2 font-mono text-[11px] text-text-primary/25">
           {footnotes.join(" · ")}
         </p>
       )}

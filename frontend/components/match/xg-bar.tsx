@@ -29,11 +29,11 @@ export function XgBar({
   const homePct = (homeXg / totalXg) * 100;
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 relative overflow-hidden">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-3 relative">
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3 relative">
         Expected Goals
       </p>
 
@@ -48,10 +48,10 @@ export function XgBar({
             >
               {homeXg.toFixed(2)}
             </span>
-            <span className="text-white/45 text-[10px] font-mono font-bold ml-1.5">xG</span>
+            <span className="text-text-primary/45 text-[10px] font-mono font-bold ml-1.5">xG</span>
           </div>
           <div className="text-right">
-            <span className="text-white/45 text-[10px] font-mono font-bold mr-1.5">xG</span>
+            <span className="text-text-primary/45 text-[10px] font-mono font-bold mr-1.5">xG</span>
             <span
               className="font-mono font-bold text-[20px] leading-none"
               style={{ color: `${awayColour}CC` }}
@@ -62,7 +62,7 @@ export function XgBar({
         </div>
 
         {/* Bar */}
-        <div className="flex h-[6px] rounded-full overflow-hidden bg-white/[0.04]">
+        <div className="flex h-[6px] rounded-full overflow-hidden bg-text-primary/[0.04]">
           <div
             className="rounded-full transition-all duration-500"
             style={{
@@ -81,8 +81,8 @@ export function XgBar({
 
         {/* Team names below bar */}
         <div className="flex items-center justify-between mt-2">
-          <span className="text-[10px] text-white/55 font-semibold">{homeTeam}</span>
-          <span className="text-[10px] text-white/55 font-semibold">{awayTeam}</span>
+          <span className="text-[10px] text-text-primary/55 font-semibold">{homeTeam}</span>
+          <span className="text-[10px] text-text-primary/55 font-semibold">{awayTeam}</span>
         </div>
       </div>
     </div>

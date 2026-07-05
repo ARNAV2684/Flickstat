@@ -31,7 +31,7 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
 
   const inner = (
     <div
-      className="relative h-full rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] px-4 py-3.5 transition-colors hover:bg-white/[0.03] overflow-hidden"
+      className="relative h-full rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] px-4 py-3.5 transition-colors hover:bg-text-primary/[0.03] overflow-hidden"
       style={
         lead
           ? { background: `linear-gradient(110deg, ${colour}10, transparent 55%)` }
@@ -40,11 +40,11 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
     >
       <div className="flex items-center gap-3">
         {/* Photo */}
-        <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-white/[0.03] border border-white/[0.05] shrink-0">
+        <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-text-primary/[0.03] border border-text-primary/[0.05] shrink-0">
           {p.photo_url ? (
             <Image src={p.photo_url} alt={p.full_name} fill sizes="48px" className="object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-white/15 text-lg font-bold">
+            <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-lg font-bold">
               {p.full_name.charAt(0)}
             </div>
           )}
@@ -52,12 +52,12 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
 
         {/* Identity */}
         <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-bold text-white/90 truncate">{p.full_name}</p>
+          <p className="text-[14px] font-bold text-text-primary/90 truncate">{p.full_name}</p>
           <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
             {p.nation_badge && (
               <Image src={p.nation_badge} alt="" width={13} height={13} className="object-contain shrink-0" />
             )}
-            <span className="text-[11px] text-white/30 truncate">{metaBits.join(" · ")}</span>
+            <span className="text-[11px] text-text-primary/30 truncate">{metaBits.join(" · ")}</span>
           </div>
         </div>
 
@@ -69,7 +69,7 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
           >
             {ordinal(p.tournament_no)}
           </p>
-          <p className="font-mono text-[9px] uppercase tracking-[1.5px] text-white/25 mt-1">
+          <p className="font-mono text-[9px] uppercase tracking-[1.5px] text-text-primary/25 mt-1">
             World Cup
           </p>
         </div>
@@ -101,10 +101,10 @@ export function WcLastDance({ legends }: { legends: WcLegendCard[] }) {
     <section>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <div>
-          <h2 className="text-[18px] font-black tracking-tight text-white">
+          <h2 className="text-[18px] font-black tracking-tight text-text-primary">
             The Icons
           </h2>
-          <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mt-1">
+          <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mt-1">
             legends chasing one final World Cup
           </p>
         </div>

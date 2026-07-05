@@ -116,7 +116,7 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
 
   return (
     <section>
-      <h2 className="mb-3 font-mono text-[11px] uppercase tracking-[2.5px] text-white/25">
+      <h2 className="mb-3 font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
         Match analysis
       </h2>
 
@@ -313,11 +313,11 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
           {PENDING_VIEWS.map((v) => (
             <div
               key={v.title}
-              className="rounded-[var(--radius-card)] border border-dashed border-white/[0.1] bg-white/[0.012] p-5 text-center"
+              className="rounded-[var(--radius-card)] border border-dashed border-text-primary/[0.1] bg-text-primary/[0.012] p-5 text-center"
             >
-              <p className="text-[14px] font-semibold text-white/70">{v.title}</p>
-              <p className="mt-1 text-[12px] text-white/35">{v.desc}</p>
-              <p className="mt-3 font-mono text-[11px] uppercase tracking-wide text-white/30">
+              <p className="text-[14px] font-semibold text-text-primary/70">{v.title}</p>
+              <p className="mt-1 text-[12px] text-text-primary/35">{v.desc}</p>
+              <p className="mt-3 font-mono text-[11px] uppercase tracking-wide text-text-primary/30">
                 {match.status === "finished" ? "Coming soon" : "Available after kickoff"}
               </p>
             </div>

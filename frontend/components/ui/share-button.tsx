@@ -69,8 +69,8 @@ export function ShareButton({
       onClick={handleShare}
       data-cursor="wrap"
       className={`${padding} rounded-full transition-all duration-200 group
-        bg-white/[0.04] hover:bg-white/[0.1] active:scale-90
-        border border-white/[0.06] hover:border-white/[0.15]`}
+        bg-text-primary/[0.04] hover:bg-text-primary/[0.1] active:scale-90
+        border border-text-primary/[0.06] hover:border-text-primary/[0.15]`}
       style={
         colour
           ? ({ "--share-accent": `${colour}cc` } as React.CSSProperties)
@@ -103,7 +103,7 @@ export function ShareButton({
           height={iconSize}
           viewBox="0 0 16 16"
           fill="none"
-          className="text-white/30 group-hover:text-white/60 transition-colors"
+          className="text-text-primary/30 group-hover:text-text-primary/60 transition-colors"
         >
           <path
             d="M8 2v8M4.5 5.5L8 2l3.5 3.5"

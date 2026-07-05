@@ -83,7 +83,7 @@ export function MatchList({ matches, teamName, teamMatchNames }: Props) {
 
   return (
     <div ref={containerRef} className="space-y-1">
-      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-4">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-4">
         Premier League &middot; 2025/26 Timeline
       </p>
 
@@ -110,11 +110,11 @@ export function MatchList({ matches, teamName, teamMatchNames }: Props) {
               {/* Label if this is the transition to upcoming */}
               {isFocus && !isUpcoming && idx < allMatches.length - 1 && (
                 <div className="py-4 flex items-center gap-4 opacity-50">
-                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-white/5 to-transparent" />
-                  <span className="font-mono text-[9px] font-black text-white/20 tracking-[4px] uppercase">
+                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-text-primary/5 to-transparent" />
+                  <span className="font-mono text-[9px] font-black text-text-primary/20 tracking-[4px] uppercase">
                     Upcoming Fixtures
                   </span>
-                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-white/5 to-transparent" />
+                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-text-primary/5 to-transparent" />
                 </div>
               )}
             </div>
@@ -139,9 +139,9 @@ function MatchRow({
   const awayName = displayTeamName(match.away_team);
 
   const inner = (
-    <div className={`flex items-center gap-2 py-[10px] border-b border-white/[0.03] relative ${href ? "hover:bg-white/[0.02] transition-colors -mx-2 px-2 rounded-lg" : ""}`}>
+    <div className={`flex items-center gap-2 py-[10px] border-b border-text-primary/[0.03] relative ${href ? "hover:bg-text-primary/[0.02] transition-colors -mx-2 px-2 rounded-lg" : ""}`}>
       {/* Date */}
-      <span className="font-mono text-[9px] text-white/20 w-[60px] shrink-0">
+      <span className="font-mono text-[9px] text-text-primary/20 w-[60px] shrink-0">
         {shortDate(match.match_date)}
       </span>
 
@@ -154,7 +154,7 @@ function MatchRow({
             className="w-[20px] h-[20px] shrink-0 object-contain"
           />
         )}
-        <span className="text-[10px] leading-[1.15] text-white/50 max-w-[110px] text-right line-clamp-2">
+        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] text-right line-clamp-2">
           {homeName}
         </span>
       </div>
@@ -162,17 +162,17 @@ function MatchRow({
       {/* Score */}
       <div className="w-[52px] text-center shrink-0">
         {played ? (
-          <span className="font-mono font-bold text-[11px] text-white/70 whitespace-nowrap">
+          <span className="font-mono font-bold text-[11px] text-text-primary/70 whitespace-nowrap">
             {match.home_score} - {match.away_score}
           </span>
         ) : (
-          <span className="font-mono text-[10px] text-white/20">vs</span>
+          <span className="font-mono text-[10px] text-text-primary/20">vs</span>
         )}
       </div>
 
       {/* Away side */}
       <div className="flex items-center gap-1.5 min-w-0 flex-1">
-        <span className="text-[10px] leading-[1.15] text-white/50 max-w-[110px] line-clamp-2">
+        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] line-clamp-2">
           {awayName}
         </span>
         {match.away_badge && (
@@ -188,7 +188,7 @@ function MatchRow({
       <div
         className="w-[6px] h-[6px] rounded-full shrink-0"
         style={{
-          backgroundColor: result ? resultColour[result] : "rgba(255,255,255,0.1)",
+          backgroundColor: result ? resultColour[result] : "rgba(var(--fs-ink-rgb),0.1)",
         }}
       />
     </div>

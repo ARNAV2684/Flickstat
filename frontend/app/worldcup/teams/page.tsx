@@ -62,7 +62,7 @@ export default function WorldCupTeamsPage() {
             alt="FIFA World Cup 2026"
             className="h-8 w-auto opacity-80"
           />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-white/50">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-text-primary/50">
             World Cup 2026
           </span>
         </div>
@@ -70,10 +70,10 @@ export default function WorldCupTeamsPage() {
 
       {/* Page heading */}
       <header className="mb-6 md:mb-8">
-        <p className="mb-2 font-mono text-[11px] uppercase tracking-[2.5px] text-white/25">
+        <p className="mb-2 font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
           Teams
         </p>
-        <h1 className="text-[26px] font-black tracking-tight text-white/90 md:text-[32px]">
+        <h1 className="text-[26px] font-black tracking-tight text-text-primary/90 md:text-[32px]">
           All 48 Nations
         </h1>
       </header>

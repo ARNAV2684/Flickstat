@@ -28,14 +28,14 @@ export function XgSplits({ xgTable }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-1">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-1">
         xG Performance
       </p>
-      <p className="text-[10px] text-white/25 mb-3">
+      <p className="text-[10px] text-text-primary/25 mb-3">
         How teams perform vs what the stats predict. Green = overperforming, red = underperforming.
       </p>
 
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {visible.map((row) => (
           <XgRow key={row.lens_team_id} row={row} maxXg={maxXg} />
         ))}
@@ -44,7 +44,7 @@ export function XgSplits({ xgTable }: Props) {
         {hasMore && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="w-full py-2.5 font-mono text-[10px] font-semibold text-white/30 hover:text-white/50 transition-colors border-t border-white/[0.04]"
+            className="w-full py-2.5 font-mono text-[10px] font-semibold text-text-primary/30 hover:text-text-primary/50 transition-colors border-t border-text-primary/[0.04]"
           >
             {expanded ? "Show Less" : `Show All ${xgTable.length} Teams`}
           </button>
@@ -63,7 +63,7 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
   return (
     <Link href={`/team/${slug}`} className="block">
       <div
-        className="px-4 py-3 transition-colors hover:bg-white/[0.02] border-b border-white/[0.03]"
+        className="px-4 py-3 transition-colors hover:bg-text-primary/[0.02] border-b border-text-primary/[0.03]"
         style={{ borderLeft: `3px solid ${colour}` }}
       >
         {/* Row 1: Team name + xG Diff */}
@@ -72,7 +72,7 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
             {row.badge_url && (
               <Image src={row.badge_url} alt="" width={20} height={20} className="object-contain shrink-0" />
             )}
-            <span className="text-[13px] font-bold text-white/80 truncate">
+            <span className="text-[13px] font-bold text-text-primary/80 truncate">
               {row.team_name}
             </span>
           </div>
@@ -91,15 +91,15 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
         <div className="flex flex-col gap-1.5">
           {/* For line */}
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-white/25 w-[48px] shrink-0 whitespace-nowrap">For</span>
-            <span className="font-mono text-[11px] font-semibold text-white/40">
+            <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-text-primary/25 w-[48px] shrink-0 whitespace-nowrap">For</span>
+            <span className="font-mono text-[11px] font-semibold text-text-primary/40">
               {row.xg_for.toFixed(1)}
             </span>
-            <span className="text-[10px] text-white/15">→</span>
-            <span className="font-mono text-[12px] font-bold text-white/70">
+            <span className="text-[10px] text-text-primary/15">→</span>
+            <span className="font-mono text-[12px] font-bold text-text-primary/70">
               {row.goals_for}
             </span>
-            <span className="font-mono text-[10px] text-white/20">actual</span>
+            <span className="font-mono text-[10px] text-text-primary/20">actual</span>
             <span
               className="font-mono text-[10px] font-bold ml-auto"
               style={{
@@ -112,15 +112,15 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
 
           {/* Against line */}
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-white/25 w-[48px] shrink-0 whitespace-nowrap">Against</span>
-            <span className="font-mono text-[11px] font-semibold text-white/40">
+            <span className="font-mono text-[10px] uppercase tracking-[0.5px] text-text-primary/25 w-[48px] shrink-0 whitespace-nowrap">Against</span>
+            <span className="font-mono text-[11px] font-semibold text-text-primary/40">
               {row.xg_against.toFixed(1)}
             </span>
-            <span className="text-[10px] text-white/15">→</span>
-            <span className="font-mono text-[12px] font-bold text-white/70">
+            <span className="text-[10px] text-text-primary/15">→</span>
+            <span className="font-mono text-[12px] font-bold text-text-primary/70">
               {row.goals_against}
             </span>
-            <span className="font-mono text-[10px] text-white/20">actual</span>
+            <span className="font-mono text-[10px] text-text-primary/20">actual</span>
             <span
               className="font-mono text-[10px] font-bold ml-auto"
               style={{
@@ -134,7 +134,7 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
 
         {/* Diverging bar */}
         <div className="flex gap-0.5 mt-2 h-[3px]">
-          <div className="flex-1 bg-white/[0.04] rounded-full overflow-hidden flex justify-end">
+          <div className="flex-1 bg-text-primary/[0.04] rounded-full overflow-hidden flex justify-end">
             <div
               className="h-full rounded-full"
               style={{
@@ -143,7 +143,7 @@ function XgRow({ row, maxXg }: { row: XgTableRow; maxXg: number }) {
               }}
             />
           </div>
-          <div className="flex-1 bg-white/[0.04] rounded-full overflow-hidden">
+          <div className="flex-1 bg-text-primary/[0.04] rounded-full overflow-hidden">
             <div
               className="h-full rounded-full"
               style={{

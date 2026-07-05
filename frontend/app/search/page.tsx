@@ -24,7 +24,7 @@ interface PageProps {
 }
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/15 px-1 mb-1">
+  <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/15 px-1 mb-1">
     {children}
   </p>
 );
@@ -79,7 +79,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
               </p>
 
               {mode === "matches" ? (
-                <div className="divide-y divide-white/[0.04]">
+                <div className="divide-y divide-text-primary/[0.04]">
                   {matches.map((m) => (
                     <WcMatchCard key={m.match_no} match={m} />
                   ))}
@@ -89,7 +89,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
                   {nations.length > 0 && (
                     <div className="mb-4">
                       <SectionLabel>Nations</SectionLabel>
-                      <div className="divide-y divide-white/[0.04]">
+                      <div className="divide-y divide-text-primary/[0.04]">
                         {nations.map((team) => (
                           <WcNationCard key={team.lens_wc_team_id} team={team} />
                         ))}
@@ -100,7 +100,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
                   {players.length > 0 && (
                     <div>
                       {nations.length > 0 && <SectionLabel>Players</SectionLabel>}
-                      <div className="divide-y divide-white/[0.04]">
+                      <div className="divide-y divide-text-primary/[0.04]">
                         {players.map((player) => (
                           <PlayerSearchCard key={player.lens_player_id} player={player} />
                         ))}

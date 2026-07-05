@@ -52,27 +52,27 @@ function MatchCell({ m }: { m: WcFixtureRow }) {
   return (
     <Link
       href={wcMatchHref(m.match_no)}
-      className="group flex items-center gap-2 rounded-md px-3 transition-colors hover:bg-white/[0.04]"
+      className="group flex items-center gap-2 rounded-md px-3 transition-colors hover:bg-text-primary/[0.04]"
       aria-label={`${m.home_country} vs ${m.away_country}`}
     >
       <span className="flex items-center gap-1.5">
         <TeamBadge url={m.home_badge} colour={m.home_colour} />
-        <span className="font-mono text-[12px] font-semibold uppercase tracking-wide text-white/70 transition-colors group-hover:text-white/90">
+        <span className="font-mono text-[12px] font-semibold uppercase tracking-wide text-text-primary/70 transition-colors group-hover:text-text-primary/90">
           {m.home_fifa ?? m.home_country}
         </span>
       </span>
-      <span className="font-mono text-[10px] uppercase text-white/30">vs</span>
+      <span className="font-mono text-[10px] uppercase text-text-primary/30">vs</span>
       <span className="flex items-center gap-1.5">
-        <span className="font-mono text-[12px] font-semibold uppercase tracking-wide text-white/70 transition-colors group-hover:text-white/90">
+        <span className="font-mono text-[12px] font-semibold uppercase tracking-wide text-text-primary/70 transition-colors group-hover:text-text-primary/90">
           {m.away_fifa ?? m.away_country}
         </span>
         <TeamBadge url={m.away_badge} colour={m.away_colour} />
       </span>
-      <span aria-hidden className="h-3 w-px bg-white/10" />
+      <span aria-hidden className="h-3 w-px bg-text-primary/10" />
       <KickoffTime
         iso={m.kickoff_utc}
         compact
-        className="font-mono text-[11px] text-white/45 whitespace-nowrap"
+        className="font-mono text-[11px] text-text-primary/45 whitespace-nowrap"
       />
     </Link>
   );
@@ -90,9 +90,10 @@ export async function WcFixturesTicker() {
   if (fixtures.length === 0) return null;
 
   return (
-    <div className="sticky top-0 z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated bg-[#1A1819]">
-      {/* Subtle WC brand-colour wash over the warm base (no dark overlay
-          needed — the base is already dark, labels stay legible). */}
+    <div className="sticky top-0 z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated bg-bg-primary">
+      {/* Subtle WC brand-colour wash over the warm base — themed with the
+          rest of the chrome (this ticker is meant to read as part of the
+          header stack, not a fixed dark bar). */}
       <div
         aria-hidden
         className="absolute inset-0 pointer-events-none"

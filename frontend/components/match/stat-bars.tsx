@@ -75,11 +75,11 @@ export function StatBars({
     // a solid horizontal bar flush to the content edge, so the default
     // pb-12 (48px) felt cramped here — extra space disambiguates the last
     // stat row from the share affordance below.
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 pb-16 relative overflow-hidden">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 pb-16 relative overflow-hidden">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-4 relative">
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-4 relative">
         {heading}
       </p>
 
@@ -117,17 +117,17 @@ export function StatBars({
               <div className="flex items-center justify-between mb-1">
                 <span
                   className={`font-mono text-[12px] ${
-                    homeHigher ? "text-white/70 font-bold" : "text-white/35"
+                    homeHigher ? "text-text-primary/70 font-bold" : "text-text-primary/35"
                   }`}
                 >
                   {formatVal(row.home, row.isPercent)}
                 </span>
-                <span className="text-[10px] text-white/50 font-semibold uppercase tracking-wide">
+                <span className="text-[10px] text-text-primary/50 font-semibold uppercase tracking-wide">
                   {row.label}
                 </span>
                 <span
                   className={`font-mono text-[12px] ${
-                    awayHigher ? "text-white/70 font-bold" : "text-white/35"
+                    awayHigher ? "text-text-primary/70 font-bold" : "text-text-primary/35"
                   }`}
                 >
                   {formatVal(row.away, row.isPercent)}
@@ -135,7 +135,7 @@ export function StatBars({
               </div>
 
               {/* Bar */}
-              <div className="flex h-[5px] rounded-full overflow-hidden bg-white/[0.04] gap-[1px]">
+              <div className="flex h-[5px] rounded-full overflow-hidden bg-text-primary/[0.04] gap-[1px]">
                 <div
                   className="rounded-full transition-all duration-500"
                   style={{

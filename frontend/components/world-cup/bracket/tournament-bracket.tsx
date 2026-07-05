@@ -321,9 +321,10 @@ export function TournamentBracket({ data }: { data: TournamentData }) {
             handlers={handlers}
           />
         </div>
-        {/* edge fades hint there's more to pan to */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#1A1819] to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#1A1819] to-transparent" />
+        {/* edge fades hint there's more to pan to — fade into the page's own
+            background so this reads correctly in both themes */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[var(--color-bg-primary)] to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--color-bg-primary)] to-transparent" />
       </div>
 
       <Hint />

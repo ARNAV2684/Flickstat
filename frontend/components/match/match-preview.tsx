@@ -33,12 +33,12 @@ function FormTiles({ form }: { form: string }) {
           ch === "W"
             ? "rgba(74,222,128,0.7)"
             : ch === "D"
-              ? "rgba(255,255,255,0.25)"
+              ? "rgba(var(--fs-ink-rgb),0.25)"
               : "rgba(248,113,113,0.65)";
         return (
           <span
             key={i}
-            className="w-[18px] h-[18px] rounded-[4px] flex items-center justify-center text-[9px] font-black text-white/90"
+            className="w-[18px] h-[18px] rounded-[4px] flex items-center justify-center text-[9px] font-black text-text-primary/90"
             style={{ background: bg }}
           >
             {ch}
@@ -67,17 +67,17 @@ function ComparisonRow({
     <div className="flex items-center py-1.5">
       <span
         className={`flex-1 text-right font-mono text-[13px] font-bold tabular-nums ${
-          homeHighlight ? "text-white/80" : "text-white/45"
+          homeHighlight ? "text-text-primary/80" : "text-text-primary/45"
         }`}
       >
         {homeVal}
       </span>
-      <span className="w-[100px] text-center text-[9px] uppercase tracking-[1.5px] text-white/20 font-semibold">
+      <span className="w-[100px] text-center text-[9px] uppercase tracking-[1.5px] text-text-primary/20 font-semibold">
         {label}
       </span>
       <span
         className={`flex-1 text-left font-mono text-[13px] font-bold tabular-nums ${
-          awayHighlight ? "text-white/80" : "text-white/45"
+          awayHighlight ? "text-text-primary/80" : "text-text-primary/45"
         }`}
       >
         {awayVal}
@@ -105,7 +105,7 @@ function PlayerCard({
   const inner = (
     <div className="flex items-center gap-2.5">
       <div
-        className="relative w-10 h-10 rounded-full overflow-hidden border border-white/[0.06] shrink-0"
+        className="relative w-10 h-10 rounded-full overflow-hidden border border-text-primary/[0.06] shrink-0"
         style={{ backgroundColor: `${teamColour}15` }}
       >
         {player.cutout_url || player.photo_url ? (
@@ -126,18 +126,18 @@ function PlayerCard({
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[12px] font-bold text-white/70 truncate">{player.name}</p>
-        <p className="text-[10px] text-white/25">{player.position ?? "Player"}</p>
+        <p className="text-[12px] font-bold text-text-primary/70 truncate">{player.name}</p>
+        <p className="text-[10px] text-text-primary/25">{player.position ?? "Player"}</p>
       </div>
       <div className="text-right shrink-0">
-        <p className="text-[16px] font-black text-white/80 tabular-nums">{stat}</p>
-        <p className="text-[8px] uppercase tracking-wider text-white/20 font-semibold">{statLabel}</p>
+        <p className="text-[16px] font-black text-text-primary/80 tabular-nums">{stat}</p>
+        <p className="text-[8px] uppercase tracking-wider text-text-primary/20 font-semibold">{statLabel}</p>
       </div>
     </div>
   );
 
   return href ? (
-    <Link href={href} className="block hover:bg-white/[0.02] transition-colors rounded-xl px-3 py-2.5">
+    <Link href={href} className="block hover:bg-text-primary/[0.02] transition-colors rounded-xl px-3 py-2.5">
       {inner}
     </Link>
   ) : (
@@ -181,10 +181,10 @@ export function MatchPreview({
     <div className="space-y-5">
       {/* ─── Section: Form ─── */}
       {hasForm && (
-        <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+        <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-3 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-3">
+            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
               Recent Form
             </p>
             <div className="flex items-center justify-between">
@@ -207,10 +207,10 @@ export function MatchPreview({
 
       {/* ─── Section: Season Comparison ─── */}
       {hasStandings && (
-        <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+        <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-3 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-2">
+            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-2">
               Season Comparison
             </p>
 
@@ -220,17 +220,17 @@ export function MatchPreview({
                 {homeBadge && (
                   <Image src={homeBadge} alt="" width={20} height={20} className="object-contain" />
                 )}
-                <span className="text-[11px] font-bold text-white/50">{homeTeam}</span>
+                <span className="text-[11px] font-bold text-text-primary/50">{homeTeam}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-white/50">{awayTeam}</span>
+                <span className="text-[11px] font-bold text-text-primary/50">{awayTeam}</span>
                 {awayBadge && (
                   <Image src={awayBadge} alt="" width={20} height={20} className="object-contain" />
                 )}
               </div>
             </div>
 
-            <div className="border-t border-white/[0.04] pt-1">
+            <div className="border-t border-text-primary/[0.04] pt-1">
               <ComparisonRow
                 label="Position"
                 homeVal={homeStanding!.position}
@@ -280,13 +280,13 @@ export function MatchPreview({
 
       {/* ─── Section: Last Played XI ─── */}
       {hasFormation && (
-        <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+        <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-4 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-3">
+            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
               Expected Lineups
             </p>
-            <p className="text-[10px] text-white/20 -mt-1.5 mb-4">
+            <p className="text-[10px] text-text-primary/20 -mt-1.5 mb-4">
               Based on each team&apos;s most recent starting XI
             </p>
 
@@ -298,8 +298,8 @@ export function MatchPreview({
                     {homeBadge && (
                       <Image src={homeBadge} alt="" width={20} height={20} className="object-contain" />
                     )}
-                    <span className="text-[12px] font-bold text-white/60">{homeTeam}</span>
-                    <span className="font-mono text-[10px] text-white/25">{homeFormation.formation}</span>
+                    <span className="text-[12px] font-bold text-text-primary/60">{homeTeam}</span>
+                    <span className="font-mono text-[10px] text-text-primary/25">{homeFormation.formation}</span>
                   </div>
                   <FormationPitch
                     formation={homeFormation.formation}
@@ -316,8 +316,8 @@ export function MatchPreview({
                     {awayBadge && (
                       <Image src={awayBadge} alt="" width={20} height={20} className="object-contain" />
                     )}
-                    <span className="text-[12px] font-bold text-white/60">{awayTeam}</span>
-                    <span className="font-mono text-[10px] text-white/25">{awayFormation.formation}</span>
+                    <span className="text-[12px] font-bold text-text-primary/60">{awayTeam}</span>
+                    <span className="font-mono text-[10px] text-text-primary/25">{awayFormation.formation}</span>
                   </div>
                   <FormationPitch
                     formation={awayFormation.formation}
@@ -333,10 +333,10 @@ export function MatchPreview({
 
       {/* ─── Section: Players to Watch ─── */}
       {hasPlayers && (
-        <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+        <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-2 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-3">
+            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
               Players to Watch
             </p>
 

@@ -231,13 +231,13 @@ export default async function PlayerPage({ params }: PageProps) {
               Player Radar
             </h2>
             <div
-              className="rounded-[var(--radius-card)] border border-white/[0.06] p-5"
+              className="rounded-[var(--radius-card)] border border-text-primary/[0.06] p-5"
               style={{ background: "#0a0a0a" }}
             >
               <p className="text-[#e8e8e8] text-[15px] font-medium mb-1">
                 Not enough minutes yet
               </p>
-              <p className="text-white/45 text-[12px] leading-relaxed">
+              <p className="text-text-primary/45 text-[12px] leading-relaxed">
                 {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · radar requires at least 10 full matches (900 minutes) this season so per-90 percentiles stay honest for low-sample players.
               </p>
             </div>

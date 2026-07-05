@@ -177,9 +177,9 @@ export async function HomeContent() {
       <div className="text-center mb-6 md:mb-10">
         <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
           <span className="text-accent">flick</span>
-          <span className="text-white/90">stat</span>
+          <span className="text-text-primary/90">stat</span>
         </h1>
-        <p className="text-[12px] md:text-[13px] text-white/30 font-medium">
+        <p className="text-[12px] md:text-[13px] text-text-primary/30 font-medium">
           Stats that hit different.
         </p>
       </div>
@@ -189,11 +189,11 @@ export async function HomeContent() {
         {(gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender) && (
           <div>
             <div className="flex items-baseline justify-between mb-3 px-0.5">
-              <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25">
+              <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
                 This Week&apos;s Top Performers
               </p>
               {gameweekLabel && (
-                <p className="font-mono text-[10px] text-white/20">
+                <p className="font-mono text-[10px] text-text-primary/20">
                   {gameweekLabel}
                 </p>
               )}

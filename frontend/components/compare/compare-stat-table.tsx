@@ -82,15 +82,15 @@ export function CompareStatTable({
           Stat Comparison
         </h2>
 
-        <div className="inline-flex gap-0.5 bg-white/[0.03] rounded-full p-0.5">
+        <div className="inline-flex gap-0.5 bg-text-primary/[0.03] rounded-full p-0.5">
           {(["overall", "per90"] as StatViewMode[]).map((m) => (
             <button
               key={m}
               onClick={() => setMode(m)}
               className={`px-3 py-1 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wide transition-colors ${
                 mode === m
-                  ? "bg-white/10 text-white/90"
-                  : "text-white/35 hover:text-white/55"
+                  ? "bg-text-primary/10 text-text-primary/90"
+                  : "text-text-primary/35 hover:text-text-primary/55"
               }`}
             >
               {m === "overall" ? "Overall" : "Per 90"}
@@ -106,15 +106,15 @@ export function CompareStatTable({
         inside the card's visual footprint instead of floating below
         it disconnected.
       */}
-      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] overflow-hidden pb-12">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] overflow-hidden pb-12">
         {categories.map((cat, ci) => (
           <div
             key={cat.label}
-            className={ci > 0 ? "border-t border-white/[0.06]" : undefined}
+            className={ci > 0 ? "border-t border-text-primary/[0.06]" : undefined}
           >
             {/* Category label */}
             <div className="px-4 pt-3 pb-1">
-              <p className="text-[9px] font-mono uppercase tracking-[2px] text-white/35">
+              <p className="text-[9px] font-mono uppercase tracking-[2px] text-text-primary/35">
                 {cat.label}
               </p>
             </div>
@@ -129,7 +129,7 @@ export function CompareStatTable({
         {/* Tally footer — visual progress bars showing each player's
             dominance per category. Club colours fill from left (Player A)
             and right (Player B), with neutral gap for ties. */}
-        <div className="border-t border-white/[0.06] px-3 sm:px-4 pt-4 pb-3">
+        <div className="border-t border-text-primary/[0.06] px-3 sm:px-4 pt-4 pb-3">
           <div className="space-y-3">
             {tally.bySection.map((s) => {
               if (s.total === 0) return null;
@@ -147,12 +147,12 @@ export function CompareStatTable({
                         color:
                           sectionLeader === "A"
                             ? cA
-                            : "rgba(255,255,255,0.35)",
+                            : "rgba(var(--fs-ink-rgb),0.35)",
                       }}
                     >
                       {s.a}
                     </span>
-                    <span className="text-[9px] font-mono uppercase tracking-[1.5px] text-white/40">
+                    <span className="text-[9px] font-mono uppercase tracking-[1.5px] text-text-primary/40">
                       {s.label}
                     </span>
                     <span
@@ -161,14 +161,14 @@ export function CompareStatTable({
                         color:
                           sectionLeader === "B"
                             ? cB
-                            : "rgba(255,255,255,0.35)",
+                            : "rgba(var(--fs-ink-rgb),0.35)",
                       }}
                     >
                       {s.b}
                     </span>
                   </div>
                   {/* Progress bar */}
-                  <div className="relative h-[6px] rounded-full overflow-hidden bg-white/[0.06] flex">
+                  <div className="relative h-[6px] rounded-full overflow-hidden bg-text-primary/[0.06] flex">
                     {/* Player A fill — left side */}
                     <div
                       className="h-full rounded-l-full transition-all duration-500 ease-out"
@@ -197,7 +197,7 @@ export function CompareStatTable({
         </div>
 
         {/* Overall summary bar — larger, with names and total counts */}
-        <div className="border-t border-white/[0.06] px-3 sm:px-4 pt-4 pb-3">
+        <div className="border-t border-text-primary/[0.06] px-3 sm:px-4 pt-4 pb-3">
           {(() => {
             const totalCompared = tally.a + tally.b + tally.ties;
             if (totalCompared === 0) return null;
@@ -221,14 +221,14 @@ export function CompareStatTable({
                         color:
                           overallLeader === "A"
                             ? cA
-                            : "rgba(255,255,255,0.35)",
+                            : "rgba(var(--fs-ink-rgb),0.35)",
                       }}
                     >
                       {tally.a}
                     </span>
                   </div>
                   {tally.ties > 0 && (
-                    <span className="text-[10px] font-mono text-white/25 tabular-nums">
+                    <span className="text-[10px] font-mono text-text-primary/25 tabular-nums">
                       {tally.ties} tied
                     </span>
                   )}
@@ -239,7 +239,7 @@ export function CompareStatTable({
                         color:
                           overallLeader === "B"
                             ? cB
-                            : "rgba(255,255,255,0.35)",
+                            : "rgba(var(--fs-ink-rgb),0.35)",
                       }}
                     >
                       {tally.b}
@@ -253,7 +253,7 @@ export function CompareStatTable({
                   </div>
                 </div>
                 {/* Overall bar — taller for emphasis */}
-                <div className="relative h-[8px] rounded-full overflow-hidden bg-white/[0.06] flex">
+                <div className="relative h-[8px] rounded-full overflow-hidden bg-text-primary/[0.06] flex">
                   <div
                     className="h-full rounded-l-full transition-all duration-500 ease-out"
                     style={{
@@ -300,16 +300,16 @@ function StatRow({
   // overrides with the team colour at full opacity.
   const aClass =
     row.winner === null || row.winner === "tie"
-      ? "text-white/65"
+      ? "text-text-primary/65"
       : aIsWinner
-        ? "text-white"
-        : "text-white/25";
+        ? "text-text-primary"
+        : "text-text-primary/25";
   const bClass =
     row.winner === null || row.winner === "tie"
-      ? "text-white/65"
+      ? "text-text-primary/65"
       : bIsWinner
-        ? "text-white"
-        : "text-white/25";
+        ? "text-text-primary"
+        : "text-text-primary/25";
 
   const aStyle: React.CSSProperties | undefined = aIsWinner
     ? { color: cA }
@@ -332,7 +332,7 @@ function StatRow({
       >
         {row.aDisplay}
       </div>
-      <div className="text-[10px] font-mono uppercase tracking-wide text-white/45 text-center leading-tight">
+      <div className="text-[10px] font-mono uppercase tracking-wide text-text-primary/45 text-center leading-tight">
         {row.label}
       </div>
       <div

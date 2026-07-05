@@ -57,16 +57,16 @@ export function ShotMapThumb({ shots, colour }: Props) {
     <div
       className="relative w-full h-full overflow-hidden rounded-lg"
       style={{
-        background: "rgba(255,255,255,0.018)",
-        border: "1px solid rgba(255,255,255,0.045)",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03), 0 0 20px rgba(0,0,0,0.25)",
+        background: "rgba(var(--fs-ink-rgb),0.018)",
+        border: "1px solid rgba(var(--fs-ink-rgb),0.045)",
+        boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.03), 0 0 20px rgba(0,0,0,0.25)",
       }}
     >
       {/* Glass sheen */}
       <div
         className="absolute top-0 left-0 w-1/2 h-1/2 pointer-events-none z-10"
         style={{
-          background: "linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%)",
+          background: "linear-gradient(135deg, rgba(var(--fs-ink-rgb),0.025) 0%, transparent 60%)",
           borderRadius: "8px 0 0 0",
         }}
       />
@@ -100,7 +100,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
           height={PITCH_H}
           rx="2"
           fill="none"
-          stroke="rgba(255,255,255,0.06)"
+          stroke="rgba(var(--fs-ink-rgb),0.06)"
           strokeWidth="0.8"
         />
 
@@ -113,7 +113,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
             <path
               d={`M ${cx} ${cy - hR} A ${hR} ${hR} 0 0 1 ${cx} ${cy + hR}`}
               fill="none"
-              stroke="rgba(255,255,255,0.035)"
+              stroke="rgba(var(--fs-ink-rgb),0.035)"
               strokeWidth="0.5"
             />
           );
@@ -126,7 +126,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
           width={paW}
           height={paH}
           fill="none"
-          stroke="rgba(255,255,255,0.05)"
+          stroke="rgba(var(--fs-ink-rgb),0.05)"
           strokeWidth="0.6"
         />
         {/* Six-yard box */}
@@ -136,16 +136,16 @@ export function ShotMapThumb({ shots, colour }: Props) {
           width={syW}
           height={syH}
           fill="none"
-          stroke="rgba(255,255,255,0.04)"
+          stroke="rgba(var(--fs-ink-rgb),0.04)"
           strokeWidth="0.5"
         />
         {/* Penalty spot */}
-        <circle cx={penSpotX} cy={penSpotY} r="1.2" fill="rgba(255,255,255,0.08)" />
+        <circle cx={penSpotX} cy={penSpotY} r="1.2" fill="rgba(var(--fs-ink-rgb),0.08)" />
         {/* Penalty arc — draw only the portion outside the PA */}
         <path
           d={`M ${paX} ${penSpotY - 8} A ${arcR} ${arcR} 0 0 0 ${paX} ${penSpotY + 8}`}
           fill="none"
-          stroke="rgba(255,255,255,0.04)"
+          stroke="rgba(var(--fs-ink-rgb),0.04)"
           strokeWidth="0.5"
         />
 
@@ -156,7 +156,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
           width={goalNetW}
           height={goalH}
           rx="1"
-          fill="rgba(255,255,255,0.012)"
+          fill="rgba(var(--fs-ink-rgb),0.012)"
         />
         {[1, 2, 3].map((i) => (
           <line
@@ -165,7 +165,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
             y1={goalTop}
             x2={goalLineX + (i * goalNetW) / 4}
             y2={goalTop + goalH}
-            stroke="rgba(255,255,255,0.035)"
+            stroke="rgba(var(--fs-ink-rgb),0.035)"
             strokeWidth="0.25"
           />
         ))}
@@ -175,7 +175,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
           y1={goalTop}
           x2={goalLineX}
           y2={goalTop + goalH}
-          stroke="rgba(255,255,255,0.22)"
+          stroke="rgba(var(--fs-ink-rgb),0.22)"
           strokeWidth="1.3"
           strokeLinecap="round"
         />
@@ -184,7 +184,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
           y1={goalTop}
           x2={goalLineX + goalNetW}
           y2={goalTop}
-          stroke="rgba(255,255,255,0.18)"
+          stroke="rgba(var(--fs-ink-rgb),0.18)"
           strokeWidth="1"
           strokeLinecap="round"
         />
@@ -193,7 +193,7 @@ export function ShotMapThumb({ shots, colour }: Props) {
           y1={goalTop + goalH}
           x2={goalLineX + goalNetW}
           y2={goalTop + goalH}
-          stroke="rgba(255,255,255,0.18)"
+          stroke="rgba(var(--fs-ink-rgb),0.18)"
           strokeWidth="1"
           strokeLinecap="round"
         />

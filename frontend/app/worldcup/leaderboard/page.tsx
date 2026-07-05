@@ -21,17 +21,17 @@ export default function LeaderboardPage({ searchParams }: { searchParams: SP }) 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
       <header className="mb-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
           World Cup 2026 · Predictions
         </p>
-        <h1 className="mt-1 text-[24px] font-bold text-white">Leaderboard</h1>
-        <p className="mt-1 text-[13px] text-white/50">
+        <h1 className="mt-1 text-[24px] font-bold text-text-primary">Leaderboard</h1>
+        <p className="mt-1 text-[13px] text-text-primary/50">
           Total points across scored matches — overall, by round, or by a single match.
         </p>
       </header>
 
       <Suspense
-        fallback={<div className="h-72 animate-pulse rounded-[var(--radius-card)] bg-white/[0.02]" />}
+        fallback={<div className="h-72 animate-pulse rounded-[var(--radius-card)] bg-text-primary/[0.02]" />}
       >
         <Content searchParams={searchParams} />
       </Suspense>
@@ -60,15 +60,15 @@ function Tabs({ active }: { active: Scope }) {
     { key: "game", label: "By match", href: "/worldcup/leaderboard?scope=game" },
   ];
   return (
-    <div className="flex gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] p-1">
+    <div className="flex gap-1 rounded-full border border-text-primary/[0.06] bg-text-primary/[0.02] p-1">
       {tabs.map((t) => (
         <Link
           key={t.key}
           href={t.href}
           className={`flex-1 rounded-full px-3 py-1.5 text-center text-[13px] font-medium transition ${
             active === t.key
-              ? "bg-white/[0.08] text-white"
-              : "text-white/55 hover:text-white/80"
+              ? "bg-text-primary/[0.08] text-text-primary"
+              : "text-text-primary/55 hover:text-text-primary/80"
           }`}
         >
           {t.label}
@@ -157,7 +157,7 @@ function Pills({
           className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12.5px] transition ${
             it.key === activeKey
               ? "border-amber-300/40 bg-amber-300/10 text-amber-200"
-              : "border-white/[0.08] bg-white/[0.02] text-white/60 hover:text-white/85"
+              : "border-text-primary/[0.08] bg-text-primary/[0.02] text-text-primary/60 hover:text-text-primary/85"
           }`}
         >
           {it.label}
@@ -169,8 +169,8 @@ function Pills({
 
 function Table({ rows, showPlayed }: { rows: LeaderboardRow[]; showPlayed: boolean }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018]">
-      <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/35">
+    <div className="overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018]">
+      <div className="flex items-center gap-3 border-b border-text-primary/[0.06] px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-primary/35">
         <span className="w-8">#</span>
         <span className="flex-1">Player</span>
         <span className="w-16 text-right">Acc %</span>
@@ -180,19 +180,19 @@ function Table({ rows, showPlayed }: { rows: LeaderboardRow[]; showPlayed: boole
       {rows.map((r) => (
         <div
           key={r.user_id}
-          className="flex items-center gap-3 border-b border-white/[0.03] px-4 py-3 last:border-0"
+          className="flex items-center gap-3 border-b border-text-primary/[0.03] px-4 py-3 last:border-0"
         >
-          <span className="w-8 font-mono text-[14px] font-bold text-white/70">{r.rank}</span>
-          <span className="flex-1 truncate text-[14px] text-white/90">{r.name}</span>
-          <span className="w-16 text-right font-mono text-[13px] text-white/60">
+          <span className="w-8 font-mono text-[14px] font-bold text-text-primary/70">{r.rank}</span>
+          <span className="flex-1 truncate text-[14px] text-text-primary/90">{r.name}</span>
+          <span className="w-16 text-right font-mono text-[13px] text-text-primary/60">
             {r.tactical_accuracy == null ? "—" : `${r.tactical_accuracy.toFixed(0)}%`}
           </span>
           {showPlayed && (
-            <span className="w-14 text-right font-mono text-[13px] text-white/60">
+            <span className="w-14 text-right font-mono text-[13px] text-text-primary/60">
               {r.matches_played}
             </span>
           )}
-          <span className="w-20 text-right font-mono text-[14px] font-bold text-white">
+          <span className="w-20 text-right font-mono text-[14px] font-bold text-text-primary">
             {r.total_points.toFixed(0)}
           </span>
         </div>
@@ -203,7 +203,7 @@ function Table({ rows, showPlayed }: { rows: LeaderboardRow[]; showPlayed: boole
 
 function Empty({ msg }: { msg: string }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-6 text-center text-[14px] text-white/55">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-6 text-center text-[14px] text-text-primary/55">
       {msg}
     </div>
   );

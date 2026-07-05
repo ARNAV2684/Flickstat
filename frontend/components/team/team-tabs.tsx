@@ -38,14 +38,14 @@ export function TeamTabs({
               onClick={() => setActiveTab(idx as TabIndex)}
               className={`shrink-0 rounded-full px-4 py-1.5 text-[11px] font-bold transition-all duration-300 whitespace-nowrap flex items-center border ${
                 isActive
-                  ? "bg-white/10 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)] border-white/15"
-                  : "bg-transparent border-white/5 text-white/30 hover:text-white/50 hover:border-white/10"
+                  ? "bg-text-primary/10 text-text-primary shadow-[0_0_15px_rgba(var(--fs-ink-rgb),0.05)] border-text-primary/15"
+                  : "bg-transparent border-text-primary/5 text-text-primary/30 hover:text-text-primary/50 hover:border-text-primary/10"
               } ${label === "Analytics" && !isActive ? "animate-border-glow" : ""}`}
               style={{
-                borderColor: isActive ? (teamColour ?? "rgba(255,255,255,0.15)") : undefined,
+                borderColor: isActive ? (teamColour ?? "rgba(var(--fs-ink-rgb),0.15)") : undefined,
                 boxShadow: isActive ? `0 0 20px ${teamColour}15` : undefined,
                 // @ts-ignore
-                "--glow-color": teamColour ?? "rgba(255,255,255,0.15)"
+                "--glow-color": teamColour ?? "rgba(var(--fs-ink-rgb),0.15)"
               }}
             >
               {label === "Analytics" && !isActive ? (

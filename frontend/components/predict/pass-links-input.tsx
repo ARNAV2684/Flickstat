@@ -45,7 +45,7 @@ export function PassLinksInput({
 
   if (!haveLineups) {
     return (
-      <p className="rounded-lg border border-dashed border-white/[0.08] bg-white/[0.01] p-3 text-[12px] text-white/45">
+      <p className="rounded-lg border border-dashed border-text-primary/[0.08] bg-text-primary/[0.01] p-3 text-[12px] text-text-primary/45">
         The starting XIs aren&apos;t announced yet. This opens once lineups drop
         (about an hour before kickoff).
       </p>
@@ -54,7 +54,7 @@ export function PassLinksInput({
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-[12px] text-white/50">
+      <p className="text-[12px] text-text-primary/50">
         Tap two players to draw a passing link — pick up to {MAX_PAIRS} per team.
       </p>
       <TeamPitch
@@ -117,7 +117,7 @@ function TeamPitch({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.05] bg-white/[0.012] p-3">
+    <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.012] p-3">
       {/* nation-colour glow wash */}
       <div
         aria-hidden
@@ -131,11 +131,11 @@ function TeamPitch({
         </span>
         <div className="flex items-center gap-2">
           {team.formation && (
-            <span className="rounded-full border border-white/[0.08] bg-white/[0.02] px-2 py-0.5 font-mono text-[10px] tracking-wider text-white/45">
+            <span className="rounded-full border border-text-primary/[0.08] bg-text-primary/[0.02] px-2 py-0.5 font-mono text-[10px] tracking-wider text-text-primary/45">
               {team.formation}
             </span>
           )}
-          <span className="font-mono text-[11px] text-white/40">{pairs.length}/{MAX_PAIRS}</span>
+          <span className="font-mono text-[11px] text-text-primary/40">{pairs.length}/{MAX_PAIRS}</span>
         </div>
       </div>
 
@@ -152,12 +152,12 @@ function TeamPitch({
 
         {/* pitch surface + markings */}
         <rect x={6} y={6} width={W - 12} height={H - 12} rx={10} fill={`url(#wash-${gid})`} />
-        <rect x={6} y={6} width={W - 12} height={H - 12} rx={10} fill="none" stroke="rgba(255,255,255,0.06)" />
-        <line x1={6} y1={H / 2} x2={W - 6} y2={H / 2} stroke="rgba(255,255,255,0.05)" />
-        <circle cx={W / 2} cy={H / 2} r={28} fill="none" stroke="rgba(255,255,255,0.05)" />
+        <rect x={6} y={6} width={W - 12} height={H - 12} rx={10} fill="none" stroke="rgba(var(--fs-ink-rgb),0.06)" />
+        <line x1={6} y1={H / 2} x2={W - 6} y2={H / 2} stroke="rgba(var(--fs-ink-rgb),0.05)" />
+        <circle cx={W / 2} cy={H / 2} r={28} fill="none" stroke="rgba(var(--fs-ink-rgb),0.05)" />
         {/* attacking penalty box (top) */}
-        <rect x={W / 2 - 52} y={6} width={104} height={34} fill="none" stroke="rgba(255,255,255,0.05)" />
-        <rect x={W / 2 - 22} y={6} width={44} height={14} fill="none" stroke="rgba(255,255,255,0.05)" />
+        <rect x={W / 2 - 52} y={6} width={104} height={34} fill="none" stroke="rgba(var(--fs-ink-rgb),0.05)" />
+        <rect x={W / 2 - 22} y={6} width={44} height={14} fill="none" stroke="rgba(var(--fs-ink-rgb),0.05)" />
 
         {/* links — glow underlay + crisp line */}
         {pairs.map((pr, i) => {
@@ -183,16 +183,16 @@ function TeamPitch({
               {glow && <circle cx={x} cy={y} r={16} fill={c} opacity={active ? 0.3 : 0.16} />}
               <circle
                 cx={x} cy={y} r={11.5}
-                fill={active ? c : linked ? `${c}40` : "rgba(255,255,255,0.07)"}
-                stroke={glow ? c : "rgba(255,255,255,0.22)"}
+                fill={active ? c : linked ? `${c}40` : "rgba(var(--fs-ink-rgb),0.07)"}
+                stroke={glow ? c : "rgba(var(--fs-ink-rgb),0.22)"}
                 strokeWidth={active ? 2.5 : 1.5}
               />
               <text x={x} y={y + 3.5} textAnchor="middle" className="select-none" fontSize={9.5} fontWeight={800}
-                fill={active ? "#1A1819" : "rgba(255,255,255,0.9)"}>
+                fill={active ? "#1A1819" : "rgba(var(--fs-ink-rgb),0.9)"}>
                 {p.jersey ?? ""}
               </text>
               <text x={x} y={y + 22} textAnchor="middle" className="select-none" fontSize={8.5}
-                fill={glow ? `${c}` : "rgba(255,255,255,0.5)"} fontWeight={glow ? 700 : 400}>
+                fill={glow ? `${c}` : "rgba(var(--fs-ink-rgb),0.5)"} fontWeight={glow ? 700 : 400}>
                 {surname(p.name)}
               </text>
             </g>
@@ -203,7 +203,7 @@ function TeamPitch({
       {/* picked pairs as removable chips */}
       <div className="relative mt-2 flex flex-wrap gap-1.5">
         {pairs.length === 0 ? (
-          <span className="text-[12px] text-white/35">
+          <span className="text-[12px] text-text-primary/35">
             {armedName ? `${surname(armedName)} selected — tap a partner` : "No links picked yet"}
           </span>
         ) : (
@@ -212,11 +212,11 @@ function TeamPitch({
               key={i}
               type="button"
               onClick={() => removePair(pr)}
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] text-white/75 transition hover:border-red-400/40 hover:text-red-300"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] text-text-primary/75 transition hover:border-red-400/40 hover:text-red-300"
               style={{ borderColor: `${c}44`, background: `${c}12` }}
             >
               {surname(pr[0])} <span style={{ color: c }}>↔</span> {surname(pr[1])}
-              <span className="text-white/35">×</span>
+              <span className="text-text-primary/35">×</span>
             </button>
           ))
         )}

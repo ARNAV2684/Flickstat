@@ -95,16 +95,16 @@ export default function LeaguesPage() {
     <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-5">
       {/* Header */}
       <div className="text-center mb-6">
-        <h1 className="text-[18px] font-black tracking-tight text-white/90 mb-0.5">
+        <h1 className="text-[18px] font-black tracking-tight text-text-primary/90 mb-0.5">
           Leagues
         </h1>
-        <p className="text-[11px] text-white/25 font-medium">
+        <p className="text-[11px] text-text-primary/25 font-medium">
           More leagues and features on the way.
         </p>
       </div>
 
       {/* Current league badge */}
-      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.025] px-4 py-4 mb-5">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.025] px-4 py-4 mb-5">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500/20 to-purple-600/10 flex items-center justify-center shrink-0">
             <span className="text-[14px]">
@@ -115,12 +115,12 @@ export default function LeaguesPage() {
             </span>
           </div>
           <div>
-            <p className="text-[13px] font-bold text-white/80">Premier League 2025/26</p>
-            <p className="text-[10px] text-white/30 mt-0.5">Live now · Full coverage</p>
+            <p className="text-[13px] font-bold text-text-primary/80">Premier League 2025/26</p>
+            <p className="text-[10px] text-text-primary/30 mt-0.5">Live now · Full coverage</p>
           </div>
           <Link
             href="/leagues/premier-league"
-            className="ml-auto text-[10px] font-semibold text-white/30 hover:text-white/50 transition-colors px-2.5 py-1.5 rounded-lg border border-white/[0.06]"
+            className="ml-auto text-[10px] font-semibold text-text-primary/30 hover:text-text-primary/50 transition-colors px-2.5 py-1.5 rounded-lg border border-text-primary/[0.06]"
           >
             View
           </Link>
@@ -128,7 +128,7 @@ export default function LeaguesPage() {
       </div>
 
       {/* Coming soon cards */}
-      <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-white/[0.13] mb-3">
+      <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
         Coming Soon
       </p>
 
@@ -151,14 +151,14 @@ function LeagueCard({
 
   return (
     <div
-      className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] px-4 py-3.5 transition-colors"
+      className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] px-4 py-3.5 transition-colors"
       style={{ borderLeft: `3px solid ${primaryAccent}30` }}
     >
       <div className="flex items-center gap-3">
         {league.flag}
 
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-bold text-white/70 truncate">
+          <p className="text-[13px] font-bold text-text-primary/70 truncate">
             {league.title}
           </p>
         </div>

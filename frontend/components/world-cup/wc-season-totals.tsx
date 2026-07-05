@@ -164,7 +164,7 @@ export function WcSeasonTotals({ totals }: { totals: WcSeasonTotals }) {
         <TileGroup heading="Defensive Actions" tiles={defensive} />
         <TileGroup heading="Discipline & Duels" tiles={discipline} />
       </div>
-      <p className="mt-3 font-mono text-[11px] text-white/25">
+      <p className="mt-3 font-mono text-[11px] text-text-primary/25">
         Long balls &amp; crosses read accurate / attempted
       </p>
     </section>

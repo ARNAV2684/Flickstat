@@ -29,7 +29,7 @@ export function LoginForm({
           <input type="hidden" name="next" value={next} />
           <button
             type="submit"
-            className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[14px] font-medium text-white transition hover:bg-white/[0.06]"
+            className="w-full rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] px-4 py-3 text-[14px] font-medium text-text-primary transition hover:bg-text-primary/[0.06]"
           >
             Continue with Google
           </button>
@@ -37,16 +37,16 @@ export function LoginForm({
       </div>
 
       <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-white/[0.06]" />
-        <span className="text-[12px] uppercase tracking-wide text-white/40">
+        <span className="h-px flex-1 bg-text-primary/[0.06]" />
+        <span className="text-[12px] uppercase tracking-wide text-text-primary/40">
           or
         </span>
-        <span className="h-px flex-1 bg-white/[0.06]" />
+        <span className="h-px flex-1 bg-text-primary/[0.06]" />
       </div>
 
       {/* Magic link */}
       {state.success ? (
-        <p className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[14px] text-white/80">
+        <p className="rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] px-4 py-3 text-[14px] text-text-primary/80">
           Check your inbox — we sent you a sign-in link.
         </p>
       ) : (
@@ -58,12 +58,12 @@ export function LoginForm({
             required
             autoComplete="email"
             placeholder="you@email.com"
-            className="w-full rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-[14px] text-white placeholder:text-white/35 focus:border-white/20 focus:outline-none"
+            className="w-full rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.02] px-4 py-3 text-[14px] text-text-primary placeholder:text-text-primary/35 focus:border-text-primary/20 focus:outline-none"
           />
           <button
             type="submit"
             disabled={pending}
-            className="w-full rounded-lg bg-white px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+            className="w-full rounded-lg bg-text-primary px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-text-primary/90 disabled:opacity-60"
           >
             {pending ? "Sending…" : "Email me a link"}
           </button>

@@ -28,7 +28,7 @@ export function WcTrophyList({
           return (
             <div
               key={`${t.title}-${t.count}`}
-              className="flex items-center gap-3 rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.02] px-3 py-2.5"
+              className="flex items-center gap-3 rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.02] px-3 py-2.5"
             >
               <div className="shrink-0 w-8 h-8 flex items-center justify-center">
                 {hasBadge ? (
@@ -42,7 +42,7 @@ export function WcTrophyList({
                   <span className="text-base">🏆</span>
                 )}
               </div>
-              <span className="flex-1 min-w-0 text-[14px] font-semibold text-white/90 truncate">
+              <span className="flex-1 min-w-0 text-[14px] font-semibold text-text-primary/90 truncate">
                 {t.title}
               </span>
               {t.count > 1 && (

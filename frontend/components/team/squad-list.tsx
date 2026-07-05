@@ -88,7 +88,7 @@ export function SquadList({ players, teamColour }: Props) {
   return (
     <div>
       {/* Section label — updates with active sort */}
-      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-3">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-3">
         Squad &middot; {headerLabel}
       </p>
 
@@ -100,8 +100,8 @@ export function SquadList({ players, teamColour }: Props) {
             onClick={() => setSortKey(opt.key)}
             className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
               sortKey === opt.key
-                ? "bg-white/[0.07] border-white/20 text-white/70"
-                : "bg-transparent border-white/[0.08] text-white/25"
+                ? "bg-text-primary/[0.07] border-text-primary/20 text-text-primary/70"
+                : "bg-transparent border-text-primary/[0.08] text-text-primary/25"
             }`}
           >
             {opt.label}
@@ -118,7 +118,7 @@ export function SquadList({ players, teamColour }: Props) {
           return (
             <div
               key={p.lens_player_id}
-              className="flex items-center gap-[10px] py-[10px] border-b border-white/[0.03]"
+              className="flex items-center gap-[10px] py-[10px] border-b border-text-primary/[0.03]"
             >
               {/* Photo */}
               <div
@@ -145,11 +145,11 @@ export function SquadList({ players, teamColour }: Props) {
               <div className="flex flex-col min-w-0 flex-1">
                 <Link
                   href={href}
-                  className="text-[11px] font-semibold text-white/65 truncate hover:text-white/90 transition-colors"
+                  className="text-[11px] font-semibold text-text-primary/65 truncate hover:text-text-primary/90 transition-colors"
                 >
                   {p.name}
                 </Link>
-                <span className="text-[8px] font-mono text-white/18">
+                <span className="text-[8px] font-mono text-text-primary/18">
                   {p.position ?? "Unknown"}
                 </span>
               </div>
@@ -173,14 +173,14 @@ export function SquadList({ players, teamColour }: Props) {
                                 color: colour,
                                 textShadow: `0 0 8px ${colour}50`,
                               }
-                            : { color: "rgba(255,255,255,0.4)" }
+                            : { color: "rgba(var(--fs-ink-rgb),0.4)" }
                         }
                       >
                         {formatValue(p, colKey)}
                       </p>
                       <p
                         className={`text-[6px] uppercase mt-0.5 ${
-                          isActive ? "text-white/35" : "text-white/12"
+                          isActive ? "text-text-primary/35" : "text-text-primary/12"
                         }`}
                       >
                         {COLUMN_LABEL[colKey]}

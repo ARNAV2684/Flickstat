@@ -38,30 +38,30 @@ function TeamTable({ team, stats }: { team: UclTeam; stats: UclPlayerStat[] }) {
   if (sorted.length === 0) return null;
 
   return (
-    <div className="rounded-xl bg-white/[0.04] backdrop-blur-md ring-1 ring-white/10 overflow-hidden">
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">
+    <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 overflow-hidden">
+      <div className="flex items-center justify-between border-b border-text-primary/10 px-4 py-2.5">
+        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/60">
           {team.short_name ?? team.name} — ratings
         </h3>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-[10px] uppercase tracking-[0.15em] text-white/40">
+            <tr className="text-[10px] uppercase tracking-[0.15em] text-text-primary/40">
               <th className="px-3 py-2 text-left">Player</th>
               {COLS.map((c) => <th key={c.key} className="px-2 py-2 text-right tabular-nums">{c.label}</th>)}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-text-primary/5">
             {sorted.map((p) => (
-              <tr key={p.bsd_player_stat_id} className={(p.minutes_played ?? 0) === 0 ? "text-white/35" : "text-white/85"}>
+              <tr key={p.bsd_player_stat_id} className={(p.minutes_played ?? 0) === 0 ? "text-text-primary/35" : "text-text-primary/85"}>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 text-right font-mono text-[10px] tabular-nums text-white/35">{p.jersey_number ?? ""}</span>
+                    <span className="w-5 text-right font-mono text-[10px] tabular-nums text-text-primary/35">{p.jersey_number ?? ""}</span>
                     {p.lens_player_id ? (
-                      <Link href={`/player/${p.lens_player_id}`} className="truncate text-white hover:underline">{p.name}</Link>
+                      <Link href={`/player/${p.lens_player_id}`} className="truncate text-text-primary hover:underline">{p.name}</Link>
                     ) : (
-                      <span className="truncate text-white/90">{p.name}</span>
+                      <span className="truncate text-text-primary/90">{p.name}</span>
                     )}
                   </div>
                 </td>

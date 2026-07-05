@@ -19,7 +19,7 @@ export function NationRow({ row }: { row: WcStandingRow }) {
   return (
     <Link
       href={wcTeamHref(row.normalized_name)}
-      className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
+      className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-text-primary/[0.03]"
       style={{ borderLeft: `3px solid ${accent}` }}
     >
       {row.badge_url ? (
@@ -31,26 +31,26 @@ export function NationRow({ row }: { row: WcStandingRow }) {
           className="object-contain shrink-0"
         />
       ) : (
-        <span className="w-[22px] h-[22px] rounded-full bg-white/10 shrink-0" />
+        <span className="w-[22px] h-[22px] rounded-full bg-text-primary/10 shrink-0" />
       )}
 
-      <span className="flex-1 min-w-0 font-mono text-[14px] font-medium text-white/90 truncate">
+      <span className="flex-1 min-w-0 font-mono text-[14px] font-medium text-text-primary/90 truncate">
         {row.country_name}
       </span>
 
       {row.fifa_code && (
-        <span className="font-mono text-[12px] tracking-wide text-white/35 shrink-0">
+        <span className="font-mono text-[12px] tracking-wide text-text-primary/35 shrink-0">
           {row.fifa_code}
         </span>
       )}
 
-      <span className="w-7 text-center font-mono text-[13px] text-white/45 shrink-0">
+      <span className="w-7 text-center font-mono text-[13px] text-text-primary/45 shrink-0">
         {row.played}
       </span>
-      <span className="w-9 text-center font-mono text-[13px] text-white/45 shrink-0">
+      <span className="w-9 text-center font-mono text-[13px] text-text-primary/45 shrink-0">
         {gd}
       </span>
-      <span className="w-7 text-right font-mono text-[15px] font-black text-white shrink-0">
+      <span className="w-7 text-right font-mono text-[15px] font-black text-text-primary shrink-0">
         {row.points}
       </span>
     </Link>

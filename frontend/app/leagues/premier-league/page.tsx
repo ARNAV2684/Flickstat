@@ -21,14 +21,14 @@ export default function PremierLeagueHome() {
           <div className="text-center mb-6 md:mb-10">
             <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
               <span className="text-accent">flick</span>
-              <span className="text-white/90">stat</span>
+              <span className="text-text-primary/90">stat</span>
             </h1>
-            <p className="text-[12px] md:text-[13px] text-white/30 font-medium">
+            <p className="text-[12px] md:text-[13px] text-text-primary/30 font-medium">
               Premier League · 2025/26
             </p>
           </div>
           <div className="flex items-center justify-center py-16">
-            <div className="w-5 h-5 border-2 border-white/10 border-t-white/40 rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-text-primary/10 border-t-text-primary/40 rounded-full animate-spin" />
           </div>
         </div>
       }

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function AdminResultsPage() {
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
-      <h1 className="mb-5 text-[20px] font-bold text-white">Admin · Results</h1>
+      <h1 className="mb-5 text-[20px] font-bold text-text-primary">Admin · Results</h1>
       <Suspense fallback={<div className="h-40" />}>
         <Gate />
       </Suspense>
@@ -30,8 +30,8 @@ async function Gate() {
   return (
     <div className="flex flex-col gap-4">
       <ScoreMatchControl />
-      <details className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.012] p-3">
-        <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[2px] text-white/35">
+      <details className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.012] p-3">
+        <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[2px] text-text-primary/35">
           Advanced · per-dimension controls
         </summary>
         <div className="mt-3 flex flex-col gap-4">

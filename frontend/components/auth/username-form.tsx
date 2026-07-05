@@ -30,8 +30,8 @@ export function UsernameForm({
 
   return (
     <form action={submit} className="flex flex-col gap-3">
-      <div className="flex items-center rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 focus-within:border-white/20">
-        <span className="text-[14px] text-white/35">@</span>
+      <div className="flex items-center rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 focus-within:border-text-primary/20">
+        <span className="text-[14px] text-text-primary/35">@</span>
         <input
           name="username"
           value={value}
@@ -39,18 +39,18 @@ export function UsernameForm({
           autoFocus
           autoComplete="off"
           maxLength={20}
-          className="w-full bg-transparent px-1 py-3 text-[14px] text-white placeholder:text-white/35 focus:outline-none"
+          className="w-full bg-transparent px-1 py-3 text-[14px] text-text-primary placeholder:text-text-primary/35 focus:outline-none"
           placeholder="your_handle"
         />
       </div>
-      <p className="text-[12px] text-white/40">
+      <p className="text-[12px] text-text-primary/40">
         This is how you&apos;ll appear on the leaderboard. 3–20 characters —
         lowercase letters, numbers, or underscore.
       </p>
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-lg bg-white px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+        className="w-full rounded-lg bg-text-primary px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-text-primary/90 disabled:opacity-60"
       >
         {isPending ? "Saving…" : "Claim username"}
       </button>

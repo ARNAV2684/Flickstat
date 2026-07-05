@@ -16,14 +16,14 @@ export function WcHero({ ticker }: WcHeroProps) {
   return (
     <header className="mb-10 md:mb-14 text-center">
       <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.05]">
-        <span className="text-white">World Cup</span>{" "}
+        <span className="text-text-primary">World Cup</span>{" "}
         <span style={{ color: WC_THEME.gold }}>2026</span>
       </h1>
 
       {ticker ? (
         <WcHeroTicker data={ticker} />
       ) : (
-        <p className="mt-3 text-[14px] md:text-[15px] text-white/45">
+        <p className="mt-3 text-[14px] md:text-[15px] text-text-primary/45">
           48 nations · 12 groups · the road to MetLife
         </p>
       )}

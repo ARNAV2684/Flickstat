@@ -47,16 +47,16 @@ function PlayerChip({ p }: { p: UclLineupEntry }) {
             src={imgSrc}
             alt={p.name ?? ""}
             width={56} height={56}
-            className="size-14 rounded-full bg-black/30 object-cover ring-2 ring-white/30"
+            className="size-14 rounded-full bg-black/30 object-cover ring-2 ring-text-primary/30"
             unoptimized
           />
         ) : (
-          <div className="flex size-14 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white/70 ring-2 ring-white/20">
+          <div className="flex size-14 items-center justify-center rounded-full bg-text-primary/10 text-xs font-semibold text-text-primary/70 ring-2 ring-text-primary/20">
             {initials}
           </div>
         )}
         {p.jersey_number && (
-          <span className="absolute -bottom-1 -right-1 rounded-full bg-black/85 px-1.5 py-0.5 text-[9px] font-semibold text-white ring-1 ring-white/30">{p.jersey_number}</span>
+          <span className="absolute -bottom-1 -right-1 rounded-full bg-black/85 px-1.5 py-0.5 text-[9px] font-semibold text-text-primary ring-1 ring-text-primary/30">{p.jersey_number}</span>
         )}
       </div>
       <NameLabel p={p} />
@@ -77,9 +77,9 @@ function PlayerChip({ p }: { p: UclLineupEntry }) {
 function NameLabel({ p }: { p: UclLineupEntry }) {
   const label = surname(p.name);
   if (p.lens_player_id) {
-    return <Link href={`/player/${p.lens_player_id}`} className="text-xs font-medium text-white hover:underline">{label}</Link>;
+    return <Link href={`/player/${p.lens_player_id}`} className="text-xs font-medium text-text-primary hover:underline">{label}</Link>;
   }
-  return <span className="text-xs font-medium text-white">{label}</span>;
+  return <span className="text-xs font-medium text-text-primary">{label}</span>;
 }
 
 function FormationGrid({ players, formation }: { players: UclLineupEntry[]; formation: string | null }) {
@@ -113,17 +113,17 @@ function FormationGrid({ players, formation }: { players: UclLineupEntry[]; form
 }
 
 function BenchList({ subs }: { subs: UclLineupEntry[] }) {
-  if (subs.length === 0) return <div className="px-4 py-3 text-xs text-white/40">No subs listed.</div>;
+  if (subs.length === 0) return <div className="px-4 py-3 text-xs text-text-primary/40">No subs listed.</div>;
   return (
-    <ul className="divide-y divide-white/5">
+    <ul className="divide-y divide-text-primary/5">
       {subs.map((p) => (
         <li key={p.bsd_player_id} className="flex items-center justify-between px-4 py-2 text-sm">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-6 text-right font-mono text-[11px] tabular-nums text-white/35">{p.jersey_number ?? ""}</span>
+            <span className="w-6 text-right font-mono text-[11px] tabular-nums text-text-primary/35">{p.jersey_number ?? ""}</span>
             {p.lens_player_id ? (
-              <Link href={`/player/${p.lens_player_id}`} className="truncate text-white/85 hover:underline">{p.name}</Link>
+              <Link href={`/player/${p.lens_player_id}`} className="truncate text-text-primary/85 hover:underline">{p.name}</Link>
             ) : (
-              <span className="truncate text-white/85">{p.name}</span>
+              <span className="truncate text-text-primary/85">{p.name}</span>
             )}
           </div>
           {p.sub_in != null && <span className="font-mono text-[10px] tabular-nums text-emerald-300">↑ {p.sub_in}&apos;</span>}
@@ -137,19 +137,19 @@ function TeamColumn({ team, starters, subs }: { team: UclTeam; starters: UclLine
   const formation = starters[0]?.formation ?? null;
   const bgColor = team.colour_primary ?? "#1e1b4b";
   return (
-    <div className="rounded-xl bg-white/[0.04] backdrop-blur-md ring-1 ring-white/10 overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-2.5 text-white" style={{ backgroundColor: `${bgColor}` }}>
+    <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-2.5 text-text-primary" style={{ backgroundColor: `${bgColor}` }}>
         <div className="flex items-center gap-2 min-w-0">
           {team.badge_url && <Image src={team.badge_url} alt={team.name} width={20} height={20} unoptimized />}
           <span className="truncate font-semibold">{team.short_name ?? team.name}</span>
         </div>
-        {formation && <span className="font-mono text-xs tracking-wider text-white/85">{formation}</span>}
+        {formation && <span className="font-mono text-xs tracking-wider text-text-primary/85">{formation}</span>}
       </div>
       <div className="bg-gradient-to-b from-emerald-700/40 via-emerald-700/30 to-emerald-800/40">
         <FormationGrid players={starters} formation={formation} />
       </div>
-      <div className="border-t border-white/10">
-        <div className="px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">Bench</div>
+      <div className="border-t border-text-primary/10">
+        <div className="px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-text-primary/45">Bench</div>
         <BenchList subs={subs} />
       </div>
     </div>
@@ -164,7 +164,7 @@ export function UclLineup({ lineups, homeTeam, awayTeam }: Props) {
 
   if (homeStarters.length === 0 && awayStarters.length === 0) {
     return (
-      <div className="rounded-xl bg-white/[0.04] backdrop-blur-md ring-1 ring-white/10 p-6 text-center text-sm text-white/50">
+      <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 p-6 text-center text-sm text-text-primary/50">
         Lineups not yet announced.
       </div>
     );

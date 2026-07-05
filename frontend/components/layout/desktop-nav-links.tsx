@@ -29,7 +29,7 @@ export function DesktopNavLinks() {
             className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors ${
               isActive
                 ? "text-accent bg-accent/[0.08]"
-                : "text-text-secondary hover:text-text-primary hover:bg-white/[0.04]"
+                : "text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.04]"
             }`}
           >
             {item.label}

@@ -135,12 +135,12 @@ function TeamFormation({
         {badge && (
           <Image src={badge} alt={teamName} width={20} height={20} className="object-contain" />
         )}
-        <span className="text-[12px] text-white/75 font-semibold">{teamName}</span>
-        <span className="text-[10px] text-white/45 font-mono font-bold">{formation}</span>
+        <span className="text-[12px] text-text-primary/75 font-semibold">{teamName}</span>
+        <span className="text-[10px] text-text-primary/45 font-mono font-bold">{formation}</span>
       </div>
 
       {/* Pitch container */}
-      <div className="rounded-lg bg-white/[0.015] border border-white/[0.04] py-4 px-2">
+      <div className="rounded-lg bg-text-primary/[0.015] border border-text-primary/[0.04] py-4 px-2">
         <div className="flex flex-col gap-4">
           {displayRows.map((row) => (
             <div
@@ -160,7 +160,7 @@ function TeamFormation({
                     {/* Circle with shirt number */}
                     <div
                       className={`w-[28px] h-[28px] rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-transform group-hover:scale-110 ${
-                        isWhiteColour(colour) ? "text-black/60" : "text-white/90"
+                        isWhiteColour(colour) ? "text-black/60" : "text-text-primary/90"
                       }`}
                       style={{
                         background: `${colour}CC`,
@@ -170,7 +170,7 @@ function TeamFormation({
                       {entry.player.shirt_number ?? ""}
                     </div>
                     {/* Name */}
-                    <span className="text-[9.5px] font-medium text-white/60 mt-1 text-center leading-tight truncate w-full group-hover:text-white/85 transition-colors">
+                    <span className="text-[9.5px] font-medium text-text-primary/60 mt-1 text-center leading-tight truncate w-full group-hover:text-text-primary/85 transition-colors">
                       {surname(entry.player.player_name)}
                     </span>
                   </Link>
@@ -209,11 +209,11 @@ export function FormationDisplay({
   const awayFormation = awayStarters[0]?.formation ?? "";
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 relative overflow-hidden">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 relative overflow-hidden">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-4 relative">
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-4 relative">
         Lineups
       </p>
 

@@ -70,20 +70,20 @@ export function WcCompareButton({
         onClick={() => setOpen(true)}
         aria-label={`Compare ${currentPlayerName} with another player`}
         data-cursor="wrap"
-        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-[var(--radius-card)] border bg-white/[0.02] hover:bg-white/[0.04] transition-colors group"
+        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-[var(--radius-card)] border bg-text-primary/[0.02] hover:bg-text-primary/[0.04] transition-colors group"
         style={{ borderColor: `${colour}28` }}
       >
         <svg
           width="16" height="16" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-          className="text-white/55 group-hover:text-white/80 transition-colors"
+          className="text-text-primary/55 group-hover:text-text-primary/80 transition-colors"
         >
           <path d="M8 3L4 7l4 4" />
           <path d="M4 7h16" />
           <path d="M16 21l4-4-4-4" />
           <path d="M20 17H4" />
         </svg>
-        <span className="text-[13px] font-semibold text-white/75 group-hover:text-white/95 transition-colors">
+        <span className="text-[13px] font-semibold text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
           Compare Player
         </span>
       </button>
@@ -95,22 +95,22 @@ export function WcCompareButton({
         >
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
           <div
-            className="relative w-full max-w-md mx-auto bg-bg-card border border-white/[0.08] rounded-[var(--radius-card)] flex flex-col max-h-[75dvh] sm:max-h-[80dvh]"
+            className="relative w-full max-w-md mx-auto bg-bg-card border border-text-primary/[0.08] rounded-[var(--radius-card)] flex flex-col max-h-[75dvh] sm:max-h-[80dvh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 pt-4 pb-3 border-b border-white/[0.06] flex items-start justify-between gap-3">
+            <div className="px-4 pt-4 pb-3 border-b border-text-primary/[0.06] flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-mono uppercase tracking-[2px] text-white/35">
+                <p className="text-[10px] font-mono uppercase tracking-[2px] text-text-primary/35">
                   Compare {currentPlayerName} with…
                 </p>
-                <p className="text-[12px] text-white/55 mt-0.5">
+                <p className="text-[12px] text-text-primary/55 mt-0.5">
                   Same position · this World Cup
                 </p>
               </div>
               <button
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="shrink-0 w-7 h-7 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-white/55 hover:text-white/85 flex items-center justify-center transition-colors"
+                className="shrink-0 w-7 h-7 rounded-full bg-text-primary/[0.04] hover:bg-text-primary/[0.08] text-text-primary/55 hover:text-text-primary/85 flex items-center justify-center transition-colors"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -126,23 +126,23 @@ export function WcCompareButton({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search players…"
                 autoFocus
-                className="w-full px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.06] focus:border-white/15 outline-none text-sm text-white/85 placeholder:text-white/30 transition-colors"
+                className="w-full px-3 py-2 rounded-lg bg-text-primary/[0.04] border border-text-primary/[0.06] focus:border-text-primary/15 outline-none text-sm text-text-primary/85 placeholder:text-text-primary/30 transition-colors"
               />
             </div>
 
             {query.trim().length === 0 && (
-              <p className="px-4 py-1 text-[10px] font-mono uppercase tracking-[2px] text-white/30">
+              <p className="px-4 py-1 text-[10px] font-mono uppercase tracking-[2px] text-text-primary/30">
                 Suggested · most-played
               </p>
             )}
 
             <div className="flex-1 overflow-y-auto">
               {visible.length === 0 ? (
-                <p className="px-4 py-6 text-sm text-white/40 text-center">
+                <p className="px-4 py-6 text-sm text-text-primary/40 text-center">
                   No player match &ldquo;{query}&rdquo;
                 </p>
               ) : (
-                <ul className="divide-y divide-white/[0.04]">
+                <ul className="divide-y divide-text-primary/[0.04]">
                   {visible.map((c) => {
                     const colourC = c.colour_primary ?? "#888";
                     return (
@@ -150,23 +150,23 @@ export function WcCompareButton({
                         <Link
                           href={`/worldcup/compare/${currentPlayerSlug}/${c.slug}`}
                           onClick={() => setOpen(false)}
-                          className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/[0.03] transition-colors"
+                          className="flex items-center gap-3 px-4 py-2.5 hover:bg-text-primary/[0.03] transition-colors"
                         >
                           {c.photo_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={c.photo_url}
                               alt={c.name}
-                              className="w-9 h-9 rounded-full object-cover bg-white/[0.04] border border-white/[0.06]"
+                              className="w-9 h-9 rounded-full object-cover bg-text-primary/[0.04] border border-text-primary/[0.06]"
                             />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-white/40 text-sm">
+                            <div className="w-9 h-9 rounded-full bg-text-primary/[0.04] border border-text-primary/[0.06] flex items-center justify-center text-text-primary/40 text-sm">
                               {c.name.charAt(0)}
                             </div>
                           )}
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13px] font-semibold text-white/85 truncate">{c.name}</p>
-                            <p className="text-[10px] text-white/40 truncate flex items-center gap-1.5">
+                            <p className="text-[13px] font-semibold text-text-primary/85 truncate">{c.name}</p>
+                            <p className="text-[10px] text-text-primary/40 truncate flex items-center gap-1.5">
                               {c.badge_url && (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={c.badge_url} alt="" className="w-3 h-3 inline-block shrink-0" />
@@ -174,7 +174,7 @@ export function WcCompareButton({
                               <span style={{ color: `${colourC}cc` }}>{c.team_name}</span>
                             </p>
                           </div>
-                          <span className="font-mono text-[10px] text-white/30 tabular-nums shrink-0">
+                          <span className="font-mono text-[10px] text-text-primary/30 tabular-nums shrink-0">
                             {c.apps} {c.apps === 1 ? "match" : "matches"}
                           </span>
                         </Link>

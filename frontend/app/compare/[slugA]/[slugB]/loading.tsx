@@ -17,7 +17,7 @@ export default function CompareLoading() {
         {[0, 1].map((i) => (
           <div
             key={i}
-            className="rounded-[var(--radius-card)] border border-white/[0.04] bg-bg-card p-3.5"
+            className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-bg-card p-3.5"
           >
             <div className="w-14 h-14 rounded-full bg-bg-elevated mb-3" />
             <div className="h-4 w-28 bg-bg-elevated rounded mb-2" />
@@ -28,15 +28,15 @@ export default function CompareLoading() {
       </div>
 
       {/* Radar card */}
-      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-bg-card p-4 pb-12 mb-5">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-bg-card p-4 pb-12 mb-5">
         <div className="h-3 w-24 bg-bg-elevated rounded mb-3" />
         <div className="aspect-square w-full max-w-md mx-auto bg-bg-elevated/40 rounded-full" />
       </div>
 
       {/* Stat table card */}
-      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-bg-card overflow-hidden">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-bg-card overflow-hidden">
         {[0, 1, 2].map((cat) => (
-          <div key={cat} className="border-b border-white/[0.04]">
+          <div key={cat} className="border-b border-text-primary/[0.04]">
             <div className="px-4 pt-3 pb-1">
               <div className="h-3 w-24 bg-bg-elevated rounded" />
             </div>

@@ -53,7 +53,7 @@ export function WcTrophyCabinet({
           const items = byCategory.get(category)!;
           return (
             <div key={category}>
-              <p className="font-mono text-[16px] uppercase tracking-wider text-white/40 font-semibold mb-2">
+              <p className="font-mono text-[16px] uppercase tracking-wider text-text-primary/40 font-semibold mb-2">
                 {CATEGORY_LABEL[category]}
               </p>
 
@@ -61,7 +61,7 @@ export function WcTrophyCabinet({
                 {items.map((h) => (
                   <div
                     key={`${h.honour}-${h.seasons ?? ""}`}
-                    className="relative flex items-center gap-3 rounded-2xl px-3 py-3 bg-white/[0.018] border border-white/[0.06]"
+                    className="relative flex items-center gap-3 rounded-2xl px-3 py-3 bg-text-primary/[0.018] border border-text-primary/[0.06]"
                   >
                     {/* Trophy image */}
                     <div className="shrink-0 w-9 h-9 flex items-center justify-center">
@@ -79,11 +79,11 @@ export function WcTrophyCabinet({
 
                     {/* Name + count + seasons */}
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-white/90 leading-tight truncate">
+                      <p className="text-[13px] font-semibold text-text-primary/90 leading-tight truncate">
                         {h.honour}
                       </p>
                       {h.seasons && (
-                        <p className="text-[11px] text-white/40 mt-0.5 truncate">
+                        <p className="text-[11px] text-text-primary/40 mt-0.5 truncate">
                           {h.seasons}
                         </p>
                       )}

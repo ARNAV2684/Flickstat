@@ -19,7 +19,7 @@ export async function AccountNav() {
     return (
       <Link
         href="/login"
-        className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-white/[0.06]"
+        className="rounded-full border border-text-primary/[0.08] bg-text-primary/[0.03] px-3.5 py-1.5 text-[13px] font-medium text-text-primary transition-colors hover:bg-text-primary/[0.06]"
       >
         Sign in
       </Link>
@@ -39,7 +39,7 @@ export async function AccountNav() {
         avatarUrl={profile.avatar_url}
         name={name}
         size={32}
-        className="ring-1 ring-white/[0.12] transition hover:ring-white/30"
+        className="ring-1 ring-text-primary/[0.12] transition hover:ring-text-primary/30"
       />
     </Link>
   );
@@ -49,7 +49,7 @@ export async function AccountNav() {
 export function AccountNavFallback() {
   return (
     <div
-      className="h-8 w-8 rounded-full bg-white/[0.04] ring-1 ring-white/[0.08]"
+      className="h-8 w-8 rounded-full bg-text-primary/[0.04] ring-1 ring-text-primary/[0.08]"
       aria-hidden
     />
   );

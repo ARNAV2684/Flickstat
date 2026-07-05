@@ -25,14 +25,14 @@ export default async function WcBracketPage() {
       <div className="mb-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-[13px] text-white/50 hover:text-white/80 transition-colors"
+          className="inline-flex items-center gap-1 text-[13px] text-text-primary/50 hover:text-text-primary/80 transition-colors"
         >
           ← World Cup
         </Link>
-        <h1 className="mt-4 text-3xl md:text-4xl font-black tracking-tight text-white">
+        <h1 className="mt-4 text-3xl md:text-4xl font-black tracking-tight text-text-primary">
           Knockout Bracket
         </h1>
-        <p className="mt-2 text-[14px] text-white/45">
+        <p className="mt-2 text-[14px] text-text-primary/45">
           Round of 32 → the Final at MetLife Stadium. Teams shown once the
           groups decide them.
         </p>

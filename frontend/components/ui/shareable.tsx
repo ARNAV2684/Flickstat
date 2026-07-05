@@ -197,7 +197,7 @@ export function Shareable({
         aria-label="Share as image"
         data-shareable-share-button
         data-cursor="wrap"
-        className="absolute bottom-3 right-3 z-20 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 border border-white/10 hover:border-white/20 flex items-center justify-center text-white/65 hover:text-white transition-colors backdrop-blur-sm disabled:opacity-40 disabled:cursor-wait"
+        className="absolute bottom-3 right-3 z-20 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 border border-text-primary/10 hover:border-text-primary/20 flex items-center justify-center text-text-primary/65 hover:text-text-primary transition-colors backdrop-blur-sm disabled:opacity-40 disabled:cursor-wait"
       >
         {busy ? <Spinner /> : <ShareIcon />}
       </button>
@@ -322,8 +322,8 @@ function buildCaptureClone(
     "absolute bottom-5 left-5 flex items-center pointer-events-none select-none z-10";
   watermark.innerHTML =
     '<span class="text-[#FF4F38] font-black tracking-tight text-[13px] leading-none">flick</span>' +
-    '<span class="text-white font-black tracking-tight text-[13px] leading-none -ml-[2px]">stat</span>' +
-    '<span class="text-white font-black tracking-tight text-[13px] leading-none">.com</span>';
+    '<span class="text-text-primary font-black tracking-tight text-[13px] leading-none -ml-[2px]">stat</span>' +
+    '<span class="text-text-primary font-black tracking-tight text-[13px] leading-none">.com</span>';
   clone.appendChild(watermark);
 
   // Pin the clone's width so html-to-image renders at the right size.

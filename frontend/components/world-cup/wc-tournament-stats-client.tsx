@@ -75,7 +75,7 @@ export function WcTournamentStatsClient({
 
   return (
     <Shareable filename={`wc-stats-${player.lens_wc_player_id}`} bgColor="#1A1819">
-      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.07] bg-white/[0.018] p-4 md:p-5">
+      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.07] bg-text-primary/[0.018] p-4 md:p-5">
         {/* WC spark: gold + nation-accent radial wash (top corners), like the hub shell */}
         <div
           className="pointer-events-none absolute inset-0"
@@ -101,28 +101,28 @@ export function WcTournamentStatsClient({
             >
               World Cup 2026
             </span>
-            <span className="font-mono text-[18px] uppercase tracking-wide text-white/25 hidden sm:inline">
+            <span className="font-mono text-[18px] uppercase tracking-wide text-text-primary/25 hidden sm:inline">
               · {player.full_name}
             </span>
-            <span className="font-mono text-[18px] uppercase tracking-wide text-white/25 hidden sm:inline">
+            <span className="font-mono text-[18px] uppercase tracking-wide text-text-primary/25 hidden sm:inline">
               · {player.nation?.country_name ?? "Tournament"}
             </span>
 
             <div className="ml-auto flex items-center gap-2">
-              <span className="text-xs font-mono font-medium text-white/60">Per 90</span>
+              <span className="text-xs font-mono font-medium text-text-primary/60">Per 90</span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={isPer90}
                 onClick={() => setIsPer90(!isPer90)}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-white/75 ${
-                  isPer90 ? "bg-[#FF7F50]" : "bg-white/20"
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/75 ${
+                  isPer90 ? "bg-[#FF7F50]" : "bg-text-primary/20"
                 }`}
               >
                 <span className="sr-only">Toggle per 90</span>
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-text-primary shadow-lg ring-0 transition duration-200 ease-in-out ${
                     isPer90 ? "translate-x-4" : "translate-x-0"
                   }`}
                 />
@@ -133,7 +133,7 @@ export function WcTournamentStatsClient({
           <div className="flex flex-col gap-6">
             {groups.map((g) => (
               <div key={g.title}>
-                <h3 className="mb-3 font-mono text-[16px] uppercase tracking-widest text-white/70">
+                <h3 className="mb-3 font-mono text-[16px] uppercase tracking-widest text-text-primary/70">
                   {g.title}
                 </h3>
                 <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 lg:grid-cols-6">
@@ -141,11 +141,11 @@ export function WcTournamentStatsClient({
                     <div key={c.label}>
                       <div
                         className="font-mono text-[19px] md:text-[20px] font-bold leading-none tabular-nums"
-                        style={{ color: c.accent ? WC_THEME.gold : "rgba(255,255,255,0.92)" }}
+                        style={{ color: c.accent ? WC_THEME.gold : "rgba(var(--fs-ink-rgb),0.92)" }}
                       >
                         {c.value}
                       </div>
-                      <div className="mt-1.5 font-mono text-[9.5px] md:text-[12px] uppercase tracking-wide text-white/35">
+                      <div className="mt-1.5 font-mono text-[9.5px] md:text-[12px] uppercase tracking-wide text-text-primary/35">
                         {c.label}
                       </div>
                     </div>

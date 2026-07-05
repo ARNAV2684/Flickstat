@@ -22,7 +22,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
   const mSlug = matchSlug(match);
 
   return (
-    <div className="bg-bg-card rounded-[var(--radius-card)] p-4 border border-white/[0.06]">
+    <div className="bg-bg-card rounded-[var(--radius-card)] p-4 border border-text-primary/[0.06]">
       <p className="text-text-muted text-[10px] uppercase tracking-wider mb-2">
         {new Date(match.match_date).toLocaleDateString("en-GB", {
           day: "numeric",
@@ -54,7 +54,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
         {/* Score — links to match page */}
         <Link
           href={`/match/${mSlug}`}
-          className="flex items-center gap-1 px-3 py-1 rounded-[var(--radius-badge)] bg-bg-elevated hover:bg-white/[0.06] transition-colors"
+          className="flex items-center gap-1 px-3 py-1 rounded-[var(--radius-badge)] bg-bg-elevated hover:bg-text-primary/[0.06] transition-colors"
         >
           <span className="text-base font-bold tabular-nums text-text-primary">
             {match.home_score}

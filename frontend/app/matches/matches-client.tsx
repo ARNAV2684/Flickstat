@@ -86,32 +86,32 @@ export function MatchesClient() {
     <div className="max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-5">
       {/* Header */}
       <div className="text-center mb-5">
-        <h1 className="text-[18px] font-black tracking-tight text-white/90 mb-0.5">
+        <h1 className="text-[18px] font-black tracking-tight text-text-primary/90 mb-0.5">
           Matches
         </h1>
-        <p className="text-[11px] text-white/25 font-medium">
+        <p className="text-[11px] text-text-primary/25 font-medium">
           EPL 2025/26 fixture calendar
         </p>
       </div>
 
       {/* Month picker */}
-      <div className="flex items-center justify-between mb-5 rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] px-2 py-2.5">
+      <div className="flex items-center justify-between mb-5 rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] px-2 py-2.5">
         <button
           onClick={prevMonth}
-          className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-white/[0.04] transition-colors"
+          className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-text-primary/[0.04] transition-colors"
           aria-label="Previous month"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-white/50">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-text-primary/50">
             <polyline points="15 18 9 12 15 6" />
           </svg>
         </button>
 
         <div className="text-center">
-          <p className="text-[15px] font-bold text-white/80">
+          <p className="text-[15px] font-bold text-text-primary/80">
             {MONTH_NAMES[month - 1]} {year}
           </p>
           {!loading && (
-            <p className="font-mono text-[9px] text-white/25 mt-0.5">
+            <p className="font-mono text-[9px] text-text-primary/25 mt-0.5">
               {played.length} played · {upcoming.length} upcoming
             </p>
           )}
@@ -119,10 +119,10 @@ export function MatchesClient() {
 
         <button
           onClick={nextMonth}
-          className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-white/[0.04] transition-colors"
+          className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-text-primary/[0.04] transition-colors"
           aria-label="Next month"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-white/50">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-text-primary/50">
             <polyline points="9 18 15 12 9 6" />
           </svg>
         </button>
@@ -131,22 +131,22 @@ export function MatchesClient() {
       {/* Match list */}
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <div className="w-5 h-5 border-2 border-white/10 border-t-white/40 rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-text-primary/10 border-t-text-primary/40 rounded-full animate-spin" />
         </div>
       ) : matches.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-[13px] text-white/30">No matches this month</p>
+          <p className="text-[13px] text-text-primary/30">No matches this month</p>
         </div>
       ) : (
         <div className="space-y-4">
           {grouped.map(([date, dayMatches]) => (
             <div key={date}>
               {/* Date header */}
-              <p className="font-mono text-[9px] uppercase tracking-[1.5px] text-white/20 mb-2 px-1">
+              <p className="font-mono text-[9px] uppercase tracking-[1.5px] text-text-primary/20 mb-2 px-1">
                 {formatDay(date)}
               </p>
 
-              <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+              <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
                 {dayMatches.map((m, i) => (
                   <MatchRow key={m.lens_match_id} match={m} isLast={i === dayMatches.length - 1} />
                 ))}
@@ -167,15 +167,15 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
   return (
     <Link href={`/match/${matchSlug(match)}`} className="block">
       <div
-        className={`flex items-center gap-2.5 px-3.5 py-3 transition-colors hover:bg-white/[0.02] ${
-          !isLast ? "border-b border-white/[0.03]" : ""
+        className={`flex items-center gap-2.5 px-3.5 py-3 transition-colors hover:bg-text-primary/[0.02] ${
+          !isLast ? "border-b border-text-primary/[0.03]" : ""
         }`}
       >
         {/* Home team */}
         <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
           <span
             className={`text-[12px] font-semibold truncate ${
-              played ? (homeWin ? "text-white/75" : "text-white/35") : "text-white/50"
+              played ? (homeWin ? "text-text-primary/75" : "text-text-primary/35") : "text-text-primary/50"
             }`}
           >
             {match.home_team}
@@ -193,11 +193,11 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
         {/* Score or time */}
         <div className="w-[56px] text-center shrink-0">
           {played ? (
-            <span className="font-mono text-[15px] font-black text-white/70 tracking-wider whitespace-nowrap">
+            <span className="font-mono text-[15px] font-black text-text-primary/70 tracking-wider whitespace-nowrap">
               {match.home_score} - {match.away_score}
             </span>
           ) : (
-            <span className="font-mono text-[10px] font-bold text-white/20 uppercase">
+            <span className="font-mono text-[10px] font-bold text-text-primary/20 uppercase">
               TBD
             </span>
           )}
@@ -215,7 +215,7 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
           )}
           <span
             className={`text-[12px] font-semibold truncate ${
-              played ? (awayWin ? "text-white/75" : "text-white/35") : "text-white/50"
+              played ? (awayWin ? "text-text-primary/75" : "text-text-primary/35") : "text-text-primary/50"
             }`}
           >
             {match.away_team}

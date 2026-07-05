@@ -21,11 +21,11 @@ export function GoldenBootRace({ scorers }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
         Golden Boot Race
       </p>
 
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {top.map((player, i) => {
           const goals = player.goals_us ?? 0;
           const npxg = Number(player.npxg_us ?? 0).toFixed(1);
@@ -36,7 +36,7 @@ export function GoldenBootRace({ scorers }: Props) {
           return (
             <Link key={player.lens_player_id} href={`/player/${slug}`} className="block">
               <div
-                className="relative px-3 py-2.5 transition-colors hover:bg-white/[0.02]"
+                className="relative px-3 py-2.5 transition-colors hover:bg-text-primary/[0.02]"
                 style={{
                   ...(i === 0
                     ? { background: `linear-gradient(90deg, ${colour}0c, transparent 50%)` }
@@ -45,16 +45,16 @@ export function GoldenBootRace({ scorers }: Props) {
               >
                 <div className="flex items-center gap-2.5">
                   {/* Rank */}
-                  <span className="w-4 font-mono text-[10px] font-bold text-white/25 text-center shrink-0">
+                  <span className="w-4 font-mono text-[10px] font-bold text-text-primary/25 text-center shrink-0">
                     {i + 1}
                   </span>
 
                   {/* Photo */}
-                  <div className="relative w-8 h-8 rounded-md overflow-hidden bg-white/[0.03] border border-white/[0.04] shrink-0">
+                  <div className="relative w-8 h-8 rounded-md overflow-hidden bg-text-primary/[0.03] border border-text-primary/[0.04] shrink-0">
                     {player.photo_url ? (
                       <Image src={player.photo_url} alt={player.name} fill sizes="32px" className="object-cover" />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-white/15 text-sm font-bold">
+                      <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-sm font-bold">
                         {player.name.charAt(0)}
                       </div>
                     )}
@@ -62,24 +62,24 @@ export function GoldenBootRace({ scorers }: Props) {
 
                   {/* Name + team */}
                   <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-semibold text-white/70 truncate">{player.name}</p>
+                    <p className="text-[11px] font-semibold text-text-primary/70 truncate">{player.name}</p>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {player.badge_url && (
                         <Image src={player.badge_url} alt="" width={12} height={12} className="object-contain" />
                       )}
-                      <span className="text-[10px] text-white/25">{player.team_name}</span>
+                      <span className="text-[10px] text-text-primary/25">{player.team_name}</span>
                     </div>
                   </div>
 
                   {/* Goals + npxG */}
                   <div className="text-right shrink-0">
-                    <p className="font-mono text-[16px] font-black text-white/80 leading-none">{goals}</p>
-                    <p className="font-mono text-[10px] text-white/20 mt-0.5">{npxg} npxG</p>
+                    <p className="font-mono text-[16px] font-black text-text-primary/80 leading-none">{goals}</p>
+                    <p className="font-mono text-[10px] text-text-primary/20 mt-0.5">{npxg} npxG</p>
                   </div>
                 </div>
 
                 {/* Inline bar */}
-                <div className="mt-1.5 ml-[26px] h-[3px] rounded-full bg-white/[0.04] overflow-hidden">
+                <div className="mt-1.5 ml-[26px] h-[3px] rounded-full bg-text-primary/[0.04] overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all"
                     style={{

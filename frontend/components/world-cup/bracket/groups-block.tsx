@@ -17,7 +17,7 @@ export function GroupsBlock({
 }) {
   return (
     <div className="relative shrink-0 space-y-2" style={{ width: cfg.groupsWidth }}>
-      <span className="pointer-events-none absolute -top-[26px] left-0 font-mono text-[10px] uppercase tracking-[2px] text-white/25">
+      <span className="pointer-events-none absolute -top-[26px] left-0 font-mono text-[10px] uppercase tracking-[2px] text-text-primary/25">
         Groups
       </span>
       {groups.map((g) => (

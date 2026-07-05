@@ -36,24 +36,24 @@ export function StandingsTable({ standings, currentTeamId }: Props) {
   return (
     <div>
       {/* Section label */}
-      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-white/45 mb-3">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-3">
         Premier League &middot; 2025/26
       </p>
 
       {/* Glass card */}
-      <div className="bg-white/[0.015] border border-white/[0.04] rounded-xl overflow-hidden">
+      <div className="bg-text-primary/[0.015] border border-text-primary/[0.04] rounded-xl overflow-hidden">
         {/* Header row */}
-        <div className="flex items-center px-3 py-2 border-b border-white/[0.04] sticky top-0 bg-black/40 backdrop-blur-sm z-10">
-          <span className="font-mono text-[7px] uppercase text-white/15 w-4 shrink-0">
+        <div className="flex items-center px-3 py-2 border-b border-text-primary/[0.04] sticky top-0 bg-black/40 backdrop-blur-sm z-10">
+          <span className="font-mono text-[7px] uppercase text-text-primary/15 w-4 shrink-0">
             #
           </span>
-          <span className="font-mono text-[7px] uppercase text-white/15 flex-1 pl-7">
+          <span className="font-mono text-[7px] uppercase text-text-primary/15 flex-1 pl-7">
             Team
           </span>
           {columns.map((col) => (
             <span
               key={col}
-              className="font-mono text-[7px] uppercase text-white/15 w-6 text-center shrink-0"
+              className="font-mono text-[7px] uppercase text-text-primary/15 w-6 text-center shrink-0"
             >
               {col}
             </span>
@@ -82,7 +82,7 @@ export function StandingsTable({ standings, currentTeamId }: Props) {
                 {/* Position */}
                 <span
                   className={`font-mono text-[9px] font-bold w-4 shrink-0 ${
-                    isCurrent ? "text-white/30" : "text-white/15"
+                    isCurrent ? "text-text-primary/30" : "text-text-primary/15"
                   }`}
                 >
                   {row.position}
@@ -97,12 +97,12 @@ export function StandingsTable({ standings, currentTeamId }: Props) {
                       className="w-4 h-4 shrink-0 object-contain"
                     />
                   ) : (
-                    <div className="w-4 h-4 shrink-0 rounded-full bg-white/5" />
+                    <div className="w-4 h-4 shrink-0 rounded-full bg-text-primary/5" />
                   )}
                   <Link
                     href={href}
                     className={`text-[10px] font-medium truncate hover:brightness-125 transition-all ${
-                      isCurrent ? "text-white/70" : "text-white/50"
+                      isCurrent ? "text-text-primary/70" : "text-text-primary/50"
                     }`}
                   >
                     {teamName}
@@ -116,11 +116,11 @@ export function StandingsTable({ standings, currentTeamId }: Props) {
                     className={`font-mono text-[9px] w-6 text-center shrink-0 ${
                       col === "Pts"
                         ? isCurrent
-                          ? "font-bold text-white/70"
-                          : "font-bold text-white/50"
+                          ? "font-bold text-text-primary/70"
+                          : "font-bold text-text-primary/50"
                         : isCurrent
-                        ? "text-white/50"
-                        : "text-white/30"
+                        ? "text-text-primary/50"
+                        : "text-text-primary/30"
                     }`}
                   >
                     {statValue(row, col)}

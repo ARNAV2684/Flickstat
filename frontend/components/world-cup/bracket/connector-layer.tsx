@@ -60,7 +60,7 @@ export function ConnectorLayer({
     >
       <path
         d={segments.join(" ")}
-        stroke="rgba(255,255,255,0.14)"
+        stroke="rgba(var(--fs-ink-rgb),0.14)"
         strokeWidth={1}
       />
     </svg>

@@ -28,13 +28,13 @@ export function WcMatchCard({ match: m }: { match: WcFixtureRow }) {
   return (
     <Link
       href={wcMatchHref(m.match_no)}
-      className="flex items-center gap-3 py-2.5 px-2 rounded-xl hover:bg-white/[0.03] transition-colors"
+      className="flex items-center gap-3 py-2.5 px-2 rounded-xl hover:bg-text-primary/[0.03] transition-colors"
     >
       {/* status / kickoff */}
       {showScore ? (
         <span
           className={`font-mono text-[10px] uppercase tracking-wide w-[88px] shrink-0 ${
-            live ? "text-emerald-300" : "text-white/25"
+            live ? "text-emerald-300" : "text-text-primary/25"
           }`}
         >
           {live ? "Live" : "Full time"}
@@ -43,13 +43,13 @@ export function WcMatchCard({ match: m }: { match: WcFixtureRow }) {
         <KickoffTime
           iso={m.kickoff_utc}
           compact
-          className="font-mono text-[10px] text-white/30 w-[88px] shrink-0 whitespace-nowrap"
+          className="font-mono text-[10px] text-text-primary/30 w-[88px] shrink-0 whitespace-nowrap"
         />
       )}
 
       {/* Home */}
       <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
-        <span className="text-[12px] font-semibold text-white/70 truncate">
+        <span className="text-[12px] font-semibold text-text-primary/70 truncate">
           {side(m.home_country, m.home_slot_label)}
         </span>
         <Badge url={m.home_badge} colour={m.home_colour} />
@@ -58,18 +58,18 @@ export function WcMatchCard({ match: m }: { match: WcFixtureRow }) {
       {/* Score / vs */}
       <div className="font-mono text-[13px] font-black w-[46px] text-center shrink-0 tracking-wider whitespace-nowrap">
         {showScore ? (
-          <span className="text-white/70">
+          <span className="text-text-primary/70">
             {m.home_score ?? 0}-{m.away_score ?? 0}
           </span>
         ) : (
-          <span className="text-white/25 uppercase">vs</span>
+          <span className="text-text-primary/25 uppercase">vs</span>
         )}
       </div>
 
       {/* Away */}
       <div className="flex-1 flex items-center gap-1.5 min-w-0">
         <Badge url={m.away_badge} colour={m.away_colour} />
-        <span className="text-[12px] font-semibold text-white/70 truncate">
+        <span className="text-[12px] font-semibold text-text-primary/70 truncate">
           {side(m.away_country, m.away_slot_label)}
         </span>
       </div>

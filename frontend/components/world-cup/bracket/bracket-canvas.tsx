@@ -107,7 +107,7 @@ export function BracketCanvas({
                 width: cfg.nodeWidth,
               }}
             >
-              <span className="pointer-events-none absolute -top-[16px] left-0 font-mono text-[10px] uppercase tracking-[1.5px] text-white/25">
+              <span className="pointer-events-none absolute -top-[16px] left-0 font-mono text-[10px] uppercase tracking-[1.5px] text-text-primary/25">
                 3rd place
               </span>
               <MatchNode match={thirdPlace} cfg={cfg} />

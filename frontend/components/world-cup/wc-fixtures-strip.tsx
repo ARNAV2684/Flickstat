@@ -32,21 +32,21 @@ function Badge({ url, colour }: { url: string | null; colour: string | null }) {
 
 function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" }) {
   const { homeWin, awayWin } = matchResult(m);
-  const dim = (win: boolean) => (mode === "result" && !win ? "text-white/35" : "text-white/70");
+  const dim = (win: boolean) => (mode === "result" && !win ? "text-text-primary/35" : "text-text-primary/70");
 
   return (
     <Link href={wcMatchHref(m.match_no)} className="block">
-      <div className="py-2.5 px-3 rounded-xl hover:bg-white/[0.02] transition-colors">
+      <div className="py-2.5 px-3 rounded-xl hover:bg-text-primary/[0.02] transition-colors">
         {/* Line 1: date + kickoff (or Full time). On its own row so the matchup
             below gets the full width and the team names stop truncating. */}
         {mode === "upcoming" ? (
           <KickoffTime
             iso={m.kickoff_utc}
             compact
-            className="font-mono text-[10px] text-white/30 whitespace-nowrap"
+            className="font-mono text-[10px] text-text-primary/30 whitespace-nowrap"
           />
         ) : (
-          <span className="font-mono text-[10px] uppercase tracking-wide text-white/25">
+          <span className="font-mono text-[10px] uppercase tracking-wide text-text-primary/25">
             Full time
           </span>
         )}
@@ -69,23 +69,23 @@ function FixtureRow({ m, mode }: { m: WcFixtureRow; mode: "upcoming" | "result" 
             }`}
           >
             {mode === "result" ? (
-              <span className="text-white/60">
+              <span className="text-text-primary/60">
                 {m.home_score}
                 {m.penalty_shootout && (
-                  <span className="text-[10px] font-semibold text-white/35 tracking-normal">
+                  <span className="text-[10px] font-semibold text-text-primary/35 tracking-normal">
                     ({m.penalty_shootout.home})
                   </span>
                 )}
                 {" - "}
                 {m.away_score}
                 {m.penalty_shootout && (
-                  <span className="text-[10px] font-semibold text-white/35 tracking-normal">
+                  <span className="text-[10px] font-semibold text-text-primary/35 tracking-normal">
                     ({m.penalty_shootout.away})
                   </span>
                 )}
               </span>
             ) : (
-              <span className="text-white/30 uppercase">vs</span>
+              <span className="text-text-primary/30 uppercase">vs</span>
             )}
           </div>
 
@@ -114,10 +114,10 @@ function Panel({
 }) {
   if (rows.length === 0) return null;
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden relative">
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
       <div className="px-4 pt-4 pb-1 relative">
-        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-0.5">
+        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-0.5">
           {label}
         </p>
       </div>
@@ -126,7 +126,7 @@ function Panel({
           <FixtureRow key={m.match_no} m={m} mode={mode} />
         ))}
       </div>
-      <div className="h-[1px] bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+      <div className="h-[1px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
     </div>
   );
 }

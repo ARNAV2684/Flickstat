@@ -136,12 +136,12 @@ function Shell({
       <div className="mb-5">
         <Link
           href={backHref}
-          className="text-[13px] text-white/45 hover:text-white/80 transition-colors"
+          className="text-[13px] text-text-primary/45 hover:text-text-primary/80 transition-colors"
         >
           ← Back to match
         </Link>
-        <h1 className="mt-2 text-[20px] font-bold text-white">{title}</h1>
-        <p className="text-[13px] text-white/45">Predict how the game will look. Locks at kickoff.</p>
+        <h1 className="mt-2 text-[20px] font-bold text-text-primary">{title}</h1>
+        <p className="text-[13px] text-text-primary/45">Predict how the game will look. Locks at kickoff.</p>
       </div>
       {children}
     </>
@@ -150,7 +150,7 @@ function Shell({
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] p-5 text-[14px] text-white/70">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5 text-[14px] text-text-primary/70">
       {children}
     </div>
   );

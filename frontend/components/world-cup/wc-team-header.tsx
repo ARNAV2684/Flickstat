@@ -21,15 +21,15 @@ function SummaryTile({
 }) {
   return (
     <div
-      className={`rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-center ${className ?? ""}`}
+      className={`rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.03] px-4 py-3 text-center ${className ?? ""}`}
     >
       <div
         className="font-mono text-[20px] font-black leading-tight"
-        style={accent ? { color: accent } : { color: "#fff" }}
+        style={accent ? { color: accent } : { color: "var(--color-text-primary)" }}
       >
         {value}
       </div>
-      <div className="font-mono text-[11px] uppercase tracking-wide text-white/40 mt-1.5">
+      <div className="font-mono text-[11px] uppercase tracking-wide text-text-primary/40 mt-1.5">
         {label}
       </div>
     </div>
@@ -52,9 +52,9 @@ export function WcTeamHeader({
 
   return (
     <div
-      className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.08]"
+      className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.08]"
       style={{
-        background: `linear-gradient(135deg, ${accent}26, rgba(255,255,255,0.02) 55%)`,
+        background: `linear-gradient(135deg, ${accent}26, rgba(var(--fs-ink-rgb),0.02) 55%)`,
       }}
     >
       <div className="p-5 md:p-6">
@@ -69,12 +69,12 @@ export function WcTeamHeader({
             />
           )}
           <div className="min-w-0">
-            <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
+            <h1 className="text-3xl md:text-4xl font-black tracking-tight text-text-primary leading-tight">
               {team.country_name}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {team.fifa_code && (
-                <span className="font-mono text-[12px] tracking-wide text-white/45">
+                <span className="font-mono text-[12px] tracking-wide text-text-primary/45">
                   {team.fifa_code}
                 </span>
               )}

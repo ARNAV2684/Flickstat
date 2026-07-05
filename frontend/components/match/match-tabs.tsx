@@ -26,8 +26,8 @@ export function MatchTabs({ summaryTab, statsTab }: Props) {
               onClick={() => setActiveTab(idx as 0 | 1)}
               className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
                 isActive
-                  ? "bg-white/5 border border-white/[0.08] text-white/60"
-                  : "bg-transparent border border-white/5 text-white/25"
+                  ? "bg-text-primary/5 border border-text-primary/[0.08] text-text-primary/60"
+                  : "bg-transparent border border-text-primary/5 text-text-primary/25"
               }`}
             >
               {label}

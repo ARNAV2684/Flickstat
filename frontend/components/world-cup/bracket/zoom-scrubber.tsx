@@ -45,7 +45,7 @@ function ChevronButton({
       disabled={disabled}
       onClick={onClick}
       aria-label={dir === -1 ? "Focus previous round" : "Focus next round"}
-      className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-white/10 bg-white/[0.03] text-white/60 transition hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+      className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-text-primary/60 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
     >
       <span className="text-[13px] leading-none">{dir === -1 ? "‹" : "›"}</span>
     </button>
@@ -85,7 +85,7 @@ export function ZoomScrubber({
   };
 
   return (
-    <div className="rounded-[12px] border border-white/[0.06] bg-[#1A1819]/85 px-3 py-2.5 backdrop-blur-md">
+    <div className="rounded-[12px] border border-text-primary/[0.06] bg-bg-card/90 px-3 py-2.5 backdrop-blur-md">
       {/* Row 1 — round tabs */}
       <div className="flex items-center justify-between">
         {ROUND_TABS.map((t) => {
@@ -98,7 +98,7 @@ export function ZoomScrubber({
               aria-label={`Focus ${t.full}`}
               aria-pressed={active}
               className={`rounded px-1.5 py-0.5 font-mono text-[12px] uppercase tracking-[1.5px] transition-colors ${
-                active ? "text-white" : "text-white/35 hover:text-white/60"
+                active ? "text-text-primary" : "text-text-primary/35 hover:text-text-primary/60"
               }`}
             >
               {t.short}
@@ -123,7 +123,7 @@ export function ZoomScrubber({
             if (e.key === "ArrowLeft") onStep(-1);
             else if (e.key === "ArrowRight") onStep(1);
           }}
-          className="relative h-7 flex-1 overflow-hidden rounded-md border border-white/[0.05] bg-white/[0.03]"
+          className="relative h-7 flex-1 overflow-hidden rounded-md border border-text-primary/[0.05] bg-text-primary/[0.03]"
         >
           <div
             onPointerDown={onLensDown}
@@ -148,7 +148,7 @@ export function ZoomScrubber({
             onClick={() => onZoom("out")}
             disabled={zoomLevel === 3}
             aria-label="Zoom out"
-            className="grid h-7 w-7 place-items-center rounded-md border border-white/10 bg-white/[0.03] text-[15px] leading-none text-white/70 transition hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+            className="grid h-7 w-7 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-[15px] leading-none text-text-primary/70 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
           >
             −
           </button>
@@ -157,7 +157,7 @@ export function ZoomScrubber({
             onClick={() => onZoom("in")}
             disabled={zoomLevel === 1}
             aria-label="Zoom in"
-            className="grid h-7 w-7 place-items-center rounded-md border border-white/10 bg-white/[0.03] text-[15px] leading-none text-white/70 transition hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+            className="grid h-7 w-7 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-[15px] leading-none text-text-primary/70 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
           >
             +
           </button>

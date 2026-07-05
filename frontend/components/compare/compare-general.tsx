@@ -53,7 +53,7 @@ export function CompareGeneral({ playerA, playerB }: Props) {
     if (rating >= 7) return "text-emerald-400";
     if (rating >= 6) return "text-amber-400";
     if (rating > 0) return "text-rose-400";
-    return "text-white/80";
+    return "text-text-primary/80";
   };
 
   return (
@@ -61,7 +61,7 @@ export function CompareGeneral({ playerA, playerB }: Props) {
       <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold">
         General Information
       </h2>
-      <div className="rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.018] overflow-hidden">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] overflow-hidden">
         {rows.map((row, i) => {
           const isRating = row.label === "Season Rating";
           const ratingA = isRating ? playerA.overall_rating_ws ?? 0 : 0;
@@ -71,22 +71,22 @@ export function CompareGeneral({ playerA, playerB }: Props) {
             <div
               key={row.label}
               className={`px-3 sm:px-4 py-3 grid grid-cols-[1fr_110px_1fr] sm:grid-cols-[1fr_150px_1fr] items-center gap-1 sm:gap-2 ${
-                i > 0 ? "border-t border-white/[0.04]" : ""
+                i > 0 ? "border-t border-text-primary/[0.04]" : ""
               }`}
             >
               <div
                 className={`text-left sm:text-center text-[13px] font-bold tabular-nums leading-tight ${
-                  isRating ? getRatingColor(ratingA) : "text-white/80"
+                  isRating ? getRatingColor(ratingA) : "text-text-primary/80"
                 }`}
               >
                 {row.valA}
               </div>
-              <div className="text-[9px] font-mono uppercase tracking-widest text-white/35 text-center leading-tight">
+              <div className="text-[9px] font-mono uppercase tracking-widest text-text-primary/35 text-center leading-tight">
                 {row.label}
               </div>
               <div
                 className={`text-right sm:text-center text-[13px] font-bold tabular-nums leading-tight ${
-                  isRating ? getRatingColor(ratingB) : "text-white/80"
+                  isRating ? getRatingColor(ratingB) : "text-text-primary/80"
                 }`}
               >
                 {row.valB}

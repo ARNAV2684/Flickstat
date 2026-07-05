@@ -9,24 +9,24 @@ import type { WcGroupWithTeams } from "@/types/wc";
  */
 export function GroupCard({ group }: { group: WcGroupWithTeams }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
       {/* Header row: group label + column hints */}
-      <div className="flex items-center px-3 py-2.5 border-b border-white/[0.05]">
-        <span className="flex-1 text-[14px] font-black tracking-wide text-white/90">
+      <div className="flex items-center px-3 py-2.5 border-b border-text-primary/[0.05]">
+        <span className="flex-1 text-[14px] font-black tracking-wide text-text-primary/90">
           Group {group.group_label}
         </span>
-        <span className="w-7 text-center font-mono text-[11px] uppercase tracking-wide text-white/30">
+        <span className="w-7 text-center font-mono text-[11px] uppercase tracking-wide text-text-primary/30">
           P
         </span>
-        <span className="w-9 text-center font-mono text-[11px] uppercase tracking-wide text-white/30">
+        <span className="w-9 text-center font-mono text-[11px] uppercase tracking-wide text-text-primary/30">
           GD
         </span>
-        <span className="w-7 text-right font-mono text-[11px] uppercase tracking-wide text-white/30">
+        <span className="w-7 text-right font-mono text-[11px] uppercase tracking-wide text-text-primary/30">
           Pts
         </span>
       </div>
 
-      <div className="divide-y divide-white/[0.04]">
+      <div className="divide-y divide-text-primary/[0.04]">
         {group.teams.map((row) => (
           <NationRow key={row.lens_wc_team_id} row={row} />
         ))}
@@ -34,7 +34,7 @@ export function GroupCard({ group }: { group: WcGroupWithTeams }) {
 
       <Link
         href={wcGroupHref(group.group_label)}
-        className="flex items-center justify-center gap-1 py-2.5 text-[12px] font-semibold text-white/40 hover:text-white/70 transition-colors border-t border-white/[0.05]"
+        className="flex items-center justify-center gap-1 py-2.5 text-[12px] font-semibold text-text-primary/40 hover:text-text-primary/70 transition-colors border-t border-text-primary/[0.05]"
       >
         View group <span aria-hidden>→</span>
       </Link>

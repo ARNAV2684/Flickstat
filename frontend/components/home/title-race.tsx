@@ -26,19 +26,19 @@ export function TitleRace({ standings }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-3">
+      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
         Table
       </p>
 
-      <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] overflow-hidden">
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center px-4 py-2.5 border-b border-white/[0.05]">
-          <span className="w-6 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">#</span>
-          <span className="flex-1 font-mono text-[10px] uppercase tracking-[1px] text-white/20 pl-2">Team</span>
-          <span className="w-8 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">P</span>
-          <span className="w-8 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">W</span>
-          <span className="w-10 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-center">GD</span>
-          <span className="w-12 font-mono text-[10px] uppercase tracking-[1px] text-white/20 text-right">Pts</span>
+        <div className="flex items-center px-4 py-2.5 border-b border-text-primary/[0.05]">
+          <span className="w-6 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-center">#</span>
+          <span className="flex-1 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 pl-2">Team</span>
+          <span className="w-8 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-center">P</span>
+          <span className="w-8 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-center">W</span>
+          <span className="w-10 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-center">GD</span>
+          <span className="w-12 font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20 text-right">Pts</span>
         </div>
 
         {visible.map((row) => {
@@ -49,7 +49,7 @@ export function TitleRace({ standings }: Props) {
           return (
             <Link key={row.lens_team_id} href={`/team/${slug}`} className="block">
               <div
-                className="flex items-center px-4 py-3 transition-colors hover:bg-white/[0.02]"
+                className="flex items-center px-4 py-3 transition-colors hover:bg-text-primary/[0.02]"
                 style={{
                   borderLeft: `3px solid ${colour}`,
                   ...(isLeader
@@ -58,7 +58,7 @@ export function TitleRace({ standings }: Props) {
                 }}
               >
                 {/* Position */}
-                <span className="w-6 font-mono text-[12px] font-black text-white/35 text-center">
+                <span className="w-6 font-mono text-[12px] font-black text-text-primary/35 text-center">
                   {row.position}
                 </span>
 
@@ -67,28 +67,28 @@ export function TitleRace({ standings }: Props) {
                   {row.badge_url && (
                     <Image src={row.badge_url} alt="" width={20} height={20} className="object-contain shrink-0" />
                   )}
-                  <span className="text-[13px] font-bold text-white/80 truncate">
+                  <span className="text-[13px] font-bold text-text-primary/80 truncate">
                     {row.team_name}
                   </span>
                 </div>
 
                 {/* P */}
-                <span className="w-8 font-mono text-[12px] font-semibold text-white/40 text-center">
+                <span className="w-8 font-mono text-[12px] font-semibold text-text-primary/40 text-center">
                   {row.played}
                 </span>
 
                 {/* W */}
-                <span className="w-8 font-mono text-[12px] font-bold text-white/55 text-center">
+                <span className="w-8 font-mono text-[12px] font-bold text-text-primary/55 text-center">
                   {row.won}
                 </span>
 
                 {/* GD */}
-                <span className="w-10 font-mono text-[12px] font-bold text-white/45 text-center">
+                <span className="w-10 font-mono text-[12px] font-bold text-text-primary/45 text-center">
                   {row.gd > 0 ? `+${row.gd}` : row.gd}
                 </span>
 
                 {/* Pts */}
-                <span className="w-12 font-mono text-[16px] font-black text-white/90 text-right">
+                <span className="w-12 font-mono text-[16px] font-black text-text-primary/90 text-right">
                   {row.points}
                 </span>
               </div>
@@ -100,7 +100,7 @@ export function TitleRace({ standings }: Props) {
         {hasMore && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="w-full py-2.5 font-mono text-[10px] font-semibold text-white/30 hover:text-white/50 transition-colors border-t border-white/[0.04]"
+            className="w-full py-2.5 font-mono text-[10px] font-semibold text-text-primary/30 hover:text-text-primary/50 transition-colors border-t border-text-primary/[0.04]"
           >
             {expanded ? "Show Less" : `Show All ${standings.length} Teams`}
           </button>

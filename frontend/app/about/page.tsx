@@ -25,14 +25,14 @@ function CreatorCard({
   initial: string;
 }) {
   return (
-    <div className="group relative rounded-[var(--radius-card)] border border-white/[0.05] bg-white/[0.02] overflow-hidden">
+    <div className="group relative rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] overflow-hidden">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.025] to-transparent pointer-events-none" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.025] to-transparent pointer-events-none" />
 
       <div className="relative p-5">
         <div className="flex items-start gap-4">
           {/* Photo placeholder — replace src with real photos later */}
-          <div className="w-16 h-16 shrink-0 rounded-xl bg-bg-elevated border border-white/[0.06] flex items-center justify-center overflow-hidden">
+          <div className="w-16 h-16 shrink-0 rounded-xl bg-bg-elevated border border-text-primary/[0.06] flex items-center justify-center overflow-hidden">
             {/* TODO: Replace with <img> once profile photos are provided */}
             {/* text-xl + tracking-tight: chosen to fit 2-letter initials
                 (e.g. "MA", "AG", "VN") comfortably in the 64px box without
@@ -185,7 +185,7 @@ export default function AboutPage() {
           <h2 className="text-text-primary text-sm font-bold uppercase tracking-wider mb-4">
             Data accuracy
           </h2>
-          <div className="rounded-[var(--radius-card)] border border-white/[0.05] bg-white/[0.02] p-5">
+          <div className="rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] p-5">
             <p className="text-text-secondary text-sm leading-relaxed">
               We aggregate data from Transfermarkt, WhoScored, Understat, and
               TheSportsDB through automated pipelines with multiple

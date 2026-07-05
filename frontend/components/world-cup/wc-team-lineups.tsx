@@ -72,22 +72,22 @@ export async function WcTeamLineups({ team }: { team: WcTeamProfile }) {
           <div key={ref.match_no}>
             {/* Compact match header */}
             <div className="mb-3 flex items-center justify-center gap-3 text-[13px]">
-              <span className="flex items-center gap-1.5 font-medium text-white/80">
+              <span className="flex items-center gap-1.5 font-medium text-text-primary/80">
                 {match.home?.badge_url && (
                   <Image src={match.home.badge_url} alt="" width={18} height={18} className="object-contain" />
                 )}
                 {homeName}
               </span>
-              <span className="font-mono font-bold tabular-nums text-white/90">
-                {match.home_score ?? 0}<span className="px-1 text-white/30">–</span>{match.away_score ?? 0}
+              <span className="font-mono font-bold tabular-nums text-text-primary/90">
+                {match.home_score ?? 0}<span className="px-1 text-text-primary/30">–</span>{match.away_score ?? 0}
               </span>
-              <span className="flex items-center gap-1.5 font-medium text-white/80">
+              <span className="flex items-center gap-1.5 font-medium text-text-primary/80">
                 {awayName}
                 {match.away?.badge_url && (
                   <Image src={match.away.badge_url} alt="" width={18} height={18} className="object-contain" />
                 )}
               </span>
-              <span className="ml-1 font-mono text-[10px] uppercase tracking-wide text-white/30">
+              <span className="ml-1 font-mono text-[10px] uppercase tracking-wide text-text-primary/30">
                 {shortDate(match.kickoff_utc)}
               </span>
             </div>

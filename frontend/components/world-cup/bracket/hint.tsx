@@ -12,14 +12,14 @@ export function Hint() {
 
   return (
     <div className="mt-4 flex items-center justify-center gap-3">
-      <p className="font-mono text-[11px] uppercase tracking-[1.5px] text-white/30">
+      <p className="font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/30">
         Pinch / −+ to zoom · drag to explore
       </p>
       <button
         type="button"
         onClick={() => setShown(false)}
         aria-label="Dismiss hint"
-        className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-white/40 transition hover:text-white/70"
+        className="rounded-full border border-text-primary/10 px-2 py-0.5 text-[11px] text-text-primary/40 transition hover:text-text-primary/70"
       >
         Got it
       </button>

@@ -47,16 +47,16 @@ export function PassMapThumb({ passes, colour }: Props) {
     <div
       className="relative w-full h-full overflow-hidden rounded-lg"
       style={{
-        background: "rgba(255,255,255,0.018)",
-        border: "1px solid rgba(255,255,255,0.045)",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03), 0 0 20px rgba(0,0,0,0.25)",
+        background: "rgba(var(--fs-ink-rgb),0.018)",
+        border: "1px solid rgba(var(--fs-ink-rgb),0.045)",
+        boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.03), 0 0 20px rgba(0,0,0,0.25)",
       }}
     >
       {/* Glass sheen */}
       <div
         className="absolute top-0 left-0 w-1/2 h-1/2 pointer-events-none z-10"
         style={{
-          background: "linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%)",
+          background: "linear-gradient(135deg, rgba(var(--fs-ink-rgb),0.025) 0%, transparent 60%)",
           borderRadius: "8px 0 0 0",
         }}
       />
@@ -101,7 +101,7 @@ export function PassMapThumb({ passes, colour }: Props) {
           height={PITCH_H}
           rx="2"
           fill="none"
-          stroke="rgba(255,255,255,0.06)"
+          stroke="rgba(var(--fs-ink-rgb),0.06)"
           strokeWidth="0.8"
         />
         {/* Centre line */}
@@ -110,7 +110,7 @@ export function PassMapThumb({ passes, colour }: Props) {
           y1={PAD_Y}
           x2={midX}
           y2={PAD_Y + PITCH_H}
-          stroke="rgba(255,255,255,0.045)"
+          stroke="rgba(var(--fs-ink-rgb),0.045)"
           strokeWidth="0.6"
         />
         {/* Centre circle */}
@@ -119,27 +119,27 @@ export function PassMapThumb({ passes, colour }: Props) {
           cy={PAD_Y + PITCH_H / 2}
           r={circleR}
           fill="none"
-          stroke="rgba(255,255,255,0.04)"
+          stroke="rgba(var(--fs-ink-rgb),0.04)"
           strokeWidth="0.5"
         />
-        <circle cx={midX} cy={PAD_Y + PITCH_H / 2} r="1.2" fill="rgba(255,255,255,0.06)" />
+        <circle cx={midX} cy={PAD_Y + PITCH_H / 2} r="1.2" fill="rgba(var(--fs-ink-rgb),0.06)" />
 
         {/* Left box */}
-        <rect x={PAD_X} y={boxTop} width={boxW} height={boxH} fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth="0.5" />
-        <rect x={PAD_X} y={sixTop} width={sixW} height={sixH} fill="none" stroke="rgba(255,255,255,0.035)" strokeWidth="0.5" />
+        <rect x={PAD_X} y={boxTop} width={boxW} height={boxH} fill="none" stroke="rgba(var(--fs-ink-rgb),0.045)" strokeWidth="0.5" />
+        <rect x={PAD_X} y={sixTop} width={sixW} height={sixH} fill="none" stroke="rgba(var(--fs-ink-rgb),0.035)" strokeWidth="0.5" />
         {/* Left goal */}
-        <line x1={PAD_X} y1={goalTop} x2={PAD_X} y2={goalTop + goalH} stroke="rgba(255,255,255,0.16)" strokeWidth="1.3" strokeLinecap="round" />
+        <line x1={PAD_X} y1={goalTop} x2={PAD_X} y2={goalTop + goalH} stroke="rgba(var(--fs-ink-rgb),0.16)" strokeWidth="1.3" strokeLinecap="round" />
 
         {/* Right box */}
-        <rect x={PAD_X + PITCH_W - boxW} y={boxTop} width={boxW} height={boxH} fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth="0.5" />
-        <rect x={PAD_X + PITCH_W - sixW} y={sixTop} width={sixW} height={sixH} fill="none" stroke="rgba(255,255,255,0.035)" strokeWidth="0.5" />
+        <rect x={PAD_X + PITCH_W - boxW} y={boxTop} width={boxW} height={boxH} fill="none" stroke="rgba(var(--fs-ink-rgb),0.045)" strokeWidth="0.5" />
+        <rect x={PAD_X + PITCH_W - sixW} y={sixTop} width={sixW} height={sixH} fill="none" stroke="rgba(var(--fs-ink-rgb),0.035)" strokeWidth="0.5" />
         {/* Right goal */}
         <line
           x1={PAD_X + PITCH_W}
           y1={goalTop}
           x2={PAD_X + PITCH_W}
           y2={goalTop + goalH}
-          stroke="rgba(255,255,255,0.16)"
+          stroke="rgba(var(--fs-ink-rgb),0.16)"
           strokeWidth="1.3"
           strokeLinecap="round"
         />

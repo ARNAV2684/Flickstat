@@ -67,9 +67,9 @@ function TeamHeader({
       {badge && (
         <Image src={badge} alt={name} width={20} height={20} className="object-contain" />
       )}
-      <span className="text-[13px] font-semibold text-white/85">{name}</span>
+      <span className="text-[13px] font-semibold text-text-primary/85">{name}</span>
       {formation && (
-        <span className="font-mono text-[10px] font-bold text-white/45">{formation}</span>
+        <span className="font-mono text-[10px] font-bold text-text-primary/45">{formation}</span>
       )}
     </div>
   );
@@ -103,13 +103,13 @@ function PitchRows({
             <div key={p.id} className="flex w-[54px] shrink-0 flex-col items-center">
               <div
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                  isWhiteColour(colour) ? "text-black/60" : "text-white/90"
+                  isWhiteColour(colour) ? "text-black/60" : "text-text-primary/90"
                 }`}
                 style={{ background: `${colour}CC`, boxShadow: `0 0 8px ${colour}40` }}
               >
                 {p.jersey ?? ""}
               </div>
-              <span className="mt-1 w-full truncate text-center text-[10px] font-medium text-white/60">
+              <span className="mt-1 w-full truncate text-center text-[10px] font-medium text-text-primary/60">
                 {surname(p.name)}
               </span>
             </div>
@@ -198,16 +198,16 @@ export function WcPrematchLineups({
   const hasBoth = data.away.length > 0 && data.home.length > 0;
 
   return (
-    <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4">
+    <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4">
       {/* Glass sheen */}
-      <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-white/[0.012] to-transparent" />
+      <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-text-primary/[0.012] to-transparent" />
 
-      <p className="relative mb-4 font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35">
+      <p className="relative mb-4 font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
         Confirmed Lineups
       </p>
 
       {/* Single continuous pitch */}
-      <div className="relative rounded-lg border border-white/[0.04] bg-white/[0.015] px-3 py-5">
+      <div className="relative rounded-lg border border-text-primary/[0.04] bg-text-primary/[0.015] px-3 py-5">
 
         {/* Away team — GK anchors the top */}
         {data.away.length > 0 && (
@@ -227,9 +227,9 @@ export function WcPrematchLineups({
         {/* Centre-line — dashed with a centre-circle dot */}
         {hasBoth && (
           <div className="relative my-5 flex items-center">
-            <div className="h-px flex-1 border-t border-dashed border-white/[0.1]" />
-            <div className="mx-3 h-4 w-4 shrink-0 rounded-full border border-dashed border-white/[0.1]" />
-            <div className="h-px flex-1 border-t border-dashed border-white/[0.1]" />
+            <div className="h-px flex-1 border-t border-dashed border-text-primary/[0.1]" />
+            <div className="mx-3 h-4 w-4 shrink-0 rounded-full border border-dashed border-text-primary/[0.1]" />
+            <div className="h-px flex-1 border-t border-dashed border-text-primary/[0.1]" />
           </div>
         )}
 

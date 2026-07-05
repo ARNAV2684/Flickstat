@@ -60,7 +60,7 @@ export function WcGroupTeamOfTheGroup({ groupLabel, players }: Props) {
 
   return (
     <section className="relative">
-      <p className="mb-3 px-0.5 font-mono text-[12px] uppercase tracking-[2.5px] text-white/25">
+      <p className="mb-3 px-0.5 font-mono text-[12px] uppercase tracking-[2.5px] text-text-primary/25">
         Tournament Lineups
       </p>
 

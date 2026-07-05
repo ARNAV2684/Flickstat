@@ -114,11 +114,11 @@ export function MatchMomentum({
   return (
     // pb-12 reserves a 48px strip at the bottom for the Shareable share
     // button (right) and capture-only watermark (left).
-    <div className="rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] p-4 pb-12 relative overflow-hidden">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 pb-12 relative overflow-hidden">
       {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-white/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
+      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-3 relative">
+      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3 relative">
         Match Momentum
       </p>
 
@@ -162,7 +162,7 @@ export function MatchMomentum({
 
               {/* Center minute label */}
               <div className="w-[34px] shrink-0 text-center">
-                <span className="font-mono text-[8.5px] font-semibold text-white/45">
+                <span className="font-mono text-[8.5px] font-semibold text-text-primary/45">
                   {bucket.label}
                 </span>
               </div>
