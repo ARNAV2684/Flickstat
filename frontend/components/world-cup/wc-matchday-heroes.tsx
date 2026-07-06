@@ -25,16 +25,16 @@ import type { WcHeroCard, WcHeroCategory } from "@/types/wc";
  *
  * `get_wc_matchday_heroes` splits WHO wins a category from WHAT number is
  * shown:
- *   - Ranking key = the player's own last 3 finished matches, restricted to
- *     players who've played within the last 7 days of the tournament's most
- *     recent finished match (same recency window as the EPL "Gameweek Top X"
- *     RPCs). This is what makes it a FORM read: a keeper whose team was
- *     eliminated after the group stage — 3 good matches, then nothing —
- *     can't keep beating a keeper who's still playing and in form.
+ *   - Ranking key = every match that finished on the tournament's single most
+ *     recent MATCHDAY (calendar day in Asia/Kolkata) — could be one match or
+ *     several (e.g. Brazil-Norway and Mexico-England both landed on the same
+ *     IST day despite kicking off ~5.5 hours apart in UTC). This is a literal
+ *     "who stood out today" read: once a newer matchday appears, the whole
+ *     eligible pool rotates — no coasting on a stale performance after a
+ *     team's been eliminated.
  *   - Displayed stat_value = the player's full TOURNAMENT total, always.
- *     The last-3 window only decides who qualifies; it never shrinks the
- *     headline number (a 7-goal scorer shows "7", not "4" just because 3 of
- *     those 7 goals fall outside their most recent 3 matches).
+ *     The matchday window only decides who qualifies; it never shrinks the
+ *     headline number (a 7-goal scorer shows "7", not just today's goals).
  *
  *   Top Scorer    → shot map      (goals, tournament total)
  *   Top Rated     → position-aware: keeper → save map · forward → shot map ·
