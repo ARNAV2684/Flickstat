@@ -78,6 +78,8 @@ def _resolve_match(match_no: int) -> dict:
         "match_id_ws": bridge.data["external_id"],
         "home_team": bridge.data["provider_home"],
         "away_team": bridge.data["provider_away"],
+        "home_lens_team_id": m.data.get("home_team_id"),
+        "away_lens_team_id": m.data.get("away_team_id"),
     }
 
 

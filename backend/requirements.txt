@@ -16,3 +16,9 @@ rapidfuzz==3.14.3
 # ─── Enrichment / HTTP ───────────────────────────
 httpx==0.28.1
 requests==2.32.3
+
+# ─── One-off viz exports (wc/exports) ────────────
+mplsoccer==1.6.1
+matplotlib==3.11.0
+Pillow==12.3.0
+scipy==1.18.0
