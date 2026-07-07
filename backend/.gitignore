@@ -42,3 +42,6 @@ logs/
 downloaded_files/
 # WhoScored resume checkpoint (regenerated each run)
 wc/scrapers/_ws_profiles_progress.json
+
+# ─── One-off export artefacts ────────────────────
+wc/exports/output/
