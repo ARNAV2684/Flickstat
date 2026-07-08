@@ -272,6 +272,13 @@ def render_pass_network(match_no: int, out_dir: str) -> list[str]:
                   fontsize=11, fontweight="bold", fontfamily="monospace", alpha=0.85)
         fig.text(0.99, 0.02, "flickstat.com", color=LABEL_COLOUR,
                   fontsize=8, alpha=0.35, ha="right", fontfamily="monospace")
+        # Legend — sits in the figure's own text margin below the pitch,
+        # same mechanism as the two labels above (bbox_inches="tight" grows
+        # the saved canvas to fit it). Doesn't touch the Pitch object or its
+        # axes limits, so the 105x68m playing-surface rendering this export
+        # exists for stays exactly as data-accurate as before.
+        fig.text(0.5, -0.02, "node size = involvement (pass volume)   ·   line width = connection strength (pass frequency)",
+                  color=LABEL_COLOUR, fontsize=7.5, alpha=0.45, ha="center", fontfamily="monospace")
 
         os.makedirs(out_dir, exist_ok=True)
         out_path = os.path.join(out_dir, f"match_{match_no}_passnetwork_{team_name.replace(' ', '_')}.png")
