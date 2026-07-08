@@ -98,18 +98,39 @@ def _new_pitch() -> tuple[Pitch, plt.Figure, plt.Axes]:
     return pitch, fig, ax
 
 
-def _spread_labels(players: list[dict], threshold_m: float = 7.0) -> dict[str, tuple[float, float, bool]]:
+# Rough label geometry at the render settings used below (fontsize=8,
+# dpi=200, monospace): ~0.65m of pitch per character, centred on the node.
+# Used to decide whether two players' labels would ACTUALLY collide if left
+# on their own nodes — a flat distance cutoff can't do this: two long
+# surnames (e.g. "Tagliafico"/"González") can overlap at ~4m apart, while
+# two short ones (e.g. "Rabia"/"Fathy") are perfectly legible at ~7m and
+# shouldn't be pulled off their true positions for no reason. Only a small
+# safety margin on top of the raw text-width math — NOT a generous "nodes
+# are somewhat close" buffer, which was catching pairs (e.g. Alvarez/
+# Fernández at 6.7m, node circles ~2.5m apart) whose labels never actually
+# touched.
+_CHAR_WIDTH_M = 0.65
+_LABEL_BUFFER_M = 0.4
+
+
+def _required_clearance_m(name_a: str, name_b: str) -> float:
+    half_a = len(name_a) * _CHAR_WIDTH_M / 2
+    half_b = len(name_b) * _CHAR_WIDTH_M / 2
+    return half_a + half_b + _LABEL_BUFFER_M
+
+
+def _spread_labels(players: list[dict]) -> dict[str, tuple[float, float, bool]]:
     """Two players with near-identical average positions (e.g. both
     full-backs, a sub who replaced someone in the same slot) get unreadable
     overlapping labels if placed directly on the node. Cluster players whose
-    real-world (metres) distance is under threshold_m, then lay their labels
-    out in a horizontal zigzag (alternating above/below the cluster's mean
-    position, spaced along x) so no two labels ever share a row — a radial
-    spread around the centroid isn't enough on its own: for 3+ close
-    players it can still put two labels on the same horizontal band, and
-    surnames (e.g. "Fernández") are wide enough to collide there even with
-    a few metres of separation. Connected back to each node's true (unmoved,
-    data-accurate) position with a thin leader line.
+    real-world (metres) distance is under their pair's _required_clearance_m
+    (name-length aware, not a flat cutoff — see above), then lay their
+    labels out in a horizontal zigzag (alternating above/below the
+    cluster's mean position, spaced along x) so no two labels ever share a
+    row — a radial spread around the centroid isn't enough on its own: for
+    3+ close players it can still put two labels on the same horizontal
+    band. Connected back to each node's true (unmoved, data-accurate)
+    position with a thin leader line.
 
     Note: the pitch figure's aspect ratio exactly matches its real-world
     105x68 extent (figsize proportional to pitch dims), so opta 0-100 units
@@ -121,6 +142,7 @@ def _spread_labels(players: list[dict], threshold_m: float = 7.0) -> dict[str, t
 
     ids = [p["player_id"] for p in players]
     pos_m = {p["player_id"]: to_m(p) for p in players}
+    name_by_id = {p["player_id"]: p["short_name"] for p in players}
 
     parent = {pid: pid for pid in ids}
 
@@ -139,7 +161,8 @@ def _spread_labels(players: list[dict], threshold_m: float = 7.0) -> dict[str, t
         for j in range(i + 1, len(ids)):
             ax_, ay_ = pos_m[ids[i]]
             bx_, by_ = pos_m[ids[j]]
-            if math.hypot(ax_ - bx_, ay_ - by_) < threshold_m:
+            required = _required_clearance_m(name_by_id[ids[i]], name_by_id[ids[j]])
+            if math.hypot(ax_ - bx_, ay_ - by_) < required:
                 union(ids[i], ids[j])
 
     clusters: dict[str, list[str]] = {}
@@ -218,13 +241,25 @@ def render_pass_network(match_no: int, out_dir: str) -> list[str]:
                 edgecolors=BG_COLOUR, linewidth=1.5, zorder=2, ax=ax,
             )
 
+        # Leader lines are deliberately NOT team-coloured — in a dense
+        # cluster (3+ players a few metres apart) the pitch is already
+        # covered in team-coloured connection lines, so a same-colour
+        # leader line is untraceable back to its node. White + dashed +
+        # a small anchor dot reads as "this is a label pointer", distinct
+        # from the solid tactical connections, regardless of how busy the
+        # network is underneath it.
         label_positions = _spread_labels(players)
         for p in players:
             lx, ly, needs_leader = label_positions[p["player_id"]]
             if needs_leader:
                 pitch.lines(
                     p["avg_x"], p["avg_y"], lx, ly,
-                    lw=0.6, color=colour, alpha=0.4, zorder=2.5, ax=ax, comet=False,
+                    lw=0.9, color=LABEL_COLOUR, alpha=0.6, zorder=2.6, ax=ax,
+                    comet=False, linestyle=(0, (2, 2)),
+                )
+                pitch.scatter(
+                    p["avg_x"], p["avg_y"], s=14, color=LABEL_COLOUR,
+                    alpha=0.9, zorder=2.7, ax=ax,
                 )
             pitch.annotate(
                 p["short_name"], (lx, ly),
@@ -237,6 +272,13 @@ def render_pass_network(match_no: int, out_dir: str) -> list[str]:
                   fontsize=11, fontweight="bold", fontfamily="monospace", alpha=0.85)
         fig.text(0.99, 0.02, "flickstat.com", color=LABEL_COLOUR,
                   fontsize=8, alpha=0.35, ha="right", fontfamily="monospace")
+        # Legend — sits in the figure's own text margin below the pitch,
+        # same mechanism as the two labels above (bbox_inches="tight" grows
+        # the saved canvas to fit it). Doesn't touch the Pitch object or its
+        # axes limits, so the 105x68m playing-surface rendering this export
+        # exists for stays exactly as data-accurate as before.
+        fig.text(0.5, -0.02, "node size = involvement (pass volume)   ·   line width = connection strength (pass frequency)",
+                  color=LABEL_COLOUR, fontsize=7.5, alpha=0.45, ha="center", fontfamily="monospace")
 
         os.makedirs(out_dir, exist_ok=True)
         out_path = os.path.join(out_dir, f"match_{match_no}_passnetwork_{team_name.replace(' ', '_')}.png")
