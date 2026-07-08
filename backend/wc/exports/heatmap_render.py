@@ -285,38 +285,42 @@ def _draw_pitch_markings(img: Image.Image) -> None:
     draw = ImageDraw.Draw(img, "RGBA")
     ls = _LINE_SCALE
 
+    # Alpha/width boosted vs the app's own values (0.15-0.28) — drawn on
+    # top of the heat layer now (see caller), but a static export still
+    # benefits from more contrast than the interactive app needs, since
+    # there's no zoom/hover to compensate for faint lines.
     # pitch outline
     draw.rectangle(
         [_sx(20), _sy(15), _sx(660), _sy(425)],
-        outline=_white(0.22), width=round(1.4 * ls),
+        outline=_white(0.5), width=round(1.8 * ls),
     )
     # centre line (dashed)
-    _draw_dashed_line(draw, _sx(340), _sy(15), _sy(425), _white(0.18), 1 * ls)
+    _draw_dashed_line(draw, _sx(340), _sy(15), _sy(425), _white(0.42), 1.3 * ls)
     # centre circle + spot
     r = _sx(56) - _sx(0)
-    draw.ellipse([_sx(340) - r, _sy(220) - r, _sx(340) + r, _sy(220) + r], outline=_white(0.18), width=round(1 * ls))
+    draw.ellipse([_sx(340) - r, _sy(220) - r, _sx(340) + r, _sy(220) + r], outline=_white(0.42), width=round(1.3 * ls))
     spot_r = _sx(3) - _sx(0)
-    draw.ellipse([_sx(340) - spot_r, _sy(220) - spot_r, _sx(340) + spot_r, _sy(220) + spot_r], fill=_white(0.28))
+    draw.ellipse([_sx(340) - spot_r, _sy(220) - spot_r, _sx(340) + spot_r, _sy(220) + spot_r], fill=_white(0.6))
 
     # left penalty area + six-yard + spot + arc
-    draw.rectangle([_sx(20), _sy(130), _sx(108), _sy(310)], outline=_white(0.18), width=round(1 * ls))
-    draw.rectangle([_sx(20), _sy(173), _sx(60), _sy(267)], outline=_white(0.15), width=round(0.9 * ls))
+    draw.rectangle([_sx(20), _sy(130), _sx(108), _sy(310)], outline=_white(0.42), width=round(1.3 * ls))
+    draw.rectangle([_sx(20), _sy(173), _sx(60), _sy(267)], outline=_white(0.38), width=round(1.2 * ls))
     lp_r = _sx(3) - _sx(0)
-    draw.ellipse([_sx(108) - lp_r, _sy(220) - lp_r, _sx(108) + lp_r, _sy(220) + lp_r], fill=_white(0.28))
+    draw.ellipse([_sx(108) - lp_r, _sy(220) - lp_r, _sx(108) + lp_r, _sy(220) + lp_r], fill=_white(0.6))
     arc = [(_sx(px), _sy(py)) for px, py in _quad_bezier((108, 173), (158, 220), (108, 267))]
-    draw.line(arc, fill=_white(0.15), width=round(0.9 * ls))
+    draw.line(arc, fill=_white(0.38), width=round(1.2 * ls))
 
     # right penalty area + six-yard + spot + arc
-    draw.rectangle([_sx(572), _sy(130), _sx(660), _sy(310)], outline=_white(0.18), width=round(1 * ls))
-    draw.rectangle([_sx(620), _sy(173), _sx(660), _sy(267)], outline=_white(0.15), width=round(0.9 * ls))
+    draw.rectangle([_sx(572), _sy(130), _sx(660), _sy(310)], outline=_white(0.42), width=round(1.3 * ls))
+    draw.rectangle([_sx(620), _sy(173), _sx(660), _sy(267)], outline=_white(0.38), width=round(1.2 * ls))
     rp_r = _sx(3) - _sx(0)
-    draw.ellipse([_sx(572) - rp_r, _sy(220) - rp_r, _sx(572) + rp_r, _sy(220) + rp_r], fill=_white(0.28))
+    draw.ellipse([_sx(572) - rp_r, _sy(220) - rp_r, _sx(572) + rp_r, _sy(220) + rp_r], fill=_white(0.6))
     arc = [(_sx(px), _sy(py)) for px, py in _quad_bezier((572, 173), (522, 220), (572, 267))]
-    draw.line(arc, fill=_white(0.15), width=round(0.9 * ls))
+    draw.line(arc, fill=_white(0.38), width=round(1.2 * ls))
 
     # goals
-    draw.rectangle([_sx(4), _sy(193), _sx(20), _sy(247)], outline=_white(0.25), width=round(1.6 * ls))
-    draw.rectangle([_sx(660), _sy(193), _sx(676), _sy(247)], outline=_white(0.25), width=round(1.6 * ls))
+    draw.rectangle([_sx(4), _sy(193), _sx(20), _sy(247)], outline=_white(0.55), width=round(2.0 * ls))
+    draw.rectangle([_sx(660), _sy(193), _sx(676), _sy(247)], outline=_white(0.55), width=round(2.0 * ls))
 
 
 def render_player_heatmap(
@@ -358,10 +362,14 @@ def render_player_heatmap(
         draw.text((x_cursor, 74), label, font=f_stat_label, fill=(255, 255, 255, 64))
         x_cursor -= 40
 
+    # Markings drawn AFTER compositing the heat layer, not before — matches
+    # the app's own z-order (canvas heatmap z-[2], SVG pitch markings
+    # z-[3], i.e. markings on top). Drawing them first would mean a hot
+    # zone fully paints over any line underneath it.
     pitch = _render_pitch_background()
-    _draw_pitch_markings(pitch)
     heat = Image.fromarray(_paint_heatmap_layer(open_play), mode="RGBA")
     pitch = Image.alpha_composite(pitch, heat)
+    _draw_pitch_markings(pitch)
     card.paste(pitch, (MARGIN, HEADER_H), pitch)
 
     legend_y = HEADER_H + CANVAS_H + 50
