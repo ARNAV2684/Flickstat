@@ -422,6 +422,44 @@ export interface WcPlayerCard {
 }
 
 /**
+ * One row per qualifying player (minutes >= min_minutes) for the tournament-wide
+ * player scatter/comparison tool (get_wc_player_scatter — lib/queries/wc/scatter.ts).
+ * Raw totals only; per-90 + duel/take-on rates are computed client-side so the
+ * same row set supports every preset without re-fetching.
+ */
+export interface WcScatterPlayer {
+  lens_wc_player_id: string;
+  slug: string | null;
+  full_name: string;
+  photo_url: string | null;
+  cutout_url: string | null;
+  pos_cat: "Goalkeeper" | "Defender" | "Midfielder" | "Forward";
+  country_name: string | null;
+  nation_badge: string | null;
+  nation_colour: string | null;
+  nation_colour_secondary: string | null;
+  minutes: number;
+  apps: number;
+  goals: number;
+  assists: number;
+  npxg: number;
+  xa: number;
+  key_passes: number;
+  total_passes: number;
+  accurate_passes: number;
+  pass_accuracy: number;
+  prog_passes: number;
+  tackles_won: number;
+  tackles_attempted: number;
+  aerials_won: number;
+  aerials_attempted: number;
+  duels_won: number;
+  duels_attempted: number;
+  take_ons_completed: number;
+  take_ons_attempted: number;
+}
+
+/**
  * One "The Last Dance" hub card — a current squad member with prior World Cup
  * history (wc_player_history), i.e. the 48 curated legends. Built by
  * getWcLegends (lib/queries/wc/landing.ts).

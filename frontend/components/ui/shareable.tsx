@@ -121,7 +121,7 @@ export function Shareable({
       // Replace native <select> with a styled <div> showing the current
       // value. html-to-image otherwise renders <select> with OS default
       // chrome (white/grey box) regardless of Tailwind styling.
-      swapSelectsForText(clone);
+      swapSelectsForText(source, clone);
 
       // One more frame so the modified clone is painted.
       await nextFrames(1);
@@ -475,12 +475,30 @@ function blobToDataUrl(blob: Blob): Promise<string> {
    replace each <select> with a plain <div> carrying the same className
    and the currently-selected option's text. The clone is thrown away
    after capture so no restore step is needed.
+
+   Bug fixed here: reading `.selectedIndex` off the CLONED <select> is
+   unreliable for a React-controlled select — cloneNode(true) doesn't
+   dependably carry over the live `.value`/`.selectedIndex` state React
+   set imperatively (as distinct from a literal `selected` attribute on
+   an <option>), so the clone can revert toward the initial-render
+   selection instead of whatever the user actually has picked. This was
+   caught on the WC player-comparison scatter: switching to a different
+   preset and sharing still exported the very first preset's axis labels.
+   Fix: read the selection from the LIVE source <select> (same index-
+   based source->clone mapping already used for canvas snapshotting
+   above), not from the clone.
    ══════════════════════════════════════════════════════════════════════ */
 
-function swapSelectsForText(root: HTMLElement): void {
-  const selects = Array.from(root.querySelectorAll("select"));
-  for (const select of selects) {
-    const selectedText = select.options[select.selectedIndex]?.text ?? "";
+function swapSelectsForText(source: HTMLElement, clone: HTMLElement): void {
+  const sourceSelects = Array.from(source.querySelectorAll("select"));
+  const cloneSelects = Array.from(clone.querySelectorAll("select"));
+
+  for (let i = 0; i < cloneSelects.length; i++) {
+    const select = cloneSelects[i];
+    const liveSelect = sourceSelects[i];
+    const selectedText = liveSelect
+      ? liveSelect.options[liveSelect.selectedIndex]?.text ?? ""
+      : select.options[select.selectedIndex]?.text ?? "";
 
     const div = document.createElement("div");
     // Copy Tailwind classes so the replacement inherits dimensions,
