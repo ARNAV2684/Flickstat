@@ -341,7 +341,29 @@ async function _resolveFixture(row: {
 }
 
 const _FIXTURE_COLS =
-  "lens_wc_match_id, match_no, kickoff_utc, status, stage, stadium, home_score, away_score, home_team_id, away_team_id, home_slot_label, away_slot_label";
+  "lens_wc_match_id, match_no, kickoff_utc, status, stage, stadium, home_score, away_score, home_team_id, away_team_id, home_slot_label, away_slot_label, bsd_event_id";
+
+/**
+ * Attach extra-time / penalty-shootout sub-scores to a finished featured
+ * match, from the raw BSD layer (same source getWcBracket uses — see
+ * lib/utils/match-result.ts for why BOTH must be checked, in that order,
+ * by anything deciding "who won" from a level score). Without this the
+ * featured card can't show the shootout tally (e.g. Switzerland 0-0
+ * Colombia, 4-3 on pens) the way Recent Results already does.
+ */
+async function _attachEtPens(
+  match: WcFixtureRow,
+  bsdEventId: number | null,
+): Promise<void> {
+  if (bsdEventId == null) return;
+  const { data } = await supabase
+    .from("wc_raw_bsd_matches")
+    .select("extra_time_score, penalty_shootout")
+    .eq("bsd_event_id", bsdEventId)
+    .maybeSingle();
+  match.extra_time_score = (data?.extra_time_score as { home: number; away: number } | null) ?? null;
+  match.penalty_shootout = (data?.penalty_shootout as { home: number; away: number } | null) ?? null;
+}
 
 /** Load one wc_matches row → {fixture row, lens id} (teams resolved). */
 async function _featuredFromRow(
@@ -422,6 +444,9 @@ async function _getWcFeaturedMatchCached(): Promise<WcFeatured> {
     .limit(1);
   if (finishedRows && finishedRows.length) {
     const { match, lensMatchId } = await _featuredFromRow(finishedRows[0]);
+    // ET/pens sub-scores so the card can show a shootout tally + the right
+    // winner — a pens-decided knockout stays level in home/away_score by design.
+    await _attachEtPens(match, finishedRows[0].bsd_event_id ?? null);
     return {
       match,
       lensMatchId,
