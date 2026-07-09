@@ -1,6 +1,6 @@
 import { WC_THEME } from "@/lib/constants/wc";
 import { WcHeroTicker } from "./wc-hero-ticker";
-import type { WcFunFactsData } from "@/lib/queries/wc/hero-ticker";
+import type { WcFunFactsData, WcQfFactsData } from "@/lib/queries/wc/hero-ticker";
 
 /**
  * Tournament hero — the centerpiece of the WC homepage. Mono kicker (hosts) →
@@ -10,9 +10,10 @@ import type { WcFunFactsData } from "@/lib/queries/wc/hero-ticker";
  */
 interface WcHeroProps {
   ticker: WcFunFactsData | null;
+  qf: WcQfFactsData | null;
 }
 
-export function WcHero({ ticker }: WcHeroProps) {
+export function WcHero({ ticker, qf }: WcHeroProps) {
   return (
     <header className="mb-10 md:mb-14 text-center">
       <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.05]">
@@ -21,7 +22,7 @@ export function WcHero({ ticker }: WcHeroProps) {
       </h1>
 
       {ticker ? (
-        <WcHeroTicker data={ticker} />
+        <WcHeroTicker data={ticker} qf={qf} />
       ) : (
         <p className="mt-3 text-[14px] md:text-[15px] text-text-primary/45">
           48 nations · 12 groups · the road to MetLife

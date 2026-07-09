@@ -60,3 +60,38 @@ export async function getWcFunFacts(): Promise<WcFunFactsData | null> {
     "getWcFunFacts",
   );
 }
+
+/**
+ * Facts scoped to ONLY the 8 teams currently in the quarter-finals
+ * (get_wc_qf_facts, migration 0038) — additive to WcFunFactsData, not a
+ * replacement. The tournament-wide records stay true forever regardless of
+ * who's eliminated (Germany's 7-1 win doesn't stop being real), so they're
+ * kept as-is; this is a second, narrower set that builds anticipation for
+ * the actual QF kickoffs. Null before the bracket resolves QF teams.
+ */
+export interface WcQfFactsData {
+  combined_goals: number;
+  top_scorer_player: string | null;
+  top_scorer_team: string | null;
+  top_scorer_goals: number | null;
+  best_defense_team: string | null;
+  best_defense_conceded: number | null;
+}
+
+async function _getWcQfFactsCached(): Promise<WcQfFactsData | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-landing");
+
+  const { data, error } = await supabase.rpc("get_wc_qf_facts");
+  if (error) throw new Error(`get_wc_qf_facts RPC failed: ${error.message}`);
+  return data as WcQfFactsData | null;
+}
+
+export async function getWcQfFacts(): Promise<WcQfFactsData | null> {
+  return safeFallback(
+    () => _getWcQfFactsCached(),
+    null,
+    "getWcQfFacts",
+  );
+}
