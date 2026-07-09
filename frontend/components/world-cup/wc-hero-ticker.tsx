@@ -2,66 +2,112 @@
 
 import { TextLoop } from "@/components/motion-primitives/text-loop";
 import { WC_THEME } from "@/lib/constants/wc";
-import type { WcHeroTickerData } from "@/lib/queries/wc/hero-ticker";
+import type { WcFunFactsData } from "@/lib/queries/wc/hero-ticker";
 
 interface WcHeroTickerProps {
-  data: WcHeroTickerData;
+  data: WcFunFactsData;
 }
 
-export function WcHeroTicker({ data }: WcHeroTickerProps) {
-  const shotConversion = data.total_shots > 0 
-    ? ((data.total_goals / data.total_shots) * 100).toFixed(1)
-    : "0.0";
-
-  const items = [
-    // 1. World Cup Meta
-    <span key="meta" className="inline">
-      World Cup Meta: <span className="text-text-primary font-semibold">{data.total_goals}</span> Goals ·{" "}
-      <span className="text-text-primary font-semibold">{shotConversion}%</span> Shot Conversion Rate
-    </span>,
-    
-    // 2. Intensity Check
-    <span key="intensity" className="inline">
-      Intensity Check: <span className="text-text-primary font-semibold">{data.final_third_recoveries}</span> High Turnovers ·{" "}
-      <span className="text-text-primary font-semibold">{data.avg_press_height}</span> Avg Press Height
-    </span>,
-    
-    // 3. Scout Radar
-    <span key="scout" className="inline">
-      Scout Radar: <span style={{ color: WC_THEME.gold }} className="font-bold">{data.u21_prog_leader}</span> leads U21s with{" "}
-      <span className="text-text-primary font-semibold">{data.u21_prog_passes}</span> Progressive Passes
-    </span>,
-    
-    // 4. Structural Shifts
-    <span key="tactical" className="inline">
-      Structural Shifts: <span className="text-text-primary font-semibold">{data.back3_nations}</span> Nations using a Back 3 ·{" "}
-      <span className="text-text-primary font-semibold">{data.formations_used}</span> Formations Used
-    </span>,
-    
-    // 5. Defying the Data
-    <span key="analytics" className="inline">
-      Defying the Data: <span style={{ color: WC_THEME.gold }} className="font-bold">{data.xg_overperformer}</span> overperforming tournament xG by{" "}
-      <span className="text-text-primary font-semibold">+{data.xg_delta}</span>
-    </span>,
-    
-    // 6. Playmaker Focus
-    <span key="playmaker" className="inline">
-      Line Breakers: <span style={{ color: WC_THEME.gold }} className="font-bold">{data.mid_prog_leader}</span> leads midfielders with{" "}
-      <span className="text-text-primary font-semibold">{data.mid_prog_passes}</span> Progressive Passes
-    </span>,
-    
-    // 7. Fantasy/Punter Hook
-    <span key="fantasy" className="inline">
-      Hidden Value: <span style={{ color: WC_THEME.gold }} className="font-bold">{data.xa_leader}</span> generating{" "}
-      <span className="text-text-primary font-semibold">{data.xa_per90}</span> xA per 90
-    </span>,
-    
-    // 8. Defensive Anchor
-    <span key="defensive" className="inline">
-      Low-Block Slayers: <span style={{ color: WC_THEME.gold }} className="font-bold">{data.ft_pass_leader}</span> breaking lines with{" "}
-      <span className="text-text-primary font-semibold">{data.ft_passes}</span> Final Third Passes
+/** Bold accent span — gold for names, plain semibold for numbers. */
+function Hi({ gold, children }: { gold?: boolean; children: React.ReactNode }) {
+  return gold ? (
+    <span style={{ color: WC_THEME.gold }} className="font-bold">
+      {children}
     </span>
-  ];
+  ) : (
+    <span className="text-text-primary font-semibold">{children}</span>
+  );
+}
+
+/**
+ * "Did you know?" facts — plain, fun, one-glance-readable, unlike the old
+ * xA-per-90 / progressive-passes ticker (see get_wc_fun_facts' migration
+ * comment for why). Each fact only renders once every field it needs is
+ * present, since a fact can genuinely have no data yet (e.g. no hat-trick).
+ */
+export function WcHeroTicker({ data }: WcHeroTickerProps) {
+  const items: React.ReactNode[] = [];
+
+  items.push(
+    <span key="goals" className="inline">
+      Did you know? <Hi>{data.total_goals}</Hi> goals have already flown in this
+      World Cup — that&apos;s <Hi>{data.avg_goals_per_match}</Hi> a match!
+    </span>,
+  );
+
+  if (data.fastest_player && data.fastest_minute != null && data.fastest_team && data.fastest_opponent) {
+    items.push(
+      <span key="fastest" className="inline">
+        ⚡ Fastest goal so far: <Hi gold>{data.fastest_player}</Hi> needed just{" "}
+        <Hi>{data.fastest_minute}&apos;</Hi> to score for {data.fastest_team} against{" "}
+        {data.fastest_opponent}!
+      </span>,
+    );
+  }
+
+  if (data.biggest_win_team && data.biggest_win_opponent && data.biggest_win_score != null) {
+    items.push(
+      <span key="win" className="inline">
+        🔥 Biggest win so far: <Hi gold>{data.biggest_win_team}</Hi> thrashed{" "}
+        {data.biggest_win_opponent}{" "}
+        <Hi>
+          {data.biggest_win_score}-{data.biggest_win_conceded}
+        </Hi>
+        !
+      </span>,
+    );
+  }
+
+  if (data.craziest_home && data.craziest_away && data.craziest_total != null) {
+    items.push(
+      <span key="crazy" className="inline">
+        🎉 Wildest match so far: {data.craziest_home}{" "}
+        <Hi>
+          {data.craziest_home_score}-{data.craziest_away_score}
+        </Hi>{" "}
+        {data.craziest_away} — <Hi>{data.craziest_total}</Hi> goals in one game!
+      </span>,
+    );
+  }
+
+  if (data.youngest_player && data.youngest_age != null) {
+    items.push(
+      <span key="youngest" className="inline">
+        🌟 <Hi gold>{data.youngest_player}</Hi>, just <Hi>{data.youngest_age}</Hi>{" "}
+        years old, is the youngest player to score at this World Cup!
+      </span>,
+    );
+  }
+
+  if (data.hattrick_count > 0 && data.hattrick_player && data.hattrick_team) {
+    items.push(
+      <span key="hattrick" className="inline">
+        🎩 <Hi>{data.hattrick_count}</Hi> hat-trick{data.hattrick_count === 1 ? "" : "s"}{" "}
+        scored so far — <Hi gold>{data.hattrick_player}</Hi> bagged one for{" "}
+        {data.hattrick_team}!
+      </span>,
+    );
+  }
+
+  if (data.shootout_count > 0) {
+    items.push(
+      <span key="shootouts" className="inline">
+        🎯 <Hi>{data.shootout_count}</Hi> match{data.shootout_count === 1 ? " has" : "es have"}{" "}
+        already been settled by a nail-biting penalty shootout!
+      </span>,
+    );
+  }
+
+  if (data.own_goal_count > 0) {
+    items.push(
+      <span key="owngoals" className="inline">
+        😅 <Hi>{data.own_goal_count}</Hi> own goal{data.own_goal_count === 1 ? "" : "s"} so
+        far — even the world&apos;s best defenders have off days!
+      </span>,
+    );
+  }
+
+  if (items.length === 0) return null;
 
   return (
     <div className="mt-3 px-4 text-center text-[12px] md:text-[15px] leading-snug text-text-primary/45 min-h-[1.5rem]">

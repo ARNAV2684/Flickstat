@@ -1,6 +1,6 @@
 import { WC_THEME } from "@/lib/constants/wc";
 import { WcHeroTicker } from "./wc-hero-ticker";
-import type { WcHeroTickerData } from "@/lib/queries/wc/hero-ticker";
+import type { WcFunFactsData } from "@/lib/queries/wc/hero-ticker";
 
 /**
  * Tournament hero — the centerpiece of the WC homepage. Mono kicker (hosts) →
@@ -9,7 +9,7 @@ import type { WcHeroTickerData } from "@/lib/queries/wc/hero-ticker";
  * below it.
  */
 interface WcHeroProps {
-  ticker: WcHeroTickerData | null;
+  ticker: WcFunFactsData | null;
 }
 
 export function WcHero({ ticker }: WcHeroProps) {

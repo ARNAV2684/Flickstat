@@ -8,7 +8,7 @@ import {
   getWcMatchdayHeroes,
   getWcFeaturedMatch,
 } from "@/lib/queries/wc/landing";
-import { getWcHeroTicker } from "@/lib/queries/wc/hero-ticker";
+import { getWcFunFacts } from "@/lib/queries/wc/hero-ticker";
 import Link from "next/link";
 import { WcShell } from "@/components/world-cup/wc-shell";
 import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
@@ -57,7 +57,7 @@ export async function WcHubContent() {
     getWcMatchdayHeroes(),
     getWcFeaturedMatch(),
     getWcTrendingRail(12),
-    getWcHeroTicker(),
+    getWcFunFacts(),
   ]);
 
   return (
