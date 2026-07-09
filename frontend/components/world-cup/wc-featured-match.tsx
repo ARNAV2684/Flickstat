@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/browser";
 import { wcMatchHref, WC_THEME } from "@/lib/constants/wc";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { matchResult } from "@/lib/utils/match-result";
 import type { WcFeatured } from "@/lib/queries/wc/landing";
 import type { WcFixtureRow } from "@/types/wc";
 import { KickoffTime } from "./kickoff-time";
@@ -30,9 +31,61 @@ import { KickoffTime } from "./kickoff-time";
 interface LiveSnap {
   home_score: number | null;
   away_score: number | null;
+  penalty_home: number | null;
+  penalty_away: number | null;
   minute: number | null;
   period: string | null;
   status: string | null;
+}
+
+/** One wc_live_events goal row (the same feed WcLiveRegion reads). */
+interface LiveGoal {
+  minute: number | null;
+  added_time: number | null;
+  is_home: boolean | null;
+  player: string | null;
+  goal_type: string | null;
+}
+
+/**
+ * A scorer line for one side: "K. Mbappé 15', 45+2'" — multi-goal scorers
+ * grouped onto one line, broadcast style. NOTE on own goals: BSD's `is_home`
+ * on a goal incident is the team the goal was CREDITED to (the side whose
+ * score incremented), NOT the scorer's team — verified against live data
+ * (Bono's OG in Morocco–Haiti carries is_home=false → Haiti's goal). So
+ * grouping by is_home already lists an own goal under the team that
+ * benefited, matching the scoreline; the scorer's name just gets "(OG)".
+ */
+interface ScorerLine {
+  player: string;
+  isOwnGoal: boolean;
+  /** Each entry is one goal's minute, marker included: "15'", "45+2' (P)". */
+  minutes: string[];
+}
+
+/** Live-event minute → display: "45+2'" for stoppage; ET minutes are already
+ *  absolute (111' stays 111', never re-derived as 90+21' — the phase gotcha).
+ *  The (P) penalty marker rides per goal, not per line, so a player with a
+ *  penalty AND an open-play goal reads "15' (P), 60'". */
+function fmtLiveMinute(g: LiveGoal): string {
+  if (g.minute == null) return "";
+  const min = `${g.minute}${g.added_time ? `+${g.added_time}` : ""}'`;
+  return /pen/i.test(g.goal_type ?? "") ? `${min} (P)` : min;
+}
+
+function scorerLines(goals: LiveGoal[], side: "home" | "away"): ScorerLine[] {
+  const byKey = new Map<string, ScorerLine>();
+  for (const g of goals) {
+    const goalSide = g.is_home ? "home" : "away";
+    if (goalSide !== side) continue;
+    const isOwnGoal = /own/i.test(g.goal_type ?? "");
+    const player = g.player ?? "—";
+    const key = `${player}::${isOwnGoal ? "og" : "g"}`;
+    const existing = byKey.get(key);
+    if (existing) existing.minutes.push(fmtLiveMinute(g));
+    else byKey.set(key, { player, isOwnGoal, minutes: [fmtLiveMinute(g)] });
+  }
+  return Array.from(byKey.values());
 }
 
 type EffStatus = "live" | "finished" | "upcoming";
@@ -116,6 +169,8 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
       ? {
           home_score: featured.live.homeScore,
           away_score: featured.live.awayScore,
+          penalty_home: null,
+          penalty_away: null,
           minute: featured.live.minute,
           period: featured.live.period,
           status: "live",
@@ -125,6 +180,8 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   // Snapshot of the predict queue's HEAD — lets the card notice queue[0]
   // kicking off and promote it to the featured slot in realtime.
   const [q0Snap, setQ0Snap] = useState<LiveSnap | null>(null);
+  // Goal events for the DISPLAYED match (scorer lines under the score).
+  const [goals, setGoals] = useState<LiveGoal[]>([]);
 
   const lensMatchId = featured?.lensMatchId ?? null;
   const q0Id = featured?.predictQueue[0]?.lensMatchId ?? null;
@@ -137,7 +194,9 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
     const ids = [lensMatchId, ...(q0Id ? [q0Id] : [])];
     supabase
       .from("wc_live_snapshots")
-      .select("lens_wc_match_id, home_score, away_score, minute, period, status")
+      .select(
+        "lens_wc_match_id, home_score, away_score, penalty_home, penalty_away, minute, period, status",
+      )
       .in("lens_wc_match_id", ids)
       .then(({ data }) => {
         if (cancelled) return;
@@ -177,10 +236,8 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
     };
   }, [lensMatchId, q0Id]);
 
-  if (!featured) return null;
-
-  const q0 = featured.predictQueue[0] ?? null;
-  const q1 = featured.predictQueue[1] ?? null;
+  const q0 = featured?.predictQueue[0] ?? null;
+  const q1 = featured?.predictQueue[1] ?? null;
 
   const featuredLive = snap?.status === "live";
   const q0Started = q0Snap?.status === "live" || q0Snap?.status === "finished";
@@ -188,6 +245,48 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   // Promote queue[0] into the featured slot once it kicks off (or finishes),
   // unless the original featured match is still in play — live always wins.
   const promoted = !featuredLive && !!q0 && q0Started;
+  const dispId = promoted ? q0Id : lensMatchId;
+
+  // Scorer feed for the DISPLAYED match: wc_live_events rows persist after
+  // full time (the relay only rebuilds a match's timeline while it's live),
+  // so one read covers both a live match and the last finished result. The
+  // relay delete-then-inserts the whole set each poll (a VAR-disallowed goal
+  // self-corrects), so any change → refetch the list rather than diff payloads.
+  useEffect(() => {
+    if (!dispId) return;
+    const supabase = createClient();
+    let cancelled = false;
+
+    const loadGoals = () =>
+      supabase
+        .from("wc_live_events")
+        .select("minute, added_time, is_home, player, goal_type")
+        .eq("lens_wc_match_id", dispId)
+        .eq("type", "goal")
+        .order("minute", { ascending: true })
+        .then(({ data }) => {
+          if (!cancelled && data) setGoals(data as LiveGoal[]);
+        });
+    setGoals([]); // never show the previous match's scorers while switching
+    loadGoals();
+
+    const channel = supabase
+      .channel(`wc-featured-goals-${dispId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wc_live_events", filter: `lens_wc_match_id=eq.${dispId}` },
+        () => loadGoals(),
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [dispId]);
+
+  if (!featured) return null;
+
   const m = promoted ? q0!.match : featured.match;
   const dispSnap = promoted ? q0Snap : snap;
 
@@ -211,15 +310,45 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
 
   const clock =
     effStatus === "live"
-      ? dispSnap?.minute != null
-        ? `${dispSnap.minute}'`
-        : dispSnap?.period || null
+      ? dispSnap?.period === "penalties"
+        ? "Pens"
+        : dispSnap?.minute != null
+          ? `${dispSnap.minute}'`
+          : dispSnap?.period || null
       : null;
 
-  const homeWin = effStatus === "finished" && homeScore > awayScore;
-  const awayWin = effStatus === "finished" && awayScore > homeScore;
+  // Shootout tally: the live snapshot is freshest (ticks during the shootout);
+  // the static fixture pens (attached server-side for a finished featured
+  // result) cover first paint before Realtime connects. A real shootout is
+  // never level, so gate the snapshot pens on a non-zero sum — hides the
+  // relay's stale pre-shootout "0–0" capture.
+  const snapPens =
+    dispSnap?.penalty_home != null &&
+    dispSnap?.penalty_away != null &&
+    dispSnap.penalty_home + dispSnap.penalty_away > 0
+      ? { home: dispSnap.penalty_home, away: dispSnap.penalty_away }
+      : null;
+  const pens = snapPens ?? m.penalty_shootout ?? null;
+
+  // Who won — the house rule (lib/utils/match-result.ts): a level score is
+  // NOT "no winner"; check extra_time_score, then penalty_shootout. Without
+  // this a pens-decided 0–0 knockout dims neither side.
+  const result = matchResult({
+    home_score: homeScore,
+    away_score: awayScore,
+    extra_time_score: m.extra_time_score ?? null,
+    penalty_shootout: pens,
+  });
+  const homeWin = effStatus === "finished" && result.homeWin;
+  const awayWin = effStatus === "finished" && result.awayWin;
   const dim = (win: boolean) =>
     effStatus === "finished" && !win ? "text-text-primary/45" : "text-text-primary";
+
+  // Scorer lines, mirrored under the score (own goals already sit on the
+  // benefiting side — see scorerLines).
+  const homeScorers = showScore ? scorerLines(goals, "home") : [];
+  const awayScorers = showScore ? scorerLines(goals, "away") : [];
+  const hasScorers = homeScorers.length > 0 || awayScorers.length > 0;
 
   return (
     <section className="lg:max-w-2xl lg:mx-auto">
@@ -252,9 +381,17 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
 
             <div className="shrink-0 px-1 text-center">
               {showScore ? (
-                <span className="font-mono text-[26px] md:text-[30px] font-black tracking-wider text-text-primary whitespace-nowrap tabular-nums">
-                  {homeScore}<span className="text-text-primary/30">–</span>{awayScore}
-                </span>
+                <>
+                  <span className="font-mono text-[26px] md:text-[30px] font-black tracking-wider text-text-primary whitespace-nowrap tabular-nums">
+                    {homeScore}<span className="text-text-primary/30">–</span>{awayScore}
+                  </span>
+                  {/* Shootout tally — same convention as Recent Results */}
+                  {pens && (
+                    <p className="mt-0.5 font-mono text-[12px] font-semibold text-text-primary/45 whitespace-nowrap tabular-nums">
+                      {pens.home}–{pens.away} pens
+                    </p>
+                  )}
+                </>
               ) : (
                 <KickoffTime
                   iso={m.kickoff_utc}
@@ -271,6 +408,37 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
               </span>
             </div>
           </div>
+
+          {/* Goalscorers — mirrored under the score, match-page-header style.
+              Own goals are listed under the side they counted FOR, with the
+              scorer's name tagged (OG); penalties per-goal tagged (P). */}
+          {hasScorers && (
+            <div className="mt-3 flex items-start justify-center gap-3">
+              <div className="flex flex-1 min-w-0 flex-col items-end gap-[3px]">
+                {homeScorers.map((s, i) => (
+                  <p key={`hs-${i}`} className="max-w-full truncate text-right text-[12px] text-text-primary/60">
+                    <span className="font-semibold text-text-primary/80">{s.player}</span>
+                    {s.isOwnGoal && <span className="text-text-primary/40"> (OG)</span>}{" "}
+                    <span className="font-mono text-[11px] tabular-nums text-text-primary/45">
+                      {s.minutes.join(", ")}
+                    </span>
+                  </p>
+                ))}
+              </div>
+              <div className="w-[52px] shrink-0" />
+              <div className="flex flex-1 min-w-0 flex-col items-start gap-[3px]">
+                {awayScorers.map((s, i) => (
+                  <p key={`as-${i}`} className="max-w-full truncate text-left text-[12px] text-text-primary/60">
+                    <span className="font-semibold text-text-primary/80">{s.player}</span>
+                    {s.isOwnGoal && <span className="text-text-primary/40"> (OG)</span>}{" "}
+                    <span className="font-mono text-[11px] tabular-nums text-text-primary/45">
+                      {s.minutes.join(", ")}
+                    </span>
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </Link>
 
