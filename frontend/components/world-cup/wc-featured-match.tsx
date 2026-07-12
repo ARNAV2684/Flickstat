@@ -303,9 +303,20 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   const isThisMatch = !promoted && effStatus === "upcoming";
   const target = isThisMatch ? featured.match : q0 && !q0Started ? q0.match : (q1?.match ?? null);
 
-  // Score: live snapshot wins; else the static fixture score (result).
-  const homeScore = dispSnap?.home_score ?? m.home_score ?? 0;
-  const awayScore = dispSnap?.away_score ?? m.away_score ?? 0;
+  // Score: while LIVE, the snapshot is freshest (ticks in real time without a
+  // reload). Once FINISHED, trust the static fixture score instead — the live
+  // snapshot's home_score/away_score can go stale after extra time. BSD's
+  // sync_match_state() folds extra_time_score into wc_matches (giving the
+  // true final score, e.g. Argentina 3-1 Switzerland), but the live relay
+  // only flips wc_live_snapshots.status/period to "finished"; it doesn't
+  // re-patch the snapshot's score fields, so they stay frozen at the last
+  // regulation-time score (1-1) even though the match is over. Same class of
+  // bug as the ET/pens "who won" gotcha (lib/utils/match-result.ts) — here it
+  // hits the raw score display, not just the winner flag.
+  const homeScore =
+    effStatus === "live" ? (dispSnap?.home_score ?? m.home_score ?? 0) : (m.home_score ?? dispSnap?.home_score ?? 0);
+  const awayScore =
+    effStatus === "live" ? (dispSnap?.away_score ?? m.away_score ?? 0) : (m.away_score ?? dispSnap?.away_score ?? 0);
   const showScore = effStatus !== "upcoming";
 
   const clock =
