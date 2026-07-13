@@ -1,6 +1,7 @@
 import { PassNetwork } from "@/components/team/pass-network";
 import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
 import { PressHeightTable } from "@/components/team/press-height-table";
+import { PpdaTable } from "@/components/team/ppda-table";
 import { Shareable } from "@/components/ui/shareable";
 import { getWcTeamAnalytics } from "@/lib/queries/wc/team-analysis";
 import type { TeamPrematchProfile } from "@/lib/queries/wc/prematch";
@@ -35,8 +36,11 @@ export async function WcTacticalBreakdown({
   const hasPressHeight =
     (homeAnalytics?.press_height.length ?? 0) > 0 ||
     (awayAnalytics?.press_height.length ?? 0) > 0;
+  const hasPpda =
+    (homeAnalytics?.ppda_board.length ?? 0) > 0 ||
+    (awayAnalytics?.ppda_board.length ?? 0) > 0;
 
-  if (!homeHasNetwork && !awayHasNetwork && !homeHasPressing && !awayHasPressing) {
+  if (!homeHasNetwork && !awayHasNetwork && !homeHasPressing && !awayHasPressing && !hasPpda) {
     return null;
   }
 
@@ -120,6 +124,25 @@ export async function WcTacticalBreakdown({
         >
           <PressHeightTable
             rows={homeAnalytics?.press_height ?? awayAnalytics?.press_height ?? []}
+            currentTeamName={home.country_name}
+            teamColour={homeColour}
+            competitionLabel="World Cup 2026"
+            highlightTeams={[
+              { name: home.country_name, colour: homeColour },
+              { name: away.country_name, colour: awayColour },
+            ]}
+          />
+        </Shareable>
+      )}
+
+      {/* PPDA Table — tournament-wide pressing-intensity comparison */}
+      {hasPpda && (
+        <Shareable
+          filename="flickstat-wc-prematch-ppda"
+          shareTitle="World Cup 2026 — PPDA"
+        >
+          <PpdaTable
+            rows={homeAnalytics?.ppda_board ?? awayAnalytics?.ppda_board ?? []}
             currentTeamName={home.country_name}
             teamColour={homeColour}
             highlightTeams={[
