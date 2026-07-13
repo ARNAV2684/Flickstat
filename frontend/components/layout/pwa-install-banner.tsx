@@ -7,8 +7,13 @@ import { useState, useEffect, useCallback } from "react";
  * to install FlickStat as a home-screen app.
  *
  * Behaviour:
- * - Chrome/Edge (Android & desktop): captures `beforeinstallprompt` and
- *   offers a one-tap "Install" button.
+ * - Chrome/Edge (Android & desktop): offers a one-tap "Install" button via
+ *   `beforeinstallprompt`. The event fires ONCE per page load and often
+ *   BEFORE React hydrates, so an inline script in app/layout.tsx captures
+ *   it early and stashes it on `window.__flickstatPWAPrompt` (relaying a
+ *   `flickstat:pwa-prompt` event). This component seeds from that stash on
+ *   mount — without it, fast-loading phones missed the event and everyone
+ *   got the manual add-to-home-screen instructions instead of one tap.
  * - Safari (iOS): shows manual instructions (Share → Add to Home Screen).
  * - Already installed or dismissed: hidden.
  * - Remembers dismissal in localStorage for 30 days.
@@ -20,6 +25,13 @@ const DISMISS_DAYS = 30;
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+/** Set by the early-capture inline script in app/layout.tsx. */
+declare global {
+  interface Window {
+    __flickstatPWAPrompt?: BeforeInstallPromptEvent | null;
+  }
 }
 
 function isDismissed(): boolean {
@@ -63,18 +75,42 @@ export function PwaInstallBanner() {
 
     setPlatform(detectPlatform());
 
-    // Listen for the browser install prompt (Chrome/Edge)
-    const handler = (e: Event) => {
+    // Seed from the early-capture stash (layout.tsx inline script) — the
+    // browser fired beforeinstallprompt before this component mounted.
+    if (window.__flickstatPWAPrompt) {
+      setDeferredPrompt(window.__flickstatPWAPrompt);
+    }
+
+    // Relay from the early-capture script when the event fires after mount.
+    const relayHandler = () => {
+      if (window.__flickstatPWAPrompt) {
+        setDeferredPrompt(window.__flickstatPWAPrompt);
+      }
+    };
+    window.addEventListener("flickstat:pwa-prompt", relayHandler);
+
+    // Direct listener too — safety net in case the inline script is absent
+    // (both fire for the same dispatch; setting the same state is harmless).
+    const bipHandler = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
-    window.addEventListener("beforeinstallprompt", handler);
+    window.addEventListener("beforeinstallprompt", bipHandler);
+
+    // If the app gets installed through any path, retire the banner for good.
+    const installedHandler = () => {
+      dismiss();
+      setVisible(false);
+    };
+    window.addEventListener("appinstalled", installedHandler);
 
     // Small delay so banner doesn't flash immediately on load
     const timer = setTimeout(() => setVisible(true), 3000);
 
     return () => {
-      window.removeEventListener("beforeinstallprompt", handler);
+      window.removeEventListener("flickstat:pwa-prompt", relayHandler);
+      window.removeEventListener("beforeinstallprompt", bipHandler);
+      window.removeEventListener("appinstalled", installedHandler);
       clearTimeout(timer);
     };
   }, []);
@@ -92,6 +128,9 @@ export function PwaInstallBanner() {
       dismiss();
       setVisible(false);
     }
+    // A BeforeInstallPromptEvent can only be prompt()ed once — clear both
+    // the state and the early-capture stash so nothing reuses a spent event.
+    window.__flickstatPWAPrompt = null;
     setDeferredPrompt(null);
   }, [deferredPrompt]);
 

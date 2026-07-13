@@ -89,6 +89,30 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        {/* PWA install-prompt early capture. Chrome fires `beforeinstallprompt`
+            ONCE per page load, and on fast loads it lands before React has
+            hydrated — so a listener registered inside a component's useEffect
+            (PwaInstallBanner) misses it and the one-tap "Install App" button
+            silently degrades to the manual add-to-home-screen instructions.
+            This inline script runs during HTML parsing, guaranteed ahead of
+            both the event and hydration: stash the event on window and relay
+            a custom event so the banner can pick it up whenever it mounts.
+            preventDefault() also suppresses Chrome's own mini-infobar — our
+            banner is the single install UI. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                window.__flickstatPWAPrompt = e;
+                window.dispatchEvent(new Event('flickstat:pwa-prompt'));
+              });
+              window.addEventListener('appinstalled', function() {
+                window.__flickstatPWAPrompt = null;
+              });
+            `,
+          }}
+        />
         {/* Google AdSense — site verification + ad serving. Server-rendered so
             Google's crawler sees it without executing JS. */}
         <script
