@@ -7,7 +7,7 @@ import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
 import { resolveMatchTeams } from "@/lib/wc/bracket/tournament";
 import { getWcMatchKeyEvents, getWcMatchHighlights, getWcMatchOutcome } from "@/lib/queries/wc/match-analysis";
 import { getWcMatchVideos } from "@/lib/queries/wc/media";
-import { getWcPrematchContext } from "@/lib/queries/wc/prematch";
+import { getWcPrematchContext, type WcPrematchContext } from "@/lib/queries/wc/prematch";
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
@@ -55,13 +55,14 @@ export async function generateMetadata({
 
 import type { WcMatchDetail } from "@/types/wc";
 
-async function WcPrematchContent({
+function WcPrematchContent({
   match,
   matchNo,
   homeName,
   awayName,
   homeColour,
   awayColour,
+  prematch,
 }: {
   match: WcMatchDetail;
   matchNo: number;
@@ -69,15 +70,8 @@ async function WcPrematchContent({
   awayName: string;
   homeColour: string;
   awayColour: string;
+  prematch: WcPrematchContext | null;
 }) {
-  const homeTeamId = match.home?.lens_wc_team_id ?? null;
-  const awayTeamId = match.away?.lens_wc_team_id ?? null;
-
-  const prematch =
-    homeTeamId && awayTeamId
-      ? await getWcPrematchContext(matchNo, homeTeamId, awayTeamId)
-      : null;
-
   return (
     <>
       {/* Live region — only shows once match is actually in play */}
@@ -103,15 +97,6 @@ async function WcPrematchContent({
         awayColour={awayColour}
       />
 
-      {/* Stakes — "Winner advances to Quarter-final" */}
-      {prematch && (
-        <WcPrematchStakes
-          stakes={prematch.stakes}
-          home={prematch.home}
-          away={prematch.away}
-        />
-      )}
-
       {/* Countdown to kickoff */}
       {match.kickoff_utc && (
         <div className="flex flex-col items-center gap-3">
@@ -131,6 +116,15 @@ async function WcPrematchContent({
           awayColour={awayColour}
         />
       )}
+
+      {/* Odds */}
+      <WcMatchOdds
+        lensMatchId={match.lens_wc_match_id}
+        homeName={homeName}
+        awayName={awayName}
+        homeColour={homeColour}
+        awayColour={awayColour}
+      />
 
       {/* Players to watch */}
       {prematch && (
@@ -167,15 +161,6 @@ async function WcPrematchContent({
           />
         </Suspense>
       )}
-
-      {/* Odds */}
-      <WcMatchOdds
-        lensMatchId={match.lens_wc_match_id}
-        homeName={homeName}
-        awayName={awayName}
-        homeColour={homeColour}
-        awayColour={awayColour}
-      />
 
       {/* Predict CTA */}
       <Suspense fallback={null}>
@@ -225,6 +210,15 @@ export default async function WcMatchPage({
   const homeColour = lightenIfVisible(match.home?.colour_primary ?? NEUTRAL);
   const awayColour = lightenIfVisible(match.away?.colour_primary ?? NEUTRAL);
 
+  // Prematch context (stakes, form, etc.) — fetched once here so stakes can
+  // render directly under the header while the rest still goes to WcPrematchContent.
+  const homeTeamId = match.home?.lens_wc_team_id ?? null;
+  const awayTeamId = match.away?.lens_wc_team_id ?? null;
+  const prematch =
+    !finished && homeTeamId && awayTeamId
+      ? await getWcPrematchContext(n, homeTeamId, awayTeamId)
+      : null;
+
   return (
     <div className="min-h-screen relative">
       <div
@@ -251,6 +245,15 @@ export default async function WcMatchPage({
         <div className="space-y-8 stagger-children">
           <WcMatchHeader match={match} keyEvents={keyEvents} outcome={outcome} />
 
+          {/* Stakes — "Winner advances to Quarter-final" — right below the header */}
+          {prematch && (
+            <WcPrematchStakes
+              stakes={prematch.stakes}
+              home={prematch.home}
+              away={prematch.away}
+            />
+          )}
+
           {finished ? (
             <>
               {highlights.length > 0 && <WcMatchHighlights clips={highlights} />}
@@ -264,6 +267,7 @@ export default async function WcMatchPage({
               awayName={awayName}
               homeColour={homeColour}
               awayColour={awayColour}
+              prematch={prematch}
             />
           )}
         </div>
