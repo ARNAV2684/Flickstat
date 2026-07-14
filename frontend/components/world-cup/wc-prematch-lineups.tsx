@@ -77,9 +77,14 @@ function TeamHeader({
 
 /**
  * Renders one team's rows on the shared pitch — no surrounding card or header.
- * lineupLines returns [GK, DEF, …, FWD].
- *   gkAtTop=true  → keep order     → GK at top   (away team)
- *   gkAtTop=false → reverse order  → GK at bottom (home team)
+ * lineupLines returns [GK, DEF, …, FWD], each line in raw BSD `lineup_index`
+ * order (which runs opposite to screen left→right).
+ *   gkAtTop=true  → away team: GK at top, attacking DOWN. Raw order already reads
+ *                   correctly left→right for this orientation.
+ *   gkAtTop=false → home team: GK at bottom, attacking UP — the opposite
+ *                   orientation, so rotate 180°: reverse the row order (GK to the
+ *                   bottom) AND reverse each row's contents (LB back to the left).
+ *                   Reversing rows only would be a mirror image and swap LB↔RB.
  */
 function PitchRows({
   players,
@@ -93,7 +98,9 @@ function PitchRows({
   gkAtTop: boolean;
 }) {
   const rawRows = lineupLines(players, formation);
-  const rows = gkAtTop ? rawRows : [...rawRows].reverse();
+  const rows = gkAtTop
+    ? rawRows
+    : [...rawRows].reverse().map((row) => [...row].reverse());
 
   return (
     <div className="flex flex-col gap-4">

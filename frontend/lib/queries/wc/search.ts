@@ -17,67 +17,58 @@ import { getWcPlayerSlugMap } from "@/lib/queries/wc/players";
  * + nation badge). `overall_rating_ws` has no WC equivalent → null.
  * Folds into a `search_wc_players` RPC later (see FRONTEND_HANDOFF §5).
  */
+type WcPlayerSearchRow = {
+  lens_wc_player_id: string;
+  full_name: string;
+  normalized_name: string;
+  position: string | null;
+  photo_url: string | null;
+  cutout_url: string | null;
+  team_name: string | null;
+  badge_url: string | null;
+  is_legend: boolean;
+};
+
 export async function searchWcPlayers(query: string): Promise<SearchResult[]> {
   if (!query || query.trim().length < 3) return [];
-
   const q = query.trim();
 
-  // Finals only — cut players are soft-deleted (filter deleted_at IS NULL).
-  const { data, error } = await supabase
-    .from("wc_players")
-    .select(
-      "lens_wc_player_id, full_name, normalized_name, position, photo_url, cutout_url, lens_wc_team_id",
-    )
-    .is("deleted_at", null)
-    .ilike("full_name", `%${q}%`)
-    .order("is_legend", { ascending: false })
-    .limit(20);
+  // Fuzzy trigram search over the 48 finalised squads via the search_wc_players
+  // RPC (migration 0039). It's typo-tolerant ("haland" → "Erling Haaland") and
+  // accent-free ("mbappe" → "Mbappé") because it matches unaccent(lower(query))
+  // against the pre-normalised name, and resolves the player's nation
+  // (team_name + badge) in SQL — so no second round trip is needed here.
+  const { data, error } = await supabase.rpc("search_wc_players", {
+    query: q,
+    lim: 20,
+  });
 
   if (error) {
     console.error("searchWcPlayers error:", error);
     return [];
   }
 
-  const rows = data ?? [];
+  const rows = (data ?? []) as WcPlayerSearchRow[];
   if (rows.length === 0) return [];
 
-  // Resolve each player's WC nation (badge + display name) and the canonical
-  // collision-aware slug map (so links match the player page's slugs exactly).
-  const teamIds = [...new Set(rows.map((r) => r.lens_wc_team_id).filter(Boolean))];
-  const [teamsRes, slugMap] = await Promise.all([
-    teamIds.length
-      ? supabase
-          .from("wc_teams")
-          .select("lens_wc_team_id, country_name, badge_url")
-          .in("lens_wc_team_id", teamIds)
-      : Promise.resolve({ data: [], error: null }),
-    getWcPlayerSlugMap(),
-  ]);
+  // Attach the canonical collision-aware slug so links match the player page.
+  const slugMap = await getWcPlayerSlugMap();
 
-  if (teamsRes.error) {
-    console.error("searchWcPlayers teams error:", teamsRes.error);
-  }
-
-  const teamById = new Map((teamsRes.data ?? []).map((t) => [t.lens_wc_team_id, t]));
-
-  return rows.map((r) => {
-    const team = teamById.get(r.lens_wc_team_id);
-    return {
-      lens_player_id: r.lens_wc_player_id,
-      name: r.full_name,
-      // Real normalized_name (not full_name) so duals can be de-duped against
-      // EPL results by a comparable key.
-      normalized_name: r.normalized_name,
-      position: r.position,
-      photo_url: r.photo_url,
-      cutout_url: r.cutout_url,
-      team_name: team?.country_name ?? null,
-      badge_url: team?.badge_url ?? null,
-      overall_rating_ws: null,
-      slug: slugMap[r.lens_wc_player_id],
-      source: "wc",
-    } satisfies SearchResult;
-  });
+  return rows.map((r) => ({
+    lens_player_id: r.lens_wc_player_id,
+    name: r.full_name,
+    // Real normalized_name (not full_name) so duals can be de-duped against
+    // EPL results by a comparable key.
+    normalized_name: r.normalized_name,
+    position: r.position,
+    photo_url: r.photo_url,
+    cutout_url: r.cutout_url,
+    team_name: r.team_name,
+    badge_url: r.badge_url,
+    overall_rating_ws: null,
+    slug: slugMap[r.lens_wc_player_id],
+    source: "wc",
+  } satisfies SearchResult));
 }
 
 export type WcTeamSearchResult = {
@@ -90,22 +81,20 @@ export type WcTeamSearchResult = {
 };
 
 /**
- * World Cup 2026 — nation search over the 48 teams (`wc_teams`). Matches on
- * country name or FIFA code ("BRA"). Uncached (user-driven query), like
- * searchWcPlayers. Cards link to /worldcup/team/[slug] (slug = normalized_name
- * with spaces→hyphens, via wcTeamHref).
+ * World Cup 2026 — nation search over the 48 teams (`wc_teams`) via the fuzzy
+ * search_wc_teams RPC (migration 0039). Typo-tolerant ("argentna" → Argentina),
+ * accent-free, and still matches FIFA code ("BRA"). Uncached (user-driven
+ * query). Cards link to /worldcup/team/[slug] (slug = normalized_name with
+ * spaces→hyphens, via wcTeamHref).
  */
 export async function searchWcTeams(query: string): Promise<WcTeamSearchResult[]> {
   if (!query || query.trim().length < 2) return [];
-  const q = query.trim().replace(/[%,()]/g, "");
-  if (!q) return [];
+  const q = query.trim();
 
-  const { data, error } = await supabase
-    .from("wc_teams")
-    .select("lens_wc_team_id, country_name, normalized_name, badge_url, colour_primary, fifa_code")
-    .or(`country_name.ilike.%${q}%,fifa_code.ilike.%${q}%`)
-    .order("country_name", { ascending: true })
-    .limit(15);
+  const { data, error } = await supabase.rpc("search_wc_teams", {
+    query: q,
+    lim: 15,
+  });
 
   if (error) {
     console.error("searchWcTeams error:", error);
@@ -181,13 +170,15 @@ export async function searchWcMatches(query: string): Promise<WcFixtureRow[]> {
   const q = query.trim().replace(/[%,()]/g, "");
   if (!q) return [];
 
-  // Nations matching the query → their ids feed the match filter.
-  const { data: matchedTeams } = await supabase
-    .from("wc_teams")
-    .select("lens_wc_team_id")
-    .or(`country_name.ilike.%${q}%,fifa_code.ilike.%${q}%`)
-    .limit(12);
-  const teamIds = (matchedTeams ?? []).map((t) => t.lens_wc_team_id);
+  // Nations matching the query → their ids feed the match filter. Reuses the
+  // fuzzy nation RPC so a typo'd nation ("brazl") still finds its fixtures.
+  const { data: matchedTeams } = await supabase.rpc("search_wc_teams", {
+    query: q,
+    lim: 12,
+  });
+  const teamIds = ((matchedTeams ?? []) as WcTeamSearchResult[]).map(
+    (t) => t.lens_wc_team_id,
+  );
 
   // Match on stage always; on either side's team when a nation matched.
   const orParts = [`stage.ilike.%${q}%`];
