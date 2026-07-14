@@ -11,11 +11,18 @@ import type { RadarAxis } from "@/lib/utils/radar-axes";
  *
  * Substitutions (← was):
  *   FWD Offense  prog_passes ← xg_chain   · assists ← xg_buildup
- *   FWD Defense  clearances  ← xg_buildup
+ *   FWD Defense  clearances  ← xg_buildup · high_press ← prog_passes (off-theme in a defense profile)
  *   MID Offense  prog_passes ← xg_chain
+ *   MID Defense  high_press ← prog_passes (same swap as FWD Defense)
  *   GK  Offense  recoveries  ← xg_chain   · sweeper ← xg_buildup
  * DEF Offense is reworked into a distribution profile (Pass Accuracy-led) — see
  * the note above `DEF_OFFENSE` below.
+ *
+ * "High Press" = successful Tackle/Interception/BallRecovery events won in the
+ * attacking third — an honest pressing-volume proxy (see get_wc_player_scatter's
+ * high_press_actions), not a true "pressure" count. WhoScored/Opta has no event
+ * for a press attempt that doesn't end in a won duel, so this only reflects the
+ * successful subset.
  */
 
 const OUTFIELD_FULL: RadarAxis[] = [
@@ -44,9 +51,9 @@ const FWD_DEFENSE: RadarAxis[] = [
   { key: "tackles", label: "Tackles" },
   { key: "interceptions", label: "Interceptions" },
   { key: "recoveries", label: "Recoveries" },
+  { key: "high_press", label: "High Press" },
   { key: "aerials", label: "Aerials" },
   { key: "clearances", label: "Clearances" },
-  { key: "prog_passes", label: "Prog Passes" },
 ];
 
 const MID_OFFENSE: RadarAxis[] = [
@@ -64,9 +71,9 @@ const MID_DEFENSE: RadarAxis[] = [
   { key: "tackles", label: "Tackles" },
   { key: "interceptions", label: "Interceptions" },
   { key: "recoveries", label: "Recoveries" },
+  { key: "high_press", label: "High Press" },
   { key: "aerials", label: "Aerials" },
   { key: "clearances", label: "Clearances" },
-  { key: "prog_passes", label: "Prog Passes" },
 ];
 
 // Defender "Offense" = distribution / ball-playing profile. Pass Accuracy +

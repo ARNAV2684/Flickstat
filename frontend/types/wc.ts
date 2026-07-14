@@ -457,6 +457,11 @@ export interface WcScatterPlayer {
   duels_attempted: number;
   take_ons_completed: number;
   take_ons_attempted: number;
+  /** Successful Tackle/Interception/BallRecovery events won in the attacking
+   *  third (x >= 66) — an honest proxy for pressing volume. Not the same as
+   *  a true "pressure" count (every close-down attempt, win or not) — that
+   *  event doesn't exist in our WhoScored/Opta data. */
+  high_press_actions: number;
 }
 
 /**

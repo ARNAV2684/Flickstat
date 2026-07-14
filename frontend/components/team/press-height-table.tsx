@@ -21,9 +21,17 @@ interface Props {
    * behaviour, unchanged).
    */
   highlightTeams?: HighlightTeam[];
+  /** Competition label in the eyebrow, e.g. "2025/26" or "World Cup 2026". */
+  competitionLabel?: string;
 }
 
-export function PressHeightTable({ rows, currentTeamName, teamColour, highlightTeams }: Props) {
+export function PressHeightTable({
+  rows,
+  currentTeamName,
+  teamColour,
+  highlightTeams,
+  competitionLabel = "2025/26",
+}: Props) {
   const colour = teamColour ?? "#DA291C";
 
   if (!rows || rows.length === 0) return null;
@@ -53,12 +61,12 @@ export function PressHeightTable({ rows, currentTeamName, teamColour, highlightT
 
       <div className="relative z-[1] px-5 pt-5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
-          League Pressing Table · 2025/26
+          League Pressing Table · {competitionLabel}
         </p>
         <div className="mb-3.5">
           <h3 className="text-lg font-extrabold tracking-tight leading-tight">Press Height</h3>
           <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
-            Avg x of successful defensive actions · All 20 teams
+            Avg x of successful defensive actions · All {rows.length} teams
           </p>
         </div>
       </div>

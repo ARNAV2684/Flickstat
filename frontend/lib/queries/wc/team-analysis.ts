@@ -45,6 +45,7 @@ export interface WcNetworkPlayer {
 export interface WcConnection { from_id: string; to_id: string; count: number }
 export interface WcPressRow { team_name: string; avg_x: number; badge_url: string | null }
 export interface WcFoulRow { team_name: string; fouls: number; avg_x: number; badge_url: string | null }
+export interface WcPpdaRow { team_name: string; ppda: number; badge_url: string | null }
 export interface WcTeamAnalyticsData {
   chance_creation: WcZonePoint[];
   goal_timing: WcGoalBand[];
@@ -53,6 +54,11 @@ export interface WcTeamAnalyticsData {
   press_rank: number;
   press_height: WcPressRow[];
   foul_data: WcFoulRow[];
+  /** Passes Per Defensive Action — lower means more aggressive pressing.
+   *  Null when the nation hasn't got enough defensive-action data yet. */
+  ppda: number | null;
+  ppda_rank: number;
+  ppda_board: WcPpdaRow[];
 }
 
 async function _getWcTeamAnalyticsCached(lensTeamId: string): Promise<WcTeamAnalyticsData | null> {

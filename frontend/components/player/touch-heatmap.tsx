@@ -20,6 +20,17 @@ const FILTERS: { key: HeatmapFilter; label: string }[] = [
   { key: "defensive", label: "Defensive" },
 ];
 
+/** Header count label per filter — so "20" reads as "20 defensive actions",
+ *  not "20 touches", once a filter other than "all" is active. */
+const FILTER_STAT_LABEL: Record<HeatmapFilter, string> = {
+  all: "touches",
+  pass: "passes",
+  carry: "carries",
+  shot: "shots",
+  dribble: "dribbles",
+  defensive: "defensive actions",
+};
+
 /**
  * Filter out corner-flag touches.
  *
@@ -581,7 +592,7 @@ export function TouchHeatmap({
               <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
                 {stats.total}
               </p>
-              <p className="text-white/25 text-[12px]">touches</p>
+              <p className="text-white/25 text-[12px]">{FILTER_STAT_LABEL[activeFilter]}</p>
             </div>
             <div className="text-center">
               <p className="text-[#e8e8e8] text-lg font-medium">

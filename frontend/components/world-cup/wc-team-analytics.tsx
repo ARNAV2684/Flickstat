@@ -3,6 +3,7 @@ import { GoalTimingChart } from "@/components/team/goal-timing-chart";
 import { ChanceHeatmap } from "@/components/team/chance-heatmap";
 import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
 import { PressHeightTable } from "@/components/team/press-height-table";
+import { PpdaTable } from "@/components/team/ppda-table";
 import { FoulMatrix } from "@/components/team/foul-matrix";
 import { Shareable } from "@/components/ui/shareable";
 import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
@@ -81,7 +82,13 @@ export async function WcTeamAnalytics({ team, accent }: { team: WcTeamProfile; a
 
       {a.press_height.length > 0 && (
         <Shareable filename={`flickstat-wc-${team.normalized_name}-press-height`} shareTitle={`${name} — Press Height`} exportContext={context}>
-          <PressHeightTable rows={a.press_height} currentTeamName={name} teamColour={accent} />
+          <PressHeightTable rows={a.press_height} currentTeamName={name} teamColour={accent} competitionLabel="World Cup 2026" />
+        </Shareable>
+      )}
+
+      {a.ppda_board.length > 0 && (
+        <Shareable filename={`flickstat-wc-${team.normalized_name}-ppda`} shareTitle={`${name} — PPDA`} exportContext={context}>
+          <PpdaTable rows={a.ppda_board} currentTeamName={name} teamColour={accent} />
         </Shareable>
       )}
 

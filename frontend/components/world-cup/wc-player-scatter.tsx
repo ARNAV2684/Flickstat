@@ -26,6 +26,7 @@ type StatKey =
   | "duels_attempted"
   | "take_ons_completed"
   | "take_ons_attempted"
+  | "high_press_actions"
   | "minutes";
 
 const STAT_OPTIONS: { value: StatKey; label: string; per90: boolean }[] = [
@@ -42,6 +43,7 @@ const STAT_OPTIONS: { value: StatKey; label: string; per90: boolean }[] = [
   { value: "duels_attempted", label: "Duels Contested", per90: true },
   { value: "take_ons_completed", label: "Take-Ons Completed", per90: true },
   { value: "take_ons_attempted", label: "Take-Ons Attempted", per90: true },
+  { value: "high_press_actions", label: "High Press Actions", per90: true },
   { value: "minutes", label: "Minutes", per90: false },
 ];
 
@@ -59,6 +61,7 @@ const LABELS: Record<StatKey, string> = {
   duels_attempted: "Duels Contested",
   take_ons_completed: "Take-Ons Completed",
   take_ons_attempted: "Take-Ons Attempted",
+  high_press_actions: "High Press Actions",
   minutes: "Minutes",
 };
 
@@ -78,6 +81,7 @@ function rawValue(p: WcScatterPlayer, k: StatKey): number {
     case "duels_attempted": return p.duels_attempted;
     case "take_ons_completed": return p.take_ons_completed;
     case "take_ons_attempted": return p.take_ons_attempted;
+    case "high_press_actions": return p.high_press_actions;
     case "minutes": return p.minutes;
   }
 }
@@ -164,6 +168,19 @@ const PRESETS: StoryPreset[] = [
     y: "xa",
     per90: false,
     quadrants: ["Elite Creator", "Quality Over Quantity", "Volume Passer", "Low Impact"],
+  },
+  {
+    // "High Press Actions" = successful Tackle/Interception/BallRecovery won
+    // in the attacking third — an honest proxy for pressing volume, not a
+    // true "pressure" count (WhoScored/Opta has no event for a press
+    // attempt that doesn't end in a won duel). Framed as such everywhere
+    // this appears.
+    label: "Pressing Leaderboard",
+    x: "duels_won",
+    y: "high_press_actions",
+    per90: false,
+    position: "Outfield",
+    quadrants: ["Elite Presser", "High Press Specialist", "Deep Duel Winner", "Passive"],
   },
 ];
 
