@@ -122,6 +122,7 @@ export interface WcMatchDetail {
   away: WcMatchTeam | null;
   home_slot_label: string | null;
   away_slot_label: string | null;
+  recap: string | null;
 }
 
 /**

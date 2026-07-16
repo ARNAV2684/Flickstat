@@ -11,6 +11,7 @@ import { getWcPrematchContext, type WcPrematchContext } from "@/lib/queries/wc/p
 import { BackLink } from "@/components/match/back-link";
 import { WcMatchHeader } from "@/components/world-cup/wc-match-header";
 import { WcMatchHighlights } from "@/components/world-cup/wc-match-highlights";
+import { WcMatchRecap } from "@/components/world-cup/wc-match-recap";
 import { WcMatchAnalysis } from "@/components/world-cup/wc-match-analysis";
 import { WcLiveRegion } from "@/components/world-cup/wc-live-region";
 import { WcLiveBall } from "@/components/world-cup/wc-live-ball";
@@ -257,6 +258,7 @@ export default async function WcMatchPage({
           {finished ? (
             <>
               {highlights.length > 0 && <WcMatchHighlights clips={highlights} />}
+              <WcMatchRecap recap={match.recap} />
               <WcMatchAnalysis match={match} />
             </>
           ) : (

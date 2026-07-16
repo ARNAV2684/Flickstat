@@ -148,7 +148,7 @@ async function _getWcMatchCached(matchNo: number): Promise<WcMatchDetail | null>
   const { data: rows, error } = await supabase
     .from("wc_matches")
     .select(
-      "lens_wc_match_id, match_no, stage, wc_group_id, home_team_id, away_team_id, home_slot_label, away_slot_label, kickoff_utc, status, home_score, away_score, stadium",
+      "lens_wc_match_id, match_no, stage, wc_group_id, home_team_id, away_team_id, home_slot_label, away_slot_label, kickoff_utc, status, home_score, away_score, stadium, recap",
     )
     .eq("match_no", matchNo)
     .limit(1);
@@ -207,6 +207,7 @@ async function _getWcMatchCached(matchNo: number): Promise<WcMatchDetail | null>
     away: toTeam(m.away_team_id),
     home_slot_label: m.home_slot_label,
     away_slot_label: m.away_slot_label,
+    recap: m.recap,
   };
 }
 

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { WcShell } from "@/components/world-cup/wc-shell";
 import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
 import { WcHero } from "@/components/world-cup/wc-hero";
+import { WcTournamentPulse } from "@/components/world-cup/wc-tournament-pulse";
 import { GroupsGrid } from "@/components/world-cup/groups-grid";
 import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
 import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
@@ -65,6 +66,7 @@ export async function WcHubContent() {
   return (
     <WcShell>
       <WcHero ticker={ticker} qf={qfFacts} />
+      <WcTournamentPulse />
       <div className="space-y-10 md:space-y-14">
         {/* 1 — the live score (or last result / next kickoff) + predict bar. */}
         <WcFeaturedMatch featured={featured} />
