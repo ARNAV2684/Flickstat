@@ -258,7 +258,7 @@ export default async function WcMatchPage({
           {finished ? (
             <>
               {highlights.length > 0 && <WcMatchHighlights clips={highlights} />}
-              <WcMatchRecap recap={match.recap} />
+              <WcMatchRecap recap={match.recap} homeColour={homeColour} awayColour={awayColour} />
               <WcMatchAnalysis match={match} />
             </>
           ) : (
