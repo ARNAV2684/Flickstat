@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 interface NetworkPlayer {
   player_id: string;
@@ -24,6 +24,109 @@ interface Props {
   teamColour: string | null;
   /** Header competition + season line. Defaults to EPL; WC passes "World Cup 2026". */
   competitionLabel?: string;
+}
+
+/* ── Label collision avoidance ──
+ *
+ * Ported from the backend's mplsoccer export (wc/exports/viz.py
+ * _spread_labels) and shared with components/match/match-pass-network.tsx —
+ * same name-length-aware clustering + zigzag layout, operating on this SVG's
+ * own pixel space. See match-pass-network.tsx for the full reasoning.
+ */
+const LABEL_CHAR_WIDTH = 4.6;
+const LABEL_HEIGHT = 9;
+const LABEL_BUFFER_X = 1.5;
+const LABEL_BUFFER_Y = 1;
+const LABEL_STEP_X = 15;
+const LABEL_STEP_Y = 9;
+const LABEL_ABOVE_OFFSET = 4;
+const LABEL_BELOW_OFFSET = 9;
+
+interface LabelInput {
+  id: string;
+  cx: number;
+  cy: number;
+  r: number;
+  name: string;
+}
+interface LabelResult {
+  x: number;
+  y: number;
+  needsLeader: boolean;
+}
+
+function computeLabelPositions(inputs: LabelInput[], bounds: { minX: number; maxX: number; minY: number; maxY: number }): Map<string, LabelResult> {
+  // Natural (unclustered) position each label would take on its own — used
+  // as the actual collision test, not raw node-to-node distance. See
+  // match-pass-network.tsx's computeLabelPositions for the full reasoning:
+  // labels are wide/short boxes pinned to a fixed row above/below their
+  // node, so two nodes offset mostly vertically can be fairly close
+  // together and still land on clearly separate, non-overlapping rows.
+  const naturalOf = (p: LabelInput) => {
+    const above = p.cy > bounds.minY + 10;
+    return { x: p.cx, y: above ? p.cy - p.r - LABEL_ABOVE_OFFSET : p.cy + p.r + LABEL_BELOW_OFFSET };
+  };
+  const natural = new Map(inputs.map((p) => [p.id, naturalOf(p)]));
+
+  const parent = new Map(inputs.map((p) => [p.id, p.id]));
+  const find = (id: string): string => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    let cur = id;
+    while (parent.get(cur) !== root) {
+      const next = parent.get(cur)!;
+      parent.set(cur, root);
+      cur = next;
+    }
+    return root;
+  };
+  const union = (a: string, b: string) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+
+  for (let i = 0; i < inputs.length; i++) {
+    for (let j = i + 1; j < inputs.length; j++) {
+      const a = inputs[i], b = inputs[j];
+      const na = natural.get(a.id)!, nb = natural.get(b.id)!;
+      const halfWA = (a.name.length * LABEL_CHAR_WIDTH) / 2;
+      const halfWB = (b.name.length * LABEL_CHAR_WIDTH) / 2;
+      const overlapsX = Math.abs(na.x - nb.x) < halfWA + halfWB + LABEL_BUFFER_X;
+      const overlapsY = Math.abs(na.y - nb.y) < LABEL_HEIGHT + LABEL_BUFFER_Y;
+      if (overlapsX && overlapsY) union(a.id, b.id);
+    }
+  }
+
+  const clusters = new Map<string, LabelInput[]>();
+  for (const p of inputs) {
+    const root = find(p.id);
+    const members = clusters.get(root);
+    if (members) members.push(p);
+    else clusters.set(root, [p]);
+  }
+
+  const clampX = (v: number) => Math.min(bounds.maxX, Math.max(bounds.minX, v));
+  const clampY = (v: number) => Math.min(bounds.maxY, Math.max(bounds.minY, v));
+
+  const result = new Map<string, LabelResult>();
+  for (const members of clusters.values()) {
+    if (members.length === 1) {
+      const p = members[0];
+      const { x, y } = natural.get(p.id)!;
+      result.set(p.id, { x, y, needsLeader: false });
+      continue;
+    }
+    members.sort((a, b) => a.cx - b.cx);
+    const cx = members.reduce((s, m) => s + m.cx, 0) / members.length;
+    const cy = members.reduce((s, m) => s + m.cy, 0) / members.length;
+    const k = members.length;
+    members.forEach((p, i) => {
+      const x = clampX(cx + (i - (k - 1) / 2) * LABEL_STEP_X);
+      const y = clampY(cy + (i % 2 === 0 ? -LABEL_STEP_Y : LABEL_STEP_Y));
+      result.set(p.id, { x, y, needsLeader: true });
+    });
+  }
+  return result;
 }
 
 export function PassNetwork({
@@ -67,6 +170,25 @@ export function PassNetwork({
 
   const maxPasses = Math.max(...players.map((p) => p.passes), 1);
   const maxConn = Math.max(...connections.map((c) => c.count), 1);
+
+  const labelPositions = useMemo(
+    () =>
+      computeLabelPositions(
+        players.map((p) => {
+          const norm = p.passes / maxPasses;
+          return {
+            id: p.player_id,
+            cx: mx(p.avg_x),
+            cy: my(p.avg_y),
+            r: 4 + norm * 5,
+            name: p.short_name || p.name.split(" ").pop() || "",
+          };
+        }),
+        { minX: P + 2, maxX: W - P - 2, minY: P + 2, maxY: H - P - 2 },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [players, maxPasses],
+  );
 
   // Filter connections: "top" = only top 50% by count
   const threshold = filter === "top" ? maxConn * 0.4 : 0;
@@ -200,8 +322,7 @@ export function PassNetwork({
             const cx = mx(p.avg_x), cy = my(p.avg_y);
             const norm = p.passes / maxPasses;
             const r = 4 + norm * 5;
-            const labelAbove = cy > P + 20;
-            const labelY = labelAbove ? cy - r - 4 : cy + r + 9;
+            const label = labelPositions.get(p.player_id) ?? { x: cx, y: cy - r - 4, needsLeader: false };
 
             const isSelected = selectedId === p.player_id;
             const isConnected = connectedIds.has(p.player_id);
@@ -227,8 +348,26 @@ export function PassNetwork({
                   opacity={nodeOp}
                   style={{ transition: "opacity 0.25s ease" }}
                 />
+                {label.needsLeader && (
+                  <>
+                    <line
+                      x1={cx} y1={cy} x2={label.x} y2={label.y}
+                      stroke="rgba(255,255,255,0.5)"
+                      strokeWidth="0.6"
+                      strokeDasharray="1.5,1.5"
+                      opacity={isDimmed ? 0.15 : 1}
+                      style={{ transition: "opacity 0.25s ease" }}
+                    />
+                    <circle
+                      cx={cx} cy={cy} r="1.2"
+                      fill="rgba(255,255,255,0.85)"
+                      opacity={isDimmed ? 0.15 : 1}
+                      style={{ transition: "opacity 0.25s ease" }}
+                    />
+                  </>
+                )}
                 <text
-                  x={cx} y={labelY}
+                  x={label.x} y={label.y}
                   textAnchor="middle"
                   fontFamily="monospace"
                   fontSize="8.5"

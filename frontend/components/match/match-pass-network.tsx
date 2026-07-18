@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import type { MatchPassNetwork, PassNetworkPlayer, PassNetworkConnection } from "@/types/match";
 
@@ -58,6 +58,120 @@ function PitchLines() {
  */
 const MATCH_TOP_THRESHOLD = 0.55;
 
+/* ── Label collision avoidance ──
+ *
+ * Ported from the backend's mplsoccer export (wc/exports/viz.py
+ * _spread_labels) — same name-length-aware clustering + zigzag layout, just
+ * operating on this SVG's own pixel space (mx/my output) instead of opta
+ * metres, since that's what actually determines whether two labels overlap
+ * on screen here.
+ *
+ * Two players with close average positions (e.g. both full-backs) get
+ * unreadable overlapping labels if left on their own node. The trigger for
+ * clustering is NOT raw node-to-node distance — labels are wide, short
+ * rectangles pinned to a fixed row above/below their node, not circles, so
+ * two nodes offset mostly vertically can sit fairly close together and
+ * still land their labels on clearly separate rows. What actually matters
+ * is whether the two labels' PROJECTED positions (where they'd render if
+ * left alone) overlap as boxes. So: compute each player's natural label
+ * spot first, then cluster only pairs whose natural boxes actually
+ * intersect. Clustered labels get laid out in a horizontal zigzag
+ * (alternating above/below the cluster's mean node position) with a thin
+ * leader line back to their true (data-accurate) node position, same as
+ * the backend's mplsoccer export (wc/exports/viz.py _spread_labels).
+ */
+const LABEL_CHAR_WIDTH = 4.6; // svg units per monospace char at fontSize 8.5 + letterSpacing 0.3
+const LABEL_HEIGHT = 9; // approx rendered text block height, for the vertical overlap test
+const LABEL_BUFFER_X = 1.5;
+const LABEL_BUFFER_Y = 1;
+const LABEL_STEP_X = 15;
+const LABEL_STEP_Y = 9;
+const LABEL_ABOVE_OFFSET = 3.5;
+const LABEL_BELOW_OFFSET = 8;
+const LABEL_ABOVE_THRESHOLD = P + 18;
+
+interface LabelInput {
+  id: string;
+  cx: number;
+  cy: number;
+  r: number;
+  name: string;
+}
+interface LabelResult {
+  x: number;
+  y: number;
+  needsLeader: boolean;
+}
+
+function naturalLabelPos(p: LabelInput): { x: number; y: number } {
+  const above = p.cy > LABEL_ABOVE_THRESHOLD;
+  return { x: p.cx, y: above ? p.cy - p.r - LABEL_ABOVE_OFFSET : p.cy + p.r + LABEL_BELOW_OFFSET };
+}
+
+function computeLabelPositions(inputs: LabelInput[]): Map<string, LabelResult> {
+  const natural = new Map(inputs.map((p) => [p.id, naturalLabelPos(p)]));
+
+  const parent = new Map(inputs.map((p) => [p.id, p.id]));
+  const find = (id: string): string => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    let cur = id;
+    while (parent.get(cur) !== root) {
+      const next = parent.get(cur)!;
+      parent.set(cur, root);
+      cur = next;
+    }
+    return root;
+  };
+  const union = (a: string, b: string) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+
+  for (let i = 0; i < inputs.length; i++) {
+    for (let j = i + 1; j < inputs.length; j++) {
+      const a = inputs[i], b = inputs[j];
+      const na = natural.get(a.id)!, nb = natural.get(b.id)!;
+      const halfWA = (a.name.length * LABEL_CHAR_WIDTH) / 2;
+      const halfWB = (b.name.length * LABEL_CHAR_WIDTH) / 2;
+      const overlapsX = Math.abs(na.x - nb.x) < halfWA + halfWB + LABEL_BUFFER_X;
+      const overlapsY = Math.abs(na.y - nb.y) < LABEL_HEIGHT + LABEL_BUFFER_Y;
+      if (overlapsX && overlapsY) union(a.id, b.id);
+    }
+  }
+
+  const clusters = new Map<string, LabelInput[]>();
+  for (const p of inputs) {
+    const root = find(p.id);
+    const members = clusters.get(root);
+    if (members) members.push(p);
+    else clusters.set(root, [p]);
+  }
+
+  const clampX = (v: number) => Math.min(W - P - 2, Math.max(P + 2, v));
+  const clampY = (v: number) => Math.min(H - P - 2, Math.max(P + 2, v));
+
+  const result = new Map<string, LabelResult>();
+  for (const members of clusters.values()) {
+    if (members.length === 1) {
+      const p = members[0];
+      const { x, y } = natural.get(p.id)!;
+      result.set(p.id, { x, y, needsLeader: false });
+      continue;
+    }
+    members.sort((a, b) => a.cx - b.cx);
+    const cx = members.reduce((s, m) => s + m.cx, 0) / members.length;
+    const cy = members.reduce((s, m) => s + m.cy, 0) / members.length;
+    const k = members.length;
+    members.forEach((p, i) => {
+      const x = clampX(cx + (i - (k - 1) / 2) * LABEL_STEP_X);
+      const y = clampY(cy + (i % 2 === 0 ? -LABEL_STEP_Y : LABEL_STEP_Y));
+      result.set(p.id, { x, y, needsLeader: true });
+    });
+  }
+  return result;
+}
+
 function TeamNetwork({
   players,
   connections,
@@ -74,6 +188,23 @@ function TeamNetwork({
   const maxPasses = Math.max(...players.map((p) => p.passes), 1);
   const maxConn = Math.max(...connections.map((c) => c.count), 1);
   const getPlayer = (id: string) => players.find((p) => p.player_id === id);
+
+  const labelPositions = useMemo(
+    () =>
+      computeLabelPositions(
+        players.map((p) => {
+          const norm = p.passes / maxPasses;
+          return {
+            id: p.player_id,
+            cx: mx(p.avg_x),
+            cy: my(p.avg_y),
+            r: 3.5 + norm * 4.5,
+            name: p.short_name || p.name.split(" ").pop() || "",
+          };
+        }),
+      ),
+    [players, maxPasses],
+  );
 
   // Set of players connected to the selected one — for focus-mode dimming
   const connectedIds = new Set<string>();
@@ -165,8 +296,7 @@ function TeamNetwork({
             const cx = mx(p.avg_x), cy = my(p.avg_y);
             const norm = p.passes / maxPasses;
             const r = 3.5 + norm * 4.5;
-            const labelAbove = cy > P + 18;
-            const labelY = labelAbove ? cy - r - 3.5 : cy + r + 8;
+            const label = labelPositions.get(p.player_id) ?? { x: cx, y: cy - r - 3.5, needsLeader: false };
 
             const isSelected = selectedId === p.player_id;
             const isConnected = connectedIds.has(p.player_id);
@@ -192,8 +322,32 @@ function TeamNetwork({
                   opacity={nodeOp}
                   style={{ transition: "opacity 0.25s ease" }}
                 />
+                {/* Leader line — deliberately NOT team-coloured, same reasoning
+                    as the mplsoccer export: in a dense cluster the pitch is
+                    already covered in team-coloured connection lines, so a
+                    same-colour leader would be untraceable back to its node.
+                    White + dashed reads as "label pointer" regardless of how
+                    busy the network underneath it is. */}
+                {label.needsLeader && (
+                  <>
+                    <line
+                      x1={cx} y1={cy} x2={label.x} y2={label.y}
+                      stroke="rgba(255,255,255,0.5)"
+                      strokeWidth="0.6"
+                      strokeDasharray="1.5,1.5"
+                      opacity={isDimmed ? 0.15 : 1}
+                      style={{ transition: "opacity 0.25s ease" }}
+                    />
+                    <circle
+                      cx={cx} cy={cy} r="1.2"
+                      fill="rgba(255,255,255,0.85)"
+                      opacity={isDimmed ? 0.15 : 1}
+                      style={{ transition: "opacity 0.25s ease" }}
+                    />
+                  </>
+                )}
                 <text
-                  x={cx} y={labelY}
+                  x={label.x} y={label.y}
                   textAnchor="middle"
                   fontFamily="monospace"
                   fontSize="8.5"
