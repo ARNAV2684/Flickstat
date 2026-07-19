@@ -10,8 +10,11 @@ const TOGGLE_CLASSNAME =
   "flex items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors text-text-secondary [&_svg]:h-[18px] [&_svg]:w-[18px]";
 
 export function Header() {
+  // No longer self-sticky — the parent wrapper in app/layout.tsx (ticker +
+  // header together) owns the sticky positioning, so this always sits right
+  // below whatever the ticker actually rendered (including nothing).
   return (
-    <header className="sticky top-[var(--spacing-wc-ticker)] z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
+    <header className="relative z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
       {/* Logo */}
       <Link href="/" data-cursor="wrap" className="flex items-center">
         {/* Theme-aware logo swap via pure CSS (no JS/hydration flash) — the

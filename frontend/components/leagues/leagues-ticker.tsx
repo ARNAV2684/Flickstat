@@ -2,11 +2,12 @@ import { InfiniteSlider } from "@/components/motion-primitives/infinite-slider";
 
 /**
  * Leagues marquee — the `/leagues/*` counterpart to the WC fixtures ticker
- * (WcFixturesTicker). Same chrome (sticky bar at --spacing-wc-ticker, blur +
- * border, gradient bg + dark overlay, InfiniteSlider underneath) so the two
- * read as one ticker slot that swaps by route (see SiteTicker). Pure static
- * content — teases the leagues FlickStat is expanding to next, beyond the
- * live Premier League coverage.
+ * (WcFixturesTicker). Same chrome (fixed-height bar, blur + border, gradient
+ * bg + dark overlay, InfiniteSlider underneath) so the two read as one
+ * ticker slot that swaps by route (see SiteTicker) — stickiness itself is
+ * owned by the shared wrapper in app/layout.tsx, not this component. Pure
+ * static content — teases the leagues FlickStat is expanding to next, beyond
+ * the live Premier League coverage.
  */
 
 // Deep indigo → violet wash so the white chips stay legible (the WC ticker
@@ -97,8 +98,10 @@ function LeagueCell({ chip }: { chip: LeagueChip }) {
 }
 
 export function LeaguesTicker() {
+  // Not self-sticky — see components/layout/header.tsx: the shared wrapper
+  // in app/layout.tsx owns stickiness for the ticker+header pair.
   return (
-    <div className="sticky top-0 z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated">
+    <div className="relative z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated">
       {/* Static league-wash gradient background */}
       <div
         aria-hidden

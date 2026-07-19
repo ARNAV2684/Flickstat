@@ -7,6 +7,7 @@ import {
   getWcLegends,
   getWcMatchdayHeroes,
   getWcFeaturedMatch,
+  getWcChampion,
 } from "@/lib/queries/wc/landing";
 import { getWcFunFacts, getWcQfFacts } from "@/lib/queries/wc/hero-ticker";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import { WcShell } from "@/components/world-cup/wc-shell";
 import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
 import { WcHero } from "@/components/world-cup/wc-hero";
 import { WcTournamentPulse } from "@/components/world-cup/wc-tournament-pulse";
+import { WcChampionCelebration } from "@/components/world-cup/wc-champion-celebration";
 import { GroupsGrid } from "@/components/world-cup/groups-grid";
 import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
 import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
@@ -49,6 +51,7 @@ export async function WcHubContent() {
     trending,
     ticker,
     qfFacts,
+    champion,
   ] = await Promise.all([
     getWcGroupsWithStandings(),
     getWcBracketPreview(),
@@ -61,10 +64,14 @@ export async function WcHubContent() {
     getWcTrendingRail(12),
     getWcFunFacts(),
     getWcQfFacts(),
+    getWcChampion(),
   ]);
 
   return (
     <WcShell>
+      {/* Once-ever toast announcing the Final's winner — null (renders
+          nothing) until the Final actually finishes. */}
+      {champion && <WcChampionCelebration champion={champion} />}
       <WcHero ticker={ticker} qf={qfFacts} />
       <WcTournamentPulse />
       <div className="space-y-10 md:space-y-14">

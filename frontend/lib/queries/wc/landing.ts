@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
 import { getWcPlayerSlugMap } from "@/lib/queries/wc/players";
+import { matchResult } from "@/lib/utils/match-result";
 import type {
   WcFixtureRow,
   WcHeroCard,
@@ -486,4 +487,121 @@ async function _getWcFeaturedMatchCached(): Promise<WcFeatured> {
 
 export async function getWcFeaturedMatch(): Promise<WcFeatured> {
   return safeFallback(_getWcFeaturedMatchCached, null, "getWcFeaturedMatch");
+}
+
+/**
+ * Tournament champion for the hub's celebration banner — the Final
+ * (match_no 104, stable FIFA numbering) once it's finished. Null before
+ * then, so the banner just doesn't render. Uses the same ET/pens "who won"
+ * priority as everything else (matchResult, lib/utils/match-result.ts) — a
+ * pens-decided final is level in home_score/away_score by design and would
+ * otherwise read as a draw. titleCount is computed live from wc_team_history
+ * ("Winner" rows) + 1: the history table is the frozen pre-tournament seed,
+ * so it doesn't (and can't) already include this year's win.
+ */
+export interface WcChampion {
+  countryName: string;
+  normalizedName: string;
+  badgeUrl: string | null;
+  colourPrimary: string | null;
+  colourSecondary: string | null;
+  runnerUpName: string;
+  /** e.g. "1-0" or "0-0 (4-3 pens)" — always the regulation/ET score, with a
+   *  penalty tally appended only when that's how it was decided. */
+  scoreLine: string;
+  decidedBy: "regulation" | "extra_time" | "penalties";
+  /** Past "Winner" finishes in wc_team_history, plus this one. */
+  titleCount: number;
+}
+
+const WC_FINAL_MATCH_NO = 104;
+
+async function _getWcChampionCached(): Promise<WcChampion | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-landing");
+
+  const { data: matchRows, error: matchErr } = await supabase
+    .from("wc_matches")
+    .select("status, home_score, away_score, bsd_event_id, home_team_id, away_team_id")
+    .eq("match_no", WC_FINAL_MATCH_NO)
+    .limit(1);
+  if (matchErr) throw new Error(`getWcChampion match failed: ${matchErr.message}`);
+  const m = matchRows?.[0];
+  if (!m || m.status !== "finished" || !m.home_team_id || !m.away_team_id) return null;
+
+  const { data: rawRow, error: rawErr } =
+    m.bsd_event_id != null
+      ? await supabase
+          .from("wc_raw_bsd_matches")
+          .select("extra_time_score, penalty_shootout")
+          .eq("bsd_event_id", m.bsd_event_id)
+          .maybeSingle()
+      : { data: null, error: null };
+  if (rawErr) throw new Error(`getWcChampion raw BSD failed: ${rawErr.message}`);
+  const etScore = rawRow?.extra_time_score as { home: number; away: number } | null;
+  const pens = rawRow?.penalty_shootout as { home: number; away: number } | null;
+
+  const result = matchResult({
+    home_score: m.home_score,
+    away_score: m.away_score,
+    extra_time_score: etScore ?? null,
+    penalty_shootout: pens ?? null,
+  });
+  if (!result.homeWin && !result.awayWin) return null; // shouldn't happen for a Final, but never claim a fake champion
+
+  const winnerId = result.homeWin ? m.home_team_id : m.away_team_id;
+  const loserId = result.homeWin ? m.away_team_id : m.home_team_id;
+
+  const { data: teams, error: teamsErr } = await supabase
+    .from("wc_teams")
+    .select("lens_wc_team_id, country_name, normalized_name, badge_url, colour_primary, colour_secondary")
+    .in("lens_wc_team_id", [winnerId, loserId]);
+  if (teamsErr) throw new Error(`getWcChampion teams failed: ${teamsErr.message}`);
+  const winner = teams?.find((t) => t.lens_wc_team_id === winnerId);
+  const loser = teams?.find((t) => t.lens_wc_team_id === loserId);
+  if (!winner) return null;
+
+  const { count: pastTitles, error: historyErr } = await supabase
+    .from("wc_team_history")
+    .select("id", { count: "exact", head: true })
+    .eq("lens_wc_team_id", winnerId)
+    .eq("finish", "Winner");
+  if (historyErr) throw new Error(`getWcChampion history failed: ${historyErr.message}`);
+
+  // NOT `home_score !== away_score` — sync_match_state() folds a decisive ET
+  // goal into home_score/away_score (see backend/CLAUDE.md's ET/pens gotcha),
+  // so the stored score is ALWAYS level-or-not regardless of which phase
+  // decided it; comparing it can never distinguish "won in regulation" from
+  // "won in extra time". The presence of extra_time_score/penalty_shootout
+  // rows themselves is the only reliable signal — same rule already used by
+  // getWcMatchOutcome above (hasEt = extra_time_score != null).
+  const decidedBy: WcChampion["decidedBy"] = pens
+    ? "penalties"
+    : etScore
+      ? "extra_time"
+      : "regulation";
+
+  const scoreLine =
+    decidedBy === "penalties" && pens
+      ? `${m.home_score}-${m.away_score} (${result.homeWin ? pens.home : pens.away}-${
+          result.homeWin ? pens.away : pens.home
+        } pens)`
+      : `${m.home_score}-${m.away_score}`;
+
+  return {
+    countryName: winner.country_name,
+    normalizedName: winner.normalized_name,
+    badgeUrl: winner.badge_url,
+    colourPrimary: winner.colour_primary,
+    colourSecondary: winner.colour_secondary,
+    runnerUpName: loser?.country_name ?? "their opponent",
+    scoreLine,
+    decidedBy,
+    titleCount: (pastTitles ?? 0) + 1,
+  };
+}
+
+export async function getWcChampion(): Promise<WcChampion | null> {
+  return safeFallback(_getWcChampionCached, null, "getWcChampion");
 }
