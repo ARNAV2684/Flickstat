@@ -44,8 +44,30 @@ export default async function WcTeamPage({ params }: PageProps) {
     team.colour_primary ?? team.colour_secondary ?? ACCENT_FALLBACK,
   );
 
+  // JSON-LD structured data — same pattern as the EPL team page
+  // (app/team/[slug]/page.tsx), memberOf swapped to the WC organisation.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SportsTeam",
+    name: team.country_name,
+    url: `https://www.flickstat.com/worldcup/team/${slug}`,
+    sport: "Football",
+    description: `${team.country_name}'s World Cup 2026 squad, group${
+      team.group_label ? ` ${team.group_label}` : ""
+    }, and all-time World Cup record.`,
+    memberOf: {
+      "@type": "SportsOrganization",
+      name: "FIFA World Cup 2026",
+    },
+    ...(team.badge_url && { logo: team.badge_url }),
+  };
+
   return (
     <div className="min-h-screen relative">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{

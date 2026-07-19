@@ -220,8 +220,44 @@ export default async function WcMatchPage({
       ? await getWcPrematchContext(n, homeTeamId, awayTeamId)
       : null;
 
+  // JSON-LD structured data — same pattern as the EPL match page
+  // (app/match/[slug]/page.tsx). eventStatus follows schema.org's fixed
+  // vocabulary (EventScheduled pre-kickoff, EventCompleted once finished —
+  // there's no live sub-status in the spec, so a genuinely live match still
+  // reports EventScheduled until full time).
+  const scoreText = finished
+    ? `${homeName} ${match.home_score}-${match.away_score} ${awayName}`
+    : `${homeName} vs ${awayName}`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SportsEvent",
+    name: scoreText,
+    url: `https://www.flickstat.com/worldcup/match/${n}`,
+    ...(match.kickoff_utc && { startDate: match.kickoff_utc }),
+    eventStatus: finished
+      ? "https://schema.org/EventCompleted"
+      : "https://schema.org/EventScheduled",
+    description: `${scoreText} — FIFA World Cup 2026 ${match.stage}${
+      match.stadium ? ` at ${match.stadium}` : ""
+    }.`,
+    homeTeam: { "@type": "SportsTeam", name: homeName },
+    awayTeam: { "@type": "SportsTeam", name: awayName },
+    location: {
+      "@type": "Place",
+      name: match.stadium ?? "TBD",
+    },
+    superEvent: {
+      "@type": "SportsEvent",
+      name: "FIFA World Cup 2026",
+    },
+  };
+
   return (
     <div className="min-h-screen relative">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div
         className="absolute inset-0 pointer-events-none opacity-[0.03] mix-blend-lighten"
         style={{
