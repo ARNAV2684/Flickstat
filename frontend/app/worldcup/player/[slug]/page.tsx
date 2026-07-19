@@ -71,8 +71,31 @@ export default async function WcPlayerPage({ params }: PageProps) {
     (c) => c.lens_wc_player_id === player.lens_wc_player_id,
   );
 
+  // JSON-LD structured data — same pattern as the EPL player page
+  // (app/player/[slug]/page.tsx), ported to WC's richer nation/club shape.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: player.full_name,
+    url: `https://www.flickstat.com/worldcup/player/${slug}`,
+    description: `${player.full_name} — World Cup 2026 profile: ${
+      player.nation?.country_name ?? player.nationality ?? "national team"
+    } squad member${player.club_team ? `, plays for ${player.club_team}` : ""}.`,
+    ...(player.nationality && { nationality: player.nationality }),
+    ...(player.date_of_birth && { birthDate: player.date_of_birth }),
+    ...(player.position && { jobTitle: player.position }),
+    ...(player.nation && {
+      memberOf: { "@type": "SportsTeam", name: player.nation.country_name },
+    }),
+    ...(player.photo_url && { image: player.photo_url }),
+  };
+
   return (
     <div className="min-h-screen relative">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* Nation-colour ambient glow */}
       <div
         className="absolute inset-0 pointer-events-none"

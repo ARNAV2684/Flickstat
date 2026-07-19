@@ -24,7 +24,11 @@ export function WcTopScorers({ scorers }: { scorers: WcScorerRow[] }) {
         Golden Boot Race
       </p>
 
-      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
+      {/* Ordered list — rank is semantically meaningful (this is the Golden
+          Boot standings, not an arbitrary card grid), so crawlers/LLM
+          retrieval can read "position N" directly from markup instead of
+          inferring it from visual order. */}
+      <ol className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {top.map((p, i) => {
           const colour = p.nation_colour ?? WC_THEME.neutralAccent;
           const pct = maxGoals > 0 ? (p.goals / maxGoals) * 100 : 0;
@@ -80,15 +84,19 @@ export function WcTopScorers({ scorers }: { scorers: WcScorerRow[] }) {
             </div>
           );
 
-          return p.slug ? (
-            <Link key={p.lens_wc_player_id} href={wcPlayerHref(p.slug)} className="block">
-              {inner}
-            </Link>
-          ) : (
-            <div key={p.lens_wc_player_id}>{inner}</div>
+          return (
+            <li key={p.lens_wc_player_id}>
+              {p.slug ? (
+                <Link href={wcPlayerHref(p.slug)} className="block">
+                  {inner}
+                </Link>
+              ) : (
+                inner
+              )}
+            </li>
           );
         })}
-      </div>
+      </ol>
     </div>
   );
 }
