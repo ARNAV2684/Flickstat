@@ -124,8 +124,20 @@ export default function RootLayout({
             a theme via the header toggle it's persisted (localStorage) and
             wins over the system preference from then on. */}
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
-          <Header />
+          {/* One shared sticky wrapper for the ticker+header pair, instead of
+              each sticking itself at a hardcoded offset (header was
+              `top: var(--spacing-wc-ticker)`, assuming the ticker always
+              renders at that fixed height). WcFixturesTicker returns null
+              once there are no more upcoming fixtures (true right now — the
+              tournament's over) — with the old hardcoded offset, the header
+              still stuck 40px down, leaving a dead gap the hero content
+              scrolled up through. A single sticky wrapper containing both in
+              normal flow has no such assumption: its height is just
+              "however tall its content is right now", 0 or 40px either way. */}
+          <div className="sticky top-0 z-50">
+            <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
+            <Header />
+          </div>
           <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
             {children}
             <Footer />

@@ -33,8 +33,11 @@ const WC_TICKER_GRADIENT = `linear-gradient(90deg, ${RED}24 0%, ${GREEN}1f 38%, 
  *
  * Each cell links through to its match page. Sits on the same warm base as
  * the header with a matching blur + border so it reads as one chrome stack;
- * left/right fade masks let cells melt at the edges. Header offsets itself by
- * --spacing-wc-ticker to sit just below.
+ * left/right fade masks let cells melt at the edges. The shared sticky
+ * wrapper in app/layout.tsx (not a hardcoded header offset) keeps the header
+ * sitting right below this — so returning null here (no upcoming fixtures,
+ * e.g. once the tournament's over) collapses cleanly instead of leaving a
+ * dead gap where the header used to assume this always rendered.
  */
 
 function TeamBadge({ url, colour }: { url: string | null; colour: string | null }) {
@@ -89,8 +92,10 @@ export async function WcFixturesTicker() {
 
   if (fixtures.length === 0) return null;
 
+  // Not self-sticky — see components/layout/header.tsx: the shared wrapper
+  // in app/layout.tsx owns stickiness for the ticker+header pair.
   return (
-    <div className="sticky top-0 z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated bg-bg-primary">
+    <div className="relative z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated bg-bg-primary">
       {/* Subtle WC brand-colour wash over the warm base — themed with the
           rest of the chrome (this ticker is meant to read as part of the
           header stack, not a fixed dark bar). */}
