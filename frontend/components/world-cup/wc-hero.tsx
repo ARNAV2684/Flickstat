@@ -1,33 +1,41 @@
+import Image from "next/image";
 import { WC_THEME } from "@/lib/constants/wc";
 import { WcHeroTicker } from "./wc-hero-ticker";
-import type { WcFunFactsData, WcQfFactsData } from "@/lib/queries/wc/hero-ticker";
+import type { WcChampion } from "@/lib/queries/wc/landing";
 
 /**
- * Tournament hero — the centerpiece of the WC homepage. Mono kicker (hosts) →
- * big title with a gold "2026" accent (the way "flickstat" carries coral). Sits
- * on the shell's blue+gold glow. The top-performer stat cards lead directly
- * below it.
+ * Tournament hero — the centerpiece of the WC homepage. Now permanently the
+ * champions banner: Spain's badge, the "world champions" headline, and a
+ * curated Spain-only ticker (see wc-hero-ticker.tsx) replacing the old
+ * tournament-wide "Did you know?" facts now that there's nothing left to
+ * play for.
  */
 interface WcHeroProps {
-  ticker: WcFunFactsData | null;
-  qf: WcQfFactsData | null;
+  champion: WcChampion | null;
 }
 
-export function WcHero({ ticker, qf }: WcHeroProps) {
+export function WcHero({ champion }: WcHeroProps) {
   return (
     <header className="mb-10 md:mb-14 text-center">
       <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.05]">
-        <span className="text-text-primary">World Cup</span>{" "}
-        <span style={{ color: WC_THEME.gold }}>2026</span>
+        {champion?.badgeUrl ? (
+          <Image
+            src={champion.badgeUrl}
+            alt={`${champion.countryName} badge`}
+            width={48}
+            height={48}
+            className="inline-block h-9 w-9 md:h-11 md:w-11 align-middle object-contain"
+          />
+        ) : (
+          <span className="align-middle" role="img" aria-label="Spain flag">
+            🇪🇸
+          </span>
+        )}{" "}
+        <span className="text-text-primary">Spain are the</span>{" "}
+        <span style={{ color: WC_THEME.gold }}>world champions</span>
       </h1>
 
-      {ticker ? (
-        <WcHeroTicker data={ticker} qf={qf} />
-      ) : (
-        <p className="mt-3 text-[14px] md:text-[15px] text-text-primary/45">
-          48 nations · 12 groups · the road to MetLife
-        </p>
-      )}
+      <WcHeroTicker colourPrimary={champion?.colourPrimary ?? null} />
     </header>
   );
 }
