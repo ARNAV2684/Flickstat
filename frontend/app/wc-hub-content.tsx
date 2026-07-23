@@ -2,19 +2,16 @@ import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
 import { getWcBracketPreview } from "@/lib/queries/wc/matches";
 import {
   getWcUpcomingFixtures,
-  getWcRecentResults,
   getWcTopScorers,
   getWcLegends,
   getWcMatchdayHeroes,
   getWcFeaturedMatch,
   getWcChampion,
 } from "@/lib/queries/wc/landing";
-import { getWcFunFacts, getWcQfFacts } from "@/lib/queries/wc/hero-ticker";
 import Link from "next/link";
 import { WcShell } from "@/components/world-cup/wc-shell";
 import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
-import { WcHero } from "@/components/world-cup/wc-hero";
-import { WcTournamentPulse } from "@/components/world-cup/wc-tournament-pulse";
+import { WcHero } from "@/components/world-cup/wc-hero";    
 import { WcChampionCelebration } from "@/components/world-cup/wc-champion-celebration";
 import { GroupsGrid } from "@/components/world-cup/groups-grid";
 import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
@@ -31,11 +28,11 @@ import { resolveFixtureTeams } from "@/lib/wc/bracket/tournament";
  * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
  * cold storage. Ordered by what a returning visitor wants first: the live
  * score (featured match + predict bar), then tournament top performers, then
- * upcoming fixtures + recent results, trending highlights, The Last Dance
- * (household-name legends), the golden boot, the 12 groups, and the bracket.
+ * upcoming fixtures, trending highlights, The Last Dance (household-name
+ * legends), the golden boot, the 12 groups, and the bracket.
  *
  * Data is anon-read + cached (cacheTag "wc"). Sections gated on match data
- * (results, top scorers, Matchday Heroes) render nothing pre-kickoff and fill
+ * (top scorers, Matchday Heroes) render nothing pre-kickoff and fill
  * in automatically once the live pipeline posts `{tags:["wc"]}`.
  */
 export async function WcHubContent() {
@@ -43,27 +40,21 @@ export async function WcHubContent() {
     groups,
     bracket,
     upcoming,
-    results,
     scorers,
     legends,
     heroes,
     featured,
     trending,
-    ticker,
-    qfFacts,
     champion,
   ] = await Promise.all([
     getWcGroupsWithStandings(),
     getWcBracketPreview(),
     getWcUpcomingFixtures(10),
-    getWcRecentResults(6),
     getWcTopScorers(10),
     getWcLegends(8),
     getWcMatchdayHeroes(),
     getWcFeaturedMatch(),
     getWcTrendingRail(12),
-    getWcFunFacts(),
-    getWcQfFacts(),
     getWcChampion(),
   ]);
 
@@ -72,8 +63,8 @@ export async function WcHubContent() {
       {/* Once-ever toast announcing the Final's winner — null (renders
           nothing) until the Final actually finishes. */}
       {champion && <WcChampionCelebration champion={champion} />}
-      <WcHero ticker={ticker} qf={qfFacts} />
-      <WcTournamentPulse />
+      <WcHero champion={champion} />
+
       <div className="space-y-10 md:space-y-14">
         {/* 1 — the live score (or last result / next kickoff) + predict bar. */}
         <WcFeaturedMatch featured={featured} />
@@ -81,14 +72,11 @@ export async function WcHubContent() {
             under the live score (fills in once matches finish; renders null
             pre-data). */}
         <WcMatchdayHeroes heroes={heroes} />
-        {/* 3 — what's next + what just happened. Resolve knockout slot labels
-            ("Winner Group E") to the qualified nations so R32 fixtures show real
-            names + flags, same as the bracket. */}
-        <WcFixturesStrip
-          upcoming={resolveFixtureTeams(upcoming, groups)}
-          results={resolveFixtureTeams(results, groups)}
-        />
-        {/* 4 — golden boot right under the fixtures/results catch-up.
+        {/* 3 — what's next. Resolve knockout slot labels ("Winner Group E") to
+            the qualified nations so R32 fixtures show real names + flags,
+            same as the bracket. Recent Results was dropped post-tournament. */}
+        <WcFixturesStrip upcoming={resolveFixtureTeams(upcoming, groups)} />
+        {/* 4 — golden boot right under the fixtures catch-up.
             Empty pre-kickoff (renders null). */}
         <WcTopScorers scorers={scorers} />
         {/* 4.5 — Flickstat Grades standout leaderboards, below fixtures/results

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import {
   getAvailableRounds,
@@ -7,6 +8,7 @@ import {
   getScoredMatches,
   type LeaderboardRow,
 } from "@/lib/queries/predictions";
+import { getUser } from "@/lib/auth/dal";
 import { LeaderboardMatchSelect } from "@/components/worldcup/leaderboard-match-select";
 
 export const metadata: Metadata = {
@@ -42,6 +44,9 @@ export default function LeaderboardPage({ searchParams }: { searchParams: SP }) 
 // searchParams is uncached/dynamic — read it INSIDE the Suspense boundary
 // (Cache Components forbids accessing it in the page body outside Suspense).
 async function Content({ searchParams }: { searchParams: SP }) {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/worldcup/leaderboard");
+
   const sp = await searchParams;
   const scope: Scope =
     sp.scope === "round" || sp.scope === "game" ? sp.scope : "overall";

@@ -361,6 +361,10 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   const awayScorers = showScore ? scorerLines(goals, "away") : [];
   const hasScorers = homeScorers.length > 0 || awayScorers.length > 0;
 
+  // Trophy only for the Final itself — an exact match so "Semi-final" /
+  // "Quarter-final" (which also contain the substring "final") don't trigger it.
+  const isFinal = m.stage?.toLowerCase() === "final";
+
   return (
     <section className="lg:max-w-2xl lg:mx-auto">
       <Link href={wcMatchHref(m.match_no)} className="block">
@@ -385,8 +389,19 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 md:gap-4">
             <div className="flex min-w-0 flex-col items-center gap-2">
               <Badge url={m.home_badge} colour={m.home_colour} />
-              <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight ${dim(homeWin)}`}>
-                {side(m.home_country, m.home_slot_label)}
+              <span className="flex items-center justify-center gap-1.5 min-w-0">
+                <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight truncate ${dim(homeWin)}`}>
+                  {side(m.home_country, m.home_slot_label)}
+                </span>
+                {isFinal && homeWin && (
+                  <Image
+                    src="/wc-trophy.svg"
+                    alt="World Cup trophy"
+                    width={171}
+                    height={426}
+                    className="h-4 w-auto shrink-0 md:h-[18px]"
+                  />
+                )}
               </span>
             </div>
 
@@ -396,7 +411,7 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
                   <span className="font-mono text-[26px] md:text-[30px] font-black tracking-wider text-text-primary whitespace-nowrap tabular-nums">
                     {homeScore}<span className="text-text-primary/30">–</span>{awayScore}
                   </span>
-                  {/* Shootout tally — same convention as Recent Results */}
+                  {/* Shootout tally */}
                   {pens && (
                     <p className="mt-0.5 font-mono text-[12px] font-semibold text-text-primary/45 whitespace-nowrap tabular-nums">
                       {pens.home}–{pens.away} pens
@@ -414,8 +429,19 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
 
             <div className="flex min-w-0 flex-col items-center gap-2">
               <Badge url={m.away_badge} colour={m.away_colour} />
-              <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight ${dim(awayWin)}`}>
-                {side(m.away_country, m.away_slot_label)}
+              <span className="flex items-center justify-center gap-1.5 min-w-0">
+                {isFinal && awayWin && (
+                  <Image
+                    src="/wc-trophy.svg"
+                    alt="World Cup trophy"
+                    width={171}
+                    height={426}
+                    className="h-4 w-auto shrink-0 md:h-[18px]"
+                  />
+                )}
+                <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight truncate ${dim(awayWin)}`}>
+                  {side(m.away_country, m.away_slot_label)}
+                </span>
               </span>
             </div>
           </div>

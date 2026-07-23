@@ -41,24 +41,6 @@ export async function getWcUpcomingFixtures(lim = 5): Promise<WcFixtureRow[]> {
   );
 }
 
-async function _getWcRecentResultsCached(lim: number): Promise<WcFixtureRow[]> {
-  "use cache";
-  cacheLife("max");
-  cacheTag("wc", "wc-landing");
-
-  const { data, error } = await supabase.rpc("get_wc_recent_results", { lim });
-  if (error) throw new Error(`getWcRecentResults RPC failed: ${error.message}`);
-  return (data ?? []) as WcFixtureRow[];
-}
-
-export async function getWcRecentResults(lim = 6): Promise<WcFixtureRow[]> {
-  return safeFallback(
-    () => _getWcRecentResultsCached(lim),
-    [],
-    "getWcRecentResults",
-  );
-}
-
 async function _getWcTopScorersCached(lim: number): Promise<WcScorerRow[]> {
   "use cache";
   cacheLife("max");

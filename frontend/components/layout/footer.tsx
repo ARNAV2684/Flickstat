@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ContactButton } from "./contact-modal";
 
 export function Footer() {
   return (
@@ -46,6 +47,7 @@ export function Footer() {
               >
                 Report a Data Issue
               </a>
+              <ContactButton className="text-text-secondary text-xs hover:text-accent transition-colors" />
             </div>
 
             {/* Data correction callout */}

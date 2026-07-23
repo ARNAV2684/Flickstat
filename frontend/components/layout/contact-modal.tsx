@@ -3,53 +3,24 @@
 import { useEffect, useState } from "react";
 
 /**
- * Contact Us — a trigger beside the search entry point (desktop nav / mobile
- * search icon) that opens a popup on top of whatever page the visitor is on.
- * Signals the team is open for outside work, not just a "message us about a
- * bug" form (that's the footer's job).
- *
- * Two variants so the header can place one next to each of its own
- * breakpoint-specific search affordances (text nav-link on desktop, icon on
- * mobile) — same pattern as ThemeToggle, which is also rendered once per
- * breakpoint rather than switching internally, so there's no overlap zone
- * between the header's own md: split and a component-internal breakpoint.
+ * Contact Us — a footer link that opens a popup on top of whatever page the
+ * visitor is on. Signals the team is open for outside work, not just a
+ * "message us about a bug" form (that's the "Report a Data Issue" link's job).
  */
-export function ContactButton({
-  variant = "text",
-  className,
-}: {
-  variant?: "text" | "icon";
-  className?: string;
-}) {
+export function ContactButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      {variant === "text" ? (
-        <button
-          onClick={() => setOpen(true)}
-          className={
-            className ??
-            "inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
-          }
-        >
-          Contact
-        </button>
-      ) : (
-        <button
-          onClick={() => setOpen(true)}
-          aria-label="Contact us"
-          className={
-            className ??
-            "flex items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors text-text-secondary"
-          }
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 4h16v16H4z" opacity="0" />
-            <path d="M21 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2m18 0v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8m18 0-9 6-9-6" />
-          </svg>
-        </button>
-      )}
+      <button
+        onClick={() => setOpen(true)}
+        className={
+          className ??
+          "inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
+        }
+      >
+        Contact
+      </button>
       {open && <ContactModal onClose={() => setOpen(false)} />}
     </>
   );
