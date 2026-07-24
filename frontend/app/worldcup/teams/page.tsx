@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { WcShell } from "@/components/world-cup/wc-shell";
-import { TeamsGrid } from "@/components/world-cup/teams-grid";
-import type { NationCardData } from "@/components/world-cup/nation-card";
-import wcGroups from "@/lib/constants/wc-groups.json";
+import { WcShell } from "@/components/wc/wc-shell";
+import { TeamsGrid } from "@/components/wc/teams-grid";
+import type { NationCardData } from "@/components/wc/nation-card";
+import wcGroups from "@/lib/constants/wc/groups.json";
 
 export const metadata: Metadata = {
   title: "World Cup 2026 Teams — All 48 Nations | FlickStat",

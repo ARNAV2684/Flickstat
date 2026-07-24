@@ -9,17 +9,17 @@ import {
   getWcChampion,
 } from "@/lib/queries/wc/landing";
 import Link from "next/link";
-import { WcShell } from "@/components/world-cup/wc-shell";
-import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
-import { WcHero } from "@/components/world-cup/wc-hero";    
-import { WcChampionCelebration } from "@/components/world-cup/wc-champion-celebration";
-import { GroupsGrid } from "@/components/world-cup/groups-grid";
-import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
-import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
-import { WcStandoutGrades } from "@/components/world-cup/wc-standout-grades";
-import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
-import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
-import { WcLastDance } from "@/components/world-cup/wc-last-dance";
+import { WcShell } from "@/components/wc/wc-shell";
+import { WcFeaturedMatch } from "@/components/wc/wc-featured-match";
+import { WcHero } from "@/components/wc/wc-hero";    
+import { WcChampionCelebration } from "@/components/wc/wc-champion-celebration";
+import { GroupsGrid } from "@/components/wc/groups-grid";
+import { BracketTeaser } from "@/components/wc/bracket-teaser";
+import { WcMatchdayHeroes } from "@/components/wc/wc-matchday-heroes";
+import { WcStandoutGrades } from "@/components/wc/wc-standout-grades";
+import { WcFixturesStrip } from "@/components/wc/wc-fixtures-strip";
+import { WcTopScorers } from "@/components/wc/wc-top-scorers";
+import { WcLastDance } from "@/components/wc/wc-last-dance";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getWcTrendingRail } from "@/lib/queries/wc/media";
 import { resolveFixtureTeams } from "@/lib/wc/bracket/tournament";

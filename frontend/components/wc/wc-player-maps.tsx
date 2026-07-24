@@ -6,7 +6,7 @@ import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { Shareable } from "@/components/ui/shareable";
-import { WcMapsPlaceholder } from "@/components/world-cup/wc-maps-placeholder";
+import { WcMapsPlaceholder } from "@/components/wc/wc-maps-placeholder";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import {
   getWcPlayerShots,

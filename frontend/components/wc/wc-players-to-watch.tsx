@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { wcPlayerHref } from "@/lib/constants/wc";
-import { scoreColour } from "@/lib/utils/wc-grades";
+import { scoreColour } from "@/lib/utils/wc/grades";
 import type { PrematchPlayerStar } from "@/lib/queries/wc/prematch";
 
 /**

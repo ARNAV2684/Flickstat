@@ -1,4 +1,4 @@
-import { WcShell } from "@/components/world-cup/wc-shell";
+import { WcShell } from "@/components/wc/wc-shell";
 
 /**
  * Bracket route skeleton — a scrubber bar + a few ghost columns, consistent

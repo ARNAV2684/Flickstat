@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { WcShell } from "@/components/world-cup/wc-shell";
-import { WcPlayerScatter } from "@/components/world-cup/wc-player-scatter";
+import { WcShell } from "@/components/wc/wc-shell";
+import { WcPlayerScatter } from "@/components/wc/wc-player-scatter";
 import { Shareable } from "@/components/ui/shareable";
 import { getWcPlayerScatter } from "@/lib/queries/wc/scatter";
 

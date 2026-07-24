@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { getWcGroupDetail, getWcGroupTopLineup } from "@/lib/queries/wc/groups";
-import { WcShell } from "@/components/world-cup/wc-shell";
-import { GroupStandingsTable } from "@/components/world-cup/group-standings-table";
-import { GroupFixtures } from "@/components/world-cup/group-fixtures";
-import { WcGroupTeamOfTheGroup } from "@/components/world-cup/wc-group-team-of-the-group";
+import { WcShell } from "@/components/wc/wc-shell";
+import { GroupStandingsTable } from "@/components/wc/group-standings-table";
+import { GroupFixtures } from "@/components/wc/group-fixtures";
+import { WcGroupTeamOfTheGroup } from "@/components/wc/wc-group-team-of-the-group";
 
 const GROUP_IDS = "abcdefghijkl".split("");
 

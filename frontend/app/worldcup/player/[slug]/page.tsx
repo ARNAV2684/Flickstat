@@ -4,19 +4,19 @@ import type { Metadata } from "next";
 
 import { getAllWcPlayerSlugs, getWcPlayerProfile } from "@/lib/queries/wc/players";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
-import { WcPlayerHeader } from "@/components/world-cup/wc-player-header";
-import { WcSeasonTotals } from "@/components/world-cup/wc-season-totals";
-import { WcSeasonFormTable } from "@/components/world-cup/wc-season-form";
-import { WcJourney } from "@/components/world-cup/wc-player-journey";
-import { WcPlayerMaps } from "@/components/world-cup/wc-player-maps";
-import { WcPlayerRadar } from "@/components/world-cup/wc-player-radar";
-import { WcPlayerGrades } from "@/components/world-cup/wc-player-grades";
-import { WcCompareButton } from "@/components/world-cup/wc-compare-button";
+import { WcPlayerHeader } from "@/components/wc/wc-player-header";
+import { WcSeasonTotals } from "@/components/wc/wc-season-totals";
+import { WcSeasonFormTable } from "@/components/wc/wc-season-form";
+import { WcJourney } from "@/components/wc/wc-player-journey";
+import { WcPlayerMaps } from "@/components/wc/wc-player-maps";
+import { WcPlayerRadar } from "@/components/wc/wc-player-radar";
+import { WcPlayerGrades } from "@/components/wc/wc-player-grades";
+import { WcCompareButton } from "@/components/wc/wc-compare-button";
 import { getWcCompareCandidates } from "@/lib/queries/wc/compare";
-import { wcPositionBucket } from "@/lib/utils/wc-radar-axes";
-import { WcTournamentStats } from "@/components/world-cup/wc-tournament-stats";
-import { WcTrophyCabinet } from "@/components/world-cup/wc-trophy-cabinet";
-import { WcTrophyList } from "@/components/world-cup/wc-trophy-list";
+import { wcPositionBucket } from "@/lib/utils/wc/radar-axes";
+import { WcTournamentStats } from "@/components/wc/wc-tournament-stats";
+import { WcTrophyCabinet } from "@/components/wc/wc-trophy-cabinet";
+import { WcTrophyList } from "@/components/wc/wc-trophy-list";
 import { BackLink } from "@/components/match/back-link";
 
 interface PageProps {

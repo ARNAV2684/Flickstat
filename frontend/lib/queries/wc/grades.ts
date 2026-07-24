@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
 import { getWcPlayerRadar } from "@/lib/queries/wc/player-analysis";
 import { getWcPlayerSlugMap } from "@/lib/queries/wc/players";
-import { computeGrades, type PlayerGrades, type Aspect, type Percentiles } from "@/lib/utils/wc-grades";
+import { computeGrades, type PlayerGrades, type Aspect, type Percentiles } from "@/lib/utils/wc/grades";
 import type { PositionCategory } from "@/types/player";
 
 /**

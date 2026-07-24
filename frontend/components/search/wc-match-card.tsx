@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { wcMatchHref, WC_THEME } from "@/lib/constants/wc";
-import { KickoffTime } from "@/components/world-cup/kickoff-time";
+import { KickoffTime } from "@/components/wc/kickoff-time";
 import type { WcFixtureRow } from "@/types/wc";
 
 /** Search result row for a World Cup match → /worldcup/match/[match_no]. */

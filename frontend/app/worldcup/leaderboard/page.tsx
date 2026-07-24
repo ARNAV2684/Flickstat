@@ -9,7 +9,7 @@ import {
   type LeaderboardRow,
 } from "@/lib/queries/predictions";
 import { getUser } from "@/lib/auth/dal";
-import { LeaderboardMatchSelect } from "@/components/worldcup/leaderboard-match-select";
+import { LeaderboardMatchSelect } from "@/components/wc/leaderboard-match-select";
 
 export const metadata: Metadata = {
   title: "Prediction Leaderboard · World Cup 2026 | FlickStat",

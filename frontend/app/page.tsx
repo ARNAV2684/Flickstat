@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { WcShell } from "@/components/world-cup/wc-shell";
+import { WcShell } from "@/components/wc/wc-shell";
 import { WcHubContent } from "./wc-hub-content";
 
 export default function Home() {

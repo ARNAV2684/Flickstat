@@ -1,7 +1,7 @@
 import { RadarChart } from "@/components/player/radar-chart";
 import { Shareable } from "@/components/ui/shareable";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
-import { getWcAxesByProfile } from "@/lib/utils/wc-radar-axes";
+import { getWcAxesByProfile } from "@/lib/utils/wc/radar-axes";
 import { getWcPlayerRadar } from "@/lib/queries/wc/player-analysis";
 import type { WcPlayerProfile } from "@/types/wc";
 

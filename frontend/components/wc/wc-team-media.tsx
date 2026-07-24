@@ -1,5 +1,5 @@
 import { MediaGrid } from "@/components/team/media-grid";
-import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
+import { WcComingSoon } from "@/components/wc/wc-coming-soon";
 import { getWcTeamMedia } from "@/lib/queries/wc/media";
 import type { WcTeamProfile } from "@/types/wc";
 

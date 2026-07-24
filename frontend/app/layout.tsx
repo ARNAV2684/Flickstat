@@ -4,7 +4,7 @@ import { Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
-import { WcFixturesTicker } from "@/components/world-cup/wc-fixtures-ticker";
+import { WcFixturesTicker } from "@/components/wc/wc-fixtures-ticker";
 import { LeaguesTicker } from "@/components/leagues/leagues-ticker";
 import { SiteTicker } from "@/components/layout/site-ticker";
 import { Footer } from "@/components/layout/footer";
