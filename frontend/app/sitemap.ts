@@ -24,15 +24,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       getAllWcTeamSlugs(),
     ]);
 
-  // Static pages (/ is the World Cup hub)
+  // Static pages (/ is the Premier League hub; /worldcup is the WC archive)
   const staticPages: MetadataRoute.Sitemap = [
     { url: BASE, changeFrequency: "daily", priority: 1 },
     { url: `${BASE}/matches`, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE}/leagues`, changeFrequency: "weekly", priority: 0.7 },
-    { url: `${BASE}/leagues/premier-league`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE}/search`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${BASE}/about`, changeFrequency: "monthly", priority: 0.3 },
-    // World Cup aggregate pages
+    // World Cup archive aggregate pages
+    { url: `${BASE}/worldcup`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE}/worldcup/bracket`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${BASE}/worldcup/teams`, changeFrequency: "monthly", priority: 0.6 },
   ];

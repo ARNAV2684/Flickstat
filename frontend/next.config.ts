@@ -26,6 +26,20 @@ const nextConfig: NextConfig = {
      cross-origin parent, and `ALLOW-FROM` is unsupported in Chrome — either
      would silently block these origins in some browsers. frame-ancestors is
      honoured by all current browsers. */
+  /* When the World Cup ended, `/` reverted to the Premier League hub and the
+     PL home content moved back out of `/leagues/premier-league` (reverse of the
+     original cold-storage `git mv`). Permanently redirect the old PL URL to the
+     root hub so shared/indexed links keep working. */
+  async redirects() {
+    return [
+      {
+        source: "/leagues/premier-league",
+        destination: "/",
+        permanent: true,
+      },
+    ];
+  },
+
   async headers() {
     const frameAncestors =
       "frame-ancestors 'self' https://arnav.works https://www.arnav.works https://arnav2684.github.io";
