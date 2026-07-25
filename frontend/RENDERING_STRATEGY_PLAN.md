@@ -228,3 +228,51 @@ Body: { "tags": ["wc"] }
 2. **B5 match page:** **scaffold + empty states now**, wire full viz when first match data lands.
 3. **Fixtures page (B4):** **skip** — group pages already surface fixtures.
 4. **WC data layer:** keep direct `.from().select()` reads (no RPC migration).
+
+---
+
+## Part E — Reverse swap: World Cup → Club Football (2026/27)
+
+> Status: **Phase 1 + 2 shipped** on branch `vedant/club-football` (commits `69e01ab`,
+> `cfcc248`). This is the documented reverse of Part A/the cold-storage swap — the WC ended,
+> so `/` reverted to the Premier League hub and the WC hub was archived under `/worldcup`
+> (mirrors `/ucl/2025-26`). **The 2026/27 season has NOT started yet: PL data is still frozen
+> 25/26 and there is no live scrape pipeline.** So Phase 2 only *re-arms* the machinery; the
+> actual go-live flips are deferred to kickoff (see the checklist below).
+
+### Phase 1 — Structural swap-back (done)
+- `/` renders the PL hub again (`home-content.tsx` moved back to `app/`); WC hub archived at
+  `/worldcup` (new `app/worldcup/page.tsx` + archive banner).
+- Root metadata + OG reframed to club football; the WC OG card moved to
+  `app/worldcup/opengraph-image.tsx`, new crimson club OG at the root.
+- Nav + ticker reframed ("World Cup" is now an archive link; leagues ticker is the default,
+  WC ticker only under `/worldcup`).
+- `/leagues/premier-league` → `/` permanent redirect (`next.config.ts`); sitemap + `/leagues`
+  PL card updated.
+
+### Phase 2 — Re-arm the PL data layer (done, but inert until data flows)
+- **2.2 — `/api/revalidate` re-accepts the PL tags** (`player, match, standings, landing,
+  team`) alongside `ucl` + `wc`/`wc-*`. The cold-storage "never bust PL" guard is removed.
+- **2.1 — kept lazy on-demand ISR** (1-slug `generateStaticParams` on `/player`,`/team`,
+  `/match`). Deliberate: never re-render the whole PL surface at deploy; new 26/27 slugs bake
+  on first visit and refresh via their revalidate tag. **Not** reverted to full prebuild.
+- **2.4 — kept the `/compare` `_pre/_season` stub** (on-demand by design; live top-2 seeding
+  would drift the prebuilt page).
+- **2.6 — freshness via tag revalidation** (`cacheLife('max')` + the tags above). No timed
+  `cacheLife` profiles added.
+
+### 📌 Season-kickoff checklist (do these when the 26/27 pipeline is live)
+Deferred on purpose because the season hasn't started — **easy to forget, so they live here:**
+
+| # | Step | Type | Why deferred |
+|---|---|---|---|
+| K1 | **Stand up the 26/27 scrape pipeline** — confirm `backend/scrapers` + `backend/resolver` ingest 2026/27 fixtures/events into `players`/`teams`/`matches` (was step **2.5**). | backend | No live season yet; hard prerequisite for everything else. |
+| K2 | **Point the pipeline at `POST /api/revalidate`** with the PL tags (`player`/`match`/`standings`/`landing`/`team`) after each scrape. | backend | Endpoint already accepts them (2.2) — this is the wiring. |
+| K3 | **Resume the trending-media cron** — `ingest-trending-media-daily` / `media_channels.is_active = true` (was step **2.3**). | Supabase/DB | Production change; no live football content yet, and resuming now would mutate the frozen archive pages. |
+| K4 | *(Only if needed)* Revisit **full prebuild** (2.1) or **short `cacheLife` profiles** (2.6). | code | Lazy ISR + tag revalidation should suffice; change only if a concrete freshness/latency need appears. |
+
+### Decisions (locked, Part E)
+5. **Prebuild:** keep **lazy on-demand ISR** for `/player`,`/team`,`/match` (not full prebuild),
+   even for the live season. New slugs appear via `dynamicParams`.
+6. **Freshness:** **tag revalidation** (scraper POSTs the PL tags), not timed `cacheLife`.
+7. **Kickoff flips (K1–K3) are deferred** until the 26/27 season/data pipeline exists.
