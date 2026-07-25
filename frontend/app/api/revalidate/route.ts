@@ -12,6 +12,12 @@ import { NextRequest, NextResponse } from "next/server";
  * Each tag corresponds to a cacheTag() used in lib/queries/(wc/)*.ts.
  *
  * Accepted tags:
+ *   - "player", "match", "standings", "landing", "team"
+ *                   → the Premier League surface. Re-enabled for the club-football
+ *                     swap (Phase 2): once the 2026/27 scrape pipeline is live it POSTs
+ *                     these to refresh PL pages on demand. (During the WC these were
+ *                     dropped so the frozen 25/26 archive could never be busted; the
+ *                     season is now the live front-of-house, so they're bustable again.)
  *   - "wc"          → busts the ENTIRE World Cup surface in one call (every WC cached
  *                     fn also carries this coarse tag). This is what the WC scraper posts.
  *   - "wc-*"        → any granular WC tag (e.g. "wc-standings", "wc-bracket",
@@ -19,14 +25,19 @@ import { NextRequest, NextResponse } from "next/server";
  *                     "wc-player", "wc-player-profile-lionel-messi-arg") via prefix.
  *   - "ucl"         → the UCL 2025-26 archive (kept for parity).
  *
- * Intentionally NOT accepted: the Premier League tags (player, match, standings,
- * landing, team). The EPL 2025-26 season is archived as cold storage — its pages are
- * frozen, so a stray revalidate call must never be able to regenerate them.
- * See frontend/RENDERING_STRATEGY_PLAN.md (Part A).
+ * See frontend/RENDERING_STRATEGY_PLAN.md (Part A) for the cold-storage history.
  */
 
-// Static (non-prefixed) tags that remain bustable.
-const STATIC_VALID_TAGS = new Set(["ucl"]);
+// Static (non-prefixed) tags that remain bustable. The Premier League tags are the
+// coarse cacheTag()s used across lib/queries/{landing,player,team,match}.ts.
+const STATIC_VALID_TAGS = new Set([
+  "ucl",
+  "player",
+  "match",
+  "standings",
+  "landing",
+  "team",
+]);
 
 function isValidTag(tag: string): boolean {
   // World Cup: coarse "wc" + any granular "wc-..." entity tag.

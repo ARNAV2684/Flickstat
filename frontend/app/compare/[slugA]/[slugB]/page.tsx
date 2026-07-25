@@ -61,10 +61,11 @@ interface PageProps {
  * fully on-demand (dynamicParams stays default true → every real pair renders on first
  * request, then caches).
  *
- * COLD STORAGE (EPL 2025-26 archived): pinned to the always-valid `_pre/_season` stub so
- * the build is deterministic and queries nothing. (It previously self-healed from the live
- * top-2 scorers each build, which would drift the prebuilt page.) The compare button only
- * links real players, so no user ever hits the stub; real pairs render on-demand.
+ * Pinned to the always-valid `_pre/_season` stub so the build is deterministic and queries
+ * nothing. This is the permanent intended shape — NOT a cold-storage stopgap: even with a
+ * live season, seeding from the live top-2 scorers each build would drift the one prebuilt
+ * page for no benefit (compare is on-demand by design). The compare button only links real
+ * players, so no user ever hits the stub; real pairs render on-demand.
  * See frontend/RENDERING_STRATEGY_PLAN.md (Part A).
  */
 export async function generateStaticParams() {
