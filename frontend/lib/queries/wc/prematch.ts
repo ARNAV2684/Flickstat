@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
 import { getWcPlayerGrades } from "@/lib/queries/wc/grades";
-import type { GradeTier } from "@/lib/utils/wc-grades";
+import type { GradeTier } from "@/lib/utils/wc/grades";
 import type { WcMatchTeam } from "@/types/wc";
 
 /**

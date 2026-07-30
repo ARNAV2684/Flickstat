@@ -9,31 +9,31 @@ import {
   getWcChampion,
 } from "@/lib/queries/wc/landing";
 import Link from "next/link";
-import { WcShell } from "@/components/world-cup/wc-shell";
-import { WcFeaturedMatch } from "@/components/world-cup/wc-featured-match";
-import { WcHero } from "@/components/world-cup/wc-hero";    
-import { WcChampionCelebration } from "@/components/world-cup/wc-champion-celebration";
-import { GroupsGrid } from "@/components/world-cup/groups-grid";
-import { BracketTeaser } from "@/components/world-cup/bracket-teaser";
-import { WcMatchdayHeroes } from "@/components/world-cup/wc-matchday-heroes";
-import { WcStandoutGrades } from "@/components/world-cup/wc-standout-grades";
-import { WcFixturesStrip } from "@/components/world-cup/wc-fixtures-strip";
-import { WcTopScorers } from "@/components/world-cup/wc-top-scorers";
-import { WcLastDance } from "@/components/world-cup/wc-last-dance";
+import { WcShell } from "@/components/wc/wc-shell";
+import { WcFeaturedMatch } from "@/components/wc/wc-featured-match";
+import { WcHero } from "@/components/wc/wc-hero";    
+import { WcChampionCelebration } from "@/components/wc/wc-champion-celebration";
+import { GroupsGrid } from "@/components/wc/groups-grid";
+import { BracketTeaser } from "@/components/wc/bracket-teaser";
+import { WcMatchdayHeroes } from "@/components/wc/wc-matchday-heroes";
+import { WcStandoutGrades } from "@/components/wc/wc-standout-grades";
+import { WcFixturesStrip } from "@/components/wc/wc-fixtures-strip";
+import { WcTopScorers } from "@/components/wc/wc-top-scorers";
+import { WcLastDance } from "@/components/wc/wc-last-dance";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getWcTrendingRail } from "@/lib/queries/wc/media";
 import { resolveFixtureTeams } from "@/lib/wc/bracket/tournament";
 
 /**
- * World Cup 2026 tournament hub — the Flickstat homepage while the EPL is in
- * cold storage. Ordered by what a returning visitor wants first: the live
- * score (featured match + predict bar), then tournament top performers, then
- * upcoming fixtures, trending highlights, The Last Dance (household-name
- * legends), the golden boot, the 12 groups, and the bracket.
+ * World Cup 2026 tournament hub — now the archived tournament view at
+ * `/worldcup` (the homepage `/` reverted to the Premier League hub once the WC
+ * ended; mirrors the `/ucl/2025-26` archive). Ordered by what a returning
+ * visitor wants first: the final result (featured match), tournament top
+ * performers, fixtures recap, trending highlights, The Last Dance (household-
+ * name legends), the golden boot, the 12 groups, and the bracket.
  *
- * Data is anon-read + cached (cacheTag "wc"). Sections gated on match data
- * (top scorers, Matchday Heroes) render nothing pre-kickoff and fill
- * in automatically once the live pipeline posts `{tags:["wc"]}`.
+ * Data is anon-read + cached (cacheTag "wc"). The tournament is complete, so
+ * the once-live sections now show final data.
  */
 export async function WcHubContent() {
   const [
@@ -60,6 +60,14 @@ export async function WcHubContent() {
 
   return (
     <WcShell>
+      {/* Archive marker — the WC is complete and this hub is a static archive
+          (the homepage is now the Premier League hub). */}
+      <div className="mb-6 flex items-center justify-center gap-2.5 rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-center">
+        <span className="text-[13px]" aria-hidden>🏆</span>
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/45">
+          World Cup 2026 · Completed — Spain Champions · Archived Hub
+        </p>
+      </div>
       {/* Once-ever toast announcing the Final's winner — null (renders
           nothing) until the Final actually finishes. */}
       {champion && <WcChampionCelebration champion={champion} />}

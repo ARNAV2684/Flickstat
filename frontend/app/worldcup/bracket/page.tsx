@@ -4,8 +4,8 @@ import Link from "next/link";
 import { getWcBracket } from "@/lib/queries/wc/matches";
 import { getWcGroupsWithStandings } from "@/lib/queries/wc/groups";
 import { composeTournamentData } from "@/lib/wc/bracket/tournament";
-import { WcShell } from "@/components/world-cup/wc-shell";
-import { TournamentBracket } from "@/components/world-cup/bracket/tournament-bracket";
+import { WcShell } from "@/components/wc/wc-shell";
+import { TournamentBracket } from "@/components/wc/bracket/tournament-bracket";
 
 export const metadata: Metadata = {
   title: "Knockout Bracket — World Cup 2026 | FlickStat",

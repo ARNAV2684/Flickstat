@@ -1,5 +1,5 @@
 import { getWcGradeLeaders } from "@/lib/queries/wc/grades";
-import { WcStandoutGradesClient } from "@/components/world-cup/wc-standout-grades-client";
+import { WcStandoutGradesClient } from "@/components/wc/wc-standout-grades-client";
 
 /**
  * Hub "Standout Players" showcase — the public face of Flickstat Grades. Fetches

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { GradeBoard } from "@/lib/queries/wc/grades";
-import { scoreColour } from "@/lib/utils/wc-grades";
+import { scoreColour } from "@/lib/utils/wc/grades";
 import { WC_THEME } from "@/lib/constants/wc";
 
 const POSITION_PLURAL: Record<string, string> = {

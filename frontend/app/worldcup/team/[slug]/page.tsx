@@ -4,14 +4,14 @@ import type { Metadata } from "next";
 import { getAllWcTeamSlugs, getWcTeamProfile } from "@/lib/queries/wc/teams";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { BackLink } from "@/components/match/back-link";
-import { WcTeamHeader } from "@/components/world-cup/wc-team-header";
-import { WcTeamGroup } from "@/components/world-cup/wc-team-group";
-import { WcSquad } from "@/components/world-cup/wc-squad";
-import { WcTeamHistory } from "@/components/world-cup/wc-team-history";
-import { WcTabs } from "@/components/world-cup/wc-tabs";
-import { WcTeamLineups } from "@/components/world-cup/wc-team-lineups";
-import { WcTeamAnalytics } from "@/components/world-cup/wc-team-analytics";
-import { WcTeamMedia } from "@/components/world-cup/wc-team-media";
+import { WcTeamHeader } from "@/components/wc/wc-team-header";
+import { WcTeamGroup } from "@/components/wc/wc-team-group";
+import { WcSquad } from "@/components/wc/wc-squad";
+import { WcTeamHistory } from "@/components/wc/wc-team-history";
+import { WcTabs } from "@/components/wc/wc-tabs";
+import { WcTeamLineups } from "@/components/wc/wc-team-lineups";
+import { WcTeamAnalytics } from "@/components/wc/wc-team-analytics";
+import { WcTeamMedia } from "@/components/wc/wc-team-media";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

@@ -4,10 +4,10 @@
  * Pure transform (no I/O) so it's trivially testable and the server page
  * stays the only place that touches Supabase. Round ordering + feeders come
  * from the proven `buildBracketLayout` DFS (slot-label tree) rather than
- * hardcoded match numbers — see lib/utils/wc-bracket.ts.
+ * hardcoded match numbers — see lib/utils/wc/bracket.ts.
  */
 
-import { buildBracketLayout, parseMatchRef } from "@/lib/utils/wc-bracket";
+import { buildBracketLayout, parseMatchRef } from "@/lib/utils/wc/bracket";
 import { matchResult } from "@/lib/utils/match-result";
 import type { WcBracketNode, WcFixtureRow, WcGroupWithTeams, WcMatchDetail, WcMatchTeam, WcStandingRow } from "@/types/wc";
 import type {

@@ -1,5 +1,5 @@
 import { getWcPlayerGrades } from "@/lib/queries/wc/grades";
-import { badgeAspects, tierFor, ASPECT_NOUN } from "@/lib/utils/wc-grades";
+import { badgeAspects, tierFor, ASPECT_NOUN } from "@/lib/utils/wc/grades";
 
 /**
  * Flickstat Grade badges — compact "Elite Finisher" style chips surfacing a

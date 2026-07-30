@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import type { PlayerProfile } from "@/types/player";
 import { formatMarketValue } from "@/lib/utils/stats";
 import worldCupColors from "@/color";
-import wcGroups from "@/lib/constants/wc-groups.json";
-import { WcPlayerBadges } from "@/components/world-cup/wc-player-badges";
+import wcGroups from "@/lib/constants/wc/groups.json";
+import { WcPlayerBadges } from "@/components/wc/wc-player-badges";
 
 // Map of normalized nationality → team badge URL, built once from the WC
 // groups data. Keyed by both normalized_name and a normalized country_name so

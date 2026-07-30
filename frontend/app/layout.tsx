@@ -4,7 +4,7 @@ import { Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
-import { WcFixturesTicker } from "@/components/world-cup/wc-fixtures-ticker";
+import { WcFixturesTicker } from "@/components/wc/wc-fixtures-ticker";
 import { LeaguesTicker } from "@/components/leagues/leagues-ticker";
 import { SiteTicker } from "@/components/layout/site-ticker";
 import { Footer } from "@/components/layout/footer";
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.flickstat.com"),
   title: "FlickStat — Stats that hit different.",
   description:
-    "World Cup 2026 hub: 48 nations, 12 groups, the full knockout bracket, squads, legends, and live match analysis once kickoff lands.",
+    "Advanced football analytics on FlickStat — shot maps, xG, heatmaps, gameweek leaders, the title race and the golden boot for the Premier League and beyond.",
   manifest: "/manifest.json",
   icons: {
     // Google Search needs a /favicon.ico at the site root AND an icon
@@ -55,9 +55,9 @@ export const metadata: Metadata = {
     title: "FlickStat",
   },
   openGraph: {
-    title: "FlickStat — World Cup 2026",
+    title: "FlickStat — Stats that hit different.",
     description:
-      "Groups, bracket, squads, legends and live match analysis for the 2026 FIFA World Cup.",
+      "Shot maps, xG, heatmaps and gameweek leaders for the Premier League and Europe's top competitions.",
     type: "website",
   },
   verification: {

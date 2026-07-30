@@ -6,7 +6,7 @@ import { PressHeightTable } from "@/components/team/press-height-table";
 import { PpdaTable } from "@/components/team/ppda-table";
 import { FoulMatrix } from "@/components/team/foul-matrix";
 import { Shareable } from "@/components/ui/shareable";
-import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
+import { WcComingSoon } from "@/components/wc/wc-coming-soon";
 import { getWcTeamAnalytics } from "@/lib/queries/wc/team-analysis";
 import type { WcTeamProfile } from "@/types/wc";
 

@@ -3,7 +3,7 @@ import { getWcMatch } from "@/lib/queries/wc/matches";
 import { getWcMatchLineups } from "@/lib/queries/wc/match-analysis";
 import { getWcTeamMatches } from "@/lib/queries/wc/team-analysis";
 import { FormationDisplay } from "@/components/match/formation-display";
-import { WcComingSoon } from "@/components/world-cup/wc-coming-soon";
+import { WcComingSoon } from "@/components/wc/wc-coming-soon";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import type { WcTeamProfile } from "@/types/wc";
 

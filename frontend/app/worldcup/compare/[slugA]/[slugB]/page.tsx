@@ -12,7 +12,7 @@ import {
   getWcPlayerDefensiveRecord,
 } from "@/lib/queries/wc/player-analysis";
 import { wcCompareProfile, wcCompareInput } from "@/lib/queries/wc/compare-input";
-import { getWcAxesByProfile, wcPositionBucket } from "@/lib/utils/wc-radar-axes";
+import { getWcAxesByProfile, wcPositionBucket } from "@/lib/utils/wc/radar-axes";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareRadar } from "@/components/compare/compare-radar";

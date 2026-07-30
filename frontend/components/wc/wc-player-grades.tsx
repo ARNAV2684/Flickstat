@@ -1,5 +1,5 @@
 import { getWcPlayerGrades } from "@/lib/queries/wc/grades";
-import { standoutAspect, tierFor, type GradeTier, type AspectScore } from "@/lib/utils/wc-grades";
+import { standoutAspect, tierFor, type GradeTier, type AspectScore } from "@/lib/utils/wc/grades";
 import { WC_THEME } from "@/lib/constants/wc";
 import type { WcPlayerProfile } from "@/types/wc";
 import { Shareable } from "@/components/ui/shareable";
@@ -7,7 +7,7 @@ import { Shareable } from "@/components/ui/shareable";
 /**
  * Flickstat Grade card — the marquee "standout" surface on the WC player page.
  * Proprietary aspect scores + an overall grade from this player's within-position
- * percentiles (`lib/utils/wc-grades`). A radial gauge anchors the overall; each
+ * percentiles (`lib/utils/wc/grades`). A radial gauge anchors the overall; each
  * aspect is a gradient bar (glowing when elite) with its component percentiles
  * shown beneath (transparent, not a black box). Data-gated, tagged `wc-player`.
  */
