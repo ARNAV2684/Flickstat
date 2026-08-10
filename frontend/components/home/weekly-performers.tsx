@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { LEAGUES, DEFAULT_LEAGUE, type LeagueId } from "@/lib/constants/leagues";
 import { StatCarousel } from "./stat-carousel";
 import { StatCard } from "./stat-card";
-import { RippleButton } from "@/components/ui/ripple-button";
+import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { useLeagueScope } from "@/lib/home/league-scope";
 import { DUMMY_PERFORMERS } from "@/lib/home/dummy-performers";
 
 /**
  * "This Week's Top Performers" with a top-5-league filter.
+ *
+ * "Best this week" is a superlative that only resolves inside one league, so
+ * this section is comparative within a closed set and carries a filter. It's
+ * the full-width section on the page, so it uses the pills variant (full league
+ * names) where the half-width sections use the compact code rail — same
+ * control, same shared scope, sized to the space it sits in.
  *
  * Premier League is the only league with live data, so its carousel is built
  * server-side and passed in as `plSlot` (keeps the real data fetch + <Shareable>
@@ -25,62 +30,27 @@ interface Props {
 }
 
 export function WeeklyPerformers({ plSlot, gameweekLabel }: Props) {
-  const [league, setLeague] = useState<LeagueId>(DEFAULT_LEAGUE);
+  const { league, setLeague } = useLeagueScope();
   const isPL = league === "premier-league";
   const dummyCards = DUMMY_PERFORMERS[league] ?? [];
 
   return (
     <div>
       {/* Section header — title + (PL) gameweek window / (others) sample marker */}
-      <div className="flex items-baseline justify-between mb-3 px-0.5">
+      <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
         <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
           This Week&apos;s Top Performers
         </p>
-        {isPL ? (
-          gameweekLabel && (
-            <p className="font-mono text-[10px] text-text-primary/20">{gameweekLabel}</p>
-          )
-        ) : (
-          <p className="font-mono text-[10px] text-text-primary/20">Sample data</p>
-        )}
+        <ScopeNote league={league} liveLabel={gameweekLabel} />
       </div>
 
       {/* League filter — scrolls horizontally on mobile, matching the carousel */}
-      <div
-        role="group"
-        aria-label="Filter top performers by league"
-        className="flex gap-1.5 overflow-x-auto hide-scrollbar px-4 -mx-4 md:px-0 md:mx-0 mb-4 pb-0.5"
-      >
-        {LEAGUES.map((l) => {
-          const active = l.id === league;
-          return (
-            <RippleButton
-              key={l.id}
-              type="button"
-              aria-pressed={active}
-              rippleColor={l.accent}
-              duration="600ms"
-              onClick={() => setLeague(l.id)}
-              className={`shrink-0 rounded-full border bg-transparent px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                active
-                  ? ""
-                  : "border-transparent text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.04]"
-              }`}
-              style={
-                active
-                  ? {
-                      color: l.accent,
-                      backgroundColor: `${l.accent}14`,
-                      borderColor: `${l.accent}55`,
-                    }
-                  : undefined
-              }
-            >
-              {l.name}
-            </RippleButton>
-          );
-        })}
-      </div>
+      <LeagueFilter
+        value={league}
+        onChange={setLeague}
+        label="Filter top performers by league"
+        className="mb-4"
+      />
 
       {/* Content — live PL carousel or sample cards for the selected league */}
       {isPL ? (

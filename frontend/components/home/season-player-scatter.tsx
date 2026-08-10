@@ -2,8 +2,12 @@
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import type { SeasonScatterPlayer } from "@/types/player";
+import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { useLeagueScope } from "@/lib/home/league-scope";
+import { dummyLeague } from "@/lib/home/dummy-leagues";
 
 interface Props {
+  /** Live Premier League population. Placeholder leagues swap it out below. */
   players: SeasonScatterPlayer[];
 }
 
@@ -175,7 +179,17 @@ const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 /* ══════════════════════════════════════════════════════════════════════
    Component
    ══════════════════════════════════════════════════════════════════════ */
-export function SeasonPlayerScatter({ players }: Props) {
+export function SeasonPlayerScatter({ players: livePlayers }: Props) {
+  /* ── League scope ──
+     The scatter plots a population against itself — axis domains, quadrant
+     lines and the team rail all derive from whoever is in the set — so it's
+     comparative within a closed set and carries a league filter alongside its
+     existing axis/position/team controls. Swapping the population here means
+     every downstream memo re-derives for free. */
+  const { league, setLeague } = useLeagueScope();
+  const sample = dummyLeague(league);
+  const players = sample?.scatter ?? livePlayers;
+
   const [xKey, setXKey] = useState<StatKey>("npxg");
   const [yKey, setYKey] = useState<StatKey>("npg");
   const [per90, setPer90] = useState<boolean>(false);
@@ -195,6 +209,20 @@ export function SeasonPlayerScatter({ players }: Props) {
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const isDraggingRef = useRef<boolean>(false);
 
+  /* ── Switching league replaces the whole population ──
+     Team filter, selection and pins all point at players that no longer exist,
+     so clear them. Adjusted during render rather than in an effect (React's
+     "adjusting state when a prop changes" pattern) — an effect here would
+     render one frame with a stale team filter matching nobody, i.e. a visibly
+     empty plot. */
+  const [prevLeague, setPrevLeague] = useState(league);
+  if (prevLeague !== league) {
+    setPrevLeague(league);
+    setTeamFilter(null);
+    setSelected(null);
+    setPinned([]);
+  }
+
   /* ── Zoom levels and handlers ── */
   const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6];
   const canZoomIn = zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
@@ -210,7 +238,8 @@ export function SeasonPlayerScatter({ players }: Props) {
   useEffect(() => {
     setZoom(1);
     setPanOffset({ dx: 0, dy: 0 });
-  }, [xKey, yKey, per90, positionFilter, teamFilter, minMinutes, activePreset]);
+  }, [xKey, yKey, per90, positionFilter, teamFilter, minMinutes, activePreset, league]);
+
 
   /* ── Reset pan when zoom goes back to 1× — nothing to pan anymore ── */
   useEffect(() => {
@@ -517,9 +546,22 @@ export function SeasonPlayerScatter({ players }: Props) {
 
       {/* ── Header ── */}
       <div className="px-5 pt-5 relative z-[1]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3.5">
-          Season Player Comparison &middot; EPL 2025/26
-        </p>
+        {/* Title + league filter. The league name lives in the filter rather
+            than the title, so the two can't drift out of sync. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3.5">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+              Season Player Comparison &middot; 2025/26
+            </p>
+            <ScopeNote league={league} />
+          </div>
+          <LeagueFilter
+            variant="compact"
+            value={league}
+            onChange={setLeague}
+            label="Filter the player comparison by league"
+          />
+        </div>
 
         <p className="text-[12.5px] text-text-primary/55 font-medium leading-snug mb-1">
           Compare every player on any two metrics. Tap a story preset to jump to a narrative, or pick your own axes.

@@ -112,6 +112,15 @@
   }
 }
 
+/* The click ripple is decorative — suppress it for reduced-motion users.
+   Covers every RippleButton (league filters, etc.) in one place. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-rippling {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 body {
   background: var(--color-bg-primary);
   color: var(--color-text-primary);

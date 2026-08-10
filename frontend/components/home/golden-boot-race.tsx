@@ -1,10 +1,20 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import type { PlayerWithStats } from "@/types/player";
+import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { useLeagueScope } from "@/lib/home/league-scope";
+import { dummyLeague } from "@/lib/home/dummy-leagues";
 
 /**
  * Golden Boot Race — top 5 scorers in a compact leaderboard.
  * Inline bar shows goals relative to leader. npxG as secondary stat.
+ *
+ * The Golden Boot is a per-competition award, and the inline bar is scaled to
+ * the leader's total, so both the ranking and the visual are closed-set
+ * operations — hence the league filter. Client component only because of that
+ * filter; the data still arrives as a prop from the server.
  */
 
 const TOP_N = 5;
@@ -14,18 +24,36 @@ interface Props {
 }
 
 export function GoldenBootRace({ scorers }: Props) {
-  const top = scorers.slice(0, TOP_N);
+  const { league, setLeague } = useLeagueScope();
+
+  const sample = dummyLeague(league);
+  const top = (sample?.scorers ?? scorers).slice(0, TOP_N);
   if (top.length === 0) return null;
 
   const maxGoals = top[0].goals_us ?? 1;
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
-        Golden Boot Race
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
+            Golden Boot Race
+          </p>
+          <ScopeNote league={league} />
+        </div>
+        <LeagueFilter
+          variant="compact"
+          value={league}
+          onChange={setLeague}
+          label="Filter the golden boot race by league"
+        />
+      </div>
 
-      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
+      <div
+        className={`rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden ${
+          sample ? "[&_a]:pointer-events-none" : ""
+        }`}
+      >
         {top.map((player, i) => {
           const goals = player.goals_us ?? 0;
           const npxg = Number(player.npxg_us ?? 0).toFixed(1);

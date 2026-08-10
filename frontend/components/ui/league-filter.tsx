@@ -1,0 +1,168 @@
+"use client";
+
+/**
+ * League filter — the single control used by every "comparative within a closed
+ * set" section on the home page (Top Performers, Table, Form Guide, Golden Boot,
+ * xG Performance, Season Scatter). One primitive, two presentations so it blends
+ * into whichever section header it sits in:
+ *
+ *   variant="pills"    full league names, full-width row. For sections that own
+ *                      the whole content column (Top Performers).
+ *   variant="compact"  short codes in a single segmented rail, sized to sit on
+ *                      the section-header line. For the half-width grid sections
+ *                      where five full names would wrap or scroll.
+ *
+ * Design notes:
+ * - The active state is carried by an accent tint + ring + weight bump, NOT by
+ *   coloured label text. Several league accents (Serie A's #3B9BD6 especially)
+ *   fall under 4.5:1 against the light-theme paper, and weight is a second,
+ *   non-colour indicator. The accent still reads — as fill, ring and ripple.
+ * - Colours are the accent hex over theme-aware ink tokens, so both themes work.
+ * - Compact chips are 32px tall with a 44px effective tap area on mobile and
+ *   tighten to the surrounding data density from md up.
+ */
+
+import { LEAGUES, leagueMeta, type LeagueId } from "@/lib/constants/leagues";
+import { RippleButton } from "@/components/ui/ripple-button";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  value: LeagueId;
+  onChange: (id: LeagueId) => void;
+  variant?: "pills" | "compact";
+  /** Describes what is being filtered, for screen readers. */
+  label: string;
+  className?: string;
+}
+
+export function LeagueFilter({
+  value,
+  onChange,
+  variant = "pills",
+  label,
+  className,
+}: Props) {
+  if (variant === "compact") {
+    return (
+      <div
+        role="group"
+        aria-label={label}
+        data-slot="league-filter"
+        className={cn(
+          "flex shrink-0 items-center gap-0.5 rounded-full border border-text-primary/[0.05] bg-text-primary/[0.025] p-0.5",
+          className,
+        )}
+      >
+        {LEAGUES.map((l) => {
+          const active = l.id === value;
+          return (
+            <button
+              key={l.id}
+              type="button"
+              aria-pressed={active}
+              aria-label={l.name}
+              title={l.name}
+              onClick={() => onChange(l.id)}
+              className={cn(
+                // after:* extends the tap area to ~44px without changing layout
+                "relative flex h-8 min-w-[40px] cursor-pointer items-center justify-center rounded-full px-2",
+                "font-mono text-[10px] uppercase tracking-[1px] transition-colors duration-200",
+                "after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
+                "md:h-6 md:min-w-0 md:px-2 md:after:-inset-y-2.5",
+                active
+                  ? "font-extrabold text-text-primary"
+                  : "font-semibold text-text-primary/35 hover:text-text-primary/65 hover:bg-text-primary/[0.03]",
+              )}
+              style={
+                active
+                  ? {
+                      backgroundColor: `${l.accent}24`,
+                      boxShadow: `inset 0 0 0 1px ${l.accent}66`,
+                    }
+                  : undefined
+              }
+            >
+              {l.short}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      data-slot="league-filter"
+      className={cn(
+        "flex gap-2 overflow-x-auto hide-scrollbar px-4 -mx-4 pb-0.5 md:px-0 md:mx-0",
+        className,
+      )}
+    >
+      {LEAGUES.map((l) => {
+        const active = l.id === value;
+        return (
+          <RippleButton
+            key={l.id}
+            type="button"
+            aria-pressed={active}
+            aria-label={l.name}
+            rippleColor={l.accent}
+            duration="600ms"
+            onClick={() => onChange(l.id)}
+            className={cn(
+              "shrink-0 min-h-[38px] rounded-full border bg-transparent px-3.5 py-2 text-[12px] whitespace-nowrap",
+              "transition-colors duration-200 cursor-pointer",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
+              active
+                ? "font-extrabold text-text-primary"
+                : "border-transparent font-semibold text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.04]",
+            )}
+            style={
+              active
+                ? {
+                    backgroundColor: `${l.accent}1f`,
+                    borderColor: `${l.accent}66`,
+                  }
+                : undefined
+            }
+          >
+            {l.name}
+          </RippleButton>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The "Sample data" marker every filtered section shows while a league has no
+ * real ingest behind it. Kept next to the filter so the two always stay in
+ * sync — a section can never claim live data for a placeholder league.
+ */
+export function ScopeNote({
+  league,
+  liveLabel,
+  className,
+}: {
+  league: LeagueId;
+  /** Shown instead of the sample marker when the league has real data. */
+  liveLabel?: string | null;
+  className?: string;
+}) {
+  const meta = leagueMeta(league);
+  const text = meta.live ? liveLabel : "Sample data";
+  if (!text) return null;
+  return (
+    <p
+      className={cn(
+        "font-mono text-[10px] whitespace-nowrap text-text-primary/20",
+        className,
+      )}
+    >
+      {text}
+    </p>
+  );
+}
