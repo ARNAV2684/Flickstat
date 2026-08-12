@@ -29,6 +29,7 @@ import {
 } from "@/lib/queries/team";
 import { StatCarousel } from "@/components/home/stat-carousel";
 import { StatCard } from "@/components/home/stat-card";
+import { WeeklyPerformers } from "@/components/home/weekly-performers";
 import { FixturesSection } from "@/components/home/fixtures-section";
 import { FeaturedMatch } from "@/components/home/featured-match";
 import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
@@ -39,6 +40,7 @@ import { FormTable } from "@/components/home/form-table";
 import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
+import { LeagueScopeProvider } from "@/lib/home/league-scope";
 
 export async function HomeContent() {
   /* ── Stage 1: parallel data fetch ──────────────────────
@@ -184,21 +186,27 @@ export async function HomeContent() {
         </p>
       </div>
 
+      {/* ── League scope ──
+          Wraps the whole body so the six "comparative within a closed set"
+          sections (Top Performers, Table, Form Guide, Golden Boot, xG, Season
+          Scatter) share one league selection — each still renders its own
+          filter, but picking a league anywhere moves the page together rather
+          than leaving a La Liga table next to a PL form guide.
+
+          The sections OUTSIDE that set — results, fixtures, featured match,
+          trending — deliberately ignore it and stay global/all-leagues.
+          They're feeds and single items, not rankings within a closed set. */}
+      <LeagueScopeProvider>
       <div className="space-y-8 md:space-y-10">
-        {/* 1 ── Gameweek Leader Cards ── */}
-        {(gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender) && (
-          <div>
-            <div className="flex items-baseline justify-between mb-3 px-0.5">
-              <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
-                This Week&apos;s Top Performers
-              </p>
-              {gameweekLabel && (
-                <p className="font-mono text-[10px] text-text-primary/20">
-                  {gameweekLabel}
-                </p>
-              )}
-            </div>
-            <StatCarousel>
+        {/* 1 ── Gameweek Leader Cards — league-filterable (PL is live; the
+            other top-5 leagues show sample cards until their data lands). The
+            real PL carousel is built here (server-side) and handed to the
+            client filter as `plSlot`. ── */}
+        <WeeklyPerformers
+          gameweekLabel={gameweekLabel}
+          plSlot={
+            gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender ? (
+              <StatCarousel>
             {[
               gwShooter && (
                 <Shareable
@@ -291,9 +299,10 @@ export async function HomeContent() {
                 </Shareable>
               ),
             ].filter(Boolean) as React.ReactElement[]}
-            </StatCarousel>
-          </div>
-        )}
+              </StatCarousel>
+            ) : null
+          }
+        />
 
         {/* 2+3 ── Recent Results + Upcoming Fixtures (same component, symmetric) ── */}
         <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
@@ -316,7 +325,10 @@ export async function HomeContent() {
         {/* 8 ── Season Player Comparison (constrained width on desktop) ──
             Wrapped in Shareable — the scatter has X/Y axis toggles + per-90
             filter, and html-to-image captures whatever the user currently has
-            selected. Export context shows the competition + season label. */}
+            selected. The competition is no longer fixed (the scatter carries a
+            league filter now), so the export context stays season-only — the
+            captured image includes the league filter itself, which shows the
+            selected league. */}
         {seasonScatter.length > 0 && (
           <div className="lg:max-w-3xl lg:mx-auto">
             <Shareable
@@ -326,7 +338,7 @@ export async function HomeContent() {
                 <>
                   <span>Season Player Comparison</span>
                   <span>·</span>
-                  <span>EPL 2025/26</span>
+                  <span>2025/26</span>
                 </>
               }
             >
@@ -358,6 +370,7 @@ export async function HomeContent() {
           </div>
         )}
       </div>
+      </LeagueScopeProvider>
     </div>
   );
 }

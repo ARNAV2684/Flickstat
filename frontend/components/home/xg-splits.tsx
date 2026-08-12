@@ -4,12 +4,19 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { XgTableRow } from "@/types/team";
+import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { useLeagueScope } from "@/lib/home/league-scope";
+import { dummyLeague } from "@/lib/home/dummy-leagues";
 
 /**
  * xG Performance — shows which teams are overperforming or
  * underperforming their expected goals. Clean two-row layout:
  * top row = team + xG diff, bottom row = for/against breakdown
  * with inline diverging bar. Shows 8 initially, expandable to all 20.
+ *
+ * Comparative within a closed set — and doubly so, because the diverging bars
+ * are normalised to the set's own max xG. Merging leagues would corrupt the
+ * scale, not just the ordering. Hence the league filter.
  */
 
 const INITIAL = 8;
@@ -20,22 +27,45 @@ interface Props {
 
 export function XgSplits({ xgTable }: Props) {
   const [expanded, setExpanded] = useState(false);
-  if (xgTable.length === 0) return null;
+  const { league, setLeague } = useLeagueScope();
 
-  const visible = expanded ? xgTable : xgTable.slice(0, INITIAL);
-  const hasMore = xgTable.length > INITIAL;
-  const maxXg = Math.max(...xgTable.map((r) => Math.max(r.xg_for, r.xg_against)));
+  const sample = dummyLeague(league);
+  const rows = sample?.xgTable ?? xgTable;
+
+  if (rows.length === 0) return null;
+
+  const visible = expanded ? rows : rows.slice(0, INITIAL);
+  const hasMore = rows.length > INITIAL;
+  const maxXg = Math.max(...rows.map((r) => Math.max(r.xg_for, r.xg_against)));
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-1">
-        xG Performance
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-1">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
+            xG Performance
+          </p>
+          <ScopeNote league={league} />
+        </div>
+        <LeagueFilter
+          variant="compact"
+          value={league}
+          onChange={(id) => {
+            setLeague(id);
+            setExpanded(false);
+          }}
+          label="Filter xG performance by league"
+        />
+      </div>
       <p className="text-[10px] text-text-primary/25 mb-3">
         How teams perform vs what the stats predict. Green = overperforming, red = underperforming.
       </p>
 
-      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
+      <div
+        className={`rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden ${
+          sample ? "[&_a]:pointer-events-none" : ""
+        }`}
+      >
         {visible.map((row) => (
           <XgRow key={row.lens_team_id} row={row} maxXg={maxXg} />
         ))}
@@ -46,7 +76,7 @@ export function XgSplits({ xgTable }: Props) {
             onClick={() => setExpanded((v) => !v)}
             className="w-full py-2.5 font-mono text-[10px] font-semibold text-text-primary/30 hover:text-text-primary/50 transition-colors border-t border-text-primary/[0.04]"
           >
-            {expanded ? "Show Less" : `Show All ${xgTable.length} Teams`}
+            {expanded ? "Show Less" : `Show All ${rows.length} Teams`}
           </button>
         )}
       </div>
