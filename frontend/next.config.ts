@@ -26,14 +26,15 @@ const nextConfig: NextConfig = {
      cross-origin parent, and `ALLOW-FROM` is unsupported in Chrome — either
      would silently block these origins in some browsers. frame-ancestors is
      honoured by all current browsers. */
-  /* When the World Cup ended, `/` reverted to the Premier League hub and the
-     PL home content moved back out of `/leagues/premier-league` (reverse of the
-     original cold-storage `git mv`). Permanently redirect the old PL URL to the
-     root hub so shared/indexed links keep working. */
+  /* `/` is the World Cup hub again (PL home content moved back out to
+     `/leagues/premier-league`). Permanently redirect the old `/worldcup` hub
+     URL to root so shared/indexed links keep working — WC sub-pages
+     (`/worldcup/group/*`, `/worldcup/bracket`, etc.) are unaffected, this only
+     matches the exact `/worldcup` path. */
   async redirects() {
     return [
       {
-        source: "/leagues/premier-league",
+        source: "/worldcup",
         destination: "/",
         permanent: true,
       },
