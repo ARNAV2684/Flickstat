@@ -25,12 +25,10 @@ import { getWcTrendingRail } from "@/lib/queries/wc/media";
 import { resolveFixtureTeams } from "@/lib/wc/bracket/tournament";
 
 /**
- * World Cup 2026 tournament hub — now the archived tournament view at
- * `/worldcup` (the homepage `/` reverted to the Premier League hub once the WC
- * ended; mirrors the `/ucl/2025-26` archive). Ordered by what a returning
- * visitor wants first: the final result (featured match), tournament top
- * performers, fixtures recap, trending highlights, The Last Dance (household-
- * name legends), the golden boot, the 12 groups, and the bracket.
+ * World Cup 2026 tournament hub — the Flickstat homepage. Ordered by what a
+ * returning visitor wants first: the final result (featured match), tournament
+ * top performers, fixtures recap, trending highlights, The Last Dance
+ * (household-name legends), the golden boot, the 12 groups, and the bracket.
  *
  * Data is anon-read + cached (cacheTag "wc"). The tournament is complete, so
  * the once-live sections now show final data.
@@ -60,14 +58,6 @@ export async function WcHubContent() {
 
   return (
     <WcShell>
-      {/* Archive marker — the WC is complete and this hub is a static archive
-          (the homepage is now the Premier League hub). */}
-      <div className="mb-6 flex items-center justify-center gap-2.5 rounded-[var(--radius-card)] border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-center">
-        <span className="text-[13px]" aria-hidden>🏆</span>
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/45">
-          World Cup 2026 · Completed — Spain Champions · Archived Hub
-        </p>
-      </div>
       {/* Once-ever toast announcing the Final's winner — null (renders
           nothing) until the Final actually finishes. */}
       {champion && <WcChampionCelebration champion={champion} />}

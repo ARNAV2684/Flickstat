@@ -1,16 +1,17 @@
 import { ImageResponse } from "next/og";
+import { WC_THEME } from "@/lib/constants/wc";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 /**
- * Social preview card for the homepage (root `/`) — now the Premier League
- * hub. Next.js's file-convention route, auto-wired into the root page's
- * metadata. The World Cup variant of this card moved to
- * `app/worldcup/opengraph-image.tsx` when `/` reverted to club football.
+ * Social preview card for the WC hub (root `/`). Next.js's file-convention
+ * route — auto-wired into the root page's metadata with no changes needed in
+ * layout.tsx. This is the single most-shared URL on the site.
  *
- * Static (no per-request data fetch) — the FlickStat crimson accent glow +
- * "Stats that hit different." tagline, so the share card matches the hub.
+ * Static (no per-request data fetch) — same blue+gold FIFA glow + gold
+ * "2026" accent as the live hub (see wc-shell.tsx / WC_THEME), so the share
+ * card actually matches what you land on.
  */
 export default function OpengraphImage() {
   return new ImageResponse(
@@ -27,7 +28,7 @@ export default function OpengraphImage() {
           overflow: "hidden",
         }}
       >
-        {/* Crimson accent glow — FlickStat's signature spark */}
+        {/* Blue + gold radial glow — the hub's signature "spark" */}
         <div
           style={{
             position: "absolute",
@@ -36,7 +37,7 @@ export default function OpengraphImage() {
             width: "800px",
             height: "800px",
             borderRadius: "9999px",
-            background: "radial-gradient(circle, #FF4F3840 0%, transparent 65%)",
+            background: `radial-gradient(circle, ${WC_THEME.blue}40 0%, transparent 65%)`,
           }}
         />
         <div
@@ -47,7 +48,7 @@ export default function OpengraphImage() {
             width: "900px",
             height: "900px",
             borderRadius: "9999px",
-            background: "radial-gradient(circle, #FF4F3826 0%, transparent 65%)",
+            background: `radial-gradient(circle, ${WC_THEME.gold}30 0%, transparent 65%)`,
           }}
         />
 
@@ -86,17 +87,17 @@ export default function OpengraphImage() {
                 letterSpacing: "-2px",
               }}
             >
-              Premier
+              World Cup
             </span>
             <span
               style={{
                 fontSize: "96px",
                 fontWeight: 900,
-                color: "#FF4F38",
+                color: WC_THEME.gold,
                 letterSpacing: "-2px",
               }}
             >
-              League
+              2026
             </span>
           </div>
 
@@ -108,7 +109,7 @@ export default function OpengraphImage() {
               textAlign: "center",
             }}
           >
-            Shot maps, xG, heatmaps and gameweek leaders — stats that hit different
+            Spain's title run — groups, bracket, squads, and advanced stats
           </span>
 
           <div
@@ -123,11 +124,11 @@ export default function OpengraphImage() {
               textTransform: "uppercase",
             }}
           >
-            <span>Title Race</span>
+            <span>Spain Champions</span>
             <span>·</span>
-            <span>Golden Boot</span>
+            <span>12 Groups</span>
             <span>·</span>
-            <span>xG Analysis</span>
+            <span>Full Bracket</span>
           </div>
         </div>
 
