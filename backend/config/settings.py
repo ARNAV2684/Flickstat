@@ -61,6 +61,101 @@ US_BLOCK_THRESHOLD = 3                # Consecutive timeouts before pause
 US_BLOCK_PAUSE = 5 * 60              # Seconds to pause when rate limited
 US_BATCH_SIZE = 500                   # Shots per upsert batch
 
+# ─── Competition registry ────────────────────────────────
+# Single source of truth for "which competitions do we scrape, and what is
+# each provider's id for them". Replaces the singular *_PREMIER_LEAGUE_URL /
+# US_LEAGUE constants above, which only ever described one league.
+#
+# Keys MUST match public.competitions.code in Supabase (migration 0044) —
+# raw_understat_player_profiles and raw_whoscored_player_profiles now
+# foreign-key on that code, so a typo here fails the insert loudly instead
+# of silently creating a phantom league partition.
+#
+# Adding a competition should be: a row here + a row in public.competitions
+# + a pipeline run for that code. No new scraper code.
+#
+# ⚠️ VERIFY BEFORE THE FIRST SCRAPE OF EACH NEW LEAGUE. Only the EPL entry
+# is battle-tested (it's the one we've actually run). The others follow each
+# provider's documented URL pattern, but the WhoScored region/tournament ids
+# especially should be confirmed by loading each URL once by hand first.
+#
+# Understat note: it covers domestic top-5 leagues only — there is no
+# Champions League feed, hence understat=None for UCL. UCL xG must come
+# from BSD instead.
+DEFAULT_SEASON_START_YEAR = 2026        # 2026/27
+
+COMPETITIONS = {
+    "EPL": {
+        "name": "Premier League",
+        "transfermarkt": {"slug": "premier-league", "id": "GB1"},
+        "whoscored": "Regions/252/Tournaments/2/England-Premier-League",
+        "understat": "EPL",
+    },
+    "LALIGA": {
+        "name": "La Liga",
+        "transfermarkt": {"slug": "laliga", "id": "ES1"},
+        "whoscored": "Regions/206/Tournaments/4/Spain-LaLiga",
+        "understat": "La_liga",
+    },
+    "BUNDESLIGA": {
+        "name": "Bundesliga",
+        "transfermarkt": {"slug": "bundesliga", "id": "L1"},
+        "whoscored": "Regions/81/Tournaments/3/Germany-Bundesliga",
+        "understat": "Bundesliga",
+    },
+    "SERIEA": {
+        "name": "Serie A",
+        "transfermarkt": {"slug": "serie-a", "id": "IT1"},
+        "whoscored": "Regions/108/Tournaments/5/Italy-Serie-A",
+        "understat": "Serie_A",
+    },
+    "LIGUE1": {
+        "name": "Ligue 1",
+        "transfermarkt": {"slug": "ligue-1", "id": "FR1"},
+        "whoscored": "Regions/74/Tournaments/22/France-Ligue-1",
+        "understat": "Ligue_1",
+    },
+    "UCL": {
+        "name": "Champions League",
+        # Continental cups use /pokalwettbewerb/ rather than /wettbewerb/,
+        # same as the World Cup hub above.
+        "transfermarkt": {"slug": "uefa-champions-league", "id": "CL", "cup": True},
+        "whoscored": "Regions/250/Tournaments/12/Europe-Champions-League",
+        "understat": None,
+    },
+}
+
+
+def competition(code: str) -> dict:
+    """Registry entry for a competition code, or a clear error listing the
+    valid codes (beats a bare KeyError deep inside a scraper run)."""
+    try:
+        return COMPETITIONS[code]
+    except KeyError:
+        raise ValueError(
+            f"Unknown competition code {code!r}. "
+            f"Valid codes: {', '.join(sorted(COMPETITIONS))}"
+        ) from None
+
+
+def tm_competition_url(code: str) -> str:
+    c = competition(code)["transfermarkt"]
+    kind = "pokalwettbewerb" if c.get("cup") else "wettbewerb"
+    return f"{TM_BASE_URL}/{c['slug']}/startseite/{kind}/{c['id']}"
+
+
+def ws_competition_url(code: str) -> str:
+    return f"{WS_BASE_URL}/{competition(code)['whoscored']}"
+
+
+def us_league_url(code: str, season_start_year: int | None = None) -> str:
+    league = competition(code)["understat"]
+    if league is None:
+        raise ValueError(
+            f"{code} has no Understat coverage — use BSD for its xG data."
+        )
+    return f"{US_BASE_URL}/league/{league}/{season_start_year or DEFAULT_SEASON_START_YEAR}"
+
 # ─── TheSportsDB ─────────────────────────────────────────
 TSDB_API_KEY = os.environ.get("TSDB_API_KEY", "003797")
 TSDB_API_BASE = f"https://www.thesportsdb.com/api/v1/json/{TSDB_API_KEY}"
