@@ -20,6 +20,7 @@ Usage:
 
 import uuid
 import argparse
+from functools import lru_cache
 from rapidfuzz import fuzz
 
 from db.client import supabase
@@ -40,28 +41,48 @@ BATCH_SIZE = 500
 # TM club_id → canonical team name
 # Names MUST match team_external_ids.provider_name (provider='transfermarkt')
 # so that get_team_squad RPC can join correctly.
-TM_CLUB_TO_TEAM = {
-    "11":   "Arsenal",
-    "29":   "Everton FC",
-    "31":   "Liverpool FC",
-    "148":  "Tottenham Hotspur",
-    "281":  "Manchester City",
-    "289":  "Sunderland AFC",
-    "379":  "West Ham United",
-    "399":  "Leeds United",
-    "405":  "Crystal Palace",
-    "543":  "Burnley FC",
-    "631":  "Chelsea FC",
-    "703":  "Nottingham Forest",
-    "762":  "Wolverhampton Wanderers",
-    "873":  "Aston Villa",
-    "931":  "AFC Bournemouth",
-    "985":  "Manchester United",
-    "989":  "Newcastle United",
-    "1132": "Brentford FC",
-    "1148": "Fulham FC",
-    "1237": "Brighton & Hove Albion",
-}
+# Club id -> team name now comes from raw_transfermarkt_teams, which the
+# Transfermarkt scraper populates from live discovery. See
+# tm_club_to_team() below.
+#
+# It used to be a hardcoded 20-club dict here. Two reasons that had to go:
+#
+# 1. It cannot scale. Six competitions is ~96 clubs, re-verified by hand
+#    every August for promotion and relegation.
+#
+# 2. It encoded Transfermarkt's club ids INCORRECTLY for eight clubs — the
+#    same eight from TM-001 (the Palace/Villa swap and the six-club
+#    rotation). The dict said 405 = Crystal Palace; Transfermarkt says 405
+#    = Aston Villa. It went unnoticed because the scraper requested squads
+#    by URL SLUG, which Transfermarkt honours over the numeric id, and the
+#    dict's label matched the slug. Two errors that cancelled: internally
+#    consistent, externally wrong, and invisible until something compared
+#    the id against Transfermarkt.
+#
+# Club discovery now derives slug and id from the same href, so it yields
+# Transfermarkt's true pairing. Keeping the dict alongside it would have
+# relabelled eight clubs' squads on the next scrape.
+
+
+def tm_club_to_team(club_id: str | None) -> str:
+    """Canonical-ish team name for a Transfermarkt club id, read from
+    raw_transfermarkt_teams (written by the scraper's club discovery).
+
+    Both tables are written by the same scrape run, so they agree as long
+    as that run completed. Don't run this resolver against a partial or
+    --teams-only Transfermarkt scrape.
+    """
+    if not club_id:
+        return ""
+    return _tm_team_lookup().get(str(club_id), "")
+
+
+@lru_cache(maxsize=1)
+def _tm_team_lookup() -> dict[str, str]:
+    res = supabase.table("raw_transfermarkt_teams").select("club_id_tm, name_tm").execute()
+    lookup = {str(r["club_id_tm"]): (r["name_tm"] or "") for r in (res.data or [])}
+    logger.info(f"Loaded {len(lookup)} TM club->team mappings from raw_transfermarkt_teams")
+    return lookup
 
 # Normalize provider team names to a canonical form
 TEAM_ALIASES = {
@@ -405,7 +426,7 @@ def phase_4a(tm_players, existing_mappings):
         norm = normalize_name(name)
         first_name, last_name = split_name(name)
         dob = tm.get("dob_tm")
-        team_name = TM_CLUB_TO_TEAM.get(tm.get("club_id_tm"), "")
+        team_name = tm_club_to_team(tm.get("club_id_tm"))
 
         # Create canonical player
         lens_id = insert_canonical_player(

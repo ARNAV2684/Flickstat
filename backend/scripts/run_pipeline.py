@@ -203,7 +203,12 @@ def get_latest_match_date() -> str | None:
 
 async def run_step_1():
     from scrapers.transfermarkt import main as tm_main
-    await tm_main()
+    # Pinned to EPL 2025/26 deliberately. The Transfermarkt scraper now
+    # takes --competition/--season, but steps 2-4 (WhoScored, Understat)
+    # are still hardcoded to the 2025/26 Premier League. Letting step 1
+    # default to the new season while the rest stayed on the old one would
+    # silently produce a mixed-season run. Unpin once those are threaded.
+    await tm_main(competition_code="EPL", season_start_year=2025)
 
 
 def run_step_2():

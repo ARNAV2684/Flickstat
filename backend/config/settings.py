@@ -91,36 +91,44 @@ DEFAULT_SEASON_START_YEAR = 2026        # 2026/27
 COMPETITIONS = {
     "EPL": {
         "name": "Premier League",
+        "country": "England",
         "transfermarkt": {"slug": "premier-league", "id": "GB1"},
         "whoscored": "Regions/252/Tournaments/2/England-Premier-League",
         "understat": "EPL",
     },
     "LALIGA": {
         "name": "La Liga",
+        "country": "Spain",
         "transfermarkt": {"slug": "laliga", "id": "ES1"},
         "whoscored": "Regions/206/Tournaments/4/Spain-LaLiga",
         "understat": "La_liga",
     },
     "BUNDESLIGA": {
         "name": "Bundesliga",
+        "country": "Germany",
         "transfermarkt": {"slug": "bundesliga", "id": "L1"},
         "whoscored": "Regions/81/Tournaments/3/Germany-Bundesliga",
         "understat": "Bundesliga",
     },
     "SERIEA": {
         "name": "Serie A",
+        "country": "Italy",
         "transfermarkt": {"slug": "serie-a", "id": "IT1"},
         "whoscored": "Regions/108/Tournaments/5/Italy-Serie-A",
         "understat": "Serie_A",
     },
     "LIGUE1": {
         "name": "Ligue 1",
+        "country": "France",
         "transfermarkt": {"slug": "ligue-1", "id": "FR1"},
         "whoscored": "Regions/74/Tournaments/22/France-Ligue-1",
         "understat": "Ligue_1",
     },
     "UCL": {
         "name": "Champions League",
+        # None on purpose: UCL clubs span many countries, so country has to
+        # come per-club, not from the competition.
+        "country": None,
         # Continental cups use /pokalwettbewerb/ rather than /wettbewerb/,
         # same as the World Cup hub above.
         "transfermarkt": {"slug": "uefa-champions-league", "id": "CL", "cup": True},
@@ -142,10 +150,14 @@ def competition(code: str) -> dict:
         ) from None
 
 
-def tm_competition_url(code: str) -> str:
+def tm_competition_url(code: str, season_start_year: int | None = None) -> str:
+    """Competition page URL. Without an explicit season Transfermarkt serves
+    the CURRENT season's club list, which silently gives you the wrong clubs
+    when scraping a past season — so the season is always pinned."""
     c = competition(code)["transfermarkt"]
     kind = "pokalwettbewerb" if c.get("cup") else "wettbewerb"
-    return f"{TM_BASE_URL}/{c['slug']}/startseite/{kind}/{c['id']}"
+    year = season_start_year or DEFAULT_SEASON_START_YEAR
+    return f"{TM_BASE_URL}/{c['slug']}/startseite/{kind}/{c['id']}/plus/?saison_id={year}"
 
 
 def ws_competition_url(code: str) -> str:
