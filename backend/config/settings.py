@@ -74,10 +74,14 @@ US_BATCH_SIZE = 500                   # Shots per upsert batch
 # Adding a competition should be: a row here + a row in public.competitions
 # + a pipeline run for that code. No new scraper code.
 #
-# ⚠️ VERIFY BEFORE THE FIRST SCRAPE OF EACH NEW LEAGUE. Only the EPL entry
-# is battle-tested (it's the one we've actually run). The others follow each
-# provider's documented URL pattern, but the WhoScored region/tournament ids
-# especially should be confirmed by loading each URL once by hand first.
+# Verification status:
+#   whoscored   — all six confirmed by hand (each URL loads its correct
+#                 competition). A redirect to a /Seasons/<id>/ variant is
+#                 normal; the Regions/Tournaments ids are what matter.
+#   transfermarkt / understat — EPL is battle-tested (it's the league we've
+#                 actually scraped). The rest follow each provider's
+#                 documented URL pattern but are UNVERIFIED — if a scrape
+#                 fails on a new league, suspect these first.
 #
 # Understat note: it covers domestic top-5 leagues only — there is no
 # Champions League feed, hence understat=None for UCL. UCL xG must come
