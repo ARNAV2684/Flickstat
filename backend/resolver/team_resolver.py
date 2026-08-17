@@ -24,6 +24,8 @@ import argparse
 
 from rapidfuzz import fuzz
 
+from functools import lru_cache
+
 from db.client import supabase
 from utils.helpers import normalize_name
 from utils.logger import get_logger
@@ -217,6 +219,54 @@ def create_team(name: str, norm: str, country: str, league: str) -> str:
     return row.data[0]["lens_team_id"]
 
 
+@lru_cache(maxsize=1)
+def _season_lookup() -> dict[tuple[str, int], str]:
+    """(competition_id, start_year) -> season_id."""
+    res = supabase.table("seasons").select("season_id, competition_id, start_year").execute()
+    return {(r["competition_id"], int(r["start_year"])): r["season_id"]
+            for r in (res.data or [])}
+
+
+@lru_cache(maxsize=1)
+def _competition_lookup() -> dict[str, str]:
+    """competition name OR code (lowercased) -> competition_id."""
+    res = supabase.table("competitions").select("competition_id, name, code").execute()
+    out: dict[str, str] = {}
+    for r in (res.data or []):
+        out[r["name"].strip().lower()] = r["competition_id"]
+        out[r["code"].strip().lower()] = r["competition_id"]
+    return out
+
+
+def record_participation(lens_team_id: str, competition: str,
+                          season_start_year: int) -> bool:
+    """Record that a club competed in a competition-season.
+
+    This is what makes the Champions League expressible: a club is in its
+    domestic league AND the UCL in the same year, which `teams.league` (a
+    single text column) cannot represent. It also makes team counts
+    derivable rather than hardcoded — the Bundesliga and Ligue 1 have 18
+    clubs, not 20.
+
+    Idempotent: the table has a unique (lens_team_id, season_id), so a
+    re-run is a no-op rather than a duplicate.
+    """
+    comp_id = _competition_lookup().get(str(competition).strip().lower())
+    if not comp_id:
+        log.warning(f"  No competitions row for {competition!r} — skipping participation")
+        return False
+    season_id = _season_lookup().get((comp_id, int(season_start_year)))
+    if not season_id:
+        log.warning(f"  No seasons row for {competition!r} {season_start_year} — "
+                    f"skipping participation")
+        return False
+    supabase.table("team_competition_seasons").upsert(
+        {"lens_team_id": lens_team_id, "season_id": season_id},
+        on_conflict="lens_team_id,season_id",
+    ).execute()
+    return True
+
+
 def create_mapping(lens_team_id: str, provider: str, external_id: str, provider_name: str):
     """Insert a team_external_ids row."""
     supabase.table("team_external_ids").insert({
@@ -229,7 +279,8 @@ def create_mapping(lens_team_id: str, provider: str, external_id: str, provider_
 
 # ─── MAIN RESOLVER ──────────────────────────────────────
 
-def resolve_teams(dry_run: bool = False):
+def resolve_teams(dry_run: bool = False,
+                  season_start_year: int | None = None):
     log.info("Loading existing data...")
     teams_by_norm, already_mapped = load_existing()
     log.info(f"  Existing canonical teams: {len(teams_by_norm)}")
@@ -266,6 +317,12 @@ def resolve_teams(dry_run: bool = False):
                 stats["tm_created"] += 1
         else:
             stats["tm_skipped"] += 1
+
+        # Record competition-season participation (uses the league name the
+        # Transfermarkt scraper stored for this club).
+        if not dry_run and season_start_year and tm.get("league_tm"):
+            record_participation(teams_by_norm[norm]["lens_team_id"],
+                                 tm["league_tm"], season_start_year)
 
         # Map TM club_id
         if ("transfermarkt", club_id) not in already_mapped:
