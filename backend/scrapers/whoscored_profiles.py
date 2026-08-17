@@ -23,6 +23,7 @@ Notes:
   - Strengths/weaknesses/style_of_play are NOT available on the profile page
 """
 
+import argparse
 import json
 import re
 import time
@@ -30,6 +31,7 @@ import random
 
 from seleniumbase import Driver
 
+from config.settings import DEFAULT_SEASON_START_YEAR, competition
 from db.client import supabase
 
 from utils.logger import get_logger
@@ -53,12 +55,22 @@ BATCH_COOLDOWN = 30  # seconds
 HEADLESS = False  # UC mode works better headless=False; set True only if stable
 
 
-# ─── PHASE 1: EPL TEAM LIST (2025/26 SEASON) ────────────────────────────────
+# ─── TEAM LISTS, PER COMPETITION-SEASON ─────────────────────────────────────
+#
+# Still hardcoded, unlike the Transfermarkt scraper's live club discovery.
+# WhoScored sits behind Cloudflare and only yields its team list through the
+# UC-mode browser plus its internal StatisticsFeed API, so discovery here
+# can't be written and verified the way the Transfermarkt one was. Until it
+# is, a competition-season with no entry raises rather than silently
+# scraping the wrong league's teams — see teams_for().
+#
+# WhoScored team IDs for 2025/26 Premier League.
+# Sunderland / Leeds / Burnley promoted; Ipswich / Leicester / Southampton relegated.
+# All 20 verified March 2026 — load https://www.whoscored.com/Teams/<id>/Show/
+# and check the page title names the club you expect.
 
-# WhoScored team IDs for 2025/26 Premier League
-# Sunderland / Leeds / Burnley are promoted; Ipswich / Leicester / Southampton relegated
-# ✅ All 20 team IDs verified March 2026
-#     driver.get("https://www.whoscored.com/Teams/356/Show/") → title should say Sunderland
+WS_TEAMS_BY_COMPETITION: dict[str, dict[int, list[dict]]] = {}
+
 EPL_TEAMS_2526 = [
     {"team_id_ws": "13",  "team_name_ws": "Arsenal"},
     {"team_id_ws": "24",  "team_name_ws": "Aston Villa"},
@@ -81,6 +93,29 @@ EPL_TEAMS_2526 = [
     {"team_id_ws": "29",  "team_name_ws": "West Ham"},
     {"team_id_ws": "161", "team_name_ws": "Wolves"},
 ]
+
+WS_TEAMS_BY_COMPETITION["EPL"] = {2025: EPL_TEAMS_2526}
+
+
+def teams_for(competition_code: str, season_start_year: int) -> list[dict]:
+    """Team list for a competition-season, or a hard failure.
+
+    Deliberately raises instead of falling back to the Premier League. The
+    caller now takes --competition, so a silent fallback would scrape EPL
+    squads and tag them as La Liga — the same shape of silent mistagging
+    that TM-001 caused, and far more expensive to notice after the fact
+    than a refusal to start.
+    """
+    teams = WS_TEAMS_BY_COMPETITION.get(competition_code, {}).get(season_start_year)
+    if not teams:
+        have = {c: sorted(s) for c, s in WS_TEAMS_BY_COMPETITION.items()}
+        raise ValueError(
+            f"No WhoScored team ids for {competition_code} {season_start_year}. "
+            f"Available: {have}. Add them to WS_TEAMS_BY_COMPETITION — verify each "
+            f"id by loading https://www.whoscored.com/Teams/<id>/Show/ and checking "
+            f"the page title names the club you expect."
+        )
+    return teams
 
 
 # ─── PHASE 1b: SCRAPE TEAM SQUAD PAGE FOR PLAYER IDs ────────────────────────
@@ -490,8 +525,16 @@ def _parse_js_player_object(data: dict) -> dict:
 
 # ─── PHASE 3: STORE IN SUPABASE ─────────────────────────────────────────────
 
-def store_profiles(profiles: list[dict]) -> int:
-    """Upsert a batch of player profiles into raw_whoscored_player_profiles."""
+def store_profiles(profiles: list[dict], competition_code: str,
+                    season_start_year: int) -> int:
+    """Upsert a batch of player profiles into raw_whoscored_player_profiles.
+
+    These rows hold SEASON-AGGREGATED stats, so since migration 0046 they
+    are keyed (player, season, competition) — previously player_id_ws
+    alone, which meant a new season's scrape overwrote the previous one.
+    Both columns are NOT NULL, so omitting them fails the insert loudly
+    instead of silently mistagging the data.
+    """
     if not profiles:
         return 0
 
@@ -499,6 +542,8 @@ def store_profiles(profiles: list[dict]) -> int:
     for p in profiles:
         rows.append({
             "player_id_ws":      p["player_id_ws"],
+            "competition_code":  competition_code,
+            "season_start_year": season_start_year,
             "name_ws":           p.get("name_ws"),
             "full_name_ws":      p.get("full_name_ws"),
             "team_name_ws":      p.get("team_name_ws"),
@@ -517,7 +562,7 @@ def store_profiles(profiles: list[dict]) -> int:
         })
 
     supabase.table("raw_whoscored_player_profiles").upsert(
-        rows, on_conflict="player_id_ws"
+        rows, on_conflict="player_id_ws,season_start_year,competition_code"
     ).execute()
 
     return len(rows)
@@ -539,13 +584,22 @@ def _safe_float(val) -> float | None:
         return None
 
 
-def _get_already_scraped() -> set:
-    """Return set of player_id_ws already in DB — for resume protection."""
+def _get_already_scraped(competition_code: str, season_start_year: int) -> set:
+    """player_id_ws already scraped FOR THIS COMPETITION-SEASON — resume
+    protection.
+
+    Must be scoped: profiles are now keyed (player, season, competition), so
+    an unscoped check would treat a player scraped for last season as done
+    for this one and skip them, leaving the new season permanently empty for
+    everyone who also played the previous one.
+    """
     existing = set()
     offset = 0
     while True:
         res = supabase.table("raw_whoscored_player_profiles") \
             .select("player_id_ws") \
+            .eq("competition_code", competition_code) \
+            .eq("season_start_year", season_start_year) \
             .range(offset, offset + 999) \
             .execute()
         if not res.data:
@@ -560,13 +614,19 @@ def _get_already_scraped() -> set:
 
 # ─── MAIN PIPELINE ───────────────────────────────────────────────────────────
 
-def main():
+def main(competition_code: str = "EPL",
+         season_start_year: int = DEFAULT_SEASON_START_YEAR):
+    comp = competition(competition_code)
     logger.info("=" * 60)
-    logger.info("  LENS SCRAPER — WhoScored Player Profiles (Premier League)")
+    logger.info(f"  LENS SCRAPER — WhoScored Player Profiles "
+                f"({comp['name']} {season_start_year}/{str(season_start_year + 1)[-2:]})")
     logger.info("=" * 60)
 
-    # ── Resume protection ──
-    already_done = _get_already_scraped()
+    teams = teams_for(competition_code, season_start_year)
+    logger.info(f"Teams to scrape: {len(teams)}")
+
+    # ── Resume protection (scoped to this competition-season) ──
+    already_done = _get_already_scraped(competition_code, season_start_year)
     logger.info(f"Already scraped: {len(already_done)} players")
 
     # ── Launch UC browser ──
@@ -591,7 +651,7 @@ def main():
         # ── Phase 1: Scrape all 20 squad pages to collect player IDs ──
         logger.info("Phase 1: Scraping squad pages for all 20 EPL teams...")
         all_players = []
-        for idx, team in enumerate(EPL_TEAMS_2526, 1):
+        for idx, team in enumerate(teams, 1):
             logger.info(f"  [{idx}/20] {team['team_name_ws']}")
             found = scrape_team_squad(driver, team)
             all_players.extend(found)
@@ -650,7 +710,7 @@ def main():
 
             # Flush batch to DB every BATCH_SIZE players
             if len(batch_buffer) >= BATCH_SIZE:
-                saved = store_profiles(batch_buffer)
+                saved = store_profiles(batch_buffer, competition_code, season_start_year)
                 total_saved += saved
                 logger.info(f"  Flushed {saved} profiles to DB (total: {total_saved})")
                 batch_buffer = []
@@ -661,7 +721,7 @@ def main():
 
         # Flush remaining
         if batch_buffer:
-            saved = store_profiles(batch_buffer)
+            saved = store_profiles(batch_buffer, competition_code, season_start_year)
             total_saved += saved
             logger.info(f"Flushed final {saved} profiles (total: {total_saved})")
 
@@ -679,7 +739,7 @@ def main():
                 time.sleep(random.uniform(6, 10))
 
             if retry_buffer:
-                saved = store_profiles(retry_buffer)
+                saved = store_profiles(retry_buffer, competition_code, season_start_year)
                 total_saved += saved
                 logger.info(f"  Retry saved {saved} profiles")
 
@@ -697,11 +757,17 @@ def main():
     except KeyboardInterrupt:
         logger.info("\nInterrupted by user. Flushing buffer before exit...")
         if batch_buffer:
-            store_profiles(batch_buffer)
+            store_profiles(batch_buffer, competition_code, season_start_year)
 
     finally:
         driver.quit()
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(description="WhoScored player profiles scraper")
+    ap.add_argument("--competition", default="EPL",
+                    help="Competition code from the settings registry")
+    ap.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
+                    help="Season starting year, e.g. 2026 for 2026/27")
+    _a = ap.parse_args()
+    main(competition_code=_a.competition, season_start_year=_a.season)

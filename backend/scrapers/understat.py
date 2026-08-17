@@ -29,7 +29,9 @@ from playwright.async_api import async_playwright
 
 from config.settings import (
     US_BASE_URL,
-    US_LEAGUE_URL,
+    DEFAULT_SEASON_START_YEAR,
+    us_league_url,
+    competition,
     US_DELAY_MIN,
     US_DELAY_MAX,
     US_HEADLESS,
@@ -47,7 +49,8 @@ logger = get_logger("scrapers.understat")
 
 # ─── PHASE 1: PLAYER PROFILES FROM LEAGUE PAGE ───────────
 
-async def scrape_player_profiles(page) -> int:
+async def scrape_player_profiles(page, competition_code: str,
+                                  season_start_year: int) -> int:
     """Extract playersData from EPL league page and upsert into
     raw_understat_player_profiles.
 
@@ -57,8 +60,9 @@ async def scrape_player_profiles(page) -> int:
     goals, assists, xA, key_passes, yellow_cards, red_cards, npg, npxG,
     xGChain, xGBuildup.
     """
-    logger.info(f"Phase 1: Loading league page for player profiles: {US_LEAGUE_URL}")
-    await page.goto(US_LEAGUE_URL, wait_until="domcontentloaded", timeout=30000)
+    league_url = us_league_url(competition_code, season_start_year)
+    logger.info(f"Phase 1: Loading league page for player profiles: {league_url}")
+    await page.goto(league_url, wait_until="domcontentloaded", timeout=30000)
     await asyncio.sleep(3)
 
     players_raw = await page.evaluate("""
@@ -114,6 +118,11 @@ async def scrape_player_profiles(page) -> int:
                 "npxg_us":         _safe_float(p.get("npxG")),
                 "xg_chain_us":     _safe_float(p.get("xGChain")),
                 "xg_buildup_us":   _safe_float(p.get("xGBuildup")),
+                # NOT NULL since migration 0046 — these rows are season
+                # aggregates, so without them a new season's scrape would
+                # overwrite the previous one.
+                "competition_code":  competition_code,
+                "season_start_year": season_start_year,
             })
         except Exception as e:
             logger.warning(f"  Skipping malformed player entry: {e}")
@@ -123,7 +132,7 @@ async def scrape_player_profiles(page) -> int:
         for i in range(0, len(rows), US_BATCH_SIZE):
             chunk = rows[i : i + US_BATCH_SIZE]
             supabase.table("raw_understat_player_profiles").upsert(
-                chunk, on_conflict="player_id_us"
+                chunk, on_conflict="player_id_us,season_start_year,competition_code"
             ).execute()
 
     logger.info(f"Phase 1 complete: {len(rows)} player profiles upserted")
@@ -132,7 +141,9 @@ async def scrape_player_profiles(page) -> int:
 
 # ─── PHASE 2: MATCH DISCOVERY + METADATA FROM LEAGUE PAGE ─
 
-async def discover_and_store_matches(page, since_date: str | None = None) -> list[str]:
+async def discover_and_store_matches(page, since_date: str | None = None,
+                                      competition_code: str = "EPL",
+                                      season_start_year: int = DEFAULT_SEASON_START_YEAR) -> list[str]:
     """Extract played match IDs and metadata from datesData JS variable.
 
     Understat embeds match data as hex-encoded JSON:
@@ -154,9 +165,10 @@ async def discover_and_store_matches(page, since_date: str | None = None) -> lis
     else:
         logger.info("Phase 2: Discovering matches and storing metadata...")
 
-    from config.settings import US_SEASON
+    US_SEASON = str(season_start_year)
 
-    await page.goto(US_LEAGUE_URL, wait_until="domcontentloaded", timeout=30000)
+    await page.goto(us_league_url(competition_code, season_start_year),
+                    wait_until="domcontentloaded", timeout=30000)
     await asyncio.sleep(2)
 
     # Extract full match data (not just IDs)
@@ -439,6 +451,8 @@ async def main(
     profiles_only: bool = False,
     matches_only: bool = False,
     since_date: str | None = None,
+    competition_code: str = "EPL",
+    season_start_year: int = DEFAULT_SEASON_START_YEAR,
 ):
     """
     Main entry point with three modes:
@@ -470,10 +484,10 @@ async def main(
         mode = "FULL (profiles + matches + shots)"
 
     logger.info("=" * 60)
-    logger.info("  LENS SCRAPER — Understat (Premier League)")
+    logger.info(f"  LENS SCRAPER — Understat ({competition(competition_code)['name']})")
     logger.info(f"  Mode: {mode}")
     logger.info("=" * 60)
-    logger.info(f"  Season URL: {US_LEAGUE_URL}")
+    logger.info(f"  Season URL: {us_league_url(competition_code, season_start_year)}")
     logger.info("")
 
     async with async_playwright() as p:
@@ -484,10 +498,14 @@ async def main(
 
             # ── Phase 1: Scrape player profiles (skip in matches_only mode) ──
             if not matches_only:
-                profile_count = await scrape_player_profiles(page)
+                profile_count = await scrape_player_profiles(
+                    page, competition_code, season_start_year)
 
             # ── Phase 2: Discover matches and store metadata ──
-            all_match_ids = await discover_and_store_matches(page, since_date=since_date)
+            all_match_ids = await discover_and_store_matches(
+                page, since_date=since_date,
+                competition_code=competition_code,
+                season_start_year=season_start_year)
 
             if profiles_only:
                 logger.info("=" * 60)

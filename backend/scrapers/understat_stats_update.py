@@ -37,6 +37,11 @@ from playwright.async_api import async_playwright
 
 from db.client import supabase
 from utils.logger import get_logger
+from config.settings import (
+    COMPETITIONS,
+    DEFAULT_SEASON_START_YEAR,
+    competition,
+)
 
 log = get_logger("scrapers.understat_stats_update")
 
@@ -45,38 +50,10 @@ log = get_logger("scrapers.understat_stats_update")
 # Understat league slugs and season years.
 # Season year = starting year (2025/26 → "2025")
 #
-LEAGUES = {
-    "EPL": {
-        "name":   "Premier League",
-        "slug":   "EPL",
-        "season": "2025",   # 2025/26 season — update each season
-    },
-    "La_Liga": {
-        "name":   "La Liga",
-        "slug":   "La_liga",
-        "season": "2025",
-    },
-    "Bundesliga": {
-        "name":   "Bundesliga",
-        "slug":   "Bundesliga",
-        "season": "2025",
-    },
-    "Serie_A": {
-        "name":   "Serie A",
-        "slug":   "Serie_A",
-        "season": "2025",
-    },
-    "Ligue_1": {
-        "name":   "Ligue 1",
-        "slug":   "Ligue_1",
-        "season": "2025",
-    },
-    "RFPL": {
-        "name":   "Russian Premier League",
-        "slug":   "RFPL",
-        "season": "2025",
-    },
-}
+# League config now comes from config.settings.COMPETITIONS — the single
+# registry shared by every scraper. This file used to carry its own LEAGUES
+# dict keyed 'La_Liga'/'Serie_A', which drifted from the Transfermarkt and
+# WhoScored scrapers' own copies.
 
 US_BASE_URL = "https://understat.com"
 USER_AGENT  = (
@@ -212,7 +189,8 @@ def parse_player_rows(players_raw: list[dict]) -> list[dict]:
 
 # ─── UPSERT TO SUPABASE ──────────────────────────────────────────────────────
 
-def upsert_player_stats(rows: list[dict]) -> int:
+def upsert_player_stats(rows: list[dict], competition_code: str,
+                         season_start_year: int) -> int:
     """Upsert all rows into raw_understat_player_profiles in batches of 500."""
     if not rows:
         return 0
@@ -220,8 +198,11 @@ def upsert_player_stats(rows: list[dict]) -> int:
     saved = 0
     for i in range(0, len(rows), 500):
         chunk = rows[i:i + 500]
+        for r in chunk:
+            r["competition_code"]  = competition_code
+            r["season_start_year"] = season_start_year
         supabase.table("raw_understat_player_profiles").upsert(
-            chunk, on_conflict="player_id_us"
+            chunk, on_conflict="player_id_us,season_start_year,competition_code"
         ).execute()
         saved += len(chunk)
 
@@ -230,11 +211,13 @@ def upsert_player_stats(rows: list[dict]) -> int:
 
 # ─── MAIN ────────────────────────────────────────────────────────────────────
 
-async def run_async(league: str):
-    league_cfg = LEAGUES.get(league)
-    if not league_cfg:
-        log.error(f"Unknown league '{league}'. Available: {list(LEAGUES.keys())}")
+async def run_async(competition_code: str, season_start_year: int):
+    comp = competition(competition_code)
+    if comp['understat'] is None:
+        log.error(f"{competition_code} has no Understat coverage — use BSD for its xG.")
         return
+    league_cfg = {'name': comp['name'], 'slug': comp['understat'],
+                  'season': str(season_start_year)}
 
     log.info("=" * 60)
     log.info(f"  Understat Stats Update — {league_cfg['name']} {league_cfg['season']}")
@@ -251,7 +234,7 @@ async def run_async(league: str):
     log.info(f"  Parsed {len(rows)} player stat rows")
 
     # Upsert to Supabase
-    saved = upsert_player_stats(rows)
+    saved = upsert_player_stats(rows, competition_code, season_start_year)
     log.info(f"  Upserted {saved} rows to raw_understat_player_profiles")
 
     log.info("=" * 60)
@@ -259,20 +242,19 @@ async def run_async(league: str):
     log.info("=" * 60)
 
 
-def main(league: str = "EPL"):
-    asyncio.run(run_async(league))
+def main(competition_code: str = "EPL",
+         season_start_year: int = DEFAULT_SEASON_START_YEAR):
+    asyncio.run(run_async(competition_code, season_start_year))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Understat Stats Update — fast daily stats refresh via league JSON endpoint"
     )
-    parser.add_argument(
-        "--league",
-        type=str,
-        default="EPL",
-        choices=list(LEAGUES.keys()),
-        help="League to update (default: EPL)",
-    )
+    parser.add_argument("--competition", type=str, default="EPL",
+                        choices=sorted(COMPETITIONS.keys()),
+                        help="Competition code (default: EPL)")
+    parser.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
+                        help="Season starting year, e.g. 2026 for 2026/27")
     args = parser.parse_args()
-    main(league=args.league)
+    main(competition_code=args.competition, season_start_year=args.season)

@@ -36,6 +36,7 @@ import soccerdata as sd
 
 from db.client import supabase
 from utils.logger import get_logger
+from config.settings import competition_for_soccerdata
 
 logger = get_logger("scrapers.whoscored_events")
 
@@ -44,6 +45,9 @@ logger = get_logger("scrapers.whoscored_events")
 COMPETITION = "Premier League"
 SEASON      = "2025"           # soccerdata season key for 2025/26
 LEAGUE      = "ENG-Premier League"
+# Our competition code for whatever LEAGUE is set to above.
+# Raises at import if LEAGUE is not a registered competition.
+COMPETITION_CODE = competition_for_soccerdata(LEAGUE)
 
 BATCH_SIZE    = 500            # events per Supabase upsert call
 SLEEP_RANGE   = (4, 7)         # seconds between matches
@@ -302,6 +306,13 @@ def process_match(game_id: int, match_row) -> None:
             "is_key_pass":        is_key_pass,
             "is_progressive":     is_progressive,
             "is_shot_assist":     is_key_pass,
+            # Derived from this module's own LEAGUE/SEASON constants rather
+            # than passed in, so the tag always matches the data the
+            # soccerdata reader was actually built for. Denormalized in
+            # migration 0047 to avoid a 3-table join on a multi-million-row
+            # table for every league-filtered visualization query.
+            "competition_code":   COMPETITION_CODE,
+            "season_start_year":  int(SEASON),
         })
 
     # ── Batch upsert into raw_whoscored_events_players ──
