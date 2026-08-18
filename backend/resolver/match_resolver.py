@@ -16,11 +16,63 @@ Usage:
 
 import sys
 import argparse
+from functools import lru_cache
 
 from db.client import supabase
 from utils.logger import get_logger
 
 log = get_logger("resolver.match_resolver")
+
+
+# ─── COMPETITION / SEASON DIMENSION ─────────────────────
+#
+# `matches` gained competition_id/season_id FKs in migration 0045. They were
+# backfilled from the legacy competition/season text columns, but nothing
+# WROTE them — so every match inserted after that migration would have had
+# null FKs while the text columns carried on as the real source of truth.
+#
+# Both columns are still written. The text ones stay authoritative until
+# every reader has moved to the FKs; these are the forward path.
+
+
+@lru_cache(maxsize=1)
+def _competition_by_name() -> dict[str, str]:
+    res = supabase.table("competitions").select("competition_id, name, code").execute()
+    lookup: dict[str, str] = {}
+    for r in (res.data or []):
+        lookup[r["name"].strip().lower()] = r["competition_id"]
+        lookup[r["code"].strip().lower()] = r["competition_id"]
+    return lookup
+
+
+@lru_cache(maxsize=1)
+def _season_by_competition_year() -> dict[tuple[str, int], str]:
+    res = supabase.table("seasons").select("season_id, competition_id, start_year").execute()
+    return {(r["competition_id"], int(r["start_year"])): r["season_id"]
+            for r in (res.data or [])}
+
+
+def competition_season_ids(competition: str | None,
+                            season: str | int | None) -> tuple[str | None, str | None]:
+    """(competition_id, season_id) for a competition name/code and a season
+    starting year. Returns (None, None) rather than raising: a missing
+    dimension row must not abort a match insert, since the legacy text
+    columns still carry the same information and can be backfilled later.
+    """
+    if not competition:
+        return None, None
+    comp_id = _competition_by_name().get(str(competition).strip().lower())
+    if not comp_id:
+        log.warning(f"  No competitions row for {competition!r} — leaving FKs null")
+        return None, None
+    try:
+        year = int(str(season)[:4])
+    except (TypeError, ValueError):
+        return comp_id, None
+    season_id = _season_by_competition_year().get((comp_id, year))
+    if not season_id:
+        log.warning(f"  No seasons row for {competition!r} {year} — leaving season_id null")
+    return comp_id, season_id
 
 # ─── TEAM NAME NORMALIZATION ────────────────────────────
 
@@ -64,7 +116,8 @@ def load_existing_match_externals() -> set:
 
 # ─── MAIN RESOLVER ──────────────────────────────────────
 
-def resolve_matches(dry_run: bool = False):
+def resolve_matches(dry_run: bool = False,
+                    competition_name: str = "Premier League"):
     log.info("Loading raw match data...")
     ws_matches = paginated_load("raw_whoscored_matches")
     us_matches = paginated_load("raw_understat_matches")
@@ -152,12 +205,16 @@ def resolve_matches(dry_run: bool = False):
             continue
 
         # Insert canonical match
+        comp_id, season_id = competition_season_ids(
+            ws.get("competition"), ws.get("season"))
         match_row = supabase.table("matches").insert({
             "match_date": ws["match_date"],
             "home_team": ws["home_team"],
             "away_team": ws["away_team"],
             "competition": ws.get("competition"),
             "season": ws.get("season"),
+            "competition_id": comp_id,
+            "season_id": season_id,
             "home_score": home_score,
             "away_score": away_score,
         }).execute()
@@ -205,12 +262,20 @@ def resolve_matches(dry_run: bool = False):
                 us_orphan += 1
                 continue
 
+            # Understat-only orphans. The competition used to be hardcoded
+            # to "Premier League" here, which silently mislabels every
+            # orphan once we cover more than one league — so it now comes
+            # from the caller.
+            comp_id, season_id = competition_season_ids(
+                competition_name, us.get("season_us"))
             match_row = supabase.table("matches").insert({
                 "match_date": us["match_date_us"],
                 "home_team": us["home_team_us"],
                 "away_team": us["away_team_us"],
-                "competition": "Premier League",
+                "competition": competition_name,
                 "season": us.get("season_us"),
+                "competition_id": comp_id,
+                "season_id": season_id,
                 "home_score": us["home_goals_us"],
                 "away_score": us["away_goals_us"],
             }).execute()

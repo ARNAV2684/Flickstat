@@ -34,7 +34,8 @@ Usage:
   python -m scripts.run_pipeline --stats                  Table counts only
 
   python -m scripts.run_pipeline --daily                  Daily update (auto-detects cutoff date)
-  python -m scripts.run_pipeline --daily --league La_Liga  Daily update for La Liga (future)
+  python -m scripts.run_pipeline --competition LALIGA --season 2026
+  python -m scripts.run_pipeline --daily --competition LALIGA
 """
 
 import argparse
@@ -46,10 +47,19 @@ from datetime import datetime
 
 import httpx
 
+from config.settings import COMPETITIONS, DEFAULT_SEASON_START_YEAR, competition
 from db.client import supabase
 from utils.logger import get_logger
 
 log = get_logger("pipeline")
+
+DEFAULT_SEASON = DEFAULT_SEASON_START_YEAR
+
+
+def competition_name_for(code: str) -> str:
+    """Display name for a competition code — what the legacy
+    matches.competition text column stores."""
+    return competition(code)["name"]
 
 STEP_NAMES = {
     1:  "Transfermarkt Scraper",
@@ -201,29 +211,34 @@ def get_latest_match_date() -> str | None:
 
 # ─── FULL PIPELINE STEP RUNNERS ──────────────────────────────────────────────
 
-async def run_step_1():
+async def run_step_1(competition: str = "EPL", season: int = DEFAULT_SEASON):
     from scrapers.transfermarkt import main as tm_main
-    await tm_main()
+    await tm_main(competition_code=competition, season_start_year=season)
 
 
-def run_step_2():
+def run_step_2(competition: str = "EPL", season: int = DEFAULT_SEASON):
     from scrapers.whoscored_profiles import main as ws_profiles_main
-    ws_profiles_main()
+    ws_profiles_main(competition_code=competition, season_start_year=season)
 
 
 def run_step_3(since_date: str | None = None):
+    # whoscored_events builds its soccerdata reader from module-level
+    # constants, so it is configured there rather than per call. Its event
+    # rows are tagged from those same constants, so it cannot mistag.
     from scrapers.whoscored_events import main as ws_events_main
     ws_events_main(since_date=since_date)
 
 
-async def run_step_4(matches_only: bool = False, since_date: str | None = None):
+async def run_step_4(matches_only: bool = False, since_date: str | None = None,
+                     competition: str = "EPL", season: int = DEFAULT_SEASON):
     from scrapers.understat import main as us_main
-    await us_main(matches_only=matches_only, since_date=since_date)
+    await us_main(matches_only=matches_only, since_date=since_date,
+                  competition_code=competition, season_start_year=season)
 
 
-def run_step_5(dry_run: bool = False):
+def run_step_5(dry_run: bool = False, season: int = DEFAULT_SEASON):
     from resolver.team_resolver import resolve_teams
-    resolve_teams(dry_run=dry_run)
+    resolve_teams(dry_run=dry_run, season_start_year=season)
 
 
 def run_step_6(phase: str | None = None):
@@ -241,9 +256,10 @@ def run_step_8():
     manual_merges()
 
 
-def run_step_9(dry_run: bool = False):
+def run_step_9(dry_run: bool = False, competition: str = "EPL"):
     from resolver.match_resolver import resolve_matches
-    resolve_matches(dry_run=dry_run)
+    resolve_matches(dry_run=dry_run,
+                    competition_name=competition_name_for(competition))
 
 
 def run_step_10(dry_run: bool = False):
@@ -254,10 +270,10 @@ def run_step_10(dry_run: bool = False):
 
 # ─── DAILY UPDATE STEP RUNNERS ───────────────────────────────────────────────
 
-def run_daily_step_1(league: str = "EPL"):
+def run_daily_step_1(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """WhoScored stats update — UPSERT all player season totals."""
     from scrapers.whoscored_stats_update import main as ws_stats_main
-    ws_stats_main(league=league)
+    ws_stats_main(competition_code=competition, season_start_year=season)
 
 
 def run_daily_step_2(since_date: str | None = None):
@@ -266,16 +282,18 @@ def run_daily_step_2(since_date: str | None = None):
     ws_events_main(since_date=since_date)
 
 
-async def run_daily_step_3(league: str = "EPL"):
+async def run_daily_step_3(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """Understat stats update — UPSERT all player xG/xA totals."""
     from scrapers.understat_stats_update import run_async as us_stats_run
-    await us_stats_run(league=league)
+    await us_stats_run(competition, season)
 
 
-async def run_daily_step_4(since_date: str | None = None):
+async def run_daily_step_4(since_date: str | None = None,
+                            competition: str = "EPL", season: int = DEFAULT_SEASON):
     """Understat shots — INSERT new match shots since cutoff date."""
     from scrapers.understat import main as us_main
-    await us_main(matches_only=True, since_date=since_date)
+    await us_main(matches_only=True, since_date=since_date,
+                  competition_code=competition, season_start_year=season)
 
 
 def run_daily_step_5():
@@ -369,6 +387,8 @@ async def run_pipeline(
     steps: list[int],
     dry_run: bool = False,
     phase: str | None = None,
+    competition_code: str = "EPL",
+    season: int = DEFAULT_SEASON,
 ):
     started_at = datetime.now()
     log.info("")
@@ -377,6 +397,7 @@ async def run_pipeline(
     log.info(f"║  Started:  {started_at.strftime('%Y-%m-%d %H:%M:%S')}                           ║")
     log.info(f"║  Steps:    {', '.join(str(s) for s in steps):<48} ║")
     log.info(f"║  Dry-run:  {'YES' if dry_run else 'NO':<48} ║")
+    log.info(f"║  Comp:     {competition_code + ' ' + str(season):<48} ║")
     log.info("╚══════════════════════════════════════════════════════════╝")
 
     _check_dependencies(steps)
@@ -389,15 +410,15 @@ async def run_pipeline(
 
         try:
             if step == 1:
-                await run_step_1()
+                await run_step_1(competition=competition_code, season=season)
             elif step == 2:
-                run_step_2()
+                run_step_2(competition=competition_code, season=season)
             elif step == 3:
                 run_step_3()
             elif step == 4:
-                await run_step_4()
+                await run_step_4(competition=competition_code, season=season)
             elif step == 5:
-                run_step_5(dry_run=dry_run)
+                run_step_5(dry_run=dry_run, season=season)
             elif step == 6:
                 run_step_6(phase=phase)
             elif step == 7:
@@ -411,7 +432,7 @@ async def run_pipeline(
                 else:
                     run_step_8()
             elif step == 9:
-                run_step_9(dry_run=dry_run)
+                run_step_9(dry_run=dry_run, competition=competition_code)
             elif step == 10:
                 run_step_10(dry_run=dry_run)
             else:
@@ -442,7 +463,8 @@ async def run_pipeline(
 
 # ─── DAILY PIPELINE ──────────────────────────────────────────────────────────
 
-async def run_daily(league: str = "EPL", dry_run: bool = False):
+async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
+                    season: int = DEFAULT_SEASON):
     """
     Daily incremental update pipeline.
 
@@ -491,7 +513,7 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
                 if dry_run:
                     log.info("  [dry-run] Skipping WhoScored stats update")
                 else:
-                    run_daily_step_1(league=league)
+                    run_daily_step_1(competition=competition_code, season=season)
 
             elif step == 2:
                 if dry_run:
@@ -503,13 +525,14 @@ async def run_daily(league: str = "EPL", dry_run: bool = False):
                 if dry_run:
                     log.info("  [dry-run] Skipping Understat stats update")
                 else:
-                    await run_daily_step_3(league=league)
+                    await run_daily_step_3(competition=competition_code, season=season)
 
             elif step == 4:
                 if dry_run:
                     log.info(f"  [dry-run] Would scrape US shots since {us_shots_since}")
                 else:
-                    await run_daily_step_4(since_date=us_shots_since)
+                    await run_daily_step_4(since_date=us_shots_since,
+                                           competition=competition_code, season=season)
 
             elif step == 5:
                 if dry_run:
@@ -637,7 +660,7 @@ Examples:
   python -m scripts.run_pipeline --stats              Table counts only
 
   python -m scripts.run_pipeline --daily              Daily update (EPL, auto-detect date)
-  python -m scripts.run_pipeline --daily --league La_Liga  Daily update for La Liga
+  python -m scripts.run_pipeline --daily --competition LALIGA
         """,
     )
     parser.add_argument(
@@ -652,10 +675,17 @@ Examples:
         help="Run daily incremental update (auto-detects cutoff date)",
     )
     parser.add_argument(
-        "--league",
+        "--competition",
         type=str,
         default="EPL",
-        help="League to update in --daily mode (default: EPL)",
+        choices=sorted(COMPETITIONS.keys()),
+        help="Competition code from the settings registry (default: EPL)",
+    )
+    parser.add_argument(
+        "--season",
+        type=int,
+        default=DEFAULT_SEASON,
+        help=f"Season starting year, e.g. 2026 for 2026/27 (default: {DEFAULT_SEASON})",
     )
     parser.add_argument(
         "--dry-run",
@@ -681,7 +711,8 @@ Examples:
         return
 
     if args.daily:
-        asyncio.run(run_daily(league=args.league, dry_run=args.dry_run))
+        asyncio.run(run_daily(competition_code=args.competition,
+                              dry_run=args.dry_run, season=args.season))
         return
 
     steps = [int(s.strip()) for s in args.steps.split(",")]
@@ -690,7 +721,8 @@ Examples:
         log.error(f"Invalid step numbers: {invalid}. Valid steps: 1–10")
         sys.exit(1)
 
-    asyncio.run(run_pipeline(steps, dry_run=args.dry_run, phase=args.phase))
+    asyncio.run(run_pipeline(steps, dry_run=args.dry_run, phase=args.phase,
+                             competition_code=args.competition, season=args.season))
 
 
 if __name__ == "__main__":

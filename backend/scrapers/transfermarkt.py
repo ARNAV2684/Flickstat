@@ -1,13 +1,16 @@
 """
 Lens Data Platform — Script 1: Transfermarkt Scraper
 =====================================================
-Target:  Premier League players (all clubs)
+Target:  Squad + player identity for any competition in the registry
 Output:  raw_transfermarkt_players + raw_transfermarkt_teams
-Method:  Playwright (async) — club pages + individual player profiles
+Method:  Playwright (async) — competition page -> club pages -> player profiles
 
 Usage:
-    python -m scrapers.transfermarkt              # Full run (teams + players)
-    python -m scrapers.transfermarkt --teams-only  # Just scrape team metadata
+    python -m scrapers.transfermarkt --competition EPL
+    python -m scrapers.transfermarkt --competition LALIGA --season 2026
+    python -m scrapers.transfermarkt --competition EPL --teams-only
+    python -m scrapers.transfermarkt --competition LALIGA --discover-only
+    python -m scrapers.transfermarkt --verify-discovery      # self-test, no DB writes
 
 Requires:
     pip install -r requirements.txt
@@ -24,46 +27,15 @@ from config.settings import (
     TM_PAGE_DELAY,
     TM_HEADLESS,
     USER_AGENT,
+    DEFAULT_SEASON_START_YEAR,
+    competition,
+    tm_competition_url,
 )
 from db.client import supabase
 from utils.helpers import parse_dob_age, parse_market_value, safe_text
 from utils.logger import get_logger
 
 logger = get_logger("scrapers.transfermarkt")
-
-
-# ─── HARDCODED CLUB LIST (EPL 2025/26) ─────────────────
-# TM club IDs are stable and never change. Hardcoding avoids the bug where
-# scraping td.hauptlink links from the league page produced mismatched
-# club_id ↔ squad page pairings (see knownissues.md — TM-001).
-#
-# To update for a new season: add/remove promoted/relegated clubs,
-# verify club_id on transfermarkt.com (URL contains /verein/{club_id}/).
-
-TM_SEASON = "2025"  # Starting year of 2025/26 season
-
-EPL_CLUBS = [
-    {"club_id": "11",   "club_name": "Arsenal",              "slug": "arsenal"},
-    {"club_id": "873",  "club_name": "Aston Villa",          "slug": "aston-villa"},
-    {"club_id": "931",  "club_name": "AFC Bournemouth",      "slug": "afc-bournemouth"},
-    {"club_id": "1132", "club_name": "Brentford FC",         "slug": "brentford-fc"},
-    {"club_id": "1237", "club_name": "Brighton & Hove Albion","slug": "brighton-hove-albion"},
-    {"club_id": "543",  "club_name": "Burnley FC",           "slug": "burnley-fc"},
-    {"club_id": "631",  "club_name": "Chelsea FC",           "slug": "chelsea-fc"},
-    {"club_id": "405",  "club_name": "Crystal Palace",       "slug": "crystal-palace"},
-    {"club_id": "29",   "club_name": "Everton FC",           "slug": "everton-fc"},
-    {"club_id": "1148", "club_name": "Fulham FC",            "slug": "fulham-fc"},
-    {"club_id": "399",  "club_name": "Leeds United",         "slug": "leeds-united"},
-    {"club_id": "31",   "club_name": "Liverpool FC",         "slug": "liverpool-fc"},
-    {"club_id": "281",  "club_name": "Manchester City",      "slug": "manchester-city"},
-    {"club_id": "985",  "club_name": "Manchester United",    "slug": "manchester-united"},
-    {"club_id": "989",  "club_name": "Newcastle United",     "slug": "newcastle-united"},
-    {"club_id": "703",  "club_name": "Nottingham Forest",    "slug": "nottingham-forest"},
-    {"club_id": "289",  "club_name": "Sunderland AFC",       "slug": "sunderland-afc"},
-    {"club_id": "148",  "club_name": "Tottenham Hotspur",    "slug": "tottenham-hotspur"},
-    {"club_id": "379",  "club_name": "West Ham United",      "slug": "west-ham-united"},
-    {"club_id": "762",  "club_name": "Wolverhampton Wanderers","slug": "wolverhampton-wanderers"},
-]
 
 
 # ─── HELPERS ────────────────────────────────────────────
@@ -76,26 +48,208 @@ def extract_club_id_from_url(club_url: str) -> str | None:
     return match.group(1) if match else None
 
 
-# ─── PHASE 1: BUILD CLUB URLS FROM HARDCODED LIST ──────
+# A club link on a TM competition page looks like:
+#   /fc-barcelona/startseite/verein/131/saison_id/2026
+# Slug and id are captured from the SAME href in one match — which is the
+# whole point (see discover_clubs).
+CLUB_HREF_RE = re.compile(r"^/([^/]+)/startseite/verein/(\d+)")
 
-def get_club_urls() -> list[dict]:
-    """Build club URL list from the hardcoded EPL_CLUBS constant.
-    Returns list of: [{ 'url': str, 'club_id': str, 'club_name': str }]
 
-    Previously this scraped td.hauptlink links from the TM league page,
-    but that produced mismatched club_id/squad pairings for 8 clubs.
-    Hardcoding is bulletproof since TM club IDs are permanent.
+def club_squad_url(slug: str, club_id: str, season_start_year: int) -> str:
+    return f"{TM_BASE_URL}/{slug}/startseite/verein/{club_id}/saison_id/{season_start_year}"
+
+
+async def accept_consent(page) -> None:
+    """Dismiss Transfermarkt's Sourcepoint consent modal.
+
+    Ported from wc/scrapers/transfermarkt.py, where it's proven against the
+    same site. This scraper never needed it before: club discovery was
+    hardcoded, so it went straight to squad pages with a human watching
+    (TM_HEADLESS = False) to dismiss anything that appeared. Discovery loads
+    the competition page first, and a fresh context gets gated there — so
+    the modal has to be handled in code.
     """
-    clubs = []
-    for c in EPL_CLUBS:
-        url = f"{TM_BASE_URL}/{c['slug']}/startseite/verein/{c['club_id']}/saison_id/{TM_SEASON}"
-        clubs.append({
-            "url": url,
-            "club_id": c["club_id"],
-            "club_name": c["club_name"],
-        })
-    logger.info(f"Loaded {len(clubs)} clubs from hardcoded list")
+    frame = page.frame_locator("iframe[id^='sp_message_iframe']")
+    for sel in ("button[title='Accept & continue']", "button:has-text('Accept')",
+                "button:has-text('Akzeptieren')"):
+        try:
+            loc = frame.locator(sel).first
+            await loc.wait_for(state="visible", timeout=4000)
+            await loc.click(timeout=4000)
+            await page.wait_for_timeout(2000)
+            logger.info(f"consent: accepted via {sel!r}")
+            return
+        except Exception:
+            continue
+    logger.info("consent: no modal (already accepted or absent)")
+
+
+# ─── PHASE 1: DISCOVER CLUBS FROM THE COMPETITION PAGE ──
+
+async def discover_clubs(page, competition_code: str,
+                          season_start_year: int) -> list[dict]:
+    """Read the competition page and return its clubs.
+
+    Why this is safe where the original wasn't (TM-001):
+
+    The old version collected every `td.hauptlink a` on the page into one
+    flat list and deduped by club_id. Rows contain several anchors, so the
+    first link seen for a given club_id could come from a different row's
+    context — which is how eight clubs ended up rotated into each other.
+    The name came from one place and the id from another, and nothing tied
+    them together.
+
+    Here, both the slug and the club_id are parsed out of a SINGLE href, in
+    a single regex match, scoped to one row. There is no pairing step, so
+    there is nothing to desync: if the href is right, both fields are right,
+    and if it's wrong we skip the row entirely. Dedup happens only after
+    the id has been derived from the href it belongs to.
+    """
+    url = tm_competition_url(competition_code, season_start_year)
+    logger.info(f"Discovering clubs: {url}")
+    await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    await accept_consent(page)
+    await asyncio.sleep(TM_PAGE_DELAY)
+
+    rows = await page.locator("table.items > tbody > tr").all()
+    clubs: list[dict] = []
+    seen: set[str] = set()
+
+    for row in rows:
+        try:
+            # Scan this row's anchors only. Don't assume which cell holds
+            # the club link — TM's column layout differs between domestic
+            # league and cup competition pages.
+            anchors = await row.locator("a").all()
+            for a in anchors:
+                href = await a.get_attribute("href")
+                if not href:
+                    continue
+                m = CLUB_HREF_RE.match(href)
+                if not m:
+                    continue
+
+                slug, club_id = m.group(1), m.group(2)
+                if club_id in seen:
+                    break          # already have this club — next row
+
+                # Prefer the anchor's title (TM puts the full club name
+                # there); inner_text is empty for crest-image links.
+                name = (await a.get_attribute("title")) or ""
+                name = name.strip() or (await a.inner_text()).strip()
+                if not name:
+                    continue
+
+                seen.add(club_id)
+                clubs.append({
+                    "club_id": club_id,
+                    "club_name": name,
+                    "slug": slug,
+                    "url": club_squad_url(slug, club_id, season_start_year),
+                })
+                break
+
+        except Exception as e:
+            logger.warning(f"Club row parse error: {e}")
+            continue
+
+    logger.info(f"Discovered {len(clubs)} clubs for {competition_code}")
     return clubs
+
+
+def _norm_club_name(name: str) -> str:
+    """Loose club-name key. Transfermarkt renders the same club with varying
+    affixes across pages ('Arsenal' / 'Arsenal FC', 'AFC Bournemouth' /
+    'Bournemouth'), so compare on the distinctive part only."""
+    s = re.sub(r"[^a-z0-9 ]", " ", name.lower())
+    drop = {"fc", "afc", "cf", "sc", "ac", "club", "united", "city", "and", "the"}
+    return " ".join(w for w in s.split() if w not in drop).strip()
+
+
+async def verify_discovery(page, competition_code: str,
+                            season_start_year: int) -> bool:
+    """Cross-check every discovered club against Transfermarkt itself.
+
+    For each club, navigate to the club profile BY ID ONLY
+    (/x/startseite/verein/<id>) and confirm the page Transfermarkt serves is
+    the club discovery paired that id with. Two independent code paths — a
+    league-table parse versus a direct id lookup — so agreement is real
+    evidence, not the parser marking its own homework.
+
+    This replaced a static known-good fixture. The fixture was the previous
+    hardcoded club list, and it turned out to encode the TM-001 club-id
+    corruption itself: it claimed 405 = Crystal Palace where Transfermarkt
+    says 405 = Aston Villa. Checking against live Transfermarkt has no such
+    problem, and works for leagues we have no fixture for.
+
+    Touches no database.
+    """
+    logger.info(f"Verifying discovery for {competition_code} {season_start_year}...")
+    found = await discover_clubs(page, competition_code, season_start_year)
+    if not found:
+        logger.error("  FAIL — discovery returned no clubs")
+        return False
+
+    async def probe_title(club_id: str) -> str:
+        """Club name Transfermarkt serves for this id alone. Empty string
+        means the probe didn't land (rate limit / block), NOT a wrong club —
+        the two must not be conflated."""
+        # Deliberately a junk slug: we're testing what the ID alone resolves
+        # to. Transfermarkt honours the slug when it's present, which is
+        # exactly how the original id/name drift stayed hidden.
+        probe = f"{TM_BASE_URL}/x/startseite/verein/{club_id}"
+        for attempt in range(3):
+            try:
+                await page.goto(probe, wait_until="domcontentloaded", timeout=45000)
+                await asyncio.sleep(TM_PAGE_DELAY)
+                title = (await page.title()).split("|")[0].split("-")[0].strip()
+                if title:
+                    return title
+            except Exception:
+                pass
+            # Empty title in a run of otherwise-fine probes is TM throttling.
+            # Back off progressively rather than reporting a false mismatch.
+            await asyncio.sleep(5 * (attempt + 1))
+        return ""
+
+    mismatches: list[str] = []
+    inconclusive: list[str] = []
+
+    for i, c in enumerate(found):
+        title = await probe_title(c["club_id"])
+        label = f"  [{i+1}/{len(found)}] "
+
+        if not title:
+            logger.warning(f"{label}?? {c['club_id']:>6}  {c['club_name']} "
+                            f"— could not reach club page (rate limited?)")
+            inconclusive.append(f"{c['club_id']} ({c['club_name']})")
+            continue
+
+        a, b = _norm_club_name(c["club_name"]), _norm_club_name(title)
+        if a and b and (a in b or b in a):
+            logger.info(f"{label}ok  {c['club_id']:>6}  {c['club_name']}")
+        else:
+            logger.error(f"{label}MISMATCH  {c['club_id']:>6}  "
+                          f"discovery said {c['club_name']!r}, id resolves to {title!r}")
+            mismatches.append(f"{c['club_id']}: {c['club_name']!r} vs {title!r}")
+
+    verified = len(found) - len(mismatches) - len(inconclusive)
+
+    if mismatches:
+        logger.error(f"  FAIL — {len(mismatches)} club(s) mispaired, "
+                      f"{verified} verified, {len(inconclusive)} unreachable")
+        return False
+
+    if inconclusive:
+        # Nothing was wrong; some clubs just couldn't be reached. Report it
+        # honestly instead of claiming a clean pass or a false failure.
+        logger.warning(f"  PARTIAL — {verified}/{len(found)} verified, no mismatches. "
+                        f"Unreachable: {', '.join(inconclusive)}")
+        logger.warning("  Re-run to check the remainder before trusting a new league.")
+        return False
+
+    logger.info(f"  PASS — all {len(found)} clubs verified against Transfermarkt")
+    return True
 
 
 # ─── PHASE 2: GET PLAYER LIST FROM CLUB SQUAD PAGE ─────
@@ -185,14 +339,21 @@ async def enrich_from_profile(page, player: dict) -> dict:
 
 # ─── PHASE 4: STORE IN SUPABASE ────────────────────────
 
-def store_teams(clubs: list[dict], league: str = "Premier League", country: str = "England") -> int:
-    """Upsert clubs into raw_transfermarkt_teams."""
+def store_teams(clubs: list[dict], competition_code: str) -> int:
+    """Upsert clubs into raw_transfermarkt_teams.
+
+    League and country come from the competition registry rather than
+    EPL-shaped defaults. country is None for continental competitions —
+    UCL clubs span many countries, so it can't be derived from the
+    competition itself.
+    """
+    comp = competition(competition_code)
     rows = [
         {
             "club_id_tm": c["club_id"],
             "name_tm": c["club_name"],
-            "league_tm": league,
-            "country_tm": country,
+            "league_tm": comp["name"],
+            "country_tm": comp.get("country"),
         }
         for c in clubs
     ]
@@ -230,9 +391,19 @@ def store_players(players: list[dict]) -> int:
 
 # ─── MAIN PIPELINE ─────────────────────────────────────
 
-async def main(teams_only: bool = False):
+async def main(competition_code: str = "EPL",
+               season_start_year: int = DEFAULT_SEASON_START_YEAR,
+               teams_only: bool = False,
+               discover_only: bool = False,
+               verify: bool = False):
+    comp = competition(competition_code) if not verify else None
+
     logger.info("=" * 60)
-    logger.info("  LENS SCRAPER — Transfermarkt (Premier League)")
+    if verify:
+        logger.info("  LENS SCRAPER — Transfermarkt (discovery self-test)")
+    else:
+        logger.info(f"  LENS SCRAPER — Transfermarkt ({comp['name']} {season_start_year}/"
+                     f"{str(season_start_year + 1)[-2:]})")
     logger.info("=" * 60)
 
     async with async_playwright() as p:
@@ -241,18 +412,49 @@ async def main(teams_only: bool = False):
         page = await context.new_page()
 
         try:
-            # Phase 1: Get all clubs (hardcoded — no scraping needed)
-            clubs = get_club_urls()
+            # Self-test mode: prove the rewritten discovery reproduces the
+            # hand-verified EPL 2025/26 list. No database writes.
+            if verify:
+                ok = await verify_discovery(page, competition_code, season_start_year)
+                logger.info("=" * 60)
+                return 0 if ok else 1
+
+            # Phase 1: discover clubs from the competition page
+            clubs = await discover_clubs(page, competition_code, season_start_year)
+            if not clubs:
+                logger.error("No clubs discovered — aborting before any DB write.")
+                return 1
+
+            # Discovery preview: print what we found and stop. Worth running
+            # once per new competition before committing to a multi-hour
+            # scrape, given TM-001's history.
+            if discover_only:
+                logger.info("-" * 60)
+                for c in clubs:
+                    logger.info(f"  {c['club_id']:>6}  {c['club_name']:<32} {c['slug']}")
+                logger.info("-" * 60)
+                logger.info(f"  {len(clubs)} clubs — no data written (--discover-only)")
+                logger.info("=" * 60)
+                return 0
 
             # Always store team metadata
-            teams_saved = store_teams(clubs)
+            teams_saved = store_teams(clubs, competition_code)
             logger.info(f"Saved {teams_saved} teams to raw_transfermarkt_teams")
 
             if teams_only:
                 logger.info("=" * 60)
                 logger.info(f"  DONE (teams-only) — {teams_saved} teams saved")
+                # raw_transfermarkt_teams now holds this run's club ids while
+                # raw_transfermarkt_players still holds the previous run's.
+                # The player resolver reads team names from the former and
+                # club ids from the latter, so running it against this state
+                # would mislabel squads. Only an issue if the two runs
+                # disagree on ids — which is exactly the case right after the
+                # discovery fix.
+                logger.warning("  teams-only leaves teams/players out of step — "
+                                "run a full scrape before the player resolver.")
                 logger.info("=" * 60)
-                return
+                return 0
 
             total_saved = 0
 
@@ -293,9 +495,11 @@ async def main(teams_only: bool = False):
             logger.info("=" * 60)
             logger.info(f"  DONE — {total_saved} total players saved")
             logger.info("=" * 60)
+            return 0
 
         except Exception as e:
             logger.error(f"Critical error: {e}")
+            return 1
 
         finally:
             await browser.close()
@@ -303,7 +507,21 @@ async def main(teams_only: bool = False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Transfermarkt Scraper")
+    parser.add_argument("--competition", default="EPL",
+                        help="Competition code from the settings registry (EPL, LALIGA, ...)")
+    parser.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
+                        help="Season starting year, e.g. 2026 for 2026/27")
     parser.add_argument("--teams-only", action="store_true",
                         help="Only scrape team metadata (skip player profiles)")
+    parser.add_argument("--discover-only", action="store_true",
+                        help="Print the discovered clubs and exit — no DB writes")
+    parser.add_argument("--verify-discovery", action="store_true",
+                        help="Self-test discovery against the EPL 2025/26 known-good list")
     args = parser.parse_args()
-    asyncio.run(main(teams_only=args.teams_only))
+    raise SystemExit(asyncio.run(main(
+        competition_code=args.competition,
+        season_start_year=args.season,
+        teams_only=args.teams_only,
+        discover_only=args.discover_only,
+        verify=args.verify_discovery,
+    )) or 0)

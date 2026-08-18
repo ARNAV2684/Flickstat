@@ -91,41 +91,61 @@ DEFAULT_SEASON_START_YEAR = 2026        # 2026/27
 COMPETITIONS = {
     "EPL": {
         "name": "Premier League",
+        "country": "England",
         "transfermarkt": {"slug": "premier-league", "id": "GB1"},
-        "whoscored": "Regions/252/Tournaments/2/England-Premier-League",
+        "whoscored": {"region_id": 252, "tournament_id": 2,
+                      "slug": "England-Premier-League"},
         "understat": "EPL",
+        "soccerdata": "ENG-Premier League",
     },
     "LALIGA": {
         "name": "La Liga",
+        "country": "Spain",
         "transfermarkt": {"slug": "laliga", "id": "ES1"},
-        "whoscored": "Regions/206/Tournaments/4/Spain-LaLiga",
+        "whoscored": {"region_id": 206, "tournament_id": 4,
+                      "slug": "Spain-LaLiga"},
         "understat": "La_liga",
+        "soccerdata": "ESP-La Liga",
     },
     "BUNDESLIGA": {
         "name": "Bundesliga",
+        "country": "Germany",
         "transfermarkt": {"slug": "bundesliga", "id": "L1"},
-        "whoscored": "Regions/81/Tournaments/3/Germany-Bundesliga",
+        "whoscored": {"region_id": 81, "tournament_id": 3,
+                      "slug": "Germany-Bundesliga"},
         "understat": "Bundesliga",
+        "soccerdata": "GER-Bundesliga",
     },
     "SERIEA": {
         "name": "Serie A",
+        "country": "Italy",
         "transfermarkt": {"slug": "serie-a", "id": "IT1"},
-        "whoscored": "Regions/108/Tournaments/5/Italy-Serie-A",
+        "whoscored": {"region_id": 108, "tournament_id": 5,
+                      "slug": "Italy-Serie-A"},
         "understat": "Serie_A",
+        "soccerdata": "ITA-Serie A",
     },
     "LIGUE1": {
         "name": "Ligue 1",
+        "country": "France",
         "transfermarkt": {"slug": "ligue-1", "id": "FR1"},
-        "whoscored": "Regions/74/Tournaments/22/France-Ligue-1",
+        "whoscored": {"region_id": 74, "tournament_id": 22,
+                      "slug": "France-Ligue-1"},
         "understat": "Ligue_1",
+        "soccerdata": "FRA-Ligue 1",
     },
     "UCL": {
         "name": "Champions League",
+        # None on purpose: UCL clubs span many countries, so country has to
+        # come per-club, not from the competition.
+        "country": None,
         # Continental cups use /pokalwettbewerb/ rather than /wettbewerb/,
         # same as the World Cup hub above.
         "transfermarkt": {"slug": "uefa-champions-league", "id": "CL", "cup": True},
-        "whoscored": "Regions/250/Tournaments/12/Europe-Champions-League",
+        "whoscored": {"region_id": 250, "tournament_id": 12,
+                      "slug": "Europe-Champions-League"},
         "understat": None,
+        "soccerdata": None,
     },
 }
 
@@ -142,14 +162,45 @@ def competition(code: str) -> dict:
         ) from None
 
 
-def tm_competition_url(code: str) -> str:
+def tm_competition_url(code: str, season_start_year: int | None = None) -> str:
+    """Competition page URL. Without an explicit season Transfermarkt serves
+    the CURRENT season's club list, which silently gives you the wrong clubs
+    when scraping a past season — so the season is always pinned."""
     c = competition(code)["transfermarkt"]
     kind = "pokalwettbewerb" if c.get("cup") else "wettbewerb"
-    return f"{TM_BASE_URL}/{c['slug']}/startseite/{kind}/{c['id']}"
+    year = season_start_year or DEFAULT_SEASON_START_YEAR
+    return f"{TM_BASE_URL}/{c['slug']}/startseite/{kind}/{c['id']}/plus/?saison_id={year}"
 
 
 def ws_competition_url(code: str) -> str:
-    return f"{WS_BASE_URL}/{competition(code)['whoscored']}"
+    w = competition(code)["whoscored"]
+    return (f"{WS_BASE_URL}/Regions/{w['region_id']}"
+            f"/Tournaments/{w['tournament_id']}/{w['slug']}")
+
+
+def ws_tournament_url(code: str) -> str:
+    """Slug-less form. WhoScored's JS config (used to auto-detect stageId)
+    is served from this shorter path."""
+    w = competition(code)["whoscored"]
+    return f"{WS_BASE_URL}/Regions/{w['region_id']}/Tournaments/{w['tournament_id']}/"
+
+
+def competition_for_soccerdata(sd_league: str) -> str:
+    """Reverse lookup: soccerdata league key -> our competition code.
+
+    whoscored_events.py builds its soccerdata reader at module level from a
+    module constant, so rather than half-parameterise it (and risk tagging
+    rows with a competition the reader isn't actually reading), the event
+    tag is DERIVED from whatever that constant is set to. Self-consistent by
+    construction.
+    """
+    for code, cfg in COMPETITIONS.items():
+        if cfg.get("soccerdata") == sd_league:
+            return code
+    raise ValueError(
+        f"No competition registered for soccerdata league {sd_league!r}. "
+        f"Known: {[c.get('soccerdata') for c in COMPETITIONS.values() if c.get('soccerdata')]}"
+    )
 
 
 def us_league_url(code: str, season_start_year: int | None = None) -> str:

@@ -34,6 +34,11 @@ from seleniumbase import Driver
 
 from db.client import supabase
 from utils.logger import get_logger
+from config.settings import (
+    COMPETITIONS,
+    DEFAULT_SEASON_START_YEAR,
+    competition,
+)
 
 log = get_logger("scrapers.whoscored_stats_update")
 
@@ -49,53 +54,10 @@ log = get_logger("scrapers.whoscored_stats_update")
 #   1. Open WhoScored league page in browser
 #   2. Run: require.config.params['args'].stageId in console
 #
-LEAGUES = {
-    "EPL": {
-        "name":          "Premier League",
-        "region_id":     252,
-        "tournament_id": 2,
-        "season_id":     10743,   # 2025/26 season — update each season
-        "stage_id":      22706,   # 2025/26 stage  — update each season
-        "team_ids": [             # All 20 teams in the league
-            "13",  "24",  "183", "189", "211",
-            "184", "15",  "162", "31",  "170",
-            "19",  "26",  "167", "32",  "23",
-            "174", "16",  "30",  "29",  "161",
-        ],
-    },
-    "La_Liga": {
-        "name":          "La Liga",
-        "region_id":     206,
-        "tournament_id": 4,
-        "season_id":     None,    # Fill in when adding La Liga
-        "stage_id":      None,
-        "team_ids":      [],
-    },
-    "Bundesliga": {
-        "name":          "Bundesliga",
-        "region_id":     81,
-        "tournament_id": 3,
-        "season_id":     None,
-        "stage_id":      None,
-        "team_ids":      [],
-    },
-    "Serie_A": {
-        "name":          "Serie A",
-        "region_id":     108,
-        "tournament_id": 5,
-        "season_id":     None,
-        "stage_id":      None,
-        "team_ids":      [],
-    },
-    "Ligue_1": {
-        "name":          "Ligue 1",
-        "region_id":     74,
-        "tournament_id": 22,
-        "season_id":     None,
-        "stage_id":      None,
-        "team_ids":      [],
-    },
-}
+# League config now comes from config.settings.COMPETITIONS — the single
+# registry shared by every scraper. The local LEAGUES dict this replaces
+# also carried season_id and team_ids, both dead config: season_id is read
+# from the scraped response, and team_ids was never referenced.
 
 WS_BASE_URL = "https://www.whoscored.com"
 
@@ -250,7 +212,8 @@ def _parse_summary_rows(rows: list[dict]) -> dict[str, dict]:
 
 # ─── UPSERT TO SUPABASE ──────────────────────────────────────────────────────
 
-def _upsert_players(players: dict[str, dict]) -> int:
+def _upsert_players(players: dict[str, dict], competition_code: str,
+                     season_start_year: int) -> int:
     """
     Upsert stats into raw_whoscored_player_profiles.
     Only updates the stat columns — never touches dob_ws, height_ws etc.
@@ -275,8 +238,11 @@ def _upsert_players(players: dict[str, dict]) -> int:
     saved = 0
     for i in range(0, len(rows), 100):
         chunk = rows[i:i + 100]
+        for r in chunk:
+            r["competition_code"]  = competition_code
+            r["season_start_year"] = season_start_year
         supabase.table("raw_whoscored_player_profiles").upsert(
-            chunk, on_conflict="player_id_ws"
+            chunk, on_conflict="player_id_ws,season_start_year,competition_code"
         ).execute()
         saved += len(chunk)
 
@@ -285,14 +251,20 @@ def _upsert_players(players: dict[str, dict]) -> int:
 
 # ─── MAIN ────────────────────────────────────────────────────────────────────
 
-def main(league: str = "EPL"):
-    league_cfg = LEAGUES.get(league)
-    if not league_cfg:
-        log.error(f"Unknown league '{league}'. Available: {list(LEAGUES.keys())}")
-        return
+def main(competition_code: str = "EPL",
+         season_start_year: int = DEFAULT_SEASON_START_YEAR):
+    comp = competition(competition_code)
+    ws = comp["whoscored"]
+    # _detect_stage_id only needs region/tournament; stage_id is read live
+    # from the league page's JS config each run.
+    league_cfg = {"name": comp["name"],
+                  "region_id": ws["region_id"],
+                  "tournament_id": ws["tournament_id"],
+                  "stage_id": None}
 
     log.info("=" * 60)
-    log.info(f"  WhoScored Stats Update — {league_cfg['name']}")
+    log.info(f"  WhoScored Stats Update — {comp['name']} "
+             f"{season_start_year}/{str(season_start_year + 1)[-2:]}")
     log.info("=" * 60)
 
     # Launch UC browser (needed to bypass Cloudflare)
@@ -337,7 +309,7 @@ def main(league: str = "EPL"):
         log.info(f"  Unique players parsed: {len(players)}")
 
         # Upsert to Supabase
-        saved = _upsert_players(players)
+        saved = _upsert_players(players, competition_code, season_start_year)
         log.info(f"  Upserted {saved} player profiles to raw_whoscored_player_profiles")
 
         log.info("=" * 60)
@@ -352,12 +324,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="WhoScored Stats Update — fast daily stats refresh via league stats page"
     )
-    parser.add_argument(
-        "--league",
-        type=str,
-        default="EPL",
-        choices=list(LEAGUES.keys()),
-        help="League to update (default: EPL)",
-    )
+    parser.add_argument("--competition", type=str, default="EPL",
+                        choices=sorted(COMPETITIONS.keys()),
+                        help="Competition code (default: EPL)")
+    parser.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
+                        help="Season starting year, e.g. 2026 for 2026/27")
     args = parser.parse_args()
-    main(league=args.league)
+    main(competition_code=args.competition, season_start_year=args.season)
