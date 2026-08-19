@@ -138,7 +138,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
 
   return (
     <div>
-      <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
         {title ?? "Key Numbers"}
       </h2>
 
