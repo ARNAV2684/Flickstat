@@ -256,8 +256,12 @@ export default async function PlayerPage({ params }: PageProps) {
           <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} />
         )}
 
-        {/* Visualizations — flowing 2-col grid on lg+ so items fill without gaps */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Visualizations — stacked full-width so the shot/heat/pass/defensive
+            maps render at the same dimensions as the WC player page
+            (components/wc/wc-player-maps.tsx). These pitch components are fluid
+            (w-full + aspectRatio), so the parent width is what sets their size;
+            the previous lg:grid-cols-2 halved them relative to /worldcup/player. */}
+        <div className="space-y-6">
           {/* Shot map — conditional based on position. Wrapped in Shareable
               so users can save/share the current filter state as a watermarked
               PNG. Context header on export shows player + team + position. */}

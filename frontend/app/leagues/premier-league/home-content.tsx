@@ -36,7 +36,6 @@ import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
 import { Shareable } from "@/components/ui/shareable";
 import { TitleRace } from "@/components/home/title-race";
 import { GoldenBootRace } from "@/components/home/golden-boot-race";
-import { FormTable } from "@/components/home/form-table";
 import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
@@ -310,11 +309,12 @@ export async function HomeContent() {
           <FixturesSection upcoming={upcoming} results={[]} />
         </div>
 
-        {/* 4+5 ── Title Race + Form Guide (both team tables, symmetric) ── */}
-        <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
-          {standings.length > 0 && <TitleRace standings={standings} />}
-          {formTable.length > 0 && <FormTable formTable={formTable} />}
-        </div>
+        {/* 4 ── Table (standings + last-5 form, merged into one wide table) ──
+            Full-bleed rather than half a 2-col grid: the Form column needs the
+            room, and there is no longer a second table to pair it with. */}
+        {standings.length > 0 && (
+          <TitleRace standings={standings} formTable={formTable} />
+        )}
 
         {/* 6+7 ── Golden Boot + xG Performance (both leaderboards, symmetric) ── */}
         <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
