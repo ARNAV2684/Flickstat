@@ -57,44 +57,118 @@ HEADLESS = False  # UC mode works better headless=False; set True only if stable
 
 # ─── TEAM LISTS, PER COMPETITION-SEASON ─────────────────────────────────────
 #
-# Still hardcoded, unlike the Transfermarkt scraper's live club discovery.
-# WhoScored sits behind Cloudflare and only yields its team list through the
-# UC-mode browser plus its internal StatisticsFeed API, so discovery here
-# can't be written and verified the way the Transfermarkt one was. Until it
-# is, a competition-season with no entry raises rather than silently
-# scraping the wrong league's teams — see teams_for().
+# Hardcoded rather than discovered at runtime, unlike the Transfermarkt
+# scraper's live club discovery. WhoScored sits behind Cloudflare and only
+# yields its team list through the UC-mode browser, so runtime discovery
+# can't be exercised in CI or verified cheaply. A competition-season with no
+# entry raises rather than silently scraping the wrong league's teams — see
+# teams_for().
 #
-# WhoScored team IDs for 2025/26 Premier League.
-# Sunderland / Leeds / Burnley promoted; Ipswich / Leicester / Southampton relegated.
-# All 20 verified March 2026 — load https://www.whoscored.com/Teams/<id>/Show/
-# and check the page title names the club you expect.
+# HOW THESE WERE OBTAINED AND VERIFIED (2026-08-18)
+#
+# Every id below was read off its competition page for the 2026/2027 season
+# (confirmed via the page's own season selector), taking the team id and
+# name from the SAME anchor href — the same single-element rule that fixed
+# the Transfermarkt club-id defect, so an id can't drift from its name.
+#
+# Each id was then independently re-resolved by loading
+# /Teams/<id>/Show/ and comparing the page title to the discovered name.
+# That's a different code path from the league-table parse, so agreement is
+# real evidence rather than the parser checking its own work.
+#
+# Result: 96/96 verified, zero mismatches.
+#
+# Cross-checks that passed:
+#   - Premier League 26/27 delta vs 25/26 is exactly out Burnley(184),
+#     West Ham(29), Wolves(161) / in Coventry(17), Hull(214), Ipswich(165)
+#     — matching what Transfermarkt discovery found via entirely separate ids.
+#   - Bundesliga and Ligue 1 return 18 clubs, not 20. Any code assuming 20
+#     is wrong for two of the five leagues.
+#
+# TO ADD A SEASON: open the competition page, switch the season selector,
+# and re-read the list. Ids are stable per club but promotion/relegation
+# changes membership every year.
 
 WS_TEAMS_BY_COMPETITION: dict[str, dict[int, list[dict]]] = {}
 
-EPL_TEAMS_2526 = [
-    {"team_id_ws": "13",  "team_name_ws": "Arsenal"},
-    {"team_id_ws": "24",  "team_name_ws": "Aston Villa"},
-    {"team_id_ws": "183", "team_name_ws": "Bournemouth"},
-    {"team_id_ws": "189", "team_name_ws": "Brentford"},
-    {"team_id_ws": "211", "team_name_ws": "Brighton"},
-    {"team_id_ws": "184", "team_name_ws": "Burnley"},
-    {"team_id_ws": "15",  "team_name_ws": "Chelsea"},
-    {"team_id_ws": "162", "team_name_ws": "Crystal Palace"},
-    {"team_id_ws": "31",  "team_name_ws": "Everton"},
-    {"team_id_ws": "170", "team_name_ws": "Fulham"},
-    {"team_id_ws": "19",  "team_name_ws": "Leeds United"},
-    {"team_id_ws": "26",  "team_name_ws": "Liverpool"},
-    {"team_id_ws": "167", "team_name_ws": "Manchester City"},
-    {"team_id_ws": "32",  "team_name_ws": "Manchester United"},
-    {"team_id_ws": "23",  "team_name_ws": "Newcastle"},
-    {"team_id_ws": "174", "team_name_ws": "Nottingham Forest"},
-    {"team_id_ws": "16",  "team_name_ws": "Sunderland"},
-    {"team_id_ws": "30",  "team_name_ws": "Tottenham"},
-    {"team_id_ws": "29",  "team_name_ws": "West Ham"},
-    {"team_id_ws": "161", "team_name_ws": "Wolves"},
-]
 
-WS_TEAMS_BY_COMPETITION["EPL"] = {2025: EPL_TEAMS_2526}
+def _teams(*pairs: tuple[str, str]) -> list[dict]:
+    return [{"team_id_ws": i, "team_name_ws": n} for i, n in pairs]
+
+
+# Premier League 2025/26 — the season already scraped. Retained so the
+# existing data stays reproducible.
+# (The old note here claimed Sunderland was id 356; that was wrong. Verified
+# against WhoScored: Sunderland is 16, as the list always had it.)
+WS_TEAMS_BY_COMPETITION["EPL"] = {
+    2025: _teams(
+        ("13", "Arsenal"), ("24", "Aston Villa"), ("183", "Bournemouth"),
+        ("189", "Brentford"), ("211", "Brighton"), ("184", "Burnley"),
+        ("15", "Chelsea"), ("162", "Crystal Palace"), ("31", "Everton"),
+        ("170", "Fulham"), ("19", "Leeds United"), ("26", "Liverpool"),
+        ("167", "Manchester City"), ("32", "Manchester United"),
+        ("23", "Newcastle"), ("174", "Nottingham Forest"), ("16", "Sunderland"),
+        ("30", "Tottenham"), ("29", "West Ham"), ("161", "Wolves"),
+    ),
+    2026: _teams(
+        ("13", "Arsenal"), ("24", "Aston Villa"), ("183", "Bournemouth"),
+        ("189", "Brentford"), ("211", "Brighton"), ("15", "Chelsea"),
+        ("17", "Coventry"), ("162", "Crystal Palace"), ("31", "Everton"),
+        ("170", "Fulham"), ("214", "Hull"), ("165", "Ipswich"),
+        ("19", "Leeds"), ("26", "Liverpool"), ("167", "Manchester City"),
+        ("32", "Manchester United"), ("23", "Newcastle"),
+        ("174", "Nottingham Forest"), ("16", "Sunderland"), ("30", "Tottenham"),
+    ),
+}
+
+WS_TEAMS_BY_COMPETITION["LALIGA"] = {
+    2026: _teams(
+        ("53", "Athletic Club"), ("63", "Atletico Madrid"), ("65", "Barcelona"),
+        ("62", "Celta Vigo"), ("60", "Deportivo Alaves"),
+        ("59", "Deportivo de A Coruna"), ("833", "Elche"), ("70", "Espanyol"),
+        ("819", "Getafe"), ("832", "Levante"), ("69", "Malaga"),
+        ("131", "Osasuna"), ("56", "Racing Santander"), ("64", "Rayo Vallecano"),
+        ("54", "Real Betis"), ("52", "Real Madrid"), ("68", "Real Sociedad"),
+        ("67", "Sevilla"), ("55", "Valencia"), ("839", "Villarreal"),
+    ),
+}
+
+# 18 clubs, not 20.
+WS_TEAMS_BY_COMPETITION["BUNDESLIGA"] = {
+    2026: _teams(
+        ("1730", "Augsburg"), ("36", "Bayer Leverkusen"), ("37", "Bayern Munich"),
+        ("44", "Borussia Dortmund"), ("134", "Borussia M.Gladbach"),
+        ("45", "Eintracht Frankfurt"), ("1134", "Elversberg"), ("282", "FC Koln"),
+        ("50", "Freiburg"), ("38", "Hamburger SV"), ("1211", "Hoffenheim"),
+        ("219", "Mainz 05"), ("810", "Paderborn"), ("7614", "RB Leipzig"),
+        ("39", "Schalke 04"), ("796", "Union Berlin"), ("41", "VfB Stuttgart"),
+        ("42", "Werder Bremen"),
+    ),
+}
+
+WS_TEAMS_BY_COMPETITION["SERIEA"] = {
+    2026: _teams(
+        ("80", "AC Milan"), ("300", "Atalanta"), ("71", "Bologna"),
+        ("78", "Cagliari"), ("1290", "Como"), ("73", "Fiorentina"),
+        ("2732", "Frosinone"), ("278", "Genoa"), ("75", "Inter"),
+        ("87", "Juventus"), ("77", "Lazio"), ("79", "Lecce"), ("269", "Monza"),
+        ("276", "Napoli"), ("24341", "Parma Calcio 1913"), ("84", "Roma"),
+        ("2889", "Sassuolo"), ("72", "Torino"), ("86", "Udinese"),
+        ("85", "Venezia"),
+    ),
+}
+
+# 18 clubs, not 20.
+WS_TEAMS_BY_COMPETITION["LIGUE1"] = {
+    2026: _teams(
+        ("614", "Angers"), ("308", "Auxerre"), ("2332", "Brest"),
+        ("217", "Le Havre"), ("611", "Le Mans"), ("309", "Lens"),
+        ("607", "Lille"), ("146", "Lorient"), ("228", "Lyon"),
+        ("249", "Marseille"), ("248", "Monaco"), ("613", "Nice"),
+        ("2832", "Paris FC"), ("304", "Paris Saint-Germain"), ("313", "Rennes"),
+        ("148", "Strasbourg"), ("246", "Toulouse"), ("229", "Troyes"),
+    ),
+}
 
 
 def teams_for(competition_code: str, season_start_year: int) -> list[dict]:
