@@ -8,6 +8,7 @@ Method:  Playwright (async) — competition page -> club pages -> player profile
 Usage:
     python -m scrapers.transfermarkt --competition EPL
     python -m scrapers.transfermarkt --competition LALIGA --season 2026
+    python -m scrapers.transfermarkt --competition EPL --squads-only   # transfer refresh
     python -m scrapers.transfermarkt --competition EPL --teams-only
     python -m scrapers.transfermarkt --competition LALIGA --discover-only
     python -m scrapers.transfermarkt --verify-discovery      # self-test, no DB writes
@@ -364,22 +365,30 @@ def store_teams(clubs: list[dict], competition_code: str) -> int:
     return len(rows)
 
 
-def store_players(players: list[dict]) -> int:
-    """Upsert a batch of players into raw_transfermarkt_players."""
-    rows = []
-    for p in players:
-        rows.append({
-            "player_id_tm": p["player_id_tm"],
-            "name_tm": p["name_tm"],
-            "dob_tm": p.get("dob_tm"),
-            "age_tm": p.get("age_tm"),
-            "market_value_tm": p.get("market_value_tm"),
-            "position_tm": p.get("position_tm"),
-            "club_id_tm": p.get("club_id_tm"),
-            "citizenship_tm": p.get("citizenship_tm"),
-            "current_international_tm": p.get("current_international_tm"),
-            "height_tm": p.get("height_tm"),
-        })
+# Fields available from a club's squad page alone — these are what change
+# when a player transfers.
+SQUAD_FIELDS = ("player_id_tm", "name_tm", "market_value_tm",
+                "position_tm", "club_id_tm")
+
+# Fields that require visiting the player's own profile page. Biographical,
+# so they effectively never change once captured — which is exactly why a
+# squad refresh can skip them.
+PROFILE_FIELDS = ("dob_tm", "age_tm", "citizenship_tm",
+                  "current_international_tm", "height_tm")
+
+
+def store_players(players: list[dict], include_profile: bool = True) -> int:
+    """Upsert players into raw_transfermarkt_players.
+
+    include_profile=False writes ONLY the squad-page fields. This matters:
+    an upsert built with p.get() for every column would send
+    dob_tm=None/height_tm=None for a player we deliberately didn't
+    re-enrich, and PostgREST puts every supplied column in the ON CONFLICT
+    DO UPDATE SET — so a squad refresh would wipe the biographical data it
+    was trying to preserve. Omitting the columns leaves them untouched.
+    """
+    fields = SQUAD_FIELDS + (PROFILE_FIELDS if include_profile else ())
+    rows = [{f: p.get(f) for f in fields} for p in players]
 
     if rows:
         supabase.table("raw_transfermarkt_players").upsert(
@@ -389,13 +398,33 @@ def store_players(players: list[dict]) -> int:
     return len(rows)
 
 
+def existing_player_ids() -> set[str]:
+    """player_id_tm values already stored, so a squad refresh can tell a
+    genuinely new signing from someone we already have biography for."""
+    ids: set[str] = set()
+    offset = 0
+    while True:
+        res = (supabase.table("raw_transfermarkt_players")
+               .select("player_id_tm")
+               .range(offset, offset + 999)
+               .execute())
+        if not res.data:
+            break
+        ids.update(str(r["player_id_tm"]) for r in res.data)
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    return ids
+
+
 # ─── MAIN PIPELINE ─────────────────────────────────────
 
 async def main(competition_code: str = "EPL",
                season_start_year: int = DEFAULT_SEASON_START_YEAR,
                teams_only: bool = False,
                discover_only: bool = False,
-               verify: bool = False):
+               verify: bool = False,
+               squads_only: bool = False):
     comp = competition(competition_code) if not verify else None
 
     logger.info("=" * 60)
@@ -457,6 +486,13 @@ async def main(competition_code: str = "EPL",
                 return 0
 
             total_saved = 0
+            known_ids: set[str] = set()
+            new_signings = 0
+
+            if squads_only:
+                known_ids = existing_player_ids()
+                logger.info(f"Squad refresh: {len(known_ids)} players already known — "
+                            f"profiles will be visited only for new signings")
 
             # Phase 2+3: For each club, scrape squad + profiles
             for idx, club in enumerate(clubs):
@@ -474,26 +510,58 @@ async def main(competition_code: str = "EPL",
                     logger.warning(f"   No players found for {club['club_name']} — skipping")
                     continue
 
-                logger.info(f"   Found {len(players)} players. Visiting profiles...")
+                # A squad refresh only needs to know WHERE each player is now,
+                # which the squad page already told us. Biography (DOB, height,
+                # nationality) doesn't change, so re-visiting ~25 profile pages
+                # per club to re-read it is the entire cost of a full scrape
+                # for no new information. Only genuinely new names get enriched.
+                to_enrich = ([p for p in players if p["player_id_tm"] not in known_ids]
+                             if squads_only else players)
 
-                for pidx, player in enumerate(players):
-                    player = await enrich_from_profile(page, player)
+                if squads_only:
+                    new_signings += len(to_enrich)
+                    logger.info(f"   {len(players)} in squad, {len(to_enrich)} new "
+                                f"— skipping {len(players) - len(to_enrich)} profile visits")
+                else:
+                    logger.info(f"   Found {len(players)} players. Visiting profiles...")
+
+                for pidx, player in enumerate(to_enrich):
+                    await enrich_from_profile(page, player)
 
                     dob_ok = "+" if player.get("dob_tm") else "-"
                     height_ok = "+" if player.get("height_tm") else "-"
                     intl_ok = "+" if player.get("current_international_tm") else "-"
                     logger.info(
-                        f"      [{pidx+1}/{len(players)}] {player['name_tm']}  "
+                        f"      [{pidx+1}/{len(to_enrich)}] {player['name_tm']}  "
                         f"[DOB:{dob_ok} HT:{height_ok} INTL:{intl_ok}]"
                     )
 
-                # Store entire club batch
-                saved = store_players(players)
+                if squads_only:
+                    # Two writes on purpose. Enriched players carry the profile
+                    # columns; the rest must be written WITHOUT them, or the
+                    # upsert would null out biography we chose not to re-read.
+                    enriched_ids = {p["player_id_tm"] for p in to_enrich}
+                    squad_only_rows = [p for p in players
+                                       if p["player_id_tm"] not in enriched_ids]
+                    saved = 0
+                    if to_enrich:
+                        saved += store_players(to_enrich, include_profile=True)
+                    if squad_only_rows:
+                        saved += store_players(squad_only_rows, include_profile=False)
+                else:
+                    saved = store_players(players)
+
                 total_saved += saved
                 logger.info(f"   Saved {saved} players to raw_transfermarkt_players")
 
             logger.info("=" * 60)
-            logger.info(f"  DONE — {total_saved} total players saved")
+            if squads_only:
+                logger.info(f"  DONE (squad refresh) — {total_saved} players touched, "
+                            f"{new_signings} new signings enriched")
+                logger.info("  Run the team + player resolvers next so transfers "
+                            "reach player_external_ids.")
+            else:
+                logger.info(f"  DONE — {total_saved} total players saved")
             logger.info("=" * 60)
             return 0
 
@@ -513,6 +581,10 @@ if __name__ == "__main__":
                         help="Season starting year, e.g. 2026 for 2026/27")
     parser.add_argument("--teams-only", action="store_true",
                         help="Only scrape team metadata (skip player profiles)")
+    parser.add_argument("--squads-only", action="store_true",
+                        help="Transfer refresh: re-read squad pages, visiting profiles "
+                             "only for players we don't already have. Minutes instead "
+                             "of hours — run this during a transfer window.")
     parser.add_argument("--discover-only", action="store_true",
                         help="Print the discovered clubs and exit — no DB writes")
     parser.add_argument("--verify-discovery", action="store_true",
@@ -524,4 +596,5 @@ if __name__ == "__main__":
         teams_only=args.teams_only,
         discover_only=args.discover_only,
         verify=args.verify_discovery,
+        squads_only=args.squads_only,
     )) or 0)

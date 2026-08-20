@@ -81,7 +81,7 @@ def tm_club_to_team(club_id: str | None) -> str:
 def _tm_team_lookup() -> dict[str, str]:
     res = supabase.table("raw_transfermarkt_teams").select("club_id_tm, name_tm").execute()
     lookup = {str(r["club_id_tm"]): (r["name_tm"] or "") for r in (res.data or [])}
-    logger.info(f"Loaded {len(lookup)} TM club->team mappings from raw_transfermarkt_teams")
+    log.info(f"Loaded {len(lookup)} TM club->team mappings from raw_transfermarkt_teams")
     return lookup
 
 # Normalize provider team names to a canonical form
@@ -280,6 +280,40 @@ def insert_external_id(lens_player_id, provider, external_id,
     }).execute()
 
 
+def load_tm_team_names() -> dict[str, str]:
+    """external_id -> provider_team_name for Transfermarkt mappings.
+
+    Needed to spot transfers: Phase 4a can only tell that a player moved by
+    comparing the club we just scraped against the club we previously
+    recorded, and load_existing_mappings() carries only (provider, id).
+    """
+    out: dict[str, str] = {}
+    offset = 0
+    while True:
+        res = (supabase.table("player_external_ids")
+               .select("external_id, provider_team_name")
+               .eq("provider", "transfermarkt")
+               .range(offset, offset + 999)
+               .execute())
+        if not res.data:
+            break
+        for r in res.data:
+            out[str(r["external_id"])] = r.get("provider_team_name") or ""
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    return out
+
+
+def update_external_team(provider: str, external_id: str, team_name: str) -> None:
+    """Point an existing mapping at the player's new club."""
+    (supabase.table("player_external_ids")
+     .update({"provider_team_name": team_name})
+     .eq("provider", provider)
+     .eq("external_id", str(external_id))
+     .execute())
+
+
 def insert_alias(lens_player_id, alias, source):
     """Insert an alias for a canonical player."""
     supabase.table("player_aliases").insert({
@@ -405,28 +439,50 @@ def find_match(name, dob, team, canonical_players, alias_map,
 
 # ─── PHASE 4a: TRANSFERMARKT → CREATE CANONICAL ──────────
 
-def phase_4a(tm_players, existing_mappings):
-    """Create canonical players from Transfermarkt (master source)."""
+def phase_4a(tm_players, existing_mappings, tm_team_names=None):
+    """Create canonical players from Transfermarkt (master source), and keep
+    existing players' club affiliation current.
+
+    This used to `continue` on any already-mapped player. That made the
+    resolver blind to transfers: a player who moved clubs kept the
+    provider_team_name recorded when they were first seen, and
+    get_team_squad() reads exactly that column — so the squad list would go
+    on showing them at their old club no matter how many times the
+    Transfermarkt scraper re-ran.
+
+    Now an already-mapped player whose club has changed gets their mapping
+    updated. Everything else about them (canonical row, aliases) is
+    untouched, since only the affiliation moved.
+    """
     log.info("=" * 60)
     log.info("  PHASE 4a: Transfermarkt → Create Canonical Players")
     log.info("=" * 60)
 
+    tm_team_names = tm_team_names or {}
     created = 0
     skipped = 0
+    transferred = 0
 
     for i, tm in enumerate(tm_players):
         pid = tm["player_id_tm"]
+        team_name = tm_club_to_team(tm.get("club_id_tm"))
 
-        # Already mapped → skip
+        # Already mapped → update the club if it changed, else leave alone
         if ("transfermarkt", str(pid)) in existing_mappings:
-            skipped += 1
+            previous = tm_team_names.get(str(pid), "")
+            if team_name and previous and previous != team_name:
+                update_external_team("transfermarkt", pid, team_name)
+                tm_team_names[str(pid)] = team_name
+                transferred += 1
+                log.info(f"  TRANSFER: {tm.get('name_tm')} — {previous} → {team_name}")
+            else:
+                skipped += 1
             continue
 
         name = tm["name_tm"]
         norm = normalize_name(name)
         first_name, last_name = split_name(name)
         dob = tm.get("dob_tm")
-        team_name = tm_club_to_team(tm.get("club_id_tm"))
 
         # Create canonical player
         lens_id = insert_canonical_player(
@@ -456,7 +512,8 @@ def phase_4a(tm_players, existing_mappings):
         if (i + 1) % 50 == 0:
             log.info(f"  Phase 4a progress: {i + 1}/{len(tm_players)}")
 
-    log.info(f"  Phase 4a DONE: {created} created, {skipped} skipped")
+    log.info(f"  Phase 4a DONE: {created} created, {transferred} transfers applied, "
+             f"{skipped} unchanged")
     return created
 
 
@@ -733,7 +790,10 @@ def run(phase=None):
     # Phase 4a
     if run_4a:
         tm_players = load_all_tm()
-        tm_created = phase_4a(tm_players, existing_mappings)
+        # Club affiliations as currently recorded, so a transfer can be
+        # detected by comparison rather than assumed absent.
+        tm_team_names = load_tm_team_names()
+        tm_created = phase_4a(tm_players, existing_mappings, tm_team_names)
     else:
         tm_created = 0
 

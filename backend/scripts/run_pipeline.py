@@ -495,7 +495,7 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     log.info("╔══════════════════════════════════════════════════════════╗")
     log.info("║         LENS DATA PLATFORM — DAILY UPDATE               ║")
     log.info(f"║  Started:      {started_at.strftime('%Y-%m-%d %H:%M:%S')}                       ║")
-    log.info(f"║  League:       {league:<45} ║")
+    log.info(f"║  Competition:  {competition_code + ' ' + str(season):<45} ║")
     log.info(f"║  Latest played:{display_since or 'none':<45} ║")
     log.info(f"║  WS events since: {ws_events_since or 'none (full scrape)':<42} ║")
     log.info(f"║  US shots since:  {us_shots_since or 'none (full scrape)':<42} ║")
