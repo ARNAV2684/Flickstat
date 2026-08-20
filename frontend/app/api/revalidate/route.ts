@@ -37,6 +37,10 @@ const STATIC_VALID_TAGS = new Set([
   "standings",
   "landing",
   "team",
+  // The competition registry itself (names, colours, crests, and the
+  // derived has_data flag). has_data changes when matches land, which
+  // "landing" already covers — this is for editing a competition row.
+  "competitions",
 ]);
 
 function isValidTag(tag: string): boolean {
