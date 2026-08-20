@@ -17,6 +17,7 @@ import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
+import { PositionCard } from "@/components/player/position-card";
 import { Shareable } from "@/components/ui/shareable";
 import { BackLink } from "@/components/match/back-link";
 
@@ -190,60 +191,74 @@ export default async function PlayerPage({ params }: PageProps) {
           teamColour={player.colour_primary}
         />
 
-        {/* Radar chart — shown for all positions when data available.
-            Players with fewer than 900 mins (~10 full matches) are excluded
-            from mv_player_radar to prevent small-sample outliers from
-            landing in inflated percentiles. We show a placeholder card so
-            users understand why no radar is rendered. */}
-        {radarData && (radarData.full || radarData.percentiles) ? (
-          <Shareable
-            filename={`flickstat-radar-${slug}`}
-            shareTitle={`${player.name} — Player Radar`}
-            bgColor="#0a0a0a"
-            // Match RadarChart's own `lg:max-w-md` so the Shareable wrapper
-            // doesn't stretch wider than the card. Without this the share
-            // button sits far to the right of the radar and html-to-image
-            // captures a landscape frame with a large empty area.
-            className="lg:max-w-md"
-            exportContext={
-              <>
-                <span>{player.name}</span>
-                <span>·</span>
-                <span>{player.team_name}</span>
-                {player.position && (
-                  <>
-                    <span>·</span>
-                    <span>{player.position}</span>
-                  </>
-                )}
-              </>
-            }
-          >
-            <RadarChart
-              radarData={radarData}
-              playerName={player.name}
-              positionCategory={positionCategory}
-              teamColour={player.colour_primary}
-            />
-          </Shareable>
-        ) : (
-          <div className="lg:max-w-md">
-            <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
-              Player Radar
-            </h2>
-            <div
-              className="rounded-[var(--radius-card)] border border-text-primary/[0.06] p-5"
-              style={{ background: "#0a0a0a" }}
+        {/* Radar + Position — side by side on lg+, stacked on mobile. The
+            radar alone left a wide empty column on desktop; the position card
+            fills it and drops below the radar on narrow screens. */}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          {/* Radar chart — shown for all positions when data available.
+              Players with fewer than 900 mins (~10 full matches) are excluded
+              from mv_player_radar to prevent small-sample outliers from
+              landing in inflated percentiles. We show a placeholder card so
+              users understand why no radar is rendered. */}
+          {radarData && (radarData.full || radarData.percentiles) ? (
+            <Shareable
+              filename={`flickstat-radar-${slug}`}
+              shareTitle={`${player.name} — Player Radar`}
+              bgColor="#0a0a0a"
+              // Match RadarChart's own `lg:max-w-md` so the Shareable wrapper
+              // doesn't stretch wider than the card. Without this the share
+              // button sits far to the right of the radar and html-to-image
+              // captures a landscape frame with a large empty area.
+              className="lg:max-w-md lg:flex-1 lg:min-w-0"
+              exportContext={
+                <>
+                  <span>{player.name}</span>
+                  <span>·</span>
+                  <span>{player.team_name}</span>
+                  {player.position && (
+                    <>
+                      <span>·</span>
+                      <span>{player.position}</span>
+                    </>
+                  )}
+                </>
+              }
             >
-              <p className="text-[#e8e8e8] text-[15px] font-medium mb-1">
-                Not enough minutes yet
-              </p>
-              <p className="text-text-primary/45 text-[12px] leading-relaxed">
-                {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · radar requires at least 10 full matches (900 minutes) this season so per-90 percentiles stay honest for low-sample players.
-              </p>
+              <RadarChart
+                radarData={radarData}
+                playerName={player.name}
+                positionCategory={positionCategory}
+                teamColour={player.colour_primary}
+              />
+            </Shareable>
+          ) : (
+            <div className="lg:max-w-md lg:flex-1 lg:min-w-0">
+              <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+                Player Radar
+              </h2>
+              <div
+                className="rounded-[var(--radius-card)] border border-text-primary/[0.06] p-5"
+                style={{ background: "#0a0a0a" }}
+              >
+                <p className="text-[#e8e8e8] text-[15px] font-medium mb-1">
+                  Not enough minutes yet
+                </p>
+                <p className="text-text-primary/45 text-[12px] leading-relaxed">
+                  {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · radar requires at least 10 full matches (900 minutes) this season so per-90 percentiles stay honest for low-sample players.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+
+          {/* Preferred position — TM `position` is the primary role, the
+              WhoScored `positions_ws` roles are the secondaries. */}
+          <PositionCard
+            position={player.position}
+            positionsWs={player.positions_ws}
+            teamColour={player.colour_primary}
+            className="lg:max-w-md lg:flex-1 lg:min-w-0"
+          />
+        </div>
 
         {/* Goalkeeper report — 3 separate cards */}
         {positionCategory === "Goalkeeper" && gkSaves.length > 0 && (
@@ -256,8 +271,12 @@ export default async function PlayerPage({ params }: PageProps) {
           <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} />
         )}
 
-        {/* Visualizations — flowing 2-col grid on lg+ so items fill without gaps */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Visualizations — stacked full-width so the shot/heat/pass/defensive
+            maps render at the same dimensions as the WC player page
+            (components/wc/wc-player-maps.tsx). These pitch components are fluid
+            (w-full + aspectRatio), so the parent width is what sets their size;
+            the previous lg:grid-cols-2 halved them relative to /worldcup/player. */}
+        <div className="space-y-6">
           {/* Shot map — conditional based on position. Wrapped in Shareable
               so users can save/share the current filter state as a watermarked
               PNG. Context header on export shows player + team + position. */}

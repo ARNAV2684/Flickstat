@@ -5,12 +5,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 /**
  * Mobile horizontal-scroll wrapper for the key-stats cards. Breaks out of the
  * page's px-4 gutter (-mx-4) so scrolled content reaches the screen edge, and
- * shows a right-edge fade hint that disappears once there's nothing left to
- * scroll. On md+ it falls back to the normal padded, wrapping layout (the fade
- * is md:hidden anyway).
+ * shows edge fade hints on whichever side still has hidden cards — the right
+ * fade disappears at the end of the row, the left one only appears once the
+ * row has been scrolled away from the start. On md+ it falls back to the
+ * normal padded, wrapping layout (the fades are md:hidden anyway).
  */
 export function KeyStatsScroller({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [showLeftFade, setShowLeftFade] = useState(false);
   const [showRightFade, setShowRightFade] = useState(false);
 
   useEffect(() => {
@@ -22,6 +24,10 @@ export function KeyStatsScroller({ children }: { children: ReactNode }) {
       // At the end when scrollLeft has reached its max (1px tolerance for
       // sub-pixel rounding). Fade only while there's more to reveal.
       const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+      // Same tolerance at the start: nothing hidden to the left until the row
+      // has actually moved.
+      const atStart = el.scrollLeft <= 1;
+      setShowLeftFade(canScroll && !atStart);
       setShowRightFade(canScroll && !atEnd);
     };
 
@@ -40,10 +46,20 @@ export function KeyStatsScroller({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative -mx-4 md:mx-0">
+      {/* Left fade hint — mobile only, hidden at the start of the row and
+          revealed once cards have scrolled off the left edge. */}
+      <div
+        className="absolute left-0 top-0 bottom-0 w-6 z-10 pointer-events-none md:hidden transition-opacity duration-200"
+        style={{
+          background: "linear-gradient(to left, transparent, var(--color-bg-primary))",
+          opacity: showLeftFade ? 1 : 0,
+        }}
+      />
+
       {/* Right fade hint for scroll — mobile only, pinned to the screen edge,
           fades out smoothly once the row is scrolled to the end. */}
       <div
-        className="absolute right-0 top-0 bottom-0 w-8 z-10 pointer-events-none md:hidden transition-opacity duration-200"
+        className="absolute right-0 top-0 bottom-0 w-6 z-10 pointer-events-none md:hidden transition-opacity duration-200"
         style={{
           background: "linear-gradient(to right, transparent, var(--color-bg-primary))",
           opacity: showRightFade ? 1 : 0,
