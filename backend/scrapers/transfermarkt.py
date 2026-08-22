@@ -21,6 +21,7 @@ Requires:
 import argparse
 import asyncio
 import re
+from datetime import datetime, timezone
 from playwright.async_api import async_playwright
 
 from config.settings import (
@@ -340,27 +341,44 @@ async def enrich_from_profile(page, player: dict) -> dict:
 
 # ─── PHASE 4: STORE IN SUPABASE ────────────────────────
 
-def store_teams(clubs: list[dict], competition_code: str) -> int:
-    """Upsert clubs into raw_transfermarkt_teams.
+def store_teams(clubs: list[dict], competition_code: str,
+                season_start_year: int) -> int:
+    """Upsert clubs into raw_transfermarkt_teams, keyed by competition-season.
 
     League and country come from the competition registry rather than
     EPL-shaped defaults. country is None for continental competitions —
     UCL clubs span many countries, so it can't be derived from the
     competition itself.
+
+    The competition-season is part of the key, not decoration. Keying on
+    club_id_tm alone meant a relegated club's row survived into the next
+    season's lookup: after the 2026/27 discovery ran, Wolves, Burnley and
+    West Ham were still in the table under their 2025/26 pairings, where the
+    player resolver read them as current. Each season now owns its own club
+    list, and a club that leaves simply isn't in it.
+
+    scraped_at is written explicitly. It used to be omitted, so an upsert
+    conflict kept the previous run's timestamp and a freshly re-discovered
+    club still read as months old — which made the table look stale when it
+    wasn't, and cost real time to untangle.
     """
     comp = competition(competition_code)
+    now = datetime.now(timezone.utc).isoformat()
     rows = [
         {
             "club_id_tm": c["club_id"],
             "name_tm": c["club_name"],
             "league_tm": comp["name"],
             "country_tm": comp.get("country"),
+            "competition_code": competition_code,
+            "season_start_year": season_start_year,
+            "scraped_at": now,
         }
         for c in clubs
     ]
     if rows:
         supabase.table("raw_transfermarkt_teams").upsert(
-            rows, on_conflict="club_id_tm"
+            rows, on_conflict="club_id_tm,competition_code,season_start_year"
         ).execute()
     return len(rows)
 
@@ -377,7 +395,8 @@ PROFILE_FIELDS = ("dob_tm", "age_tm", "citizenship_tm",
                   "current_international_tm", "height_tm")
 
 
-def store_players(players: list[dict], include_profile: bool = True) -> int:
+def store_players(players: list[dict], competition_code: str,
+                  season_start_year: int, include_profile: bool = True) -> int:
     """Upsert players into raw_transfermarkt_players.
 
     include_profile=False writes ONLY the squad-page fields. This matters:
@@ -386,9 +405,35 @@ def store_players(players: list[dict], include_profile: bool = True) -> int:
     re-enrich, and PostgREST puts every supplied column in the ON CONFLICT
     DO UPDATE SET — so a squad refresh would wipe the biographical data it
     was trying to preserve. Omitting the columns leaves them untouched.
+
+    Every write stamps the competition-season the player was SEEN in, and
+    refreshes scraped_at. This table is a current-state snapshot with one
+    row per player and no history, so without that stamp there is no way to
+    ask "is this row still true?" — and a player who left is
+    indistinguishable from one who stayed.
+
+    That gap is what let the resolver invent transfers. Wolves were
+    relegated, so the 2026/27 scrape never revisited them; their players
+    kept the club_id the previous run wrote, which under the old hardcoded
+    club list was 762. 762 is genuinely Newcastle United, so 21 Wolves
+    players were read as having signed for Newcastle. Nothing in the row
+    said "this was true in March" — so nothing could object.
+
+    Downstream, absence of the current stamp means DEPARTED, and a departed
+    player keeps their last known club. It must never be read as a move to
+    whichever club now owns their stale club_id_tm.
     """
     fields = SQUAD_FIELDS + (PROFILE_FIELDS if include_profile else ())
-    rows = [{f: p.get(f) for f in fields} for p in players]
+    now = datetime.now(timezone.utc).isoformat()
+    rows = [
+        {
+            **{f: p.get(f) for f in fields},
+            "last_seen_competition_code": competition_code,
+            "last_seen_season_year": season_start_year,
+            "scraped_at": now,
+        }
+        for p in players
+    ]
 
     if rows:
         supabase.table("raw_transfermarkt_players").upsert(
@@ -467,7 +512,7 @@ async def main(competition_code: str = "EPL",
                 return 0
 
             # Always store team metadata
-            teams_saved = store_teams(clubs, competition_code)
+            teams_saved = store_teams(clubs, competition_code, season_start_year)
             logger.info(f"Saved {teams_saved} teams to raw_transfermarkt_teams")
 
             if teams_only:
@@ -545,11 +590,13 @@ async def main(competition_code: str = "EPL",
                                        if p["player_id_tm"] not in enriched_ids]
                     saved = 0
                     if to_enrich:
-                        saved += store_players(to_enrich, include_profile=True)
+                        saved += store_players(to_enrich, competition_code,
+                                               season_start_year, include_profile=True)
                     if squad_only_rows:
-                        saved += store_players(squad_only_rows, include_profile=False)
+                        saved += store_players(squad_only_rows, competition_code,
+                                               season_start_year, include_profile=False)
                 else:
-                    saved = store_players(players)
+                    saved = store_players(players, competition_code, season_start_year)
 
                 total_saved += saved
                 logger.info(f"   Saved {saved} players to raw_transfermarkt_players")

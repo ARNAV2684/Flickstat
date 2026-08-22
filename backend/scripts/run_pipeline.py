@@ -241,9 +241,11 @@ def run_step_5(dry_run: bool = False, season: int = DEFAULT_SEASON):
     resolve_teams(dry_run=dry_run, season_start_year=season)
 
 
-def run_step_6(phase: str | None = None):
+def run_step_6(phase: str | None = None, competition: str = "EPL",
+               season: int = DEFAULT_SEASON):
     from resolver.resolver_players import run as resolve_players
-    resolve_players(phase=phase)
+    resolve_players(phase=phase, competition_code=competition,
+                    season_start_year=season)
 
 
 def run_step_7():
@@ -420,7 +422,8 @@ async def run_pipeline(
             elif step == 5:
                 run_step_5(dry_run=dry_run, season=season)
             elif step == 6:
-                run_step_6(phase=phase)
+                run_step_6(phase=phase, competition=competition_code,
+                           season=season)
             elif step == 7:
                 if dry_run:
                     log.info("  [dry-run] Skipping WS duplicate cleanup")
