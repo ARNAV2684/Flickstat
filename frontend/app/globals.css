@@ -300,6 +300,13 @@ body.has-custom-cursor * {
 }
 
 :root {
+  /* Tell the browser which way to render OS-drawn chrome — native <select>
+     popups, scrollbars, date pickers. next-themes swaps a `.dark` class, which
+     the browser can't infer a scheme from, so without this a native dropdown
+     paints its list on the system-light background while inheriting our light
+     text colour: white on white. */
+  color-scheme: light;
+
   /* FlickStat theme — light mode */
   --fs-bg-primary: #FAF8F5;
   --fs-bg-card: #FFFFFF;
@@ -349,7 +356,31 @@ body.has-custom-cursor * {
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* ──────────────────────────────────────────────────────────────────────
+   Native <select>
+
+   The option list is drawn by the OS, not the page. It honours only a
+   couple of properties, and custom properties are not dependable inside
+   that popup — a `var(--…)` background that fails to resolve leaves the
+   list on its default white while the options still inherit our white
+   text. Literal colours per theme, so there is nothing to resolve.
+   `color-scheme` above handles the surrounding chrome (scrollbar, arrow).
+   ────────────────────────────────────────────────────────────────────── */
+.native-select,
+.native-select option {
+  background-color: #EDEAE3;
+  color: #17151A;
+}
+
+.dark .native-select,
+.dark .native-select option {
+  background-color: #2E2B2C;
+  color: #FFFFFF;
+}
+
 .dark {
+  color-scheme: dark;
+
   /* FlickStat theme — dark mode (original values, unchanged) */
   --fs-bg-primary: #1A1819;
   --fs-bg-card: #242122;

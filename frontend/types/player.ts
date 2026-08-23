@@ -220,6 +220,17 @@ export interface RadarData {
   peer_count: number;
   full: Record<string, number>;        // vs all outfield players
   percentiles: Record<string, number>; // vs position peers
+  /**
+   * The median player of this position, expressed on the SAME all-outfield
+   * scale as `full` — the Full radar's dotted reference line. Keyed like
+   * `full`. Null for goalkeepers (no outfield scale exists for them) and
+   * absent from the WC radar RPC, which doesn't compute it; the overlay
+   * simply doesn't render in either case.
+   *
+   * A median of `percentiles` would be pointless — it's 50 on every axis by
+   * construction, which the chart's 50-ring already draws.
+   */
+  position_median?: Record<string, number> | null;
 }
 
 export type RadarProfile = "full" | "offense" | "defense";
