@@ -34,7 +34,8 @@ from config.settings import (
     tm_competition_url,
 )
 from db.client import supabase
-from utils.helpers import parse_dob_age, parse_market_value, safe_text
+from utils.helpers import (parse_dob_age, parse_market_value, parse_tm_date,
+                           safe_text)
 from utils.logger import get_logger
 
 logger = get_logger("scrapers.transfermarkt")
@@ -303,7 +304,7 @@ async def get_squad_players(page, club: dict) -> list[dict]:
 
 async def enrich_from_profile(page, player: dict) -> dict:
     """Visit a player's profile page and extract DOB, age, height,
-    citizenship, current international team."""
+    citizenship, current international team and contract expiry."""
     profile_url = f"{TM_BASE_URL}{player['profile_path']}"
 
     try:
@@ -332,6 +333,13 @@ async def enrich_from_profile(page, player: dict) -> dict:
 
             elif text.startswith("Current international") and next_val:
                 player["current_international_tm"] = next_val
+
+            # Contract expiry. Unlike the rest of this block, this is NOT
+            # biographical — it changes on every renewal — so it does not
+            # belong with the fields a squad refresh is allowed to skip.
+            # See CONTRACT_FIELDS in the store layer.
+            elif text.startswith("Contract expires") and next_val:
+                player["contract_expires_tm"] = parse_tm_date(next_val)
 
     except Exception as e:
         logger.warning(f"Profile error for {player['name_tm']}: {e}")
@@ -392,7 +400,20 @@ SQUAD_FIELDS = ("player_id_tm", "name_tm", "market_value_tm",
 # so they effectively never change once captured — which is exactly why a
 # squad refresh can skip them.
 PROFILE_FIELDS = ("dob_tm", "age_tm", "citizenship_tm",
-                  "current_international_tm", "height_tm")
+                  "current_international_tm", "height_tm",
+                  "contract_expires_tm")
+
+# Contract expiry is the exception to the sentence above, and it is worth
+# stating plainly: it is NOT biographical. It changes whenever a player signs
+# an extension, and it is only readable from the profile page — which a
+# squad refresh deliberately skips for players it already knows.
+#
+# So a --squads-only run keeps contract data frozen at whatever it was when
+# the player was first seen. New signings get it (they are new, so their
+# profile IS visited); everyone else needs a full run to refresh it.
+# Anything presenting contract data should be honest about that staleness
+# rather than implying it is live.
+CONTRACT_FIELDS = ("contract_expires_tm",)
 
 
 def store_players(players: list[dict], competition_code: str,
