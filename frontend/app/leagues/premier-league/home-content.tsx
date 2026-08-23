@@ -40,6 +40,12 @@ import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
 import { LeagueScopeProvider } from "@/lib/home/league-scope";
+import { GradeLeaders } from "@/components/home/grade-leaders";
+import { GradeTierList } from "@/components/home/grade-tier-list";
+import {
+  getGradeLeadersByRole,
+  getGradeTiers,
+} from "@/lib/queries/grades";
 
 export async function HomeContent() {
   /* ── Stage 1: parallel data fetch ──────────────────────
@@ -76,6 +82,19 @@ export async function HomeContent() {
     getTeamXgTable(),
     getTrendingRail(12),
   ]);
+
+  /* ── Flickstat Grades ──────────────────────────────────
+     Percentiles are within-position AND within-competition, so these read as
+     "best at your role in this league". Hardcoded to EPL 2025/26 because
+     that is the only competition-season with radar data — 2026/27 has no
+     matches yet, and the other leagues have no matches at all. Both sections
+     render nothing when the pool is empty, so this page stays correct on the
+     day 26/27 becomes current and the pool is briefly bare. */
+  const [gradeLeaders, gradeTiers] = await Promise.all([
+    getGradeLeadersByRole("EPL", 2025, 5),
+    getGradeTiers("EPL", 2025, 12),
+  ]);
+  const hasGrades = Object.values(gradeLeaders).some((rows) => (rows as unknown[]).length > 0);
 
   /* ── Stage 2: per-leader viz fetches (skip any missing leader) ── */
   const [
@@ -314,6 +333,46 @@ export async function HomeContent() {
             room, and there is no longer a second table to pair it with. */}
         {standings.length > 0 && (
           <TitleRace standings={standings} formTable={formTable} />
+        )}
+
+        {/* 5 ── Flickstat Grades: role leaderboard + season tiers ──
+            Placed after the table because both are season-long verdicts
+            rather than this-week news, and they answer the question the
+            table raises: the standings say which teams are best, these say
+            which players are.
+
+            The tier list is wrapped in <Shareable> and the leaderboard is
+            not. The tier list is a single self-contained artefact — a
+            picture of the season — which is exactly what gets screenshotted.
+            The leaderboard's meaning depends on which role tab is open, and
+            an exported PNG can't carry that control the way the scatter's
+            axis toggles ride along inside its own frame. */}
+        {hasGrades && (
+          <>
+            <div className="lg:max-w-3xl lg:mx-auto">
+              <GradeLeaders
+                leaders={gradeLeaders}
+                scopeLabel="Premier League · 2025/26"
+              />
+            </div>
+
+            <Shareable
+              filename="flickstat-season-tiers"
+              shareTitle="Season Tiers — FlickStat"
+              exportContext={
+                <>
+                  <span>Flickstat Grades</span>
+                  <span>·</span>
+                  <span>Premier League 2025/26</span>
+                </>
+              }
+            >
+              <GradeTierList
+                tiers={gradeTiers}
+                scopeLabel="Premier League · 2025/26"
+              />
+            </Shareable>
+          </>
         )}
 
         {/* 6+7 ── Golden Boot + xG Performance (both leaderboards, symmetric) ── */}

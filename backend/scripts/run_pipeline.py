@@ -587,6 +587,9 @@ def _refresh_db_caches():
 
     This updates:
       - mv_player_radar        (player radar chart percentiles)
+      - mv_player_role_radar   (same rates re-ranked within a fine-grained
+                                role — feeds Flickstat Grades; refreshed
+                                after mv_player_radar, which it derives from)
       - mv_team_press_height   (league-wide press height ranking)
       - mv_team_foul_data      (league-wide foul stats)
       - team_analytics_cache   (full team analytics JSONB per team)
