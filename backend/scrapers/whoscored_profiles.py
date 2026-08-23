@@ -431,14 +431,69 @@ def _wait_past_cloudflare(driver, timeout: int = 45, poll: float = 2.0) -> bool:
 
 
 def _is_blocked(driver) -> bool:
-    """Check if we've hit a Cloudflare challenge page."""
-    title = driver.title.lower()
-    source = driver.page_source.lower()
-    return (
-        "just a moment" in title
-        or "checking your browser" in source
-        or "cloudflare" in source and "challenge" in source
-    )
+    """Check if we are actually sitting on a Cloudflare interstitial.
+
+    The previous version returned:
+
+        "cloudflare" in source and "challenge" in source
+
+    which is TRUE ON EVERY HEALTHY WHOSCORED PAGE. Cloudflare injects
+    /cdn-cgi/challenge-platform/ telemetry scripts into normal, un-challenged
+    responses, so both substrings are present when nothing is wrong. The
+    scraper therefore reported "Cloudflare block" against a fully rendered
+    page showing live scores — and no amount of waiting, driver matching or
+    VPN toggling could fix a page that was never blocked.
+
+    Detection is now positive evidence only: the interstitial's own title, or
+    the DOM nodes Cloudflare renders while a challenge is actually running.
+    Substring sniffing of page_source is not used at all, because the markers
+    it would look for are present either way.
+    """
+    title = (driver.title or "").lower()
+    if "just a moment" in title or "attention required" in title:
+        return True
+
+    # These exist only while a challenge is on screen. The script tags do
+    # not — which was the whole problem.
+    try:
+        found = driver.find_elements(
+            "css selector",
+            "#challenge-running, #challenge-form, #cf-challenge-running, "
+            ".cf-browser-verification, #turnstile-wrapper",
+        )
+        return len(found) > 0
+    except Exception:
+        return False
+
+
+# Consent wall. Not Cloudflare, but it covers the page and must go before
+# any DOM reading — a squad page behind this modal parses as empty.
+_CONSENT_SELECTORS = (
+    "button[mode='primary']",
+    "button.message-button",
+    "//button[contains(., 'Accept all')]",
+    "//button[contains(., 'Accept All')]",
+    "//button[contains(., 'AGREE')]",
+)
+
+
+def _dismiss_consent(driver) -> bool:
+    """Dismiss WhoScored's 'We value your privacy' modal if present."""
+    for sel in _CONSENT_SELECTORS:
+        try:
+            if sel.startswith("//"):
+                els = driver.find_elements("xpath", sel)
+            else:
+                els = driver.find_elements("css selector", sel)
+            for el in els:
+                if el.is_displayed():
+                    el.click()
+                    logger.info(f"  Dismissed consent modal via {sel!r}")
+                    time.sleep(2)
+                    return True
+        except Exception:
+            continue
+    return False
 
 
 def _extract_bio(driver) -> dict:
@@ -794,6 +849,10 @@ def main(competition_code: str = "EPL",
         # Wait briefly, then actively click the checkbox if one is up, then
         # wait again. Waiting alone never passes a challenge that is sitting
         # there asking to be clicked.
+        # Consent modal first: it is far more likely than a challenge, and
+        # it blocks DOM reads just as effectively.
+        _dismiss_consent(driver)
+
         if not _wait_past_cloudflare(driver, timeout=15):
             _try_solve_cf(driver)
 
