@@ -306,7 +306,7 @@ def extract_profile_data(driver, player: dict) -> dict | None:
     url = WS_PLAYER_URL.format(player_id=player["player_id_ws"])
 
     try:
-        driver.get(url)
+        _uc_get(driver, url)
         time.sleep(random.uniform(3, 5))
 
         # ── Sit through a challenge rather than treating it as a block ──
@@ -350,6 +350,51 @@ def extract_profile_data(driver, player: dict) -> dict | None:
         logger.warning(f"  Profile extraction failed for {player.get('name_ws')} "
                        f"(ID: {player['player_id_ws']}): {e}")
         return None
+
+
+def _uc_get(driver, url: str, reconnect: float = 4.0) -> None:
+    """Load a page the way UC mode intends, not with a plain driver.get().
+
+    driver.get() drives the page with the webdriver attached the whole time,
+    which is precisely what Cloudflare fingerprints. uc_open_with_reconnect()
+    DISCONNECTS the driver, lets the browser load and clear the challenge on
+    its own, then reattaches — that is the entire reason UC mode exists, and
+    this scraper was not using it.
+
+    Falls back to driver.get() if the method is missing, so an older
+    seleniumbase still runs rather than crashing on an attribute error.
+    """
+    opener = getattr(driver, "uc_open_with_reconnect", None)
+    if opener:
+        opener(url, reconnect)
+    else:
+        driver.get(url)
+
+
+def _try_solve_cf(driver) -> bool:
+    """Click the Cloudflare Turnstile checkbox, if one is sitting there.
+
+    A challenge that never resolves on its own is usually waiting for a
+    click. uc_gui_click_cf() drives a real mouse via the OS rather than the
+    webdriver, which is why it works where a scripted .click() does not — and
+    why HEADLESS must stay False.
+
+    Best effort: returns False rather than raising when the helper is absent
+    or there is nothing to click, because a failed solve attempt should not
+    end a run that might still recover.
+    """
+    for name in ("uc_gui_click_cf", "uc_gui_handle_cf", "uc_gui_click_captcha"):
+        fn = getattr(driver, name, None)
+        if not fn:
+            continue
+        try:
+            fn()
+            logger.info(f"  Attempted Cloudflare solve via {name}()")
+            time.sleep(4)
+            return True
+        except Exception as e:
+            logger.debug(f"  {name}() failed: {e}")
+    return False
 
 
 def _wait_past_cloudflare(driver, timeout: int = 45, poll: float = 2.0) -> bool:
@@ -743,10 +788,16 @@ def main(competition_code: str = "EPL",
     try:
         # Warm up on homepage
         logger.info("Warming up on WhoScored homepage...")
-        driver.get(WS_BASE_URL)
+        _uc_get(driver, WS_BASE_URL)
         time.sleep(random.uniform(3, 5))
 
-        if not _wait_past_cloudflare(driver):
+        # Wait briefly, then actively click the checkbox if one is up, then
+        # wait again. Waiting alone never passes a challenge that is sitting
+        # there asking to be clicked.
+        if not _wait_past_cloudflare(driver, timeout=15):
+            _try_solve_cf(driver)
+
+        if not _wait_past_cloudflare(driver, timeout=30):
             # RAISE, don't return. Returning quietly meant the pipeline
             # printed "OK Step 2 completed" and "PIPELINE COMPLETE OK" after
             # scraping zero players — a blocked run that reports success is
