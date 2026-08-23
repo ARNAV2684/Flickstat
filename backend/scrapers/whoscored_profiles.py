@@ -309,8 +309,8 @@ def extract_profile_data(driver, player: dict) -> dict | None:
         driver.get(url)
         time.sleep(random.uniform(3, 5))
 
-        # ── Check for Cloudflare block ──
-        if _is_blocked(driver):
+        # ── Sit through a challenge rather than treating it as a block ──
+        if not _wait_past_cloudflare(driver, timeout=25):
             logger.warning(f"  Cloudflare block detected for player {player['player_id_ws']}")
             return None
 
@@ -350,6 +350,39 @@ def extract_profile_data(driver, player: dict) -> dict | None:
         logger.warning(f"  Profile extraction failed for {player.get('name_ws')} "
                        f"(ID: {player['player_id_ws']}): {e}")
         return None
+
+
+def _wait_past_cloudflare(driver, timeout: int = 45, poll: float = 2.0) -> bool:
+    """Wait for a Cloudflare interstitial to clear. True if we got through.
+
+    Cloudflare's "Just a moment..." page is TRANSIENT — it runs a JS check and
+    then forwards you. UC mode is built to sit through exactly that. The old
+    code slept 3-5 seconds, called _is_blocked() once, and treated a
+    still-running challenge as a permanent block, which is how a scrape that
+    was about to succeed reported failure.
+
+    Polling instead means a slow challenge costs seconds rather than the whole
+    run. The browser is visible (HEADLESS=False) so a human can also click a
+    checkbox if Cloudflare escalates to an interactive one — impossible when
+    the script gave up before the widget finished rendering.
+
+    Returns False only if the challenge is STILL up when the window expires,
+    which is a real block worth reporting.
+    """
+    waited = 0.0
+    while waited < timeout:
+        if not _is_blocked(driver):
+            if waited:
+                logger.info(f"  Cloudflare cleared after {waited:.0f}s")
+            return True
+        if waited and waited % 10 < poll:
+            logger.info(
+                f"  Cloudflare challenge still up after {waited:.0f}s "
+                f"(window is visible — solve it by hand if prompted)"
+            )
+        time.sleep(poll)
+        waited += poll
+    return False
 
 
 def _is_blocked(driver) -> bool:
@@ -713,20 +746,26 @@ def main(competition_code: str = "EPL",
         driver.get(WS_BASE_URL)
         time.sleep(random.uniform(3, 5))
 
-        if _is_blocked(driver):
-            logger.error(
-                "Cloudflare block on homepage. "
-                "Try: 1) Toggle Warp off/on  2) Ensure HEADLESS=False  3) Wait and retry"
+        if not _wait_past_cloudflare(driver):
+            # RAISE, don't return. Returning quietly meant the pipeline
+            # printed "OK Step 2 completed" and "PIPELINE COMPLETE OK" after
+            # scraping zero players — a blocked run that reports success is
+            # how you end up building on data that was never fetched.
+            raise RuntimeError(
+                "Cloudflare blocked the WhoScored homepage and the challenge "
+                "did not clear within the wait window. Try: 1) toggle WARP "
+                "OFF (Cloudflare distrusts WARP egress; note Transfermarkt "
+                "wants it ON) 2) confirm uc_driver matches your installed "
+                "Chrome build 3) wait for the IP reputation to recover."
             )
-            return
 
         logger.info("Session warm ✓")
 
         # ── Phase 1: Scrape all 20 squad pages to collect player IDs ──
-        logger.info("Phase 1: Scraping squad pages for all 20 EPL teams...")
+        logger.info(f"Phase 1: Scraping {len(teams)} squad pages...")
         all_players = []
         for idx, team in enumerate(teams, 1):
-            logger.info(f"  [{idx}/20] {team['team_name_ws']}")
+            logger.info(f"  [{idx}/{len(teams)}] {team['team_name_ws']}")
             found = scrape_team_squad(driver, team)
             all_players.extend(found)
             time.sleep(random.uniform(*DELAY_BETWEEN_TEAMS))
