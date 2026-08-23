@@ -18,6 +18,10 @@ const PROFILES: { key: RadarProfile; label: string }[] = [
 
 const RINGS = [0.25, 0.5, 0.75, 1.0];
 
+/** Electric Coral, the brand accent (--color-accent). Reads as "reference
+ *  line", never as team identity, against any club colour. */
+const MEDIAN_COLOUR = "#FF4F38";
+
 function px(angle: number, radius: number): number {
   return CX + radius * Math.cos(angle - Math.PI / 2);
 }
@@ -168,8 +172,31 @@ export function RadarChart({
     [axes, pctSource],
   );
 
+  // Reference overlay: the median player of this position, plotted on the
+  // same all-outfield axis. Full profile only — in Offense/Defense the axis
+  // is ALREADY position-relative, so its median is 50 everywhere and the
+  // chart's own 50-ring is that line. Null for GKs and for the WC radar,
+  // whose RPC doesn't ship the field.
+  const medianSource =
+    profile === "full" && !isGoalkeeper ? radarData.position_median : null;
+  const medianValues = useMemo(
+    () =>
+      medianSource
+        ? axes.map((a) => medianSource[a.key] ?? null)
+        : null,
+    [axes, medianSource],
+  );
+  // Every axis must resolve, or the shape would silently imply a median of 0
+  // on the keys the payload didn't cover.
+  const medianComplete =
+    medianValues != null && medianValues.every((v) => v != null);
+
   const count = axes.length;
   const polygon = buildPolygon(values, count);
+  const medianPolygon =
+    medianComplete && medianValues
+      ? buildPolygon(medianValues as number[], count)
+      : null;
 
   return (
     <div className="lg:max-w-md">
@@ -300,6 +327,23 @@ export function RadarChart({
               style={{ transition: "all 0.5s cubic-bezier(0.4, 0, 0.2, 1)" }}
             />
 
+            {/* Median reference line. Drawn AFTER the data polygon so it
+                stays legible where it falls inside the player's shape (the
+                fill is translucent, but a coral dash under it reads as a
+                smudge rather than a line). */}
+            {medianPolygon && (
+              <polygon
+                points={medianPolygon}
+                fill="none"
+                stroke={MEDIAN_COLOUR}
+                strokeWidth="1.3"
+                strokeDasharray="3 3.5"
+                strokeLinejoin="round"
+                opacity="0.75"
+                style={{ transition: "all 0.5s cubic-bezier(0.4, 0, 0.2, 1)" }}
+              />
+            )}
+
             {/* Data points */}
             {values.map((v, i) => {
               const a = (2 * Math.PI * i) / count;
@@ -346,6 +390,27 @@ export function RadarChart({
             })}
           </svg>
         </div>
+
+        {/* What the dotted line is. Only shown while it's on screen — the
+            overlay is Full-profile-only, so a permanent legend would explain
+            a line the reader can't see. */}
+        {medianPolygon && (
+          <div className="flex items-center justify-center gap-2 mt-3">
+            <svg width="18" height="2" aria-hidden className="shrink-0">
+              <line
+                x1="0" y1="1" x2="18" y2="1"
+                stroke={MEDIAN_COLOUR}
+                strokeWidth="1.6"
+                strokeDasharray="3 3.5"
+                opacity="0.85"
+              />
+            </svg>
+            <p className="text-[12px] leading-snug text-white/40 text-pretty">
+              The median {positionCategory.toLowerCase()}, on this same
+              all-outfield scale
+            </p>
+          </div>
+        )}
 
         {/* Percentile legend */}
         <p className="text-center text-[10px] font-mono text-white/45 uppercase tracking-widest mt-2">
