@@ -250,6 +250,12 @@ async def discover_and_store_matches(page, since_date: str | None = None,
                 "away_goals_us":  _safe_int(m.get("goals", {}).get("a") if isinstance(m.get("goals"), dict) else away.get("goals")),
                 "match_date_us":  match_date,
                 "season_us":      US_SEASON,
+                # Which league page produced this match. Without it the match
+                # resolver cannot scope its orphan pass, and stamps every
+                # Understat match with whatever --competition it was given —
+                # which put eleven La Liga fixtures into the Premier League
+                # table on 2026-08-23.
+                "competition_code": competition_code,
             })
         except Exception as e:
             logger.warning(f"  Skipping malformed match entry: {e}")

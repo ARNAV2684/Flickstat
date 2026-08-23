@@ -306,11 +306,11 @@ def extract_profile_data(driver, player: dict) -> dict | None:
     url = WS_PLAYER_URL.format(player_id=player["player_id_ws"])
 
     try:
-        driver.get(url)
+        _uc_get(driver, url)
         time.sleep(random.uniform(3, 5))
 
-        # ── Check for Cloudflare block ──
-        if _is_blocked(driver):
+        # ── Sit through a challenge rather than treating it as a block ──
+        if not _wait_past_cloudflare(driver, timeout=25):
             logger.warning(f"  Cloudflare block detected for player {player['player_id_ws']}")
             return None
 
@@ -352,15 +352,148 @@ def extract_profile_data(driver, player: dict) -> dict | None:
         return None
 
 
+def _uc_get(driver, url: str, reconnect: float = 4.0) -> None:
+    """Load a page the way UC mode intends, not with a plain driver.get().
+
+    driver.get() drives the page with the webdriver attached the whole time,
+    which is precisely what Cloudflare fingerprints. uc_open_with_reconnect()
+    DISCONNECTS the driver, lets the browser load and clear the challenge on
+    its own, then reattaches — that is the entire reason UC mode exists, and
+    this scraper was not using it.
+
+    Falls back to driver.get() if the method is missing, so an older
+    seleniumbase still runs rather than crashing on an attribute error.
+    """
+    opener = getattr(driver, "uc_open_with_reconnect", None)
+    if opener:
+        opener(url, reconnect)
+    else:
+        driver.get(url)
+
+
+def _try_solve_cf(driver) -> bool:
+    """Click the Cloudflare Turnstile checkbox, if one is sitting there.
+
+    A challenge that never resolves on its own is usually waiting for a
+    click. uc_gui_click_cf() drives a real mouse via the OS rather than the
+    webdriver, which is why it works where a scripted .click() does not — and
+    why HEADLESS must stay False.
+
+    Best effort: returns False rather than raising when the helper is absent
+    or there is nothing to click, because a failed solve attempt should not
+    end a run that might still recover.
+    """
+    for name in ("uc_gui_click_cf", "uc_gui_handle_cf", "uc_gui_click_captcha"):
+        fn = getattr(driver, name, None)
+        if not fn:
+            continue
+        try:
+            fn()
+            logger.info(f"  Attempted Cloudflare solve via {name}()")
+            time.sleep(4)
+            return True
+        except Exception as e:
+            logger.debug(f"  {name}() failed: {e}")
+    return False
+
+
+def _wait_past_cloudflare(driver, timeout: int = 45, poll: float = 2.0) -> bool:
+    """Wait for a Cloudflare interstitial to clear. True if we got through.
+
+    Cloudflare's "Just a moment..." page is TRANSIENT — it runs a JS check and
+    then forwards you. UC mode is built to sit through exactly that. The old
+    code slept 3-5 seconds, called _is_blocked() once, and treated a
+    still-running challenge as a permanent block, which is how a scrape that
+    was about to succeed reported failure.
+
+    Polling instead means a slow challenge costs seconds rather than the whole
+    run. The browser is visible (HEADLESS=False) so a human can also click a
+    checkbox if Cloudflare escalates to an interactive one — impossible when
+    the script gave up before the widget finished rendering.
+
+    Returns False only if the challenge is STILL up when the window expires,
+    which is a real block worth reporting.
+    """
+    waited = 0.0
+    while waited < timeout:
+        if not _is_blocked(driver):
+            if waited:
+                logger.info(f"  Cloudflare cleared after {waited:.0f}s")
+            return True
+        if waited and waited % 10 < poll:
+            logger.info(
+                f"  Cloudflare challenge still up after {waited:.0f}s "
+                f"(window is visible — solve it by hand if prompted)"
+            )
+        time.sleep(poll)
+        waited += poll
+    return False
+
+
 def _is_blocked(driver) -> bool:
-    """Check if we've hit a Cloudflare challenge page."""
-    title = driver.title.lower()
-    source = driver.page_source.lower()
-    return (
-        "just a moment" in title
-        or "checking your browser" in source
-        or "cloudflare" in source and "challenge" in source
-    )
+    """Check if we are actually sitting on a Cloudflare interstitial.
+
+    The previous version returned:
+
+        "cloudflare" in source and "challenge" in source
+
+    which is TRUE ON EVERY HEALTHY WHOSCORED PAGE. Cloudflare injects
+    /cdn-cgi/challenge-platform/ telemetry scripts into normal, un-challenged
+    responses, so both substrings are present when nothing is wrong. The
+    scraper therefore reported "Cloudflare block" against a fully rendered
+    page showing live scores — and no amount of waiting, driver matching or
+    VPN toggling could fix a page that was never blocked.
+
+    Detection is now positive evidence only: the interstitial's own title, or
+    the DOM nodes Cloudflare renders while a challenge is actually running.
+    Substring sniffing of page_source is not used at all, because the markers
+    it would look for are present either way.
+    """
+    title = (driver.title or "").lower()
+    if "just a moment" in title or "attention required" in title:
+        return True
+
+    # These exist only while a challenge is on screen. The script tags do
+    # not — which was the whole problem.
+    try:
+        found = driver.find_elements(
+            "css selector",
+            "#challenge-running, #challenge-form, #cf-challenge-running, "
+            ".cf-browser-verification, #turnstile-wrapper",
+        )
+        return len(found) > 0
+    except Exception:
+        return False
+
+
+# Consent wall. Not Cloudflare, but it covers the page and must go before
+# any DOM reading — a squad page behind this modal parses as empty.
+_CONSENT_SELECTORS = (
+    "button[mode='primary']",
+    "button.message-button",
+    "//button[contains(., 'Accept all')]",
+    "//button[contains(., 'Accept All')]",
+    "//button[contains(., 'AGREE')]",
+)
+
+
+def _dismiss_consent(driver) -> bool:
+    """Dismiss WhoScored's 'We value your privacy' modal if present."""
+    for sel in _CONSENT_SELECTORS:
+        try:
+            if sel.startswith("//"):
+                els = driver.find_elements("xpath", sel)
+            else:
+                els = driver.find_elements("css selector", sel)
+            for el in els:
+                if el.is_displayed():
+                    el.click()
+                    logger.info(f"  Dismissed consent modal via {sel!r}")
+                    time.sleep(2)
+                    return True
+        except Exception:
+            continue
+    return False
 
 
 def _extract_bio(driver) -> dict:
@@ -710,23 +843,39 @@ def main(competition_code: str = "EPL",
     try:
         # Warm up on homepage
         logger.info("Warming up on WhoScored homepage...")
-        driver.get(WS_BASE_URL)
+        _uc_get(driver, WS_BASE_URL)
         time.sleep(random.uniform(3, 5))
 
-        if _is_blocked(driver):
-            logger.error(
-                "Cloudflare block on homepage. "
-                "Try: 1) Toggle Warp off/on  2) Ensure HEADLESS=False  3) Wait and retry"
+        # Wait briefly, then actively click the checkbox if one is up, then
+        # wait again. Waiting alone never passes a challenge that is sitting
+        # there asking to be clicked.
+        # Consent modal first: it is far more likely than a challenge, and
+        # it blocks DOM reads just as effectively.
+        _dismiss_consent(driver)
+
+        if not _wait_past_cloudflare(driver, timeout=15):
+            _try_solve_cf(driver)
+
+        if not _wait_past_cloudflare(driver, timeout=30):
+            # RAISE, don't return. Returning quietly meant the pipeline
+            # printed "OK Step 2 completed" and "PIPELINE COMPLETE OK" after
+            # scraping zero players — a blocked run that reports success is
+            # how you end up building on data that was never fetched.
+            raise RuntimeError(
+                "Cloudflare blocked the WhoScored homepage and the challenge "
+                "did not clear within the wait window. Try: 1) toggle WARP "
+                "OFF (Cloudflare distrusts WARP egress; note Transfermarkt "
+                "wants it ON) 2) confirm uc_driver matches your installed "
+                "Chrome build 3) wait for the IP reputation to recover."
             )
-            return
 
         logger.info("Session warm ✓")
 
         # ── Phase 1: Scrape all 20 squad pages to collect player IDs ──
-        logger.info("Phase 1: Scraping squad pages for all 20 EPL teams...")
+        logger.info(f"Phase 1: Scraping {len(teams)} squad pages...")
         all_players = []
         for idx, team in enumerate(teams, 1):
-            logger.info(f"  [{idx}/20] {team['team_name_ws']}")
+            logger.info(f"  [{idx}/{len(teams)}] {team['team_name_ws']}")
             found = scrape_team_squad(driver, team)
             all_players.extend(found)
             time.sleep(random.uniform(*DELAY_BETWEEN_TEAMS))
