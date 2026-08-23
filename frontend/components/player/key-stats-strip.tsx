@@ -1,11 +1,34 @@
-import type { PlayerProfile, PlayerEventStats, PositionCategory } from "@/types/player";
+import type { PlayerProfile, PlayerEventStats, PositionCategory, RadarData } from "@/types/player";
 import { formatStat } from "@/lib/utils/stats";
-import { KeyStatsScroller } from "./key-stats-scroller";
+import {
+  buildPlayerMatchSeries,
+  lastFive,
+  type MatchEventSources,
+} from "@/lib/utils/player-match-series";
+import { KeyStatsTiles, type KeyStatTile } from "./key-stats-tiles";
 
 interface KeyStat {
   label: string;
   value: string;
-  accent?: boolean;
+  /**
+   * Key into the derived per-match series (see player-match-series.ts).
+   * Only event-derived metrics have one — season aggregates like xA and
+   * xG Chain have no per-match breakdown available on the client.
+   */
+  seriesKey?: string;
+  /**
+   * Key into the radar percentile maps. Omitted for rate stats — our
+   * percentiles are per-90 volume, so ranking a success rate against them
+   * would be misleading (same rule advanced-stats.tsx follows).
+   */
+  pctKey?: string;
+  /**
+   * Raw count behind `value`, used for the per-90 line. For "x/y" stats this
+   * is the attempted total, matching the basis the percentile is built on.
+   */
+  raw?: number | null;
+  /** Qualifier folded into the per-90 line, e.g. "7.22 attempted per 90". */
+  rawQualifier?: string;
 }
 
 interface KeyStatsStripProps {
@@ -13,6 +36,18 @@ interface KeyStatsStripProps {
   positionCategory: PositionCategory;
   eventStats: PlayerEventStats | null;
   teamColour?: string | null;
+  /**
+   * Percentile source for the tile underlines + reveal drawer. Optional —
+   * without it the strip renders as plain tiles (no hairline, no rank), which
+   * is what sub-900-minute players and the compare page get.
+   */
+  radarData?: RadarData | null;
+  /**
+   * Event arrays the page already fetched, used to derive the per-match
+   * "Last 5" sparkline in the reveal drawer. Optional — omit it (as the
+   * compare page does) and no sparkline is rendered anywhere.
+   */
+  matchEvents?: MatchEventSources;
   /**
    * Override the section heading. Defaults to "Key Numbers" (the
    * profile-page label). The compare flow passes the player's name so
@@ -28,20 +63,20 @@ function pct(num: number, den: number): string {
 
 function forwardStats(player: PlayerProfile, ev: PlayerEventStats | null): KeyStat[] {
   const stats: KeyStat[] = [
-    { label: "Goals", value: String(player.goals_us ?? "—"), accent: true },
-    { label: "Assists", value: String(player.assists_us ?? "—") },
-    { label: "npxG", value: formatStat(player.npxg_us != null ? Number(player.npxg_us) : null) },
-    { label: "xA", value: formatStat(player.xa_us != null ? Number(player.xa_us) : null) },
-    { label: "Key Passes", value: String(player.key_passes_us ?? "—") },
+    { label: "Goals", value: String(player.goals_us ?? "—"), pctKey: "goals", seriesKey: "goals", raw: player.goals_us },
+    { label: "Assists", value: String(player.assists_us ?? "—"), pctKey: "assists", raw: player.assists_us },
+    { label: "npxG", value: formatStat(player.npxg_us != null ? Number(player.npxg_us) : null), pctKey: "npxg", seriesKey: "npxg", raw: player.npxg_us != null ? Number(player.npxg_us) : null },
+    { label: "xA", value: formatStat(player.xa_us != null ? Number(player.xa_us) : null), pctKey: "xa", raw: player.xa_us != null ? Number(player.xa_us) : null },
+    { label: "Key Passes", value: String(player.key_passes_us ?? "—"), pctKey: "key_passes", seriesKey: "key_passes", raw: player.key_passes_us },
   ];
   if (ev) {
     stats.push(
-      { label: "Prog. Passes", value: String(ev.progressive_passes) },
-      { label: "Take-ons", value: `${ev.successful_take_ons}/${ev.total_take_ons}` },
+      { label: "Prog. Passes", value: String(ev.progressive_passes), pctKey: "prog_passes", seriesKey: "prog_passes", raw: ev.progressive_passes },
+      { label: "Take-ons", value: `${ev.successful_take_ons}/${ev.total_take_ons}`, pctKey: "take_ons", seriesKey: "take_ons", raw: ev.total_take_ons, rawQualifier: "attempted" },
     );
   }
   stats.push(
-    { label: "xG Chain", value: formatStat(player.xg_chain_us != null ? Number(player.xg_chain_us) : null) },
+    { label: "xG Chain", value: formatStat(player.xg_chain_us != null ? Number(player.xg_chain_us) : null), pctKey: "xg_chain", raw: player.xg_chain_us != null ? Number(player.xg_chain_us) : null },
   );
   return stats;
 }
@@ -49,27 +84,27 @@ function forwardStats(player: PlayerProfile, ev: PlayerEventStats | null): KeySt
 function midfielderStats(player: PlayerProfile, ev: PlayerEventStats | null): KeyStat[] {
   // Attacking
   const stats: KeyStat[] = [
-    { label: "Goals", value: String(player.goals_us ?? "—"), accent: true },
-    { label: "Assists", value: String(player.assists_us ?? "—") },
-    { label: "xA", value: formatStat(player.xa_us != null ? Number(player.xa_us) : null) },
+    { label: "Goals", value: String(player.goals_us ?? "—"), pctKey: "goals", seriesKey: "goals", raw: player.goals_us },
+    { label: "Assists", value: String(player.assists_us ?? "—"), pctKey: "assists", raw: player.assists_us },
+    { label: "xA", value: formatStat(player.xa_us != null ? Number(player.xa_us) : null), pctKey: "xa", raw: player.xa_us != null ? Number(player.xa_us) : null },
   ];
   // Creation
   if (ev) {
     stats.push(
-      { label: "Key Passes", value: String(ev.key_passes_event) },
-      { label: "Prog. Passes", value: String(ev.progressive_passes) },
-      { label: "Pass Acc.", value: pct(ev.successful_passes, ev.total_passes) },
+      { label: "Key Passes", value: String(ev.key_passes_event), pctKey: "key_passes", seriesKey: "key_passes", raw: ev.key_passes_event },
+      { label: "Prog. Passes", value: String(ev.progressive_passes), pctKey: "prog_passes", seriesKey: "prog_passes", raw: ev.progressive_passes },
+      { label: "Pass Acc.", value: pct(ev.successful_passes, ev.total_passes), seriesKey: "pass_acc" },
       // Defensive
-      { label: "Tackles", value: `${ev.successful_tackles}/${ev.total_tackles}` },
-      { label: "Interceptions", value: String(ev.interceptions) },
-      { label: "Take-ons", value: `${ev.successful_take_ons}/${ev.total_take_ons}` },
-      { label: "Recoveries", value: String(ev.ball_recoveries) },
+      { label: "Tackles", value: `${ev.successful_tackles}/${ev.total_tackles}`, pctKey: "tackles", seriesKey: "tackles", raw: ev.total_tackles, rawQualifier: "attempted" },
+      { label: "Interceptions", value: String(ev.interceptions), pctKey: "interceptions", seriesKey: "interceptions", raw: ev.interceptions },
+      { label: "Take-ons", value: `${ev.successful_take_ons}/${ev.total_take_ons}`, pctKey: "take_ons", seriesKey: "take_ons", raw: ev.total_take_ons, rawQualifier: "attempted" },
+      { label: "Recoveries", value: String(ev.ball_recoveries), pctKey: "recoveries", seriesKey: "recoveries", raw: ev.ball_recoveries },
     );
   } else {
     stats.push(
-      { label: "Key Passes", value: String(player.key_passes_us ?? "—") },
-      { label: "xG Chain", value: formatStat(player.xg_chain_us != null ? Number(player.xg_chain_us) : null) },
-      { label: "xG Buildup", value: formatStat(player.xg_buildup_us != null ? Number(player.xg_buildup_us) : null) },
+      { label: "Key Passes", value: String(player.key_passes_us ?? "—"), pctKey: "key_passes", seriesKey: "key_passes", raw: player.key_passes_us },
+      { label: "xG Chain", value: formatStat(player.xg_chain_us != null ? Number(player.xg_chain_us) : null), pctKey: "xg_chain", raw: player.xg_chain_us != null ? Number(player.xg_chain_us) : null },
+      { label: "xG Buildup", value: formatStat(player.xg_buildup_us != null ? Number(player.xg_buildup_us) : null), pctKey: "xg_buildup", raw: player.xg_buildup_us != null ? Number(player.xg_buildup_us) : null },
     );
   }
   return stats;
@@ -80,20 +115,20 @@ function defenderStats(player: PlayerProfile, ev: PlayerEventStats | null): KeyS
   const stats: KeyStat[] = [];
   if (ev) {
     stats.push(
-      { label: "Tackles", value: `${ev.successful_tackles}/${ev.total_tackles}`, accent: true },
-      { label: "Aerials", value: `${ev.successful_aerials}/${ev.total_aerials}` },
-      { label: "Clearances", value: String(ev.clearances) },
-      { label: "Interceptions", value: String(ev.interceptions) },
-      { label: "Recoveries", value: String(ev.ball_recoveries) },
+      { label: "Tackles", value: `${ev.successful_tackles}/${ev.total_tackles}`, pctKey: "tackles", seriesKey: "tackles", raw: ev.total_tackles, rawQualifier: "attempted" },
+      { label: "Aerials", value: `${ev.successful_aerials}/${ev.total_aerials}`, pctKey: "aerials", seriesKey: "aerials", raw: ev.total_aerials, rawQualifier: "contested" },
+      { label: "Clearances", value: String(ev.clearances), pctKey: "clearances", seriesKey: "clearances", raw: ev.clearances },
+      { label: "Interceptions", value: String(ev.interceptions), pctKey: "interceptions", seriesKey: "interceptions", raw: ev.interceptions },
+      { label: "Recoveries", value: String(ev.ball_recoveries), pctKey: "recoveries", seriesKey: "recoveries", raw: ev.ball_recoveries },
       // Creative / progressive
-      { label: "Prog. Passes", value: String(ev.progressive_passes) },
-      { label: "Pass Acc.", value: pct(ev.successful_passes, ev.total_passes) },
-      { label: "Key Passes", value: String(ev.key_passes_event) },
+      { label: "Prog. Passes", value: String(ev.progressive_passes), pctKey: "prog_passes", seriesKey: "prog_passes", raw: ev.progressive_passes },
+      { label: "Pass Acc.", value: pct(ev.successful_passes, ev.total_passes), seriesKey: "pass_acc" },
+      { label: "Key Passes", value: String(ev.key_passes_event), pctKey: "key_passes", seriesKey: "key_passes", raw: ev.key_passes_event },
     );
   } else {
     stats.push(
-      { label: "Goals", value: String(player.goals_us ?? "—") },
-      { label: "Assists", value: String(player.assists_us ?? "—") },
+      { label: "Goals", value: String(player.goals_us ?? "—"), pctKey: "goals", seriesKey: "goals", raw: player.goals_us },
+      { label: "Assists", value: String(player.assists_us ?? "—"), pctKey: "assists", raw: player.assists_us },
     );
   }
   return stats;
@@ -102,17 +137,90 @@ function defenderStats(player: PlayerProfile, ev: PlayerEventStats | null): KeyS
 function goalkeeperStats(_player: PlayerProfile, ev: PlayerEventStats | null): KeyStat[] {
   if (!ev) return [];
   return [
-    { label: "Saves", value: String(ev.saves), accent: true },
-    { label: "Claims", value: String(ev.claims) },
-    { label: "Sweeper", value: String(ev.keeper_sweeper) },
-    { label: "Punches", value: String(ev.punches) },
-    { label: "Smothers", value: String(ev.smothers) },
-    { label: "Pickups", value: String(ev.keeper_pickups) },
-    { label: "Pass Acc.", value: pct(ev.successful_passes, ev.total_passes) },
+    { label: "Saves", value: String(ev.saves), pctKey: "saves", seriesKey: "saves", raw: ev.saves },
+    { label: "Claims", value: String(ev.claims), pctKey: "claims", seriesKey: "claims", raw: ev.claims },
+    { label: "Sweeper", value: String(ev.keeper_sweeper), pctKey: "sweeper", seriesKey: "sweeper", raw: ev.keeper_sweeper },
+    { label: "Punches", value: String(ev.punches), seriesKey: "punches", raw: ev.punches },
+    { label: "Smothers", value: String(ev.smothers), seriesKey: "smothers", raw: ev.smothers },
+    { label: "Pickups", value: String(ev.keeper_pickups), seriesKey: "pickups", raw: ev.keeper_pickups },
+    { label: "Pass Acc.", value: pct(ev.successful_passes, ev.total_passes), seriesKey: "pass_acc" },
   ];
 }
 
-export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour, title }: KeyStatsStripProps) {
+/* ═══════════════════════════════════════════════════════════
+   PERCENTILE RESOLUTION
+   ═══════════════════════════════════════════════════════════ */
+
+const PEER_NOUN: Record<PositionCategory, string> = {
+  Forward: "forwards",
+  Midfielder: "midfielders",
+  Defender: "defenders",
+  Goalkeeper: "goalkeepers",
+};
+
+interface Ranked {
+  pct: number;
+  peerLabel: string;
+}
+
+/**
+ * Position peers first (the more meaningful baseline), all-outfield as the
+ * fallback — mirroring how advanced-stats.tsx merges the two maps. The peer
+ * label travels with the number so the drawer always names the right cohort
+ * instead of assuming one.
+ */
+function resolvePercentile(radar: RadarData | null | undefined, key: string | undefined): Ranked | null {
+  if (!radar || !key) return null;
+
+  const peer = radar.percentiles?.[key];
+  if (peer != null) {
+    return {
+      pct: peer,
+      peerLabel: `${radar.peer_count} ${PEER_NOUN[radar.position_category] ?? "peers"}`,
+    };
+  }
+
+  const outfield = radar.full?.[key];
+  if (outfield != null) {
+    return { pct: outfield, peerLabel: `${radar.outfield_count} outfield players` };
+  }
+
+  return null;
+}
+
+/** Per-90 line. Volume only — rate stats carry no `raw`. */
+function per90Line(raw: number | null | undefined, minutes: number | null, qualifier?: string): string | null {
+  if (raw == null || minutes == null || minutes < 1) return null;
+  const value = ((raw / minutes) * 90).toFixed(2);
+  return qualifier ? `${value} ${qualifier} per 90` : `${value} per 90`;
+}
+
+/**
+ * The drawer's read of the number. Every branch restates the percentile in
+ * plain words — no claim beyond what the percentile itself establishes.
+ */
+function readFor(ranked: Ranked | null, hasRadar: boolean, isRate: boolean): string {
+  if (!ranked) {
+    if (isRate) {
+      return "Success rates aren't ranked here — the percentiles on this strip measure per-90 volume, so a rate would be scored against the wrong baseline.";
+    }
+    if (!hasRadar) {
+      return "No percentile yet — peer ranks need at least 900 minutes this season so small samples can't land in inflated percentiles.";
+    }
+    return "No peer baseline for this metric in the current position radar.";
+  }
+
+  const { pct: p, peerLabel } = ranked;
+  const top = Math.max(1, Math.round(100 - p));
+
+  if (p >= 90) return `Top ${top}% of ${peerLabel} — elite for the role.`;
+  if (p >= 80) return `Top ${top}% of ${peerLabel} — comfortably clear of the positional median.`;
+  if (p >= 60) return `Top ${top}% of ${peerLabel} — above the positional median.`;
+  if (p >= 40) return `Around the positional median for ${peerLabel}.`;
+  return `Below the positional median — ${Math.round(p)}% of ${peerLabel} rank lower.`;
+}
+
+export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour, radarData, matchEvents, title }: KeyStatsStripProps) {
   let stats: KeyStat[];
 
   switch (positionCategory) {
@@ -135,82 +243,44 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
   if (stats.length === 0) return null;
 
   const colour = teamColour || "#ffffff";
+  const hasRadar = !!radarData && !!(radarData.full || radarData.percentiles);
+
+  // Per-match series for the Last-5 sparkline. `lastFive` returns null until
+  // the player has actually played LAST_N matches, so early in a season (or
+  // for a fringe player) the sparkline column simply doesn't render — a
+  // two-match "trend" is noise, not form.
+  const built = matchEvents ? buildPlayerMatchSeries(matchEvents, player.team_name) : null;
+
+  const tiles: KeyStatTile[] = stats.map((s) => {
+    const ranked = resolvePercentile(radarData, s.pctKey);
+    return {
+      label: s.label,
+      value: s.value,
+      pct: ranked?.pct ?? null,
+      peerLabel: ranked?.peerLabel ?? null,
+      per90: per90Line(s.raw, player.minutes_us, s.rawQualifier),
+      note: readFor(ranked, hasRadar, s.pctKey == null && s.raw == null),
+      last5: lastFive(built, s.seriesKey),
+    };
+  });
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
-        {title ?? "Key Numbers"}
-      </h2>
+      <div className="flex items-baseline gap-2.5 mb-3 flex-wrap">
+        <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold">
+          {title ?? "Key Numbers"}
+        </h2>
+        {hasRadar && (
+          <p className="text-[11px] text-text-primary/25">
+            Hover a stat for its percentile
+          </p>
+        )}
+      </div>
 
-      {/* Scroll container with fade edges. The client scroller breaks out of
-          the page's px-4 gutter on mobile and hides the right fade once the
-          row is scrolled to the end. */}
-      <KeyStatsScroller>
-        {stats.map((s, i) => (
-            <div
-              key={s.label}
-              className="shrink-0 relative overflow-hidden rounded-2xl px-4 py-3.5 text-center min-w-[80px]"
-              style={{
-                background: s.accent
-                  ? `linear-gradient(135deg, ${colour}12 0%, ${colour}06 100%)`
-                  : "rgba(var(--fs-ink-rgb),0.018)",
-                border: s.accent
-                  ? `1px solid ${colour}25`
-                  : "1px solid rgba(var(--fs-ink-rgb),0.04)",
-                boxShadow: s.accent
-                  ? `0 0 20px ${colour}08, inset 0 1px 0 rgba(var(--fs-ink-rgb),0.04)`
-                  : "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.03)",
-              }}
-            >
-              {/* Glass sheen on accent cards */}
-              {s.accent && (
-                <div
-                  className="absolute top-0 left-0 w-full h-1/2 pointer-events-none"
-                  style={{
-                    background: "linear-gradient(180deg, rgba(var(--fs-ink-rgb),0.04) 0%, transparent 100%)",
-                    borderRadius: "16px 16px 0 0",
-                  }}
-                />
-              )}
-
-              {/* Number */}
-              <p
-                className="text-xl font-bold tabular-nums relative z-[1]"
-                style={{
-                  color: s.accent ? colour : "rgba(var(--fs-ink-rgb),0.88)",
-                  textShadow: s.accent ? `0 0 12px ${colour}40` : "none",
-                }}
-              >
-                {s.value}
-              </p>
-
-              {/* Label */}
-              <p
-                className="text-[10px] uppercase tracking-wider mt-1 relative z-[1]"
-                style={{
-                  color: s.accent ? `${colour}90` : "rgba(var(--fs-ink-rgb),0.25)",
-                }}
-              >
-                {s.label}
-              </p>
-
-              {/* Rank badge for first stat */}
-              {i === 0 && s.accent && (
-                <div
-                  className="absolute -top-px -right-px px-1.5 py-0.5 rounded-bl-lg rounded-tr-2xl text-[8px] font-semibold uppercase tracking-wider"
-                  style={{
-                    background: `${colour}18`,
-                    color: `${colour}cc`,
-                    borderBottom: `1px solid ${colour}15`,
-                    borderLeft: `1px solid ${colour}15`,
-                  }}
-                >
-                  ★
-                </div>
-              )}
-            </div>
-          ))}
-      </KeyStatsScroller>
+      {/* Tiles + always-open reveal drawer. The client scroller inside breaks
+          out of the page's px-4 gutter on mobile and hides the right fade
+          once the row is scrolled to the end. */}
+      <KeyStatsTiles stats={tiles} teamColour={colour} />
     </div>
   );
 }

@@ -189,12 +189,16 @@ export default async function PlayerPage({ params }: PageProps) {
           teamColour={player.colour_primary}
         />
 
-        {/* Key numbers strip — position-aware */}
+        {/* Key numbers strip — position-aware. radarData drives the percentile
+            hairline under each tile and the reveal drawer; when it's absent
+            (sub-900-minute players) the strip falls back to plain tiles. */}
         <KeyStatsStrip
           player={player}
           positionCategory={positionCategory}
           eventStats={eventStats}
           teamColour={player.colour_primary}
+          radarData={radarData}
+          matchEvents={{ shots, passes, defensiveActions, gkEvents, touchEvents }}
         />
 
         {/* Flickstat Grade — the headline verdict, so it sits above the
