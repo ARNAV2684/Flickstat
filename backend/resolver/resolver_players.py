@@ -24,7 +24,7 @@ from functools import lru_cache
 from rapidfuzz import fuzz
 
 from db.client import supabase
-from config.settings import FUZZY_MATCH_THRESHOLD
+from config.settings import FUZZY_MATCH_THRESHOLD, DEFAULT_SEASON_START_YEAR
 from utils.helpers import normalize_name, split_name
 from utils.logger import get_logger
 
@@ -64,24 +64,64 @@ BATCH_SIZE = 500
 # relabelled eight clubs' squads on the next scrape.
 
 
-def tm_club_to_team(club_id: str | None) -> str:
-    """Canonical-ish team name for a Transfermarkt club id, read from
-    raw_transfermarkt_teams (written by the scraper's club discovery).
+def tm_club_to_team(club_id: str | None, competition_code: str,
+                    season_start_year: int) -> str:
+    """Team name for a Transfermarkt club id, scoped to a competition-season.
 
-    Both tables are written by the same scrape run, so they agree as long
-    as that run completed. Don't run this resolver against a partial or
-    --teams-only Transfermarkt scrape.
+    The scoping is the whole point. This used to read the entire
+    raw_transfermarkt_teams table, which meant a club id was resolved
+    against whatever club owns it TODAY regardless of when the player row
+    was written — and relegated clubs lingered in the table indefinitely.
+
+    Combined with stale player rows, that fabricated transfers: Wolves went
+    down, so the 2026/27 scrape never revisited them, and their players kept
+    the club_id the previous run recorded. Under the old hardcoded club list
+    that was 762 — which is genuinely Newcastle United. Twenty-one Wolves
+    players were duly read as having signed for Newcastle.
+
+    Reading only this season's club list can't fix a stale player row, but
+    it stops the resolver from confidently mislabelling one: a departed
+    club's id is simply absent, and absence returns "" which callers treat
+    as "no evidence", not as a move.
     """
     if not club_id:
         return ""
-    return _tm_team_lookup().get(str(club_id), "")
+    return _tm_team_lookup(competition_code, season_start_year).get(str(club_id), "")
 
 
-@lru_cache(maxsize=1)
-def _tm_team_lookup() -> dict[str, str]:
-    res = supabase.table("raw_transfermarkt_teams").select("club_id_tm, name_tm").execute()
+@lru_cache(maxsize=8)
+def _tm_team_lookup(competition_code: str, season_start_year: int) -> dict[str, str]:
+    res = (supabase.table("raw_transfermarkt_teams")
+           .select("club_id_tm, name_tm")
+           .eq("competition_code", competition_code)
+           .eq("season_start_year", season_start_year)
+           .execute())
     lookup = {str(r["club_id_tm"]): (r["name_tm"] or "") for r in (res.data or [])}
-    log.info(f"Loaded {len(lookup)} TM club->team mappings from raw_transfermarkt_teams")
+
+    # A club list where two ids claim the same club is corrupt by
+    # construction, and that is exactly how the 2026/27 table looked before
+    # migration 0051 (ids 1132 and 1148 both said "Brentford FC"). Refuse to
+    # resolve against it rather than distributing the damage across a few
+    # hundred players and finding out later.
+    names = [n for n in lookup.values() if n]
+    dupes = {n for n in names if names.count(n) > 1}
+    if dupes:
+        raise RuntimeError(
+            f"raw_transfermarkt_teams for {competition_code} {season_start_year} "
+            f"maps multiple club ids to the same club: {sorted(dupes)}. "
+            f"Re-run discovery (--teams-only) and --verify-discovery before resolving."
+        )
+
+    if not lookup:
+        raise RuntimeError(
+            f"No clubs in raw_transfermarkt_teams for {competition_code} "
+            f"{season_start_year}. Run the Transfermarkt scraper for this "
+            f"competition-season first — resolving without a club list would "
+            f"blank every player's team."
+        )
+
+    log.info(f"Loaded {len(lookup)} TM club->team mappings for "
+             f"{competition_code} {season_start_year}")
     return lookup
 
 # Normalize provider team names to a canonical form
@@ -118,20 +158,37 @@ def get_us_primary_team(team_name_us: str) -> str:
 
 # ─── DATA LOADING ─────────────────────────────────────────
 
-def load_all_tm():
-    """Load all TM players from raw table."""
+def load_all_tm(competition_code: str | None = None,
+                season_start_year: int | None = None):
+    """Load TM players from the raw table.
+
+    With a competition-season, loads only players the scraper actually SAW
+    in that season's squads. Rows carrying an older stamp are left alone:
+    they describe a player who has since departed, and their club_id_tm
+    points at whatever that id meant when it was written — which for
+    anything scraped before the TM-001 fix is not what it means now.
+
+    Without one, loads everything, which is only appropriate for the
+    identity-creation phases where the club is incidental.
+    """
     rows = []
     offset = 0
     while True:
-        res = supabase.table("raw_transfermarkt_players") \
-            .select("*").range(offset, offset + 999).execute()
+        q = supabase.table("raw_transfermarkt_players").select("*")
+        if competition_code and season_start_year:
+            q = (q.eq("last_seen_competition_code", competition_code)
+                  .eq("last_seen_season_year", season_start_year))
+        res = q.range(offset, offset + 999).execute()
         if not res.data:
             break
         rows.extend(res.data)
         if len(res.data) < 1000:
             break
         offset += 1000
-    log.info(f"Loaded {len(rows)} TM players")
+
+    scope = (f"{competition_code} {season_start_year}"
+             if competition_code and season_start_year else "all seasons")
+    log.info(f"Loaded {len(rows)} TM players ({scope})")
     return rows
 
 
@@ -439,7 +496,8 @@ def find_match(name, dob, team, canonical_players, alias_map,
 
 # ─── PHASE 4a: TRANSFERMARKT → CREATE CANONICAL ──────────
 
-def phase_4a(tm_players, existing_mappings, tm_team_names=None):
+def phase_4a(tm_players, existing_mappings, competition_code,
+             season_start_year, tm_team_names=None):
     """Create canonical players from Transfermarkt (master source), and keep
     existing players' club affiliation current.
 
@@ -465,7 +523,24 @@ def phase_4a(tm_players, existing_mappings, tm_team_names=None):
 
     for i, tm in enumerate(tm_players):
         pid = tm["player_id_tm"]
-        team_name = tm_club_to_team(tm.get("club_id_tm"))
+
+        # A transfer may only be inferred from a row this season's scrape
+        # actually wrote. Squad rows are a current-state snapshot with no
+        # history, so an unstamped row says nothing about where the player
+        # is now — only where they were when it was written.
+        #
+        # Treating an old row as current is what produced the 2026-08-22
+        # incident: 21 relegated Wolves players were "transferred" to
+        # Newcastle because their stale club_id happened to be Newcastle's
+        # real one. Absence of the current stamp means DEPARTED, and a
+        # departed player keeps their last known club.
+        seen_this_season = (
+            tm.get("last_seen_competition_code") == competition_code
+            and tm.get("last_seen_season_year") == season_start_year
+        )
+        team_name = (tm_club_to_team(tm.get("club_id_tm"), competition_code,
+                                     season_start_year)
+                     if seen_this_season else "")
 
         # Already mapped → update the club if it changed, else leave alone
         if ("transfermarkt", str(pid)) in existing_mappings:
@@ -772,12 +847,14 @@ def phase_4c(us_players, existing_mappings):
 
 # ─── MAIN ─────────────────────────────────────────────────
 
-def run(phase=None):
+def run(phase=None, competition_code="EPL",
+        season_start_year=DEFAULT_SEASON_START_YEAR):
     log.info("=" * 60)
     log.info("  LENS RESOLVER — Entity Resolution")
     log.info("=" * 60)
     log.info(f"  Fuzzy threshold: {FUZZY_THRESHOLD}%")
     log.info(f"  Phase: {phase or 'ALL'}")
+    log.info(f"  Scope: {competition_code} {season_start_year}")
     log.info("")
 
     existing_mappings = load_existing_mappings()
@@ -789,11 +866,13 @@ def run(phase=None):
 
     # Phase 4a
     if run_4a:
-        tm_players = load_all_tm()
+        tm_players = load_all_tm(competition_code, season_start_year)
         # Club affiliations as currently recorded, so a transfer can be
         # detected by comparison rather than assumed absent.
         tm_team_names = load_tm_team_names()
-        tm_created = phase_4a(tm_players, existing_mappings, tm_team_names)
+        tm_created = phase_4a(tm_players, existing_mappings,
+                              competition_code, season_start_year,
+                              tm_team_names)
     else:
         tm_created = 0
 
@@ -896,6 +975,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Lens Entity Resolver")
     parser.add_argument("--phase", choices=["4a", "4b", "4c"],
                         help="Run only a specific phase")
+    parser.add_argument("--competition", default="EPL",
+                        help="Competition code to resolve (default: EPL)")
+    parser.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
+                        help="Season start year to resolve")
     parser.add_argument("--stats", action="store_true",
                         help="Print current resolver state without changes")
     args = parser.parse_args()
@@ -903,4 +986,5 @@ if __name__ == "__main__":
     if args.stats:
         stats()
     else:
-        run(phase=args.phase)
+        run(phase=args.phase, competition_code=args.competition,
+            season_start_year=args.season)
