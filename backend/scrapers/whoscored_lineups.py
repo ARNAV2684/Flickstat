@@ -39,6 +39,7 @@ from pathlib import Path
 import pandas as pd
 import soccerdata as sd
 
+from config.settings import competition, DEFAULT_SEASON_START_YEAR
 from db.client import supabase
 from utils.logger import get_logger
 
@@ -46,29 +47,65 @@ logger = get_logger("scrapers.whoscored_lineups")
 
 # ─── CONFIG ─────────────────────────────────────────────────────────────────
 
-COMPETITION = "Premier League"
-SEASON      = "2025"
-LEAGUE      = "ENG-Premier League"
-
 BATCH_SIZE  = 500
 SLEEP_RANGE = (4, 7)
 RETRY_SLEEP = 90
 
-# soccerdata cache path for match event JSONs
-CACHE_DIR = (
-    Path(os.path.expanduser("~"))
-    / "soccerdata" / "data" / "WhoScored" / "events"
-    / "ENG-Premier League_2526"
-)
+# Competition and season are resolved at run time, not import time. As well
+# as the reader, this drives the soccerdata CACHE PATH — which was hardcoded
+# to "ENG-Premier League_2526". Left as-is it would have made every
+# competition read the Premier League's cached event JSONs, which is worse
+# than failing: the lineups would parse fine and be attributed to the wrong
+# league entirely.
+_CFG: dict | None = None
+
+
+def configure(competition_code: str, season_start_year: int) -> dict:
+    """Resolve league, season, cache path and reader together."""
+    global _CFG
+    comp = competition(competition_code)
+    league = comp.get("soccerdata")
+    if not league:
+        raise ValueError(
+            f"{competition_code} has no soccerdata league key, so WhoScored "
+            f"lineups cannot be scraped for it."
+        )
+    season = str(season_start_year)
+    # soccerdata names its cache dir "<league>_<yy><yy+1>", e.g.
+    # "ENG-Premier League_2627" for 2026/27.
+    yy = season_start_year % 100
+    cache_dir = (
+        Path(os.path.expanduser("~"))
+        / "soccerdata" / "data" / "WhoScored" / "events"
+        / f"{league}_{yy:02d}{(yy + 1) % 100:02d}"
+    )
+    _CFG = {
+        "competition_code": competition_code,
+        "competition_name": comp["name"],
+        "league": league,
+        "season": season,
+        "season_start_year": season_start_year,
+        "cache_dir": cache_dir,
+        "reader": None,
+    }
+    return _CFG
+
+
+def cfg() -> dict:
+    if _CFG is None:
+        raise RuntimeError(
+            "whoscored_lineups is not configured — call configure() or main()."
+        )
+    return _CFG
 
 # ─── SOCCERDATA INIT (lazy — only used if we need to fetch uncached matches)
-_ws = None
-
 def get_ws():
-    global _ws
-    if _ws is None:
-        _ws = sd.WhoScored(leagues=LEAGUE, seasons=SEASON, no_cache=False)
-    return _ws
+    c = cfg()
+    if c["reader"] is None:
+        c["reader"] = sd.WhoScored(
+            leagues=c["league"], seasons=c["season"], no_cache=False
+        )
+    return c["reader"]
 
 
 # ─── HELPERS ────────────────────────────────────────────────────────────────
@@ -177,7 +214,7 @@ def read_match_json(game_id: int) -> dict | None:
     First tries the soccerdata cache. If not found, triggers a fetch.
     Returns None for future fixtures or failed fetches.
     """
-    cache_file = CACHE_DIR / f"{game_id}.json"
+    cache_file = cfg()["cache_dir"] / f"{game_id}.json"
 
     # ── Try cache first ──
     if cache_file.exists():
@@ -309,10 +346,14 @@ def process_match(game_id: int, home: str, away: str) -> bool:
 
 # ─── MAIN ───────────────────────────────────────────────────────────────────
 
-def main(limit: int | None = None):
+def main(limit: int | None = None,
+         competition_code: str = "EPL",
+         season_start_year: int = DEFAULT_SEASON_START_YEAR):
+    configure(competition_code, season_start_year)
     mode = f"latest {limit}" if limit else "all played matches"
     logger.info("=" * 60)
-    logger.info(f"  LENS SCRAPER — WhoScored Lineups ({COMPETITION} {SEASON})")
+    logger.info(f"  LENS SCRAPER — WhoScored Lineups "
+                f"({cfg()['competition_name']} {cfg()['season']})")
     logger.info(f"  Mode: {mode}")
     logger.info("=" * 60)
 
@@ -342,7 +383,7 @@ def main(limit: int | None = None):
 
     for m in remaining:
         gid = m["whoscored_match_id"]
-        cache_file = CACHE_DIR / f"{gid}.json"
+        cache_file = cfg()["cache_dir"] / f"{gid}.json"
         was_cached = cache_file.exists()
 
         ok = process_match(gid, m.get("home_team", "?"), m.get("away_team", "?"))
@@ -370,5 +411,11 @@ if __name__ == "__main__":
     _parser = _ap.ArgumentParser(description="WhoScored lineup + formation scraper")
     _parser.add_argument("--limit", type=int, default=None,
                          help="Max matches to process (most recent first)")
+    _parser.add_argument("--competition", type=str, default="EPL",
+                         help="Competition code (default: EPL)")
+    _parser.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
+                         help="Season start year, e.g. 2026 for 2026/27")
     _args = _parser.parse_args()
-    main(limit=_args.limit)
+    main(limit=_args.limit,
+         competition_code=_args.competition,
+         season_start_year=_args.season)

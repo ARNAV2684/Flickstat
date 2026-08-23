@@ -81,12 +81,15 @@ def normalize_team(name: str) -> str:
 
 # ─── DATA LOADING ───────────────────────────────────────
 
-def paginated_load(table: str, select: str = "*") -> list:
-    """Load all rows from a table with pagination."""
+def paginated_load(table: str, select: str = "*", **filters) -> list:
+    """Load all rows from a table with pagination, optionally filtered."""
     rows = []
     offset = 0
     while True:
-        res = supabase.table(table).select(select).range(offset, offset + 999).execute()
+        q = supabase.table(table).select(select)
+        for k, v in filters.items():
+            q = q.eq(k, v)
+        res = q.range(offset, offset + 999).execute()
         if not res.data:
             break
         rows.extend(res.data)
@@ -280,7 +283,8 @@ def create_mapping(lens_team_id: str, provider: str, external_id: str, provider_
 # ─── MAIN RESOLVER ──────────────────────────────────────
 
 def resolve_teams(dry_run: bool = False,
-                  season_start_year: int | None = None):
+                  season_start_year: int | None = None,
+                  competition_code: str = "EPL"):
     log.info("Loading existing data...")
     teams_by_norm, already_mapped = load_existing()
     log.info(f"  Existing canonical teams: {len(teams_by_norm)}")
@@ -295,8 +299,25 @@ def resolve_teams(dry_run: bool = False,
     log.info("PHASE 1: Transfermarkt (master source)")
     log.info("=" * 60)
 
-    tm_teams = paginated_load("raw_transfermarkt_teams", "*")
-    log.info(f"  Found {len(tm_teams)} TM teams")
+    # Scoped to the competition-season being resolved. Unscoped, this read
+    # every row in raw_transfermarkt_teams — including relegated clubs left
+    # over from previous seasons — and recorded each as a participant. That
+    # is how EPL 2026/27 ended up with 23 teams in team_competition_seasons
+    # for a 20-team league.
+    #
+    # The season columns exist since 0051; before that there was nothing to
+    # filter on, which is why this was written unscoped in the first place.
+    if season_start_year:
+        tm_teams = paginated_load(
+            "raw_transfermarkt_teams", "*",
+            competition_code=competition_code,
+            season_start_year=season_start_year,
+        )
+        log.info(f"  Found {len(tm_teams)} TM teams "
+                 f"({competition_code} {season_start_year})")
+    else:
+        tm_teams = paginated_load("raw_transfermarkt_teams", "*")
+        log.info(f"  Found {len(tm_teams)} TM teams (all competition-seasons)")
 
     for tm in tm_teams:
         name = tm["name_tm"]

@@ -221,12 +221,14 @@ def run_step_2(competition: str = "EPL", season: int = DEFAULT_SEASON):
     ws_profiles_main(competition_code=competition, season_start_year=season)
 
 
-def run_step_3(since_date: str | None = None):
-    # whoscored_events builds its soccerdata reader from module-level
-    # constants, so it is configured there rather than per call. Its event
-    # rows are tagged from those same constants, so it cannot mistag.
+def run_step_3(since_date: str | None = None,
+               competition: str = "EPL", season: int = DEFAULT_SEASON):
+    # whoscored_events resolves its soccerdata reader AND the competition
+    # tags it writes from one frozen config, so a run cannot fetch one
+    # league and label the rows as another.
     from scrapers.whoscored_events import main as ws_events_main
-    ws_events_main(since_date=since_date)
+    ws_events_main(since_date=since_date, competition_code=competition,
+                   season_start_year=season)
 
 
 async def run_step_4(matches_only: bool = False, since_date: str | None = None,
@@ -236,9 +238,11 @@ async def run_step_4(matches_only: bool = False, since_date: str | None = None,
                   competition_code=competition, season_start_year=season)
 
 
-def run_step_5(dry_run: bool = False, season: int = DEFAULT_SEASON):
+def run_step_5(dry_run: bool = False, season: int = DEFAULT_SEASON,
+               competition: str = "EPL"):
     from resolver.team_resolver import resolve_teams
-    resolve_teams(dry_run=dry_run, season_start_year=season)
+    resolve_teams(dry_run=dry_run, season_start_year=season,
+                  competition_code=competition)
 
 
 def run_step_6(phase: str | None = None, competition: str = "EPL",
@@ -278,7 +282,8 @@ def run_daily_step_1(competition: str = "EPL", season: int = DEFAULT_SEASON):
     ws_stats_main(competition_code=competition, season_start_year=season)
 
 
-def run_daily_step_2(since_date: str | None = None):
+def run_daily_step_2(since_date: str | None = None,
+                     competition: str = "EPL", season: int = DEFAULT_SEASON):
     """WhoScored events — INSERT new matches since cutoff date."""
     from scrapers.whoscored_events import main as ws_events_main
     ws_events_main(since_date=since_date)
@@ -314,10 +319,10 @@ def run_daily_step_6(dry_run: bool = False):
     resolve_matches(dry_run=dry_run)
 
 
-def run_daily_step_7():
+def run_daily_step_7(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """WhoScored lineups — INSERT lineups for newly scraped matches."""
     from scrapers.whoscored_lineups import main as ws_lineups_main
-    ws_lineups_main()
+    ws_lineups_main(competition_code=competition, season_start_year=season)
 
 
 # ─── STATS ───────────────────────────────────────────────────────────────────
@@ -416,11 +421,12 @@ async def run_pipeline(
             elif step == 2:
                 run_step_2(competition=competition_code, season=season)
             elif step == 3:
-                run_step_3()
+                run_step_3(competition=competition_code, season=season)
             elif step == 4:
                 await run_step_4(competition=competition_code, season=season)
             elif step == 5:
-                run_step_5(dry_run=dry_run, season=season)
+                run_step_5(dry_run=dry_run, season=season,
+                           competition=competition_code)
             elif step == 6:
                 run_step_6(phase=phase, competition=competition_code,
                            season=season)
@@ -522,7 +528,8 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
                 if dry_run:
                     log.info(f"  [dry-run] Would scrape WS events since {ws_events_since}")
                 else:
-                    run_daily_step_2(since_date=ws_events_since)
+                    run_daily_step_2(since_date=ws_events_since,
+                                     competition=competition_code, season=season)
 
             elif step == 3:
                 if dry_run:
@@ -550,7 +557,7 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
                 if dry_run:
                     log.info("  [dry-run] Skipping WhoScored lineups")
                 else:
-                    run_daily_step_7()
+                    run_daily_step_7(competition=competition_code, season=season)
 
             _success(step, time.time() - t0)
 
