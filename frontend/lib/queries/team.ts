@@ -125,55 +125,79 @@ export async function getTeamMatches(lensTeamId: string): Promise<MatchWithTeams
 /**
  * Get full 20-team league standings
  */
-async function _getLeagueStandingsCached(): Promise<StandingsRow[]> {
+async function _getLeagueStandingsCached(competitionCode: string): Promise<StandingsRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
-  const { data, error } = await supabase.rpc("get_league_standings");
+  const { data, error } = await supabase.rpc("get_league_standings", {
+    p_competition_code: competitionCode,
+  });
 
   if (error) throw new Error(`getLeagueStandings RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getLeagueStandings(): Promise<StandingsRow[]> {
-  return safeFallback(_getLeagueStandingsCached, [], "getLeagueStandings");
+export async function getLeagueStandings(
+  competitionCode = "EPL",
+): Promise<StandingsRow[]> {
+  return safeFallback(
+    () => _getLeagueStandingsCached(competitionCode),
+    [],
+    "getLeagueStandings",
+  );
 }
 
 /**
  * Last-5 form for every team, sorted by form points descending.
  */
-async function _getTeamFormTableCached(): Promise<FormTableRow[]> {
+async function _getTeamFormTableCached(competitionCode: string): Promise<FormTableRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
-  const { data, error } = await supabase.rpc("get_team_form_table");
+  const { data, error } = await supabase.rpc("get_team_form_table", {
+    p_competition_code: competitionCode,
+  });
 
   if (error) throw new Error(`getTeamFormTable RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getTeamFormTable(): Promise<FormTableRow[]> {
-  return safeFallback(_getTeamFormTableCached, [], "getTeamFormTable");
+export async function getTeamFormTable(
+  competitionCode = "EPL",
+): Promise<FormTableRow[]> {
+  return safeFallback(
+    () => _getTeamFormTableCached(competitionCode),
+    [],
+    "getTeamFormTable",
+  );
 }
 
 /**
  * Season xG for/against per team, sorted by xG difference descending.
  */
-async function _getTeamXgTableCached(): Promise<XgTableRow[]> {
+async function _getTeamXgTableCached(competitionCode: string): Promise<XgTableRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
-  const { data, error } = await supabase.rpc("get_team_xg_table");
+  const { data, error } = await supabase.rpc("get_team_xg_table", {
+    p_competition_code: competitionCode,
+  });
 
   if (error) throw new Error(`getTeamXgTable RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getTeamXgTable(): Promise<XgTableRow[]> {
-  return safeFallback(_getTeamXgTableCached, [], "getTeamXgTable");
+export async function getTeamXgTable(
+  competitionCode = "EPL",
+): Promise<XgTableRow[]> {
+  return safeFallback(
+    () => _getTeamXgTableCached(competitionCode),
+    [],
+    "getTeamXgTable",
+  );
 }
 
 /**

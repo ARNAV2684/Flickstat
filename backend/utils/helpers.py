@@ -121,3 +121,40 @@ async def safe_text(locator, default=None):
     except Exception:
         pass
     return default
+
+
+def parse_tm_date(text: str) -> str | None:
+    """Parse a standalone Transfermarkt date into ISO 'YYYY-MM-DD'.
+
+    Used for contract expiry, which TM renders in the same two formats as
+    date of birth but without the trailing age in brackets:
+      - "30/06/2027"     → DD/MM/YYYY (current TM format)
+      - "Jun 30, 2027"   → Mon DD, YYYY (older TM format)
+
+    Returns None for the placeholders TM uses when there is no contract on
+    record ("-", "?", empty). A player genuinely without a listed contract
+    is a real state — youth-team players and free agents — so this must not
+    invent a date, and callers must treat None as "unknown", not "expired".
+    """
+    if not text:
+        return None
+
+    cleaned = text.strip()
+    if cleaned in {"-", "?", "", "N/A"}:
+        return None
+
+    m = re.search(r"(\d{2}/\d{2}/\d{4})", cleaned)
+    if m:
+        try:
+            return datetime.strptime(m.group(1), "%d/%m/%Y").strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+
+    m2 = re.search(r"([A-Za-z]{3}\s+\d{1,2},\s*\d{4})", cleaned)
+    if m2:
+        try:
+            return datetime.strptime(m2.group(1), "%b %d, %Y").strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+
+    return None

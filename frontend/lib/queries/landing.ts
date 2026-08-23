@@ -51,21 +51,24 @@ export async function getMatchesByMonth(
  * Query 1: Top scorers with full context
  * Canonical -> external IDs -> raw tables
  */
-async function _getTopScorersCached(limit = 20): Promise<PlayerWithStats[]> {
+async function _getTopScorersCached(limit = 20, competitionCode = "EPL"): Promise<PlayerWithStats[]> {
   "use cache";
   cacheLife("max");
   cacheTag("landing");
 
   const { data, error } = await supabase.rpc("get_top_scorers", {
     lim: limit,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getTopScorers RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getTopScorers(limit = 20): Promise<PlayerWithStats[]> {
-  return safeFallback(() => _getTopScorersCached(limit), [], "getTopScorers");
+export async function getTopScorers(limit = 20,
+  competitionCode = "EPL",
+): Promise<PlayerWithStats[]> {
+  return safeFallback(() => _getTopScorersCached(limit, competitionCode), [], "getTopScorers");
 }
 
 /**
@@ -134,21 +137,24 @@ export async function getRecentMatches(limit = 20): Promise<Match[]> {
  * Query: Top creative players by xA (for Did You Know facts)
  * Separate from top scorers — different ordering
  */
-async function _getTopCreatorsCached(limit = 5): Promise<PlayerWithStats[]> {
+async function _getTopCreatorsCached(limit = 5, competitionCode = "EPL"): Promise<PlayerWithStats[]> {
   "use cache";
   cacheLife("max");
   cacheTag("landing");
 
   const { data, error } = await supabase.rpc("get_top_creators", {
     lim: limit,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getTopCreators RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getTopCreators(limit = 5): Promise<PlayerWithStats[]> {
-  return safeFallback(() => _getTopCreatorsCached(limit), [], "getTopCreators");
+export async function getTopCreators(limit = 5,
+  competitionCode = "EPL",
+): Promise<PlayerWithStats[]> {
+  return safeFallback(() => _getTopCreatorsCached(limit, competitionCode), [], "getTopCreators");
 }
 
 /**
@@ -176,22 +182,29 @@ export async function getAllTeams(): Promise<Team[]> {
 /**
  * Query 6: Upcoming fixtures (future matches with badges)
  */
-async function _getUpcomingFixturesCached(limit = 5): Promise<MatchWithTeams[]> {
+async function _getUpcomingFixturesCached(
+  limit = 5,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   "use cache";
   cacheLife("max");
   cacheTag("landing");
 
   const { data, error } = await supabase.rpc("get_upcoming_fixtures", {
     lim: limit,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getUpcomingFixtures RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getUpcomingFixtures(limit = 5): Promise<MatchWithTeams[]> {
+export async function getUpcomingFixtures(
+  limit = 5,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   return safeFallback(
-    () => _getUpcomingFixturesCached(limit),
+    () => _getUpcomingFixturesCached(limit, competitionCode),
     [],
     "getUpcomingFixtures",
   );
@@ -200,22 +213,29 @@ export async function getUpcomingFixtures(limit = 5): Promise<MatchWithTeams[]> 
 /**
  * Query 7: Recent results with badges and colours
  */
-async function _getRecentResultsCached(limit = 6): Promise<MatchWithTeams[]> {
+async function _getRecentResultsCached(
+  limit = 6,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   "use cache";
   cacheLife("max");
   cacheTag("landing");
 
   const { data, error } = await supabase.rpc("get_recent_results", {
     lim: limit,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getRecentResults RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getRecentResults(limit = 6): Promise<MatchWithTeams[]> {
+export async function getRecentResults(
+  limit = 6,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   return safeFallback(
-    () => _getRecentResultsCached(limit),
+    () => _getRecentResultsCached(limit, competitionCode),
     [],
     "getRecentResults",
   );
@@ -228,6 +248,7 @@ export async function getRecentResults(limit = 6): Promise<MatchWithTeams[]> {
 async function _getTopDribblersCached(
   limit = 5,
   minMinutes = 900,
+  competitionCode = "EPL",
 ): Promise<TopDribbler[]> {
   "use cache";
   cacheLife("max");
@@ -236,6 +257,7 @@ async function _getTopDribblersCached(
   const { data, error } = await supabase.rpc("get_top_dribblers", {
     lim: limit,
     min_minutes: minMinutes,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getTopDribblers RPC failed: ${error.message}`);
@@ -245,9 +267,10 @@ async function _getTopDribblersCached(
 export async function getTopDribblers(
   limit = 5,
   minMinutes = 900,
+  competitionCode = "EPL",
 ): Promise<TopDribbler[]> {
   return safeFallback(
-    () => _getTopDribblersCached(limit, minMinutes),
+    () => _getTopDribblersCached(limit, minMinutes, competitionCode),
     [],
     "getTopDribblers",
   );
@@ -260,6 +283,7 @@ export async function getTopDribblers(
 async function _getTopDefensiveWorkhorsesCached(
   limit = 5,
   minMinutes = 1200,
+  competitionCode = "EPL",
 ): Promise<TopDefensiveWorkhorse[]> {
   "use cache";
   cacheLife("max");
@@ -268,6 +292,7 @@ async function _getTopDefensiveWorkhorsesCached(
   const { data, error } = await supabase.rpc("get_top_defensive_workhorses", {
     lim: limit,
     min_minutes: minMinutes,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getTopDefensiveWorkhorses RPC failed: ${error.message}`);
@@ -277,9 +302,10 @@ async function _getTopDefensiveWorkhorsesCached(
 export async function getTopDefensiveWorkhorses(
   limit = 5,
   minMinutes = 1200,
+  competitionCode = "EPL",
 ): Promise<TopDefensiveWorkhorse[]> {
   return safeFallback(
-    () => _getTopDefensiveWorkhorsesCached(limit, minMinutes),
+    () => _getTopDefensiveWorkhorsesCached(limit, minMinutes, competitionCode),
     [],
     "getTopDefensiveWorkhorses",
   );
@@ -293,6 +319,7 @@ export async function getTopDefensiveWorkhorses(
  */
 async function _getSeasonScatterCached(
   minMinutes = 450,
+  competitionCode = "EPL",
 ): Promise<SeasonScatterPlayer[]> {
   "use cache";
   cacheLife("max");
@@ -300,6 +327,7 @@ async function _getSeasonScatterCached(
 
   const { data, error } = await supabase.rpc("get_season_player_scatter", {
     min_minutes: minMinutes,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getSeasonScatter RPC failed: ${error.message}`);
@@ -308,9 +336,10 @@ async function _getSeasonScatterCached(
 
 export async function getSeasonScatter(
   minMinutes = 450,
+  competitionCode = "EPL",
 ): Promise<SeasonScatterPlayer[]> {
   return safeFallback(
-    () => _getSeasonScatterCached(minMinutes),
+    () => _getSeasonScatterCached(minMinutes, competitionCode),
     [],
     "getSeasonScatter",
   );
@@ -361,6 +390,7 @@ export async function getFeaturedMatchSlug(): Promise<string | null> {
 
 async function _getGameweekTopShooterCached(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopShooter | null> {
   "use cache";
   cacheLife("max");
@@ -368,6 +398,7 @@ async function _getGameweekTopShooterCached(
 
   const { data, error } = await supabase.rpc("get_gameweek_top_shooter", {
     lookback_days: lookbackDays,
+    p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopShooter RPC failed: ${error.message}`);
   return data?.[0] ?? null;
@@ -375,9 +406,10 @@ async function _getGameweekTopShooterCached(
 
 export async function getGameweekTopShooter(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopShooter | null> {
   return safeFallback(
-    () => _getGameweekTopShooterCached(lookbackDays),
+    () => _getGameweekTopShooterCached(lookbackDays, competitionCode),
     null,
     "getGameweekTopShooter",
   );
@@ -385,6 +417,7 @@ export async function getGameweekTopShooter(
 
 async function _getGameweekTopCreatorCached(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopCreator | null> {
   "use cache";
   cacheLife("max");
@@ -392,6 +425,7 @@ async function _getGameweekTopCreatorCached(
 
   const { data, error } = await supabase.rpc("get_gameweek_top_creator", {
     lookback_days: lookbackDays,
+    p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopCreator RPC failed: ${error.message}`);
   return data?.[0] ?? null;
@@ -399,9 +433,10 @@ async function _getGameweekTopCreatorCached(
 
 export async function getGameweekTopCreator(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopCreator | null> {
   return safeFallback(
-    () => _getGameweekTopCreatorCached(lookbackDays),
+    () => _getGameweekTopCreatorCached(lookbackDays, competitionCode),
     null,
     "getGameweekTopCreator",
   );
@@ -409,6 +444,7 @@ export async function getGameweekTopCreator(
 
 async function _getGameweekTopDribblerCached(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopDribbler | null> {
   "use cache";
   cacheLife("max");
@@ -416,6 +452,7 @@ async function _getGameweekTopDribblerCached(
 
   const { data, error } = await supabase.rpc("get_gameweek_top_dribbler", {
     lookback_days: lookbackDays,
+    p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopDribbler RPC failed: ${error.message}`);
   return data?.[0] ?? null;
@@ -423,9 +460,10 @@ async function _getGameweekTopDribblerCached(
 
 export async function getGameweekTopDribbler(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopDribbler | null> {
   return safeFallback(
-    () => _getGameweekTopDribblerCached(lookbackDays),
+    () => _getGameweekTopDribblerCached(lookbackDays, competitionCode),
     null,
     "getGameweekTopDribbler",
   );
@@ -433,6 +471,7 @@ export async function getGameweekTopDribbler(
 
 async function _getGameweekTopGoalkeeperCached(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopGoalkeeper | null> {
   "use cache";
   cacheLife("max");
@@ -440,6 +479,7 @@ async function _getGameweekTopGoalkeeperCached(
 
   const { data, error } = await supabase.rpc("get_gameweek_top_goalkeeper", {
     lookback_days: lookbackDays,
+    p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopGoalkeeper RPC failed: ${error.message}`);
   return data?.[0] ?? null;
@@ -447,9 +487,10 @@ async function _getGameweekTopGoalkeeperCached(
 
 export async function getGameweekTopGoalkeeper(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopGoalkeeper | null> {
   return safeFallback(
-    () => _getGameweekTopGoalkeeperCached(lookbackDays),
+    () => _getGameweekTopGoalkeeperCached(lookbackDays, competitionCode),
     null,
     "getGameweekTopGoalkeeper",
   );
@@ -457,6 +498,7 @@ export async function getGameweekTopGoalkeeper(
 
 async function _getGameweekTopDefenderCached(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopDefender | null> {
   "use cache";
   cacheLife("max");
@@ -464,6 +506,7 @@ async function _getGameweekTopDefenderCached(
 
   const { data, error } = await supabase.rpc("get_gameweek_top_defender", {
     lookback_days: lookbackDays,
+    p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopDefender RPC failed: ${error.message}`);
   return data?.[0] ?? null;
@@ -471,9 +514,10 @@ async function _getGameweekTopDefenderCached(
 
 export async function getGameweekTopDefender(
   lookbackDays = 7,
+  competitionCode = "EPL",
 ): Promise<GameweekTopDefender | null> {
   return safeFallback(
-    () => _getGameweekTopDefenderCached(lookbackDays),
+    () => _getGameweekTopDefenderCached(lookbackDays, competitionCode),
     null,
     "getGameweekTopDefender",
   );

@@ -18,6 +18,11 @@ import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
 import { PositionCard } from "@/components/player/position-card";
+import {
+  PlayerGradeCard,
+  PlayerGradeUnavailable,
+} from "@/components/player/player-grade-card";
+import { getPlayerRoleGrade } from "@/lib/queries/grades";
 import { Shareable } from "@/components/ui/shareable";
 import { BackLink } from "@/components/match/back-link";
 
@@ -76,6 +81,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function PlayerPage({ params }: PageProps) {
   const { slug } = await params;
   const player = await getPlayerBySlug(slug);
+  const roleGrade = await getPlayerRoleGrade(slug);
 
   if (!player) {
     notFound();
@@ -190,6 +196,30 @@ export default async function PlayerPage({ params }: PageProps) {
           eventStats={eventStats}
           teamColour={player.colour_primary}
         />
+
+        {/* Flickstat Grade — the headline verdict, so it sits above the
+            detailed maps rather than under them. Renders an explicit
+            "no grade" state rather than a zero when the player's position
+            can't be mapped to one role. */}
+        <div className="mt-8">
+          {roleGrade ? (
+            <Shareable
+              filename={`flickstat-grade-${slug}`}
+              shareTitle={`${player.name} — Flickstat Grade`}
+              exportContext={
+                <>
+                  <span>{player.name}</span>
+                  <span>·</span>
+                  <span>Flickstat Grade</span>
+                </>
+              }
+            >
+              <PlayerGradeCard grade={roleGrade} />
+            </Shareable>
+          ) : (
+            <PlayerGradeUnavailable />
+          )}
+        </div>
 
         {/* Radar + Position — side by side on lg+, stacked on mobile. The
             radar alone left a wide empty column on desktop; the position card

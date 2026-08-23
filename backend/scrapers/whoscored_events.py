@@ -33,33 +33,86 @@ from datetime import date
 
 import pandas as pd
 import soccerdata as sd
+from dataclasses import dataclass
 
 from db.client import supabase
 from utils.logger import get_logger
-from config.settings import competition_for_soccerdata
+from config.settings import competition, DEFAULT_SEASON_START_YEAR
 
 logger = get_logger("scrapers.whoscored_events")
 
 # ─── CONFIG ─────────────────────────────────────────────────────────────────
 
-COMPETITION = "Premier League"
-SEASON      = "2025"           # soccerdata season key for 2025/26
-LEAGUE      = "ENG-Premier League"
-# Our competition code for whatever LEAGUE is set to above.
-# Raises at import if LEAGUE is not a registered competition.
-COMPETITION_CODE = competition_for_soccerdata(LEAGUE)
+# Competition and season are chosen at RUN time, not import time. They used
+# to be module constants, which meant this scraper could only ever produce
+# Premier League data — the single largest blocker to covering a second
+# league, because this one module is the source of fixtures, results and
+# every event-derived visualisation.
+#
+# The safety property the constants gave us is preserved deliberately. The
+# soccerdata reader and the competition/season tags written onto every row
+# are read from the SAME frozen config object, so a run cannot fetch one
+# league and label the rows as another. That was the whole point of the old
+# comment on the events insert, and it survives the change intact.
 
 BATCH_SIZE    = 500            # events per Supabase upsert call
 SLEEP_RANGE   = (4, 7)         # seconds between matches
 RETRY_SLEEP   = 90             # seconds to wait after rate limit block
 
-# ─── SOCCERDATA INIT ────────────────────────────────────────────────────────
+# ─── RUNTIME CONFIG ─────────────────────────────────────────────────────────
 
-ws = sd.WhoScored(
-    leagues=LEAGUE,
-    seasons=SEASON,
-    no_cache=False   # cache schedule after first fetch
-)
+@dataclass(frozen=True)
+class ScrapeConfig:
+    """Everything a run needs, resolved together so it cannot disagree."""
+    competition_code: str      # our code, e.g. "EPL"
+    competition_name: str      # legacy matches.competition text, e.g. "Premier League"
+    league: str                # soccerdata key, e.g. "ENG-Premier League"
+    season: str                # soccerdata season key, e.g. "2026"
+    season_start_year: int
+    reader: "sd.WhoScored"
+
+
+_CFG: ScrapeConfig | None = None
+
+
+def configure(competition_code: str, season_start_year: int) -> ScrapeConfig:
+    """Build the run config and the soccerdata reader from one source.
+
+    A competition with no soccerdata key raises rather than falling back —
+    the same rule as teams_for() in whoscored_profiles.py. Silently scraping
+    the Premier League and tagging it as La Liga is the failure mode this
+    guards, and it is not hypothetical: it is exactly what the hardcoded
+    constants would have done the first time someone passed --competition.
+    """
+    global _CFG
+    comp = competition(competition_code)
+    league = comp.get("soccerdata")
+    if not league:
+        raise ValueError(
+            f"{competition_code} has no soccerdata league key, so WhoScored "
+            f"events cannot be scraped for it. Add one to COMPETITIONS in "
+            f"config/settings.py first."
+        )
+
+    season = str(season_start_year)
+    _CFG = ScrapeConfig(
+        competition_code=competition_code,
+        competition_name=comp["name"],
+        league=league,
+        season=season,
+        season_start_year=season_start_year,
+        reader=sd.WhoScored(leagues=league, seasons=season, no_cache=False),
+    )
+    return _CFG
+
+
+def cfg() -> ScrapeConfig:
+    if _CFG is None:
+        raise RuntimeError(
+            "whoscored_events is not configured — call configure() or main() "
+            "before using the scraper."
+        )
+    return _CFG
 
 # ─── HELPERS ────────────────────────────────────────────────────────────────
 
@@ -99,11 +152,11 @@ def load_schedule() -> tuple[list[int], dict]:
     logger.info("Fetching schedule...")
 
     try:
-        schedule = ws.read_schedule(force_cache=False).reset_index()
+        schedule = cfg().reader.read_schedule(force_cache=False).reset_index()
     except Exception as e:
         logger.warning(f"Schedule fetch failed: {e} — retrying in 60s...")
         time.sleep(60)
-        schedule = ws.read_schedule(force_cache=False).reset_index()
+        schedule = cfg().reader.read_schedule(force_cache=False).reset_index()
 
     schedule_map = {
         int(row["game_id"]): row
@@ -124,8 +177,8 @@ def insert_match(match_row) -> None:
     """
     payload = {
         "whoscored_match_id": int(match_row["game_id"]),
-        "competition":        COMPETITION,
-        "season":             SEASON,
+        "competition":        cfg().competition_name,
+        "season":             cfg().season,
         "match_date":         match_row["date"].isoformat()
                               if pd.notna(match_row["date"]) else None,
         "home_team":          str(match_row["home_team"])
@@ -205,12 +258,12 @@ def process_match(game_id: int, match_row) -> None:
 
     # ── Fetch events with retry ──
     try:
-        events = ws.read_events(match_id=[game_id]).reset_index(drop=True)
+        events = cfg().reader.read_events(match_id=[game_id]).reset_index(drop=True)
     except Exception:
         logger.warning("Rate limited — sleeping 90s...")
         time.sleep(RETRY_SLEEP)
         try:
-            events = ws.read_events(match_id=[game_id]).reset_index(drop=True)
+            events = cfg().reader.read_events(match_id=[game_id]).reset_index(drop=True)
         except Exception:
             logger.error(f"Failed to fetch events for {game_id} — skipping")
             return
@@ -306,13 +359,14 @@ def process_match(game_id: int, match_row) -> None:
             "is_key_pass":        is_key_pass,
             "is_progressive":     is_progressive,
             "is_shot_assist":     is_key_pass,
-            # Derived from this module's own LEAGUE/SEASON constants rather
-            # than passed in, so the tag always matches the data the
-            # soccerdata reader was actually built for. Denormalized in
+            # Read from the SAME frozen config that built the soccerdata
+            # reader, so the tag always matches the data actually fetched.
+            # This is why configure() resolves reader and tags together
+            # rather than taking them as separate arguments. Denormalized in
             # migration 0047 to avoid a 3-table join on a multi-million-row
             # table for every league-filtered visualization query.
-            "competition_code":   COMPETITION_CODE,
-            "season_start_year":  int(SEASON),
+            "competition_code":   cfg().competition_code,
+            "season_start_year":  cfg().season_start_year,
         })
 
     # ── Batch upsert into raw_whoscored_events_players ──
@@ -334,9 +388,15 @@ def process_match(game_id: int, match_row) -> None:
 
 # ─── MAIN ───────────────────────────────────────────────────────────────────
 
-def main(since_date: str | None = None):
+def main(since_date: str | None = None,
+         competition_code: str = "EPL",
+         season_start_year: int = DEFAULT_SEASON_START_YEAR):
     """
-    Scrape WhoScored match events.
+    Scrape WhoScored match events for one competition-season.
+
+    This module is the source of fixtures AND results: future matches have
+    their metadata saved and the event fetch skipped (see process_match), so
+    running it before a season starts populates the fixture list.
 
     Args:
         since_date: Optional ISO date string "YYYY-MM-DD".
@@ -344,10 +404,14 @@ def main(since_date: str | None = None):
                     are scraped. Matches on or before this date are
                     skipped (assumed already in DB).
                     If None, all unscraped matches are processed.
+        competition_code: Registry code, e.g. "EPL", "LALIGA".
+        season_start_year: Season start year, e.g. 2026 for 2026/27.
     """
+    configure(competition_code, season_start_year)
     mode = f"since {since_date}" if since_date else "full season"
     logger.info("=" * 60)
-    logger.info(f"  LENS SCRAPER — WhoScored Events ({COMPETITION} {SEASON})")
+    logger.info(f"  LENS SCRAPER — WhoScored Events "
+                f"({cfg().competition_name} {cfg().season})")
     logger.info(f"  Mode: {mode}")
     logger.info("=" * 60)
 
@@ -389,5 +453,11 @@ if __name__ == "__main__":
     _parser = _ap.ArgumentParser(description="WhoScored events scraper")
     _parser.add_argument("--since", type=str, default=None,
                          help="Only scrape matches after this date (YYYY-MM-DD)")
+    _parser.add_argument("--competition", type=str, default="EPL",
+                         help="Competition code (default: EPL)")
+    _parser.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
+                         help="Season start year, e.g. 2026 for 2026/27")
     _args = _parser.parse_args()
-    main(since_date=_args.since)
+    main(since_date=_args.since,
+         competition_code=_args.competition,
+         season_start_year=_args.season)

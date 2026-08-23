@@ -40,6 +40,7 @@ import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
 import { LeagueScopeProvider } from "@/lib/home/league-scope";
+import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
 import { GradeTierList } from "@/components/home/grade-tier-list";
 import {
@@ -47,7 +48,19 @@ import {
   getGradeTiers,
 } from "@/lib/queries/grades";
 
-export async function HomeContent() {
+export async function HomeContent({
+  competition,
+}: {
+  competition: Competition;
+}) {
+  const code = competition.code;
+  const seasonLabel = competition.current_season_label ?? "";
+  const scopeLabel = `${competition.name} · ${seasonLabel}`;
+  // Grades are keyed on the season START year, and current_season_year is the
+  // display season derived in SQL — so Grades follow the season rollover
+  // automatically rather than being pinned to a hardcoded year.
+  const gradeSeason = competition.current_season_year ?? 0;
+
   /* ── Stage 1: parallel data fetch ──────────────────────
      Five gameweek leaders (one per card) + the landing-page sections.
   */
@@ -67,19 +80,19 @@ export async function HomeContent() {
     xgTable,
     trendingMedia,
   ] = await Promise.all([
-    getGameweekTopShooter(),
-    getGameweekTopCreator(),
-    getGameweekTopDribbler(),
-    getGameweekTopGoalkeeper(),
-    getGameweekTopDefender(),
-    getTopScorers(20),
-    getUpcomingFixtures(5),
-    getRecentResults(6),
+    getGameweekTopShooter(7, code),
+    getGameweekTopCreator(7, code),
+    getGameweekTopDribbler(7, code),
+    getGameweekTopGoalkeeper(7, code),
+    getGameweekTopDefender(7, code),
+    getTopScorers(20, code),
+    getUpcomingFixtures(5, code),
+    getRecentResults(6, code),
     getFeaturedMatchSlug(),
-    getSeasonScatter(450),
-    getLeagueStandings(),
-    getTeamFormTable(),
-    getTeamXgTable(),
+    getSeasonScatter(450, code),
+    getLeagueStandings(code),
+    getTeamFormTable(code),
+    getTeamXgTable(code),
     getTrendingRail(12),
   ]);
 
@@ -91,8 +104,8 @@ export async function HomeContent() {
      render nothing when the pool is empty, so this page stays correct on the
      day 26/27 becomes current and the pool is briefly bare. */
   const [gradeLeaders, gradeTiers] = await Promise.all([
-    getGradeLeadersByRole("EPL", 2025, 5),
-    getGradeTiers("EPL", 2025, 12),
+    getGradeLeadersByRole(code, gradeSeason, 5),
+    getGradeTiers(code, gradeSeason, 12),
   ]);
   const hasGrades = Object.values(gradeLeaders).some((rows) => (rows as unknown[]).length > 0);
 
@@ -352,7 +365,7 @@ export async function HomeContent() {
             <div className="lg:max-w-3xl lg:mx-auto">
               <GradeLeaders
                 leaders={gradeLeaders}
-                scopeLabel="Premier League · 2025/26"
+                scopeLabel={scopeLabel}
               />
             </div>
 
@@ -363,13 +376,13 @@ export async function HomeContent() {
                 <>
                   <span>Flickstat Grades</span>
                   <span>·</span>
-                  <span>Premier League 2025/26</span>
+                  <span>{`${competition.name} ${seasonLabel}`}</span>
                 </>
               }
             >
               <GradeTierList
                 tiers={gradeTiers}
-                scopeLabel="Premier League · 2025/26"
+                scopeLabel={scopeLabel}
               />
             </Shareable>
           </>
@@ -397,7 +410,7 @@ export async function HomeContent() {
                 <>
                   <span>Season Player Comparison</span>
                   <span>·</span>
-                  <span>2025/26</span>
+                  <span>{seasonLabel}</span>
                 </>
               }
             >
