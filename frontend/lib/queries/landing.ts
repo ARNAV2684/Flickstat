@@ -176,22 +176,29 @@ export async function getAllTeams(): Promise<Team[]> {
 /**
  * Query 6: Upcoming fixtures (future matches with badges)
  */
-async function _getUpcomingFixturesCached(limit = 5): Promise<MatchWithTeams[]> {
+async function _getUpcomingFixturesCached(
+  limit = 5,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   "use cache";
   cacheLife("max");
   cacheTag("landing");
 
   const { data, error } = await supabase.rpc("get_upcoming_fixtures", {
     lim: limit,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getUpcomingFixtures RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getUpcomingFixtures(limit = 5): Promise<MatchWithTeams[]> {
+export async function getUpcomingFixtures(
+  limit = 5,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   return safeFallback(
-    () => _getUpcomingFixturesCached(limit),
+    () => _getUpcomingFixturesCached(limit, competitionCode),
     [],
     "getUpcomingFixtures",
   );
@@ -200,22 +207,29 @@ export async function getUpcomingFixtures(limit = 5): Promise<MatchWithTeams[]> 
 /**
  * Query 7: Recent results with badges and colours
  */
-async function _getRecentResultsCached(limit = 6): Promise<MatchWithTeams[]> {
+async function _getRecentResultsCached(
+  limit = 6,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   "use cache";
   cacheLife("max");
   cacheTag("landing");
 
   const { data, error } = await supabase.rpc("get_recent_results", {
     lim: limit,
+    p_competition_code: competitionCode,
   });
 
   if (error) throw new Error(`getRecentResults RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getRecentResults(limit = 6): Promise<MatchWithTeams[]> {
+export async function getRecentResults(
+  limit = 6,
+  competitionCode = "EPL",
+): Promise<MatchWithTeams[]> {
   return safeFallback(
-    () => _getRecentResultsCached(limit),
+    () => _getRecentResultsCached(limit, competitionCode),
     [],
     "getRecentResults",
   );

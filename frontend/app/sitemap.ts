@@ -4,6 +4,7 @@ import { getAllTeamSlugs } from "@/lib/queries/team";
 import { getAllMatchSlugs } from "@/lib/queries/match";
 import { getAllWcPlayerSlugs } from "@/lib/queries/wc/players";
 import { getAllWcTeamSlugs } from "@/lib/queries/wc/teams";
+import { getCompetitions } from "@/lib/queries/competitions";
 
 const BASE = "https://www.flickstat.com";
 
@@ -15,21 +16,32 @@ const WC_MATCH_COUNT = 104;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fetch all slugs in parallel (PL + WC). These are single cached list queries,
   // not per-page renders — cheap even though PL pages now build on-demand.
-  const [playerSlugs, teamSlugs, matchSlugs, wcPlayerSlugs, wcTeamSlugs] =
+  const [playerSlugs, teamSlugs, matchSlugs, wcPlayerSlugs, wcTeamSlugs, competitions] =
     await Promise.all([
       getAllPlayerSlugs(),
       getAllTeamSlugs(),
       getAllMatchSlugs(),
       getAllWcPlayerSlugs(),
       getAllWcTeamSlugs(),
+      getCompetitions(),
     ]);
+
+  // Competition hubs come from the registry, so a new league is indexed by
+  // adding it to public.competitions — not by editing this file. Only
+  // competitions with data are listed; an empty hub is not worth crawling.
+  const competitionPages: MetadataRoute.Sitemap = competitions
+    .filter((c) => c.has_data)
+    .map((c) => ({
+      url: `${BASE}/leagues/${c.slug}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    }));
 
   // Static pages (/ is the World Cup hub)
   const staticPages: MetadataRoute.Sitemap = [
     { url: BASE, changeFrequency: "daily", priority: 1 },
     { url: `${BASE}/matches`, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE}/leagues`, changeFrequency: "weekly", priority: 0.7 },
-    { url: `${BASE}/leagues/premier-league`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE}/search`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${BASE}/about`, changeFrequency: "monthly", priority: 0.3 },
     // World Cup aggregate pages
@@ -81,6 +93,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticPages,
+    ...competitionPages,
     ...teamPages,
     ...playerPages,
     ...matchPages,
