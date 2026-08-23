@@ -216,3 +216,78 @@ export async function getGradeTiers(
     }))
     .filter((g) => g.players.length > 0);
 }
+
+/* ── Single player ────────────────────────────────────────────────────── */
+
+export interface PlayerRoleGrade {
+  role: PlayerRole;
+  competitionCode: string;
+  seasonStartYear: number;
+  minutes: number;
+  /** How many players share this role in the same competition-season. */
+  roleSize: number;
+  grades: RoleGrades;
+}
+
+interface RoleGradeRow {
+  lens_player_id: string;
+  role: string | null;
+  competition_code: string;
+  season_start_year: number;
+  minutes: number;
+  role_size: number;
+  percentiles: Record<string, number | null> | null;
+}
+
+async function _getPlayerRoleGradeCached(
+  slug: string,
+): Promise<PlayerRoleGrade | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_player_role_grade", {
+    p_slug: slug,
+  });
+  if (error) {
+    throw new Error(`get_player_role_grade failed: ${error.message}`);
+  }
+
+  const row = (data ?? [])[0] as RoleGradeRow | undefined;
+  if (!row || !isPlayerRole(row.role) || !row.percentiles) return null;
+
+  const role = row.role as PlayerRole;
+  return {
+    role,
+    competitionCode: row.competition_code,
+    seasonStartYear: row.season_start_year,
+    minutes: row.minutes,
+    roleSize: row.role_size,
+    grades: computeRoleGrades(role, row.percentiles),
+  };
+}
+
+/**
+ * One player's Flickstat Grade, computed against others in the same role.
+ *
+ * Returns null when the player has no role we can place them in — the
+ * dozen-odd players a season whose recorded position is a WhoScored
+ * composite string like "Defender (Left, Right), Midfielder (Right)".
+ * normalize_player_role() refuses to guess for those, so they keep their
+ * radar and simply get no grade. The page must handle null rather than
+ * rendering a zero.
+ *
+ * No minutes floor here, unlike the leaderboards. The 900-minute bar exists
+ * to stop a substitute topping a superlative; a squad player looking at
+ * their own page should still see their profile. `minutes` comes back so
+ * the caller can caveat a small sample.
+ */
+export async function getPlayerRoleGrade(
+  slug: string,
+): Promise<PlayerRoleGrade | null> {
+  return safeFallback(
+    () => _getPlayerRoleGradeCached(slug),
+    null,
+    "getPlayerRoleGrade",
+  );
+}

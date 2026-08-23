@@ -1,0 +1,146 @@
+import { TIER_COLOUR, tierFor } from "@/lib/utils/wc/grades";
+import type { PlayerRoleGrade } from "@/lib/queries/grades";
+
+/**
+ * Flickstat Grade for a single player, with the aspects behind it.
+ *
+ * The number alone is a claim without evidence, so the aspect bars are not
+ * decoration — they are the working. A striker graded 77 should be able to
+ * show that it came from Finishing 96 and not from a flattering average.
+ *
+ * Role is stated prominently because it is what the grade is measured
+ * against. "77" means nothing; "77, striker, measured against 51 strikers"
+ * is a claim someone can argue with, which is the point.
+ *
+ * Server component — no interaction.
+ */
+
+/** Minutes below which a percentile is thin enough to say so. */
+const THIN_SAMPLE_MINUTES = 900;
+
+export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
+  const { grades, role, roleSize, minutes } = grade;
+  const colour = TIER_COLOUR[grades.tier];
+  const thin = minutes < THIN_SAMPLE_MINUTES;
+
+  const aspects = [...grades.aspects].sort((a, b) => b.score - a.score);
+
+  // Every role pluralises with a plain "s" (Strikers, Wingers, Centre-Backs,
+  // Goalkeepers, Defensive Midfielders), so this needs no cleverness — and
+  // it must be built as ONE expression, or JSX inserts whitespace between
+  // the noun and its suffix and renders "51 striker s".
+  const peerLabel = `${role.toLowerCase()}s`;
+
+  return (
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] overflow-hidden">
+      {/* Headline */}
+      <div
+        className="flex items-center gap-4 px-4 py-4"
+        style={{
+          background: `linear-gradient(90deg, ${colour}14 0%, transparent 70%)`,
+        }}
+      >
+        <div className="shrink-0 text-center">
+          <div
+            className="font-mono text-[32px] font-black leading-none tabular-nums"
+            style={{ color: colour }}
+          >
+            {grades.overall}
+          </div>
+          <div
+            className="font-mono text-[11px] uppercase tracking-wide mt-1"
+            style={{ color: `${colour}CC` }}
+          >
+            {grades.tier}
+          </div>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/25 mb-1">
+            Flickstat Grade
+          </p>
+          <p className="text-[13px] text-text-primary/60 leading-snug">
+            Measured against{" "}
+            <span className="text-text-primary/85 font-semibold">
+              {roleSize} {peerLabel}
+            </span>{" "}
+            in the same competition.
+          </p>
+          {thin && (
+            <p className="text-[12px] text-text-primary/30 mt-1">
+              {minutes.toLocaleString()} minutes — a small sample; rates from a
+              part-season move more than they should.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Aspect breakdown — the working behind the number */}
+      <div className="px-4 pb-4 pt-1 space-y-2.5">
+        {aspects.map((a) => (
+          <AspectBar key={a.key} label={a.label} score={a.score} />
+        ))}
+      </div>
+
+      <p className="text-[12px] text-text-primary/25 px-4 pb-4 leading-relaxed">
+        Each aspect is a weighted blend of per-90 percentiles against players
+        in the same role — strikers against strikers, centre-backs against
+        centre-backs. The overall weights those aspects by what the role is
+        for.
+      </p>
+    </div>
+  );
+}
+
+function AspectBar({ label, score }: { label: string; score: number }) {
+  // Aspect scores are themselves percentiles, so the bar width IS the value
+  // — no rescaling, and no chance of the bar disagreeing with the number.
+  //
+  // Colour comes from tierFor() rather than thresholds restated here. An
+  // inlined copy would be a second definition of what "Elite" means, free to
+  // drift from the one the leaderboards and tier list use.
+  const colour = TIER_COLOUR[tierFor(score)];
+
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-[12px] text-text-primary/45 w-[92px] shrink-0">
+        {label}
+      </span>
+      <div className="flex-1 h-[6px] rounded-full bg-text-primary/[0.06] overflow-hidden">
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${Math.max(2, score)}%`, background: colour }}
+        />
+      </div>
+      <span
+        className="font-mono text-[12px] font-semibold tabular-nums w-7 text-right"
+        style={{ color: colour }}
+      >
+        {score}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Shown instead of the card when a player has no placeable role.
+ *
+ * About a dozen players a season have a recorded position that is a
+ * WhoScored composite string ("Defender (Left, Right), Midfielder (Right)").
+ * normalize_player_role() refuses to guess, so they get no grade. Saying so
+ * is better than rendering a zero that looks like a verdict.
+ */
+export function PlayerGradeUnavailable() {
+  return (
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.015] px-4 py-5">
+      <p className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/25 mb-1.5">
+        Flickstat Grade
+      </p>
+      <p className="text-[13px] text-text-primary/40 leading-relaxed">
+        No grade yet — this player&apos;s recorded position doesn&apos;t map
+        cleanly to a single role, and grading them against the wrong peers
+        would be worse than not grading them at all.
+      </p>
+    </div>
+  );
+}
