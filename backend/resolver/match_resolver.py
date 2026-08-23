@@ -93,12 +93,15 @@ def normalize_team(name: str) -> str:
 
 # ─── DATA LOADING ───────────────────────────────────────
 
-def paginated_load(table: str, select: str = "*") -> list:
-    """Load all rows from a table with pagination."""
+def paginated_load(table: str, select: str = "*", **filters) -> list:
+    """Load all rows from a table with pagination, optionally filtered."""
     rows = []
     offset = 0
     while True:
-        res = supabase.table(table).select(select).range(offset, offset + 999).execute()
+        q = supabase.table(table).select(select)
+        for k, v in filters.items():
+            q = q.eq(k, v)
+        res = q.range(offset, offset + 999).execute()
         if not res.data:
             break
         rows.extend(res.data)
@@ -117,10 +120,30 @@ def load_existing_match_externals() -> set:
 # ─── MAIN RESOLVER ──────────────────────────────────────
 
 def resolve_matches(dry_run: bool = False,
-                    competition_name: str = "Premier League"):
+                    competition_name: str = "Premier League",
+                    competition_code: str | None = None):
     log.info("Loading raw match data...")
     ws_matches = paginated_load("raw_whoscored_matches")
-    us_matches = paginated_load("raw_understat_matches")
+
+    # Scope the Understat side to the competition being resolved.
+    #
+    # Unscoped, Phase 2 treats EVERY Understat match with no WhoScored
+    # counterpart as an orphan of THIS competition and stamps it accordingly.
+    # Invoked as --competition EPL with La Liga data present, it wrote eleven
+    # Spanish fixtures into the English league table — Espanyol vs Real
+    # Madrid among them — and reported success.
+    #
+    # competition_code is optional so an un-migrated caller still runs, but
+    # passing it is what makes a multi-league resolve correct.
+    if competition_code:
+        us_matches = paginated_load("raw_understat_matches",
+                                    competition_code=competition_code)
+        log.info(f"  Scoped Understat matches to {competition_code}")
+    else:
+        us_matches = paginated_load("raw_understat_matches")
+        log.warning("  No competition_code given — Understat matches are "
+                    "UNSCOPED and orphans will be tagged as "
+                    f"{competition_name!r}. Pass competition_code.")
     already_mapped = load_existing_match_externals()
 
     log.info(f"  WhoScored matches: {len(ws_matches)}")

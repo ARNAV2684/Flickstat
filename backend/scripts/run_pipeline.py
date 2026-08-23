@@ -265,7 +265,8 @@ def run_step_8():
 def run_step_9(dry_run: bool = False, competition: str = "EPL"):
     from resolver.match_resolver import resolve_matches
     resolve_matches(dry_run=dry_run,
-                    competition_name=competition_name_for(competition))
+                    competition_name=competition_name_for(competition),
+                    competition_code=competition)
 
 
 def run_step_10(dry_run: bool = False):
