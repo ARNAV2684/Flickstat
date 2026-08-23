@@ -127,7 +127,10 @@ export function scoreColour(score: number): string {
 
 export type Percentiles = Record<string, number | null | undefined>;
 
-function weightedAvg(p: Percentiles, weights: Record<string, number>): number {
+export function weightedAvg(
+  p: Percentiles,
+  weights: Record<string, number>,
+): number {
   let sum = 0;
   let wsum = 0;
   for (const k in weights) {
