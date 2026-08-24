@@ -520,6 +520,31 @@ def phase_4a(tm_players, existing_mappings, competition_code,
     created = 0
     skipped = 0
     transferred = 0
+    adopted = 0
+
+    # Phase 4a used to go straight from "not already mapped" to "create",
+    # never asking whether this person already had a canonical record from
+    # another provider. Any player WhoScored or Understat saw first got a
+    # second record the moment Transfermarkt covered them.
+    #
+    # That produced twelve duplicates in the 2026/27 ingest alone — same
+    # name, same date of birth, days apart — and Arnaud Kalimuendo split
+    # three ways. Migration 0077 cleaned those up; this stops the next
+    # league from recreating them.
+    canonical = load_canonical_players()
+    alias_map = load_aliases()
+    log.info(f"  Loaded {len(canonical)} canonical players, {len(alias_map)} "
+             f"aliases to check against before creating")
+
+    # Deliberately NARROWER than what Phase 4b and 4c accept.
+    #
+    # Those phases attach a provider id to a player that already exists; a
+    # mistake there is a wrong link. Phase 4a decides whether a PERSON
+    # exists, so a false positive silently fuses two different players and
+    # every stat they own. A duplicate is recoverable, a fusion is not, so
+    # only date-of-birth corroboration and hand-seeded aliases count here —
+    # never a bare name match, which "Pablo Martinez" alone would satisfy.
+    TRUSTED_FOR_CREATE = ("exact_name+dob", "exact_name+dob_disambig", "alias")
 
     for i, tm in enumerate(tm_players):
         pid = tm["player_id_tm"]
@@ -559,6 +584,24 @@ def phase_4a(tm_players, existing_mappings, competition_code,
         first_name, last_name = split_name(name)
         dob = tm.get("dob_tm")
 
+        # Does this person already exist, seen first by another provider?
+        existing_id, method = find_match(
+            name, dob, team_name, canonical, alias_map, provider="transfermarkt")
+
+        if existing_id and method in TRUSTED_FOR_CREATE:
+            insert_external_id(
+                lens_player_id=existing_id,
+                provider="transfermarkt",
+                external_id=pid,
+                provider_player_name=name,
+                provider_team_name=team_name,
+            )
+            existing_mappings.add(("transfermarkt", str(pid)))
+            adopted += 1
+            log.info(f"  ADOPTED: {name} — already exists ({method}), "
+                     f"linking Transfermarkt id instead of creating")
+            continue
+
         # Create canonical player
         lens_id = insert_canonical_player(
             name=name,
@@ -584,11 +627,25 @@ def phase_4a(tm_players, existing_mappings, competition_code,
         existing_mappings.add(("transfermarkt", str(pid)))
         created += 1
 
+        # Add to the in-memory index, or a second Transfermarkt row for the
+        # same person later in this same run would not see the record we
+        # just made and would create another.
+        canonical.append({
+            "lens_player_id": lens_id,
+            "name": name,
+            "normalized_name": norm,
+            "first_name": first_name,
+            "last_name": last_name,
+            "date_of_birth": dob,
+            "nationality": tm.get("citizenship_tm"),
+            "position": tm.get("position_tm"),
+        })
+
         if (i + 1) % 50 == 0:
             log.info(f"  Phase 4a progress: {i + 1}/{len(tm_players)}")
 
-    log.info(f"  Phase 4a DONE: {created} created, {transferred} transfers applied, "
-             f"{skipped} unchanged")
+    log.info(f"  Phase 4a DONE: {created} created, {adopted} adopted existing, "
+             f"{transferred} transfers applied, {skipped} unchanged")
     return created
 
 
