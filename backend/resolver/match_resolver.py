@@ -217,6 +217,11 @@ def resolve_matches(dry_run: bool = False,
                                 "home_score": us_match["home_goals_us"],
                                 "away_score": us_match["away_goals_us"],
                             }).eq("lens_match_id", lens_match_id).is_("home_score", "null").execute()
+                            # Counted here too, or the summary reports 0 scores
+                            # filled on precisely the run that fills them: a
+                            # fixture WhoScored already knew about, played since,
+                            # and scored only by Understat.
+                            scores_filled += 1
                         us_linked += 1
             continue
 
