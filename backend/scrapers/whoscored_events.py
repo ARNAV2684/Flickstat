@@ -169,7 +169,43 @@ def load_schedule() -> tuple[list[int], dict]:
 
 # ─── INSERT MATCH ────────────────────────────────────────────────────────────
 
-def insert_match(match_row) -> None:
+def fetch_ws_score(game_id: int) -> tuple[int | None, int | None]:
+    """
+    WhoScored's own full-time score for a match, or (None, None).
+
+    Read from the match payload rather than counted from is_goal events,
+    because counting is wrong twice: WhoScored files an own goal under the
+    scoring player's team (Brighton 4-0 Aston Villa derives as 3-1), and its
+    events feed names clubs differently from its schedule feed ("Man City"
+    vs "Manchester City"), so goals fail to join to a side at all.
+    Reconstructing reproduced 17 of 22 known results; this states it.
+
+    force_cache=True because read_events() has already pulled and cached this
+    exact payload moments earlier — this is a disk read, not a second fetch.
+    """
+    try:
+        raw = cfg().reader.read_events(
+            match_id=[game_id], force_cache=True, output_fmt="raw")
+    except Exception as e:
+        logger.warning(f"  Could not read raw payload for {game_id}: {e}")
+        return None, None
+
+    # soccerdata returns {game_id: payload}; tolerate a bare payload too.
+    if isinstance(raw, dict) and game_id in raw:
+        raw = raw[game_id]
+    elif isinstance(raw, dict) and str(game_id) in raw:
+        raw = raw[str(game_id)]
+
+    try:
+        return (int(raw["home"]["scores"]["fulltime"]),
+                int(raw["away"]["scores"]["fulltime"]))
+    except (KeyError, TypeError, ValueError):
+        # Abandoned or in-progress matches have no fulltime score. Null is
+        # the honest answer; the resolver falls back to Understat.
+        return None, None
+
+
+def insert_match(match_row, home_score=None, away_score=None) -> None:
     """
     Upsert a match row into raw_whoscored_matches.
     Returns nothing — we use whoscored_match_id directly as FK in events,
@@ -186,6 +222,12 @@ def insert_match(match_row) -> None:
         "away_team":          str(match_row["away_team"])
                               if pd.notna(match_row["away_team"]) else None,
     }
+
+    # Only write scores we actually have. Sending None on a future-fixture
+    # pass would null out a result already stored by an earlier run.
+    if home_score is not None and away_score is not None:
+        payload["home_score_ws"] = home_score
+        payload["away_score_ws"] = away_score
 
     supabase.table("raw_whoscored_matches") \
         .upsert(payload, on_conflict="whoscored_match_id") \
@@ -272,6 +314,15 @@ def process_match(game_id: int, match_row) -> None:
     if len(events) == 0:
         logger.info(f"No events for {game_id} — skipping")
         return
+
+    # ── Record the score now that the payload is cached ──
+    # Second upsert rather than one deferred write: the metadata insert above
+    # has to happen before the future-fixture return, and a played match is
+    # the only case where a score exists at all.
+    home_score, away_score = fetch_ws_score(game_id)
+    if home_score is not None:
+        insert_match(match_row, home_score, away_score)
+        logger.info(f"  Score {home_score}-{away_score} recorded from WhoScored")
 
     has_real_events = events["player_id"].notna().any() if "player_id" in events.columns else False
     if not has_real_events:

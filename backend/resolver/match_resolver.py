@@ -198,10 +198,23 @@ def resolve_matches(dry_run: bool = False,
             ws_home_norm = normalize_team(ws["home_team"])
             us_key = (ws["match_date"], ws_home_norm)
             us_match = us_lookup.pop(us_key, None)
+
+            # --dry-run must not write. This branch inserts external ids and
+            # updates scores, and it sits BEFORE the dry_run check that guards
+            # match creation further down — so until now, asking the resolver
+            # what it would do made it do some of it.
+            #
+            # The pop above still happens, so Phase 2's orphan count stays
+            # honest about what a real run would find.
+            if dry_run:
+                continue
+
+            lens_match_id = None
+
+            # Link the Understat counterpart if it isn't linked yet.
             if us_match:
                 us_ext_id = str(us_match["match_id_us"])
                 if ("understat", us_ext_id) not in already_mapped:
-                    # Find the existing canonical match for this WS match and link the US ID
                     lens_match_id = lens_match_id_for("whoscored", ws_ext_id)
                     if lens_match_id:
                         supabase.table("match_external_ids").insert({
@@ -211,18 +224,38 @@ def resolve_matches(dry_run: bool = False,
                             "provider_home": us_match["home_team_us"],
                             "provider_away": us_match["away_team_us"],
                         }).execute()
-                        # Also fill in score if the canonical match is missing it
-                        if us_match.get("home_goals_us") is not None:
-                            supabase.table("matches").update({
-                                "home_score": us_match["home_goals_us"],
-                                "away_score": us_match["away_goals_us"],
-                            }).eq("lens_match_id", lens_match_id).is_("home_score", "null").execute()
-                            # Counted here too, or the summary reports 0 scores
-                            # filled on precisely the run that fills them: a
-                            # fixture WhoScored already knew about, played since,
-                            # and scored only by Understat.
-                            scores_filled += 1
                         us_linked += 1
+
+            # Fill the score INDEPENDENTLY of that linking.
+            #
+            # This is the ordinary matchday path and it used to be the one
+            # that did nothing: every fixture is created before kickoff, so
+            # by the time it has a result it is already mapped and lands
+            # here. The old code only filled a score while linking a
+            # not-yet-linked Understat match, so a result went unwritten
+            # whenever Understat was already linked — or, now, whenever
+            # WhoScored has the score and Understat has not published yet.
+            home_score = ws.get("home_score_ws")
+            away_score = ws.get("away_score_ws")
+            if home_score is None and us_match                     and us_match.get("home_goals_us") is not None:
+                home_score = us_match["home_goals_us"]
+                away_score = us_match["away_goals_us"]
+
+            if home_score is not None:
+                if lens_match_id is None:
+                    lens_match_id = lens_match_id_for("whoscored", ws_ext_id)
+                if lens_match_id:
+                    # is_("home_score", "null") makes this idempotent: a score
+                    # already recorded is never overwritten, so re-running is
+                    # free and a manual correction survives.
+                    res = supabase.table("matches").update({
+                        "home_score": home_score,
+                        "away_score": away_score,
+                    }).eq("lens_match_id", lens_match_id)                       .is_("home_score", "null").execute()
+                    # Count rows actually changed, not attempts — otherwise
+                    # every re-run reports filling the same scores again.
+                    if res.data:
+                        scores_filled += 1
             continue
 
         # Try to find matching US match
@@ -230,9 +263,22 @@ def resolve_matches(dry_run: bool = False,
         us_key = (ws["match_date"], ws_home_norm)
         us_match = us_lookup.pop(us_key, None)
 
-        # Pull scores from US if available
-        home_score = us_match["home_goals_us"] if us_match else None
-        away_score = us_match["away_goals_us"] if us_match else None
+        # Score: WhoScored first, Understat second.
+        #
+        # WhoScored publishes the score within minutes of full time;
+        # Understat lands hours later. Understat as the ONLY source left
+        # finished matches rendering as fixtures for the rest of the evening
+        # — three of them on 2026-08-24 alone, each with 1,400+ events
+        # already stored.
+        #
+        # Both are full-time scores for the same fixture, so they agree
+        # wherever both exist. This only decides who answers first, and
+        # Understat still answers for anything scraped before 0075.
+        home_score = ws.get("home_score_ws")
+        away_score = ws.get("away_score_ws")
+        if home_score is None and us_match:
+            home_score = us_match["home_goals_us"]
+            away_score = us_match["away_goals_us"]
 
         if dry_run:
             link_info = ""
