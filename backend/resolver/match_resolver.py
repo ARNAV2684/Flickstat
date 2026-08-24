@@ -76,10 +76,18 @@ def competition_season_ids(competition: str | None,
 
 # ─── TEAM NAME NORMALIZATION ────────────────────────────
 
-# Understat → WhoScored canonical form
+# Understat -> WhoScored canonical form.
+#
+# Only the names that actually DIFFER between the two providers belong here.
+# Every entry below was added because a real fixture failed to bridge and
+# produced a duplicate canonical match, not from reading a squad list.
 TEAM_ALIASES = {
+    # England
     "wolverhampton wanderers": "wolves",
     "newcastle united": "newcastle",
+    # Spain — WhoScored uses the fuller club names, Understat the short ones
+    "alaves": "deportivo alaves",
+    "deportivo la coruna": "deportivo de a coruna",
 }
 
 
@@ -89,6 +97,17 @@ def normalize_team(name: str) -> str:
         return ""
     low = name.lower().strip()
     return TEAM_ALIASES.get(low, low)
+
+
+def lens_match_id_for(provider: str, external_id: str):
+    """Canonical match a provider id already points at, or None."""
+    res = (supabase.table("match_external_ids")
+           .select("lens_match_id")
+           .eq("provider", provider)
+           .eq("external_id", external_id)
+           .limit(1)
+           .execute())
+    return res.data[0]["lens_match_id"] if res.data else None
 
 
 # ─── DATA LOADING ───────────────────────────────────────
@@ -159,6 +178,7 @@ def resolve_matches(dry_run: bool = False,
     # Track stats
     ws_created = 0
     ws_skipped = 0
+    ws_adopted = 0
     us_linked = 0
     us_orphan = 0
     scores_filled = 0
@@ -182,14 +202,8 @@ def resolve_matches(dry_run: bool = False,
                 us_ext_id = str(us_match["match_id_us"])
                 if ("understat", us_ext_id) not in already_mapped:
                     # Find the existing canonical match for this WS match and link the US ID
-                    ext_res = (supabase.table("match_external_ids")
-                               .select("lens_match_id")
-                               .eq("provider", "whoscored")
-                               .eq("external_id", ws_ext_id)
-                               .limit(1)
-                               .execute())
-                    if ext_res.data:
-                        lens_match_id = ext_res.data[0]["lens_match_id"]
+                    lens_match_id = lens_match_id_for("whoscored", ws_ext_id)
+                    if lens_match_id:
                         supabase.table("match_external_ids").insert({
                             "lens_match_id": lens_match_id,
                             "provider": "understat",
@@ -227,9 +241,58 @@ def resolve_matches(dry_run: bool = False,
                     scores_filled += 1
             continue
 
-        # Insert canonical match
         comp_id, season_id = competition_season_ids(
             ws.get("competition"), ws.get("season"))
+
+        # If the Understat counterpart is already mapped, it has a canonical
+        # match of its own — created by an earlier run that saw Understat
+        # before WhoScored. ADOPT that row rather than inserting a second one.
+        #
+        # This branch is not hypothetical: skipping it duplicated all eleven
+        # played La Liga matches on 2026-08-24, and the run reported them as
+        # "US cross-linked: 9" because the old code counted the link it had
+        # just declined to make. Repaired by migration 0074.
+        #
+        # WhoScored is master, so the adopted row is overwritten with its
+        # names, competition and season — Understat's naming ("Deportivo La
+        # Coruna") is not what the rest of the pipeline resolves against.
+        adopted_id = None
+        if us_match:
+            us_ext_id = str(us_match["match_id_us"])
+            if ("understat", us_ext_id) in already_mapped:
+                adopted_id = lens_match_id_for("understat", us_ext_id)
+
+        if adopted_id:
+            supabase.table("matches").update({
+                "match_date": ws["match_date"],
+                "home_team": ws["home_team"],
+                "away_team": ws["away_team"],
+                "competition": ws.get("competition"),
+                "season": ws.get("season"),
+                "competition_id": comp_id,
+                "season_id": season_id,
+                "home_score": home_score,
+                "away_score": away_score,
+            }).eq("lens_match_id", adopted_id).execute()
+
+            supabase.table("match_external_ids").insert({
+                "lens_match_id": adopted_id,
+                "provider": "whoscored",
+                "external_id": ws_ext_id,
+                "provider_home": ws["home_team"],
+                "provider_away": ws["away_team"],
+            }).execute()
+
+            log.info(f"  Adopted existing canonical match for "
+                     f"{ws['home_team']} vs {ws['away_team']} "
+                     f"({ws['match_date']}) instead of duplicating it")
+            ws_adopted += 1
+            us_linked += 1
+            if home_score is not None:
+                scores_filled += 1
+            continue
+
+        # Insert canonical match
         match_row = supabase.table("matches").insert({
             "match_date": ws["match_date"],
             "home_team": ws["home_team"],
@@ -278,6 +341,18 @@ def resolve_matches(dry_run: bool = False,
         for us in remaining_us:
             us_ext_id = str(us["match_id_us"])
             if ("understat", us_ext_id) in already_mapped:
+                # Already mapped AND no WhoScored counterpart was found for it.
+                # That combination means the two providers spell this fixture's
+                # home team differently, so its canonical row will sit alongside
+                # the WhoScored one as a duplicate. Silence here is what let
+                # eleven La Liga duplicates through, so it is now loud: the fix
+                # is a TEAM_ALIASES entry, then re-run this step.
+                log.warning(
+                    f"  UNBRIDGED: {us['match_date_us']} "
+                    f"{us['home_team_us']} vs {us['away_team_us']} — mapped to a "
+                    f"canonical match but no WhoScored fixture matched on "
+                    f"(date, {normalize_team(us['home_team_us'])!r}). "
+                    f"Add a TEAM_ALIASES entry or this is a duplicate.")
                 continue
 
             if dry_run:
@@ -321,6 +396,7 @@ def resolve_matches(dry_run: bool = False,
     log.info("MATCH RESOLVER SUMMARY")
     log.info("=" * 60)
     log.info(f"  WS canonical created:  {ws_created}")
+    log.info(f"  WS adopted existing:   {ws_adopted}")
     log.info(f"  WS skipped (already):  {ws_skipped}")
     log.info(f"  US cross-linked:       {us_linked}")
     log.info(f"  US orphans (no WS):    {us_orphan}")
