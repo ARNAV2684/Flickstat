@@ -236,11 +236,40 @@ def insert_match(match_row, home_score=None, away_score=None) -> None:
 
 # ─── RESUME PROTECTION ──────────────────────────────────────────────────────
 
+def matches_with_score() -> set[int]:
+    """whoscored_match_ids that already have WhoScored's own full-time score."""
+    ids = set()
+    offset = 0
+    while True:
+        res = (supabase.table("raw_whoscored_matches")
+               .select("whoscored_match_id")
+               .not_.is_("home_score_ws", "null")
+               .range(offset, offset + 999)
+               .execute())
+        if not res.data:
+            break
+        ids.update(int(m["whoscored_match_id"]) for m in res.data)
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    return ids
+
+
 def get_existing_matches() -> set[int]:
     """
-    Return set of whoscored_match_ids that have EVENTS in raw_whoscored_events_players.
-    A match is only "done" if it has events — not just metadata in raw_whoscored_matches.
-    This ensures half-processed matches (metadata saved, events empty) are retried.
+    Return set of whoscored_match_ids that are genuinely finished with.
+
+    "Done" means events AND a recorded score, not events alone.
+
+    Events alone was the old rule, and it made the score backfill
+    impossible: every played match already has events, so every played
+    match was skipped, and fetch_ws_score() never ran for any of them. A
+    re-run processed the 357 future fixtures — which have no score by
+    definition — and skipped the 23 that needed one.
+
+    Scoring the match is now part of processing it, so it belongs in the
+    definition of done. This self-heals: the matches missing a score are
+    picked up on the next run, and skipped cheaply on every run after.
 
     Uses an RPC to get distinct match IDs efficiently (avoids pulling 400K+ rows).
     Falls back to checking raw_whoscored_matches if the RPC doesn't exist yet.
@@ -248,8 +277,11 @@ def get_existing_matches() -> set[int]:
     # Fast path: get distinct match IDs from the events table
     try:
         res = supabase.rpc("get_scraped_match_ids").execute()
-        existing = {int(m["match_id_ws"]) for m in res.data}
-        logger.info(f"Already processed: {len(existing)} matches (with events)")
+        with_events = {int(m["match_id_ws"]) for m in res.data}
+        existing = with_events & matches_with_score()
+        logger.info(f"Already processed: {len(existing)} matches "
+                    f"(events + score); {len(with_events) - len(existing)} "
+                    f"have events but no score and will be revisited")
         return existing
     except Exception:
         logger.warning("RPC get_scraped_match_ids not found — falling back to metadata check")
