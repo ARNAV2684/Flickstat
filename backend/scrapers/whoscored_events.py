@@ -372,10 +372,21 @@ def process_match(game_id: int, match_row) -> None:
             else None
         )
 
-        # Qualifiers — detect key pass
+        # Qualifiers — detect key pass and own goal
         quals = e.get("qualifiers", []) or []
         is_key_pass = any(
             q.get("type", {}).get("displayName") == "KeyPass"
+            for q in quals
+            if isinstance(q, dict)
+        )
+
+        # An own goal is a goal event filed under the team of the player who
+        # put it in, which is the team that CONCEDED. Without this flag the
+        # rows say Lindelof scored for Aston Villa in Brighton 4-0 Aston
+        # Villa. The qualifier is the only thing separating the two, and it
+        # was being read for KeyPass and then thrown away.
+        is_own_goal = any(
+            q.get("type", {}).get("displayName") == "OwnGoal"
             for q in quals
             if isinstance(q, dict)
         )
@@ -407,6 +418,7 @@ def process_match(game_id: int, match_row) -> None:
             "end_y":              _safe_float(e.get("end_y")),
             "is_goal":            bool(e["is_goal"]) if pd.notna(e.get("is_goal")) else False,
             "card_type":          _clean(e.get("card_type")),
+            "is_own_goal":        is_own_goal,
             "is_key_pass":        is_key_pass,
             "is_progressive":     is_progressive,
             "is_shot_assist":     is_key_pass,
