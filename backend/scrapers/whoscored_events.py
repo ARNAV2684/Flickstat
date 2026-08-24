@@ -27,6 +27,7 @@ Notes:
   - Sleep 4-7s between matches, 90s retry on rate limit block
 """
 
+import json
 import time
 import random
 from datetime import date
@@ -169,6 +170,18 @@ def load_schedule() -> tuple[list[int], dict]:
 
 # ─── INSERT MATCH ────────────────────────────────────────────────────────────
 
+def ws_payload_path(game_id: int):
+    """Where soccerdata cached this match's full WhoScored payload.
+
+    Mirrors soccerdata's own filemask, "events/{league}_{season}/{id}.json",
+    and takes the league and season keys off the reader rather than
+    rebuilding them: our season is "2026" where soccerdata's is "2627", and
+    guessing that mapping is how the path silently points at nothing.
+    """
+    r = cfg().reader
+    return r.data_dir / "events" / f"{r.leagues[0]}_{r.seasons[0]}" / f"{game_id}.json"
+
+
 def fetch_ws_score(game_id: int) -> tuple[int | None, int | None]:
     """
     WhoScored's own full-time score for a match, or (None, None).
@@ -180,28 +193,38 @@ def fetch_ws_score(game_id: int) -> tuple[int | None, int | None]:
     vs "Manchester City"), so goals fail to join to a side at all.
     Reconstructing reproduced 17 of 22 known results; this states it.
 
-    force_cache=True because read_events() has already pulled and cached this
-    exact payload moments earlier — this is a disk read, not a second fetch.
+    NOT via read_events(output_fmt="raw"). That looks like the right API and
+    is not: it returns json_data["events"] only — the events array, without
+    the home/away objects the score lives in. Asking it for ["home"] raises
+    TypeError, which an over-broad except turned into "no score" for all 380
+    matches without a single complaint in the log.
+
+    The file is read straight from soccerdata's cache, which read_events()
+    has just populated for this exact match, so this costs a disk read.
     """
-    try:
-        raw = cfg().reader.read_events(
-            match_id=[game_id], force_cache=True, output_fmt="raw")
-    except Exception as e:
-        logger.warning(f"  Could not read raw payload for {game_id}: {e}")
+    path = ws_payload_path(game_id)
+    if not path.exists():
+        logger.warning(f"  No cached payload at {path} — cannot read score")
         return None, None
 
-    # soccerdata returns {game_id: payload}; tolerate a bare payload too.
-    if isinstance(raw, dict) and game_id in raw:
-        raw = raw[game_id]
-    elif isinstance(raw, dict) and str(game_id) in raw:
-        raw = raw[str(game_id)]
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError) as e:
+        logger.warning(f"  Could not read payload for {game_id}: {e}")
+        return None, None
+
+    # Unplayed fixtures are cached as a literal null.
+    if not isinstance(data, dict):
+        return None, None
 
     try:
-        return (int(raw["home"]["scores"]["fulltime"]),
-                int(raw["away"]["scores"]["fulltime"]))
-    except (KeyError, TypeError, ValueError):
-        # Abandoned or in-progress matches have no fulltime score. Null is
-        # the honest answer; the resolver falls back to Understat.
+        return (int(data["home"]["scores"]["fulltime"]),
+                int(data["away"]["scores"]["fulltime"]))
+    except (KeyError, TypeError, ValueError) as e:
+        # Abandoned or in-progress matches genuinely have no full-time score,
+        # but say so — silence here is what hid the bug above.
+        logger.warning(f"  No fulltime score in payload for {game_id}: {e}")
         return None, None
 
 
