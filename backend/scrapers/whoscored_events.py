@@ -27,6 +27,7 @@ Notes:
   - Sleep 4-7s between matches, 90s retry on rate limit block
 """
 
+import json
 import time
 import random
 from datetime import date
@@ -169,7 +170,65 @@ def load_schedule() -> tuple[list[int], dict]:
 
 # ─── INSERT MATCH ────────────────────────────────────────────────────────────
 
-def insert_match(match_row) -> None:
+def ws_payload_path(game_id: int):
+    """Where soccerdata cached this match's full WhoScored payload.
+
+    Mirrors soccerdata's own filemask, "events/{league}_{season}/{id}.json",
+    and takes the league and season keys off the reader rather than
+    rebuilding them: our season is "2026" where soccerdata's is "2627", and
+    guessing that mapping is how the path silently points at nothing.
+    """
+    r = cfg().reader
+    return r.data_dir / "events" / f"{r.leagues[0]}_{r.seasons[0]}" / f"{game_id}.json"
+
+
+def fetch_ws_score(game_id: int) -> tuple[int | None, int | None]:
+    """
+    WhoScored's own full-time score for a match, or (None, None).
+
+    Read from the match payload rather than counted from is_goal events,
+    because counting is wrong twice: WhoScored files an own goal under the
+    scoring player's team (Brighton 4-0 Aston Villa derives as 3-1), and its
+    events feed names clubs differently from its schedule feed ("Man City"
+    vs "Manchester City"), so goals fail to join to a side at all.
+    Reconstructing reproduced 17 of 22 known results; this states it.
+
+    NOT via read_events(output_fmt="raw"). That looks like the right API and
+    is not: it returns json_data["events"] only — the events array, without
+    the home/away objects the score lives in. Asking it for ["home"] raises
+    TypeError, which an over-broad except turned into "no score" for all 380
+    matches without a single complaint in the log.
+
+    The file is read straight from soccerdata's cache, which read_events()
+    has just populated for this exact match, so this costs a disk read.
+    """
+    path = ws_payload_path(game_id)
+    if not path.exists():
+        logger.warning(f"  No cached payload at {path} — cannot read score")
+        return None, None
+
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError) as e:
+        logger.warning(f"  Could not read payload for {game_id}: {e}")
+        return None, None
+
+    # Unplayed fixtures are cached as a literal null.
+    if not isinstance(data, dict):
+        return None, None
+
+    try:
+        return (int(data["home"]["scores"]["fulltime"]),
+                int(data["away"]["scores"]["fulltime"]))
+    except (KeyError, TypeError, ValueError) as e:
+        # Abandoned or in-progress matches genuinely have no full-time score,
+        # but say so — silence here is what hid the bug above.
+        logger.warning(f"  No fulltime score in payload for {game_id}: {e}")
+        return None, None
+
+
+def insert_match(match_row, home_score=None, away_score=None) -> None:
     """
     Upsert a match row into raw_whoscored_matches.
     Returns nothing — we use whoscored_match_id directly as FK in events,
@@ -187,6 +246,12 @@ def insert_match(match_row) -> None:
                               if pd.notna(match_row["away_team"]) else None,
     }
 
+    # Only write scores we actually have. Sending None on a future-fixture
+    # pass would null out a result already stored by an earlier run.
+    if home_score is not None and away_score is not None:
+        payload["home_score_ws"] = home_score
+        payload["away_score_ws"] = away_score
+
     supabase.table("raw_whoscored_matches") \
         .upsert(payload, on_conflict="whoscored_match_id") \
         .execute()
@@ -194,11 +259,40 @@ def insert_match(match_row) -> None:
 
 # ─── RESUME PROTECTION ──────────────────────────────────────────────────────
 
+def matches_with_score() -> set[int]:
+    """whoscored_match_ids that already have WhoScored's own full-time score."""
+    ids = set()
+    offset = 0
+    while True:
+        res = (supabase.table("raw_whoscored_matches")
+               .select("whoscored_match_id")
+               .not_.is_("home_score_ws", "null")
+               .range(offset, offset + 999)
+               .execute())
+        if not res.data:
+            break
+        ids.update(int(m["whoscored_match_id"]) for m in res.data)
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    return ids
+
+
 def get_existing_matches() -> set[int]:
     """
-    Return set of whoscored_match_ids that have EVENTS in raw_whoscored_events_players.
-    A match is only "done" if it has events — not just metadata in raw_whoscored_matches.
-    This ensures half-processed matches (metadata saved, events empty) are retried.
+    Return set of whoscored_match_ids that are genuinely finished with.
+
+    "Done" means events AND a recorded score, not events alone.
+
+    Events alone was the old rule, and it made the score backfill
+    impossible: every played match already has events, so every played
+    match was skipped, and fetch_ws_score() never ran for any of them. A
+    re-run processed the 357 future fixtures — which have no score by
+    definition — and skipped the 23 that needed one.
+
+    Scoring the match is now part of processing it, so it belongs in the
+    definition of done. This self-heals: the matches missing a score are
+    picked up on the next run, and skipped cheaply on every run after.
 
     Uses an RPC to get distinct match IDs efficiently (avoids pulling 400K+ rows).
     Falls back to checking raw_whoscored_matches if the RPC doesn't exist yet.
@@ -206,8 +300,11 @@ def get_existing_matches() -> set[int]:
     # Fast path: get distinct match IDs from the events table
     try:
         res = supabase.rpc("get_scraped_match_ids").execute()
-        existing = {int(m["match_id_ws"]) for m in res.data}
-        logger.info(f"Already processed: {len(existing)} matches (with events)")
+        with_events = {int(m["match_id_ws"]) for m in res.data}
+        existing = with_events & matches_with_score()
+        logger.info(f"Already processed: {len(existing)} matches "
+                    f"(events + score); {len(with_events) - len(existing)} "
+                    f"have events but no score and will be revisited")
         return existing
     except Exception:
         logger.warning("RPC get_scraped_match_ids not found — falling back to metadata check")
@@ -273,6 +370,15 @@ def process_match(game_id: int, match_row) -> None:
         logger.info(f"No events for {game_id} — skipping")
         return
 
+    # ── Record the score now that the payload is cached ──
+    # Second upsert rather than one deferred write: the metadata insert above
+    # has to happen before the future-fixture return, and a played match is
+    # the only case where a score exists at all.
+    home_score, away_score = fetch_ws_score(game_id)
+    if home_score is not None:
+        insert_match(match_row, home_score, away_score)
+        logger.info(f"  Score {home_score}-{away_score} recorded from WhoScored")
+
     has_real_events = events["player_id"].notna().any() if "player_id" in events.columns else False
     if not has_real_events:
         logger.info(f"No real events for {game_id} — all player_id null, skipping")
@@ -307,6 +413,23 @@ def process_match(game_id: int, match_row) -> None:
             f"(max_min={max_min}, periods={sorted(periods)}) — skipping persist. "
             f"Will retry on next pipeline run."
         )
+        # "Will retry" was not true. soccerdata caches whatever it fetched,
+        # including a mid-match snapshot, and every later run reads that same
+        # file back and skips again — so a match caught in progress stays
+        # empty forever instead of being retried.
+        #
+        # Elche v Barcelona was cached at 55 minutes on 2026-08-23: half-time
+        # 0-2, 949 events, no full-time score. Dropping the snapshot is what
+        # makes the retry real, and costs only a re-fetch of a payload we
+        # were never going to store anyway.
+        stale = ws_payload_path(game_id)
+        try:
+            if stale.exists():
+                stale.unlink()
+                logger.info(f"  Dropped the in-progress payload for {game_id} "
+                            f"so the next run fetches the finished match")
+        except OSError as e:
+            logger.warning(f"  Could not drop stale payload {stale}: {e}")
         return
 
     # ── Build events payload ──
@@ -321,10 +444,21 @@ def process_match(game_id: int, match_row) -> None:
             else None
         )
 
-        # Qualifiers — detect key pass
+        # Qualifiers — detect key pass and own goal
         quals = e.get("qualifiers", []) or []
         is_key_pass = any(
             q.get("type", {}).get("displayName") == "KeyPass"
+            for q in quals
+            if isinstance(q, dict)
+        )
+
+        # An own goal is a goal event filed under the team of the player who
+        # put it in, which is the team that CONCEDED. Without this flag the
+        # rows say Lindelof scored for Aston Villa in Brighton 4-0 Aston
+        # Villa. The qualifier is the only thing separating the two, and it
+        # was being read for KeyPass and then thrown away.
+        is_own_goal = any(
+            q.get("type", {}).get("displayName") == "OwnGoal"
             for q in quals
             if isinstance(q, dict)
         )
@@ -356,6 +490,7 @@ def process_match(game_id: int, match_row) -> None:
             "end_y":              _safe_float(e.get("end_y")),
             "is_goal":            bool(e["is_goal"]) if pd.notna(e.get("is_goal")) else False,
             "card_type":          _clean(e.get("card_type")),
+            "is_own_goal":        is_own_goal,
             "is_key_pass":        is_key_pass,
             "is_progressive":     is_progressive,
             "is_shot_assist":     is_key_pass,

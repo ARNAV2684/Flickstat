@@ -287,7 +287,11 @@ def run_daily_step_2(since_date: str | None = None,
                      competition: str = "EPL", season: int = DEFAULT_SEASON):
     """WhoScored events — INSERT new matches since cutoff date."""
     from scrapers.whoscored_events import main as ws_events_main
-    ws_events_main(since_date=since_date)
+    # The competition and season were accepted here and then dropped, so a
+    # daily run for any league scraped whatever the scraper defaults to.
+    ws_events_main(since_date=since_date,
+                   competition_code=competition,
+                   season_start_year=season)
 
 
 async def run_daily_step_3(competition: str = "EPL", season: int = DEFAULT_SEASON):
@@ -304,20 +308,28 @@ async def run_daily_step_4(since_date: str | None = None,
                   competition_code=competition, season_start_year=season)
 
 
-def run_daily_step_5():
+def run_daily_step_5(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """Player resolver — MAP any new WS/US player IDs to canonical players."""
     from resolver.resolver_players import run as resolve_players
     # Run phases 4b (WhoScored) and 4c (Understat) only.
     # Phase 4a (Transfermarkt) is skipped — it creates canonical players,
     # which only happens during a full pipeline run.
-    resolve_players(phase="4b")
-    resolve_players(phase="4c")
+    resolve_players(phase="4b", competition_code=competition,
+                    season_start_year=season)
+    resolve_players(phase="4c", competition_code=competition,
+                    season_start_year=season)
 
 
-def run_daily_step_6(dry_run: bool = False):
+def run_daily_step_6(dry_run: bool = False, competition: str = "EPL"):
     """Match resolver — INSERT only unresolved raw matches."""
     from resolver.match_resolver import resolve_matches
-    resolve_matches(dry_run=dry_run)
+    # Unscoped, this stamps every Understat orphan with the default
+    # competition. That is not hypothetical: it wrote eleven La Liga
+    # fixtures into the Premier League table on 2026-08-23, which
+    # migrations 0072 and 0073 then had to undo.
+    resolve_matches(dry_run=dry_run,
+                    competition_name=competition_name_for(competition),
+                    competition_code=competition)
 
 
 def run_daily_step_7(competition: str = "EPL", season: int = DEFAULT_SEASON):
@@ -549,10 +561,10 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
                 if dry_run:
                     log.info("  [dry-run] Skipping player resolver")
                 else:
-                    run_daily_step_5()
+                    run_daily_step_5(competition=competition_code, season=season)
 
             elif step == 6:
-                run_daily_step_6(dry_run=dry_run)
+                run_daily_step_6(dry_run=dry_run, competition=competition_code)
 
             elif step == 7:
                 if dry_run:

@@ -143,6 +143,14 @@ def _safe_int(val):
 
 def load_played_matches() -> list[dict]:
     """
+    The competition filter above is not optional. Without it this returned
+    every played match in the table, so "--competition EPL" fed La Liga
+    match ids to a reader configured for ENG-Premier League and every one
+    failed with "No games found with the given IDs in the selected
+    seasons" - at roughly seven minutes each, because soccerdata
+    re-retrieves the full ten-page calendar before and after the retry
+    sleep.
+
     Load all matches from raw_whoscored_matches that have been played
     (match_date <= today). Returns list of dicts sorted by date desc.
 
@@ -161,6 +169,8 @@ def load_played_matches() -> list[dict]:
     while True:
         res = supabase.table("raw_whoscored_matches") \
             .select("whoscored_match_id, match_date, home_team, away_team") \
+            .eq("competition", cfg()["competition_name"]) \
+            .eq("season", cfg()["season"]) \
             .lte("match_date", today) \
             .order("match_date", desc=True) \
             .range(offset, offset + 999) \
@@ -208,6 +218,20 @@ def get_existing_lineup_matches() -> set[str]:
 
 # ─── READ MATCH JSON ────────────────────────────────────────────────────────
 
+def _has_starters(data: dict) -> bool:
+    """Whether a payload actually contains a starting eleven.
+
+    Before kickoff WhoScored omits isFirstEleven entirely and marks every
+    player as a Sub, so its presence is what separates a real lineup from a
+    squad list.
+    """
+    for side in ("home", "away"):
+        for p in (data.get(side) or {}).get("players", []) or []:
+            if p.get("isFirstEleven"):
+                return True
+    return False
+
+
 def read_match_json(game_id: int) -> dict | None:
     """
     Read the full matchCentreData JSON for a match.
@@ -215,6 +239,7 @@ def read_match_json(game_id: int) -> dict | None:
     Returns None for future fixtures or failed fetches.
     """
     cache_file = cfg()["cache_dir"] / f"{game_id}.json"
+    stale_cache = False
 
     # ── Try cache first ──
     if cache_file.exists():
@@ -222,9 +247,23 @@ def read_match_json(game_id: int) -> dict | None:
             with open(cache_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if data is not None and isinstance(data, dict) and "home" in data:
-                return data
+                # A payload cached BEFORE kickoff carries a squad and no XI,
+                # and it never expires on its own — so a match cached while
+                # still upcoming stays lineup-less forever, however many
+                # times this runs. Fulham v Chelsea was cached that way and
+                # then played.
+                #
+                # Treat "no starter on either side" as stale rather than as
+                # an answer, and go back to the source. If the match still
+                # has not kicked off the fetch simply returns the same
+                # thing, and the zero-starter guard downstream skips it.
+                if _has_starters(data):
+                    return data
+                stale_cache = True
+                logger.info(f"Cached payload for {game_id} predates kickoff "
+                            f"(no starting eleven) — re-fetching...")
             # Cached None = future fixture that was fetched before
-            if data is None:
+            elif data is None:
                 logger.info(f"Cached None for {game_id} — re-fetching...")
         except (json.JSONDecodeError, Exception) as e:
             logger.warning(f"Bad cache for {game_id}: {e} — re-fetching...")
@@ -233,12 +272,24 @@ def read_match_json(game_id: int) -> dict | None:
     logger.info(f"Fetching match {game_id} via soccerdata...")
     ws = get_ws()
     try:
-        ws.read_events(match_id=[game_id])
-    except Exception:
-        logger.warning(f"Rate limited on {game_id} — sleeping {RETRY_SLEEP}s...")
+        # live=True bypasses soccerdata's cache. Without it a re-fetch reads
+        # back the very file we just rejected as stale.
+        ws.read_events(match_id=[game_id], live=stale_cache)
+    except Exception as first:
+        # "No games found" means this id is not in the configured league or
+        # season - retrying cannot help, and the retry is expensive: each
+        # attempt re-retrieves the whole calendar. Only a genuinely
+        # transient failure is worth the 90 second sleep.
+        if "no games found" in str(first).lower():
+            logger.error(
+                f"Match {game_id} is not in {cfg()['league']} "
+                f"{cfg()['season']} - skipping without retry")
+            return None
+
+        logger.warning(f"Fetch failed on {game_id} — sleeping {RETRY_SLEEP}s...")
         time.sleep(RETRY_SLEEP)
         try:
-            ws.read_events(match_id=[game_id])
+            ws.read_events(match_id=[game_id], live=stale_cache)
         except Exception as e:
             logger.error(f"Failed to fetch {game_id}: {e}")
             return None
@@ -330,6 +381,25 @@ def process_match(game_id: int, home: str, away: str) -> bool:
         return False
 
     starters = sum(1 for r in rows if r["is_starter"])
+
+    # A lineup with no starters is not a lineup.
+    #
+    # Before kickoff WhoScored serves a SQUAD, not an XI: no isFirstEleven
+    # key on any player, every position "Sub", empty ftScore and scores.
+    # Stored as-is that becomes 40 rows asserting both entire squads were
+    # substitutes, and the match page renders an empty eleven — a confident
+    # wrong answer, which is worse than the missing one it replaces.
+    #
+    # Fulham v Chelsea did exactly this on 2026-08-25. Returning False
+    # leaves the match unprocessed, so the next run picks it up once the
+    # real lineup is published.
+    if starters == 0:
+        logger.warning(
+            f"  {game_id} has {len(rows)} players and no starters — this is a "
+            f"pre-kickoff squad, not a lineup. Skipping; a later run will "
+            f"pick it up once WhoScored publishes the XI.")
+        return False
+
     logger.info(f"  {starters} starters + {len(rows) - starters} subs")
 
     # Batch upsert

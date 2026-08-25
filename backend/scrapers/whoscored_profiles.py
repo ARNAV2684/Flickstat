@@ -352,6 +352,30 @@ def extract_profile_data(driver, player: dict) -> dict | None:
         return None
 
 
+class BrowserGone(RuntimeError):
+    """The browser process died — every later request is guaranteed to fail."""
+
+
+def _browser_alive(driver) -> bool:
+    """
+    Whether the WebDriver session still answers.
+
+    A dead browser and a bad profile page look identical to the caller:
+    extract_profile_data() returns None for both. That cost a full hour on
+    2026-08-24, when Chrome died at player 120 of 279 and the loop dutifully
+    "failed" the remaining 159 at ~21s each, then "retried" them against the
+    same corpse.
+
+    The probe costs one round-trip and only runs after a failure, so the
+    happy path is untouched.
+    """
+    try:
+        _ = driver.title
+        return True
+    except Exception:
+        return False
+
+
 def _uc_get(driver, url: str, reconnect: float = 4.0) -> None:
     """Load a page the way UC mode intends, not with a plain driver.get().
 
@@ -923,6 +947,12 @@ def main(competition_code: str = "EPL",
                     f"positions={profile.get('positions_ws')}"
                 )
             else:
+                # Distinguish "this page didn't parse" from "there is no
+                # browser any more". Only the first is worth continuing past.
+                if not _browser_alive(driver):
+                    raise BrowserGone(
+                        f"browser session died at player {idx}/{len(remaining)} "
+                        f"({player.get('name_ws')})")
                 failed.append(player)
                 logger.warning(f"  ✗ Failed — will retry at end")
 
@@ -959,6 +989,8 @@ def main(competition_code: str = "EPL",
                 profile = extract_profile_data(driver, player)
                 if profile:
                     retry_buffer.append(profile)
+                elif not _browser_alive(driver):
+                    raise BrowserGone("browser session died during the retry pass")
                 time.sleep(random.uniform(6, 10))
 
             if retry_buffer:
@@ -976,6 +1008,17 @@ def main(competition_code: str = "EPL",
         logger.info("=" * 60)
         logger.info(f"  DONE — {total_saved} profiles saved to raw_whoscored_player_profiles")
         logger.info("=" * 60)
+
+    except BrowserGone as e:
+        # Stop now rather than burn an hour failing every remaining player.
+        # Whatever is buffered is still good, and resume state lives in the
+        # database, so re-running picks up from the last saved player.
+        logger.error(f"BROWSER DIED — {e}")
+        if batch_buffer:
+            saved = store_profiles(batch_buffer, competition_code, season_start_year)
+            logger.info(f"  Flushed {saved} buffered profiles before exiting")
+        logger.error("  Re-run the same command to resume from the last saved player.")
+        raise
 
     except KeyboardInterrupt:
         logger.info("\nInterrupted by user. Flushing buffer before exit...")
