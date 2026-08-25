@@ -1,4 +1,4 @@
-import type { DummyPerformerCard } from "@/lib/home/dummy-performers";
+import type { StatCardVariant, StatCardPlayer, StatCardVizPayload } from "./stat-card";
 import {
   VARIANT_CONFIG,
   getStats,
@@ -7,52 +7,77 @@ import {
 } from "./stat-card";
 
 /**
- * Bento layout ("1a" in the Top Performers design doc) for the four sample
- * leagues that don't have live gameweek data yet (La Liga, Bundesliga,
- * Serie A, Ligue 1). Premier League keeps the horizontal <StatCarousel> —
- * it's real, exportable data and the carousel's per-card <Shareable> export
- * path only makes sense for cards a user actually wants to share.
+ * Bento layout ("1a" in the Top Performers design doc), shared by every
+ * league in "This Week's Top Performers".
  *
- * One award (golden-boot, this league's shooter) anchors the block as a
- * tall feature card; the other four arrange around it — two wide cards
- * (creative + defensive) and two square cards (dribble + save) — so all
- * five awards are visible at once with no carousel/scroll needed.
+ * One award (golden-boot, the league's shooter) anchors the block as a tall
+ * feature card; the other four arrange around it — two wide cards (creative
+ * + defensive) and two square cards (dribble + save) — so all five awards
+ * are visible at once with no carousel/scroll needed.
  *
- * Reuses the same per-variant stat/viz derivation as <StatCard> (exported
- * from stat-card.tsx) so the numbers and hero visualizations are pixel-
- * identical to what the live PL carousel renders — only the card shapes
+ * `BentoGrid` + `FeatureCard`/`WideCard`/`SquareCard` are exported
+ * separately from the `WeeklyPerformersBento` convenience wrapper because
+ * Premier League (live data) needs each card wrapped in a player <Link> and
+ * a <Shareable> export button — see app/leagues/[competition]/home-content.tsx
+ * — while the four sample leagues render the cards bare (DUMMY_PERFORMERS
+ * cards are intentionally inert, no player page to link to).
+ *
+ * Card content reuses the same per-variant stat/viz derivation as
+ * <StatCard> (exported from stat-card.tsx) so the numbers and hero
+ * visualizations are pixel-identical to before — only the card shapes
  * differ here.
  */
 
-interface Props {
-  /** DUMMY_PERFORMERS[league] — always [shooter, creator, dribbler, keeper, defender]. */
-  cards: DummyPerformerCard[];
+export interface BentoCardData {
+  variant: StatCardVariant;
+  player: StatCardPlayer;
+  viz: StatCardVizPayload;
 }
 
-export function WeeklyPerformersBento({ cards }: Props) {
+/* ══════════════════════════════════════════════════════════════════════
+   Grid — five named slots (feature/wide1/sq1/sq2/wide2) laid out in the
+   bento shape. Slot content is fully caller-controlled so PL can wrap each
+   one in <Shareable><Link>...</Link></Shareable> while sample leagues pass
+   the bare cards straight through.
+   ══════════════════════════════════════════════════════════════════════ */
+
+interface BentoGridProps {
+  feature: React.ReactNode;
+  wide1: React.ReactNode;
+  sq1: React.ReactNode;
+  sq2: React.ReactNode;
+  wide2: React.ReactNode;
+}
+
+export function BentoGrid({ feature, wide1, sq1, sq2, wide2 }: BentoGridProps) {
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] md:grid-rows-[repeat(3,minmax(0,1fr))] md:h-[540px]">
+      <div className="md:col-start-1 md:row-start-1 md:row-span-3">{feature}</div>
+      <div className="md:col-start-2 md:col-span-2 md:row-start-1">{wide1}</div>
+      <div className="md:col-start-2 md:row-start-2">{sq1}</div>
+      <div className="md:col-start-3 md:row-start-2">{sq2}</div>
+      <div className="md:col-start-2 md:col-span-2 md:row-start-3">{wide2}</div>
+    </div>
+  );
+}
+
+/**
+ * Convenience wrapper for the four sample leagues — builds bare (non-link,
+ * non-shareable) cards straight from a [shooter, creator, dribbler, keeper,
+ * defender] tuple.
+ */
+export function WeeklyPerformersBento({ cards }: { cards: BentoCardData[] }) {
   const [feature, wide1, sq1, sq2, wide2] = cards;
   if (!feature || !wide1 || !sq1 || !sq2 || !wide2) return null;
 
   return (
-    <div
-      className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] md:grid-rows-[repeat(3,minmax(0,1fr))] md:h-[540px]"
-    >
-      <div className="md:col-start-1 md:row-start-1 md:row-span-3">
-        <FeatureCard card={feature} />
-      </div>
-      <div className="md:col-start-2 md:col-span-2 md:row-start-1">
-        <WideCard card={wide1} />
-      </div>
-      <div className="md:col-start-2 md:row-start-2">
-        <SquareCard card={sq1} />
-      </div>
-      <div className="md:col-start-3 md:row-start-2">
-        <SquareCard card={sq2} />
-      </div>
-      <div className="md:col-start-2 md:col-span-2 md:row-start-3">
-        <WideCard card={wide2} />
-      </div>
-    </div>
+    <BentoGrid
+      feature={<FeatureCard card={feature} />}
+      wide1={<WideCard card={wide1} />}
+      sq1={<SquareCard card={sq1} />}
+      sq2={<SquareCard card={sq2} />}
+      wide2={<WideCard card={wide2} />}
+    />
   );
 }
 
@@ -117,7 +142,7 @@ function CardShell({
    Feature — tall card, spans the full grid height
    ══════════════════════════════════════════════════════════════════════ */
 
-function FeatureCard({ card }: { card: DummyPerformerCard }) {
+export function FeatureCard({ card }: { card: BentoCardData }) {
   const { variant, player, viz } = card;
   const colour = player.colour_primary ?? "#2e2b2c";
   const stats = getStats(variant, player);
@@ -175,7 +200,7 @@ function FeatureCard({ card }: { card: DummyPerformerCard }) {
    Wide — info on the left, viz on the right, spans 2 columns
    ══════════════════════════════════════════════════════════════════════ */
 
-function WideCard({ card }: { card: DummyPerformerCard }) {
+export function WideCard({ card }: { card: BentoCardData }) {
   const { variant, player, viz } = card;
   const colour = player.colour_primary ?? "#2e2b2c";
   const stats = getStats(variant, player);
@@ -228,7 +253,7 @@ function WideCard({ card }: { card: DummyPerformerCard }) {
    Square — compact, viz stacked over name + hero stat
    ══════════════════════════════════════════════════════════════════════ */
 
-function SquareCard({ card }: { card: DummyPerformerCard }) {
+export function SquareCard({ card }: { card: BentoCardData }) {
   const { variant, player, viz } = card;
   const colour = player.colour_primary ?? "#2e2b2c";
   const stats = getStats(variant, player);

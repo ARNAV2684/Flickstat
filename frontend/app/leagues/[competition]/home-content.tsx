@@ -27,9 +27,17 @@ import {
   getTeamFormTable,
   getTeamXgTable,
 } from "@/lib/queries/team";
+import Link from "next/link";
 import { StatCarousel } from "@/components/home/stat-carousel";
 import { StatCard } from "@/components/home/stat-card";
 import { WeeklyPerformers } from "@/components/home/weekly-performers";
+import {
+  BentoGrid,
+  FeatureCard,
+  WideCard,
+  SquareCard,
+  type BentoCardData,
+} from "@/components/home/weekly-performers-bento";
 import { FixturesSection } from "@/components/home/fixtures-section";
 import { FeaturedMatch } from "@/components/home/featured-match";
 import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
@@ -203,6 +211,44 @@ export async function HomeContent({
           : `${s.getDate()} ${sMonth} – ${e.getDate()} ${eMonth}`;
       })()
     : null;
+
+  /* ── PL bento slot builder ──
+     Wraps a live gameweek leader in the same <Shareable> export button and
+     player <Link> that <StatCard> used to provide internally, around one of
+     the three bento card shapes (see components/home/weekly-performers-bento.tsx).
+     Used only when every gameweek category has a leader — plSlot below falls
+     back to the old carousel for a partial-data gameweek, since the bento's
+     fixed 5-slot grid has nowhere graceful to put a gap. */
+  const plExportContext = gameweekLabel ? (
+    <>
+      <span>{gameweekLabel}</span>
+      <span>&middot;</span>
+      <span>Top Performer</span>
+    </>
+  ) : undefined;
+
+  function plSlotCard(
+    shape: "feature" | "wide" | "square",
+    key: string,
+    filenamePrefix: string,
+    shareTitlePrefix: string,
+    card: BentoCardData,
+  ) {
+    const slug = card.player.normalized_name?.replace(/ /g, "-") ?? "";
+    const Card = shape === "feature" ? FeatureCard : shape === "wide" ? WideCard : SquareCard;
+    return (
+      <Shareable
+        key={key}
+        filename={`flickstat-${filenamePrefix}-${slug || "player"}`}
+        shareTitle={`${shareTitlePrefix} · ${card.player.name} — FlickStat`}
+        exportContext={plExportContext}
+      >
+        <Link href={`/player/${slug}`} className="block">
+          <Card card={card} />
+        </Link>
+      </Shareable>
+    );
+  }
 
   return (
     <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
