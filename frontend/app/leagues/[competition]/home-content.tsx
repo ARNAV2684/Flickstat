@@ -49,6 +49,7 @@ import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
 import { LeagueScopeProvider } from "@/lib/home/league-scope";
+import { LEAGUES, type LeagueId } from "@/lib/constants/leagues";
 import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
 import { GradeTierList } from "@/components/home/grade-tier-list";
@@ -63,6 +64,11 @@ export async function HomeContent({
   competition: Competition;
 }) {
   const code = competition.code;
+  // The in-page league filter (lib/home/league-scope.tsx) is seeded from the
+  // route's own competition so it never opens mismatched — a slug the filter
+  // doesn't know about (e.g. Champions League) falls back to its own default.
+  const initialLeague = (LEAGUES.find((l) => l.id === competition.slug)?.id ??
+    undefined) as LeagueId | undefined;
   const seasonLabel = competition.current_season_label ?? "";
   const scopeLabel = `${competition.name} · ${seasonLabel}`;
   // Grades are keyed on the season START year, and current_season_year is the
@@ -220,15 +226,16 @@ export async function HomeContent({
       })()
     : null;
 
-  /* ── PL bento slot builder ──
-     Wraps a live gameweek leader in the same player <Link> that <StatCard>
-     used to provide internally, around one of the three bento card shapes
-     (see components/home/weekly-performers-bento.tsx). No <Shareable> here —
-     the bento cards aren't individually exportable, unlike the old carousel
-     cards. Used only when every gameweek category has a leader — plSlot
-     below falls back to the old carousel for a partial-data gameweek, since
-     the bento's fixed 5-slot grid has nowhere graceful to put a gap. */
-  const plExportContext = gameweekLabel ? (
+  /* ── Live-league bento slot builder ──
+     Wraps a gameweek leader for THIS route's competition in the same player
+     <Link> that <StatCard> used to provide internally, around one of the
+     three bento card shapes (see components/home/weekly-performers-bento.tsx).
+     No <Shareable> here — the bento cards aren't individually exportable,
+     unlike the old carousel cards. Used only when every gameweek category has
+     a leader — liveSlot below falls back to the old carousel for a
+     partial-data gameweek, since the bento's fixed 5-slot grid has nowhere
+     graceful to put a gap. */
+  const liveExportContext = gameweekLabel ? (
     <>
       <span>{gameweekLabel}</span>
       <span>&middot;</span>
@@ -236,7 +243,7 @@ export async function HomeContent({
     </>
   ) : undefined;
 
-  function plSlotCard(shape: "feature" | "wide" | "square", card: BentoCardData) {
+  function liveSlotCard(shape: "feature" | "wide" | "square", card: BentoCardData) {
     const slug = card.player.normalized_name?.replace(/ /g, "-") ?? "";
     const content =
       shape === "feature" ? (
@@ -276,42 +283,43 @@ export async function HomeContent({
           The sections OUTSIDE that set — results, fixtures, featured match,
           trending — deliberately ignore it and stay global/all-leagues.
           They're feeds and single items, not rankings within a closed set. */}
-      <LeagueScopeProvider>
+      <LeagueScopeProvider initialLeague={initialLeague}>
       <div className="space-y-8 md:space-y-10">
-        {/* 1 ── Gameweek Leader Cards — league-filterable (PL is live; the
-            other top-5 leagues show sample cards until their data lands). The
-            real PL bento grid is built here (server-side) and handed to the
-            client filter as `plSlot`. A gameweek with every category filled
-            gets the same "1a" bento layout the sample leagues use; a partial
-            gameweek (some category has no leader yet) falls back to the old
-            scrollable carousel, since the bento's fixed 5-slot grid has no
-            graceful way to leave one slot empty. ── */}
+        {/* 1 ── Gameweek Leader Cards — league-filterable (PL and La Liga are
+            live; the remaining top-5 leagues show sample cards until their
+            data lands). This route's own bento grid is built here
+            (server-side) and handed to the client filter as `liveSlot`. A
+            gameweek with every category filled gets the same "1a" bento
+            layout the sample leagues use; a partial gameweek (some category
+            has no leader yet) falls back to the old scrollable carousel,
+            since the bento's fixed 5-slot grid has no graceful way to leave
+            one slot empty. ── */}
         <WeeklyPerformers
           gameweekLabel={gameweekLabel}
-          plSlot={
+          liveSlot={
             gwShooter && gwCreator && gwDribbler && gwGoalkeeper && gwDefender ? (
               <BentoGrid
-                feature={plSlotCard("feature", {
+                feature={liveSlotCard("feature", {
                   variant: "golden-boot",
                   player: gwShooter,
                   viz: { shots: gwShooterShots },
                 })}
-                wide1={plSlotCard("wide", {
+                wide1={liveSlotCard("wide", {
                   variant: "creative-king",
                   player: gwCreator,
                   viz: { keyPasses: gwKeyPasses },
                 })}
-                sq1={plSlotCard("square", {
+                sq1={liveSlotCard("square", {
                   variant: "dribble-king",
                   player: gwDribbler,
                   viz: { takeOns: gwTakeOns },
                 })}
-                sq2={plSlotCard("square", {
+                sq2={liveSlotCard("square", {
                   variant: "save-king",
                   player: gwGoalkeeper,
                   viz: { saves: gwSaves },
                 })}
-                wide2={plSlotCard("wide", {
+                wide2={liveSlotCard("wide", {
                   variant: "defensive-workhorse",
                   player: gwDefender,
                   viz: { defensiveActions: gwDefensiveActions },
@@ -325,7 +333,7 @@ export async function HomeContent({
                   key="gb"
                   filename={`flickstat-attacking-king-${gwShooter.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Attacking King · ${gwShooter.name} — FlickStat`}
-                  exportContext={plExportContext}
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="golden-boot" player={gwShooter} viz={{ shots: gwShooterShots }} />
                 </Shareable>
@@ -335,7 +343,7 @@ export async function HomeContent({
                   key="ck"
                   filename={`flickstat-creative-king-${gwCreator.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Creative King · ${gwCreator.name} — FlickStat`}
-                  exportContext={plExportContext}
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="creative-king" player={gwCreator} viz={{ keyPasses: gwKeyPasses }} />
                 </Shareable>
@@ -345,7 +353,7 @@ export async function HomeContent({
                   key="dk"
                   filename={`flickstat-dribble-king-${gwDribbler.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Dribble King · ${gwDribbler.name} — FlickStat`}
-                  exportContext={plExportContext}
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="dribble-king" player={gwDribbler} viz={{ takeOns: gwTakeOns }} />
                 </Shareable>
@@ -355,7 +363,7 @@ export async function HomeContent({
                   key="sk"
                   filename={`flickstat-save-king-${gwGoalkeeper.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Save King · ${gwGoalkeeper.name} — FlickStat`}
-                  exportContext={plExportContext}
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="save-king" player={gwGoalkeeper} viz={{ saves: gwSaves }} />
                 </Shareable>
@@ -365,7 +373,7 @@ export async function HomeContent({
                   key="dw"
                   filename={`flickstat-defensive-king-${gwDefender.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Defensive King · ${gwDefender.name} — FlickStat`}
-                  exportContext={plExportContext}
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="defensive-workhorse" player={gwDefender} viz={{ defensiveActions: gwDefensiveActions }} />
                 </Shareable>
@@ -382,7 +390,8 @@ export async function HomeContent({
           results={results}
           formTable={formTable}
           xgByMatch={resultXg}
-          label={`${competition.name}${seasonLabel ? ` \u00b7 ${seasonLabel}` : ""}`}
+          competitionName={competition.name}
+          seasonLabel={seasonLabel}
         />
 
         {/* 4 ── Table (standings + last-5 form, merged into one wide table) ──

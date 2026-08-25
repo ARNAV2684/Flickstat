@@ -1,6 +1,6 @@
 /**
- * Sample "This Week's Top Performers" cards for the four top-5 leagues whose
- * data isn't ingested yet (La Liga, Bundesliga, Serie A, Ligue 1).
+ * Sample "This Week's Top Performers" cards for the top-5 leagues whose
+ * data isn't ingested yet (Bundesliga, Serie A, Ligue 1).
  *
  * These are PLACEHOLDERS so the home-page league filter stays populated when a
  * user switches leagues before real coverage lands — recognisable players +
@@ -246,14 +246,6 @@ const defender = (
 
 /* ── Per-league sample line-ups (one card per variant) ── */
 
-const LA_LIGA: DummyPerformerCard[] = [
-  shooter({ name: "Robert Lewandowski", team_name: "Barcelona", position: "Forward", colour_primary: "#A50044" }, 3, 9),
-  creator({ name: "Isco", team_name: "Real Betis", position: "Midfielder", colour_primary: "#009B48" }, 6),
-  dribbler({ name: "Vinícius Júnior", team_name: "Real Madrid", position: "Forward", colour_primary: "#1D3D8F" }, 12, 18),
-  keeper({ name: "Unai Simón", team_name: "Athletic Club", position: "Goalkeeper", colour_primary: "#EE2523" }, 7),
-  defender({ name: "Pau Cubarsí", team_name: "Barcelona", position: "Defender", colour_primary: "#A50044" }, 24, 6, 5),
-];
-
 const BUNDESLIGA: DummyPerformerCard[] = [
   shooter({ name: "Harry Kane", team_name: "Bayern München", position: "Forward", colour_primary: "#DC052D" }, 4, 11),
   creator({ name: "Xavi Simons", team_name: "RB Leipzig", position: "Midfielder", colour_primary: "#DD0741" }, 7),
@@ -279,11 +271,11 @@ const LIGUE_1: DummyPerformerCard[] = [
 ];
 
 /**
- * Sample cards keyed by league. Premier League is intentionally absent — it has
- * live data and is rendered from the real gameweek RPCs, not from here.
+ * Sample cards keyed by league. Premier League and La Liga are intentionally
+ * absent — both have live data and are rendered from the real gameweek RPCs,
+ * not from here.
  */
 export const DUMMY_PERFORMERS: Partial<Record<LeagueId, DummyPerformerCard[]>> = {
-  "la-liga": LA_LIGA,
   bundesliga: BUNDESLIGA,
   "serie-a": SERIE_A,
   "ligue-1": LIGUE_1,

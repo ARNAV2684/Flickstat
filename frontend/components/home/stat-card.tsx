@@ -181,9 +181,11 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                 </div>
               </div>
 
-              {/* Position + team */}
+              {/* Position + team — team is dropped when not linked yet
+                  (e.g. a league whose player↔team join is still incomplete)
+                  rather than rendering a literal "· null". */}
               <p className="text-[10px] text-text-primary/25 truncate">
-                {position} &middot; {player.team_name}
+                {[position, player.team_name].filter(Boolean).join(" · ")}
               </p>
 
               {/* Match context — which match the stat came from */}

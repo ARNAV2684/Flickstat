@@ -1,6 +1,7 @@
 /**
- * Placeholder datasets for the four top-5 leagues that aren't ingested yet
- * (La Liga, Bundesliga, Serie A, Ligue 1).
+ * Placeholder datasets for the top-5 leagues that aren't ingested yet
+ * (Bundesliga, Serie A, Ligue 1). Premier League and La Liga have real data
+ * and no longer appear here — see dummyLeague() below.
  *
  * Every home-page section that is "comparative within a closed set" now carries
  * a league filter, so switching away from the Premier League needs *something*
@@ -26,7 +27,7 @@ import type { StandingsRow, FormTableRow, XgTableRow } from "@/types/team";
 import type { PlayerWithStats, SeasonScatterPlayer } from "@/types/player";
 import type { LeagueId } from "@/lib/constants/leagues";
 
-export type PlaceholderLeagueId = Exclude<LeagueId, "premier-league">;
+export type PlaceholderLeagueId = Exclude<LeagueId, "premier-league" | "la-liga">;
 
 /** Matches played by every team — mid-season, so the numbers read as live. */
 const PLAYED = 24;
@@ -67,28 +68,6 @@ interface Club {
 }
 
 const ROSTERS: Record<PlaceholderLeagueId, Club[]> = {
-  "la-liga": [
-    { name: "Real Madrid",       colour: "#FEBE10" },
-    { name: "Barcelona",         colour: "#A50044" },
-    { name: "Atlético Madrid",   colour: "#CB3524" },
-    { name: "Athletic Club",     colour: "#EE2523" },
-    { name: "Villarreal",        colour: "#E2B007" },
-    { name: "Real Betis",        colour: "#00954C" },
-    { name: "Real Sociedad",     colour: "#0067B1" },
-    { name: "Sevilla",           colour: "#D9042B" },
-    { name: "Valencia",          colour: "#F18E00" },
-    { name: "Celta Vigo",        colour: "#5BA3D0" },
-    { name: "Girona",            colour: "#D6001C" },
-    { name: "Rayo Vallecano",    colour: "#E53027" },
-    { name: "Osasuna",           colour: "#0A346F" },
-    { name: "Mallorca",          colour: "#E20613" },
-    { name: "Getafe",            colour: "#005999" },
-    { name: "Espanyol",          colour: "#007FC8" },
-    { name: "Alavés",            colour: "#0761AF" },
-    { name: "Elche",             colour: "#00963F" },
-    { name: "Levante",           colour: "#003DA5" },
-    { name: "Real Oviedo",       colour: "#005BAC" },
-  ],
   bundesliga: [
     { name: "Bayern München",       colour: "#DC052D" },
     { name: "Bayer Leverkusen",     colour: "#E32221" },
@@ -311,16 +290,6 @@ function buildXgTable(league: PlaceholderLeagueId): XgTableRow[] {
 
 /** Headline scorers — real names so the leaderboard reads as that league. */
 const SCORERS: Record<PlaceholderLeagueId, { name: string; team: string }[]> = {
-  "la-liga": [
-    { name: "Kylian Mbappé",     team: "Real Madrid" },
-    { name: "Robert Lewandowski", team: "Barcelona" },
-    { name: "Julián Álvarez",    team: "Atlético Madrid" },
-    { name: "Lamine Yamal",      team: "Barcelona" },
-    { name: "Oihan Sancet",      team: "Athletic Club" },
-    { name: "Vinícius Júnior",   team: "Real Madrid" },
-    { name: "Ayoze Pérez",       team: "Villarreal" },
-    { name: "Antony",            team: "Real Betis" },
-  ],
   bundesliga: [
     { name: "Harry Kane",         team: "Bayern München" },
     { name: "Serhou Guirassy",    team: "Borussia Dortmund" },
@@ -360,13 +329,6 @@ const SCORERS: Record<PlaceholderLeagueId, { name: string; team: string }[]> = {
  * broken chart rather than a league.
  */
 const SURNAMES: Record<PlaceholderLeagueId, string[]> = {
-  "la-liga": [
-    "Fernandez", "Molina", "Torres", "Ruiz", "Blanco", "Navas", "Cabrera",
-    "Herrera", "Vega", "Delgado", "Ibanez", "Cardona", "Pena", "Sanz",
-    "Aguirre", "Bustos", "Marin", "Castano", "Quintero", "Serrano",
-    "Etxeberria", "Lozano", "Mendes", "Coelho", "Bermudez", "Prieto",
-    "Otero", "Lillo", "Villar", "Carrasco", "Sarabia", "Munoz",
-  ],
   bundesliga: [
     "Brandt", "Baumgartner", "Grimaldo", "Hofmann", "Malen", "Schade",
     "Kramaric", "Gross", "Ducksch", "Oztunali", "Henrichs", "Kabar",
@@ -398,7 +360,6 @@ const SURNAMES: Record<PlaceholderLeagueId, string[]> = {
  * real league looks like anyway.
  */
 const INITIALS: Record<PlaceholderLeagueId, string[]> = {
-  "la-liga": ["A", "J", "M", "D", "P", "I", "C", "R"],
   bundesliga: ["L", "F", "M", "T", "J", "N", "S", "K"],
   "serie-a": ["N", "F", "S", "L", "A", "M", "G", "R"],
   "ligue-1": ["W", "N", "K", "A", "F", "M", "T", "V"],
@@ -556,7 +517,6 @@ export interface DummyLeagueData {
 }
 
 const PLACEHOLDER_LEAGUES: PlaceholderLeagueId[] = [
-  "la-liga",
   "bundesliga",
   "serie-a",
   "ligue-1",
@@ -576,7 +536,7 @@ export const DUMMY_LEAGUES: Record<PlaceholderLeagueId, DummyLeagueData> =
     ]),
   ) as Record<PlaceholderLeagueId, DummyLeagueData>;
 
-/** Placeholder data for a league, or null when it has real coverage (PL). */
+/** Placeholder data for a league, or null when it has real coverage. */
 export function dummyLeague(id: LeagueId): DummyLeagueData | null {
-  return id === "premier-league" ? null : DUMMY_LEAGUES[id];
+  return (DUMMY_LEAGUES as Partial<Record<LeagueId, DummyLeagueData>>)[id] ?? null;
 }

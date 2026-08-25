@@ -35,6 +35,13 @@ export interface BentoCardData {
   viz: StatCardVizPayload;
 }
 
+/** "Position · Team", dropping the team half when it's not linked yet (e.g.
+ *  La Liga players still missing their current_team_id join) rather than
+ *  rendering a literal "· null". */
+function metaLine(position: string | null | undefined, teamName: string | null | undefined): string {
+  return [position, teamName].filter(Boolean).join(" · ");
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    Grid — five named slots (feature/wide1/sq1/sq2/wide2) laid out in the
    bento shape. Slot content is fully caller-controlled so PL can wrap each
@@ -184,7 +191,7 @@ export function FeatureCard({ card }: { card: BentoCardData }) {
             {player.name}
           </p>
           <p className="text-[11px] text-text-primary/35 truncate">
-            {player.position} &middot; {player.team_name}
+            {metaLine(player.position, player.team_name)}
           </p>
           {matchContext && (
             <p className="text-[10px] font-medium truncate" style={{ color: `${colour}cc` }}>
@@ -237,7 +244,7 @@ export function WideCard({ card }: { card: BentoCardData }) {
                   {player.name}
                 </p>
                 <p className="text-[10px] text-text-primary/35 truncate">
-                  {player.position} &middot; {player.team_name}
+                  {metaLine(player.position, player.team_name)}
                 </p>
               </div>
             </div>
@@ -290,7 +297,9 @@ export function SquareCard({ card }: { card: BentoCardData }) {
             <p className="text-[12px] font-black tracking-tight text-text-primary/90 leading-tight truncate">
               {player.name}
             </p>
-            <p className="text-[10px] text-text-primary/35 truncate">{player.team_name}</p>
+            {player.team_name && (
+              <p className="text-[10px] text-text-primary/35 truncate">{player.team_name}</p>
+            )}
           </div>
           {primaryStat && (
             <div className="flex flex-col items-end gap-0.5 shrink-0">

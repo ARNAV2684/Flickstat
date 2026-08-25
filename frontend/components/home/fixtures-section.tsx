@@ -1,7 +1,12 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import type { FormTableRow, MatchWithTeams } from "@/types/team";
 import type { MatchXgTotals } from "@/lib/queries/landing";
+import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { useLeagueScope } from "@/lib/home/league-scope";
+import { leagueMeta } from "@/lib/constants/leagues";
 
 /**
  * "Results and what's next" — the Matchweek section.
@@ -19,6 +24,13 @@ import type { MatchXgTotals } from "@/lib/queries/landing";
  *    date only.
  *  - Form dots come from get_team_form_table (most recent first), reversed
  *    to read oldest -> newest.
+ *
+ * League-filterable like the other home sections (`lib/home/league-scope`):
+ * `upcoming`/`results` are always this route's own competition, fetched
+ * server-side. Picking a different league with real data navigates there
+ * (see league-scope.tsx); picking one without data yet swaps this panel for
+ * an inert "not live yet" notice, same as the sample cards elsewhere on the
+ * page — no placeholder fixtures are fabricated for it.
  */
 
 function formatDate(iso: string): string {
@@ -354,21 +366,40 @@ function FixtureCard({
 
 /* ── Section wrapper ──
  * One full-width panel replacing the old paired Results / Upcoming cards.
- * Sub-sections hide individually; the whole thing hides when a league has
- * neither played matches nor scheduled ones. */
+ * Sub-sections hide individually; the whole thing hides when the route's own
+ * league has neither played matches nor scheduled ones. */
 interface Props {
+  /** This route's own competition — always real data, never swapped by the
+   *  in-page league filter (picking a different live league navigates away
+   *  instead; see lib/home/league-scope.tsx). */
   upcoming: MatchWithTeams[];
   results: MatchWithTeams[];
   /** Last-5 form per team (get_team_form_table), joined by team name. */
   formTable?: FormTableRow[];
   /** Per-match Understat xG totals keyed by lens_match_id. */
   xgByMatch?: Record<string, MatchXgTotals>;
-  /** Small mono eyebrow above the heading, e.g. "Premier League · 2025/26". */
-  label?: string;
+  /** Feeds the mono eyebrow above the heading, e.g. "Premier League · 2025/26". */
+  competitionName: string;
+  seasonLabel?: string;
 }
 
-export function FixturesSection({ upcoming, results, formTable = [], xgByMatch = {}, label }: Props) {
-  if (results.length === 0 && upcoming.length === 0) return null;
+export function FixturesSection({
+  upcoming,
+  results,
+  formTable = [],
+  xgByMatch = {},
+  competitionName,
+  seasonLabel,
+}: Props) {
+  const { league, setLeague } = useLeagueScope();
+  const isLive = leagueMeta(league).live;
+
+  // Empty-state only applies while viewing this route's own (live) league —
+  // a placeholder league selection always has something to show (the notice
+  // below), regardless of whether this route's fixtures happen to be empty.
+  if (isLive && results.length === 0 && upcoming.length === 0) return null;
+
+  const label = `${competitionName}${seasonLabel ? ` · ${seasonLabel}` : ""}`;
 
   // Form lookup by every plausible key shape the two tables might join on.
   const formByName = new Map<string, string>();
@@ -389,58 +420,77 @@ export function FixturesSection({ upcoming, results, formTable = [], xgByMatch =
   return (
     <div className="flex w-full flex-col gap-5 rounded-[16px] border border-text-primary/[0.04] bg-text-primary/[0.012] p-5 md:gap-[22px] md:p-7">
       {/* Header */}
-      <div className="flex items-end justify-between gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-2.5">
-          {label && (
+          {isLive && label && (
             <p className="font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-text-primary/30">
               {label}
             </p>
           )}
-          <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-text-primary/90">
-            Results and what&apos;s next
-          </h2>
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-text-primary/90">
+              Results and what&apos;s next
+            </h2>
+            <ScopeNote league={league} />
+          </div>
         </div>
-        {range && (
-          <p className="hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30 sm:block">
-            {range}
-          </p>
-        )}
+        <div className="flex items-center gap-3">
+          {isLive && range && (
+            <p className="hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30 sm:block">
+              {range}
+            </p>
+          )}
+          <LeagueFilter
+            variant="compact"
+            value={league}
+            onChange={setLeague}
+            label="Filter fixtures by league"
+          />
+        </div>
       </div>
 
-      {/* Played */}
-      {results.length > 0 && (
+      {!isLive ? (
+        <p className="py-14 text-center font-mono text-[11px] text-text-primary/25">
+          Fixtures and results land once {leagueMeta(league).name} is ingested.
+        </p>
+      ) : (
         <>
-          <div className="flex items-center gap-3">
-            <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
-              Played
-            </p>
-            <div className="h-px flex-1 bg-text-primary/[0.05]" />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {results.map((m, i) => (
-              <ResultCard key={i} m={m} xg={xgByMatch[m.lens_match_id]} />
-            ))}
-          </div>
-        </>
-      )}
+          {/* Played */}
+          {results.length > 0 && (
+            <>
+              <div className="flex items-center gap-3">
+                <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+                  Played
+                </p>
+                <div className="h-px flex-1 bg-text-primary/[0.05]" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {results.map((m, i) => (
+                  <ResultCard key={i} m={m} xg={xgByMatch[m.lens_match_id]} />
+                ))}
+              </div>
+            </>
+          )}
 
-      {/* Coming up */}
-      {upcoming.length > 0 && (
-        <>
-          <div className="flex items-center gap-3 pt-1">
-            <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
-              Coming up
-            </p>
-            <div className="h-px flex-1 bg-text-primary/[0.05]" />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {nextUp && (
-              <NextUpCard m={nextUp} homeForm={formOf(nextUp.home_team)} awayForm={formOf(nextUp.away_team)} />
-            )}
-            {rest.map((m, i) => (
-              <FixtureCard key={i} m={m} homeForm={formOf(m.home_team)} awayForm={formOf(m.away_team)} />
-            ))}
-          </div>
+          {/* Coming up */}
+          {upcoming.length > 0 && (
+            <>
+              <div className="flex items-center gap-3 pt-1">
+                <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+                  Coming up
+                </p>
+                <div className="h-px flex-1 bg-text-primary/[0.05]" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {nextUp && (
+                  <NextUpCard m={nextUp} homeForm={formOf(nextUp.home_team)} awayForm={formOf(nextUp.away_team)} />
+                )}
+                {rest.map((m, i) => (
+                  <FixtureCard key={i} m={m} homeForm={formOf(m.home_team)} awayForm={formOf(m.away_team)} />
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
     </div>
