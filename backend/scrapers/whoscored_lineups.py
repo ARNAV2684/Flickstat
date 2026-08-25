@@ -143,6 +143,14 @@ def _safe_int(val):
 
 def load_played_matches() -> list[dict]:
     """
+    The competition filter above is not optional. Without it this returned
+    every played match in the table, so "--competition EPL" fed La Liga
+    match ids to a reader configured for ENG-Premier League and every one
+    failed with "No games found with the given IDs in the selected
+    seasons" - at roughly seven minutes each, because soccerdata
+    re-retrieves the full ten-page calendar before and after the retry
+    sleep.
+
     Load all matches from raw_whoscored_matches that have been played
     (match_date <= today). Returns list of dicts sorted by date desc.
 
@@ -161,6 +169,8 @@ def load_played_matches() -> list[dict]:
     while True:
         res = supabase.table("raw_whoscored_matches") \
             .select("whoscored_match_id, match_date, home_team, away_team") \
+            .eq("competition", cfg()["competition_name"]) \
+            .eq("season", cfg()["season"]) \
             .lte("match_date", today) \
             .order("match_date", desc=True) \
             .range(offset, offset + 999) \
@@ -234,8 +244,18 @@ def read_match_json(game_id: int) -> dict | None:
     ws = get_ws()
     try:
         ws.read_events(match_id=[game_id])
-    except Exception:
-        logger.warning(f"Rate limited on {game_id} — sleeping {RETRY_SLEEP}s...")
+    except Exception as first:
+        # "No games found" means this id is not in the configured league or
+        # season - retrying cannot help, and the retry is expensive: each
+        # attempt re-retrieves the whole calendar. Only a genuinely
+        # transient failure is worth the 90 second sleep.
+        if "no games found" in str(first).lower():
+            logger.error(
+                f"Match {game_id} is not in {cfg()['league']} "
+                f"{cfg()['season']} - skipping without retry")
+            return None
+
+        logger.warning(f"Fetch failed on {game_id} — sleeping {RETRY_SLEEP}s...")
         time.sleep(RETRY_SLEEP)
         try:
             ws.read_events(match_id=[game_id])
