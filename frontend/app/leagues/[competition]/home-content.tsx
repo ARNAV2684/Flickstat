@@ -2,6 +2,7 @@ import {
   getTopScorers,
   getUpcomingFixtures,
   getRecentResults,
+  getMatchXgTotals,
   getFeaturedMatchSlug,
   getSeasonScatter,
   getGameweekTopShooter,
@@ -145,15 +146,22 @@ export async function HomeContent({
   ]);
 
   /* ── Featured match deep data ── */
-  const [passNetwork, playerStats, matchShots] = featuredMatch?.ws_match_id
-    ? await Promise.all([
-        getMatchPassNetwork(featuredMatch.ws_match_id),
-        getMatchPlayerStats(featuredMatch.ws_match_id),
-        featuredMatch.us_match_id
+  const [passNetwork, playerStats, matchShots, resultXg] = await Promise.all([
+    featuredMatch?.ws_match_id
+      ? getMatchPassNetwork(featuredMatch.ws_match_id)
+      : Promise.resolve(null),
+    featuredMatch?.ws_match_id
+      ? getMatchPlayerStats(featuredMatch.ws_match_id)
+      : Promise.resolve([]),
+    featuredMatch?.ws_match_id
+      ? (featuredMatch.us_match_id
           ? getMatchShots(featuredMatch.us_match_id)
-          : Promise.resolve([]),
-      ])
-    : [null, [], []];
+          : Promise.resolve([]))
+      : Promise.resolve([]),
+    results.length > 0
+      ? getMatchXgTotals(results.map((r) => r.lens_match_id))
+      : Promise.resolve({}),
+  ]);
 
   /* ── Scope each card's viz to events inside the gameweek window ──
      Shots, passes and defensive actions carry match_date from their RPCs,
@@ -213,12 +221,13 @@ export async function HomeContent({
     : null;
 
   /* ── PL bento slot builder ──
-     Wraps a live gameweek leader in the same <Shareable> export button and
-     player <Link> that <StatCard> used to provide internally, around one of
-     the three bento card shapes (see components/home/weekly-performers-bento.tsx).
-     Used only when every gameweek category has a leader — plSlot below falls
-     back to the old carousel for a partial-data gameweek, since the bento's
-     fixed 5-slot grid has nowhere graceful to put a gap. */
+     Wraps a live gameweek leader in the same player <Link> that <StatCard>
+     used to provide internally, around one of the three bento card shapes
+     (see components/home/weekly-performers-bento.tsx). No <Shareable> here —
+     the bento cards aren't individually exportable, unlike the old carousel
+     cards. Used only when every gameweek category has a leader — plSlot
+     below falls back to the old carousel for a partial-data gameweek, since
+     the bento's fixed 5-slot grid has nowhere graceful to put a gap. */
   const plExportContext = gameweekLabel ? (
     <>
       <span>{gameweekLabel}</span>
@@ -227,26 +236,20 @@ export async function HomeContent({
     </>
   ) : undefined;
 
-  function plSlotCard(
-    shape: "feature" | "wide" | "square",
-    key: string,
-    filenamePrefix: string,
-    shareTitlePrefix: string,
-    card: BentoCardData,
-  ) {
+  function plSlotCard(shape: "feature" | "wide" | "square", card: BentoCardData) {
     const slug = card.player.normalized_name?.replace(/ /g, "-") ?? "";
-    const Card = shape === "feature" ? FeatureCard : shape === "wide" ? WideCard : SquareCard;
+    const content =
+      shape === "feature" ? (
+        <FeatureCard card={card} />
+      ) : shape === "wide" ? (
+        <WideCard card={card} />
+      ) : (
+        <SquareCard card={card} />
+      );
     return (
-      <Shareable
-        key={key}
-        filename={`flickstat-${filenamePrefix}-${slug || "player"}`}
-        shareTitle={`${shareTitlePrefix} · ${card.player.name} — FlickStat`}
-        exportContext={plExportContext}
-      >
-        <Link href={`/player/${slug}`} className="block">
-          <Card card={card} />
-        </Link>
-      </Shareable>
+      <Link href={`/player/${slug}`} className="block h-full">
+        {content}
+      </Link>
     );
   }
 
@@ -277,12 +280,44 @@ export async function HomeContent({
       <div className="space-y-8 md:space-y-10">
         {/* 1 ── Gameweek Leader Cards — league-filterable (PL is live; the
             other top-5 leagues show sample cards until their data lands). The
-            real PL carousel is built here (server-side) and handed to the
-            client filter as `plSlot`. ── */}
+            real PL bento grid is built here (server-side) and handed to the
+            client filter as `plSlot`. A gameweek with every category filled
+            gets the same "1a" bento layout the sample leagues use; a partial
+            gameweek (some category has no leader yet) falls back to the old
+            scrollable carousel, since the bento's fixed 5-slot grid has no
+            graceful way to leave one slot empty. ── */}
         <WeeklyPerformers
           gameweekLabel={gameweekLabel}
           plSlot={
-            gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender ? (
+            gwShooter && gwCreator && gwDribbler && gwGoalkeeper && gwDefender ? (
+              <BentoGrid
+                feature={plSlotCard("feature", {
+                  variant: "golden-boot",
+                  player: gwShooter,
+                  viz: { shots: gwShooterShots },
+                })}
+                wide1={plSlotCard("wide", {
+                  variant: "creative-king",
+                  player: gwCreator,
+                  viz: { keyPasses: gwKeyPasses },
+                })}
+                sq1={plSlotCard("square", {
+                  variant: "dribble-king",
+                  player: gwDribbler,
+                  viz: { takeOns: gwTakeOns },
+                })}
+                sq2={plSlotCard("square", {
+                  variant: "save-king",
+                  player: gwGoalkeeper,
+                  viz: { saves: gwSaves },
+                })}
+                wide2={plSlotCard("wide", {
+                  variant: "defensive-workhorse",
+                  player: gwDefender,
+                  viz: { defensiveActions: gwDefensiveActions },
+                })}
+              />
+            ) : gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender ? (
               <StatCarousel>
             {[
               gwShooter && (
@@ -290,15 +325,7 @@ export async function HomeContent({
                   key="gb"
                   filename={`flickstat-attacking-king-${gwShooter.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Attacking King · ${gwShooter.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={plExportContext}
                 >
                   <StatCard variant="golden-boot" player={gwShooter} viz={{ shots: gwShooterShots }} />
                 </Shareable>
@@ -308,15 +335,7 @@ export async function HomeContent({
                   key="ck"
                   filename={`flickstat-creative-king-${gwCreator.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Creative King · ${gwCreator.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={plExportContext}
                 >
                   <StatCard variant="creative-king" player={gwCreator} viz={{ keyPasses: gwKeyPasses }} />
                 </Shareable>
@@ -326,15 +345,7 @@ export async function HomeContent({
                   key="dk"
                   filename={`flickstat-dribble-king-${gwDribbler.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Dribble King · ${gwDribbler.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={plExportContext}
                 >
                   <StatCard variant="dribble-king" player={gwDribbler} viz={{ takeOns: gwTakeOns }} />
                 </Shareable>
@@ -344,15 +355,7 @@ export async function HomeContent({
                   key="sk"
                   filename={`flickstat-save-king-${gwGoalkeeper.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Save King · ${gwGoalkeeper.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={plExportContext}
                 >
                   <StatCard variant="save-king" player={gwGoalkeeper} viz={{ saves: gwSaves }} />
                 </Shareable>
@@ -362,15 +365,7 @@ export async function HomeContent({
                   key="dw"
                   filename={`flickstat-defensive-king-${gwDefender.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Defensive King · ${gwDefender.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={plExportContext}
                 >
                   <StatCard variant="defensive-workhorse" player={gwDefender} viz={{ defensiveActions: gwDefensiveActions }} />
                 </Shareable>
@@ -381,11 +376,14 @@ export async function HomeContent({
           }
         />
 
-        {/* 2+3 ── Recent Results + Upcoming Fixtures (same component, symmetric) ── */}
-        <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
-          <FixturesSection upcoming={[]} results={results} />
-          <FixturesSection upcoming={upcoming} results={[]} />
-        </div>
+        {/* 2+3 ── Results + what's next (one full-width Matchweek panel) ── */}
+        <FixturesSection
+          upcoming={upcoming}
+          results={results}
+          formTable={formTable}
+          xgByMatch={resultXg}
+          label={`${competition.name}${seasonLabel ? ` \u00b7 ${seasonLabel}` : ""}`}
+        />
 
         {/* 4 ── Table (standings + last-5 form, merged into one wide table) ──
             Full-bleed rather than half a 2-col grid: the Form column needs the
