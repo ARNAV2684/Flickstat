@@ -39,14 +39,23 @@ export interface LeagueMeta {
    */
   logo: string;
   logoDark?: string;
+  /**
+   * Rendered crest height in px, at a fixed 26px width. Every crest's own
+   * artwork is a different natural aspect ratio (Bundesliga's badge is much
+   * flatter than Ligue 1's tall "1"), so a forced square box shrinks the
+   * non-square ones down to illegibility — letterboxing within width:26px
+   * and this per-league height (matching the source design) keeps each
+   * crest's own proportions and its baked-in wordmark text readable.
+   */
+  logoHeight: number;
 }
 
 export const LEAGUES: LeagueMeta[] = [
-  { id: "premier-league", name: "Premier League", short: "PL",  accent: "#FF4F38", live: true,  logo: "/leagues/Premier_League.svg" },
-  { id: "la-liga",        name: "La Liga",        short: "LAL", accent: "#E23A45", live: false, logo: "/leagues/La_liga.svg" },
-  { id: "bundesliga",     name: "Bundesliga",     short: "BUN", accent: "#D20515", live: false, logo: "/leagues/Bundesliga.svg" },
-  { id: "serie-a",        name: "Serie A",        short: "SA",  accent: "#3B9BD6", live: false, logo: "/leagues/SerieA.svg" },
-  { id: "ligue-1",        name: "Ligue 1",        short: "L1",  accent: "#DA0812", live: false, logo: "/leagues/Ligue_1.svg", logoDark: "/leagues/Ligue_1_white.svg" },
+  { id: "premier-league", name: "Premier League", short: "PL",  accent: "#FF4F38", live: true,  logo: "/leagues/Premier_League.svg", logoHeight: 26 },
+  { id: "la-liga",        name: "La Liga",        short: "LAL", accent: "#E23A45", live: false, logo: "/leagues/La_liga.svg", logoHeight: 24 },
+  { id: "bundesliga",     name: "Bundesliga",     short: "BUN", accent: "#D20515", live: false, logo: "/leagues/Bundesliga.svg", logoHeight: 20 },
+  { id: "serie-a",        name: "Serie A",        short: "SA",  accent: "#3B9BD6", live: false, logo: "/leagues/SerieA.svg", logoHeight: 24 },
+  { id: "ligue-1",        name: "Ligue 1",        short: "L1",  accent: "#DA0812", live: false, logo: "/leagues/Ligue_1.svg", logoDark: "/leagues/Ligue_1_white.svg", logoHeight: 24 },
 ];
 
 export const DEFAULT_LEAGUE: LeagueId = "premier-league";

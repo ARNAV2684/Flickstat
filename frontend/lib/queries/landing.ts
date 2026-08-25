@@ -242,6 +242,71 @@ export async function getRecentResults(
 }
 
 /**
+ * Per-match xG totals (home/away) for a set of lens match ids.
+ *
+ * The matches table carries no xG — it lives shot-level in Understat. Two
+ * reads: bridge lens_match_id → understat id via match_external_ids, then
+ * sum raw shots grouped by side ("h"/"a"). Matches without an Understat
+ * bridge (or with no shots scraped) are simply absent from the result.
+ */
+export interface MatchXgTotals {
+  home: number;
+  away: number;
+}
+
+async function _getMatchXgTotalsCached(
+  ids: string[],
+): Promise<Record<string, MatchXgTotals>> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("landing");
+
+  if (ids.length === 0) return {};
+
+  const { data: bridges, error } = await supabase
+    .from("match_external_ids")
+    .select("lens_match_id, external_id")
+    .eq("provider", "understat")
+    .in("lens_match_id", ids);
+
+  if (error) throw new Error(`getMatchXgTotals bridge query failed: ${error.message}`);
+  if (!bridges || bridges.length === 0) return {};
+
+  const usIds = bridges.map((b) => b.external_id);
+  const { data: shots, error: shotsError } = await supabase
+    .from("raw_understat_shots_players")
+    .select("match_id_us, side, xg")
+    .in("match_id_us", usIds);
+
+  if (shotsError) throw new Error(`getMatchXgTotals shots query failed: ${shotsError.message}`);
+
+  const lensByUsId = new Map(bridges.map((b) => [b.external_id, b.lens_match_id]));
+  const totals: Record<string, { h: number; a: number }> = {};
+  for (const s of shots ?? []) {
+    const lensId = lensByUsId.get(s.match_id_us);
+    if (!lensId) continue;
+    const t = (totals[lensId] ??= { h: 0, a: 0 });
+    if (s.side === "h") t.h += Number(s.xg) || 0;
+    else t.a += Number(s.xg) || 0;
+  }
+
+  const out: Record<string, MatchXgTotals> = {};
+  for (const [id, t] of Object.entries(totals)) {
+    out[id] = {
+      home: Math.round(t.h * 100) / 100,
+      away: Math.round(t.a * 100) / 100,
+    };
+  }
+  return out;
+}
+
+export async function getMatchXgTotals(
+  ids: string[],
+): Promise<Record<string, MatchXgTotals>> {
+  return safeFallback(() => _getMatchXgTotalsCached(ids), {}, "getMatchXgTotals");
+}
+
+/**
  * Top dribblers by successful TakeOn events (WhoScored).
  * Backed by get_top_dribblers RPC — min-minutes floor defaults to 900.
  */

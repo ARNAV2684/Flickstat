@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { StatCardVariant, StatCardPlayer, StatCardVizPayload } from "./stat-card";
 import {
   VARIANT_CONFIG,
@@ -17,10 +18,10 @@ import {
  *
  * `BentoGrid` + `FeatureCard`/`WideCard`/`SquareCard` are exported
  * separately from the `WeeklyPerformersBento` convenience wrapper because
- * Premier League (live data) needs each card wrapped in a player <Link> and
- * a <Shareable> export button — see app/leagues/[competition]/home-content.tsx
- * — while the four sample leagues render the cards bare (DUMMY_PERFORMERS
- * cards are intentionally inert, no player page to link to).
+ * Premier League (live data) needs each card wrapped in a player <Link> —
+ * see app/leagues/[competition]/home-content.tsx — while the four sample
+ * leagues render the cards bare (DUMMY_PERFORMERS cards are intentionally
+ * inert, no player page to link to).
  *
  * Card content reuses the same per-variant stat/viz derivation as
  * <StatCard> (exported from stat-card.tsx) so the numbers and hero
@@ -37,8 +38,8 @@ export interface BentoCardData {
 /* ══════════════════════════════════════════════════════════════════════
    Grid — five named slots (feature/wide1/sq1/sq2/wide2) laid out in the
    bento shape. Slot content is fully caller-controlled so PL can wrap each
-   one in <Shareable><Link>...</Link></Shareable> while sample leagues pass
-   the bare cards straight through.
+   one in a player <Link> while sample leagues pass the bare cards straight
+   through.
    ══════════════════════════════════════════════════════════════════════ */
 
 interface BentoGridProps {
@@ -85,15 +86,30 @@ export function WeeklyPerformersBento({ cards }: { cards: BentoCardData[] }) {
    Shared bits
    ══════════════════════════════════════════════════════════════════════ */
 
-function InitialsBadge({
+/** Player photo when we have one, colour-tinted initials otherwise — same
+ *  fallback <StatCard> and the other home cards use. */
+function Avatar({
+  photoUrl,
   name,
   colour,
   size,
 }: {
+  photoUrl?: string | null;
   name: string;
   colour: string;
   size: number;
 }) {
+  if (photoUrl) {
+    return (
+      <div
+        className="relative shrink-0 rounded-full overflow-hidden"
+        style={{ width: size, height: size, border: `1px solid ${colour}66`, boxShadow: `0 0 14px ${colour}22` }}
+      >
+        <Image src={photoUrl} alt={name} fill sizes={`${size}px`} className="object-cover" />
+      </div>
+    );
+  }
+
   return (
     <div
       className="shrink-0 rounded-full flex items-center justify-center font-mono font-black"
@@ -162,7 +178,7 @@ export function FeatureCard({ card }: { card: BentoCardData }) {
       </div>
 
       <div className="flex items-center gap-3 px-4 pt-3">
-        <InitialsBadge name={player.name} colour={colour} size={48} />
+        <Avatar photoUrl={player.photo_url} name={player.name} colour={colour} size={48} />
         <div className="min-w-0 flex-1">
           <p className="text-[16px] font-black tracking-tight text-text-primary/92 leading-tight truncate">
             {player.name}
@@ -215,7 +231,7 @@ export function WideCard({ card }: { card: BentoCardData }) {
               {VARIANT_CONFIG[variant].tag}
             </p>
             <div className="flex items-center gap-2.5 min-w-0">
-              <InitialsBadge name={player.name} colour={colour} size={30} />
+              <Avatar photoUrl={player.photo_url} name={player.name} colour={colour} size={30} />
               <div className="min-w-0">
                 <p className="text-[14px] font-black tracking-tight text-text-primary/92 leading-tight truncate">
                   {player.name}
