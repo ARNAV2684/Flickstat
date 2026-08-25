@@ -413,6 +413,23 @@ def process_match(game_id: int, match_row) -> None:
             f"(max_min={max_min}, periods={sorted(periods)}) — skipping persist. "
             f"Will retry on next pipeline run."
         )
+        # "Will retry" was not true. soccerdata caches whatever it fetched,
+        # including a mid-match snapshot, and every later run reads that same
+        # file back and skips again — so a match caught in progress stays
+        # empty forever instead of being retried.
+        #
+        # Elche v Barcelona was cached at 55 minutes on 2026-08-23: half-time
+        # 0-2, 949 events, no full-time score. Dropping the snapshot is what
+        # makes the retry real, and costs only a re-fetch of a payload we
+        # were never going to store anyway.
+        stale = ws_payload_path(game_id)
+        try:
+            if stale.exists():
+                stale.unlink()
+                logger.info(f"  Dropped the in-progress payload for {game_id} "
+                            f"so the next run fetches the finished match")
+        except OSError as e:
+            logger.warning(f"  Could not drop stale payload {stale}: {e}")
         return
 
     # ── Build events payload ──
