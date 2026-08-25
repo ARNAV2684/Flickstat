@@ -350,6 +350,25 @@ def process_match(game_id: int, home: str, away: str) -> bool:
         return False
 
     starters = sum(1 for r in rows if r["is_starter"])
+
+    # A lineup with no starters is not a lineup.
+    #
+    # Before kickoff WhoScored serves a SQUAD, not an XI: no isFirstEleven
+    # key on any player, every position "Sub", empty ftScore and scores.
+    # Stored as-is that becomes 40 rows asserting both entire squads were
+    # substitutes, and the match page renders an empty eleven — a confident
+    # wrong answer, which is worse than the missing one it replaces.
+    #
+    # Fulham v Chelsea did exactly this on 2026-08-25. Returning False
+    # leaves the match unprocessed, so the next run picks it up once the
+    # real lineup is published.
+    if starters == 0:
+        logger.warning(
+            f"  {game_id} has {len(rows)} players and no starters — this is a "
+            f"pre-kickoff squad, not a lineup. Skipping; a later run will "
+            f"pick it up once WhoScored publishes the XI.")
+        return False
+
     logger.info(f"  {starters} starters + {len(rows) - starters} subs")
 
     # Batch upsert
