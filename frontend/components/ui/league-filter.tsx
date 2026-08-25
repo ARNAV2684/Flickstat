@@ -33,6 +33,13 @@ interface Props {
   /** Describes what is being filtered, for screen readers. */
   label: string;
   className?: string;
+  /**
+   * Pills only — render each league's 24×24 crest before its name. Off by
+   * default so the five half-width sections (Table/Form/Golden Boot/xG/
+   * Scatter) keep their plain text pills; Top Performers is the one section
+   * that owns the full-width row and turns this on.
+   */
+  showLogo?: boolean;
 }
 
 export function LeagueFilter({
@@ -41,6 +48,7 @@ export function LeagueFilter({
   variant = "pills",
   label,
   className,
+  showLogo = false,
 }: Props) {
   if (variant === "compact") {
     return (
@@ -113,7 +121,7 @@ export function LeagueFilter({
             duration="600ms"
             onClick={() => onChange(l.id)}
             className={cn(
-              "shrink-0 min-h-[38px] rounded-full border bg-transparent px-3.5 py-2 text-[12px] whitespace-nowrap",
+              "shrink-0 min-h-[38px] inline-flex items-center gap-2 rounded-full border bg-transparent px-3.5 py-2 text-[12px] whitespace-nowrap",
               "transition-colors duration-200 cursor-pointer",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
               active
@@ -129,6 +137,33 @@ export function LeagueFilter({
                 : undefined
             }
           >
+            {showLogo && (
+              <>
+                <img
+                  src={l.logo}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className={cn(
+                    "w-6 h-6 shrink-0 object-contain transition-[opacity,filter] duration-300",
+                    l.logoDark ? "dark:hidden block" : "block",
+                    active ? "opacity-100" : "opacity-50 grayscale",
+                  )}
+                />
+                {l.logoDark && (
+                  <img
+                    src={l.logoDark}
+                    alt=""
+                    width={24}
+                    height={24}
+                    className={cn(
+                      "w-6 h-6 shrink-0 object-contain transition-[opacity,filter] duration-300 dark:block hidden",
+                      active ? "opacity-100" : "opacity-50 grayscale",
+                    )}
+                  />
+                )}
+              </>
+            )}
             {l.name}
           </RippleButton>
         );

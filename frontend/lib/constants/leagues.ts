@@ -30,14 +30,23 @@ export interface LeagueMeta {
   accent: string;
   /** True once the league has real data behind it (PL only, for now). */
   live: boolean;
+  /**
+   * Crest SVG, public/-relative. Ligue 1's crest is pure black line art with
+   * no transparent-safe alternative, so it ships in two fills — `logo` for
+   * the light theme, `logoDark` swapped in on dark (mirrors the header's
+   * logo/logo-light swap). Every other crest already reads on both themes,
+   * so `logoDark` is left unset and the component falls back to `logo`.
+   */
+  logo: string;
+  logoDark?: string;
 }
 
 export const LEAGUES: LeagueMeta[] = [
-  { id: "premier-league", name: "Premier League", short: "PL",  accent: "#FF4F38", live: true },
-  { id: "la-liga",        name: "La Liga",        short: "LAL", accent: "#E23A45", live: false },
-  { id: "bundesliga",     name: "Bundesliga",     short: "BUN", accent: "#D20515", live: false },
-  { id: "serie-a",        name: "Serie A",        short: "SA",  accent: "#3B9BD6", live: false },
-  { id: "ligue-1",        name: "Ligue 1",        short: "L1",  accent: "#DA0812", live: false },
+  { id: "premier-league", name: "Premier League", short: "PL",  accent: "#FF4F38", live: true,  logo: "/leagues/Premier_League.svg" },
+  { id: "la-liga",        name: "La Liga",        short: "LAL", accent: "#E23A45", live: false, logo: "/leagues/La_liga.svg" },
+  { id: "bundesliga",     name: "Bundesliga",     short: "BUN", accent: "#D20515", live: false, logo: "/leagues/Bundesliga.svg" },
+  { id: "serie-a",        name: "Serie A",        short: "SA",  accent: "#3B9BD6", live: false, logo: "/leagues/SerieA.svg" },
+  { id: "ligue-1",        name: "Ligue 1",        short: "L1",  accent: "#DA0812", live: false, logo: "/leagues/Ligue_1.svg", logoDark: "/leagues/Ligue_1_white.svg" },
 ];
 
 export const DEFAULT_LEAGUE: LeagueId = "premier-league";
