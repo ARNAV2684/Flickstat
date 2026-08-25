@@ -121,12 +121,12 @@ export function LeagueFilter({
             duration="600ms"
             onClick={() => onChange(l.id)}
             className={cn(
-              "shrink-0 min-h-[38px] inline-flex items-center gap-2 rounded-full border bg-transparent px-3.5 py-2 text-[12px] whitespace-nowrap",
-              "transition-colors duration-200 cursor-pointer",
+              "shrink-0 h-10 inline-flex items-center gap-2.25 rounded-full border border-text-primary/5 bg-transparent px-4 text-[12px] whitespace-nowrap overflow-hidden",
+              "[transition:all_300ms_ease] cursor-pointer",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
               active
                 ? "font-extrabold text-text-primary"
-                : "border-transparent font-semibold text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.04]",
+                : "font-semibold text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.04]",
             )}
             style={
               active
@@ -137,34 +137,44 @@ export function LeagueFilter({
                 : undefined
             }
           >
-            {showLogo && (
-              <>
-                <img
-                  src={l.logo}
-                  alt=""
-                  width={24}
-                  height={24}
-                  className={cn(
-                    "w-6 h-6 shrink-0 object-contain transition-[opacity,filter] duration-300",
-                    l.logoDark ? "dark:hidden block" : "block",
-                    active ? "opacity-100" : "opacity-50 grayscale",
-                  )}
-                />
-                {l.logoDark && (
+            <span className="inline-flex items-center gap-2.25">
+              {showLogo && (
+                <>
                   <img
-                    src={l.logoDark}
+                    src={l.logo}
                     alt=""
-                    width={24}
-                    height={24}
+                    width={26}
+                    height={l.logoHeight}
                     className={cn(
-                      "w-6 h-6 shrink-0 object-contain transition-[opacity,filter] duration-300 dark:block hidden",
-                      active ? "opacity-100" : "opacity-50 grayscale",
+                      "shrink-0 object-contain transition-[opacity,filter] duration-300",
+                      l.logoDark ? "dark:hidden" : "",
                     )}
+                    style={{
+                      width: 26,
+                      height: l.logoHeight,
+                      opacity: active ? 1 : 0.5,
+                      filter: active ? "none" : "saturate(0.4)",
+                    }}
                   />
-                )}
-              </>
-            )}
-            {l.name}
+                  {l.logoDark && (
+                    <img
+                      src={l.logoDark}
+                      alt=""
+                      width={26}
+                      height={l.logoHeight}
+                      className="shrink-0 object-contain transition-[opacity,filter] duration-300 hidden dark:block"
+                      style={{
+                        width: 26,
+                        height: l.logoHeight,
+                        opacity: active ? 1 : 0.5,
+                        filter: active ? "none" : "saturate(0.4)",
+                      }}
+                    />
+                  )}
+                </>
+              )}
+              {l.name}
+            </span>
           </RippleButton>
         );
       })}
