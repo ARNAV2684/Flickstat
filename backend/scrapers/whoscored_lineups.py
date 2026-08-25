@@ -218,6 +218,20 @@ def get_existing_lineup_matches() -> set[str]:
 
 # ─── READ MATCH JSON ────────────────────────────────────────────────────────
 
+def _has_starters(data: dict) -> bool:
+    """Whether a payload actually contains a starting eleven.
+
+    Before kickoff WhoScored omits isFirstEleven entirely and marks every
+    player as a Sub, so its presence is what separates a real lineup from a
+    squad list.
+    """
+    for side in ("home", "away"):
+        for p in (data.get(side) or {}).get("players", []) or []:
+            if p.get("isFirstEleven"):
+                return True
+    return False
+
+
 def read_match_json(game_id: int) -> dict | None:
     """
     Read the full matchCentreData JSON for a match.
@@ -225,6 +239,7 @@ def read_match_json(game_id: int) -> dict | None:
     Returns None for future fixtures or failed fetches.
     """
     cache_file = cfg()["cache_dir"] / f"{game_id}.json"
+    stale_cache = False
 
     # ── Try cache first ──
     if cache_file.exists():
@@ -232,9 +247,23 @@ def read_match_json(game_id: int) -> dict | None:
             with open(cache_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if data is not None and isinstance(data, dict) and "home" in data:
-                return data
+                # A payload cached BEFORE kickoff carries a squad and no XI,
+                # and it never expires on its own — so a match cached while
+                # still upcoming stays lineup-less forever, however many
+                # times this runs. Fulham v Chelsea was cached that way and
+                # then played.
+                #
+                # Treat "no starter on either side" as stale rather than as
+                # an answer, and go back to the source. If the match still
+                # has not kicked off the fetch simply returns the same
+                # thing, and the zero-starter guard downstream skips it.
+                if _has_starters(data):
+                    return data
+                stale_cache = True
+                logger.info(f"Cached payload for {game_id} predates kickoff "
+                            f"(no starting eleven) — re-fetching...")
             # Cached None = future fixture that was fetched before
-            if data is None:
+            elif data is None:
                 logger.info(f"Cached None for {game_id} — re-fetching...")
         except (json.JSONDecodeError, Exception) as e:
             logger.warning(f"Bad cache for {game_id}: {e} — re-fetching...")
@@ -243,7 +272,9 @@ def read_match_json(game_id: int) -> dict | None:
     logger.info(f"Fetching match {game_id} via soccerdata...")
     ws = get_ws()
     try:
-        ws.read_events(match_id=[game_id])
+        # live=True bypasses soccerdata's cache. Without it a re-fetch reads
+        # back the very file we just rejected as stale.
+        ws.read_events(match_id=[game_id], live=stale_cache)
     except Exception as first:
         # "No games found" means this id is not in the configured league or
         # season - retrying cannot help, and the retry is expensive: each
@@ -258,7 +289,7 @@ def read_match_json(game_id: int) -> dict | None:
         logger.warning(f"Fetch failed on {game_id} — sleeping {RETRY_SLEEP}s...")
         time.sleep(RETRY_SLEEP)
         try:
-            ws.read_events(match_id=[game_id])
+            ws.read_events(match_id=[game_id], live=stale_cache)
         except Exception as e:
             logger.error(f"Failed to fetch {game_id}: {e}")
             return None
