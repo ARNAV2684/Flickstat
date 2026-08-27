@@ -1,12 +1,63 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import type { MatchWithTeams } from "@/types/team";
+import type { FormTableRow, MatchWithTeams } from "@/types/team";
+import type { MatchXgTotals } from "@/lib/queries/landing";
+import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { useLeagueScope } from "@/lib/home/league-scope";
+import { leagueMeta } from "@/lib/constants/leagues";
+
+/**
+ * "Results and what's next" — the Matchweek section.
+ *
+ * Ported from the Flickstat Matchweek design comp (Flickstat Matchweek.html):
+ * one full-width panel holding a Played block (result cards with scores,
+ * xG footer and a winner-coloured accent bar) and a Coming up block (the
+ * next fixture as a large glowing VS card, the rest as compact fixture
+ * cards with last-5 form dots).
+ *
+ * Data notes vs the comp:
+ *  - Crests are real badge images inside the comp's colour-tinted badge
+ *    frame; the tinted initial letter remains the no-badge fallback.
+ *  - Kickoff times aren't in the fixtures payload, so cards carry the
+ *    date only.
+ *  - Form dots come from get_team_form_table (most recent first), reversed
+ *    to read oldest -> newest.
+ *
+ * League-filterable like the other home sections (`lib/home/league-scope`):
+ * `upcoming`/`results` are always this route's own competition, fetched
+ * server-side. Picking a different league with real data navigates there
+ * (see league-scope.tsx); picking one without data yet swaps this panel for
+ * an inert "not live yet" notice, same as the sample cards elsewhere on the
+ * page — no placeholder fixtures are fabricated for it.
+ */
 
 function formatDate(iso: string): string {
   const d = new Date(iso + "T12:00:00Z");
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+}
+
+/** "22 – 29 Aug" across the shown window; cross-month reads "30 Aug – 6 Sep". */
+function rangeLabel(dates: string[]): string | null {
+  if (dates.length === 0) return null;
+  const sorted = [...dates].sort();
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const parts = (iso: string) => {
+    const d = new Date(iso + "T12:00:00Z");
+    return [d.getUTCDate(), months[d.getUTCMonth()]] as const;
+  };
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  if (first === last) {
+    const [d, m] = parts(first);
+    return `${d} ${m}`;
+  }
+  const [fd, fm] = parts(first);
+  const [ld, lm] = parts(last);
+  return fm === lm ? `${fd} \u2013 ${ld} ${lm}` : `${fd} ${fm} \u2013 ${ld} ${lm}`;
 }
 
 function matchSlug(m: MatchWithTeams): string {
@@ -16,10 +67,9 @@ function matchSlug(m: MatchWithTeams): string {
 }
 
 /* ── Short display names ──
- * Long team names ("Manchester City", "Nottingham Forest") truncate on
- * narrow mobile rows, especially for the home column (squeezed between
- * the date and the score/vs column). Full names stay in the URL slug —
- * these are only for display in the row. */
+ * Long team names ("Manchester City", "Nottingham Forest") overflow the
+ * big Next-up columns and tight card rows. Full names stay in the URL
+ * slug — these are only for display. */
 const SHORT_NAMES: Record<string, string> = {
   "Manchester United": "Man Utd",
   "Manchester City": "Man City",
@@ -49,127 +99,399 @@ function shortName(name: string): string {
   return SHORT_NAMES[name] ?? name;
 }
 
-/* ── Upcoming fixture row ── */
-function UpcomingRow({ match }: { match: MatchWithTeams }) {
+/* ── Near-black club colours (Newcastle) would vanish against the dark
+ * card, so lift luminance rather than substituting a different colour. */
+function readable(hex: string | null | undefined): string {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return hex ?? "#888888";
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum >= 0.16) return hex;
+  const k = 0.42;
+  r = Math.round(r + (255 - r) * k);
+  g = Math.round(g + (255 - g) * k);
+  b = Math.round(b + (255 - b) * k);
+  return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+/* Colour-tinted badge frame from the comp: low-alpha fill, mid-alpha ring,
+ * soft outer glow — all keyed off the club's primary colour. */
+function crestFrame(colour: string | null | undefined) {
+  const c = readable(colour);
+  return {
+    background: `${c}26`,
+    border: `1px solid ${c}55`,
+    boxShadow: `0 0 12px ${c}2e`,
+  } as const;
+}
+
+const CARD =
+  "relative rounded-xl border border-text-primary/[0.05] bg-black/[0.04] dark:bg-black/60 " +
+  "shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors duration-300 " +
+  "hover:border-text-primary/[0.12]";
+
+/* ── Last-5 form dots ── */
+const FORM_BG: Record<string, string> = {
+  W: "rgba(74,222,128,0.85)",
+  D: "rgba(160,160,170,0.5)",
+  L: "rgba(248,113,113,0.7)",
+};
+
+function FormDots({ form, size }: { form?: string; size: number }) {
+  if (!form) return null;
   return (
-    <Link href={`/match/${matchSlug(match)}`} className="block">
-      <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-text-primary/[0.02] transition-colors">
-        {/* Date */}
-        <span className="font-mono text-[10px] text-text-primary/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
-
-        {/* Home */}
-        <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
-          <span className="text-[11px] font-semibold text-text-primary/70 truncate">{shortName(match.home_team)}</span>
-          {match.home_badge ? (
-            <Image src={match.home_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
-          ) : (
-            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.home_colour ?? "#333" }} />
-          )}
-        </div>
-
-        {/* VS — same width as the score cell in ResultRow so Upcoming and
-            Recent Results share a vertical axis down the middle column */}
-        <div className="font-mono text-[13px] font-black text-text-primary/30 w-[52px] text-center shrink-0 tracking-wider uppercase whitespace-nowrap">
-          vs
-        </div>
-
-        {/* Away */}
-        <div className="flex-1 flex items-center gap-1.5 min-w-0">
-          {match.away_badge ? (
-            <Image src={match.away_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
-          ) : (
-            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.away_colour ?? "#333" }} />
-          )}
-          <span className="text-[11px] font-semibold text-text-primary/70 truncate">{shortName(match.away_team)}</span>
-        </div>
-      </div>
-    </Link>
+    <div className="flex shrink-0" style={{ gap: size === 18 ? 4 : 3 }}>
+      {/* Stored most-recent-first; reversed so dots read oldest -> newest */}
+      {form.split("").reverse().map((ch, i) => (
+        <span
+          key={i}
+          className="inline-flex items-center justify-center rounded-[4px]"
+          style={{
+            width: size,
+            height: size,
+            fontFamily: "var(--font-outfit)",
+            fontSize: size - 7,
+            fontWeight: 700,
+            color: "rgba(0,0,0,0.6)",
+            background: FORM_BG[ch] ?? FORM_BG.D,
+          }}
+        >
+          {ch}
+        </span>
+      ))}
+    </div>
   );
 }
 
-/* ── Result row ── */
-function ResultRow({ match }: { match: MatchWithTeams }) {
-  const homeWin = (match.home_score ?? 0) > (match.away_score ?? 0);
-  const awayWin = (match.away_score ?? 0) > (match.home_score ?? 0);
+interface CrestProps {
+  src: string | null;
+  name: string;
+  colour: string | null;
+  size: number;
+}
 
+function Crest({ src, name, colour, size }: CrestProps) {
+  const fs = size >= 34 ? 16 : 11;
   return (
-    <Link href={`/match/${matchSlug(match)}`} className="block">
-      <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-text-primary/[0.02] transition-colors">
-        {/* Date */}
-        <span className="font-mono text-[10px] text-text-primary/20 w-[56px] shrink-0 whitespace-nowrap">{formatDate(match.match_date)}</span>
-
-        {/* Home */}
-        <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
-          <span className={`text-[11px] font-semibold truncate ${homeWin ? "text-text-primary/70" : "text-text-primary/35"}`}>
-            {shortName(match.home_team)}
-          </span>
-          {match.home_badge ? (
-            <Image src={match.home_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
-          ) : (
-            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.home_colour ?? "#333" }} />
-          )}
-        </div>
-
-        {/* Score */}
-        <div className="font-mono text-[13px] font-black text-text-primary/60 w-[52px] text-center shrink-0 tracking-wider whitespace-nowrap">
-          {match.home_score} - {match.away_score}
-        </div>
-
-        {/* Away */}
-        <div className="flex-1 flex items-center gap-1.5 min-w-0">
-          {match.away_badge ? (
-            <Image src={match.away_badge} alt="" width={20} height={20} className="object-contain shrink-0" />
-          ) : (
-            <div className="w-5 h-5 rounded-full shrink-0" style={{ background: match.away_colour ?? "#333" }} />
-          )}
-          <span className={`text-[11px] font-semibold truncate ${awayWin ? "text-text-primary/70" : "text-text-primary/35"}`}>
-            {shortName(match.away_team)}
-          </span>
-        </div>
-      </div>
-    </Link>
+    <span
+      className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg"
+      style={{ width: size, height: size, ...crestFrame(colour) }}
+    >
+      {src ? (
+        <Image src={src} alt="" width={Math.round(size * 0.72)} height={Math.round(size * 0.72)} className="object-contain" />
+      ) : (
+        <span className="font-mono font-extrabold leading-none text-white/90" style={{ fontSize: fs }}>
+          {name.charAt(0)}
+        </span>
+      )}
+    </span>
   );
 }
 
-/* ── Section wrapper ── */
-interface Props {
-  upcoming: MatchWithTeams[];
-  results: MatchWithTeams[];
-}
+/* ── Played result card ── */
+function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
+  const hg = m.home_score ?? 0;
+  const ag = m.away_score ?? 0;
+  const homeWon = hg > ag;
+  const awayWon = ag > hg;
+  const winnerColour = homeWon ? m.home_colour : awayWon ? m.away_colour : null;
 
-export function FixturesSection({ upcoming, results }: Props) {
   return (
-    <div className="space-y-5">
-      {/* Upcoming */}
-      {upcoming.length > 0 && (
-        <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
-          <div className="px-4 pt-4 pb-1 relative">
-            <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-0.5">Upcoming Fixtures</p>
-          </div>
-          <div className="px-1 pb-2 relative">
-            {upcoming.map((m, i) => (
-              <UpcomingRow key={i} match={m} />
-            ))}
-          </div>
-          <div className="h-[1px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
+    <Link href={`/match/${matchSlug(m)}`} className={`${CARD} flex flex-col gap-3 overflow-hidden p-3.5 pb-0`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="whitespace-nowrap font-mono text-[12px] uppercase tracking-[1.4px] text-text-primary/30">
+          {formatDate(m.match_date)}
+        </span>
+        <span className="rounded-full border border-text-primary/[0.07] px-2 py-[3px] font-mono text-[8.5px] font-bold uppercase tracking-[1.2px] text-text-primary/40">
+          Full time
+        </span>
+      </div>
+
+      <div className={`flex flex-col gap-2.5 ${xg ? "" : "pb-3.5"}`}>
+        <div className="flex items-center gap-[11px]">
+          <Crest src={m.home_badge} name={shortName(m.home_team)} colour={m.home_colour} size={26} />
+          <span className={`min-w-0 flex-1 truncate text-[13px] tracking-[-0.01em] ${homeWon ? "font-extrabold text-text-primary/90" : "font-bold text-text-primary/45"}`}>
+            {shortName(m.home_team)}
+          </span>
+          <span className={`shrink-0 font-mono text-[20px] font-black leading-none tabular-nums ${awayWon ? "text-text-primary/40" : "text-text-primary/95"}`}>
+            {hg}
+          </span>
+        </div>
+        <div className="flex items-center gap-[11px]">
+          <Crest src={m.away_badge} name={shortName(m.away_team)} colour={m.away_colour} size={26} />
+          <span className={`min-w-0 flex-1 truncate text-[13px] tracking-[-0.01em] ${awayWon ? "font-extrabold text-text-primary/90" : "font-bold text-text-primary/45"}`}>
+            {shortName(m.away_team)}
+          </span>
+          <span className={`shrink-0 font-mono text-[20px] font-black leading-none tabular-nums ${homeWon ? "text-text-primary/40" : "text-text-primary/95"}`}>
+            {ag}
+          </span>
+        </div>
+      </div>
+
+      {xg && (
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-text-primary/[0.04] pb-4 pt-2.5">
+          <span className="font-mono text-[9px] font-bold uppercase tracking-[1.4px] text-text-primary/25">xG</span>
+          <span className="font-mono text-[11px] font-bold tracking-[0.5px] tabular-nums text-text-primary/55">
+            {xg.home.toFixed(2)} &ndash; {xg.away.toFixed(2)}
+          </span>
         </div>
       )}
 
-      {/* Recent Results */}
-      {results.length > 0 && (
-        <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
-          <div className="px-4 pt-4 pb-1 relative">
-            <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-0.5">Recent Results</p>
-          </div>
-          <div className="px-1 pb-2 relative">
-            {results.map((m, i) => (
-              <ResultRow key={i} match={m} />
-            ))}
-          </div>
-          <div className="h-[1px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
+      {/* Winner-coloured accent bar pinned along the card foot */}
+      <div
+        aria-hidden
+        className="absolute bottom-0 left-4 right-4 h-[2px]"
+        style={{
+          background: winnerColour
+            ? `linear-gradient(90deg, transparent, ${readable(winnerColour)}80, transparent)`
+            : "linear-gradient(90deg, transparent, rgba(255,255,255,0.10), transparent)",
+        }}
+      />
+    </Link>
+  );
+}
+
+/* ── Coming up: the featured next fixture ── */
+function NextUpCard({
+  m,
+  homeForm,
+  awayForm,
+}: {
+  m: MatchWithTeams;
+  homeForm?: string;
+  awayForm?: string;
+}) {
+  const homeC = readable(m.home_colour);
+  const awayC = readable(m.away_colour);
+
+  return (
+    <Link href={`/match/${matchSlug(m)}`} className={`${CARD} flex flex-col overflow-hidden sm:col-span-2`}>
+      {/* Corner glows bleed from each side's club colour */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: `radial-gradient(110% 130% at 0% 0%, ${homeC}1c 0%, transparent 55%), radial-gradient(110% 130% at 100% 100%, ${awayC}1c 0%, transparent 55%)`,
+        }}
+      />
+
+      <div className="relative flex items-center justify-between gap-2.5 px-4 pt-4 md:px-[18px]">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-accent opacity-85">
+          Next up
+        </p>
+        <span className="whitespace-nowrap font-mono text-[9.5px] uppercase tracking-[1.4px] text-text-primary/40">
+          {formatDate(m.match_date)}
+        </span>
+      </div>
+
+      <div className="relative flex min-h-[96px] flex-1 items-center gap-2.5 px-4 py-[18px] sm:gap-[18px] md:px-[18px]">
+        <div className="flex min-w-0 flex-1 flex-col items-end gap-[9px]">
+          <span className="max-w-full truncate text-right text-[16px] font-extrabold tracking-[-0.02em] text-text-primary/95 sm:text-[19px]">
+            {shortName(m.home_team)}
+          </span>
+          <FormDots form={homeForm} size={18} />
         </div>
+
+        <Crest src={m.home_badge} name={shortName(m.home_team)} colour={m.home_colour} size={40} />
+        <span className="shrink-0 font-mono text-[13px] font-bold tracking-[1.5px] text-text-primary/30">
+          VS
+        </span>
+        <Crest src={m.away_badge} name={shortName(m.away_team)} colour={m.away_colour} size={40} />
+
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-[9px]">
+          <span className="max-w-full truncate text-[16px] font-extrabold tracking-[-0.02em] text-text-primary/95 sm:text-[19px]">
+            {shortName(m.away_team)}
+          </span>
+          <FormDots form={awayForm} size={18} />
+        </div>
+      </div>
+
+      <div className="relative flex items-center justify-center px-4 pb-4 md:px-[18px]">
+        <span className="font-mono text-[9px] uppercase tracking-[1.4px] text-text-primary/25">
+          Form &middot; last 5
+        </span>
+      </div>
+
+      <div
+        aria-hidden
+        className="h-[2px]"
+        style={{ background: "linear-gradient(90deg, transparent, rgba(255,79,56,0.45), transparent)" }}
+      />
+    </Link>
+  );
+}
+
+/* ── Coming up: compact fixture card ── */
+function FixtureCard({
+  m,
+  homeForm,
+  awayForm,
+}: {
+  m: MatchWithTeams;
+  homeForm?: string;
+  awayForm?: string;
+}) {
+  const rows = [
+    { name: shortName(m.home_team), form: homeForm },
+    { name: shortName(m.away_team), form: awayForm },
+  ];
+
+  return (
+    <Link href={`/match/${matchSlug(m)}`} className={`${CARD} flex flex-col gap-3 p-3.5`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[1.4px] text-text-primary/30">
+          {formatDate(m.match_date)}
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-2.5">
+        {rows.map((r, i) => (
+          <div key={i} className="flex items-center gap-[11px]">
+            <Crest
+              src={i === 0 ? m.home_badge : m.away_badge}
+              name={r.name}
+              colour={i === 0 ? m.home_colour : m.away_colour}
+              size={26}
+            />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-bold tracking-[-0.01em] text-text-primary/[0.88]">
+              {r.name}
+            </span>
+            <FormDots form={r.form} size={15} />
+          </div>
+        ))}
+      </div>
+    </Link>
+  );
+}
+
+/* ── Section wrapper ──
+ * One full-width panel replacing the old paired Results / Upcoming cards.
+ * Sub-sections hide individually; the whole thing hides when the route's own
+ * league has neither played matches nor scheduled ones. */
+interface Props {
+  /** This route's own competition — always real data, never swapped by the
+   *  in-page league filter (picking a different live league navigates away
+   *  instead; see lib/home/league-scope.tsx). */
+  upcoming: MatchWithTeams[];
+  results: MatchWithTeams[];
+  /** Last-5 form per team (get_team_form_table), joined by team name. */
+  formTable?: FormTableRow[];
+  /** Per-match Understat xG totals keyed by lens_match_id. */
+  xgByMatch?: Record<string, MatchXgTotals>;
+  /** Feeds the mono eyebrow above the heading, e.g. "Premier League · 2025/26". */
+  competitionName: string;
+  seasonLabel?: string;
+}
+
+export function FixturesSection({
+  upcoming,
+  results,
+  formTable = [],
+  xgByMatch = {},
+  competitionName,
+  seasonLabel,
+}: Props) {
+  const { league, setLeague } = useLeagueScope();
+  const isLive = leagueMeta(league).live;
+
+  // Empty-state only applies while viewing this route's own (live) league —
+  // a placeholder league selection always has something to show (the notice
+  // below), regardless of whether this route's fixtures happen to be empty.
+  if (isLive && results.length === 0 && upcoming.length === 0) return null;
+
+  const label = `${competitionName}${seasonLabel ? ` · ${seasonLabel}` : ""}`;
+
+  // Form lookup by every plausible key shape the two tables might join on.
+  const formByName = new Map<string, string>();
+  for (const f of formTable) {
+    formByName.set(f.team_name.toLowerCase(), f.form);
+    formByName.set(f.normalized_name.toLowerCase(), f.form);
+  }
+  const formOf = (name: string): string | undefined =>
+    formByName.get(name.toLowerCase()) ?? formByName.get(name.toLowerCase().replace(/\s+/g, "-"));
+
+  const range = rangeLabel([
+    ...results.map((r) => r.match_date),
+    ...upcoming.map((u) => u.match_date),
+  ]);
+
+  const [nextUp, ...rest] = upcoming;
+
+  return (
+    <div className="flex w-full flex-col gap-5 rounded-[16px] border border-text-primary/[0.04] bg-text-primary/[0.012] p-5 md:gap-[22px] md:p-7">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-2.5">
+          {isLive && label && (
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-text-primary/30">
+              {label}
+            </p>
+          )}
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-text-primary/90">
+              Results and what&apos;s next
+            </h2>
+            <ScopeNote league={league} />
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {isLive && range && (
+            <p className="hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30 sm:block">
+              {range}
+            </p>
+          )}
+          <LeagueFilter
+            variant="compact"
+            value={league}
+            onChange={setLeague}
+            label="Filter fixtures by league"
+          />
+        </div>
+      </div>
+
+      {!isLive ? (
+        <p className="py-14 text-center font-mono text-[11px] text-text-primary/25">
+          Fixtures and results land once {leagueMeta(league).name} is ingested.
+        </p>
+      ) : (
+        <>
+          {/* Played */}
+          {results.length > 0 && (
+            <>
+              <div className="flex items-center gap-3">
+                <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+                  Played
+                </p>
+                <div className="h-px flex-1 bg-text-primary/[0.05]" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {results.map((m, i) => (
+                  <ResultCard key={i} m={m} xg={xgByMatch[m.lens_match_id]} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {/* Coming up */}
+          {upcoming.length > 0 && (
+            <>
+              <div className="flex items-center gap-3 pt-1">
+                <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+                  Coming up
+                </p>
+                <div className="h-px flex-1 bg-text-primary/[0.05]" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {nextUp && (
+                  <NextUpCard m={nextUp} homeForm={formOf(nextUp.home_team)} awayForm={formOf(nextUp.away_team)} />
+                )}
+                {rest.map((m, i) => (
+                  <FixtureCard key={i} m={m} homeForm={formOf(m.home_team)} awayForm={formOf(m.away_team)} />
+                ))}
+              </div>
+            </>
+          )}
+        </>
       )}
     </div>
   );

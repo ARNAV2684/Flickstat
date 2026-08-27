@@ -2,6 +2,7 @@ import {
   getTopScorers,
   getUpcomingFixtures,
   getRecentResults,
+  getMatchXgTotals,
   getFeaturedMatchSlug,
   getSeasonScatter,
   getGameweekTopShooter,
@@ -27,9 +28,17 @@ import {
   getTeamFormTable,
   getTeamXgTable,
 } from "@/lib/queries/team";
+import Link from "next/link";
 import { StatCarousel } from "@/components/home/stat-carousel";
 import { StatCard } from "@/components/home/stat-card";
 import { WeeklyPerformers } from "@/components/home/weekly-performers";
+import {
+  BentoGrid,
+  FeatureCard,
+  WideCard,
+  SquareCard,
+  type BentoCardData,
+} from "@/components/home/weekly-performers-bento";
 import { FixturesSection } from "@/components/home/fixtures-section";
 import { FeaturedMatch } from "@/components/home/featured-match";
 import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
@@ -40,6 +49,7 @@ import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
 import { LeagueScopeProvider } from "@/lib/home/league-scope";
+import { LEAGUES, type LeagueId } from "@/lib/constants/leagues";
 import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
 import { GradeTierList } from "@/components/home/grade-tier-list";
@@ -54,6 +64,11 @@ export async function HomeContent({
   competition: Competition;
 }) {
   const code = competition.code;
+  // The in-page league filter (lib/home/league-scope.tsx) is seeded from the
+  // route's own competition so it never opens mismatched — a slug the filter
+  // doesn't know about (e.g. Champions League) falls back to its own default.
+  const initialLeague = (LEAGUES.find((l) => l.id === competition.slug)?.id ??
+    undefined) as LeagueId | undefined;
   const seasonLabel = competition.current_season_label ?? "";
   const scopeLabel = `${competition.name} · ${seasonLabel}`;
   // Grades are keyed on the season START year, and current_season_year is the
@@ -137,15 +152,22 @@ export async function HomeContent({
   ]);
 
   /* ── Featured match deep data ── */
-  const [passNetwork, playerStats, matchShots] = featuredMatch?.ws_match_id
-    ? await Promise.all([
-        getMatchPassNetwork(featuredMatch.ws_match_id),
-        getMatchPlayerStats(featuredMatch.ws_match_id),
-        featuredMatch.us_match_id
+  const [passNetwork, playerStats, matchShots, resultXg] = await Promise.all([
+    featuredMatch?.ws_match_id
+      ? getMatchPassNetwork(featuredMatch.ws_match_id)
+      : Promise.resolve(null),
+    featuredMatch?.ws_match_id
+      ? getMatchPlayerStats(featuredMatch.ws_match_id)
+      : Promise.resolve([]),
+    featuredMatch?.ws_match_id
+      ? (featuredMatch.us_match_id
           ? getMatchShots(featuredMatch.us_match_id)
-          : Promise.resolve([]),
-      ])
-    : [null, [], []];
+          : Promise.resolve([]))
+      : Promise.resolve([]),
+    results.length > 0
+      ? getMatchXgTotals(results.map((r) => r.lens_match_id))
+      : Promise.resolve({}),
+  ]);
 
   /* ── Scope each card's viz to events inside the gameweek window ──
      Shots, passes and defensive actions carry match_date from their RPCs,
@@ -204,6 +226,40 @@ export async function HomeContent({
       })()
     : null;
 
+  /* ── Live-league bento slot builder ──
+     Wraps a gameweek leader for THIS route's competition in the same player
+     <Link> that <StatCard> used to provide internally, around one of the
+     three bento card shapes (see components/home/weekly-performers-bento.tsx).
+     No <Shareable> here — the bento cards aren't individually exportable,
+     unlike the old carousel cards. Used only when every gameweek category has
+     a leader — liveSlot below falls back to the old carousel for a
+     partial-data gameweek, since the bento's fixed 5-slot grid has nowhere
+     graceful to put a gap. */
+  const liveExportContext = gameweekLabel ? (
+    <>
+      <span>{gameweekLabel}</span>
+      <span>&middot;</span>
+      <span>Top Performer</span>
+    </>
+  ) : undefined;
+
+  function liveSlotCard(shape: "feature" | "wide" | "square", card: BentoCardData) {
+    const slug = card.player.normalized_name?.replace(/ /g, "-") ?? "";
+    const content =
+      shape === "feature" ? (
+        <FeatureCard card={card} />
+      ) : shape === "wide" ? (
+        <WideCard card={card} />
+      ) : (
+        <SquareCard card={card} />
+      );
+    return (
+      <Link href={`/player/${slug}`} className="block h-full">
+        {content}
+      </Link>
+    );
+  }
+
   return (
     <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
       {/* ── Hero ── */}
@@ -227,16 +283,49 @@ export async function HomeContent({
           The sections OUTSIDE that set — results, fixtures, featured match,
           trending — deliberately ignore it and stay global/all-leagues.
           They're feeds and single items, not rankings within a closed set. */}
-      <LeagueScopeProvider>
+      <LeagueScopeProvider initialLeague={initialLeague}>
       <div className="space-y-8 md:space-y-10">
-        {/* 1 ── Gameweek Leader Cards — league-filterable (PL is live; the
-            other top-5 leagues show sample cards until their data lands). The
-            real PL carousel is built here (server-side) and handed to the
-            client filter as `plSlot`. ── */}
+        {/* 1 ── Gameweek Leader Cards — league-filterable (PL and La Liga are
+            live; the remaining top-5 leagues show sample cards until their
+            data lands). This route's own bento grid is built here
+            (server-side) and handed to the client filter as `liveSlot`. A
+            gameweek with every category filled gets the same "1a" bento
+            layout the sample leagues use; a partial gameweek (some category
+            has no leader yet) falls back to the old scrollable carousel,
+            since the bento's fixed 5-slot grid has no graceful way to leave
+            one slot empty. ── */}
         <WeeklyPerformers
           gameweekLabel={gameweekLabel}
-          plSlot={
-            gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender ? (
+          liveSlot={
+            gwShooter && gwCreator && gwDribbler && gwGoalkeeper && gwDefender ? (
+              <BentoGrid
+                feature={liveSlotCard("feature", {
+                  variant: "golden-boot",
+                  player: gwShooter,
+                  viz: { shots: gwShooterShots },
+                })}
+                wide1={liveSlotCard("wide", {
+                  variant: "creative-king",
+                  player: gwCreator,
+                  viz: { keyPasses: gwKeyPasses },
+                })}
+                sq1={liveSlotCard("square", {
+                  variant: "dribble-king",
+                  player: gwDribbler,
+                  viz: { takeOns: gwTakeOns },
+                })}
+                sq2={liveSlotCard("square", {
+                  variant: "save-king",
+                  player: gwGoalkeeper,
+                  viz: { saves: gwSaves },
+                })}
+                wide2={liveSlotCard("wide", {
+                  variant: "defensive-workhorse",
+                  player: gwDefender,
+                  viz: { defensiveActions: gwDefensiveActions },
+                })}
+              />
+            ) : gwShooter || gwCreator || gwDribbler || gwGoalkeeper || gwDefender ? (
               <StatCarousel>
             {[
               gwShooter && (
@@ -244,15 +333,7 @@ export async function HomeContent({
                   key="gb"
                   filename={`flickstat-attacking-king-${gwShooter.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Attacking King · ${gwShooter.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="golden-boot" player={gwShooter} viz={{ shots: gwShooterShots }} />
                 </Shareable>
@@ -262,15 +343,7 @@ export async function HomeContent({
                   key="ck"
                   filename={`flickstat-creative-king-${gwCreator.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Creative King · ${gwCreator.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="creative-king" player={gwCreator} viz={{ keyPasses: gwKeyPasses }} />
                 </Shareable>
@@ -280,15 +353,7 @@ export async function HomeContent({
                   key="dk"
                   filename={`flickstat-dribble-king-${gwDribbler.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Dribble King · ${gwDribbler.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="dribble-king" player={gwDribbler} viz={{ takeOns: gwTakeOns }} />
                 </Shareable>
@@ -298,15 +363,7 @@ export async function HomeContent({
                   key="sk"
                   filename={`flickstat-save-king-${gwGoalkeeper.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Save King · ${gwGoalkeeper.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="save-king" player={gwGoalkeeper} viz={{ saves: gwSaves }} />
                 </Shareable>
@@ -316,15 +373,7 @@ export async function HomeContent({
                   key="dw"
                   filename={`flickstat-defensive-king-${gwDefender.normalized_name?.replace(/ /g, "-") ?? "player"}`}
                   shareTitle={`Defensive King · ${gwDefender.name} — FlickStat`}
-                  exportContext={
-                    gameweekLabel ? (
-                      <>
-                        <span>{gameweekLabel}</span>
-                        <span>·</span>
-                        <span>Top Performer</span>
-                      </>
-                    ) : undefined
-                  }
+                  exportContext={liveExportContext}
                 >
                   <StatCard variant="defensive-workhorse" player={gwDefender} viz={{ defensiveActions: gwDefensiveActions }} />
                 </Shareable>
@@ -335,11 +384,15 @@ export async function HomeContent({
           }
         />
 
-        {/* 2+3 ── Recent Results + Upcoming Fixtures (same component, symmetric) ── */}
-        <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
-          <FixturesSection upcoming={[]} results={results} />
-          <FixturesSection upcoming={upcoming} results={[]} />
-        </div>
+        {/* 2+3 ── Results + what's next (one full-width Matchweek panel) ── */}
+        <FixturesSection
+          upcoming={upcoming}
+          results={results}
+          formTable={formTable}
+          xgByMatch={resultXg}
+          competitionName={competition.name}
+          seasonLabel={seasonLabel}
+        />
 
         {/* 4 ── Table (standings + last-5 form, merged into one wide table) ──
             Full-bleed rather than half a 2-col grid: the Form column needs the

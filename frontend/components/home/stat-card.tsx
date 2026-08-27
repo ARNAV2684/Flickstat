@@ -29,7 +29,7 @@ export type StatCardVariant =
   | "save-king"
   | "defensive-workhorse";
 
-const VARIANT_CONFIG: Record<StatCardVariant, { tag: string }> = {
+export const VARIANT_CONFIG: Record<StatCardVariant, { tag: string }> = {
   "golden-boot":         { tag: "Attacking King · This Week" },
   "creative-king":       { tag: "Creative King · This Week" },
   "dribble-king":        { tag: "Dribble King · This Week" },
@@ -64,7 +64,7 @@ export type StatCardPlayer =
 /* ══════════════════════════════════════════════════════════════════════
    Match-context subtitle — "vs Chelsea · Sat 12 Apr" or "2 matches this week"
    ══════════════════════════════════════════════════════════════════════ */
-function formatMatchContext(p: GameweekLeaderBase): string | null {
+export function formatMatchContext(p: GameweekLeaderBase): string | null {
   if (p.match_count > 1) return `${p.match_count} matches this week`;
   if (!p.match_home || !p.match_away || !p.match_date) return null;
   const playerTeam = p.team_name ?? "";
@@ -181,9 +181,11 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                 </div>
               </div>
 
-              {/* Position + team */}
+              {/* Position + team — team is dropped when not linked yet
+                  (e.g. a league whose player↔team join is still incomplete)
+                  rather than rendering a literal "· null". */}
               <p className="text-[10px] text-text-primary/25 truncate">
-                {position} &middot; {player.team_name}
+                {[position, player.team_name].filter(Boolean).join(" · ")}
               </p>
 
               {/* Match context — which match the stat came from */}
@@ -245,7 +247,7 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
 /* ══════════════════════════════════════════════════════════════════════
    Variant → right-column stat trio (gameweek totals, not season)
    ══════════════════════════════════════════════════════════════════════ */
-function getStats(
+export function getStats(
   variant: StatCardVariant,
   p: StatCardPlayer,
 ): { value: string | number; label: string }[] {
@@ -290,7 +292,7 @@ function getStats(
 /* ══════════════════════════════════════════════════════════════════════
    Variant → hero visualization (left column)
    ══════════════════════════════════════════════════════════════════════ */
-function getHeroViz(
+export function getHeroViz(
   variant: StatCardVariant,
   colour: string,
   viz: StatCardVizPayload,
