@@ -2,9 +2,8 @@
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import type { SeasonScatterPlayer } from "@/types/player";
-import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
-import { dummyLeague } from "@/lib/home/dummy-leagues";
 
 interface Props {
   /** Live Premier League population. Placeholder leagues swap it out below. */
@@ -187,8 +186,7 @@ export function SeasonPlayerScatter({ players: livePlayers }: Props) {
      existing axis/position/team controls. Swapping the population here means
      every downstream memo re-derives for free. */
   const { league, setLeague } = useLeagueScope();
-  const sample = dummyLeague(league);
-  const players = sample?.scatter ?? livePlayers;
+  const players = livePlayers;
 
   const [xKey, setXKey] = useState<StatKey>("npxg");
   const [yKey, setYKey] = useState<StatKey>("npg");
@@ -553,7 +551,6 @@ export function SeasonPlayerScatter({ players: livePlayers }: Props) {
             <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
               Season Player Comparison &middot; 2025/26
             </p>
-            <ScopeNote league={league} />
           </div>
           <LeagueFilter
             variant="compact"

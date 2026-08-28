@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { FormTableRow, MatchWithTeams } from "@/types/team";
 import type { MatchXgTotals } from "@/lib/queries/landing";
-import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
 
 /**
@@ -390,13 +390,12 @@ export function FixturesSection({
   competitionName,
   seasonLabel,
 }: Props) {
-  const { league, setLeague, meta } = useLeagueScope();
-  const isLive = meta(league)?.live ?? false;
+  const { league, setLeague } = useLeagueScope();
 
   // Empty-state only applies while viewing this route's own (live) league —
   // a placeholder league selection always has something to show (the notice
   // below), regardless of whether this route's fixtures happen to be empty.
-  if (isLive && results.length === 0 && upcoming.length === 0) return null;
+  if (results.length === 0 && upcoming.length === 0) return null;
 
   const label = `${competitionName}${seasonLabel ? ` · ${seasonLabel}` : ""}`;
 
@@ -421,7 +420,7 @@ export function FixturesSection({
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-2.5">
-          {isLive && label && (
+          {label && (
             <p className="font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-text-primary/30">
               {label}
             </p>
@@ -430,11 +429,10 @@ export function FixturesSection({
             <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-text-primary/90">
               Results and what&apos;s next
             </h2>
-            <ScopeNote league={league} />
           </div>
         </div>
         <div className="flex items-center gap-3">
-          {isLive && range && (
+          {range && (
             <p className="hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30 sm:block">
               {range}
             </p>
@@ -448,51 +446,42 @@ export function FixturesSection({
         </div>
       </div>
 
-      {!isLive ? (
-        <p className="py-14 text-center font-mono text-[11px] text-text-primary/25">
-          Fixtures and results land once {meta(league)?.name ?? "this league"} is
-          ingested.
-        </p>
-      ) : (
-        <>
-          {/* Played */}
-          {results.length > 0 && (
-            <>
-              <div className="flex items-center gap-3">
-                <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
-                  Played
-                </p>
-                <div className="h-px flex-1 bg-text-primary/[0.05]" />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {results.map((m, i) => (
-                  <ResultCard key={i} m={m} xg={xgByMatch[m.lens_match_id]} />
-                ))}
-              </div>
-            </>
-          )}
+        {/* Played */}
+        {results.length > 0 && (
+          <>
+            <div className="flex items-center gap-3">
+              <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+                Played
+              </p>
+              <div className="h-px flex-1 bg-text-primary/[0.05]" />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {results.map((m, i) => (
+                <ResultCard key={i} m={m} xg={xgByMatch[m.lens_match_id]} />
+              ))}
+            </div>
+          </>
+        )}
 
-          {/* Coming up */}
-          {upcoming.length > 0 && (
-            <>
-              <div className="flex items-center gap-3 pt-1">
-                <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
-                  Coming up
-                </p>
-                <div className="h-px flex-1 bg-text-primary/[0.05]" />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {nextUp && (
-                  <NextUpCard m={nextUp} homeForm={formOf(nextUp.home_team)} awayForm={formOf(nextUp.away_team)} />
-                )}
-                {rest.map((m, i) => (
-                  <FixtureCard key={i} m={m} homeForm={formOf(m.home_team)} awayForm={formOf(m.away_team)} />
-                ))}
-              </div>
-            </>
-          )}
-        </>
-      )}
+        {/* Coming up */}
+        {upcoming.length > 0 && (
+          <>
+            <div className="flex items-center gap-3 pt-1">
+              <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+                Coming up
+              </p>
+              <div className="h-px flex-1 bg-text-primary/[0.05]" />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {nextUp && (
+                <NextUpCard m={nextUp} homeForm={formOf(nextUp.home_team)} awayForm={formOf(nextUp.away_team)} />
+              )}
+              {rest.map((m, i) => (
+                <FixtureCard key={i} m={m} homeForm={formOf(m.home_team)} awayForm={formOf(m.away_team)} />
+              ))}
+            </div>
+          </>
+        )}
     </div>
   );
 }

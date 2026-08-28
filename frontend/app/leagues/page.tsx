@@ -19,6 +19,12 @@ import { getCompetitions, type Competition } from "@/lib/queries/competitions";
  * same table, which makes this page the one place they're rendered rather
  * than a fourth copy of the registry.
  *
+ * Only competitions with data are listed. The page used to carry a "Coming
+ * this season" rail for the rest, but those leagues were reachable from the
+ * home-page filter and backed by a placeholder generator, so teasing them here
+ * pointed at numbers we hadn't measured. The generator is deleted and the rail
+ * with it: a competition appears once `has_data` is true, and not before.
+ *
  * The two states are deliberately coarse — covered, or not yet. A finer
  * progress readout ("squads in, fixtures pending") would need per-competition
  * coverage counts that aren't trustworthy yet: team_competition_seasons still
@@ -29,13 +35,12 @@ import { getCompetitions, type Competition } from "@/lib/queries/competitions";
 export const metadata: Metadata = {
   title: "Leagues | FlickStat",
   description:
-    "The competitions FlickStat covers — Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the Champions League.",
+    "The competitions FlickStat covers — Premier League and La Liga, with more of Europe on the way.",
 };
 
 export default async function LeaguesPage() {
   const competitions = await getCompetitions();
   const live = competitions.filter((c) => c.has_data);
-  const upcoming = competitions.filter((c) => !c.has_data);
 
   return (
     <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-5">
@@ -45,7 +50,7 @@ export default async function LeaguesPage() {
         </h1>
         <p className="text-[12px] text-text-primary/30 font-medium">
           {live.length > 0
-            ? `${live.length} covered · ${upcoming.length} on the way`
+            ? `${live.length} covered · more on the way`
             : "Coverage expanding across Europe."}
         </p>
       </div>
@@ -55,17 +60,6 @@ export default async function LeaguesPage() {
           <SectionLabel>Covered</SectionLabel>
           <div className="space-y-2.5 mb-6">
             {live.map((c) => (
-              <LeagueCard key={c.code} competition={c} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {upcoming.length > 0 && (
-        <>
-          <SectionLabel>Coming this season</SectionLabel>
-          <div className="space-y-2.5">
-            {upcoming.map((c) => (
               <LeagueCard key={c.code} competition={c} />
             ))}
           </div>

@@ -16,12 +16,14 @@ import {
  * + defensive) and two square cards (dribble + save) — so all five awards
  * are visible at once with no carousel/scroll needed.
  *
- * `BentoGrid` + `FeatureCard`/`WideCard`/`SquareCard` are exported
- * separately from the `WeeklyPerformersBento` convenience wrapper because
- * Premier League (live data) needs each card wrapped in a player <Link> —
- * see app/leagues/[competition]/home-content.tsx — while the four sample
- * leagues render the cards bare (DUMMY_PERFORMERS cards are intentionally
- * inert, no player page to link to).
+ * `BentoGrid` + `FeatureCard`/`WideCard`/`SquareCard` are exported as
+ * separate pieces rather than one component because the caller wraps each
+ * card in its own player <Link> — see app/leagues/[competition]/home-content.tsx.
+ *
+ * There used to be a `WeeklyPerformersBento` wrapper that assembled the five
+ * cards itself, for placeholder leagues whose cards were deliberately inert
+ * (no player page to link to). Those leagues and their seeded card generator
+ * are deleted, so the wrapper had no callers left and went with them.
  *
  * Card content reuses the same per-variant stat/viz derivation as
  * <StatCard> (exported from stat-card.tsx) so the numbers and hero
@@ -74,20 +76,6 @@ export function BentoGrid({ feature, wide1, sq1, sq2, wide2 }: BentoGridProps) {
  * non-shareable) cards straight from a [shooter, creator, dribbler, keeper,
  * defender] tuple.
  */
-export function WeeklyPerformersBento({ cards }: { cards: BentoCardData[] }) {
-  const [feature, wide1, sq1, sq2, wide2] = cards;
-  if (!feature || !wide1 || !sq1 || !sq2 || !wide2) return null;
-
-  return (
-    <BentoGrid
-      feature={<FeatureCard card={feature} />}
-      wide1={<WideCard card={wide1} />}
-      sq1={<SquareCard card={sq1} />}
-      sq2={<SquareCard card={sq2} />}
-      wide2={<WideCard card={wide2} />}
-    />
-  );
-}
 
 /* ══════════════════════════════════════════════════════════════════════
    Shared bits
