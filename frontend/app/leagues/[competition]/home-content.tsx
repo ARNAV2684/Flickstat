@@ -422,12 +422,10 @@ export async function HomeContent({
             axis toggles ride along inside its own frame. */}
         {hasGrades && (
           <>
-            <div className="lg:max-w-3xl lg:mx-auto">
-              <GradeLeaders
-                leaders={gradeLeaders}
-                scopeLabel={scopeLabel}
-              />
-            </div>
+            <GradeLeaders
+              leaders={gradeLeaders}
+              scopeLabel={scopeLabel}
+            />
 
             <Shareable
               filename="flickstat-season-tiers"
@@ -448,8 +446,12 @@ export async function HomeContent({
           </>
         )}
 
-        {/* 6+7 ── Golden Boot + xG Performance (both leaderboards, symmetric) ── */}
-        <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-8 lg:space-y-0">
+        {/* 6+7 ── Golden Boot, then xG Performance — both full width now ──
+            These used to share a 2-col grid, but xG Performance is a ten-column
+            sortable table and needs the room the way the Table above it does.
+            Golden Boot's leader panel is already a horizontal hero, so it reads
+            fine unstacked; the pair stays a "who's best" run, just vertically. */}
+        <div className="space-y-8">
           <GoldenBootRace scorers={scorers} />
           {xgTable.length > 0 && <XgSplits xgTable={xgTable} />}
         </div>
