@@ -71,6 +71,21 @@ low-opacity gradient washes (`${colour}0c`).
   fallback (`WC_THEME.neutralAccent`).
 - **Graceful degradation:** NULLs are genuine (no photo / colour / exact DOB / form).
 
+## Bot protection (there is a firewall in front of this app)
+
+`www.flickstat.com` sits behind Vercel Bot Protection set to **Challenge**, plus a
+custom bypass rule for `/api/revalidate`. None of that config lives in this repo,
+so nothing you read here will hint at it -- see **`docs/BOT_PROTECTION.md`**.
+
+The three that will waste your time if you don't know:
+- **`curl` against production returns 429 / "Vercel Security Check". That is correct**,
+  not an outage -- non-browser clients are challenged, and spoofing a User-Agent
+  does not help (the check is on the TLS fingerprint). Test in a real browser.
+- **A new API route called by a script will be blocked.** The bypass is scoped to
+  `/api/revalidate` + an `Authorization` header. Add a sibling rule for anything new.
+- **After any bot-rule change, confirm social preview cards still render.** Social is
+  41% of referred traffic and this fails silently.
+
 ## Rendering strategy
 
 Mixed SSR/ISR per page, because live match events are coming. **Pre-tournament

@@ -788,3 +788,16 @@ python -m scrapers.understat --profiles-only  # Phase 1 + 2 only
 
 ### venv Fix (March 2026)
 venv was broken — pointed to `C:\Python312` (deleted). Fixed `venv/pyvenv.cfg` to use `C:\Users\arnav\AppData\Local\Programs\Python\Python312\python.exe`.
+
+## The revalidate call goes through a firewall
+
+`POST /api/revalidate` (step 7 of the pipeline) reaches a site behind Vercel Bot
+Protection. It only gets through because of a custom bypass rule matching
+`/api/revalidate` **plus an `Authorization` header** -- this request is a Python
+script, and Bot Protection challenges non-browser clients.
+
+**Drop the header, or lose the rule, and the call fails silently:** a challenge page
+instead of a 200, no error, and the site quietly stops updating. If frontend data
+looks stale, check the firewall before debugging the pipeline.
+
+Full context: `docs/BOT_PROTECTION.md`.
