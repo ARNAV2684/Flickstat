@@ -28,15 +28,22 @@
  * it fails in the right direction -- add a competition to the database and it
  * gets a hub page immediately, but it only joins the filter once someone has
  * drawn it a crest.
+ *
+ * Bundesliga, Serie A and Ligue 1 are deliberately absent, and their crest SVGs
+ * sit unused in public/leagues/ waiting for them. They were offered here while
+ * a seeded generator seeded standings, scorers and xG for them, with a
+ * "Sample data" caption as the only thing telling invented numbers apart from
+ * measured ones. A caption is not a safeguard -- it reads past at a glance and
+ * screenshots travel without it -- so the generator is deleted and the leagues
+ * are out of the filter entirely.
+ *
+ * To bring one back: add its slug to LeagueId and its crest here. `live` comes
+ * from the database, so nothing else needs touching -- and it will only light
+ * up once `has_data` is true, which is the honest check.
  */
 
 /** Slug of a league the home-page filter can offer. Matches competitions.slug. */
-export type LeagueId =
-  | "premier-league"
-  | "la-liga"
-  | "bundesliga"
-  | "serie-a"
-  | "ligue-1";
+export type LeagueId = "premier-league" | "la-liga";
 
 export interface LeagueCrest {
   /**
@@ -62,9 +69,6 @@ export interface LeagueCrest {
 export const LEAGUE_CRESTS: Record<LeagueId, LeagueCrest> = {
   "premier-league": { logo: "/leagues/Premier_League.svg", logoHeight: 26 },
   "la-liga":        { logo: "/leagues/La_liga.svg",        logoHeight: 24 },
-  "bundesliga":     { logo: "/leagues/Bundesliga.svg",     logoHeight: 20 },
-  "serie-a":        { logo: "/leagues/SerieA.svg",         logoHeight: 24 },
-  "ligue-1":        { logo: "/leagues/Ligue_1.svg", logoDark: "/leagues/Ligue_1_white.svg", logoHeight: 24 },
 };
 
 export const DEFAULT_LEAGUE: LeagueId = "premier-league";

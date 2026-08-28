@@ -3,9 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { PlayerWithStats } from "@/types/player";
-import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
-import { dummyLeague } from "@/lib/home/dummy-leagues";
 
 /**
  * Golden Boot Race — top 5 scorers in a compact leaderboard.
@@ -26,8 +25,7 @@ interface Props {
 export function GoldenBootRace({ scorers }: Props) {
   const { league, setLeague } = useLeagueScope();
 
-  const sample = dummyLeague(league);
-  const top = (sample?.scorers ?? scorers).slice(0, TOP_N);
+  const top = scorers.slice(0, TOP_N);
   if (top.length === 0) return null;
 
   const maxGoals = top[0].goals_us ?? 1;
@@ -39,7 +37,6 @@ export function GoldenBootRace({ scorers }: Props) {
           <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
             Golden Boot Race
           </p>
-          <ScopeNote league={league} />
         </div>
         <LeagueFilter
           variant="compact"
@@ -50,9 +47,7 @@ export function GoldenBootRace({ scorers }: Props) {
       </div>
 
       <div
-        className={`rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden ${
-          sample ? "[&_a]:pointer-events-none" : ""
-        }`}
+        className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden"
       >
         {top.map((player, i) => {
           const goals = player.goals_us ?? 0;

@@ -4,9 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { FormTableRow } from "@/types/team";
-import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
-import { dummyLeague } from "@/lib/home/dummy-leagues";
 
 /**
  * Form Table — last-5 results sorted by recent form. Shows top 6 by
@@ -34,8 +33,7 @@ export function FormTable({ formTable }: Props) {
   const [expanded, setExpanded] = useState(false);
   const { league, setLeague } = useLeagueScope();
 
-  const sample = dummyLeague(league);
-  const rows = sample?.formTable ?? formTable;
+  const rows = formTable;
 
   if (rows.length === 0) return null;
 
@@ -49,7 +47,6 @@ export function FormTable({ formTable }: Props) {
           <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
             Form Guide &middot; Last 5
           </p>
-          <ScopeNote league={league} />
         </div>
         <LeagueFilter
           variant="compact"
@@ -63,9 +60,7 @@ export function FormTable({ formTable }: Props) {
       </div>
 
       <div
-        className={`rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden ${
-          sample ? "[&_a]:pointer-events-none" : ""
-        }`}
+        className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-center px-4 py-2.5 border-b border-text-primary/[0.05]">

@@ -105,9 +105,14 @@ function LeagueCell({ competition: c }: { competition: Competition }) {
 export async function LeaguesTicker() {
   const competitions = await getCompetitions();
 
-  // Nothing to tease and nothing to announce — render the bar empty rather
-  // than inventing filler, so a failed lookup degrades to quiet.
-  const chips = competitions;
+  // Only competitions with data. The bar used to carry every registry entry,
+  // the un-ingested ones reading "SOON" — but those leagues are no longer
+  // offered anywhere in the product, and the most prominent slot on the page
+  // is the wrong place to advertise coverage a visitor can't reach.
+  //
+  // Nothing to announce — render the bar empty rather than inventing filler,
+  // so a failed lookup degrades to quiet.
+  const chips = competitions.filter((c) => c.has_data);
 
   // Not self-sticky — see components/layout/header.tsx: the shared wrapper
   // in app/layout.tsx owns stickiness for the ticker+header pair.

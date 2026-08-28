@@ -23,7 +23,7 @@
  */
 
 import type { LeagueId } from "@/lib/constants/leagues";
-import { useLeagueMeta, useLeagues } from "@/lib/home/league-scope";
+import { useLeagues } from "@/lib/home/league-scope";
 import { RippleButton } from "@/components/ui/ripple-button";
 import { cn } from "@/lib/utils";
 
@@ -186,22 +186,23 @@ export function LeagueFilter({
 }
 
 /**
- * The "Sample data" marker every filtered section shows while a league has no
- * real ingest behind it. Kept next to the filter so the two always stay in
- * sync — a section can never claim live data for a placeholder league.
+ * The small scope caption beside a filtered section's title -- the gameweek
+ * window, the season label, whatever that section wants to qualify itself with.
+ *
+ * This used to render "Sample data" for any league without a real ingest,
+ * because the filter offered leagues backed by a placeholder generator. That
+ * generator is deleted and only leagues with real data are offered, so there is
+ * no marker left to show: with nothing to say, it renders nothing.
  */
 export function ScopeNote({
-  league,
   liveLabel,
   className,
 }: {
-  league: LeagueId;
-  /** Shown instead of the sample marker when the league has real data. */
+  /** Caption for this section, e.g. a gameweek window. Nothing renders without it. */
   liveLabel?: string | null;
   className?: string;
 }) {
-  const meta = useLeagueMeta(league);
-  const text = meta?.live ? liveLabel : "Sample data";
+  const text = liveLabel;
   if (!text) return null;
   return (
     <p

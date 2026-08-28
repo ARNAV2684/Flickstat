@@ -4,9 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { StandingsRow, FormTableRow } from "@/types/team";
-import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
-import { dummyLeague } from "@/lib/home/dummy-leagues";
 
 /**
  * Table — league standings at a glance, now carrying the last-5 form guide
@@ -63,9 +62,8 @@ export function TitleRace({ standings, formTable = [] }: Props) {
   const [expanded, setExpanded] = useState(false);
   const { league, setLeague } = useLeagueScope();
 
-  const sample = dummyLeague(league);
-  const rows = sample?.standings ?? standings;
-  const form = sample?.formTable ?? formTable;
+  const rows = standings;
+  const form = formTable;
 
   // Form comes back as its own ranking (sorted by recent points), so pairing
   // by index would staple the wrong run onto the wrong club — join on team id.
@@ -85,7 +83,6 @@ export function TitleRace({ standings, formTable = [] }: Props) {
           <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
             Table
           </p>
-          <ScopeNote league={league} />
         </div>
         <LeagueFilter
           variant="compact"
@@ -98,11 +95,8 @@ export function TitleRace({ standings, formTable = [] }: Props) {
         />
       </div>
 
-      {/* Placeholder rows have no team page behind them — keep them inert. */}
       <div
-        className={`rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden ${
-          sample ? "[&_a]:pointer-events-none" : ""
-        }`}
+        className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden"
       >
         {/* Horizontal scroller. Everything that has to stay column-aligned
             lives inside it; the Show All button deliberately does not, so it
