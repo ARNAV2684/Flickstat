@@ -35,43 +35,16 @@ interface PageProps {
 }
 
 /**
- * Prebuild one inert stub; every real league hub bakes on first visit instead
- * and then caches forever — the same cold-storage pattern the player/team/match
- * routes already use (see frontend/RENDERING_STRATEGY_PLAN.md), which likewise
- * prebuild a single page each.
- *
- * This used to prebuild every competition with data, which put the hub's whole
- * query set on the build's critical path. That set is heavy — `get_top_scorers`
- * alone reads ~394k buffers — and a build renders pages in parallel, so it
- * arrives as the largest burst of concurrent load the database ever sees.
- * Against a free-tier instance that reliably pushed some queries past the
- * statement timeout, which surfaces as `Supabase fetch failed with status 500`
- * and, when the retries run out, a failed deploy.
- *
- * `safeFallback` cannot save this. It catches at runtime, but a throw inside a
- * `"use cache"` scope is already recorded as a failed prerender by then — the
- * catch runs, the fallback returns, and the build still exits non-zero.
- *
- * The load was doubling per league (one hub became two when La Liga landed, and
- * five are planned), so this was going to get worse rather than settle. Taking
- * the hubs off the build removes the burst entirely: the same queries run once,
- * on demand, one league at a time.
- *
- * Cost is one slow first visit per league per deploy. `dynamicParams` stays on
- * — which it already had to be, so a league could light up mid-season without a
- * redeploy — so behaviour is otherwise identical.
+ * Prebuild only competitions that have data. The rest are cheap to render on
+ * demand and would otherwise bake an empty hub into the build output — and
+ * `dynamicParams` stays on, so a league lights up the moment its first
+ * scrape lands without a redeploy.
  */
 export async function generateStaticParams() {
   const competitions = await getCompetitions();
-
-  // Cache Components rejects an empty return, so prebuild exactly one — and
-  // prefer a competition with NO data, because that path renders the pending
-  // panel and touches nothing else. A competition WITH data would drag its
-  // whole query set back onto the build, which is the thing being avoided.
-  const stub =
-    competitions.find((c) => !c.has_data) ?? competitions[0];
-
-  return stub ? [{ competition: stub.slug }] : [];
+  return competitions
+    .filter((c) => c.has_data)
+    .map((c) => ({ competition: c.slug }));
 }
 
 export async function generateMetadata({
