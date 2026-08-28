@@ -49,7 +49,7 @@ import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
 import { LeagueScopeProvider } from "@/lib/home/league-scope";
-import { LEAGUES, type LeagueId } from "@/lib/constants/leagues";
+import { isLeagueId } from "@/lib/constants/leagues";
 import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
 import { GradeTierList } from "@/components/home/grade-tier-list";
@@ -60,15 +60,19 @@ import {
 
 export async function HomeContent({
   competition,
+  competitions,
 }: {
   competition: Competition;
+  /** The whole registry, for the in-page league filter. */
+  competitions: Competition[];
 }) {
   const code = competition.code;
   // The in-page league filter (lib/home/league-scope.tsx) is seeded from the
   // route's own competition so it never opens mismatched — a slug the filter
   // doesn't know about (e.g. Champions League) falls back to its own default.
-  const initialLeague = (LEAGUES.find((l) => l.id === competition.slug)?.id ??
-    undefined) as LeagueId | undefined;
+  const initialLeague = isLeagueId(competition.slug)
+    ? competition.slug
+    : undefined;
   const seasonLabel = competition.current_season_label ?? "";
   const scopeLabel = `${competition.name} · ${seasonLabel}`;
   // Grades are keyed on the season START year, and current_season_year is the
@@ -283,7 +287,10 @@ export async function HomeContent({
           The sections OUTSIDE that set — results, fixtures, featured match,
           trending — deliberately ignore it and stay global/all-leagues.
           They're feeds and single items, not rankings within a closed set. */}
-      <LeagueScopeProvider initialLeague={initialLeague}>
+      <LeagueScopeProvider
+        competitions={competitions}
+        initialLeague={initialLeague}
+      >
       <div className="space-y-8 md:space-y-10">
         {/* 1 ── Gameweek Leader Cards — league-filterable (PL and La Liga are
             live; the remaining top-5 leagues show sample cards until their

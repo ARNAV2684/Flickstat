@@ -22,7 +22,8 @@
  *   tighten to the surrounding data density from md up.
  */
 
-import { LEAGUES, leagueMeta, type LeagueId } from "@/lib/constants/leagues";
+import type { LeagueId } from "@/lib/constants/leagues";
+import { useLeagueMeta, useLeagues } from "@/lib/home/league-scope";
 import { RippleButton } from "@/components/ui/ripple-button";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,8 @@ export function LeagueFilter({
   className,
   showLogo = false,
 }: Props) {
+  const leagues = useLeagues();
+
   if (variant === "compact") {
     return (
       <div
@@ -61,7 +64,7 @@ export function LeagueFilter({
           className,
         )}
       >
-        {LEAGUES.map((l) => {
+        {leagues.map((l) => {
           const active = l.id === value;
           return (
             <button
@@ -109,7 +112,7 @@ export function LeagueFilter({
         className,
       )}
     >
-      {LEAGUES.map((l) => {
+      {leagues.map((l) => {
         const active = l.id === value;
         return (
           <RippleButton
@@ -197,8 +200,8 @@ export function ScopeNote({
   liveLabel?: string | null;
   className?: string;
 }) {
-  const meta = leagueMeta(league);
-  const text = meta.live ? liveLabel : "Sample data";
+  const meta = useLeagueMeta(league);
+  const text = meta?.live ? liveLabel : "Sample data";
   if (!text) return null;
   return (
     <p
