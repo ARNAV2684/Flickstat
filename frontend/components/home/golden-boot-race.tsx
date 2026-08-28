@@ -5,15 +5,17 @@ import Link from "next/link";
 import type { PlayerWithStats } from "@/types/player";
 import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
 
 /**
- * Golden Boot Race — top 5 scorers in a compact leaderboard.
- * Inline bar shows goals relative to leader. npxG as secondary stat.
+ * Golden Boot Race — "leader hero + chase" (design 1b).
  *
- * The Golden Boot is a per-competition award, and the inline bar is scaled to
- * the leader's total, so both the ranking and the visual are closed-set
- * operations — hence the league filter. Client component only because of that
- * filter; the data still arrives as a prop from the server.
+ * The leader gets a team-glow hero panel with the big number; ranks 2–5 stay
+ * tight underneath as a compact list with a goals-off-the-lead column.
+ *
+ * Runs full width now. It used to share a 2-col grid with xG Performance, but
+ * that section became a ten-column sortable table and took the whole row; the
+ * leader hero was already a horizontal layout, so it unstacked without change.
  */
 
 const TOP_N = 5;
@@ -22,22 +24,67 @@ interface Props {
   scorers: PlayerWithStats[];
 }
 
+function initials(club: string): string {
+  return club
+    .replace(/&/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+}
+
+/** Small club identifier — real crest when we have one, initials pill otherwise. */
+function Crest({
+  badgeUrl,
+  club,
+  colour,
+}: {
+  badgeUrl: string | null;
+  club: string | null;
+  colour: string;
+}) {
+  const readable = lightenIfVisible(colour);
+  if (badgeUrl) {
+    return (
+      <Image src={badgeUrl} alt="" width={16} height={16} className="object-contain shrink-0" />
+    );
+  }
+  if (!club) return null;
+  return (
+    <span
+      className="inline-flex items-center justify-center shrink-0 w-4 h-4 rounded-full font-mono text-[7px] font-bold"
+      style={{
+        background: `${colour}22`,
+        border: `1px solid ${colour}55`,
+        color: readable,
+      }}
+    >
+      {initials(club)}
+    </span>
+  );
+}
+
 export function GoldenBootRace({ scorers }: Props) {
   const { league, setLeague } = useLeagueScope();
 
   const top = scorers.slice(0, TOP_N);
   if (top.length === 0) return null;
 
-  const maxGoals = top[0].goals_us ?? 1;
+  const leader = top[0];
+  const chase = top.slice(1);
+  const maxGoals = leader.goals_us ?? 1;
+  const leaderColour = leader.colour_primary ?? "#555";
+  const leaderSlug = leader.normalized_name?.replace(/ /g, "-") ?? "";
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
-        <div className="flex items-baseline gap-2 min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
-            Golden Boot Race
-          </p>
-        </div>
+    <div className="relative rounded-xl border border-text-primary/5 bg-[#0a0a0a] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
+        <p className="font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
+          Golden Boot Race
+        </p>
         <LeagueFilter
           variant="compact"
           value={league}
@@ -46,76 +93,107 @@ export function GoldenBootRace({ scorers }: Props) {
         />
       </div>
 
+      {/* Leader hero */}
       <div
-        className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden"
+        className="relative border-t border-text-primary/5"
+        style={{
+          background: `linear-gradient(120deg, ${leaderColour}2e 0%, ${leaderColour}12 45%, rgba(255,255,255,0.01) 100%)`,
+        }}
       >
-        {top.map((player, i) => {
+        <Link href={`/player/${leaderSlug}`} className="flex items-center gap-3.5 px-4 py-3.5">
+          <div
+            className="relative w-15 h-15 shrink-0 rounded-full overflow-hidden bg-text-primary/5"
+            style={{
+              border: `1px solid ${leaderColour}55`,
+              filter: `drop-shadow(0 0 14px ${leaderColour}55)`,
+            }}
+          >
+            {leader.photo_url ? (
+              <Image src={leader.photo_url} alt="" fill sizes="60px" className="object-cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-text-primary/20 text-xl font-bold">
+                {leader.name.charAt(0)}
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0 flex flex-col gap-1">
+            <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-text-primary/40">
+              Leading scorer
+            </span>
+            <span className="text-[20px] font-extrabold tracking-tight text-text-primary truncate">
+              {leader.name}
+            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Crest badgeUrl={leader.badge_url} club={leader.team_name} colour={leaderColour} />
+              <span className="text-[12px] text-text-primary/50 truncate">{leader.team_name}</span>
+            </div>
+          </div>
+
+          <div className="shrink-0 flex flex-col items-end gap-0.5">
+            <span className="font-mono text-[38px] font-black leading-[0.9] text-text-primary">
+              {leader.goals_us ?? 0}
+            </span>
+            <span className="font-mono text-[9px] uppercase tracking-[1.4px] text-text-primary/40 whitespace-nowrap">
+              goals · {Number(leader.npxg_us ?? 0).toFixed(1)} npxG
+            </span>
+          </div>
+        </Link>
+        <div
+          className="h-px"
+          style={{ background: `linear-gradient(90deg, transparent, ${leaderColour}80, transparent)` }}
+        />
+      </div>
+
+      {/* Chase list — ranks 2–5 */}
+      <div className="flex flex-col">
+        {chase.map((player, i) => {
+          const rank = i + 2;
           const goals = player.goals_us ?? 0;
-          const npxg = Number(player.npxg_us ?? 0).toFixed(1);
           const colour = player.colour_primary ?? "#555";
-          const pct = maxGoals > 0 ? (goals / maxGoals) * 100 : 0;
           const slug = player.normalized_name?.replace(/ /g, "-") ?? "";
+          const gap = maxGoals - goals;
 
           return (
-            <Link key={player.lens_player_id} href={`/player/${slug}`} className="block">
-              <div
-                className="relative px-3 py-2.5 transition-colors hover:bg-text-primary/[0.02]"
-                style={{
-                  ...(i === 0
-                    ? { background: `linear-gradient(90deg, ${colour}0c, transparent 50%)` }
-                    : {}),
-                }}
-              >
-                <div className="flex items-center gap-2.5">
-                  {/* Rank */}
-                  <span className="w-4 font-mono text-[10px] font-bold text-text-primary/25 text-center shrink-0">
-                    {i + 1}
-                  </span>
+            <Link
+              key={player.lens_player_id}
+              href={`/player/${slug}`}
+              className="grid grid-cols-[22px_28px_1fr_auto_auto] items-center gap-3 px-4 py-2.5 border-t border-text-primary/[0.035] transition-colors hover:bg-text-primary/[0.02]"
+            >
+              <span className="font-mono text-[12px] font-bold text-text-primary/30">{rank}</span>
 
-                  {/* Photo */}
-                  <div className="relative w-8 h-8 rounded-md overflow-hidden bg-text-primary/[0.03] border border-text-primary/[0.04] shrink-0">
-                    {player.photo_url ? (
-                      <Image src={player.photo_url} alt={player.name} fill sizes="32px" className="object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-sm font-bold">
-                        {player.name.charAt(0)}
-                      </div>
-                    )}
+              <div className="relative w-7 h-7 rounded-full overflow-hidden bg-text-primary/[0.04] border border-text-primary/[0.07]">
+                {player.photo_url ? (
+                  <Image src={player.photo_url} alt="" fill sizes="28px" className="object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-[11px] font-bold">
+                    {player.name.charAt(0)}
                   </div>
-
-                  {/* Name + team */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-semibold text-text-primary/70 truncate">{player.name}</p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      {player.badge_url && (
-                        <Image src={player.badge_url} alt="" width={12} height={12} className="object-contain" />
-                      )}
-                      <span className="text-[10px] text-text-primary/25">{player.team_name}</span>
-                    </div>
-                  </div>
-
-                  {/* Goals + npxG */}
-                  <div className="text-right shrink-0">
-                    <p className="font-mono text-[16px] font-black text-text-primary/80 leading-none">{goals}</p>
-                    <p className="font-mono text-[10px] text-text-primary/20 mt-0.5">{npxg} npxG</p>
-                  </div>
-                </div>
-
-                {/* Inline bar */}
-                <div className="mt-1.5 ml-[26px] h-[3px] rounded-full bg-text-primary/[0.04] overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${pct}%`,
-                      background: `linear-gradient(90deg, ${colour}88, ${colour}44)`,
-                    }}
-                  />
-                </div>
+                )}
               </div>
+
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[13px] font-bold text-text-primary/90 whitespace-nowrap">
+                  {player.name}
+                </span>
+                <Crest badgeUrl={player.badge_url} club={player.team_name} colour={colour} />
+                <span className="text-[11px] text-text-primary/35 truncate">{player.team_name}</span>
+              </div>
+
+              <span className="font-mono text-[10px] text-text-primary/30 whitespace-nowrap">
+                &minus;{gap}
+              </span>
+
+              <span className="font-mono text-[16px] font-black text-text-primary/90 w-[22px] text-right">
+                {goals}
+              </span>
             </Link>
           );
         })}
       </div>
+
+      {/* Bottom accent */}
+      <div className="h-0.5 bg-gradient-to-r from-transparent via-accent/35 to-transparent" />
     </div>
   );
 }
