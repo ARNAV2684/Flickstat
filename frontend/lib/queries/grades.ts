@@ -136,6 +136,7 @@ export interface GradeLeaderRow {
   slug: string;
   name: string;
   team_name: string | null;
+  photo_url: string | null;
   overall: number;
   tier: GradeTier;
   minutes: number;
@@ -147,6 +148,7 @@ function toLeaderRow(p: GradedPlayer): GradeLeaderRow {
     slug: p.slug,
     name: p.name,
     team_name: p.team_name,
+    photo_url: p.photo_url,
     overall: p.grades.overall,
     tier: p.grades.tier,
     minutes: p.minutes,
