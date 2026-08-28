@@ -29,6 +29,7 @@ from functools import lru_cache
 from db.client import supabase
 from utils.helpers import normalize_name
 from utils.logger import get_logger
+from config.settings import competition as competition_config
 
 log = get_logger("resolver.team_resolver")
 
@@ -116,35 +117,69 @@ def load_existing() -> tuple[dict, set]:
     return teams_by_norm, already_mapped
 
 
-def extract_ws_team_names() -> set[str]:
-    """Extract all unique WS team names from profiles + matches."""
-    names = set()
+def extract_ws_team_names(competition_name: str | None = None,
+                          season: str | None = None,
+                          competition_code: str | None = None) -> set[str]:
+    """Unique WhoScored team names for one competition-season.
 
-    # From player profiles
-    rows = paginated_load("raw_whoscored_player_profiles", "team_name_ws")
-    for r in rows:
-        if r.get("team_name_ws"):
-            names.add(r["team_name_ws"])
+    Unscoped, this returned every WhoScored name in the table — both leagues,
+    every season. Combined with the create_team() fallback below, which used
+    to hardcode England / Premier League, resolving La Liga would have filed
+    Spanish clubs as English ones.
 
-    # From match home/away
-    rows = paginated_load("raw_whoscored_matches", "home_team, away_team")
+    Arguments default to None so a caller can still ask for everything, but
+    the pipeline always scopes.
+    """
+    names: set[str] = set()
+
+    match_filter = {}
+    if competition_name:
+        match_filter["competition"] = competition_name
+    if season:
+        match_filter["season"] = season
+
+    rows = paginated_load("raw_whoscored_matches",
+                          "home_team, away_team", **match_filter)
     for r in rows:
         if r.get("home_team"):
             names.add(r["home_team"])
         if r.get("away_team"):
             names.add(r["away_team"])
 
+    # Profiles carry the competition CODE and season year rather than the
+    # display name, so they filter on different columns.
+    # Both leagues share season_start_year=2026, so the year alone is not a
+    # scope — the competition code has to come with it.
+    prof_filter = {}
+    if season:
+        prof_filter["season_start_year"] = int(season)
+    if competition_code:
+        prof_filter["competition_code"] = competition_code
+    rows = paginated_load("raw_whoscored_player_profiles",
+                          "team_name_ws", **prof_filter)
+    for r in rows:
+        if r.get("team_name_ws"):
+            names.add(r["team_name_ws"])
+
     return names
 
 
-def extract_us_team_names() -> set[str]:
-    """Extract all unique US team names from matches + profiles.
+def extract_us_team_names(competition_code: str | None = None) -> set[str]:
+    """Unique Understat team names for one competition.
+
+    Scoped for the same reason as the WhoScored extractor: unscoped it
+    returns both leagues, and an unmatched foreign name used to create a
+    canonical club labelled England / Premier League.
+
     Handles comma-separated teams in profiles (transferred players).
     """
     names = set()
 
+    scope = {"competition_code": competition_code} if competition_code else {}
+
     # From match home/away (clean, single names)
-    rows = paginated_load("raw_understat_matches", "home_team_us, away_team_us")
+    rows = paginated_load("raw_understat_matches",
+                          "home_team_us, away_team_us", **scope)
     for r in rows:
         if r.get("home_team_us"):
             names.add(r["home_team_us"])
@@ -152,7 +187,7 @@ def extract_us_team_names() -> set[str]:
             names.add(r["away_team_us"])
 
     # From player profiles — may have "Arsenal,Crystal Palace"
-    rows = paginated_load("raw_understat_player_profiles", "team_name_us")
+    rows = paginated_load("raw_understat_player_profiles", "team_name_us", **scope)
     for r in rows:
         if r.get("team_name_us"):
             for t in r["team_name_us"].split(","):
@@ -293,6 +328,14 @@ def resolve_teams(dry_run: bool = False,
     stats = {"tm_created": 0, "tm_skipped": 0, "ws_matched": 0, "ws_new": 0,
              "us_matched": 0, "us_new": 0, "maps_created": 0, "maps_skipped": 0}
 
+    # A club created from an unmatched provider name belongs to the league
+    # being resolved. These used to be the literals "England" and "Premier
+    # League", which is correct for exactly one competition and silently wrong
+    # for every other — a Spanish club filed as English.
+    _comp = competition_config(competition_code)
+    comp_country = _comp.get("country") or ""
+    comp_league  = _comp["name"]
+
     # ── Phase 1: TM Master ─────────────────────────────
     log.info("")
     log.info("=" * 60)
@@ -363,7 +406,10 @@ def resolve_teams(dry_run: bool = False,
     log.info("PHASE 2: WhoScored team matching")
     log.info("=" * 60)
 
-    ws_names = extract_ws_team_names()
+    ws_names = extract_ws_team_names(
+        competition_name=competition_config(competition_code)["name"],
+        season=str(season_start_year) if season_start_year else None,
+        competition_code=competition_code)
     log.info(f"  Found {len(ws_names)} unique WS team names")
 
     for ws_name in sorted(ws_names):
@@ -385,7 +431,8 @@ def resolve_teams(dry_run: bool = False,
             norm = normalize_team(ws_name)
             log.info(f"  NEW:   {ws_name:35s} (norm: {norm})")
             if not dry_run:
-                lid = create_team(ws_name, norm, "England", "Premier League")
+                lid = create_team(ws_name, norm,
+                                  comp_country, comp_league)
                 teams_by_norm[norm] = {"lens_team_id": lid, "name": ws_name, "normalized_name": norm}
                 create_mapping(lid, "whoscored", ws_name, ws_name)
                 already_mapped.add(("whoscored", ws_name))
@@ -400,7 +447,7 @@ def resolve_teams(dry_run: bool = False,
     log.info("PHASE 3: Understat team matching")
     log.info("=" * 60)
 
-    us_names = extract_us_team_names()
+    us_names = extract_us_team_names(competition_code=competition_code)
     log.info(f"  Found {len(us_names)} unique US team names")
 
     for us_name in sorted(us_names):
@@ -422,7 +469,8 @@ def resolve_teams(dry_run: bool = False,
             norm = normalize_team(us_name)
             log.info(f"  NEW:   {us_name:35s} (norm: {norm})")
             if not dry_run:
-                lid = create_team(us_name, norm, "England", "Premier League")
+                lid = create_team(us_name, norm,
+                                  comp_country, comp_league)
                 teams_by_norm[norm] = {"lens_team_id": lid, "name": us_name, "normalized_name": norm}
                 create_mapping(lid, "understat", us_name, us_name)
                 already_mapped.add(("understat", us_name))

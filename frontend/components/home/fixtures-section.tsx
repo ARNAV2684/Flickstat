@@ -6,7 +6,6 @@ import type { FormTableRow, MatchWithTeams } from "@/types/team";
 import type { MatchXgTotals } from "@/lib/queries/landing";
 import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
-import { leagueMeta } from "@/lib/constants/leagues";
 
 /**
  * "Results and what's next" — the Matchweek section.
@@ -391,8 +390,8 @@ export function FixturesSection({
   competitionName,
   seasonLabel,
 }: Props) {
-  const { league, setLeague } = useLeagueScope();
-  const isLive = leagueMeta(league).live;
+  const { league, setLeague, meta } = useLeagueScope();
+  const isLive = meta(league)?.live ?? false;
 
   // Empty-state only applies while viewing this route's own (live) league —
   // a placeholder league selection always has something to show (the notice
@@ -451,7 +450,8 @@ export function FixturesSection({
 
       {!isLive ? (
         <p className="py-14 text-center font-mono text-[11px] text-text-primary/25">
-          Fixtures and results land once {leagueMeta(league).name} is ingested.
+          Fixtures and results land once {meta(league)?.name ?? "this league"} is
+          ingested.
         </p>
       ) : (
         <>

@@ -69,7 +69,15 @@ export async function generateMetadata({
 
 export default async function CompetitionHub({ params }: PageProps) {
   const { competition: slug } = await params;
-  const competition = await getCompetitionBySlug(slug);
+  // One call, then find in it -- getCompetitionBySlug() is exactly this lookup
+  // over the same cached list, so calling both would enter the same "use cache"
+  // function twice concurrently for no extra information.
+  //
+  // Handing the whole registry down to the in-page league filter is therefore
+  // free, and it means the filter's names, colours and "is it live yet" all
+  // read from the database instead of a hardcoded copy.
+  const competitions = await getCompetitions();
+  const competition = competitions.find((c) => c.slug === slug) ?? null;
 
   if (!competition) notFound();
 
@@ -79,7 +87,7 @@ export default async function CompetitionHub({ params }: PageProps) {
 
   return (
     <Suspense fallback={<HubSkeleton competition={competition} />}>
-      <HomeContent competition={competition} />
+      <HomeContent competition={competition} competitions={competitions} />
     </Suspense>
   );
 }

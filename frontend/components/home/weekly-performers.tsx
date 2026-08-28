@@ -4,7 +4,6 @@ import { WeeklyPerformersBento } from "./weekly-performers-bento";
 import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { DUMMY_PERFORMERS } from "@/lib/home/dummy-performers";
-import { leagueMeta } from "@/lib/constants/leagues";
 
 /**
  * "This Week's Top Performers" with a top-5-league filter.
@@ -37,8 +36,8 @@ interface Props {
 }
 
 export function WeeklyPerformers({ liveSlot, gameweekLabel }: Props) {
-  const { league, setLeague } = useLeagueScope();
-  const isLive = leagueMeta(league).live;
+  const { league, setLeague, meta } = useLeagueScope();
+  const isLive = meta(league)?.live ?? false;
   const dummyCards = DUMMY_PERFORMERS[league] ?? [];
 
   return (

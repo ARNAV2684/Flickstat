@@ -1,23 +1,36 @@
 /**
- * The top-5 European leagues FlickStat is expanding to cover.
+ * Per-league crest artwork for the home-page league filter.
  *
- * Premier League and La Liga have live data today; the other three are still
- * being ingested (see app/leagues/page.tsx roadmap). The `accent` is that
- * league's identity colour — used for the active state of the home-page
- * league filter and, later, per-league accent glows on the hub. Keep this the
- * single source of truth so the filter, cards and any future per-league theming
- * all read the same palette (mirrors how lib/constants/wc.ts holds WC_THEME).
+ * This file used to hold the entire league registry: display name, short code,
+ * accent colour and a hand-maintained `live` boolean. All four of those are
+ * columns on public.competitions, which made this the fourth copy of a
+ * registry that already existed (after config.settings.COMPETITIONS,
+ * public.competitions itself, and the per-scraper LEAGUES dicts). The values
+ * happened to agree, but nothing kept them agreeing -- and `live` was the one
+ * that could not: it had to be flipped by hand when a league's first scrape
+ * landed, so La Liga could sit there with 380 matches still announcing
+ * "Sample data".
  *
- * `live` doubles as routing intent for the in-page league filter
- * (`lib/home/league-scope.tsx`): picking a live league navigates to its real
- * `/leagues/<id>` route (id doubles as the URL slug), picking a non-live one
- * swaps in placeholder data client-side without navigating. Flip a league to
- * `live: true` here once `public.competitions.has_data` is true for it AND
- * its placeholder entries are removed from lib/home/dummy-leagues.ts /
- * dummy-performers.ts — otherwise the filter will try to route to a page
- * whose data doesn't back up "Sample data" no longer being shown.
+ * Those four fields now come from getCompetitions() -> lib/queries/
+ * competitions.ts, where `live` is `has_data`, derived in SQL from whether the
+ * competition-season actually has matches. A league lights up on its own.
+ *
+ * What stays here is the part the database has no opinion about: which SVG to
+ * draw and how tall to draw it.
+ *
+ * LEAGUE_CRESTS ALSO DEFINES THE FILTER'S MEMBERSHIP.
+ *
+ * public.competitions holds more competitions than the filter should offer --
+ * Champions League is in there, and the World Cup has its own hub entirely.
+ * Rather than a second list saying which ones qualify, the rule is: a
+ * competition appears in the league filter when we have crest artwork for it.
+ * That is checked by the compiler (the Record is exhaustive over LeagueId) and
+ * it fails in the right direction -- add a competition to the database and it
+ * gets a hub page immediately, but it only joins the filter once someone has
+ * drawn it a crest.
  */
 
+/** Slug of a league the home-page filter can offer. Matches competitions.slug. */
 export type LeagueId =
   | "premier-league"
   | "la-liga"
@@ -25,23 +38,10 @@ export type LeagueId =
   | "serie-a"
   | "ligue-1";
 
-export interface LeagueMeta {
-  id: LeagueId;
-  /** Display name shown on the filter pill. */
-  name: string;
-  /**
-   * 2–3 char code for the compact filter variant. The half-width sections
-   * (Table / Form / Golden Boot / xG) can't fit five full league names on
-   * their header line, so they render these instead.
-   */
-  short: string;
-  /** Identity colour (hex) — active pill fill/text + future accent glow. */
-  accent: string;
-  /** True once the league has real data behind it (PL only, for now). */
-  live: boolean;
+export interface LeagueCrest {
   /**
    * Crest SVG, public/-relative. Ligue 1's crest is pure black line art with
-   * no transparent-safe alternative, so it ships in two fills — `logo` for
+   * no transparent-safe alternative, so it ships in two fills -- `logo` for
    * the light theme, `logoDark` swapped in on dark (mirrors the header's
    * logo/logo-light swap). Every other crest already reads on both themes,
    * so `logoDark` is left unset and the component falls back to `logo`.
@@ -52,23 +52,30 @@ export interface LeagueMeta {
    * Rendered crest height in px, at a fixed 26px width. Every crest's own
    * artwork is a different natural aspect ratio (Bundesliga's badge is much
    * flatter than Ligue 1's tall "1"), so a forced square box shrinks the
-   * non-square ones down to illegibility — letterboxing within width:26px
+   * non-square ones down to illegibility -- letterboxing within width:26px
    * and this per-league height (matching the source design) keeps each
    * crest's own proportions and its baked-in wordmark text readable.
    */
   logoHeight: number;
 }
 
-export const LEAGUES: LeagueMeta[] = [
-  { id: "premier-league", name: "Premier League", short: "PL",  accent: "#FF4F38", live: true,  logo: "/leagues/Premier_League.svg", logoHeight: 26 },
-  { id: "la-liga",        name: "La Liga",        short: "LAL", accent: "#E23A45", live: true,  logo: "/leagues/La_liga.svg", logoHeight: 24 },
-  { id: "bundesliga",     name: "Bundesliga",     short: "BUN", accent: "#D20515", live: false, logo: "/leagues/Bundesliga.svg", logoHeight: 20 },
-  { id: "serie-a",        name: "Serie A",        short: "SA",  accent: "#3B9BD6", live: false, logo: "/leagues/SerieA.svg", logoHeight: 24 },
-  { id: "ligue-1",        name: "Ligue 1",        short: "L1",  accent: "#DA0812", live: false, logo: "/leagues/Ligue_1.svg", logoDark: "/leagues/Ligue_1_white.svg", logoHeight: 24 },
-];
+export const LEAGUE_CRESTS: Record<LeagueId, LeagueCrest> = {
+  "premier-league": { logo: "/leagues/Premier_League.svg", logoHeight: 26 },
+  "la-liga":        { logo: "/leagues/La_liga.svg",        logoHeight: 24 },
+  "bundesliga":     { logo: "/leagues/Bundesliga.svg",     logoHeight: 20 },
+  "serie-a":        { logo: "/leagues/SerieA.svg",         logoHeight: 24 },
+  "ligue-1":        { logo: "/leagues/Ligue_1.svg", logoDark: "/leagues/Ligue_1_white.svg", logoHeight: 24 },
+};
 
 export const DEFAULT_LEAGUE: LeagueId = "premier-league";
 
-export function leagueMeta(id: LeagueId): LeagueMeta {
-  return LEAGUES.find((l) => l.id === id) ?? LEAGUES[0];
+/**
+ * Narrow an arbitrary competition slug to one the filter can show.
+ *
+ * Used to seed the filter from the route's own competition, and to drop the
+ * competitions with no crest (Champions League, World Cup) out of the list the
+ * provider builds.
+ */
+export function isLeagueId(slug: string): slug is LeagueId {
+  return slug in LEAGUE_CRESTS;
 }
