@@ -362,6 +362,66 @@ def load_tm_team_names() -> dict[str, str]:
     return out
 
 
+@lru_cache(maxsize=1)
+def _tm_club_to_lens_team() -> dict:
+    """Transfermarkt club name -> canonical lens_team_id."""
+    rows, offset = {}, 0
+    while True:
+        res = (supabase.table("team_external_ids")
+               .select("lens_team_id, provider_name")
+               .eq("provider", "transfermarkt")
+               .range(offset, offset + 999).execute())
+        if not res.data:
+            break
+        for r in res.data:
+            if r.get("provider_name"):
+                rows[r["provider_name"]] = r["lens_team_id"]
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+    return rows
+
+
+def set_current_team(lens_player_id: str, tm_club_name: str) -> None:
+    """Keep players.current_team_id in step with the club we just recorded.
+
+    This column is read by the search RPC and by every gameweek stat card —
+    it supplies the club name, crest and colours. Nothing wrote it: it was
+    backfilled once on 2026-03-22 and left, so by August it was null for 760
+    players (all of La Liga) and named the WRONG club for 11% of the rest,
+    because it predated the summer window. Bruno Guimarraes still read
+    Newcastle.
+
+    Writing it here, next to provider_team_name, means the two cannot drift:
+    the same event that records a transfer records the club.
+    """
+    if not tm_club_name:
+        return
+    team_id = _tm_club_to_lens_team().get(tm_club_name)
+    if not team_id:
+        return
+    (supabase.table("players")
+     .update({"current_team_id": team_id})
+     .eq("lens_player_id", lens_player_id)
+     .execute())
+
+
+def set_current_team_by_tm(tm_player_id: str, tm_club_name: str) -> None:
+    """set_current_team() for the transfer path, which only holds the TM id.
+
+    The already-mapped branch never loads the canonical id — it works purely
+    from provider ids — so the lens_player_id is fetched here rather than
+    threading it through.
+    """
+    res = (supabase.table("player_external_ids")
+           .select("lens_player_id")
+           .eq("provider", "transfermarkt")
+           .eq("external_id", str(tm_player_id))
+           .limit(1).execute())
+    if res.data:
+        set_current_team(res.data[0]["lens_player_id"], tm_club_name)
+
+
 def update_external_team(provider: str, external_id: str, team_name: str) -> None:
     """Point an existing mapping at the player's new club."""
     (supabase.table("player_external_ids")
@@ -572,6 +632,7 @@ def phase_4a(tm_players, existing_mappings, competition_code,
             previous = tm_team_names.get(str(pid), "")
             if team_name and previous and previous != team_name:
                 update_external_team("transfermarkt", pid, team_name)
+                set_current_team_by_tm(pid, team_name)
                 tm_team_names[str(pid)] = team_name
                 transferred += 1
                 log.info(f"  TRANSFER: {tm.get('name_tm')} — {previous} → {team_name}")
@@ -596,6 +657,7 @@ def phase_4a(tm_players, existing_mappings, competition_code,
                 provider_player_name=name,
                 provider_team_name=team_name,
             )
+            set_current_team(existing_id, team_name)
             existing_mappings.add(("transfermarkt", str(pid)))
             adopted += 1
             log.info(f"  ADOPTED: {name} — already exists ({method}), "
@@ -624,6 +686,7 @@ def phase_4a(tm_players, existing_mappings, competition_code,
             provider_team_name=team_name,
         )
 
+        set_current_team(lens_id, team_name)
         existing_mappings.add(("transfermarkt", str(pid)))
         created += 1
 
