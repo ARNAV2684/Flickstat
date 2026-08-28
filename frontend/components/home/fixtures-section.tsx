@@ -10,11 +10,16 @@ import { useLeagueScope } from "@/lib/home/league-scope";
 /**
  * "Results and what's next" — the Matchweek section.
  *
- * Ported from the Flickstat Matchweek design comp (Flickstat Matchweek.html):
- * one full-width panel holding a Played block (result cards with scores,
- * xG footer and a winner-coloured accent bar) and a Coming up block (the
- * next fixture as a large glowing VS card, the rest as compact fixture
- * cards with last-5 form dots).
+ * Ported from the Flickstat Matchweek design comp (Matchweek.dc.html in the
+ * "Interactive player stats redesign" Claude Design project): one full-width
+ * panel holding a Played block (result cards with scores, xG footer and a
+ * winner-coloured accent bar) and a Coming up block (the next fixture as a
+ * large glowing VS card, the rest as compact fixture cards with last-5 form
+ * dots).
+ *
+ * Card surfaces follow the comp's two lighting models — see fixtureSurface()
+ * and resultSurface(). Fixtures are lit from both ends by the two clubs;
+ * results from one corner by the winner.
  *
  * Data notes vs the comp:
  *  - Crests are real badge images inside the comp's colour-tinted badge
@@ -124,10 +129,68 @@ function crestFrame(colour: string | null | undefined) {
   } as const;
 }
 
+/* Raw club colour for the low-alpha washes. `readable()` lifts near-black
+ * colours for legibility, which is right for a bright accent stop but wrong
+ * for a 5–15% tint, where the hue is the whole point and the lift only
+ * desaturates it. The comp uses the two deliberately. */
+function rawColour(hex: string | null | undefined): string {
+  return hex && /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#888888";
+}
+
+/* ── Card surfaces from the Matchweek comp ──
+ * Fixture cards are lit from both ends: each club's colour bleeds in from its
+ * own side of a 135° sweep and the two meet over a near-black centre. Result
+ * cards are lit from one corner only, by whoever won.
+ *
+ * The comp is dark-only and hardcodes #0a0a0a as the colour the tints resolve
+ * into. This app has a real light theme, so that neutral is `--fx-base`,
+ * declared on the card and flipped by the `dark:` variant — otherwise every
+ * fixture card would be a black slab on the light paper. */
+function fixtureSurface(home: string | null, away: string | null) {
+  const hc = rawColour(home);
+  const ac = rawColour(away);
+  return {
+    background:
+      `linear-gradient(135deg, ${hc}26 0%, ${hc}0d 30%, var(--fx-base) 52%, ${ac}0d 74%, ${ac}26 100%)`,
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05), 0 0 22px rgba(0,0,0,0.35)",
+  } as const;
+}
+
+/** Opposing corner glows, keyed off the lifted colours so dark kits still register. */
+function fixtureGlow(home: string | null, away: string | null): string {
+  const hr = readable(home);
+  const ar = readable(away);
+  return (
+    `radial-gradient(90% 110% at 0% 0%, ${hr}22 0%, transparent 60%), ` +
+    `radial-gradient(90% 110% at 100% 100%, ${ar}22 0%, transparent 60%)`
+  );
+}
+
+/** Foot bar: bright at both ends (each club), washed out through the middle. */
+function fixtureAccent(home: string | null, away: string | null): string {
+  const hc = rawColour(home);
+  const ac = rawColour(away);
+  return `linear-gradient(90deg, ${readable(hc)}cc 0%, ${hc}33 35%, ${ac}33 65%, ${readable(ac)}cc 100%)`;
+}
+
+function resultSurface(winner: string | null) {
+  if (!winner) {
+    return {
+      background: "var(--fx-base)",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
+    } as const;
+  }
+  const w = rawColour(winner);
+  return {
+    background: `linear-gradient(150deg, ${w}2e 0%, ${w}12 38%, var(--fx-base) 78%)`,
+    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 24px ${w}18`,
+  } as const;
+}
+
 const CARD =
-  "relative rounded-xl border border-text-primary/[0.05] bg-black/[0.04] dark:bg-black/60 " +
-  "shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors duration-300 " +
-  "hover:border-text-primary/[0.12]";
+  "relative overflow-hidden rounded-xl border border-text-primary/[0.06] " +
+  "[--fx-base:#ffffff] dark:[--fx-base:#0a0a0a] " +
+  "transition-colors duration-300 hover:border-text-primary/[0.12]";
 
 /* ── Last-5 form dots ── */
 const FORM_BG: Record<string, string> = {
@@ -196,8 +259,24 @@ function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
   const winnerColour = homeWon ? m.home_colour : awayWon ? m.away_colour : null;
 
   return (
-    <Link href={`/match/${matchSlug(m)}`} className={`${CARD} flex flex-col gap-3 overflow-hidden p-3.5 pb-0`}>
-      <div className="flex items-center justify-between gap-2">
+    <Link
+      href={`/match/${matchSlug(m)}`}
+      className={`${CARD} flex flex-col gap-3 p-3.5 pb-0`}
+      style={resultSurface(winnerColour)}
+    >
+      {/* Single corner glow — the winner lights the card from top-left. A draw
+          gets a neutral sheen so the card isn't flat, but stays uncoloured. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: winnerColour
+            ? `radial-gradient(130% 100% at 0% 0%, ${rawColour(winnerColour)}30 0%, transparent 58%)`
+            : "radial-gradient(130% 100% at 0% 0%, rgba(255,255,255,0.02) 0%, transparent 58%)",
+        }}
+      />
+
+      <div className="relative flex items-center justify-between gap-2">
         <span className="whitespace-nowrap font-mono text-[12px] uppercase tracking-[1.4px] text-text-primary/30">
           {formatDate(m.match_date)}
         </span>
@@ -206,7 +285,7 @@ function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
         </span>
       </div>
 
-      <div className={`flex flex-col gap-2.5 ${xg ? "" : "pb-3.5"}`}>
+      <div className={`relative flex flex-col gap-2.5 ${xg ? "" : "pb-3.5"}`}>
         <div className="flex items-center gap-[11px]">
           <Crest src={m.home_badge} name={shortName(m.home_team)} colour={m.home_colour} size={26} />
           <span className={`min-w-0 flex-1 truncate text-[13px] tracking-[-0.01em] ${homeWon ? "font-extrabold text-text-primary/90" : "font-bold text-text-primary/45"}`}>
@@ -228,7 +307,7 @@ function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
       </div>
 
       {xg && (
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-text-primary/[0.04] pb-4 pt-2.5">
+        <div className="relative mt-auto flex items-center justify-between gap-2 border-t border-text-primary/[0.04] pb-4 pt-2.5">
           <span className="font-mono text-[9px] font-bold uppercase tracking-[1.4px] text-text-primary/25">xG</span>
           <span className="font-mono text-[11px] font-bold tracking-[0.5px] tabular-nums text-text-primary/55">
             {xg.home.toFixed(2)} &ndash; {xg.away.toFixed(2)}
@@ -236,13 +315,16 @@ function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
         </div>
       )}
 
-      {/* Winner-coloured accent bar pinned along the card foot */}
+      {/* Winner-coloured accent bar pinned along the card foot. Full-bleed and
+          3px in the comp — the inset 2px version read as a hairline artefact
+          rather than a deliberate edge. Dim club colour at both ends, lifted
+          colour through the middle so dark kits still carry. */}
       <div
         aria-hidden
-        className="absolute bottom-0 left-4 right-4 h-[2px]"
+        className="absolute bottom-0 left-0 right-0 h-[3px]"
         style={{
           background: winnerColour
-            ? `linear-gradient(90deg, transparent, ${readable(winnerColour)}80, transparent)`
+            ? `linear-gradient(90deg, ${rawColour(winnerColour)}20, ${readable(winnerColour)}cc, ${rawColour(winnerColour)}20)`
             : "linear-gradient(90deg, transparent, rgba(255,255,255,0.10), transparent)",
         }}
       />
@@ -260,18 +342,17 @@ function NextUpCard({
   homeForm?: string;
   awayForm?: string;
 }) {
-  const homeC = readable(m.home_colour);
-  const awayC = readable(m.away_colour);
-
   return (
-    <Link href={`/match/${matchSlug(m)}`} className={`${CARD} flex flex-col overflow-hidden sm:col-span-2`}>
+    <Link
+      href={`/match/${matchSlug(m)}`}
+      className={`${CARD} flex flex-col sm:col-span-2`}
+      style={fixtureSurface(m.home_colour, m.away_colour)}
+    >
       {/* Corner glows bleed from each side's club colour */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{
-          background: `radial-gradient(110% 130% at 0% 0%, ${homeC}1c 0%, transparent 55%), radial-gradient(110% 130% at 100% 100%, ${awayC}1c 0%, transparent 55%)`,
-        }}
+        style={{ background: fixtureGlow(m.home_colour, m.away_colour) }}
       />
 
       <div className="relative flex items-center justify-between gap-2.5 px-4 pt-4 md:px-[18px]">
@@ -311,10 +392,12 @@ function NextUpCard({
         </span>
       </div>
 
+      {/* Was a flat coral bar — the comp keys it to the two clubs instead, so
+          the card's foot echoes the same two-team story as its background. */}
       <div
         aria-hidden
         className="h-[2px]"
-        style={{ background: "linear-gradient(90deg, transparent, rgba(255,79,56,0.45), transparent)" }}
+        style={{ background: fixtureAccent(m.home_colour, m.away_colour) }}
       />
     </Link>
   );
@@ -336,14 +419,24 @@ function FixtureCard({
   ];
 
   return (
-    <Link href={`/match/${matchSlug(m)}`} className={`${CARD} flex flex-col gap-3 p-3.5`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[1.4px] text-text-primary/30">
+    <Link
+      href={`/match/${matchSlug(m)}`}
+      className={`${CARD} flex min-h-[150px] flex-col gap-3 p-3.5`}
+      style={fixtureSurface(m.home_colour, m.away_colour)}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ background: fixtureGlow(m.home_colour, m.away_colour) }}
+      />
+
+      <div className="relative flex items-center justify-between gap-2">
+        <span className="whitespace-nowrap font-mono text-[12px] uppercase tracking-[1.4px] text-text-primary/30">
           {formatDate(m.match_date)}
         </span>
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="relative flex flex-col gap-2.5">
         {rows.map((r, i) => (
           <div key={i} className="flex items-center gap-[11px]">
             <Crest
@@ -359,6 +452,14 @@ function FixtureCard({
           </div>
         ))}
       </div>
+
+      {/* Same two-club foot bar as the Next up card, so the Coming up grid
+          reads as one family rather than one hero plus plain siblings. */}
+      <div
+        aria-hidden
+        className="absolute bottom-0 left-0 right-0 h-[2px]"
+        style={{ background: fixtureAccent(m.home_colour, m.away_colour) }}
+      />
     </Link>
   );
 }

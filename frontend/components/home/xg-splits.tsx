@@ -69,14 +69,22 @@ const STICKY_BG = "bg-bg-primary md:bg-transparent";
 
 const LABEL = "font-mono text-[10px] uppercase tracking-[1px] text-text-primary/25";
 
-/* Full-height rules dividing the three zones. `self-stretch` is what makes them
-   span the row rather than just the text — the rows are `items-center`, so a
-   plain border on a cell would only be as tall as its content. They sit in the
-   same slots in both header tiers and the body, so nothing drifts.
-   The attack/defence boundary is the loud one; the xG Diff rule is a whisper,
-   just enough to stop the ranking metric bleeding into the defensive ±. */
-const RULE = "shrink-0 self-stretch w-px mx-2 bg-text-primary/[0.13]";
+/* Rules dividing the three zones. `self-stretch` is what gives them height —
+   every row is `items-center`, so a plain border on a cell would only be as
+   tall as its own text. The attack/defence boundary is the loud one; the xG
+   Diff rule is a whisper, just enough to stop the ranking metric bleeding into
+   the defensive ±. They occupy the same slots in both header tiers and in the
+   body, so the columns cannot drift. */
+const RULE_STRONG = "shrink-0 self-stretch w-px mx-2 bg-text-primary/[0.13]";
 const RULE_SOFT = "shrink-0 self-stretch w-px mx-2 bg-text-primary/[0.05]";
+
+/* `self-stretch` only reaches the content box, so each segment would stop short
+   of its row's vertical padding and the rule would come out dashed. These
+   cancel the padding per context so the segments meet end to end and read as
+   one line running the height of the table. */
+const INSET_GROUP = "-mt-2.5 -mb-1";
+const INSET_COLS = "-mb-2";
+const INSET_ROW = "-my-2.5";
 
 type SortKey = "diff" | "xgf" | "gf" | "dfor" | "xga" | "ga" | "dag";
 
@@ -221,11 +229,11 @@ export function XgSplits({ xgTable }: Props) {
             <span className="shrink-0 w-42 text-center font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
               Attack
             </span>
-            <span className={RULE} />
+            <span className={`${RULE_STRONG} ${INSET_GROUP}`} />
             <span className="shrink-0 w-42 text-center font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
               Defence
             </span>
-            <span className={RULE_SOFT} />
+            <span className={`${RULE_SOFT} ${INSET_GROUP}`} />
             <span className={COL.diff} />
             <span className={COL.bar} />
           </div>
@@ -242,11 +250,11 @@ export function XgSplits({ xgTable }: Props) {
             <SortHeader col={COL.xgf} label="xGF" title="Expected goals for" k="xgf" sort={sort} onSort={onSort} />
             <SortHeader col={COL.gf} label="GF" title="Goals for" k="gf" sort={sort} onSort={onSort} />
             <SortHeader col={COL.dfor} label="±" title="Goals for minus expected — finishing" k="dfor" sort={sort} onSort={onSort} />
-            <span className={RULE} />
+            <span className={`${RULE_STRONG} ${INSET_COLS}`} />
             <SortHeader col={COL.xga} label="xGA" title="Expected goals against" k="xga" sort={sort} onSort={onSort} />
             <SortHeader col={COL.ga} label="GA" title="Goals against" k="ga" sort={sort} onSort={onSort} />
             <SortHeader col={COL.dag} label="±" title="Goals against minus expected — goalkeeping and defending" k="dag" sort={sort} onSort={onSort} />
-            <span className={RULE_SOFT} />
+            <span className={`${RULE_SOFT} ${INSET_COLS}`} />
             <SortHeader col={COL.diff} label="xG Diff" title="Expected goals for minus against" k="diff" sort={sort} onSort={onSort} />
             <span className={COL.bar} />
           </div>
@@ -384,7 +392,7 @@ function XgRow({
           <Delta value={m.dfor} good={m.dfor >= 0} digits={xgDigits} />
         </span>
 
-        <span className={RULE} />
+        <span className={`${RULE_STRONG} ${INSET_ROW}`} />
 
         {/* Defence — the sign convention inverts here: conceding fewer than
             expected (a negative ±) is the good outcome. */}
@@ -398,7 +406,7 @@ function XgRow({
           <Delta value={m.dag} good={m.dag <= 0} digits={xgDigits} />
         </span>
 
-        <span className={RULE_SOFT} />
+        <span className={`${RULE_SOFT} ${INSET_ROW}`} />
 
         {/* xG Diff — the ranking metric */}
         <span
