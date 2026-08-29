@@ -123,9 +123,7 @@ export function HomeContent({
   // Grades are keyed on the season START year, and current_season_year is the
   // display season derived in SQL — so Grades follow the season rollover
   // automatically rather than being pinned to a hardcoded year.
-  // TEMP (local UI dev only): force 25/26 so Grades render — grade radar data
-  // only exists for that season. Revert before committing.
-  const gradeSeason = 2025;
+  const gradeSeason = competition.current_season_year ?? 0;
 
   return (
     <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
