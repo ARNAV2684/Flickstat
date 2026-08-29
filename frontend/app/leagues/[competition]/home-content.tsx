@@ -50,7 +50,7 @@ import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
 import { LeagueScopeProvider } from "@/lib/home/league-scope";
-import { isLeagueId } from "@/lib/constants/leagues";
+import { isLeagueId, LEAGUE_CRESTS } from "@/lib/constants/leagues";
 import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
 import { GradeTierList } from "@/components/home/grade-tier-list";
@@ -125,10 +125,59 @@ export function HomeContent({
   // automatically rather than being pinned to a hardcoded year.
   const gradeSeason = competition.current_season_year ?? 0;
 
+  // Crest artwork only exists for leagues the filter offers (see
+  // lib/constants/leagues.ts) — a competition without one (Champions League)
+  // renders the hero unscoped, same as before this change.
+  const crest = initialLeague ? LEAGUE_CRESTS[initialLeague] : null;
+
   return (
-    <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
-      {/* ── Hero ── */}
-      <div className="text-center mb-6 md:mb-10">
+    <div
+      className={`max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 pb-5 md:pb-8${
+        initialLeague ? ` league-${initialLeague}` : ""
+      }`}
+    >
+      {/* ── Hero ──
+          Themed ambient only: a low-opacity radial glow in the active
+          league's colour and a faint crest watermark, both derived from
+          --league-* tokens (globals.css:463-585) so a new league needs no
+          extra markup here — just its own .league-<slug> scope. Neither
+          touches the wordmark or tagline text; league colour stays chrome,
+          never content (frontend/CLAUDE.md).
+
+          `isolate` gives this div its own stacking context so the -z-10
+          layers below stay scoped to it — otherwise negative z-index with
+          no z-index on this wrapper escapes to whichever ancestor DOES form
+          a stacking context, and can paint behind unrelated siblings
+          instead of just behind the wordmark.
+
+          `min-h-50` + the flex centering matters: this div's natural height
+          is just the wordmark + tagline (~60px), so without a floor the
+          crest below — anchored from its own top edge, not centred — had
+          nowhere to render before `overflow-hidden` chopped it down to a
+          sliver. Giving the band real height and centring the text inside
+          it, instead of centring the crest inside the text's height, is
+          what keeps the whole mark visible. The floor has to match (or
+          exceed) both the glow's height AND the crest's own top offset +
+          height below, or overflow-hidden hard-clips whichever one is
+          taller — that's what was eating the bottom of the crest. */}
+      <div className="relative isolate overflow-hidden min-h-50 flex flex-col items-center justify-center text-center mb-5 md:mb-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-50 -z-10"
+          style={{ background: "var(--league-glow)" }}
+        />
+        {crest && (
+          <img
+            src={crest.logo}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-2 w-35 max-w-none h-40 -translate-x-1/2 -z-10 opacity-[0.045]"
+            style={{
+              maskImage: "linear-gradient(180deg, #000 45%, transparent 92%)",
+              WebkitMaskImage: "linear-gradient(180deg, #000 45%, transparent 92%)",
+            }}
+          />
+        )}
         <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
           <span className="text-accent">flick</span>
           <span className="text-text-primary/90">stat</span>
