@@ -16,6 +16,7 @@ interface Props {
   matches: MatchWithTeams[];
   teamName: string;
   teamMatchNames: string[]; // all names this team appears as in matches
+  timelineLabel?: string;
 }
 
 /* "23 Mar" formatting now lives in <KickoffStamp variant="short">, which
@@ -45,7 +46,7 @@ const resultColour: Record<string, string> = {
   L: "#F87171",
 };
 
-export function MatchList({ matches, teamName, teamMatchNames }: Props) {
+export function MatchList({ matches, teamName, teamMatchNames, timelineLabel }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +80,7 @@ export function MatchList({ matches, teamName, teamMatchNames }: Props) {
   return (
     <div ref={containerRef} className="space-y-1">
       <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-4">
-        Premier League &middot; 2025/26 Timeline
+        {timelineLabel ?? "Premier League · 2025/26 Timeline"}
       </p>
 
       <div className="flex flex-col relative">

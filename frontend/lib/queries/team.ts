@@ -11,7 +11,64 @@ import type {
   FormTableRow,
   XgTableRow,
   TeamTrajectoryPoint,
+  TeamSeason,
 } from "@/types/team";
+
+/**
+ * Which competition-season a team page is showing. Same shape and purpose as
+ * PlayerScope in lib/queries/player.ts -- the page resolves it once and
+ * passes the same object to every scoped query, so no two panels can end up
+ * on different seasons.
+ */
+export interface TeamScope {
+  competitionCode: string;
+  seasonStartYear: number;
+}
+
+/**
+ * Every (competition, season) this team has completed matches in, newest
+ * first. Drives the team page's season switcher.
+ */
+async function _getTeamSeasonsCached(lensTeamId: string): Promise<TeamSeason[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("team");
+
+  const { data, error } = await supabase.rpc("get_team_seasons", {
+    p_lens_team_id: lensTeamId,
+  });
+
+  if (error) throw new Error(`getTeamSeasons RPC failed: ${error.message}`);
+  return (data ?? []) as TeamSeason[];
+}
+
+export async function getTeamSeasons(lensTeamId: string): Promise<TeamSeason[]> {
+  return safeFallback(() => _getTeamSeasonsCached(lensTeamId), [], "getTeamSeasons");
+}
+
+/**
+ * Resolve `?season=` (or its absence) against a team's known seasons.
+ * Mirrors resolvePlayerScope: an unrecognised or missing param falls back to
+ * the newest season rather than rendering an empty page, since get_team_seasons()
+ * already orders newest-first.
+ */
+export function resolveTeamScope(
+  seasons: TeamSeason[],
+  param?: string | null,
+): TeamScope | null {
+  if (seasons.length === 0) return null;
+
+  const year = param ? Number.parseInt(param, 10) : NaN;
+  const match = Number.isNaN(year)
+    ? null
+    : seasons.find((s) => s.season_start_year === year);
+
+  const chosen = match ?? seasons[0];
+  return {
+    competitionCode: chosen.competition_code,
+    seasonStartYear: chosen.season_start_year,
+  };
+}
 
 /**
  * Get all team slugs for static generation (generateStaticParams).
@@ -101,22 +158,30 @@ export async function getTeamFormation(
 /**
  * Get all matches for a team with badges
  */
-async function _getTeamMatchesCached(lensTeamId: string): Promise<MatchWithTeams[]> {
+async function _getTeamMatchesCached(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<MatchWithTeams[]> {
   "use cache";
   cacheLife("max");
   cacheTag("team");
 
   const { data, error } = await supabase.rpc("get_team_matches", {
     p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
   });
 
   if (error) throw new Error(`getTeamMatches RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getTeamMatches(lensTeamId: string): Promise<MatchWithTeams[]> {
+export async function getTeamMatches(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<MatchWithTeams[]> {
   return safeFallback(
-    () => _getTeamMatchesCached(lensTeamId),
+    () => _getTeamMatchesCached(lensTeamId, scope),
     [],
     "getTeamMatches",
   );
@@ -211,6 +276,7 @@ export async function getTeamXgTable(
  */
 async function _getTeamPositionHistoryCached(
   lensTeamId: string,
+  scope: TeamScope,
 ): Promise<TeamTrajectoryPoint[]> {
   "use cache";
   cacheLife("max");
@@ -218,6 +284,8 @@ async function _getTeamPositionHistoryCached(
 
   const { data, error } = await supabase.rpc("get_team_position_history", {
     p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
   });
 
   if (error) throw new Error(`getTeamPositionHistory RPC failed: ${error.message}`);
@@ -226,9 +294,10 @@ async function _getTeamPositionHistoryCached(
 
 export async function getTeamPositionHistory(
   lensTeamId: string,
+  scope: TeamScope,
 ): Promise<TeamTrajectoryPoint[]> {
   return safeFallback(
-    () => _getTeamPositionHistoryCached(lensTeamId),
+    () => _getTeamPositionHistoryCached(lensTeamId, scope),
     [],
     "getTeamPositionHistory",
   );
@@ -239,6 +308,7 @@ export async function getTeamPositionHistory(
  */
 async function _getTeamAnalyticsCached(
   lensTeamId: string,
+  scope: TeamScope,
 ): Promise<TeamAnalytics | null> {
   "use cache";
   cacheLife("max");
@@ -246,6 +316,8 @@ async function _getTeamAnalyticsCached(
 
   const { data, error } = await supabase.rpc("get_team_analytics", {
     p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
   });
 
   if (error) throw new Error(`getTeamAnalytics RPC failed: ${error.message}`);
@@ -254,9 +326,10 @@ async function _getTeamAnalyticsCached(
 
 export async function getTeamAnalytics(
   lensTeamId: string,
+  scope: TeamScope,
 ): Promise<TeamAnalytics | null> {
   return safeFallback(
-    () => _getTeamAnalyticsCached(lensTeamId),
+    () => _getTeamAnalyticsCached(lensTeamId, scope),
     null,
     "getTeamAnalytics",
   );
