@@ -10,6 +10,8 @@ import {
   getGoalkeeperMatchStats,
   getPlayerAppearanceStats,
   getPlayerShots,
+  getPlayerSeasons,
+  resolvePlayerScope,
 } from "@/lib/queries/player";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { getLeagueStandings } from "@/lib/queries/team";
@@ -130,6 +132,28 @@ export default async function ComparePage({ params }: PageProps) {
     (posA === "Goalkeeper") !== (posB === "Goalkeeper");
   const isCrossOutfield = posA !== posB && !isGKvsOutfield;
 
+  // Both players are scoped to a season before anything is fetched.
+  //
+  // Prefer the newest season BOTH have played, so a comparison is like for
+  // like. get_player_seasons() returns newest-first, so the first of A's
+  // seasons that also appears in B's is the newest shared one.
+  //
+  // When there is no overlap at all — one player only has 2025/26, the other
+  // only 2026/27 — each falls back to his own most recent season. That is a
+  // cross-season comparison, which is not ideal, but the alternative is
+  // blanking one column entirely. The season each column is showing is
+  // rendered on the page, so it is stated rather than hidden.
+  const [seasonsA, seasonsB] = await Promise.all([
+    getPlayerSeasons(profileA.lens_player_id),
+    getPlayerSeasons(profileB.lens_player_id),
+  ]);
+  const sharedYear = seasonsA.find((a) =>
+    seasonsB.some((b) => b.season_start_year === a.season_start_year),
+  )?.season_start_year;
+  const sharedParam = sharedYear != null ? String(sharedYear) : undefined;
+  const scopeA = resolvePlayerScope(seasonsA, sharedParam);
+  const scopeB = resolvePlayerScope(seasonsB, sharedParam);
+
   // Parallel fetch — every per-player query runs concurrently. GK match
   // stats only fetched for goalkeepers; outfielders pass null through.
   const [
@@ -149,24 +173,24 @@ export default async function ComparePage({ params }: PageProps) {
     shotsB,
     _standings,
   ] = await Promise.all([
-    getPlayerRadar(profileA.lens_player_id),
-    getPlayerRadar(profileB.lens_player_id),
-    getPlayerEventStats(profileA.lens_player_id),
-    getPlayerEventStats(profileB.lens_player_id),
-    getPlayerLongBallStats(profileA.lens_player_id),
-    getPlayerLongBallStats(profileB.lens_player_id),
-    getPlayerTouchEvents(profileA.lens_player_id),
-    getPlayerTouchEvents(profileB.lens_player_id),
-    isGK
-      ? getGoalkeeperMatchStats(profileA.lens_player_id)
+    scopeA ? getPlayerRadar(profileA.lens_player_id, scopeA) : Promise.resolve(null),
+    scopeB ? getPlayerRadar(profileB.lens_player_id, scopeB) : Promise.resolve(null),
+    scopeA ? getPlayerEventStats(profileA.lens_player_id, scopeA) : Promise.resolve(null),
+    scopeB ? getPlayerEventStats(profileB.lens_player_id, scopeB) : Promise.resolve(null),
+    scopeA ? getPlayerLongBallStats(profileA.lens_player_id, scopeA) : Promise.resolve(null),
+    scopeB ? getPlayerLongBallStats(profileB.lens_player_id, scopeB) : Promise.resolve(null),
+    scopeA ? getPlayerTouchEvents(profileA.lens_player_id, scopeA) : Promise.resolve([]),
+    scopeB ? getPlayerTouchEvents(profileB.lens_player_id, scopeB) : Promise.resolve([]),
+    isGK && scopeA
+      ? getGoalkeeperMatchStats(profileA.lens_player_id, scopeA)
       : Promise.resolve(null),
-    isGK
-      ? getGoalkeeperMatchStats(profileB.lens_player_id)
+    isGK && scopeB
+      ? getGoalkeeperMatchStats(profileB.lens_player_id, scopeB)
       : Promise.resolve(null),
-    getPlayerAppearanceStats(profileA.lens_player_id),
-    getPlayerAppearanceStats(profileB.lens_player_id),
-    profileA.player_id_us ? getPlayerShots(profileA.player_id_us) : Promise.resolve([]),
-    profileB.player_id_us ? getPlayerShots(profileB.player_id_us) : Promise.resolve([]),
+    scopeA ? getPlayerAppearanceStats(profileA.lens_player_id, scopeA) : Promise.resolve(null),
+    scopeB ? getPlayerAppearanceStats(profileB.lens_player_id, scopeB) : Promise.resolve(null),
+    profileA.player_id_us && scopeA ? getPlayerShots(profileA.player_id_us, scopeA) : Promise.resolve([]),
+    profileB.player_id_us && scopeB ? getPlayerShots(profileB.player_id_us, scopeB) : Promise.resolve([]),
     getLeagueStandings(),
   ]);
 
