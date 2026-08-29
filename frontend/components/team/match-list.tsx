@@ -3,6 +3,7 @@ import { useRef, useEffect } from "react";
 import Link from "next/link";
 import type { MatchWithTeams } from "@/types/team";
 import { displayTeamName } from "@/lib/utils/team-name";
+import { KickoffStamp } from "@/components/ui/local-time";
 
 /** Build match page slug from match data */
 function matchSlug(m: { home_team: string; away_team: string; match_date: string }): string {
@@ -17,15 +18,9 @@ interface Props {
   teamMatchNames: string[]; // all names this team appears as in matches
 }
 
-/** Format ISO date string to "23 Mar" style */
-function shortDate(iso: string): string {
-  const d = new Date(iso);
-  const months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ];
-  return `${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
-}
+/* "23 Mar" formatting now lives in <KickoffStamp variant="short">, which
+   derives the date and the kickoff from the same instant. A separate UTC date
+   helper alongside a localised time is exactly what let the two disagree. */
 
 type Result = "W" | "D" | "L" | null;
 
@@ -140,9 +135,19 @@ function MatchRow({
 
   const inner = (
     <div className={`flex items-center gap-2 py-[10px] border-b border-text-primary/[0.03] relative ${href ? "hover:bg-text-primary/[0.02] transition-colors -mx-2 px-2 rounded-lg" : ""}`}>
-      {/* Date */}
-      <span className="font-mono text-[9px] text-text-primary/20 w-[60px] shrink-0">
-        {shortDate(match.match_date)}
+      {/* Date, with the kickoff beneath it.
+
+          Stacked rather than inline because the cell is a fixed 60px and
+          "29 Aug 20:00" does not fit. Row height is set by the 20px badges,
+          not this cell, so a row that gains a second line does not stand out
+          from the 2025/26 rows that have no kickoff recorded. */}
+      <span className="font-mono text-[9px] text-text-primary/20 w-[60px] shrink-0 flex flex-col leading-[1.15]">
+        <KickoffStamp
+          matchDate={match.match_date}
+          kickoffUtc={match.kickoff_utc}
+          variant="short"
+          timeClassName="block text-text-primary/35"
+        />
       </span>
 
       {/* Home side */}

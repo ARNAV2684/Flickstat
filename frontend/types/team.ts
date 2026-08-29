@@ -61,7 +61,14 @@ export interface TeamFormationData {
 
 export interface MatchWithTeams {
   lens_match_id: string;
+  /** Competition-local matchday. What queries filter and group on. */
   match_date: string;
+  /**
+   * Exact kickoff instant, ISO 8601 with an offset. Null for matches scraped
+   * before the column existed, and for the 2025/26 back-catalogue -- render
+   * the date alone when it is missing rather than guessing a time.
+   */
+  kickoff_utc: string | null;
   home_team: string;
   away_team: string;
   home_score: number | null;
