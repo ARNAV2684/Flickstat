@@ -23,6 +23,16 @@
  * `home-content.tsx`) keeps the two in sync: land on `/leagues/la-liga` and the
  * filter already reads "La Liga", not the default.
  *
+ * THE ROUTE IS THE SOURCE OF TRUTH, NOT THIS COMPONENT'S STATE.
+ *
+ * Two things can say which league is on screen: the URL (which decides what
+ * the server fetched) and the pill (client state). They must not be allowed to
+ * disagree, and the fix is a hierarchy rather than a handshake -- the local
+ * selection is an OPTIMISTIC guess that exists only to make the pill respond
+ * on the click frame, and every committed navigation overwrites it with what
+ * the route actually says. See `requestedRef` and the sync block below for the
+ * two specific ways they used to drift apart.
+ *
  * THIS IS ALSO THE LEAGUE REGISTRY.
  *
  * The list of leagues, their names, short codes, accent colours and whether
@@ -37,8 +47,14 @@
  * "Sample data".
  */
 
-import { createContext, useContext, useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
+import { useRouter } from "next/navigation";
 import {
   DEFAULT_LEAGUE,
   LEAGUE_CRESTS,
@@ -91,6 +107,13 @@ interface LeagueScope {
   leagues: LeagueMeta[];
   /** Undefined only when no provider is mounted -- see useLeagueScope. */
   meta: (id: LeagueId) => LeagueMeta | undefined;
+  /**
+   * True while a league switch is navigating and the new league's data has
+   * not landed. The filter uses it to mark the pill you picked as in-flight,
+   * so a slow switch reads as "loading" rather than "my click did nothing" --
+   * which is what made people double-click and hit the race below.
+   */
+  isSwitching: boolean;
 }
 
 const LeagueScopeContext = createContext<LeagueScope | null>(null);
@@ -107,8 +130,56 @@ export function LeagueScopeProvider({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const [league, setLeagueState] = useState<LeagueId>(initialLeague);
+  const [isSwitching, startSwitch] = useTransition();
+
+  /**
+   * The league the ROUTE is currently showing, straight from the server.
+   *
+   * `initialLeague` is re-supplied by home-content.tsx on every navigation, so
+   * this is not merely an initial value -- it is the committed truth, and the
+   * sync block below makes the local selection defer to it.
+   */
+  const routeLeague = initialLeague ?? DEFAULT_LEAGUE;
+
+  /**
+   * The pill that reads as active, and — because it is set optimistically on
+   * click — also the record of the league we last ASKED for. Overwritten by
+   * the route on every commit (see the sync block below).
+   *
+   * That double duty is what fixes the dropped-switch bug. `setLeague` used to
+   * guard its navigation with `if (pathname !== target)`, and `usePathname()`
+   * does not update until a navigation COMMITS, so during a slow switch it
+   * still reported the league you were leaving:
+   *
+   *   on /leagues/premier-league -> click La Liga -> push starts, pathname is
+   *   still "/leagues/premier-league" -> click Premier League before it lands
+   *   -> the guard compares "/leagues/premier-league" against itself, concludes
+   *   you are already there, and SKIPS the push entirely.
+   *
+   * The La Liga navigation then committed unopposed and the page settled on La
+   * Liga — the second click was silently dropped. `selected` updates on the
+   * click frame rather than on commit, so guarding against it asks the right
+   * question ("is this where we were already heading?") instead of the wrong
+   * one ("is this where the browser has got to?").
+   */
+  const [selected, setSelected] = useState<LeagueId>(routeLeague);
+
+  /**
+   * Route wins, always.
+   *
+   * The adjust-state-during-render pattern (React's documented alternative to
+   * a useEffect for "reset state when a prop changes"). Both leagues are the
+   * same `[competition]` route entry, so React reuses this component across
+   * the navigation and `useState`'s initialiser does NOT re-run -- without
+   * this, any divergence between the pill and the URL would be permanent:
+   * a back button, a shared link, or the race above would leave a Premier
+   * League pill sitting above La Liga data forever.
+   */
+  const [syncedTo, setSyncedTo] = useState(initialLeague);
+  if (syncedTo !== initialLeague) {
+    setSyncedTo(initialLeague);
+    setSelected(routeLeague);
+  }
 
   const leagues = useMemo(
     () =>
@@ -121,18 +192,44 @@ export function LeagueScopeProvider({
   const value = useMemo<LeagueScope>(() => {
     const meta = (id: LeagueId) => leagues.find((l) => l.id === id);
     return {
-      league,
+      league: selected,
       leagues,
       meta,
+      isSwitching,
       setLeague: (id: LeagueId) => {
-        setLeagueState(id);
-        if (meta(id)?.live) {
-          const target = `/leagues/${id}`;
-          if (pathname !== target) router.push(target, { scroll: false });
-        }
+        // Already showing it, or already on our way there. Re-pushing the same
+        // URL would stack a duplicate history entry and make Back need two
+        // presses.
+        if (id === selected) return;
+
+        // Paint the pill on this frame, whichever branch we take below.
+        setSelected(id);
+
+        // A league with no data has no page to go to — it swaps its
+        // placeholder dataset in place, so the route legitimately stays put
+        // and `selected` is allowed to differ from `routeLeague` until the
+        // next real navigation resyncs it.
+        if (!meta(id)?.live) return;
+
+        // Already the committed route AND nothing in flight to override — the
+        // only way to get here is switching back from a placeholder league,
+        // which never navigated away in the first place.
+        //
+        // The `isSwitching` half is load-bearing: mid-switch, `routeLeague` is
+        // still the league you are LEAVING, so without it, clicking back to
+        // where you started would match this check and skip the push — leaving
+        // the in-flight navigation to win. That is the original bug, one level
+        // down.
+        if (id === routeLeague && !isSwitching) return;
+
+        // Inside a transition so `isSwitching` stays true for the whole
+        // navigation rather than just the click.
+        startSwitch(() => {
+          router.push(`/leagues/${id}`, { scroll: false });
+        });
       },
     };
-  }, [league, leagues, pathname, router]);
+  }, [selected, routeLeague, leagues, isSwitching, router]);
 
   return (
     <LeagueScopeContext.Provider value={value}>
@@ -161,6 +258,7 @@ export function useLeagueScope(): LeagueScope {
       setLeague: setFallback,
       leagues: [],
       meta: () => undefined,
+      isSwitching: false,
     }
   );
 }

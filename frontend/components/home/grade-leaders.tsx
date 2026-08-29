@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { TIER_COLOUR } from "@/lib/utils/wc/grades";
 import {
   PLAYER_ROLES,
@@ -39,31 +40,65 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
   const [role, setRole] = useState<PlayerRole>("Striker");
   const rows = leaders[role] ?? [];
 
+  // Sliding coral indicator behind the active tab — measured off the real DOM
+  // rather than animated with Tailwind's `active` classes, so it glides
+  // between tabs instead of jump-cutting.
+  const railRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Partial<Record<PlayerRole, HTMLButtonElement | null>>>({});
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+
+  useLayoutEffect(() => {
+    function measure() {
+      const el = tabRefs.current[role];
+      if (!el) return;
+      setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [role]);
+
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="font-mono text-[14px] uppercase tracking-[2.5px] text-text-primary/25">
           Flickstat Grades
         </p>
-        <p className="font-mono text-[11px] text-text-primary/20 truncate">
+        <p className="font-mono text-[12px] text-text-primary/20 truncate">
           {scopeLabel}
         </p>
       </div>
 
       {/* Role rail */}
-      <div className="flex gap-1.5 mb-3 overflow-x-auto no-scrollbar -mx-0.5 px-0.5">
+      <div
+        ref={railRef}
+        className="relative flex gap-1.5 mb-3 overflow-x-auto no-scrollbar -mx-0.5 px-0.5"
+      >
+        {indicator && (
+          <div
+            aria-hidden
+            className="absolute top-0 h-full rounded-lg bg-accent shadow-[0_0_14px_rgba(255,79,56,0.35)] transition-[transform,width] duration-300 ease-out"
+            style={{
+              width: indicator.width,
+              transform: `translateX(${indicator.left}px)`,
+            }}
+          />
+        )}
         {PLAYER_ROLES.map((r) => {
           const active = r === role;
           return (
             <button
               key={r}
+              ref={(el) => {
+                tabRefs.current[r] = el;
+              }}
               type="button"
               onClick={() => setRole(r)}
               aria-pressed={active}
               className={[
-                "font-mono text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition-colors shrink-0",
+                "relative z-10 font-mono text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition-colors duration-300 shrink-0",
                 active
-                  ? "bg-text-primary/[0.08] text-text-primary/80"
+                  ? "text-bg-primary"
                   : "text-text-primary/30 hover:text-text-primary/50",
               ].join(" ")}
             >
@@ -104,6 +139,20 @@ function GradeRow({ player: p, rank }: { player: GradeLeaderRow; rank: number })
       <span className="font-mono text-[12px] text-text-primary/25 w-4 shrink-0 tabular-nums">
         {rank}
       </span>
+
+      {/* Photo cutout — circular, ringed in the player's grade tier colour */}
+      <div
+        className="relative w-11 h-11 rounded-full overflow-hidden bg-text-primary/[0.03] shrink-0"
+        style={{ border: `1px solid ${colour}40` }}
+      >
+        {p.photo_url ? (
+          <Image src={p.photo_url} alt="" fill sizes="44px" className="object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-[15px] font-bold">
+            {p.name.charAt(0)}
+          </div>
+        )}
+      </div>
 
       <div className="flex-1 min-w-0">
         <p className="text-[14px] font-bold text-text-primary/85 truncate">

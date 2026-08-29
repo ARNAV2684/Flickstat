@@ -23,7 +23,7 @@
  */
 
 import type { LeagueId } from "@/lib/constants/leagues";
-import { useLeagues } from "@/lib/home/league-scope";
+import { useLeagues, useLeagueScope } from "@/lib/home/league-scope";
 import { RippleButton } from "@/components/ui/ripple-button";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +52,18 @@ export function LeagueFilter({
   showLogo = false,
 }: Props) {
   const leagues = useLeagues();
+  /**
+   * Marks the pill you just picked while its page is still loading. The active
+   * pill already paints on the click frame (the provider sets its selection
+   * optimistically), but on a slow switch nothing else on the page moves for a
+   * moment, which reads as a dead click -- and the impulse to click again is
+   * what surfaced the dropped-navigation race the provider now guards against.
+   * A pulse on the pill you chose says the click landed.
+   *
+   * Outside a provider this is always false, so the standalone fallback path
+   * described in useLeagueScope is unaffected.
+   */
+  const { isSwitching } = useLeagueScope();
 
   if (variant === "compact") {
     return (
@@ -84,6 +96,7 @@ export function LeagueFilter({
                 active
                   ? "font-extrabold text-text-primary"
                   : "font-semibold text-text-primary/35 hover:text-text-primary/65 hover:bg-text-primary/[0.03]",
+                active && isSwitching && "animate-pulse",
               )}
               style={
                 active
@@ -130,6 +143,7 @@ export function LeagueFilter({
               active
                 ? "font-extrabold text-text-primary"
                 : "font-semibold text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.04]",
+              active && isSwitching && "animate-pulse",
             )}
             style={
               active
