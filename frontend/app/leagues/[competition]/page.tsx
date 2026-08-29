@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -28,6 +27,16 @@ import { HomeContent } from "./home-content";
  * the hub. The hub's sections would otherwise each render their own empty
  * state, which reads as breakage rather than as a season that hasn't kicked
  * off.
+ *
+ * LOADING IS NOT HANDLED HERE ANY MORE.
+ *
+ * This used to wrap <HomeContent> in a <Suspense> with a centred spinner,
+ * because HomeContent was one async component that fetched the entire page
+ * before rendering anything. It now fetches per section, each behind its own
+ * boundary with a section-shaped skeleton, so there is nothing left for a
+ * page-wide fallback to do — and ./loading.tsx covers the client-side
+ * navigation that a league switch performs. A spinner also told the user
+ * nothing about what was coming; the skeletons do.
  */
 
 interface PageProps {
@@ -85,33 +94,7 @@ export default async function CompetitionHub({ params }: PageProps) {
     return <CompetitionPending competition={competition} />;
   }
 
-  return (
-    <Suspense fallback={<HubSkeleton competition={competition} />}>
-      <HomeContent competition={competition} competitions={competitions} />
-    </Suspense>
-  );
-}
-
-function HubSkeleton({ competition }: { competition: Competition }) {
-  return (
-    <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
-      <div className="text-center mb-6 md:mb-10">
-        <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
-          <span className="text-accent">flick</span>
-          <span className="text-text-primary/90">stat</span>
-        </h1>
-        <p className="text-[13px] text-text-primary/30 font-medium">
-          {competition.name}
-          {competition.current_season_label
-            ? ` · ${competition.current_season_label}`
-            : ""}
-        </p>
-      </div>
-      <div className="flex items-center justify-center py-16">
-        <div className="w-5 h-5 border-2 border-text-primary/10 border-t-text-primary/40 rounded-full animate-spin" />
-      </div>
-    </div>
-  );
+  return <HomeContent competition={competition} competitions={competitions} />;
 }
 
 /**
