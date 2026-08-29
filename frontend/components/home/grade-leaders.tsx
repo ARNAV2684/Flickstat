@@ -10,6 +10,7 @@ import {
   type PlayerRole,
 } from "@/lib/utils/grades-club";
 import type { GradeLeaderRow } from "@/lib/queries/grades";
+import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 /**
  * Flickstat Grades leaderboard, by role.
@@ -61,13 +62,15 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="font-mono text-[14px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="flex items-center gap-2 font-mono text-[14px] uppercase tracking-[2.5px] text-text-primary/25">
+          <LeagueTick />
           Flickstat Grades
         </p>
         <p className="font-mono text-[12px] text-text-primary/20 truncate">
           {scopeLabel}
         </p>
       </div>
+      <LeagueRule />
 
       {/* Role rail */}
       <div
