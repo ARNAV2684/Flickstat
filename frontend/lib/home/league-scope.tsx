@@ -50,7 +50,9 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -165,7 +167,30 @@ export function LeagueScopeProvider({
   const [selected, setSelected] = useState<LeagueId>(routeLeague);
 
   /**
-   * Route wins, always.
+   * The league we most recently asked the router for. A ref, not state --
+   * it must not itself trigger a render, only let the sync block below tell
+   * an expected commit apart from a stray one.
+   *
+   * WHY THIS EXISTS: "route wins, always" (below) is only safe if commits
+   * arrive in the order they were requested. They don't always. Clicking
+   * La Liga then Premier League before the first push lands fires TWO
+   * overlapping `router.push` calls, and nothing guarantees the second
+   * (Premier League) resolves before the first (La Liga) does — if La
+   * Liga's response is simply slower, it can land LAST and win, silently
+   * dragging the page back to the league the user clicked AWAY from. That
+   * is the "switch back and forth and it settles on the wrong one, pill and
+   * page briefly disagreeing" bug: a stale commit accepted as truth. This
+   * ref is compared against the incoming route in the sync block so a
+   * late, superseded commit can be recognised as stale instead of
+   * swallowed as ground truth.
+   */
+  const requestedRef = useRef<LeagueId>(routeLeague);
+
+  /**
+   * Route wins, always -- UNLESS a commit arrives that contradicts a
+   * navigation we're still actively waiting on (see `requestedRef` above),
+   * in which case it's a stale, out-of-order commit and we hold the pill on
+   * what was actually requested while the effect below re-issues the push.
    *
    * The adjust-state-during-render pattern (React's documented alternative to
    * a useEffect for "reset state when a prop changes"). Both leagues are the
@@ -178,8 +203,32 @@ export function LeagueScopeProvider({
   const [syncedTo, setSyncedTo] = useState(initialLeague);
   if (syncedTo !== initialLeague) {
     setSyncedTo(initialLeague);
-    setSelected(routeLeague);
+    if (isSwitching && requestedRef.current !== routeLeague) {
+      setSelected(requestedRef.current);
+    } else {
+      // Either the commit we were waiting for, or the route changed for a
+      // reason outside this hook (first load, back/forward, a shared
+      // link) -- trust it, and make it the new baseline for race detection.
+      requestedRef.current = routeLeague;
+      setSelected(routeLeague);
+    }
   }
+
+  /**
+   * Fires the actual correction: if we're still mid-switch and the route
+   * just committed to something other than what we asked for, re-push the
+   * real target. Has to live in an effect rather than the render block
+   * above -- `router.push` is a side effect, not a state update, and isn't
+   * safe to run during render.
+   */
+  useEffect(() => {
+    if (isSwitching && requestedRef.current !== routeLeague) {
+      const target = requestedRef.current;
+      startSwitch(() => {
+        router.push(`/leagues/${target}`, { scroll: false });
+      });
+    }
+  }, [routeLeague, isSwitching, router]);
 
   const leagues = useMemo(
     () =>
@@ -221,6 +270,11 @@ export function LeagueScopeProvider({
         // the in-flight navigation to win. That is the original bug, one level
         // down.
         if (id === routeLeague && !isSwitching) return;
+
+        // Record what we're actually asking for BEFORE pushing, so a stale
+        // commit from a superseded earlier push can be told apart from the
+        // one we're waiting on (see `requestedRef` above).
+        requestedRef.current = id;
 
         // Inside a transition so `isSwitching` stays true for the whole
         // navigation rather than just the click.

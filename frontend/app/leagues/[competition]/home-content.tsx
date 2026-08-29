@@ -158,13 +158,25 @@ export function HomeContent({
         initialLeague={initialLeague}
       >
         <div className="space-y-8 md:space-y-10">
-          {/* 1 ── Gameweek Leader Cards ── */}
-          <Suspense fallback={<WeeklyPerformersSkeleton />}>
+          {/* 1 ── Gameweek Leader Cards ──
+              The `key` on every league-scoped boundary below is load-bearing,
+              not decorative. `setLeague` navigates inside `startTransition`
+              (lib/home/league-scope.tsx) so React deliberately keeps the OLD
+              league's content on screen during the switch instead of showing
+              these Suspense fallbacks — that's what `isSwitching` is normally
+              for. Keying each boundary to the route's `code` forces React to
+              treat a league switch as fresh content rather than an update, so
+              it remounts and shows the skeleton again even mid-transition.
+              Each key is prefixed per section — they're siblings under the
+              same parent, and React requires keys to be unique only among
+              siblings, so seven boundaries all keyed to the same bare `code`
+              collided ("two children with the same key, EPL"). */}
+          <Suspense key={`weekly-${code}`} fallback={<WeeklyPerformersSkeleton />}>
             <TopPerformersSection code={code} />
           </Suspense>
 
           {/* 2+3 ── Results + what's next (one full-width Matchweek panel) ── */}
-          <Suspense fallback={<FixturesSkeleton />}>
+          <Suspense key={`fixtures-${code}`} fallback={<FixturesSkeleton />}>
             <MatchweekSection
               code={code}
               competitionName={competition.name}
@@ -173,12 +185,12 @@ export function HomeContent({
           </Suspense>
 
           {/* 4 ── Table (standings + last-5 form, merged into one wide table) ── */}
-          <Suspense fallback={<TableSkeleton />}>
+          <Suspense key={`table-${code}`} fallback={<TableSkeleton />}>
             <TableSection code={code} />
           </Suspense>
 
           {/* 5 ── Flickstat Grades: role leaderboard + season tiers ── */}
-          <Suspense fallback={<GradesSkeleton />}>
+          <Suspense key={`grades-${code}`} fallback={<GradesSkeleton />}>
             <GradesSection
               code={code}
               season={gradeSeason}
@@ -193,16 +205,17 @@ export function HomeContent({
               queries, and pairing them would hold the finished one hostage to
               the slower one for no reason. */}
           <div className="space-y-8">
-            <Suspense fallback={<GoldenBootSkeleton />}>
+            <Suspense key={`goldenboot-${code}`} fallback={<GoldenBootSkeleton />}>
               <GoldenBootSection code={code} />
             </Suspense>
-            <Suspense fallback={<XgSplitsSkeleton />}>
+            <Suspense key={`xg-${code}`} fallback={<XgSplitsSkeleton />}>
               <XgSection code={code} />
             </Suspense>
           </div>
 
           {/* 8 ── Season Player Comparison (constrained width on desktop) ── */}
           <Suspense
+            key={`scatter-${code}`}
             fallback={
               <div className="lg:max-w-3xl lg:mx-auto">
                 <ScatterSkeleton />
