@@ -15,39 +15,24 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
  * the World Cup archive is complete and correct — blocking the whole product
  * to caveat one section would cost more than it protects.
  *
- * Shown once per browser session (sessionStorage), so a visitor reading four
- * pages sees it once, but someone returning tomorrow — while the caveat is
- * still true — sees it again. A persistent dismissal would outlive the
- * maintenance window it describes.
+ * Shown on every page load. Dismissing it lasts only until the next full load
+ * — refresh, a typed URL, a hard navigation — because the caveat it carries is
+ * still true on the next visit, and a dismissal that outlived the maintenance
+ * window would quietly stop warning people while the data was still provisional.
+ *
+ * It does NOT reappear on client-side navigation within a visit, which would be
+ * unusable: the dismissal lives in a module-level flag, and that module is
+ * re-evaluated on a real page load but persists while the SPA is running.
  *
  * REMOVE THIS COMPONENT (and its mount in app/layout.tsx) once the 2026/27
  * ingest is complete. It is deliberately self-contained so that deletion is
  * a two-line change.
  */
 
-const SESSION_KEY = "flickstat:maintenance-notice-seen";
-
-/** sessionStorage throws in some privacy modes — never let that break the page. */
-function alreadySeen(): boolean {
-  try {
-    return window.sessionStorage.getItem(SESSION_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markSeen(): void {
-  try {
-    window.sessionStorage.setItem(SESSION_KEY, "1");
-  } catch {
-    /* no-op — worst case the notice shows again this session */
-  }
-}
-
 /* ── Visibility as an external store ──────────────────────────────────────
-   "Has this session seen the notice?" lives in sessionStorage, not in React,
-   so it is read through useSyncExternalStore rather than pulled into state by
-   a mount effect. Two things fall out of that for free:
+   "Has this page load seen the notice?" lives outside React, so it is read
+   through useSyncExternalStore rather than pulled into state by a mount effect.
+   Two things fall out of that for free:
 
    - `getServerSnapshot` returns false, so the dialog is never in the
      prerendered HTML. Pages here are cached with `cacheLife("max")`, and a
@@ -65,7 +50,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 function getSnapshot(): boolean {
-  return !dismissedThisPageLoad && !alreadySeen();
+  return !dismissedThisPageLoad;
 }
 
 /** Never render during SSR — see the note above about cached HTML. */
@@ -78,7 +63,6 @@ export function MaintenanceNotice() {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const dismiss = useCallback(() => {
-    markSeen();
     dismissedThisPageLoad = true;
     listeners.forEach((l) => l());
   }, []);
