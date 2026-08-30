@@ -1,8 +1,19 @@
 import Link from "next/link";
-import type { PlayerSeason } from "@/lib/queries/player";
 
 /**
- * The season a player profile is showing, and how to change it.
+ * The shape any season list needs to drive this switcher. PlayerSeason and
+ * TeamSeason both satisfy it structurally (PlayerSeason carries extra
+ * events/has_events fields this component never reads).
+ */
+export interface SeasonOption {
+  competition_code: string;
+  season_start_year: number;
+  season_label: string;
+  matches: number;
+}
+
+/**
+ * The season a player or team profile is showing, and how to change it.
  *
  * WHY THIS IS A LINK AND NOT CLIENT STATE
  *
@@ -28,7 +39,7 @@ export function SeasonSwitcher({
   activeYear,
   className,
 }: {
-  seasons: PlayerSeason[];
+  seasons: SeasonOption[];
   activeYear: number;
   className?: string;
 }) {

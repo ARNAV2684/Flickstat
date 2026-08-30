@@ -23,6 +23,15 @@ export interface TeamProfile extends Team {
   match_names: string[];
 }
 
+/** Row shape returned by get_team_seasons() -- drives the team page's season switcher. */
+export interface TeamSeason {
+  competition_code: string;
+  competition_name: string;
+  season_start_year: number;
+  season_label: string;
+  matches: number;
+}
+
 export interface TeamSquadPlayer {
   lens_player_id: string;
   name: string;

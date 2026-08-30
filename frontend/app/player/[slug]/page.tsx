@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
-import { SeasonSwitcher } from "@/components/player/season-switcher";
+import { SeasonSwitcher } from "@/components/season-switcher";
 import { getCompareCandidates } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { classifyPosition, longToShort } from "@/lib/utils/position";
