@@ -5,6 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
 import type { MatchWithTeams } from "@/types/team";
+import type { Competition } from "@/lib/queries/competitions";
+import { LEAGUE_CRESTS, isLeagueId } from "@/lib/constants/leagues";
+
+/** A row from get_matches_by_month, which now labels its own competition. */
+type CalendarMatch = MatchWithTeams & { competition_code: string | null };
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -24,8 +29,10 @@ function formatDay(iso: string): string {
 }
 
 /** Group matches by date */
-function groupByDate(matches: MatchWithTeams[]): [string, MatchWithTeams[]][] {
-  const map = new Map<string, MatchWithTeams[]>();
+function groupByDate<T extends { match_date: string }>(
+  matches: T[],
+): [string, T[]][] {
+  const map = new Map<string, T[]>();
   for (const m of matches) {
     const arr = map.get(m.match_date) ?? [];
     arr.push(m);
@@ -34,31 +41,45 @@ function groupByDate(matches: MatchWithTeams[]): [string, MatchWithTeams[]][] {
   return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
 }
 
-export function MatchesClient() {
+export function MatchesClient({
+  competitions,
+}: {
+  /** Live competitions, in display order. Empty renders no filter at all. */
+  competitions: Competition[];
+}) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1); // 1-based
-  const [matches, setMatches] = useState<MatchWithTeams[]>([]);
+  const [matches, setMatches] = useState<CalendarMatch[]>([]);
   const [loading, setLoading] = useState(true);
+  /** null = every competition. */
+  const [competition, setCompetition] = useState<string | null>(null);
 
-  const fetchMatches = useCallback(async (yr: number, mo: number) => {
-    setLoading(true);
-    const { data, error } = await supabase.rpc("get_matches_by_month", {
-      yr,
-      mo,
-    });
-    if (error) {
-      console.error("getMatchesByMonth error:", error);
-      setMatches([]);
-    } else {
-      setMatches(data ?? []);
-    }
-    setLoading(false);
-  }, []);
+  // The competition is filtered in SQL rather than in the browser: a month is
+  // 50 matches today, but the calendar walks backwards through whole seasons
+  // and there is no reason to ship rows the page is about to discard.
+  const fetchMatches = useCallback(
+    async (yr: number, mo: number, comp: string | null) => {
+      setLoading(true);
+      const { data, error } = await supabase.rpc("get_matches_by_month", {
+        yr,
+        mo,
+        p_competition_code: comp,
+      });
+      if (error) {
+        console.error("getMatchesByMonth error:", error);
+        setMatches([]);
+      } else {
+        setMatches((data ?? []) as CalendarMatch[]);
+      }
+      setLoading(false);
+    },
+    [],
+  );
 
   useEffect(() => {
-    fetchMatches(year, month);
-  }, [year, month, fetchMatches]);
+    fetchMatches(year, month, competition);
+  }, [year, month, competition, fetchMatches]);
 
   function prevMonth() {
     if (month === 1) {
@@ -78,6 +99,9 @@ export function MatchesClient() {
     }
   }
 
+  const activeCompetition = competition
+    ? competitions.find((c) => c.code === competition) ?? null
+    : null;
   const grouped = groupByDate(matches);
   const played = matches.filter((m) => m.home_score !== null);
   const upcoming = matches.filter((m) => m.home_score === null);
@@ -90,9 +114,105 @@ export function MatchesClient() {
           Matches
         </h1>
         <p className="text-[11px] text-text-primary/25 font-medium">
-          EPL 2025/26 fixture calendar
+          {activeCompetition
+            ? `${activeCompetition.name} fixture calendar`
+            : "Premier League and La Liga fixture calendar"}
         </p>
       </div>
+
+      {/* Competition filter.
+          Rendered only when there is a genuine choice — one live competition
+          is not a filter, it is a label, and the heading above already says
+          which one. */}
+      {competitions.length > 1 && (
+        <div
+          role="group"
+          aria-label="Competition"
+          className="flex flex-wrap items-center justify-center gap-1.5 mb-4"
+        >
+          {[null, ...competitions.map((c) => c.code)].map((code) => {
+            const active = competition === code;
+            const meta = competitions.find((c) => c.code === code);
+            const accent = meta?.colour_primary ?? undefined;
+            // The crest registry is keyed on slug, and only competitions we
+            // have artwork for get one. Anything without falls back to its
+            // short label, so a new competition is legible before someone
+            // draws it a crest.
+            const crest =
+              meta && isLeagueId(meta.slug) ? LEAGUE_CRESTS[meta.slug] : null;
+            const label = meta?.name ?? "All competitions";
+
+            return (
+              <button
+                key={code ?? "all"}
+                type="button"
+                aria-pressed={active}
+                aria-label={label}
+                title={label}
+                onClick={() => setCompetition(code)}
+                className={[
+                  "inline-flex items-center justify-center rounded-full border transition-colors",
+                  crest ? "h-9 px-3" : "px-3 py-1.5",
+                  "font-mono text-[11px] uppercase tracking-[1.2px]",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
+                  active
+                    ? "border-text-primary/15 bg-text-primary/[0.07] font-extrabold text-text-primary"
+                    : "border-text-primary/[0.06] font-semibold text-text-primary/40 hover:bg-text-primary/[0.03] hover:text-text-primary/70",
+                ].join(" ")}
+                style={
+                  active && accent
+                    ? { backgroundColor: `${accent}1f`, borderColor: `${accent}66` }
+                    : undefined
+                }
+              >
+                {crest ? (
+                  <>
+                    {/* Letterboxed to a fixed 26px width at the crest's own
+                        height — each badge has a different natural aspect
+                        ratio, and a square box shrinks the flat ones to
+                        illegibility. Inactive crests are dimmed and
+                        desaturated rather than hidden, so the row still reads
+                        as a set of choices. */}
+                    <img
+                      src={crest.logo}
+                      alt=""
+                      width={26}
+                      height={crest.logoHeight}
+                      className={[
+                        "shrink-0 object-contain transition-[opacity,filter] duration-200",
+                        crest.logoDark ? "dark:hidden" : "",
+                      ].join(" ")}
+                      style={{
+                        width: 26,
+                        height: crest.logoHeight,
+                        opacity: active ? 1 : 0.5,
+                        filter: active ? "none" : "saturate(0.4)",
+                      }}
+                    />
+                    {crest.logoDark && (
+                      <img
+                        src={crest.logoDark}
+                        alt=""
+                        width={26}
+                        height={crest.logoHeight}
+                        className="hidden shrink-0 object-contain transition-[opacity,filter] duration-200 dark:block"
+                        style={{
+                          width: 26,
+                          height: crest.logoHeight,
+                          opacity: active ? 1 : 0.5,
+                          filter: active ? "none" : "saturate(0.4)",
+                        }}
+                      />
+                    )}
+                  </>
+                ) : (
+                  (meta?.short_label ?? meta?.name ?? "All")
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Month picker */}
       <div className="flex items-center justify-between mb-5 rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] px-2 py-2.5">
