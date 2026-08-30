@@ -30,7 +30,7 @@
  * disagree, and the fix is a hierarchy rather than a handshake -- the local
  * selection is an OPTIMISTIC guess that exists only to make the pill respond
  * on the click frame, and every committed navigation overwrites it with what
- * the route actually says. See `requestedRef` and the sync block below for the
+ * the route actually says. See `requested` and the sync block below for the
  * two specific ways they used to drift apart.
  *
  * THIS IS ALSO THE LEAGUE REGISTRY.
@@ -52,7 +52,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useTransition,
 } from "react";
@@ -180,15 +179,25 @@ export function LeagueScopeProvider({
    * dragging the page back to the league the user clicked AWAY from. That
    * is the "switch back and forth and it settles on the wrong one, pill and
    * page briefly disagreeing" bug: a stale commit accepted as truth. This
-   * ref is compared against the incoming route in the sync block so a
+   * value is compared against the incoming route in the sync block so a
    * late, superseded commit can be recognised as stale instead of
    * swallowed as ground truth.
    */
-  const requestedRef = useRef<LeagueId>(routeLeague);
+  /* State, deliberately, NOT a ref -- it is read during render (just below) to
+     decide which pill to show, and anything render reads to decide output is
+     state by definition. It was a ref, which tripped react-hooks' "cannot
+     access refs during render": React may start a render and throw it away
+     (Suspense, an interrupted concurrent render, StrictMode's double render),
+     and a ref mutated in a discarded render KEEPS that mutation. This value is
+     the baseline for detecting stale commits, so corrupting it reintroduces
+     exactly the pill/page disagreement it exists to prevent -- and this page
+     now renders under several Suspense boundaries, which makes discarded
+     renders more likely, not less. */
+  const [requested, setRequested] = useState<LeagueId>(routeLeague);
 
   /**
    * Route wins, always -- UNLESS a commit arrives that contradicts a
-   * navigation we're still actively waiting on (see `requestedRef` above),
+   * navigation we're still actively waiting on (see `requested` above),
    * in which case it's a stale, out-of-order commit and we hold the pill on
    * what was actually requested while the effect below re-issues the push.
    *
@@ -203,13 +212,13 @@ export function LeagueScopeProvider({
   const [syncedTo, setSyncedTo] = useState(initialLeague);
   if (syncedTo !== initialLeague) {
     setSyncedTo(initialLeague);
-    if (isSwitching && requestedRef.current !== routeLeague) {
-      setSelected(requestedRef.current);
+    if (isSwitching && requested !== routeLeague) {
+      setSelected(requested);
     } else {
       // Either the commit we were waiting for, or the route changed for a
       // reason outside this hook (first load, back/forward, a shared
       // link) -- trust it, and make it the new baseline for race detection.
-      requestedRef.current = routeLeague;
+      setRequested(routeLeague);
       setSelected(routeLeague);
     }
   }
@@ -222,13 +231,13 @@ export function LeagueScopeProvider({
    * safe to run during render.
    */
   useEffect(() => {
-    if (isSwitching && requestedRef.current !== routeLeague) {
-      const target = requestedRef.current;
+    if (isSwitching && requested !== routeLeague) {
+      const target = requested;
       startSwitch(() => {
         router.push(`/leagues/${target}`, { scroll: false });
       });
     }
-  }, [routeLeague, isSwitching, router]);
+  }, [routeLeague, isSwitching, requested, router]);
 
   const leagues = useMemo(
     () =>
@@ -273,8 +282,8 @@ export function LeagueScopeProvider({
 
         // Record what we're actually asking for BEFORE pushing, so a stale
         // commit from a superseded earlier push can be told apart from the
-        // one we're waiting on (see `requestedRef` above).
-        requestedRef.current = id;
+        // one we're waiting on (see `requested` above).
+        setRequested(id);
 
         // Inside a transition so `isSwitching` stays true for the whole
         // navigation rather than just the click.
