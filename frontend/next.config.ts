@@ -26,15 +26,28 @@ const nextConfig: NextConfig = {
      cross-origin parent, and `ALLOW-FROM` is unsupported in Chrome — either
      would silently block these origins in some browsers. frame-ancestors is
      honoured by all current browsers. */
-  /* `/` is the World Cup hub again (PL home content moved back out to
-     `/leagues/premier-league`). Permanently redirect the old `/worldcup` hub
-     URL to root so shared/indexed links keep working — WC sub-pages
-     (`/worldcup/group/*`, `/worldcup/bracket`, etc.) are unaffected, this only
-     matches the exact `/worldcup` path. */
+  /* `/` is the leagues surface and the World Cup hub lives at `/worldcup`.
+     Club football is the product now; the tournament is finished.
+
+     This used to redirect `/worldcup` -> `/` from the era when root WAS the
+     World Cup hub. Left in place it would have pointed the World Cup at the
+     leagues page — the exact inverse of the intent — and the symptom is
+     invisible in a typecheck: the route file exists, the build passes, and
+     `/worldcup` quietly serves the wrong page.
+
+     `/leagues` -> `/` replaces it. Handling that here rather than as a page
+     means it resolves before any rendering, and `/leagues` is in the bottom
+     nav, the desktop nav, the competition hub's back-link, and any bookmark
+     or shared link already out there. 308 rather than 307 because this is
+     permanent, and it tells crawlers to move `/leagues`'s ranking to `/`
+     rather than keep asking.
+
+     `/leagues/:competition` is untouched — only the exact `/leagues` path
+     matches. */
   async redirects() {
     return [
       {
-        source: "/worldcup",
+        source: "/leagues",
         destination: "/",
         permanent: true,
       },

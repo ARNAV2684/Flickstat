@@ -144,7 +144,7 @@ function CompetitionPending({ competition: c }: { competition: Competition }) {
       </p>
 
       <Link
-        href="/leagues"
+        href="/"
         className="inline-block text-[13px] font-semibold px-4 py-2 rounded-lg border border-text-primary/[0.08] text-text-primary/50 hover:text-text-primary/80 hover:border-text-primary/[0.14] transition-colors"
       >
         All leagues
