@@ -251,19 +251,24 @@ def load_ws_lineup_only_players(known_ids: set[str]) -> list[dict]:
     # events is exactly the set that needs fixing. An unused substitute who
     # later comes on is picked up the next time the resolver runs, which is
     # every pipeline run.
-    played: set[str] = set()
-    offset = 0
-    while True:
-        res = (supabase.table("raw_whoscored_events_players")
-               .select("player_id_ws")
-               .not_.is_("player_id_ws", "null")
-               .range(offset, offset + 999).execute())
-        if not res.data:
-            break
-        played.update(str(r["player_id_ws"]) for r in res.data)
-        if len(res.data) < 1000:
-            break
-        offset += 1000
+    # One DISTINCT, server-side.
+    #
+    # This paged the whole events table over PostgREST — 616k rows, a thousand
+    # at a time — to build a set of about a thousand ids. It worked and it took
+    # 3 minutes 21 seconds, growing with every matchweek, to answer a question
+    # the database can answer in 111ms. The rows were downloaded only to be
+    # thrown away.
+    #
+    # .range() past the 1000-row default because there are 991 distinct ids
+    # today and that ceiling would start silently truncating the set the moment
+    # a few more players appear — which would quietly reintroduce "Unknown" for
+    # whoever fell off the end.
+    res = (supabase.rpc("get_ws_player_ids_with_events")
+           .range(0, 99999).execute())
+    played: set[str] = {
+        str(r["player_id_ws"]) for r in (res.data or [])
+        if r.get("player_id_ws")
+    }
 
     rows: list[dict] = []
     offset = 0
