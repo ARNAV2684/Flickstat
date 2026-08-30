@@ -2,6 +2,7 @@
 
 import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
+import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 /**
  * "This Week's Top Performers" with a league filter.
@@ -40,11 +41,13 @@ export function WeeklyPerformers({ liveSlot, gameweekLabel }: Props) {
     <div>
       {/* Section header - title + gameweek window */}
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="flex items-center gap-2 font-mono text-[14px] uppercase tracking-[2.5px] text-text-primary/25">
+          <LeagueTick />
           This Week&apos;s Top Performers
         </p>
         <ScopeNote liveLabel={gameweekLabel} />
       </div>
+      <LeagueRule />
 
       {/* League filter - scrolls horizontally on mobile, matching the carousel */}
       <LeagueFilter

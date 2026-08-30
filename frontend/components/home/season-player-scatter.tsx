@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import type { SeasonScatterPlayer } from "@/types/player";
 import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
+import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 interface Props {
   /** Live Premier League population. Placeholder leagues swap it out below. */
@@ -547,7 +548,8 @@ export function SeasonPlayerScatter({ players: livePlayers }: Props) {
         {/* Title + league filter. The league name lives in the filter rather
             than the title, so the two can't drift out of sync. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3.5">
-          <div className="flex items-baseline gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <LeagueTick />
             <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
               Season Player Comparison &middot; 2025/26
             </p>
@@ -559,6 +561,7 @@ export function SeasonPlayerScatter({ players: livePlayers }: Props) {
             label="Filter the player comparison by league"
           />
         </div>
+        <LeagueRule className="mb-2.5" />
 
         <p className="text-[12.5px] text-text-primary/55 font-medium leading-snug mb-1">
           Compare every player on any two metrics. Tap a story preset to jump to a narrative, or pick your own axes.

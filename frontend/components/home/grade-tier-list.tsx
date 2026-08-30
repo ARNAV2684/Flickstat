@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { TIER_COLOUR, type GradeTier } from "@/lib/utils/wc/grades";
 import type { GradeTierGroup } from "@/lib/queries/grades";
+import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 /**
  * Season tier list, built from Flickstat Grades.
@@ -47,13 +48,15 @@ export function GradeTierList({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+          <LeagueTick />
           Season Tiers
         </p>
         <p className="font-mono text-[11px] text-text-primary/20 truncate">
           {scopeLabel}
         </p>
       </div>
+      <LeagueRule />
 
       <div className="space-y-1.5">
         {visible.map((row) => (

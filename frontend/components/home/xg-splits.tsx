@@ -7,6 +7,7 @@ import type { XgTableRow } from "@/types/team";
 import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { LeagueTick } from "@/components/home/league-accent";
 
 /**
  * xG Performance — a full-width sortable table, one row per team.
@@ -163,7 +164,8 @@ export function XgSplits({ xgTable }: Props) {
       {/* Header — title + league filter. Wraps to two lines on narrow phones
           rather than squeezing the filter rail. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-1.5">
-        <p className="font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
+        <p className="flex items-center gap-2 font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
+          <LeagueTick />
           xG Performance
         </p>
         <LeagueFilter
@@ -187,7 +189,7 @@ export function XgSplits({ xgTable }: Props) {
       <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {/* Controls — scale toggle on the left, the ▲/▼ key on the right. The
             key lives here once instead of being re-stated on all 40 cells. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 border-b border-text-primary/[0.05]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 border-b border-(--league-hairline)">
           <div
             role="group"
             aria-label="Scale the numbers by totals or per match"

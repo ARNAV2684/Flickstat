@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { StandingsRow, FormTableRow } from "@/types/team";
 import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
+import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 /**
  * Table — league standings at a glance, now carrying the last-5 form guide
@@ -79,7 +80,8 @@ export function TitleRace({ standings, formTable = [] }: Props) {
       {/* Header — title + league filter. Wraps to two lines on narrow phones
           rather than squeezing the filter rail. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
-        <div className="flex items-baseline gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <LeagueTick />
           <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
             Table
           </p>
@@ -94,6 +96,7 @@ export function TitleRace({ standings, formTable = [] }: Props) {
           label="Filter the table by league"
         />
       </div>
+      <LeagueRule />
 
       <div
         className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden"
