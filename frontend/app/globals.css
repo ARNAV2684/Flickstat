@@ -17,6 +17,40 @@
   --color-world-cup-country-france: #002654;
   --color-world-cup-country-argentina: #74ACDF;
 
+  /* League brand palettes — official colours, straight from each league's
+     brand guidelines. Fixed values: these are the marks themselves, so they
+     do NOT change between light and dark. For anything that has to stay
+     legible on both themes, use the --color-league-* tokens below instead,
+     which resolve per-theme inside a .league-* scope. */
+  /* Premier League */
+  --color-epl-purple: #38003c;
+  --color-epl-purple-deep: #360d3a;
+  --color-epl-pink: #e90052;
+  --color-epl-green: #00ff85;
+  --color-epl-violet: #963cff;
+  /* LaLiga */
+  --color-laliga-coral: #FF4B44;
+  --color-laliga-black: #000000;
+  /* Serie A */
+  --color-seriea-azzurro: #0032A0;
+  --color-seriea-cyan: #2DE2FF;
+  --color-seriea-blue: #0373FF;
+  --color-seriea-navy: #1A1659;
+  --color-seriea-red: #E5002B;
+  --color-seriea-green: #00B74F;
+  /* Bundesliga */
+  --color-bundesliga-red: #DF0000;
+  --color-bundesliga-charcoal: #1F1F1F;
+
+  /* Active-league tokens — these resolve against whichever .league-* scope
+     wraps the element, so a component can be written once and re-skin itself
+     per competition (bg-league-primary, text-league-accent, …). */
+  --color-league-primary: var(--league-primary);
+  --color-league-accent: var(--league-accent);
+  --color-league-secondary: var(--league-secondary);
+  --color-league-ink: var(--league-ink);
+  --color-league-contrast: var(--league-contrast);
+
   /* Backgrounds — themed, values in :root / .dark below */
   --color-bg-primary: var(--fs-bg-primary);
   --color-bg-card: var(--fs-bg-card);
@@ -424,6 +458,130 @@ body.has-custom-cursor * {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   League theme scopes
+
+   Put `.league-<competitions.slug>` on any wrapper (a page shell, a card,
+   a filter row) and everything inside it resolves the generic --league-*
+   tokens to that competition's brand palette. The slugs match
+   competitions.slug / LeagueId in lib/constants/leagues.ts, so a route
+   param can be dropped straight into the class name.
+
+   Five tokens per league, and what each one is FOR:
+     --league-primary    the headline brand colour, on fills and rules
+     --league-accent     the highlight — badges, active states, emphasis
+     --league-secondary  the third colour, for charts / second series
+     --league-ink        structural dark: hairlines, wordmark-weight text
+     --league-contrast   text/iconography sitting ON --league-primary
+
+   Two things follow the house rules rather than the brand sheet:
+
+   1. Dark-theme lifts. Several of these marks are near-black by design
+      (LaLiga's wordmark #000, Bundesliga's #1F1F1F, Serie A's #1A1659,
+      the PL's #38003c) and vanish against --fs-bg-primary #1A1819. Each
+      .dark override swaps in the palette's own lighter member — the PL's
+      Electric Violet, Serie A's Energy Blue — never an invented hue. Same
+      principle as lightenIfVisible() in lib/utils/match-colors.ts.
+   2. Washes and glows are derived, not listed. --league-wash and
+      --league-glow color-mix the primary down to the ultra-low opacity
+      the EPL cards use (the `${colour}0c` pattern), so a new league gets
+      them for free from its primary.
+   ────────────────────────────────────────────────────────────────────── */
+
+/* Neutral fallback, so an unscoped or not-yet-themed competition (Ligue 1
+   until its palette lands) renders in the FlickStat accent rather than
+   collapsing to unresolved vars. */
+:root {
+  --league-primary: var(--color-accent);
+  --league-accent: var(--color-accent);
+  --league-secondary: var(--fs-text-secondary);
+  --league-ink: var(--fs-text-primary);
+  --league-contrast: #FFFFFF;
+}
+
+.league-premier-league {
+  --league-primary: #38003c;   /* Valentino purple */
+  --league-accent: #e90052;    /* Razzmatazz pink */
+  --league-secondary: #00ff85; /* Neon mint */
+  --league-ink: #360d3a;
+  --league-contrast: #ffffff;
+}
+.dark .league-premier-league {
+  /* #38003c is all but invisible on #1A1819 — Electric Violet is the
+     palette's own light member and keeps the purple identity. */
+  --league-primary: #963cff;
+  --league-ink: #ffffff;
+}
+
+.league-la-liga {
+  --league-primary: #FF4B44;   /* LaLiga coral red */
+  --league-accent: #FF4B44;
+  --league-secondary: #000000;
+  --league-ink: #000000;       /* the wordmark's dark slate */
+  --league-contrast: #FFFFFF;
+}
+.dark .league-la-liga {
+  /* The wordmark inverts to white on dark ground, per the brand sheet's
+     own negative-space treatment. */
+  --league-secondary: #FFFFFF;
+  --league-ink: #FFFFFF;
+}
+
+.league-serie-a {
+  --league-primary: #0032A0;   /* Azzurro blue */
+  --league-accent: #2DE2FF;    /* Energy blue, the diamond-A gradient top */
+  --league-secondary: #E5002B; /* Italian red border strip */
+  --league-ink: #1A1659;       /* Navy, core typography */
+  --league-contrast: #FFFFFF;
+}
+.dark .league-serie-a {
+  --league-primary: #0373FF;   /* gradient's lighter blue */
+  --league-ink: #FFFFFF;
+}
+
+.league-bundesliga {
+  --league-primary: #DF0000;   /* Bundesliga red */
+  --league-accent: #DF0000;
+  --league-secondary: #1F1F1F;
+  --league-ink: #1F1F1F;       /* dark slate / charcoal */
+  --league-contrast: #FFFFFF;
+}
+.dark .league-bundesliga {
+  --league-primary: #FF2A2A;   /* red lifted off the charcoal ground */
+  --league-secondary: #FFFFFF;
+  --league-ink: #FFFFFF;
+}
+
+/* .league-ligue-1 — palette pending, see Vedant. Until it is added the
+   :root fallback above renders it in the FlickStat accent. */
+
+/* Derived surfaces, shared by every scope. Written against --league-primary
+   so a new league needs no extra rules.
+     bg-[var(--league-wash)]     card / row wash  (the `${colour}0c` look)
+     bg-[var(--league-wash-lg)]  a touch stronger, for hover + active rows
+     border-[var(--league-hairline)]
+     bg-[var(--league-glow)]     hero radial, mirrors --wc-hero-glow
+
+   These MUST be declared on the scope elements themselves, not only on
+   :root. A custom property containing var() is substituted where it is
+   DECLARED, not where it is used — declared once on :root it would bake in
+   the fallback accent and every league would wash the same colour. The
+   attribute selector re-declares them on each .league-* element, where
+   --league-primary has already cascaded to that league's value (including
+   the .dark lift, since the cascade settles before substitution). */
+:root,
+[class*="league-"] {
+  --league-wash: color-mix(in srgb, var(--league-primary) 5%, transparent);
+  --league-wash-lg: color-mix(in srgb, var(--league-primary) 10%, transparent);
+  --league-hairline: color-mix(in srgb, var(--league-primary) 22%, transparent);
+  --league-gradient: linear-gradient(135deg, var(--league-primary), var(--league-accent));
+  --league-glow: radial-gradient(
+    ellipse 75% 55% at 50% -12%,
+    color-mix(in srgb, var(--league-primary) 14%, transparent),
+    transparent 60%
+  );
 }
 
 @layer base {

@@ -182,6 +182,7 @@ def resolve_matches(dry_run: bool = False,
     us_linked = 0
     us_orphan = 0
     scores_filled = 0
+    kickoffs_filled = 0
 
     # Phase 1: WS matches → canonical + WS external IDs + US cross-link
     log.info("")
@@ -256,6 +257,24 @@ def resolve_matches(dry_run: bool = False,
                     # every re-run reports filling the same scores again.
                     if res.data:
                         scores_filled += 1
+
+            # Kickoff time, on the same idempotent terms as the score above.
+            #
+            # This runs for matches that are ALREADY mapped, which is the only
+            # reason the existing 1,140 canonical rows ever get a time: they
+            # were inserted before kickoff_utc existed, so nothing else in this
+            # function would ever revisit them. is_("kickoff_utc", "null")
+            # means a re-run costs nothing and never overwrites a correction.
+            if ws.get("kickoff_utc"):
+                if lens_match_id is None:
+                    lens_match_id = lens_match_id_for("whoscored", ws_ext_id)
+                if lens_match_id:
+                    res = supabase.table("matches").update({
+                        "kickoff_utc": ws["kickoff_utc"],
+                    }).eq("lens_match_id", lens_match_id) \
+                      .is_("kickoff_utc", "null").execute()
+                    if res.data:
+                        kickoffs_filled += 1
             continue
 
         # Try to find matching US match
@@ -316,6 +335,7 @@ def resolve_matches(dry_run: bool = False,
         if adopted_id:
             supabase.table("matches").update({
                 "match_date": ws["match_date"],
+                "kickoff_utc": ws.get("kickoff_utc"),
                 "home_team": ws["home_team"],
                 "away_team": ws["away_team"],
                 "competition": ws.get("competition"),
@@ -346,6 +366,7 @@ def resolve_matches(dry_run: bool = False,
         # Insert canonical match
         match_row = supabase.table("matches").insert({
             "match_date": ws["match_date"],
+            "kickoff_utc": ws.get("kickoff_utc"),
             "home_team": ws["home_team"],
             "away_team": ws["away_team"],
             "competition": ws.get("competition"),
@@ -452,6 +473,7 @@ def resolve_matches(dry_run: bool = False,
     log.info(f"  US cross-linked:       {us_linked}")
     log.info(f"  US orphans (no WS):    {us_orphan}")
     log.info(f"  Scores filled from US: {scores_filled}")
+    log.info(f"  Kickoff times filled:  {kickoffs_filled}")
 
     if dry_run:
         log.info("")

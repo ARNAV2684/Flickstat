@@ -6,6 +6,7 @@ import type { PlayerWithStats } from "@/types/player";
 import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { LeagueTick } from "@/components/home/league-accent";
 
 /**
  * Golden Boot Race — "leader hero + chase" (design 1b).
@@ -82,7 +83,8 @@ export function GoldenBootRace({ scorers }: Props) {
     <div className="relative rounded-xl border border-text-primary/5 bg-[#0a0a0a] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
-        <p className="font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
+        <p className="flex items-center gap-2 font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
+          <LeagueTick />
           Golden Boot Race
         </p>
         <LeagueFilter
@@ -95,7 +97,7 @@ export function GoldenBootRace({ scorers }: Props) {
 
       {/* Leader hero */}
       <div
-        className="relative border-t border-text-primary/5"
+        className="relative border-t border-(--league-hairline)"
         style={{
           background: `linear-gradient(120deg, ${leaderColour}2e 0%, ${leaderColour}12 45%, rgba(255,255,255,0.01) 100%)`,
         }}
