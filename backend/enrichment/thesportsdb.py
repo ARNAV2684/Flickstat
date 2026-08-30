@@ -207,6 +207,51 @@ def upload_to_storage(bucket: str, path: str, data: bytes, content_type: str) ->
 
 # ─── PHASE 1: TEAM ENRICHMENT ──────────────────────────
 
+# Words that carry no identity in a club name, so two names differing only by
+# these are the same club. "de"/"del"/"da"/"do" are the Spanish and Portuguese
+# equivalents of "of" and matter as soon as coverage leaves England: we call
+# them "Racing Santander" and "Deportivo A Coruña", TheSportsDB files them as
+# "Racing de Santander" and "Deportivo de A Coruña".
+_NAME_FILLER = ("and", "of", "the", "de", "del", "da", "do")
+
+
+def _team_name_variants(value: str) -> tuple[str, str]:
+    """(normalized, normalized-minus-filler) for a club name."""
+    n = normalize_team(value or "")
+    loose = " ".join(w for w in n.split() if w not in _NAME_FILLER)
+    return n, loose
+
+
+def _team_name_matches(result: dict, *names: str) -> bool:
+    """Does a TSDB result's club name match any of the names we know?"""
+    t_norm, t_loose = _team_name_variants(result.get("strTeam", ""))
+    for candidate in names:
+        if not candidate:
+            continue
+        c_norm, c_loose = _team_name_variants(candidate)
+        if t_norm == c_norm or t_loose == c_loose:
+            return True
+    return False
+
+
+def _strict_team_match(result: dict, name: str, team: dict) -> bool:
+    """Name AND league AND country all agree with our own row for this club.
+
+    The league check is a substring because TheSportsDB qualifies by nation:
+    our "La Liga" sits inside their "Spanish La Liga", our "Premier League"
+    inside "English Premier League".
+    """
+    our_country = (team.get("country") or "").strip().lower()
+    our_league = (team.get("league") or "").strip().lower()
+    league_str = (result.get("strLeague") or "").lower()
+    country_str = (result.get("strCountry") or "").strip().lower()
+    if not (our_country and our_league):
+        return False
+    if our_league not in league_str or our_country != country_str:
+        return False
+    return _team_name_matches(result, name, *(team.get("_aliases") or []))
+
+
 def enrich_teams(dry_run: bool = False):
     """Phase 1: Fetch team crests, logos, and colours from TheSportsDB."""
     log.info("")
@@ -214,9 +259,43 @@ def enrich_teams(dry_run: bool = False):
     log.info("PHASE 1: Team Enrichment (TheSportsDB)")
     log.info("=" * 60)
 
-    # Load teams that need enrichment (badge_url IS NULL)
-    all_teams = paginated_load("teams", "lens_team_id, name, normalized_name, badge_url")
+    # Load teams that need enrichment (badge_url IS NULL).
+    #
+    # country and league come along because the TSDB matcher below verifies
+    # against them. They used to be hardcoded to England / Premier League,
+    # which meant this phase could only ever enrich English clubs — see the
+    # comment at the match block.
+    all_teams = paginated_load(
+        "teams", "lens_team_id, name, normalized_name, badge_url, country, league"
+    )
     teams_todo = [t for t in all_teams if not t.get("badge_url")]
+
+    # Attach every other name we know this club by.
+    #
+    # These are the whoscored/understat aliases migration 0079 wrote for the
+    # standings join — "Atletico Madrid", "Espanyol", "Osasuna", "Barcelona".
+    # They are exactly the short forms TheSportsDB files clubs under, so the
+    # rows that fixed the league table also fix crest matching. Nothing new is
+    # hand-maintained: add an alias once and both paths benefit.
+    alias_rows = paginated_load(
+        "team_external_ids", "lens_team_id, provider, provider_name"
+    )
+    aliases_by_team: dict[str, list[str]] = {}
+    for row in alias_rows:
+        if row.get("provider") not in ("whoscored", "understat"):
+            continue
+        alias = (row.get("provider_name") or "").strip()
+        if not alias:
+            continue
+        bucket = aliases_by_team.setdefault(row["lens_team_id"], [])
+        if alias not in bucket:
+            bucket.append(alias)
+
+    for t in teams_todo:
+        t["_aliases"] = [
+            a for a in aliases_by_team.get(t["lens_team_id"], [])
+            if a.lower() != (t.get("name") or "").lower()
+        ]
 
     # Load already-mapped TSDB team IDs
     mapped_team_ids, _ = load_already_mapped("thesportsdb")
@@ -238,59 +317,97 @@ def enrich_teams(dry_run: bool = False):
             stats["matched"] += 1
             continue
 
-        # Search TSDB — try original name first, then stripped name as fallback
-        results = tsdb_search_team(name)
-        time.sleep(TSDB_REQUEST_DELAY)
+        # Search every name this club is known by, and pool the results.
+        #
+        # Our canonical names come from Transfermarkt ("Atlético de Madrid",
+        # "RCD Espanyol Barcelona", "CA Osasuna"); TheSportsDB files the same
+        # clubs under short forms ("Atlético Madrid", "Espanyol", "Osasuna").
+        # Searching the canonical name alone left eight of twenty La Liga
+        # clubs unmatched.
+        #
+        # The short forms already exist: migration 0079 wrote them into
+        # team_external_ids as whoscored/understat aliases, for the standings
+        # join. The same rows answer this question, so nothing new is
+        # hand-maintained and a club fixed in one place is fixed in both.
+        #
+        # Pooling BEFORE matching is load-bearing, and Barcelona is why.
+        # TheSportsDB has two Spanish entries: "Barcelona" in La Liga (the
+        # club) and "FC Barcelona" in the División de Honor (an amateur side).
+        # Our canonical name is "FC Barcelona", so searching it alone
+        # exact-matches the wrong one and passes a country check. Pooling the
+        # alias "Barcelona" in and demanding a LEAGUE match across the whole
+        # pool picks the real club instead.
+        search_terms = [name]
+        for alias in (team.get("_aliases") or []):
+            if alias and alias not in search_terms:
+                search_terms.append(alias)
+
+        stripped = name
+        for sfx in (" FC", " AFC", " CF"):
+            if stripped.endswith(sfx):
+                stripped = stripped[:-len(sfx)].strip()
+                break
+        for pfx in ("AFC ", "FC "):
+            if stripped.startswith(pfx):
+                stripped = stripped[len(pfx):].strip()
+                break
+        # Also handle & in names (Brighton & Hove Albion → Brighton and Hove Albion)
+        if "&" in stripped:
+            stripped = stripped.replace("&", "and")
+        if stripped != name and stripped not in search_terms:
+            search_terms.append(stripped)
+
+        results = []
+        seen_ids = set()
+        for term in search_terms:
+            for r in (tsdb_search_team(term) or []):
+                tid = r.get("idTeam")
+                if tid and tid in seen_ids:
+                    continue
+                if tid:
+                    seen_ids.add(tid)
+                results.append(r)
+            time.sleep(TSDB_REQUEST_DELAY)
+            # Stop early once a strict league+country candidate is in the pool.
+            if any(_strict_team_match(r, name, team) for r in results):
+                break
 
         if not results:
-            # Strip FC/AFC suffixes and prefixes, try again
-            stripped = name
-            for sfx in (" FC", " AFC", " CF"):
-                if stripped.endswith(sfx):
-                    stripped = stripped[:-len(sfx)].strip()
-                    break
-            for pfx in ("AFC ", "FC "):
-                if stripped.startswith(pfx):
-                    stripped = stripped[len(pfx):].strip()
-                    break
-            # Also handle & in names (Brighton & Hove Albion → Brighton and Hove Albion)
-            if "&" in stripped:
-                stripped = stripped.replace("&", "and")
-
-            if stripped != name:
-                log.info(f"    Retrying with: '{stripped}'")
-                results = tsdb_search_team(stripped)
-                time.sleep(TSDB_REQUEST_DELAY)
-
-        if not results:
-            log.warning(f"    No TSDB results for '{name}'")
+            log.warning(f"    No TSDB results for '{name}' "
+                        f"(tried {len(search_terms)}: {', '.join(search_terms)})")
             stats["failed"] += 1
             continue
 
-        # Match: normalize name + check league + country
-        matched = None
-        norm_ours = normalize_team(name)
-        # Also strip common words for looser matching
-        norm_ours_loose = " ".join(w for w in norm_ours.split() if w not in ("and", "of", "the"))
+        # Match over the POOLED results, strongest rule first.
+        #
+        # Strict (name + league + country) is tried across every result from
+        # every search term before any weaker rule sees a single row. That
+        # ordering is what stops "FC Barcelona" (División de Honor) beating
+        # "Barcelona" (La Liga) just because it was searched first.
+        our_country = (team.get("country") or "").strip().lower()
+        aliases = team.get("_aliases") or []
 
-        for r in results:
-            norm_tsdb = normalize_team(r.get("strTeam", ""))
-            norm_tsdb_loose = " ".join(w for w in norm_tsdb.split() if w not in ("and", "of", "the"))
-            league_str = (r.get("strLeague", "") or "").lower()
-            league_ok = "premier league" in league_str
-            country_ok = (r.get("strCountry", "") or "").lower() == "england"
-
-            name_match = (norm_tsdb == norm_ours or norm_tsdb_loose == norm_ours_loose)
-            if name_match and league_ok and country_ok:
-                matched = r
-                break
+        matched = next(
+            (r for r in results if _strict_team_match(r, name, team)), None
+        )
 
         if not matched:
-            # Fallback: just name match (some TSDB entries have different league strings)
+            # Fallback for clubs TheSportsDB files under a different league
+            # string (cup sides, second-tier spellings, "_Retired" entries).
+            #
+            # Country is still required. The original code dropped BOTH guards
+            # here and matched on name alone, which is how a name collision
+            # becomes the wrong crest -- TheSportsDB has a Deportivo in
+            # Colombia and Mexico, a Racing in Argentina. A wrong crest is
+            # worse than a missing one, because nothing downstream ever
+            # questions it.
             for r in results:
-                norm_tsdb = normalize_team(r.get("strTeam", ""))
-                norm_tsdb_loose = " ".join(w for w in norm_tsdb.split() if w not in ("and", "of", "the"))
-                if norm_tsdb == norm_ours or norm_tsdb_loose == norm_ours_loose:
+                country_str = (r.get("strCountry") or "").strip().lower()
+                if not our_country or country_str != our_country:
+                    continue
+                if _team_name_matches(r, name, *aliases):
+                    log.info(f"    Matched on name+country (league differed: "
+                             f"{r.get('strLeague')!r})")
                     matched = r
                     break
 
@@ -759,11 +876,13 @@ def _retired_crossover(matched: dict, all_results: list[dict]) -> dict:
     return matched  # No active twin found, use retired as-is
 
 
-def enrich_players(dry_run: bool = False):
+def enrich_players(dry_run: bool = False, refresh: bool = False):
     """Phase 2: Fetch player photos from TheSportsDB.
 
     7-pass name+DOB matching pipeline with particle strip retry,
     mononym→full name retry, and retired→active crossover for images.
+
+    refresh=True re-fetches players who ALREADY have a photo. See below.
     """
     log.info("")
     log.info("=" * 60)
@@ -775,7 +894,23 @@ def enrich_players(dry_run: bool = False):
         "players",
         "lens_player_id, name, date_of_birth, nationality, photo_url"
     )
-    players_todo = [p for p in all_players if not p.get("photo_url")]
+
+    # Without --refresh this only ever visits players with NO photo, which
+    # means a photo, once stored, is never revisited. Two things break under
+    # that rule and both are live right now:
+    #
+    #   a transferred player keeps his old club's shirt indefinitely, and
+    #   EVERY player keeps last season's kit, because 26/27 kits changed for
+    #   all 43 clubs.
+    #
+    # So the refresh is not a transfers-only concern — it is the whole roster.
+    # It stays opt-in because it is the expensive path: ~2 API calls per
+    # player against a 1.5s delay, versus skipping them entirely.
+    if refresh:
+        players_todo = all_players
+        log.info("  REFRESH: re-fetching players that already have a photo")
+    else:
+        players_todo = [p for p in all_players if not p.get("photo_url")]
 
     # Load already-mapped TSDB player IDs
     _, mapped_player_ids = load_already_mapped("thesportsdb")
@@ -1706,6 +1841,9 @@ if __name__ == "__main__":
     parser.add_argument("--cartoons-only", action="store_true", help="Phase 2b only (cartoons for already-matched)")
     parser.add_argument("--retry-missing", action="store_true", help="Phase 2c: targeted retry for missing photos")
     parser.add_argument("--stats", action="store_true", help="Show enrichment state")
+    parser.add_argument("--refresh", action="store_true",
+                        help="Phase 2a: re-fetch players that already have a photo "
+                             "(new club, new season kit)")
     parser.add_argument("--dry-run", action="store_true", help="Preview without writing")
     args = parser.parse_args()
 
@@ -1714,7 +1852,7 @@ if __name__ == "__main__":
     elif args.teams_only:
         enrich_teams(dry_run=args.dry_run)
     elif args.players_only:
-        enrich_players(dry_run=args.dry_run)
+        enrich_players(dry_run=args.dry_run, refresh=args.refresh)
     elif args.cartoons_only:
         enrich_cartoons(dry_run=args.dry_run)
     elif args.retry_missing:
@@ -1722,5 +1860,5 @@ if __name__ == "__main__":
     else:
         # Full run: teams → missing photos → cartoons for all matched
         enrich_teams(dry_run=args.dry_run)
-        enrich_players(dry_run=args.dry_run)
+        enrich_players(dry_run=args.dry_run, refresh=args.refresh)
         enrich_cartoons(dry_run=args.dry_run)
