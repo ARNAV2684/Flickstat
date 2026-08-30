@@ -15,6 +15,10 @@ export type Profile = {
   display_name: string | null;
   avatar_url: string | null;
   is_anonymous: boolean;
+  /** Competition the home page opens on. Null until onboarding is done. */
+  favourite_competition_id: string | null;
+  /** The user's club. Collected at onboarding; nothing reads it yet. */
+  favourite_team_id: string | null;
 };
 
 export const getUser = cache(async () => {
@@ -32,7 +36,10 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
-    .select("id, username, display_name, avatar_url, is_anonymous")
+    .select(
+      "id, username, display_name, avatar_url, is_anonymous, " +
+        "favourite_competition_id, favourite_team_id",
+    )
     .eq("id", user.id)
     .maybeSingle<Profile>();
 

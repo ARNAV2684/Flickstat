@@ -247,6 +247,30 @@ export function LeagueScopeProvider({
     [competitions],
   );
 
+  /**
+   * Warm the other leagues' routes before anyone clicks one.
+   *
+   * The pills are buttons calling router.push, not <Link>s, so Next had no
+   * reason to prefetch anything — the whole hub (table, form guide, golden
+   * boot, scatter, fixtures) was requested only once the click landed, and you
+   * sat and watched it arrive.
+   *
+   * router.prefetch buys what a <Link> would prefetch on its own, without
+   * giving up the button semantics the filter needs: aria-pressed, the ripple,
+   * and the optimistic active state that makes the pill respond on the click
+   * frame. With two live leagues this is one background request per session,
+   * and Next dedupes and caches it.
+   *
+   * Live leagues only. A league with no data has no hub route to warm.
+   */
+  useEffect(() => {
+    for (const l of leagues) {
+      if (l.live && l.id !== routeLeague) {
+        router.prefetch(`/leagues/${l.id}`);
+      }
+    }
+  }, [leagues, routeLeague, router]);
+
   const value = useMemo<LeagueScope>(() => {
     const meta = (id: LeagueId) => leagues.find((l) => l.id === id);
     return {

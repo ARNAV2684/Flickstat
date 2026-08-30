@@ -161,6 +161,27 @@ const FORMATIONS: Record<string, Record<string, [number, number]>> = {
   },
 };
 
+/* ── Where each WhoScored position code naturally sits ──
+   Same coordinate space as the templates above: y=90 is the goalkeeper, y=12
+   the centre-forward, x=50 the middle, x=18/82 the touchlines.
+
+   This is the FULL set WhoScored emits, including the codes the templates
+   omit (DML/DMR/DMC, FWL/FWR), which is the point: when a code has no slot
+   named after it, this is what decides where the player belongs. An unknown
+   code lands in central midfield, the least-wrong place to be wrong. */
+const POSITION_ANCHOR: Record<string, [number, number]> = {
+  GK:  [50, 90],
+  DL:  [18, 72], DC:  [50, 73], DR:  [82, 72],
+  DML: [18, 58], DMC: [50, 58], DMR: [82, 58],
+  ML:  [18, 48], MC:  [50, 48], MR:  [82, 48],
+  AML: [22, 30], AMC: [50, 30], AMR: [78, 30],
+  FWL: [34, 14], FW:  [50, 13], FWR: [66, 14],
+};
+
+function positionAnchor(pos: string | null | undefined): [number, number] {
+  return POSITION_ANCHOR[(pos ?? "").toUpperCase()] ?? [50, 48];
+}
+
 /* ── Map WS position codes to template slot keys ──
    WhoScored uses: GK, DR, DC, DL, DMC, MC, MR, ML, AMC, AML, AMR, FW
    Templates use suffixes like DC_1, DC_2 for multiple players in same role.
@@ -197,15 +218,68 @@ function assignPlayersToSlots(
     }
   }
 
-  // If some players weren't assigned (position code mismatch), place them in remaining empty slots
+  // Whatever is left over is placed by WHERE THE PLAYER ACTUALLY PLAYS.
+  //
+  // This used to zip the two leftover lists together by array index:
+  //
+  //     for (let i = 0; i < unassigned.length && i < emptySlots.length; i++)
+  //       assigned.push({ player: unassigned[i], ...emptySlots[i] });
+  //
+  // which put whoever happened to come first in the array into whichever slot
+  // happened to come first in the template. Chelsea's 3-4-2-1 is the clearest
+  // case: the template names its slots MR/MC_1/MC_2/ML/AMR/AML, WhoScored
+  // reports Hato as DML, Gusto as DMR and Palmer and Rogers as AMC, so NONE of
+  // the four matched by name and all four fell through to the zip — putting
+  // the wing-backs ahead of the attacking midfielders.
+  //
+  // It is not a one-formation typo. WhoScored emits sixteen position codes and
+  // these templates were written for a subset, so DML/DMR (138 starters each),
+  // FWL/FWR (122 each) and DMC (921) can all miss a literal slot name and land
+  // here. Matching on the pitch position each code implies fixes every one of
+  // them at once, and leaves the exact-name pass above untouched as the
+  // preferred path.
   const unassigned = players.filter(
     (p) => !assigned.some((a) => a.player === p)
   );
   const emptySlots = slotEntries.filter(([k]) => !usedSlots.has(k));
 
-  for (let i = 0; i < unassigned.length && i < emptySlots.length; i++) {
-    const [, [x, y]] = emptySlots[i];
-    assigned.push({ player: unassigned[i], x, y });
+  const remaining = emptySlots.map(([, [x, y]]) => ({ x, y, taken: false }));
+
+  // Best pair first, rather than in list order: a greedy left-to-right walk
+  // would let the first player claim a slot a later, better-suited player
+  // needed. Eleven players is small enough that the exhaustive scan is free.
+  const pending = unassigned.map((player) => ({
+    player,
+    home: positionAnchor(player.position_ws),
+  }));
+
+  while (pending.length > 0 && remaining.some((s) => !s.taken)) {
+    let bestPlayer = -1;
+    let bestSlot = -1;
+    let bestDist = Infinity;
+
+    for (let pi = 0; pi < pending.length; pi++) {
+      const { home } = pending[pi];
+      for (let si = 0; si < remaining.length; si++) {
+        if (remaining[si].taken) continue;
+        const dx = remaining[si].x - home[0];
+        const dy = remaining[si].y - home[1];
+        // Vertical error matters more than horizontal: a right-back shown on
+        // the left is odd, a right-back shown as a striker is wrong.
+        const dist = dx * dx + dy * dy * 4;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestPlayer = pi;
+          bestSlot = si;
+        }
+      }
+    }
+
+    if (bestPlayer === -1 || bestSlot === -1) break;
+    const slot = remaining[bestSlot];
+    slot.taken = true;
+    assigned.push({ player: pending[bestPlayer].player, x: slot.x, y: slot.y });
+    pending.splice(bestPlayer, 1);
   }
 
   return assigned;

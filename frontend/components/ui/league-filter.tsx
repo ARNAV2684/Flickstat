@@ -8,9 +8,11 @@
  *
  *   variant="pills"    full league names, full-width row. For sections that own
  *                      the whole content column (Top Performers).
- *   variant="compact"  short codes in a single segmented rail, sized to sit on
- *                      the section-header line. For the half-width grid sections
- *                      where five full names would wrap or scroll.
+ *   variant="compact"  crests in a single segmented rail, sized to sit on the
+ *                      section-header line. For the half-width grid sections
+ *                      where full league names would wrap or scroll. It showed
+ *                      two-letter codes ("PL", "LAL") until a badge proved
+ *                      quicker to recognise and needs no learning.
  *
  * Design notes:
  * - The active state is carried by an accent tint + ring + weight bump, NOT by
@@ -26,6 +28,24 @@ import type { LeagueId } from "@/lib/constants/leagues";
 import { useLeagues, useLeagueScope } from "@/lib/home/league-scope";
 import { RippleButton } from "@/components/ui/ripple-button";
 import { cn } from "@/lib/utils";
+
+/**
+ * Crest size for the compact variant.
+ *
+ * The pills variant and the matches filter draw crests at 26px wide. This pill
+ * is 32px tall on mobile and 24px on desktop, so 26px would overflow the
+ * desktop one. 20px is the largest that clears it with breathing room.
+ *
+ * Height is scaled from each crest's own 26px height rather than fixed,
+ * because the badges have different aspect ratios — Bundesliga's is far
+ * flatter than Ligue 1's tall "1" — and a shared height would squash or
+ * stretch them. Same reasoning as logoHeight in lib/constants/leagues.ts.
+ */
+const COMPACT_CREST_W = 20;
+
+function compactCrestHeight(fullHeight: number): number {
+  return Math.round((fullHeight * COMPACT_CREST_W) / 26);
+}
 
 interface Props {
   value: LeagueId;
@@ -107,7 +127,58 @@ export function LeagueFilter({
                   : undefined
               }
             >
-              {l.short}
+              {l.logo ? (
+                <>
+                  {/* The crest rather than "PL" / "LAL". A badge is recognised
+                      without being learned, and the two-letter codes were the
+                      only place a league was still identified by an
+                      abbreviation.
+
+                      20px wide against the 26px used on the pills variant and
+                      the matches filter: this pill is 24px tall on desktop, so
+                      a full-size crest does not fit. Height scales with it so
+                      each badge keeps its own aspect ratio — they are not
+                      square, and a fixed box shrinks the flat ones to nothing.
+
+                      Inactive crests dim and desaturate rather than disappear,
+                      so the row still reads as a set of choices. */}
+                  <img
+                    src={l.logo}
+                    alt=""
+                    width={COMPACT_CREST_W}
+                    height={compactCrestHeight(l.logoHeight)}
+                    className={cn(
+                      "shrink-0 object-contain transition-[opacity,filter] duration-200",
+                      l.logoDark && "dark:hidden",
+                    )}
+                    style={{
+                      width: COMPACT_CREST_W,
+                      height: compactCrestHeight(l.logoHeight),
+                      opacity: active ? 1 : 0.5,
+                      filter: active ? "none" : "saturate(0.4)",
+                    }}
+                  />
+                  {l.logoDark && (
+                    <img
+                      src={l.logoDark}
+                      alt=""
+                      width={COMPACT_CREST_W}
+                      height={compactCrestHeight(l.logoHeight)}
+                      className="hidden shrink-0 object-contain transition-[opacity,filter] duration-200 dark:block"
+                      style={{
+                        width: COMPACT_CREST_W,
+                        height: compactCrestHeight(l.logoHeight),
+                        opacity: active ? 1 : 0.5,
+                        filter: active ? "none" : "saturate(0.4)",
+                      }}
+                    />
+                  )}
+                </>
+              ) : (
+                // A competition in the registry with no artwork yet still has
+                // to be pickable, so it falls back to its short code.
+                l.short
+              )}
             </button>
           );
         })}

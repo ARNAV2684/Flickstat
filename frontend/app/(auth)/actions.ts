@@ -78,3 +78,49 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
   redirect("/");
 }
+
+/**
+ * Save the favourite league (and club) chosen during onboarding.
+ *
+ * The league is what the home page opens on. The club is not read by anything
+ * yet — it is collected here because asking once, while someone is already
+ * answering questions, is cheap, and coming back for it later is not.
+ *
+ * Both are written as foreign keys to competitions/teams rather than codes or
+ * names, so adding the Bundesliga later needs no change here, and a renamed
+ * club does not orphan a preference.
+ *
+ * profiles carries a self-update RLS policy (auth.uid() = id), so this cannot
+ * write to anyone else's row even if the id were tampered with — the update is
+ * scoped by the session, not by anything the form sends.
+ */
+export async function saveFavourites(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const competitionId = String(formData.get("competition_id") ?? "").trim();
+  const teamIdRaw = String(formData.get("team_id") ?? "").trim();
+  const next = sanitizeNext(formData.get("next"));
+
+  if (!competitionId) return { error: "Pick a league to continue." };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      favourite_competition_id: competitionId,
+      // The club is optional: someone may follow a league without a side, and
+      // blocking onboarding on it would cost more than the field is worth.
+      favourite_team_id: teamIdRaw || null,
+    })
+    .eq("id", user.id);
+
+  if (error) return { error: error.message };
+
+  redirect(next);
+}
