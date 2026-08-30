@@ -8,7 +8,7 @@ import { siteOrigin } from "@/lib/auth/site-url";
  * Auth callback for both flows:
  *  - PKCE `code` (default email template, OAuth) → exchangeCodeForSession
  *  - `token_hash` + `type` (token-hash email template)  → verifyOtp
- * On success, first-time users (no username yet) are sent to /welcome to claim
+ * On success, first-time users (no favourite league yet) are sent to /welcome to pick
  * one; everyone else goes to `next` (same-origin only).
  */
 export async function GET(request: Request) {
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
   );
 }
 
-/** First-timers (no username) → /welcome; otherwise the requested next. */
+/** First-timers (no favourite league) → /welcome; otherwise the requested next. */
 async function destination(
   supabase: SupabaseClient,
   next: string,
@@ -65,10 +65,13 @@ async function destination(
   if (!user) return next;
   const { data: profile } = await supabase
     .from("profiles")
-    .select("username")
+    .select("favourite_competition_id")
     .eq("id", user.id)
     .maybeSingle();
-  if (!profile?.username) {
+  // The gate used to be a username, which existed for the World Cup
+  // prediction leaderboard. Nothing in club football displays one, so the
+  // question that actually earns a screen is which league to open on.
+  if (!profile?.favourite_competition_id) {
     return `/welcome?next=${encodeURIComponent(next)}`;
   }
   return next;

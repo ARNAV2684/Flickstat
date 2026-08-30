@@ -7,7 +7,7 @@ const navItems = [
   { label: "Home", href: "/" },
   { label: "Survivors", href: "/worldcup/bracket" },
   { label: "World Cup", href: "/worldcup" },
-  { label: "Leagues", href: "/" },
+  { label: "Leagues", href: "/leagues" },
   { label: "Search", href: "/search" },
 ];
 

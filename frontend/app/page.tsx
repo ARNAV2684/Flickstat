@@ -1,37 +1,34 @@
-import Link from "next/link";
-import Image from "next/image";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { getCompetitions, type Competition } from "@/lib/queries/competitions";
+import { getProfile } from "@/lib/auth/dal";
+import { HomeContent } from "./leagues/[competition]/home-content";
 
 /**
- * Leagues index.
+ * Home — the user's league.
  *
- * This page used to be a hardcoded list of six cards carrying hand-written
- * status strings — "Coming Q3 2026" for La Liga, "Researching" for European
- * competitions. Those dates were guesses when they were written and had
- * quietly become false: La Liga's squads are being ingested now, and nothing
- * on the page knew.
+ * The World Cup hub held `/` while the tournament was the product, and for a
+ * moment this was the leagues INDEX. Neither is right: a grid of two cards is
+ * a menu, not a home page, and it made everyone take a second tap to reach the
+ * thing they came for.
  *
- * Everything here is read from public.competitions instead. `has_data` is
- * derived in SQL from whether the competition-season actually has matches,
- * so a league lights up the moment its first scrape lands and no one has to
- * remember to flip a boolean. The accent colours and crests come from the
- * same table, which makes this page the one place they're rendered rather
- * than a fourth copy of the registry.
+ * So `/` renders a league hub directly. Which one is the user's choice,
+ * collected at onboarding (see app/(auth)/welcome). Signed out, or signed in
+ * without a preference, it is the first competition in display order — the
+ * Premier League today, and whatever the registry says tomorrow.
  *
- * Only competitions with data are listed. The page used to carry a "Coming
- * this season" rail for the rest, but those leagues were reachable from the
- * home-page filter and backed by a placeholder generator, so teasing them here
- * pointed at numbers we hadn't measured. The generator is deleted and the rail
- * with it: a competition appears once `has_data` is true, and not before.
+ * RENDERED, NOT REDIRECTED
  *
- * The two states are deliberately coarse — covered, or not yet. A finer
- * progress readout ("squads in, fixtures pending") would need per-competition
- * coverage counts that aren't trustworthy yet: team_competition_seasons still
- * carries relegated clubs for EPL 2026/27. Better a vague truth than a
- * precise fiction, which is what the old page was.
+ * The obvious shape is `redirect('/leagues/' + slug)`, and it is worse in two
+ * ways: every visitor pays a round trip before seeing anything, and the root
+ * URL — the one people type, share and link — would hold no content of its
+ * own. Rendering the same component keeps `/` a real page.
+ *
+ * The cost is that this content also lives at /leagues/premier-league, so the
+ * canonical below points there. One page, one canonical URL, and search
+ * engines are not asked to choose.
  */
-
 export const metadata: Metadata = {
   title: "FlickStat — Premier League & La Liga Analytics",
   description:
@@ -44,144 +41,43 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function HomePage() {
-  const competitions = await getCompetitions();
+/** The competition this visitor's home page should open on. */
+async function resolveHomeCompetition(
+  competitions: Competition[],
+): Promise<Competition | null> {
   const live = competitions.filter((c) => c.has_data);
+  if (live.length === 0) return null;
 
-  return (
-    <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-5">
-      <div className="text-center mb-6">
-        <h1 className="text-[18px] font-black tracking-tight text-text-primary/90 mb-0.5">
-          Leagues
-        </h1>
-        <p className="text-[12px] text-text-primary/30 font-medium">
-          {live.length > 0
-            ? `${live.length} covered · more on the way`
-            : "Coverage expanding across Europe."}
-        </p>
-      </div>
+  // getProfile returns null when signed out, which is the common case and not
+  // an error — it simply means we have no preference to honour.
+  const profile = await getProfile().catch(() => null);
+  const chosen = profile?.favourite_competition_id
+    ? live.find((c) => c.competition_id === profile.favourite_competition_id)
+    : null;
 
-      {live.length > 0 && (
-        <>
-          <SectionLabel>Covered</SectionLabel>
-          <div className="space-y-2.5 mb-6">
-            {live.map((c) => (
-              <LeagueCard key={c.code} competition={c} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {competitions.length === 0 && (
-        <p className="text-[13px] text-text-primary/30 text-center py-10">
-          League list unavailable right now.
-        </p>
-      )}
-    </div>
-  );
+  // A preference pointing at a competition that no longer has data falls back
+  // rather than rendering an empty hub.
+  return chosen ?? live[0];
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+export default function Home() {
   return (
-    <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
-      {children}
-    </p>
-  );
-}
-
-function LeagueCard({ competition: c }: { competition: Competition }) {
-  const accent = c.colour_primary ?? "#818CF8";
-
-  const card = (
-    <div
-      className={[
-        "rounded-[var(--radius-card)] border border-text-primary/[0.04]",
-        "bg-text-primary/[0.018] px-4 py-3.5 transition-colors",
-        c.has_data ? "hover:bg-text-primary/[0.035]" : "",
-      ].join(" ")}
-      style={{ borderLeft: `3px solid ${accent}${c.has_data ? "" : "30"}` }}
-    >
-      <div className="flex items-center gap-3">
-        <Crest competition={c} accent={accent} />
-
-        <div className="flex-1 min-w-0">
-          <p
-            className={[
-              "text-[14px] font-bold truncate",
-              c.has_data ? "text-text-primary/85" : "text-text-primary/70",
-            ].join(" ")}
-          >
-            {c.name}
-          </p>
-          <p className="text-[12px] text-text-primary/30 mt-0.5">
-            {c.has_data
-              ? `${c.current_season_label ?? ""} · ${c.match_count} matches`
-              : c.country ??
-                (c.kind === "continental_club" ? "Europe" : "")}
-          </p>
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-24">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-text-primary/10 border-t-text-primary/40" />
         </div>
-
-        <span
-          className="font-mono text-[11px] font-semibold shrink-0 px-2 py-1 rounded-md"
-          style={{
-            color: c.has_data ? `${accent}` : `${accent}99`,
-            background: `${accent}${c.has_data ? "1F" : "12"}`,
-          }}
-        >
-          {c.has_data ? "View" : "Soon"}
-        </span>
-      </div>
-    </div>
-  );
-
-  // Only a competition with data gets a link. A card that routes to an empty
-  // hub is worse than one that plainly says it isn't ready.
-  return c.has_data ? (
-    <Link href={`/leagues/${c.slug}`} className="block">
-      {card}
-    </Link>
-  ) : (
-    card
+      }
+    >
+      <HomeForViewer />
+    </Suspense>
   );
 }
 
-/**
- * League crest, falling back to a tinted monogram. The UCL has no crest in
- * the repo, and a broken <img> reads as a bug rather than a gap.
- */
-function Crest({
-  competition: c,
-  accent,
-}: {
-  competition: Competition;
-  accent: string;
-}) {
-  if (c.badge_url) {
-    return (
-      <Image
-        src={c.badge_url}
-        alt=""
-        width={24}
-        height={24}
-        className={[
-          "w-6 h-6 object-contain shrink-0",
-          c.has_data ? "" : "opacity-40 grayscale",
-        ].join(" ")}
-      />
-    );
-  }
+async function HomeForViewer() {
+  const competitions = await getCompetitions();
+  const competition = await resolveHomeCompetition(competitions);
+  if (!competition) notFound();
 
-  return (
-    <div
-      className="w-6 h-6 rounded-md shrink-0 flex items-center justify-center"
-      style={{ background: `${accent}1F` }}
-    >
-      <span
-        className="font-mono text-[9px] font-bold"
-        style={{ color: `${accent}CC` }}
-      >
-        {c.short_label ?? c.code.slice(0, 3)}
-      </span>
-    </div>
-  );
+  return <HomeContent competition={competition} competitions={competitions} />;
 }

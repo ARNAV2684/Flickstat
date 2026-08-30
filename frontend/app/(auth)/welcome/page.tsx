@@ -4,10 +4,27 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getProfile, getUser } from "@/lib/auth/dal";
-import { UsernameForm } from "@/components/auth/username-form";
+import { getCompetitions } from "@/lib/queries/competitions";
+import { supabase } from "@/lib/supabase/client";
+import {
+  FavouritesForm,
+  type OnboardingTeam,
+} from "@/components/auth/favourites-form";
 
+/**
+ * Onboarding.
+ *
+ * This used to ask for a username. That was for the World Cup prediction game,
+ * where a name had to sit on a leaderboard next to other people's. Club
+ * football has no such surface, so it was asking every new user to invent an
+ * identifier nothing would ever display.
+ *
+ * It asks for a favourite league instead — which the home page opens on — and
+ * a club, which nothing reads yet. Both earn a screen; a username no longer
+ * did.
+ */
 export const metadata: Metadata = {
-  title: "Choose your username · FlickStat",
+  title: "Pick your league · FlickStat",
   robots: { index: false },
 };
 
@@ -36,20 +53,45 @@ async function WelcomeContent({
   if (!user) redirect("/login");
 
   const { next } = await searchParams;
-  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const safeNext =
+    next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
   const profile = await getProfile();
-  // Already has a username → nothing to do here.
-  if (profile?.username) redirect(safeNext);
+  // Already chosen → nothing to do. Onboarding is a one-time gate, not a
+  // settings screen; changing it later belongs on the account page.
+  if (profile?.favourite_competition_id) redirect(safeNext);
 
-  const suggested = (user.email?.split("@")[0] ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, "")
-    .slice(0, 20);
+  const competitions = (await getCompetitions()).filter((c) => c.has_data);
+
+  // Clubs for every live competition, fetched once and filtered in the form.
+  // One request for ~40 rows beats a round trip per league.
+  const { data: teamRows } = await supabase
+    .from("team_competition_seasons")
+    .select(
+      "lens_team_id, teams!inner(name, badge_url), seasons!inner(start_year, competition_id)",
+    )
+    .eq("seasons.start_year", 2026);
+
+  const teams: OnboardingTeam[] = (teamRows ?? []).flatMap((row) => {
+    const team = row.teams as unknown as {
+      name: string;
+      badge_url: string | null;
+    } | null;
+    const season = row.seasons as unknown as { competition_id: string } | null;
+    if (!team || !season) return [];
+    return [
+      {
+        lens_team_id: row.lens_team_id as string,
+        name: team.name,
+        badge_url: team.badge_url,
+        competition_id: season.competition_id,
+      },
+    ];
+  });
 
   return (
     <>
-      <div className="mb-6 text-center">
+      <div className="mb-7 text-center">
         <Link
           href="/"
           aria-label="FlickStat home"
@@ -57,12 +99,19 @@ async function WelcomeContent({
         >
           <Image src="/logo.png" alt="FlickStat" width={56} height={56} priority />
         </Link>
-        <h1 className="text-[22px] font-semibold text-text-primary">Pick your username</h1>
-        <p className="mt-2 text-[14px] text-text-primary/55">
-          One last step — choose the handle you&apos;ll compete under.
+        <h1 className="text-[22px] font-semibold text-text-primary">
+          Make it yours
+        </h1>
+        <p className="mt-1.5 text-[13px] text-text-primary/45">
+          We&apos;ll open FlickStat on your league every time.
         </p>
       </div>
-      <UsernameForm suggested={suggested} next={safeNext} />
+
+      <FavouritesForm
+        competitions={competitions}
+        teams={teams}
+        next={safeNext}
+      />
     </>
   );
 }
