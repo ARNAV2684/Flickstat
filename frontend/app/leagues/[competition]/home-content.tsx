@@ -221,7 +221,10 @@ export function HomeContent({
               siblings, so seven boundaries all keyed to the same bare `code`
               collided ("two children with the same key, EPL"). */}
           <Suspense key={`weekly-${code}`} fallback={<WeeklyPerformersSkeleton />}>
-            <TopPerformersSection code={code} />
+            <TopPerformersSection
+              code={code}
+              seasonYear={competition.current_season_year}
+            />
           </Suspense>
 
           {/* 2+3 ── Results + what's next (one full-width Matchweek panel) ── */}
@@ -309,7 +312,13 @@ export function HomeContent({
    defensive actions for the card's viz thumb.
    ══════════════════════════════════════════════════════════════════════ */
 
-async function TopPerformersSection({ code }: { code: string }) {
+async function TopPerformersSection({
+  code,
+  seasonYear,
+}: {
+  code: string;
+  seasonYear: number | null;
+}) {
   const [gwShooter, gwCreator, gwDribbler, gwGoalkeeper, gwDefender] =
     await Promise.all([
       getGameweekTopShooter(7, code),
@@ -319,7 +328,15 @@ async function TopPerformersSection({ code }: { code: string }) {
       getGameweekTopDefender(7, code),
     ]);
 
-  /* Per-leader viz fetches (skip any missing leader). */
+  /* Per-leader viz fetches (skip any missing leader).
+
+     These five read raw event data, which spans every season we hold, so they
+     take the same competition-season scope the player page now uses. Without
+     it a gameweek leader's shot map drew this season's shots on top of last
+     season's — and last season has 38x more of them. */
+  const leaderScope = seasonYear
+    ? { competitionCode: code, seasonStartYear: seasonYear }
+    : null;
   const [
     shooterShots,
     creatorPasses,
@@ -327,20 +344,20 @@ async function TopPerformersSection({ code }: { code: string }) {
     gkTouches,
     defenderActions,
   ] = await Promise.all([
-    gwShooter?.player_id_us
-      ? getPlayerShots(gwShooter.player_id_us)
+    gwShooter?.player_id_us && leaderScope
+      ? getPlayerShots(gwShooter.player_id_us, leaderScope)
       : Promise.resolve([]),
-    gwCreator?.lens_player_id
-      ? getPlayerPasses(gwCreator.lens_player_id)
+    gwCreator?.lens_player_id && leaderScope
+      ? getPlayerPasses(gwCreator.lens_player_id, leaderScope)
       : Promise.resolve([]),
-    gwDribbler?.lens_player_id
-      ? getPlayerTouchEvents(gwDribbler.lens_player_id)
+    gwDribbler?.lens_player_id && leaderScope
+      ? getPlayerTouchEvents(gwDribbler.lens_player_id, leaderScope)
       : Promise.resolve([]),
-    gwGoalkeeper?.lens_player_id
-      ? getPlayerTouchEvents(gwGoalkeeper.lens_player_id)
+    gwGoalkeeper?.lens_player_id && leaderScope
+      ? getPlayerTouchEvents(gwGoalkeeper.lens_player_id, leaderScope)
       : Promise.resolve([]),
-    gwDefender?.lens_player_id
-      ? getPlayerDefensiveActions(gwDefender.lens_player_id)
+    gwDefender?.lens_player_id && leaderScope
+      ? getPlayerDefensiveActions(gwDefender.lens_player_id, leaderScope)
       : Promise.resolve([]),
   ]);
 

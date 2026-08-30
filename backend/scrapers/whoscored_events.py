@@ -234,12 +234,24 @@ def insert_match(match_row, home_score=None, away_score=None) -> None:
     Returns nothing — we use whoscored_match_id directly as FK in events,
     not a UUID.
     """
+    # soccerdata hands us a tz-aware UTC timestamp — read_schedule()["date"] is
+    # datetime64[ns, UTC], already converted from WhoScored's Europe/London
+    # startTime — so we do no timezone arithmetic of our own here.
+    #
+    # match_date takes the UTC calendar date EXPLICITLY rather than letting
+    # Postgres cast the full timestamp. That cast resolves against whatever the
+    # session timezone happens to be, which is a silent dependency: a late
+    # kickoff could land on either side of midnight depending on who ran the
+    # scraper. This was already true before kickoff_utc existed; naming the
+    # .date() makes it deterministic.
+    kickoff = match_row["date"] if pd.notna(match_row["date"]) else None
+
     payload = {
         "whoscored_match_id": int(match_row["game_id"]),
         "competition":        cfg().competition_name,
         "season":             cfg().season,
-        "match_date":         match_row["date"].isoformat()
-                              if pd.notna(match_row["date"]) else None,
+        "match_date":         kickoff.date().isoformat() if kickoff is not None else None,
+        "kickoff_utc":        kickoff.isoformat() if kickoff is not None else None,
         "home_team":          str(match_row["home_team"])
                               if pd.notna(match_row["home_team"]) else None,
         "away_team":          str(match_row["away_team"])

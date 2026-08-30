@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges } from "@/lib/queries/player";
+import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
+import { SeasonSwitcher } from "@/components/season-switcher";
 import { getCompareCandidates } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { classifyPosition, longToShort } from "@/lib/utils/position";
@@ -28,6 +29,8 @@ import { BackLink } from "@/components/match/back-link";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+  /** ?season=2025 — which season's data every panel below is scoped to. */
+  searchParams: Promise<{ season?: string }>;
 }
 
 // LAZY / ON-DEMAND ISR (deliberate — kept for the live club-football era, not just cold
@@ -78,14 +81,29 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function PlayerPage({ params }: PageProps) {
+export default async function PlayerPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
+  const { season } = await searchParams;
   const player = await getPlayerBySlug(slug);
   const roleGrade = await getPlayerRoleGrade(slug);
 
   if (!player) {
     notFound();
   }
+
+  // Every panel on this page is scoped to ONE competition-season, resolved
+  // once here and passed to all of them. Before this, the event-driven
+  // visualisations read every season we hold at once, so a Premier League
+  // player's shot map was 2025/26 and 2026/27 on the same canvas with last
+  // season outnumbering this one 38 to 1.
+  //
+  // An unrecognised ?season= falls back to the newest season the player has
+  // rather than rendering nothing — see resolvePlayerScope().
+  const seasons = await getPlayerSeasons(player.lens_player_id);
+  const scope = resolvePlayerScope(seasons, season);
+  const activeSeason = seasons.find(
+    (s) => s.season_start_year === scope?.seasonStartYear,
+  );
 
   const positionCategory = classifyPosition(player.positions_ws, player.position);
 
@@ -95,22 +113,22 @@ export default async function PlayerPage({ params }: PageProps) {
   // current player so cross-bucket comparisons (which the route would
   // refuse anyway) aren't even reachable from the UI.
   const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, longBalls, appearanceStats, teams, compareCandidates] = await Promise.all([
-    player.player_id_us ? getPlayerShots(player.player_id_us) : Promise.resolve([]),
-    getPlayerEventStats(player.lens_player_id),
-    getPlayerHeatmap(player.lens_player_id),
-    getPlayerTouchEvents(player.lens_player_id),
-    getPlayerPasses(player.lens_player_id),
-    getPlayerDefensiveActions(player.lens_player_id),
-    getPlayerRadar(player.lens_player_id),
-    getPlayerLongBallStats(player.lens_player_id),
-    getPlayerAppearanceStats(player.lens_player_id),
+    player.player_id_us && scope ? getPlayerShots(player.player_id_us, scope) : Promise.resolve([]),
+    scope ? getPlayerEventStats(player.lens_player_id, scope) : Promise.resolve(null),
+    scope ? getPlayerHeatmap(player.lens_player_id, scope) : Promise.resolve([]),
+    scope ? getPlayerTouchEvents(player.lens_player_id, scope) : Promise.resolve([]),
+    scope ? getPlayerPasses(player.lens_player_id, scope) : Promise.resolve([]),
+    scope ? getPlayerDefensiveActions(player.lens_player_id, scope) : Promise.resolve([]),
+    scope ? getPlayerRadar(player.lens_player_id, scope) : Promise.resolve(null),
+    scope ? getPlayerLongBallStats(player.lens_player_id, scope) : Promise.resolve(null),
+    scope ? getPlayerAppearanceStats(player.lens_player_id, scope) : Promise.resolve(null),
     getTeamsForBadges(),
     getCompareCandidates(),
   ]);
 
   // Fetch GK events only for goalkeepers
   const gkEvents = positionCategory === "Goalkeeper"
-    ? await getGoalkeeperEvents(player.lens_player_id)
+    ? await getGoalkeeperEvents(player.lens_player_id, scope!)
     : [];
 
   const gkSaves = gkEvents.filter((e) => e.event_type === "Save");
@@ -147,7 +165,7 @@ export default async function PlayerPage({ params }: PageProps) {
     "@type": "Person",
     name: player.name,
     url: `https://www.flickstat.com/player/${slug}`,
-    description: `${player.name} stats, shot map, heatmap, and advanced analytics for ${player.team_name} — Premier League 2025/26.`,
+    description: `${player.name} stats, shot map, heatmap, and advanced analytics for ${player.team_name}${activeSeason ? ` — ${activeSeason.competition_name} ${activeSeason.season_label}` : ""}.`,
     memberOf: {
       "@type": "SportsTeam",
       name: player.team_name,
@@ -177,6 +195,15 @@ export default async function PlayerPage({ params }: PageProps) {
       <div className="space-y-6 stagger-children">
         {/* Player header with gradient */}
         <PlayerHeader player={player} />
+
+        {/* Which season everything below is showing, and how to change it.
+            Directly under the header because it governs the whole page, not
+            any one panel. */}
+        <SeasonSwitcher
+          seasons={seasons}
+          activeYear={scope?.seasonStartYear ?? 0}
+          className="mt-3"
+        />
 
         {/* Compare entry point — opens a search modal scoped to the
             current player's position bucket. Sits directly under the

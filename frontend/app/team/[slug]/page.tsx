@@ -10,7 +10,10 @@ import {
   getLeagueStandings,
   getTeamAnalytics,
   getTeamPositionHistory,
+  getTeamSeasons,
+  resolveTeamScope,
 } from "@/lib/queries/team";
+import { SeasonSwitcher } from "@/components/season-switcher";
 import { TeamHeader } from "@/components/team/team-header";
 import { TeamTabs } from "@/components/team/team-tabs";
 import { MediaGrid } from "@/components/team/media-grid";
@@ -30,6 +33,8 @@ import { Shareable } from "@/components/ui/shareable";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+  /** ?season= -- which season's data every scoped panel below uses. */
+  searchParams: Promise<{ season?: string }>;
 }
 
 // LAZY / ON-DEMAND ISR (deliberate — kept for the live club-football era, not just cold
@@ -63,8 +68,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function TeamPage({ params }: PageProps) {
+export default async function TeamPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
+  const { season } = await searchParams;
   const team = await getTeamBySlug(slug);
 
   if (!team) {
@@ -73,6 +79,14 @@ export default async function TeamPage({ params }: PageProps) {
 
   const teamColour = team.colour_primary ?? "#2e2b2c";
 
+  const seasons = await getTeamSeasons(team.lens_team_id);
+  const scope = resolveTeamScope(seasons, season);
+  const activeSeason = seasons.find(
+    (s) => s.season_start_year === scope?.seasonStartYear,
+  );
+  const competitionName = activeSeason?.competition_name ?? "Premier League";
+  const seasonLabel = activeSeason?.season_label ?? "2025/26";
+
   /* Shared export context for every Shareable-wrapped team viz. Appears
      only on the exported PNG — renders team name + league + season so the
      image stays self-explanatory after it leaves FlickStat. */
@@ -80,9 +94,9 @@ export default async function TeamPage({ params }: PageProps) {
     <>
       <span>{team.name}</span>
       <span>·</span>
-      <span>Premier League</span>
+      <span>{competitionName}</span>
       <span>·</span>
-      <span>2025/26</span>
+      <span>{seasonLabel}</span>
     </>
   );
 
@@ -93,10 +107,10 @@ export default async function TeamPage({ params }: PageProps) {
     name: team.name,
     url: `https://www.flickstat.com/team/${slug}`,
     sport: "Football",
-    description: `${team.name} squad, formation, fixtures, and analytics — Premier League 2025/26.`,
+    description: `${team.name} squad, formation, fixtures, and analytics — ${competitionName} ${seasonLabel}.`,
     memberOf: {
       "@type": "SportsOrganization",
-      name: "Premier League",
+      name: competitionName,
     },
     ...(team.badge_url && { logo: team.badge_url }),
   };
@@ -105,11 +119,11 @@ export default async function TeamPage({ params }: PageProps) {
   const [squad, formation, matches, standings, analytics, media, trajectory] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
-    getTeamMatches(team.lens_team_id),
+    scope ? getTeamMatches(team.lens_team_id, scope) : Promise.resolve([]),
     getLeagueStandings(),
-    getTeamAnalytics(team.lens_team_id),
+    scope ? getTeamAnalytics(team.lens_team_id, scope) : Promise.resolve(null),
     getTrendingForTeam(team.lens_team_id),
-    getTeamPositionHistory(team.lens_team_id),
+    scope ? getTeamPositionHistory(team.lens_team_id, scope) : Promise.resolve([]),
   ]);
 
   return (
@@ -148,6 +162,11 @@ export default async function TeamPage({ params }: PageProps) {
           {/* Team header */}
           <TeamHeader team={team} />
 
+          <SeasonSwitcher
+            seasons={seasons}
+            activeYear={scope?.seasonStartYear ?? 0}
+          />
+
           {/* Tabs */}
           <TeamTabs
             teamColour={teamColour}
@@ -178,6 +197,7 @@ export default async function TeamPage({ params }: PageProps) {
                 <MatchList
                   matches={matches}
                   teamName={team.name}
+                  timelineLabel={`${competitionName} · ${seasonLabel} Timeline`}
                   teamMatchNames={team.match_names ?? [team.name]}
                 />
               </div>
