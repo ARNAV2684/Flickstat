@@ -208,7 +208,111 @@ def load_all_ws():
             break
         offset += 1000
     log.info(f"Loaded {len(rows)} WS players")
+
+    extra = load_ws_lineup_only_players({str(r["player_id_ws"]) for r in rows})
+    if extra:
+        log.info(f"  + {len(extra)} seen only in lineups (no squad profile)")
+        rows.extend(extra)
     return rows
+
+
+def load_ws_lineup_only_players(known_ids: set[str]) -> list[dict]:
+    """Players who appeared in a match but are in no scraped squad.
+
+    Phase 4b only ever saw raw_whoscored_player_profiles, so a player who
+    played without being in a squad scrape had no canonical record — and every
+    surface that resolves a WhoScored id to a name rendered him as "Unknown":
+    the pass network, the goal timeline, the lineup pitch.
+
+    That is not a rare edge. It is every mid-season signing, plus every player
+    at a club whose squad scrape failed. Barcelona and Osasuna have zero
+    profiles between them, so all of Barcelona's XI read Unknown; five more
+    across Fulham and Chelsea (Gonzalo García among them) had the same cause.
+
+    The names were never missing. raw_whoscored_lineups carries player_name_ws
+    for exactly these players — we simply never looked there. This closes that,
+    and keeps closing it, so a new signing does not need a re-scrape to get a
+    name on the pitch.
+
+    What a lineup row cannot give is date of birth, nationality or height. That
+    is fine for identity: Phase 4b matches on name and club before it creates
+    anything, so a player who already exists from Transfermarkt (as Gonzalo
+    García does) is LINKED to that record rather than duplicated, and only a
+    genuinely new person is created — thin, but named, and filled out the next
+    time a squad scrape covers his club.
+    """
+    # Only players who actually took the field.
+    #
+    # A matchday squad is ~20 names and most of the bench never plays, so
+    # taking every lineup row would mint ~317 canonical players who have no
+    # events, no stats and no page worth opening — and they would show up in
+    # search and in every player count. A player is only ever rendered as
+    # "Unknown" because an EVENT of his had to be attributed, so the set with
+    # events is exactly the set that needs fixing. An unused substitute who
+    # later comes on is picked up the next time the resolver runs, which is
+    # every pipeline run.
+    played: set[str] = set()
+    offset = 0
+    while True:
+        res = (supabase.table("raw_whoscored_events_players")
+               .select("player_id_ws")
+               .not_.is_("player_id_ws", "null")
+               .range(offset, offset + 999).execute())
+        if not res.data:
+            break
+        played.update(str(r["player_id_ws"]) for r in res.data)
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+
+    rows: list[dict] = []
+    offset = 0
+    while True:
+        res = (supabase.table("raw_whoscored_lineups")
+               .select("player_id_ws, player_name_ws, team_name_ws, "
+                       "position_ws, scraped_at")
+               .not_.is_("player_id_ws", "null")
+               .not_.is_("player_name_ws", "null")
+               .range(offset, offset + 999).execute())
+        if not res.data:
+            break
+        rows.extend(res.data)
+        if len(res.data) < 1000:
+            break
+        offset += 1000
+
+    # Newest appearance wins, so the club attached is the one he played for
+    # most recently rather than whichever row happened to load first.
+    best: dict[str, dict] = {}
+    for r in rows:
+        pid = str(r["player_id_ws"])
+        if pid in known_ids or pid not in played:
+            continue
+        prev = best.get(pid)
+        if prev is None or (r.get("scraped_at") or "") > (prev.get("scraped_at") or ""):
+            best[pid] = r
+
+    def _position(value: str | None) -> str | None:
+        # "Sub" is a matchday role, not a position. Storing it would put a
+        # meaningless value into players.position, which normalize_player_role()
+        # reads to pick a Grades role pool.
+        if not value or value.strip().lower() == "sub":
+            return None
+        return value
+
+    return [
+        {
+            "player_id_ws": pid,
+            "name_ws": r["player_name_ws"],
+            "full_name_ws": None,
+            "dob_ws": None,
+            "team_name_ws": r.get("team_name_ws"),
+            "nationality_ws": None,
+            "positions_ws": _position(r.get("position_ws")),
+            "height_ws": None,
+        }
+        for pid, r in best.items()
+    ]
 
 
 def load_all_us():
