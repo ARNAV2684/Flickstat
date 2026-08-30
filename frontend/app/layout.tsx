@@ -10,7 +10,6 @@ import { SiteTicker } from "@/components/layout/site-ticker";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
-import { MaintenanceNotice } from "@/components/layout/maintenance-notice";
 import { CustomCursor } from "@/components/ui/custom-cursor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -145,9 +144,6 @@ export default function RootLayout({
           </main>
           <BottomNav />
           <PwaInstallBanner />
-          {/* TEMPORARY — remove together with the component once the 2026/27
-              ingest is complete. See components/layout/maintenance-notice.tsx. */}
-          <MaintenanceNotice />
         </ThemeProvider>
         <CustomCursor />
         <Analytics />
