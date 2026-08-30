@@ -313,10 +313,6 @@ def enrich_teams(dry_run: bool = False):
 
         log.info(f"  Searching: {name}...")
 
-        if dry_run:
-            stats["matched"] += 1
-            continue
-
         # Search every name this club is known by, and pool the results.
         #
         # Our canonical names come from Transfermarkt ("Atlético de Madrid",
@@ -418,6 +414,21 @@ def enrich_teams(dry_run: bool = False):
 
         tsdb_id = matched["idTeam"]
         log.info(f"    Matched: {matched['strTeam']} (idTeam={tsdb_id})")
+
+        # A dry run stops HERE, not before the search.
+        #
+        # It used to `continue` immediately after logging "Searching: X" and
+        # count the team as matched, so it reported "23 matched, 0 failed"
+        # without contacting TheSportsDB at all. That is worse than useless: it
+        # printed a clean bill of health for a matcher hardcoded to the Premier
+        # League, which would have matched nothing outside England.
+        #
+        # Everything above this line is read-only — two GETs and some string
+        # comparison — so running it costs a rate-limited request per club and
+        # buys the one thing a dry run is for: knowing what WOULD be written.
+        if dry_run:
+            stats["matched"] += 1
+            continue
 
         # Store raw
         supabase.table("raw_thesportsdb_teams").upsert({

@@ -898,11 +898,15 @@ def main(competition_code: str = "EPL",
         # ── Phase 1: Scrape all 20 squad pages to collect player IDs ──
         logger.info(f"Phase 1: Scraping {len(teams)} squad pages...")
         all_players = []
+        squad_sizes: dict[str, int] = {}
         for idx, team in enumerate(teams, 1):
             logger.info(f"  [{idx}/{len(teams)}] {team['team_name_ws']}")
             found = scrape_team_squad(driver, team)
+            squad_sizes[team["team_name_ws"]] = len(found)
             all_players.extend(found)
             time.sleep(random.uniform(*DELAY_BETWEEN_TEAMS))
+
+        _warn_on_empty_squads(squad_sizes)
 
         # Deduplicate (players on loan may appear in multiple squad pages)
         seen = set()
@@ -1009,6 +1013,7 @@ def main(competition_code: str = "EPL",
         logger.info(f"  DONE — {total_saved} profiles saved to raw_whoscored_player_profiles")
         logger.info("=" * 60)
 
+
     except BrowserGone as e:
         # Stop now rather than burn an hour failing every remaining player.
         # Whatever is buffered is still good, and resume state lives in the
@@ -1027,6 +1032,53 @@ def main(competition_code: str = "EPL",
 
     finally:
         driver.quit()
+
+
+
+def _warn_on_empty_squads(squad_sizes: dict[str, int]) -> None:
+    """Say loudly when a squad page yielded nothing.
+
+    A run that dies partway looks like a success from outside: the last line
+    still reads "DONE — N profiles saved", and N is large because the clubs it
+    did reach contributed hundreds of rows. Barcelona and Osasuna once ended a
+    run with zero profiles between them and nothing said so — every player at
+    both clubs then had no canonical record, and a whole XI rendered "Unknown"
+    on the pass network until a user noticed.
+
+    COUNTED IN-PROCESS, NOT MATCHED BY NAME AFTERWARDS.
+
+    The first version of this asked the database which clubs had profiles and
+    compared those names to the registry. It was wrong twice, in opposite
+    directions, because WhoScored uses at least three spellings for the same
+    club across its own feeds:
+
+        registry / squad pages    Manchester City   Atletico Madrid
+        profile feed              Man City          Atletico
+        alias table               both of the above  only the long form
+
+    So it reported Manchester City and United as missing when they had 19 and
+    16 profiles, and Atletico and Deportivo as missing when they had 21 and 18.
+    A guard that cries wolf is worse than no guard: the next real gap gets
+    waved past with the false ones.
+
+    Here the mapping is exact and free — this is the loop that scraped each
+    squad, so it knows precisely what each page returned. No names are compared
+    at all.
+    """
+    empty = sorted(name for name, n in squad_sizes.items() if n == 0)
+    if not empty:
+        logger.info(f"Squad coverage: all {len(squad_sizes)} pages returned players.")
+        return
+
+    logger.error("=" * 60)
+    logger.error(f"  INCOMPLETE — {len(empty)} of {len(squad_sizes)} squad pages "
+                 f"returned NO players:")
+    for club in empty:
+        logger.error(f"    {club}")
+    logger.error("  Those clubs get no profiles, so their players cannot be")
+    logger.error("  resolved and will render as 'Unknown' wherever a name is needed.")
+    logger.error("  Re-run the same command — resume skips players already done.")
+    logger.error("=" * 60)
 
 
 if __name__ == "__main__":
