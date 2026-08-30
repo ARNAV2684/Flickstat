@@ -129,6 +129,17 @@ export async function HomeContent({
   const hasGrades = Object.values(gradeLeaders).some((rows) => (rows as unknown[]).length > 0);
 
   /* ── Stage 2: per-leader viz fetches (skip any missing leader) ── */
+
+  /* These five read raw event data, which spans every season we hold, so they
+     take the same competition-season scope the player page now uses. Without
+     it a gameweek leader's shot map drew this season's shots on top of last
+     season's — and last season has 38x more of them. */
+  const leaderScope = competition.current_season_year
+    ? {
+        competitionCode: code,
+        seasonStartYear: competition.current_season_year,
+      }
+    : null;
   const [
     shooterShots,
     creatorPasses,
@@ -137,20 +148,20 @@ export async function HomeContent({
     defenderActions,
     featuredMatch,
   ] = await Promise.all([
-    gwShooter?.player_id_us
-      ? getPlayerShots(gwShooter.player_id_us)
+    gwShooter?.player_id_us && leaderScope
+      ? getPlayerShots(gwShooter.player_id_us, leaderScope)
       : Promise.resolve([]),
-    gwCreator?.lens_player_id
-      ? getPlayerPasses(gwCreator.lens_player_id)
+    gwCreator?.lens_player_id && leaderScope
+      ? getPlayerPasses(gwCreator.lens_player_id, leaderScope)
       : Promise.resolve([]),
-    gwDribbler?.lens_player_id
-      ? getPlayerTouchEvents(gwDribbler.lens_player_id)
+    gwDribbler?.lens_player_id && leaderScope
+      ? getPlayerTouchEvents(gwDribbler.lens_player_id, leaderScope)
       : Promise.resolve([]),
-    gwGoalkeeper?.lens_player_id
-      ? getPlayerTouchEvents(gwGoalkeeper.lens_player_id)
+    gwGoalkeeper?.lens_player_id && leaderScope
+      ? getPlayerTouchEvents(gwGoalkeeper.lens_player_id, leaderScope)
       : Promise.resolve([]),
-    gwDefender?.lens_player_id
-      ? getPlayerDefensiveActions(gwDefender.lens_player_id)
+    gwDefender?.lens_player_id && leaderScope
+      ? getPlayerDefensiveActions(gwDefender.lens_player_id, leaderScope)
       : Promise.resolve([]),
     featuredSlug ? getMatchBySlug(featuredSlug) : Promise.resolve(null),
   ]);

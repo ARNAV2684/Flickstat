@@ -6,6 +6,7 @@ import type { FormTableRow, MatchWithTeams } from "@/types/team";
 import type { MatchXgTotals } from "@/lib/queries/landing";
 import { LeagueFilter } from "@/components/ui/league-filter";
 import { useLeagueScope } from "@/lib/home/league-scope";
+import { KickoffStamp } from "@/components/ui/local-time";
 
 /**
  * "Results and what's next" — the Matchweek section.
@@ -360,7 +361,15 @@ function NextUpCard({
           Next up
         </p>
         <span className="whitespace-nowrap font-mono text-[9.5px] uppercase tracking-[1.4px] text-text-primary/40">
-          {formatDate(m.match_date)}
+          {/* Date and time both come from KickoffStamp so they cannot be read
+              off different clocks — see its docstring. The separator lives on
+              the time's ::before, so it disappears with it on a match that has
+              no kickoff recorded. */}
+          <KickoffStamp
+            matchDate={m.match_date}
+            kickoffUtc={m.kickoff_utc}
+            timeClassName="text-text-primary/70 before:mx-1 before:text-text-primary/25 before:content-['·']"
+          />
         </span>
       </div>
 
@@ -432,7 +441,11 @@ function FixtureCard({
 
       <div className="relative flex items-center justify-between gap-2">
         <span className="whitespace-nowrap font-mono text-[12px] uppercase tracking-[1.4px] text-text-primary/30">
-          {formatDate(m.match_date)}
+          <KickoffStamp
+            matchDate={m.match_date}
+            kickoffUtc={m.kickoff_utc}
+            timeClassName="text-text-primary/60 before:mx-1 before:text-text-primary/20 before:content-['·']"
+          />
         </span>
       </div>
 
