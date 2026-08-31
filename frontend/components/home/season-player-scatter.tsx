@@ -7,7 +7,11 @@ import { useLeagueScope } from "@/lib/home/league-scope";
 import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 interface Props {
-  /** Live Premier League population. Placeholder leagues swap it out below. */
+  /**
+   * Every player in the competition the route is for, already scoped to it
+   * server-side. Switching the league filter navigates, so this arrives
+   * re-fetched rather than being filtered down here.
+   */
   players: SeasonScatterPlayer[];
 }
 
@@ -179,22 +183,43 @@ const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 /* ══════════════════════════════════════════════════════════════════════
    Component
    ══════════════════════════════════════════════════════════════════════ */
-export function SeasonPlayerScatter({ players: livePlayers }: Props) {
+export function SeasonPlayerScatter({ players }: Props) {
   /* ── League scope ──
      The scatter plots a population against itself — axis domains, quadrant
      lines and the team rail all derive from whoever is in the set — so it's
      comparative within a closed set and carries a league filter alongside its
-     existing axis/position/team controls. Swapping the population here means
-     every downstream memo re-derives for free. */
+     existing axis/position/team controls. The filter navigates rather than
+     filtering in place, so `players` is already this league's population and
+     every downstream memo re-derives from it. */
   const { league, setLeague } = useLeagueScope();
-  const players = livePlayers;
+
+  /* ── Slider ceiling, from the data ──
+     Was a fixed 2700' (thirty games). Two matchdays into 2026/27 the whole
+     population sits under 180', so all but the first inch of the track did
+     nothing, and the 450' default landed past the end of it — every player
+     filtered out, an empty chart under a "0 of 350 players" caption.
+
+     Rounding up to the next whole game keeps the stops meaningful (one notch
+     is one match) and grows the useful range as the season does, so the
+     control becomes a real noise filter later without needing to be touched
+     again. */
+  const minutesCeiling = useMemo(() => {
+    const highest = players.reduce(
+      (acc, p) => Math.max(acc, Number(p.minutes_us ?? 0)),
+      0,
+    );
+    return Math.max(90, Math.ceil(highest / 90) * 90);
+  }, [players]);
 
   const [xKey, setXKey] = useState<StatKey>("npxg");
   const [yKey, setYKey] = useState<StatKey>("npg");
   const [per90, setPer90] = useState<boolean>(false);
   const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
   const [teamFilter, setTeamFilter] = useState<string | null>(null); // team_name, null = all
-  const [minMinutes, setMinMinutes] = useState<number>(450);
+  /* Starts at zero deliberately: early in a season a floor hides everyone.
+     Raise it from the slider once there are enough minutes for a floor to be
+     removing noise rather than removing the league. */
+  const [minMinutes, setMinMinutes] = useState<number>(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [tipPos, setTipPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
@@ -220,6 +245,10 @@ export function SeasonPlayerScatter({ players: livePlayers }: Props) {
     setTeamFilter(null);
     setSelected(null);
     setPinned([]);
+    // The ceiling is data-derived, so the new league's may be lower than the
+    // floor carried over from the old one — which would filter out every
+    // player and leave a slider pinned past the end of its own track.
+    if (minMinutes > minutesCeiling) setMinMinutes(0);
   }
 
   /* ── Zoom levels and handlers ── */
@@ -752,7 +781,7 @@ export function SeasonPlayerScatter({ players: livePlayers }: Props) {
         <input
           type="range"
           min={0}
-          max={2700}
+          max={minutesCeiling}
           step={90}
           value={minMinutes}
           onChange={(e) => { setMinMinutes(Number(e.target.value)); setSelected(null); }}
