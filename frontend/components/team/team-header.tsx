@@ -42,9 +42,26 @@ interface Props {
   standing?: StandingsRow;
   /** Season the page is scoped to, e.g. "2026/27". Was hardcoded "2025/26". */
   seasonLabel?: string;
+  /**
+   * Competition for the SELECTED season — not the club's current league.
+   *
+   * This line used to read `team.league`, which records where a club plays
+   * now and has no season attached. On a relegated club's page that pairs
+   * the wrong two facts: Burnley's only season here is 2025/26, when they
+   * were in the Premier League, but `team.league` now says Championship —
+   * so the header would have read "Championship · 2025/26" about a
+   * Premier League season. The season switcher already knows which
+   * competition each season was, so ask it.
+   */
+  competitionName?: string;
 }
 
-export function TeamHeader({ team, standing, seasonLabel = "2025/26" }: Props) {
+export function TeamHeader({
+  team,
+  standing,
+  seasonLabel = "2025/26",
+  competitionName,
+}: Props) {
   const colour = team.colour_primary ?? "#ffffff";
 
   /* ─── Stats strip ───
@@ -160,7 +177,7 @@ export function TeamHeader({ team, standing, seasonLabel = "2025/26" }: Props) {
 
         {/* Meta line */}
         <p className="text-white/60 text-sm mt-2">
-          {team.league ?? "League"}
+          {competitionName ?? team.league ?? "League"}
           {` \u00B7 ${seasonLabel}`}
         </p>
 

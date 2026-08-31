@@ -69,9 +69,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       )
     : undefined;
 
+  // Competition of the season being described, not the club's current
+  // league — those differ for a relegated club, whose newest season here
+  // is the one it played in the division it has since left.
+  const metaCompetition =
+    seasons.find((s) => s.season_start_year === current?.seasonStartYear)
+      ?.competition_name ??
+    team.league ??
+    "Premier League";
+
   const description = standing
-    ? `${standing.won}W ${standing.drawn}D ${standing.lost}L · ${standing.gf} Goals · ${team.league ?? "Premier League"}`
-    : `${team.wins}W ${team.draws}D ${team.losses}L · ${team.goals_for} Goals · ${team.league ?? "Premier League"}`;
+    ? `${standing.won}W ${standing.drawn}D ${standing.lost}L · ${standing.gf} Goals · ${metaCompetition}`
+    : `${team.wins}W ${team.draws}D ${team.losses}L · ${team.goals_for} Goals · ${metaCompetition}`;
 
   return {
     title: `${team.name} — ${description} | FlickStat`,
@@ -184,6 +193,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
               (s) => s.lens_team_id === team.lens_team_id,
             )}
             seasonLabel={seasonLabel}
+            competitionName={competitionName}
           />
 
           <SeasonSwitcher
