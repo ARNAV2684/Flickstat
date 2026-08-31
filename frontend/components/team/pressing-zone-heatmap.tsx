@@ -13,6 +13,8 @@ interface Props {
   teamName: string;
   teamColour: string | null;
   pressRank: number;
+  /** Season this panel is showing, e.g. "2026/27". */
+  seasonLabel?: string;
 }
 
 type Filter = "all" | "Tackle" | "Interception" | "BallRecovery";
@@ -24,7 +26,7 @@ const PILLS: { filter: Filter; label: string }[] = [
   { filter: "BallRecovery", label: "Recoveries" },
 ];
 
-export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank }: Props) {
+export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, seasonLabel = "2025/26" }: Props) {
   const colour = teamColour ?? "#DA291C";
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -89,7 +91,7 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank }
       {/* Header */}
       <div className="relative z-[1] px-5 pt-5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
-          Pressing Zone Heatmap · 2025/26
+          Pressing Zone Heatmap · {seasonLabel}
         </p>
         <div className="flex justify-between items-start mb-1">
           <div>

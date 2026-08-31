@@ -5,6 +5,8 @@ import { displayTeamName } from "@/lib/utils/team-name";
 interface Props {
   standings: StandingsRow[];
   currentTeamId: string;
+  /** Competition + season this table is showing, e.g. "La Liga · 2026/27". */
+  scopeLabel?: string;
 }
 
 const columns = ["P", "W", "D", "L", "GF", "GA", "GD", "Pts"] as const;
@@ -30,14 +32,14 @@ function statValue(row: StandingsRow, col: (typeof columns)[number]): number {
   }
 }
 
-export function StandingsTable({ standings, currentTeamId }: Props) {
+export function StandingsTable({ standings, currentTeamId, scopeLabel }: Props) {
   const sorted = [...standings].sort((a, b) => a.position - b.position);
 
   return (
     <div>
       {/* Section label */}
       <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-3">
-        Premier League &middot; 2025/26
+        {scopeLabel ?? "Premier League · 2025/26"}
       </p>
 
       {/* Glass card */}

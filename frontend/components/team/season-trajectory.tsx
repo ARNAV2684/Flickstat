@@ -8,6 +8,8 @@ interface Props {
   points: TeamTrajectoryPoint[];
   teamName: string;
   teamColour: string | null;
+  /** Season this panel is showing, e.g. "2026/27". */
+  seasonLabel?: string;
 }
 
 type Mode = "position" | "points" | "goals";
@@ -41,7 +43,7 @@ function formatDate(iso: string): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export function SeasonTrajectory({ points, teamName, teamColour }: Props) {
+export function SeasonTrajectory({ points, teamName, teamColour, seasonLabel = "2025/26" }: Props) {
   const colour = teamColour ?? "#DA291C";
   const [mode, setMode] = useState<Mode>("position");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -139,7 +141,7 @@ export function SeasonTrajectory({ points, teamName, teamColour }: Props) {
     return (
       <div className="bg-[#0a0a0f] rounded-2xl border border-white/[0.04] px-5 py-10 text-center">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-2">
-          Season Trajectory · 2025/26
+          Season Trajectory · {seasonLabel}
         </p>
         <p className="text-white/40 text-sm">No completed matches yet this season.</p>
       </div>
@@ -171,7 +173,7 @@ export function SeasonTrajectory({ points, teamName, teamColour }: Props) {
       {/* Header */}
       <div className="relative z-[1] px-5 pt-5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
-          Season Trajectory · 2025/26
+          Season Trajectory · {seasonLabel}
         </p>
         <div className="flex justify-between items-start gap-4 mb-3.5">
           <div>
