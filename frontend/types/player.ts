@@ -292,6 +292,39 @@ export interface PlayerAppearanceStats {
   clean_sheets: number;
 }
 
+/**
+ * The half of a player profile that changes with the season.
+ *
+ * PlayerProfile is fetched by slug before the season list is known, so it
+ * cannot be scoped — it carries identity (name, photo, club, position).
+ * These fields are fetched once ?season= has been resolved and merged over
+ * it. Every one is nullable on purpose: a player with no Understat or
+ * WhoScored row for the selected season should render "—", not the other
+ * season's number, which is the bug this split fixes.
+ */
+export interface PlayerSeasonStats {
+  goals_us: number | null;
+  assists_us: number | null;
+  games_us: number | null;
+  minutes_us: number | null;
+  npxg_us: number | null;
+  xa_us: number | null;
+  npg_us: number | null;
+  xg_chain_us: number | null;
+  xg_buildup_us: number | null;
+  key_passes_us: number | null;
+  yellow_cards_us: number | null;
+  red_cards_us: number | null;
+  overall_rating_ws: number | null;
+  age_ws: number | null;
+  height_ws: string | null;
+  positions_ws: string | null;
+  season_stats_ws: SeasonStatWs[] | null;
+  strengths_ws: string[] | null;
+  weaknesses_ws: string[] | null;
+  style_of_play_ws: string[] | null;
+}
+
 export interface PlayerEventStats {
   total_passes: number;
   successful_passes: number;

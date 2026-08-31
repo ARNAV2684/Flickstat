@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getAllPlayerSlugs, getPlayerBySlug, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
+import { getAllPlayerSlugs, getPlayerBySlug, getPlayerSeasonStats, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
 import { SeasonSwitcher } from "@/components/season-switcher";
 import { getCompareCandidates } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
@@ -84,10 +84,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function PlayerPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { season } = await searchParams;
-  const player = await getPlayerBySlug(slug);
+  const identity = await getPlayerBySlug(slug);
   const roleGrade = await getPlayerRoleGrade(slug);
 
-  if (!player) {
+  if (!identity) {
     notFound();
   }
 
@@ -99,11 +99,26 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   //
   // An unrecognised ?season= falls back to the newest season the player has
   // rather than rendering nothing — see resolvePlayerScope().
-  const seasons = await getPlayerSeasons(player.lens_player_id);
+  const seasons = await getPlayerSeasons(identity.lens_player_id);
   const scope = resolvePlayerScope(seasons, season);
   const activeSeason = seasons.find(
     (s) => s.season_start_year === scope?.seasonStartYear,
   );
+
+  // getPlayerBySlug had to run before the season list existed, so it reads
+  // the v_display_* views — which only ever expose the current season. Left
+  // as-is, the headline stat cards ignored the season toggle: Bruno
+  // Fernandes' 2025/26 tab showed 0 goals and 0 assists (his 2026/27 return
+  // after one appearance) beside a correctly-scoped 88th-percentile bar.
+  //
+  // Merging rather than replacing: identity (name, photo, club, market
+  // value) does not vary by season, and the scoped read deliberately
+  // returns null where a player has no row for the selected season, so
+  // those fields render "—" instead of the other season's number.
+  const seasonStats = scope
+    ? await getPlayerSeasonStats(identity.lens_player_id, scope)
+    : null;
+  const player = seasonStats ? { ...identity, ...seasonStats } : identity;
 
   const positionCategory = classifyPosition(player.positions_ws, player.position);
 
