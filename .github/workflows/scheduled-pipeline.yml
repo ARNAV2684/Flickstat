@@ -1,4 +1,15 @@
-name: Scheduled Daily Pipeline
+name: Scheduled Daily Pipeline (DEPRECATED — use the per-league workflows)
+
+# ⚠️ DEPRECATED. Superseded by scheduled-epl.yml and scheduled-laliga.yml.
+#
+# This runs a bare `--daily`, which means EPL only because that is the argparse
+# default -- it cannot scrape La Liga, and nothing in the file says which league
+# it is for. The replacements take --competition explicitly and each has its own
+# dispatch URL, so one cron entry triggers exactly one league.
+#
+# It is kept, not deleted, ONLY so an existing cron-job.org entry pointing here
+# does not start 404ing the moment this merges. Once that entry has been
+# repointed at scheduled-epl.yml, delete this file.
 
 # Triggered either:
 #  (a) manually from the GitHub Actions UI ("Run workflow" button), or

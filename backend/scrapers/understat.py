@@ -204,7 +204,7 @@ async def discover_and_store_matches(page, since_date: str | None = None,
         return []
 
     # Load already-scraped match IDs to skip them
-    already_scraped = get_already_scraped_matches()
+    already_scraped = get_already_scraped_matches([str(m.get('id', '')) for m in matches_raw if m.get('id')])
 
     # Parse match metadata and collect IDs
     match_ids = []
@@ -279,26 +279,29 @@ async def discover_and_store_matches(page, since_date: str | None = None,
 
 # ─── RESUME PROTECTION ────────────────────────────────────
 
-def get_already_scraped_matches() -> set[str]:
-    """Paginate raw_understat_shots_players to find all match_id_us already scraped."""
-    already_done = set()
-    offset = 0
-    while True:
+def get_already_scraped_matches(candidate_ids: list[str]) -> set[str]:
+    """Which of `candidate_ids` already have shot rows.
+
+    Scoped with .in_() instead of paginating raw_understat_shots_players, which
+    grows by one row per shot per match forever -- only these candidates can be
+    scraped this run, so the rest is dead weight. Chunked because a full season
+    is ~380 ids and they all travel in the query string.
+    """
+    if not candidate_ids:
+        return set()
+    done: set[str] = set()
+    CHUNK = 150
+    for i in range(0, len(candidate_ids), CHUNK):
+        batch = candidate_ids[i:i + CHUNK]
         res = (
             supabase.table("raw_understat_shots_players")
             .select("match_id_us")
-            .range(offset, offset + 999)
+            .in_("match_id_us", batch)
             .execute()
         )
-        if not res.data:
-            break
-        for row in res.data:
-            already_done.add(row["match_id_us"])
-        if len(res.data) < 1000:
-            break
-        offset += 1000
-
-    return already_done
+        done.update(str(r["match_id_us"]) for r in (res.data or []))
+    logger.info(f"Already have shots for {len(done)}/{len(candidate_ids)} candidate matches")
+    return done
 
 
 # ─── PHASE 3: SHOT EXTRACTION PER MATCH ──────────────────
