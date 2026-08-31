@@ -20,9 +20,12 @@ DAILY UPDATE PIPELINE (--daily):
   Step 2  → WhoScored events         → INSERT new match events (since last date)
   Step 3  → Understat stats update   → UPSERT xG, xA totals
   Step 4  → Understat shots          → INSERT new match shots (since last date)
-  Step 5  → Player resolver (WS+US)  → MAP new player IDs to canonical players
-  Step 6  → Match resolver           → INSERT only new unresolved matches
-  Step 7  → WhoScored lineups        → INSERT new match lineups
+  Step 5  → WhoScored lineups        → INSERT new match lineups
+  Step 6  → Player resolver (WS+US)  → MAP new player IDs to canonical players
+  Step 7  → Match resolver           → INSERT only new unresolved matches
+
+  Scrapers (1-5) all run before the resolvers (6-7), so a player first seen
+  in today's lineups is named today rather than tomorrow.
 
 Usage:
   python -m scripts.run_pipeline                          Full pipeline (all steps)
@@ -74,14 +77,33 @@ STEP_NAMES = {
     10: "TheSportsDB Enrichment",
 }
 
+# ORDER IS LOAD-BEARING: every scraper runs before the resolvers, so that
+# everything scraped today is resolvable today.
+#
+# Lineups used to run last, AFTER the player resolver. Most players survived
+# that because they are also in the events table, which is scraped at step 2 --
+# but a player whose FIRST appearance is today, with no squad profile yet (a
+# new signing), exists only in today's lineup rows. Those had not been written
+# when the resolver ran, so he stayed unmapped and rendered "Unknown" until the
+# next day's run. That is what left 43 players temporarily unnamed.
+#
+# Measured before the move: 285 players appear in lineups but never in events,
+# and all 285 were unmapped.
+#
+# The numbers here are display only. `--steps` applies to the FULL pipeline;
+# run_daily hardcodes range(1, 8) and ignores it, and the failure message tells
+# you to re-run `--daily`, not a step number. Nothing invocable depends on
+# them, which is why the runners below are named for what they DO rather than
+# for their position -- moving one is then a change of call order, not a rename
+# of every function after it.
 DAILY_STEP_NAMES = {
     1: "WhoScored Stats Update   (UPSERT season totals)",
     2: "WhoScored Events         (INSERT new matches only)",
     3: "Understat Stats Update   (UPSERT xG/xA totals)",
     4: "Understat Shots          (INSERT new matches only)",
-    5: "Player Resolver (WS+US)  (MAP new player IDs)",
-    6: "Match Resolver           (INSERT unresolved matches)",
-    7: "WhoScored Lineups        (INSERT new match lineups)",
+    5: "WhoScored Lineups        (INSERT new match lineups)",
+    6: "Player Resolver (WS+US)  (MAP new player IDs)",
+    7: "Match Resolver           (INSERT unresolved matches)",
 }
 
 DEPENDENCIES = {
@@ -277,14 +299,14 @@ def run_step_10(dry_run: bool = False):
 
 # ─── DAILY UPDATE STEP RUNNERS ───────────────────────────────────────────────
 
-def run_daily_step_1(competition: str = "EPL", season: int = DEFAULT_SEASON):
+def daily_ws_stats(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """WhoScored stats update — UPSERT all player season totals."""
     from scrapers.whoscored_stats_update import main as ws_stats_main
     ws_stats_main(competition_code=competition, season_start_year=season)
 
 
-def run_daily_step_2(since_date: str | None = None,
-                     competition: str = "EPL", season: int = DEFAULT_SEASON):
+def daily_ws_events(since_date: str | None = None,
+                    competition: str = "EPL", season: int = DEFAULT_SEASON):
     """WhoScored events — INSERT new matches since cutoff date."""
     from scrapers.whoscored_events import main as ws_events_main
     # The competition and season were accepted here and then dropped, so a
@@ -294,21 +316,21 @@ def run_daily_step_2(since_date: str | None = None,
                    season_start_year=season)
 
 
-async def run_daily_step_3(competition: str = "EPL", season: int = DEFAULT_SEASON):
+async def daily_us_stats(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """Understat stats update — UPSERT all player xG/xA totals."""
     from scrapers.understat_stats_update import run_async as us_stats_run
     await us_stats_run(competition, season)
 
 
-async def run_daily_step_4(since_date: str | None = None,
-                            competition: str = "EPL", season: int = DEFAULT_SEASON):
+async def daily_us_shots(since_date: str | None = None,
+                         competition: str = "EPL", season: int = DEFAULT_SEASON):
     """Understat shots — INSERT new match shots since cutoff date."""
     from scrapers.understat import main as us_main
     await us_main(matches_only=True, since_date=since_date,
                   competition_code=competition, season_start_year=season)
 
 
-def run_daily_step_5(competition: str = "EPL", season: int = DEFAULT_SEASON):
+def daily_player_resolver(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """Player resolver — MAP any new WS/US player IDs to canonical players."""
     from resolver.resolver_players import run as resolve_players
     # Run phases 4b (WhoScored) and 4c (Understat) only.
@@ -320,7 +342,7 @@ def run_daily_step_5(competition: str = "EPL", season: int = DEFAULT_SEASON):
                     season_start_year=season)
 
 
-def run_daily_step_6(dry_run: bool = False, competition: str = "EPL"):
+def daily_match_resolver(dry_run: bool = False, competition: str = "EPL"):
     """Match resolver — INSERT only unresolved raw matches."""
     from resolver.match_resolver import resolve_matches
     # Unscoped, this stamps every Understat orphan with the default
@@ -332,7 +354,7 @@ def run_daily_step_6(dry_run: bool = False, competition: str = "EPL"):
                     competition_code=competition)
 
 
-def run_daily_step_7(competition: str = "EPL", season: int = DEFAULT_SEASON):
+def daily_ws_lineups(competition: str = "EPL", season: int = DEFAULT_SEASON):
     """WhoScored lineups — INSERT lineups for newly scraped matches."""
     from scrapers.whoscored_lineups import main as ws_lineups_main
     ws_lineups_main(competition_code=competition, season_start_year=season)
@@ -535,42 +557,42 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
                 if dry_run:
                     log.info("  [dry-run] Skipping WhoScored stats update")
                 else:
-                    run_daily_step_1(competition=competition_code, season=season)
+                    daily_ws_stats(competition=competition_code, season=season)
 
             elif step == 2:
                 if dry_run:
                     log.info(f"  [dry-run] Would scrape WS events since {ws_events_since}")
                 else:
-                    run_daily_step_2(since_date=ws_events_since,
-                                     competition=competition_code, season=season)
+                    daily_ws_events(since_date=ws_events_since,
+                                    competition=competition_code, season=season)
 
             elif step == 3:
                 if dry_run:
                     log.info("  [dry-run] Skipping Understat stats update")
                 else:
-                    await run_daily_step_3(competition=competition_code, season=season)
+                    await daily_us_stats(competition=competition_code, season=season)
 
             elif step == 4:
                 if dry_run:
                     log.info(f"  [dry-run] Would scrape US shots since {us_shots_since}")
                 else:
-                    await run_daily_step_4(since_date=us_shots_since,
-                                           competition=competition_code, season=season)
+                    await daily_us_shots(since_date=us_shots_since,
+                                         competition=competition_code, season=season)
 
             elif step == 5:
                 if dry_run:
-                    log.info("  [dry-run] Skipping player resolver")
-                else:
-                    run_daily_step_5(competition=competition_code, season=season)
-
-            elif step == 6:
-                run_daily_step_6(dry_run=dry_run, competition=competition_code)
-
-            elif step == 7:
-                if dry_run:
                     log.info("  [dry-run] Skipping WhoScored lineups")
                 else:
-                    run_daily_step_7(competition=competition_code, season=season)
+                    daily_ws_lineups(competition=competition_code, season=season)
+
+            elif step == 6:
+                if dry_run:
+                    log.info("  [dry-run] Skipping player resolver")
+                else:
+                    daily_player_resolver(competition=competition_code, season=season)
+
+            elif step == 7:
+                daily_match_resolver(dry_run=dry_run, competition=competition_code)
 
             _success(step, time.time() - t0)
 
