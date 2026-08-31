@@ -564,10 +564,21 @@ def find_match(name, dob, team, canonical_players, alias_map,
       2. Alias table lookup                        → "alias"
       3. Exact normalized name (single match)      → "exact_name"
       4. Exact name + DOB disambig (multi-match)   → "exact_name+dob_disambig"
-      5. Token subset + DOB or team                → "token_subset+dob" / "token_subset(single)"
+      5. Token subset + DOB, or ≥2 shared tokens   → "token_subset+dob" / "token_subset(single)"
          (all tokens of shorter name in longer: "Bruno Fernandes" ⊂ "Bruno Miguel Borges Fernandes")
       6. Fuzzy name (token_sort_ratio) + DOB       → "fuzzy+dob(XX%)"
-      7. Fuzzy name (token_sort_ratio) + team      → "fuzzy+name(XX%)"
+      7. Fuzzy name (token_sort_ratio), team known → "fuzzy+name(XX%)"
+
+    A NOTE ON `team`. Steps 5 and 7 read it as a gate, but it is only a
+    PRESENCE check — "the provider told us a club" — never a comparison
+    against the canonical player's club, because load_canonical_players()
+    does not select one and find_match has nothing to compare against. The
+    method labels say "team" for historical reasons; do not read them as
+    evidence the clubs agree. Making it a real check means loading each
+    canonical player's current_team_id and resolving provider club names
+    through team_external_ids, and is worth doing — but a transferred
+    player legitimately disagrees with a stale affiliation, so it cannot
+    simply be made a hard requirement.
 
     Nickname cases (Savinho↔Sávio, Casemiro↔Carlos Henrique) CANNOT be
     auto-matched — they require pre-seeded aliases in player_aliases table.
@@ -599,9 +610,27 @@ def find_match(name, dob, team, canonical_players, alias_map,
             if len(dob_filtered) == 1:
                 return dob_filtered[0]["lens_player_id"], "exact_name+dob_disambig"
 
-    # ── Step 5: Token subset + string containment ──
+    # ── Step 5: Token subset ──
     # Handles "Amad Diallo" vs "Amad Diallo Traore" (extra surname)
     # and "Bruno Fernandes" vs "Bruno Miguel Borges Fernandes" (full legal name)
+    #
+    # WHOLE TOKENS ONLY. This used to fall back to plain string containment
+    # (`norm in p_norm or p_norm in norm`), which ignores word boundaries and
+    # therefore matched people who merely share a run of letters:
+    #
+    #   "isco"  in "alberto risco"      -> Alberto Risco (Getafe) became Isco
+    #   "rodri" in "javier rodriguez"   -> Javier Rodriguez became Rodri
+    #
+    # Both were written into player_external_ids and stood: two real players
+    # lost their canonical record entirely (they render as "Unknown" wherever
+    # a name is needed) and two others picked up a stranger's stats. The
+    # fuzzy steps below never came near them -- token_sort_ratio scores those
+    # pairs at 47%, far under the 85% threshold. It was containment alone.
+    #
+    # The containment branch was redundant as well as harmful: every case the
+    # docstring cites for it is a token subset, which the check above already
+    # catches. What it uniquely added was matches that cross word boundaries,
+    # and a name is not a substring search.
     norm_tokens = set(norm.split())
     if len(norm_tokens) >= SUBSTRING_MIN_TOKENS:
         subset_matches = []
@@ -613,16 +642,27 @@ def find_match(name, dob, team, canonical_players, alias_map,
             # Token subset: all tokens of shorter name appear in longer name
             if norm_tokens.issubset(p_tokens) or p_tokens.issubset(norm_tokens):
                 subset_matches.append(p)
-            # Also check plain string containment as fallback
-            elif norm in p_norm or p_norm in norm:
-                subset_matches.append(p)
 
         if len(subset_matches) == 1:
             match = subset_matches[0]
             if dob and match.get("date_of_birth") == dob:
                 return match["lens_player_id"], "token_subset+dob"
-            # Accept single subset match without DOB if team confirms
-            if norm_team and not dob:
+            # No DOB: the name overlap is the ONLY evidence, so it has to
+            # carry the weight on its own.
+            #
+            # `norm_team` is not corroboration. It is a presence check -- we
+            # know this provider told us *a* club, not that it agrees with
+            # the canonical player's, which find_match cannot see
+            # (load_canonical_players does not select a team). Reading it as
+            # confirmation is how a one-token overlap got waved through.
+            #
+            # So require at least two shared tokens. "Amad Diallo" inside
+            # "Amad Diallo Traore" shares two and is almost certainly the
+            # same man; "Rodri" inside "Rodri Sanchez" shares one and is a
+            # coin flip between two players who happen to share a common
+            # Spanish given name. Without a birthdate, one token is a guess.
+            shared = norm_tokens & set(match["normalized_name"].split())
+            if norm_team and not dob and len(shared) >= 2:
                 return match["lens_player_id"], "token_subset(single)"
 
         # Multiple subset matches — disambiguate by DOB
