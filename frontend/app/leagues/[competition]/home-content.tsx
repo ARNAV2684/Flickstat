@@ -43,6 +43,7 @@ import {
 import { FixturesSection } from "@/components/home/fixtures-section";
 import { FeaturedMatch } from "@/components/home/featured-match";
 import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
+import { LeagueHeroFacts, type HeroFact } from "@/components/home/league-hero-facts";
 import { Shareable } from "@/components/ui/shareable";
 import { TitleRace } from "@/components/home/title-race";
 import { GoldenBootRace } from "@/components/home/golden-boot-race";
@@ -185,6 +186,16 @@ export function HomeContent({
         <p className="text-[12px] md:text-[13px] text-text-primary/30 font-medium">
           Stats that hit different.
         </p>
+
+        {/* The band is ~200px of gradient and crest holding two static lines,
+            so the lower half was empty. This fills it the way the World Cup
+            hub does: one data-derived fact at a time, rotating. Its own
+            Suspense boundary with no fallback — the hero paints immediately
+            and the line appears when the numbers land, rather than the
+            wordmark waiting on three queries. */}
+        <Suspense key={`herofacts-${code}`} fallback={null}>
+          <HeroFactsSection code={code} competitionName={competition.name} />
+        </Suspense>
       </div>
 
       {/* ── League scope ──
@@ -265,14 +276,15 @@ export function HomeContent({
             </Suspense>
           </div>
 
-          {/* 8 ── Season Player Comparison (constrained width on desktop) ── */}
+          {/* 8 ── Season Player Comparison ──
+              Full width, matching the xG Performance table directly above it.
+              It used to be lg:max-w-3xl, which put a hard step in the page
+              edge exactly where two data-dense panels meet — and the scatter
+              is the section that wants width most, since it plots ~350 dots
+              behind an axis picker and a team rail. */}
           <Suspense
             key={`scatter-${code}`}
-            fallback={
-              <div className="lg:max-w-3xl lg:mx-auto">
-                <ScatterSkeleton />
-              </div>
-            }
+            fallback={<ScatterSkeleton />}
           >
             <ScatterSection code={code} seasonLabel={seasonLabel} />
           </Suspense>
@@ -674,6 +686,105 @@ async function GradesSection({
    6 · Golden Boot
    ══════════════════════════════════════════════════════════════════════ */
 
+/* ══════════════════════════════════════════════════════════════════════
+   Hero facts — the rotating line under the wordmark
+
+   Every number comes from a query the page already runs lower down, all of
+   them `"use cache"`, so this section is three cache reads rather than three
+   round trips. Nothing here is hand-written: a fact is emitted only when the
+   data behind it exists, so an off-season or a failed lookup shortens the
+   loop instead of asserting something untrue.
+   ══════════════════════════════════════════════════════════════════════ */
+
+async function HeroFactsSection({
+  code,
+  competitionName,
+}: {
+  code: string;
+  competitionName: string;
+}) {
+  const [standings, scorers, xgTable] = await Promise.all([
+    getLeagueStandings(code),
+    getTopScorers(5, code),
+    getTeamXgTable(code),
+  ]);
+
+  const facts: HeroFact[] = [];
+
+  // Leader — only once a ball has been kicked. At 0 played every club is
+  // "top" on nil points, which is a fact about the fixture list, not the race.
+  // "the Premier League" reads right; "the La Liga" does not — the Spanish
+  // name already carries its own article, as do most non-English ones.
+  const article = /^(la|le|el|los|las|the)\s/i.test(competitionName) ? "" : "the ";
+
+  const leader = standings.find((t) => t.position === 1);
+  if (leader && leader.played > 0) {
+    facts.push({
+      id: "leader",
+      parts: [
+        { text: `${leader.team_name} lead ${article}${competitionName} on ` },
+        { text: String(leader.points), num: true },
+        { text: leader.points === 1 ? " point after " : " points after " },
+        { text: String(leader.played), num: true },
+        { text: leader.played === 1 ? " game." : " games." },
+      ],
+    });
+  }
+
+  // Top scorer — skipped at zero, because "leads with 0 goals" is just the
+  // alphabetical first row of an empty race.
+  const top = scorers[0];
+  const topGoals = Number(top?.goals_us ?? 0);
+  if (top && topGoals > 0) {
+    facts.push({
+      id: "scorer",
+      parts: [
+        { text: `${top.name} tops the scoring charts with ` },
+        { text: String(topGoals), num: true },
+        { text: topGoals === 1 ? " goal." : " goals." },
+      ],
+    });
+  }
+
+  // Biggest overperformer — the gap between goals and xG, which is the whole
+  // point of carrying xG at all. Needs a real gap to be worth a sentence.
+  const overperformer = [...xgTable]
+    .filter((t) => t.matches_played > 0)
+    .sort((a, b) => (b.goals_for - b.xg_for) - (a.goals_for - a.xg_for))[0];
+  if (overperformer) {
+    const over = overperformer.goals_for - overperformer.xg_for;
+    if (over >= 1) {
+      facts.push({
+        id: "overperform",
+        parts: [
+          { text: `${overperformer.team_name} have scored ` },
+          { text: over.toFixed(1), num: true },
+          { text: " goals more than their xG expected." },
+        ],
+      });
+    }
+  }
+
+  // Goals so far — a league-wide number, and the one fact that still works on
+  // matchday one when nobody leads anything yet.
+  const totalGoals = standings.reduce((n, t) => n + t.gf, 0);
+  const totalPlayed = standings.reduce((n, t) => n + t.played, 0) / 2;
+  if (totalGoals > 0 && totalPlayed >= 1) {
+    facts.push({
+      id: "goals",
+      parts: [
+        { text: "There have been " },
+        { text: String(totalGoals), num: true },
+        { text: " goals in " },
+        { text: String(Math.round(totalPlayed)), num: true },
+        { text: " matches this season." },
+      ],
+    });
+  }
+
+  return <LeagueHeroFacts facts={facts} />;
+}
+
 async function GoldenBootSection({ code }: { code: string }) {
   const scorers = await getTopScorers(20, code);
   return <GoldenBootRace scorers={scorers} />;
@@ -721,7 +832,7 @@ async function ScatterSection({
   if (seasonScatter.length === 0) return null;
 
   return (
-    <div className="lg:max-w-3xl lg:mx-auto">
+    <div>
       <Shareable
         filename="flickstat-season-player-comparison"
         shareTitle="Season Player Comparison — FlickStat"
@@ -733,7 +844,7 @@ async function ScatterSection({
           </>
         }
       >
-        <SeasonPlayerScatter players={seasonScatter} />
+        <SeasonPlayerScatter players={seasonScatter} seasonLabel={seasonLabel} />
       </Shareable>
     </div>
   );
