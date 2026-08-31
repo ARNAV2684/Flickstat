@@ -57,6 +57,12 @@ RETRY_SLEEP = 90
 # competition read the Premier League's cached event JSONs, which is worse
 # than failing: the lineups would parse fine and be attributed to the wrong
 # league entirely.
+# Resume checks only look at the N most recently played matches -- keeps them
+# flat/cheap as the season grows, mirroring the windows the WC pipeline adopted
+# in #133 (its resume check went 19.9s/121 requests -> 0.22s/1 request). A gap
+# older than this window will not auto-retry; use --window 0 to sweep them all.
+RESUME_WINDOW = 18
+
 _CFG: dict | None = None
 
 
@@ -141,7 +147,7 @@ def _safe_int(val):
 
 # ─── LOAD PLAYED MATCHES FROM DB ───────────────────────────────────────────
 
-def load_played_matches() -> list[dict]:
+def load_played_matches(window: int | None = RESUME_WINDOW) -> list[dict]:
     """
     The competition filter above is not optional. Without it this returned
     every played match in the table, so "--competition EPL" fed La Liga
@@ -151,8 +157,10 @@ def load_played_matches() -> list[dict]:
     re-retrieves the full ten-page calendar before and after the retry
     sleep.
 
-    Load all matches from raw_whoscored_matches that have been played
-    (match_date <= today). Returns list of dicts sorted by date desc.
+    Returns the most recent `window` played matches (match_date <= today)
+    from raw_whoscored_matches, newest first. Windowed rather than paginated
+    so the cost stays flat as the season grows -- matches older than the
+    window are long since scraped, and a genuine gap there needs --window 0.
 
     Same-day matches must be eligible — when the daily pipeline runs in
     the evening of a match day, lineups for that day's fixtures need to be
@@ -163,56 +171,44 @@ def load_played_matches() -> list[dict]:
     "skip-future-only" filter — this matches that behaviour.
     """
     today = date.today().isoformat()
-    all_matches = []
-    offset = 0
-
-    while True:
-        res = supabase.table("raw_whoscored_matches") \
-            .select("whoscored_match_id, match_date, home_team, away_team") \
-            .eq("competition", cfg()["competition_name"]) \
-            .eq("season", cfg()["season"]) \
-            .lte("match_date", today) \
-            .order("match_date", desc=True) \
-            .range(offset, offset + 999) \
-            .execute()
-
-        if not res.data:
-            break
-
-        all_matches.extend(res.data)
-
-        if len(res.data) < 1000:
-            break
-        offset += 1000
-
-    logger.info(f"Found {len(all_matches)} played matches in DB")
-    return all_matches
+    q = (
+        supabase.table("raw_whoscored_matches")
+        .select("whoscored_match_id, match_date, home_team, away_team")
+        .eq("competition", cfg()["competition_name"])
+        .eq("season", cfg()["season"])
+        .lte("match_date", today)
+        .order("match_date", desc=True)
+        .order("whoscored_match_id", desc=True)  # stable tiebreaker for same-day matches
+    )
+    # window=None means every played match -- needed for a first-run backfill,
+    # where the newest 18 would leave the rest of the season permanently unseen.
+    if window:
+        q = q.limit(window)
+    out = q.execute().data or []
+    scope = f"most recent {window}" if window else "all played"
+    logger.info(f"Found {len(out)} played matches in DB ({scope})")
+    return out
 
 
 # ─── RESUME PROTECTION ──────────────────────────────────────────────────────
 
-def get_existing_lineup_matches() -> set[str]:
-    """Return set of match_id_ws already in raw_whoscored_lineups."""
-    existing = set()
-    offset = 0
+def get_existing_lineup_matches(candidate_ids: list[str]) -> set[str]:
+    """Which of `candidate_ids` already have lineup rows.
 
-    while True:
-        res = supabase.table("raw_whoscored_lineups") \
-            .select("match_id_ws") \
-            .range(offset, offset + 999) \
-            .execute()
-
-        if not res.data:
-            break
-
-        for row in res.data:
-            existing.add(str(row["match_id_ws"]))
-
-        if len(res.data) < 1000:
-            break
-        offset += 1000
-
-    logger.info(f"Already have lineups for {len(existing)} matches")
+    Scoped with .in_() rather than paginating the whole table: that scan grows
+    by one row per player per match forever, and only the window's matches can
+    possibly be scraped this run, so everything outside it is dead weight.
+    """
+    if not candidate_ids:
+        return set()
+    res = (
+        supabase.table("raw_whoscored_lineups")
+        .select("match_id_ws")
+        .in_("match_id_ws", candidate_ids)
+        .execute()
+    )
+    existing = {str(r["match_id_ws"]) for r in (res.data or [])}
+    logger.info(f"Already have lineups for {len(existing)}/{len(candidate_ids)} in window")
     return existing
 
 
@@ -418,9 +414,11 @@ def process_match(game_id: int, home: str, away: str) -> bool:
 
 def main(limit: int | None = None,
          competition_code: str = "EPL",
-         season_start_year: int = DEFAULT_SEASON_START_YEAR):
+         season_start_year: int = DEFAULT_SEASON_START_YEAR,
+         window: int | None = RESUME_WINDOW):
     configure(competition_code, season_start_year)
-    mode = f"latest {limit}" if limit else "all played matches"
+    mode = (f"latest {limit}" if limit
+            else f"newest {window} played" if window else "all played matches")
     logger.info("=" * 60)
     logger.info(f"  LENS SCRAPER — WhoScored Lineups "
                 f"({cfg()['competition_name']} {cfg()['season']})")
@@ -428,8 +426,8 @@ def main(limit: int | None = None,
     logger.info("=" * 60)
 
     # Load played matches from DB (already sorted by date desc)
-    matches = load_played_matches()
-    existing = get_existing_lineup_matches()
+    matches = load_played_matches(window)
+    existing = get_existing_lineup_matches([str(m['whoscored_match_id']) for m in matches])
 
     # Filter out already-done matches
     remaining = [
@@ -485,7 +483,12 @@ if __name__ == "__main__":
                          help="Competition code (default: EPL)")
     _parser.add_argument("--season", type=int, default=DEFAULT_SEASON_START_YEAR,
                          help="Season start year, e.g. 2026 for 2026/27")
+    _parser.add_argument("--window", type=int, default=RESUME_WINDOW,
+                         help=f"Only consider the newest N played matches "
+                              f"(default {RESUME_WINDOW}). Use 0 for all -- "
+                              f"needed to backfill a season.")
     _args = _parser.parse_args()
     main(limit=_args.limit,
          competition_code=_args.competition,
-         season_start_year=_args.season)
+         season_start_year=_args.season,
+         window=_args.window or None)

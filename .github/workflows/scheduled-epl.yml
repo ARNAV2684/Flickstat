@@ -1,0 +1,48 @@
+name: Scheduled Pipeline — Premier League
+
+# Triggered by the external scheduler (cron-job.org) on a Premier League
+# matchday, or manually from the Actions tab.
+#
+#   POST https://api.github.com/repos/ARNAV2684/Flickstat/actions/workflows/scheduled-epl.yml/dispatches
+#   Body: {"ref":"main"}
+#
+# This file exists purely so the Premier League has its own dispatch URL --
+# the implementation lives in _pipeline-club.yml. Schedule this one and ONLY
+# the Premier League scrapes; La Liga has its own entry.
+
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "Season start year (blank = default from settings.py)"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: 'Dry run ("true" = no DB writes, no revalidate)'
+        required: false
+        default: "false"
+        # String, not boolean — external API callers send strings and
+        # workflow_dispatch does not coerce them.
+        type: string
+
+# Per-league group, NOT one shared "club-pipeline" group. A shared group would
+# be the obvious choice for protecting WhoScored and the Micro-compute
+# database from two concurrent scrapes, but GitHub keeps only ONE pending run
+# per group: with EPL running and La Liga queued, a re-trigger of EPL would
+# silently evict the queued La Liga run. Losing a scrape outright is worse
+# than two overlapping, and they are scheduled hours apart anyway.
+concurrency:
+  group: club-pipeline-epl
+  # Never cancel: unlike the WC live path, a cancelled run here loses DATA,
+  # not just freshness — this scrape is the only thing writing those rows.
+  cancel-in-progress: false
+
+jobs:
+  epl:
+    uses: ./.github/workflows/_pipeline-club.yml
+    with:
+      competition: EPL
+      season: ${{ inputs.season }}
+      dry_run: ${{ inputs.dry_run }}
+    secrets: inherit
