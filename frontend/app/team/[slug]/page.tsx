@@ -56,7 +56,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Team Not Found | FlickStat" };
   }
 
-  const description = `${team.wins}W ${team.draws}D ${team.losses}L · ${team.goals_for} Goals · ${team.league ?? "Premier League"}`;
+  // team.wins/draws/losses come from get_team_by_slug, which sums every
+  // finished match the club has ever played regardless of competition or
+  // season — Manchester City's title read "25W 9D 6L · 83 Goals", two
+  // seasons added together, in the browser tab and every social card.
+  // The standings table is scoped, so take the record from there.
+  const seasons = await getTeamSeasons(team.lens_team_id);
+  const current = resolveTeamScope(seasons, undefined);
+  const standing = current
+    ? (await getLeagueStandings(current.competitionCode)).find(
+        (s) => s.lens_team_id === team.lens_team_id,
+      )
+    : undefined;
+
+  const description = standing
+    ? `${standing.won}W ${standing.drawn}D ${standing.lost}L · ${standing.gf} Goals · ${team.league ?? "Premier League"}`
+    : `${team.wins}W ${team.draws}D ${team.losses}L · ${team.goals_for} Goals · ${team.league ?? "Premier League"}`;
 
   return {
     title: `${team.name} — ${description} | FlickStat`,
@@ -120,7 +135,10 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
     scope ? getTeamMatches(team.lens_team_id, scope) : Promise.resolve([]),
-    getLeagueStandings(),
+    // Was getLeagueStandings() with no argument, which defaults to "EPL" — so
+    // a La Liga page rendered the Premier League table, and the header's
+    // position lookup missed entirely.
+    getLeagueStandings(scope?.competitionCode ?? "EPL"),
     scope ? getTeamAnalytics(team.lens_team_id, scope) : Promise.resolve(null),
     getTrendingForTeam(team.lens_team_id),
     scope ? getTeamPositionHistory(team.lens_team_id, scope) : Promise.resolve([]),
@@ -160,7 +178,13 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
         <div className="space-y-6">
           {/* Team header */}
-          <TeamHeader team={team} />
+          <TeamHeader
+            team={team}
+            standing={standings.find(
+              (s) => s.lens_team_id === team.lens_team_id,
+            )}
+            seasonLabel={seasonLabel}
+          />
 
           <SeasonSwitcher
             seasons={seasons}
@@ -316,6 +340,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                         rows={analytics.press_height}
                         currentTeamName={team.name}
                         teamColour={teamColour}
+                        competitionLabel={seasonLabel}
                       />
                     </Shareable>
                   )}
@@ -332,6 +357,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                         data={analytics.foul_data}
                         currentTeamName={team.name}
                         teamColour={teamColour}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
                       />
                     </Shareable>
                   )}

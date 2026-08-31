@@ -1,4 +1,4 @@
-import type { TeamProfile } from "@/types/team";
+import type { TeamProfile, StandingsRow } from "@/types/team";
 
 /** "1st", "2nd", "3rd", "4th" ... */
 function ordinal(n: number): string {
@@ -25,21 +25,51 @@ function formatGD(gf: number, ga: number): string {
 
 interface Props {
   team: TeamProfile;
+  /**
+   * This club's row in the standings for the season the page is showing.
+   *
+   * The record used to come off `team`, which get_team_by_slug computes with
+   * no competition or season filter at all: it sums every finished match the
+   * club has ever played and ranks it against every club in the database. So
+   * Manchester City's header read "25W 9D 6L" (two seasons added together)
+   * and Real Madrid was "24th" — a position that does not exist in a
+   * twenty-team league, because the ranking pool was both leagues at once.
+   *
+   * get_league_standings is already scoped, and the standings tab on this
+   * same page was reading the correct table while the header above it
+   * disagreed. Passing that row keeps the two in step by construction.
+   */
+  standing?: StandingsRow;
+  /** Season the page is scoped to, e.g. "2026/27". Was hardcoded "2025/26". */
+  seasonLabel?: string;
 }
 
-export function TeamHeader({ team }: Props) {
+export function TeamHeader({ team, standing, seasonLabel = "2025/26" }: Props) {
   const colour = team.colour_primary ?? "#ffffff";
 
   /* ─── Stats strip ───
    * Order: Position first, then Wins, Draws, Losses, then Goal Difference.
    * Labels are the full words, not single letters.
+   *
+   * Falls back to the unscoped `team` figures only when this club has no
+   * standings row for the selected season — better a stale number than a
+   * blank strip, and every club in a league we cover has one.
    */
   const stats: { value: string; label: string; accent?: boolean }[] = [
-    { value: ordinal(team.league_position), label: "Position", accent: true },
-    { value: String(team.wins), label: "Wins" },
-    { value: String(team.draws), label: "Draws" },
-    { value: String(team.losses), label: "Losses" },
-    { value: formatGD(team.goals_for, team.goals_against), label: "Goal Diff" },
+    {
+      value: ordinal(standing?.position ?? team.league_position),
+      label: "Position",
+      accent: true,
+    },
+    { value: String(standing?.won ?? team.wins), label: "Wins" },
+    { value: String(standing?.drawn ?? team.draws), label: "Draws" },
+    { value: String(standing?.lost ?? team.losses), label: "Losses" },
+    {
+      value: standing
+        ? formatGD(standing.gf, standing.ga)
+        : formatGD(team.goals_for, team.goals_against),
+      label: "Goal Diff",
+    },
   ];
 
   return (
@@ -131,7 +161,7 @@ export function TeamHeader({ team }: Props) {
         {/* Meta line */}
         <p className="text-white/60 text-sm mt-2">
           {team.league ?? "League"}
-          {" \u00B7 2025/26"}
+          {` \u00B7 ${seasonLabel}`}
         </p>
 
         {/* Quick stats strip — position first, glass pills */}
