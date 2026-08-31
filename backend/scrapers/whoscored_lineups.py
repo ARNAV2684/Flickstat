@@ -59,9 +59,28 @@ RETRY_SLEEP = 90
 # league entirely.
 # Resume checks only look at the N most recently played matches -- keeps them
 # flat/cheap as the season grows, mirroring the windows the WC pipeline adopted
-# in #133 (its resume check went 19.9s/121 requests -> 0.22s/1 request). A gap
-# older than this window will not auto-retry; use --window 0 to sweep them all.
-RESUME_WINDOW = 18
+# in #133 (its resume check went 19.9s/121 requests -> 0.22s/1 request).
+#
+# SIZE THIS FROM FIXTURE DENSITY, NOT FROM THE WC NUMBER. This started at 18,
+# copied straight from the WC pipeline, where 18 covered several days of a
+# 104-match tournament running ~4 matches/day. Club football is denser and
+# lasts nine months. Measured on 2026/27, per competition (the query below
+# filters by competition, so per-league density is what matters):
+#
+#     busiest 2-day span   EPL  8    LALIGA  6
+#     busiest 4-day span   EPL 10    LALIGA 10
+#     busiest 7-day span   EPL 10    LALIGA 14   (midweek round)
+#
+# A matchweek is ~10 per league, so 18 was barely 1.3 matchweeks: miss one
+# weekend, let the next play, and 20 matches compete for 18 slots -- the two
+# oldest drop out of the window and NEVER auto-retry, because the window is a
+# cap on candidates considered, not on candidates still missing. 60 covers
+# roughly six matchweeks, which is a real outage rather than a missed run.
+#
+# The cost of a bigger window is one larger LIMIT and a longer .in_() -- not
+# measurable. Undersizing it loses data silently, so err high.
+# A gap older than this still will not auto-retry; use --window 0 to sweep all.
+RESUME_WINDOW = 60
 
 _CFG: dict | None = None
 
