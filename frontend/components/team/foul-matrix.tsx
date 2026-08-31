@@ -11,6 +11,14 @@ interface Props {
   data: FoulRow[];
   currentTeamName: string;
   teamColour: string | null;
+  /**
+   * What this scatter is actually showing. Both were hardcoded to
+   * "2025/26" and "Every EPL team" while the panel plotted whichever
+   * competition-season the page had resolved — so a La Liga page carried
+   * an EPL caption, and both leagues were labelled last season.
+   */
+  seasonLabel?: string;
+  competitionName?: string;
 }
 
 const SHORT_NAMES: Record<string, string> = {
@@ -29,7 +37,13 @@ function shortName(name: string): string {
   return SHORT_NAMES[name] ?? name;
 }
 
-export function FoulMatrix({ data, currentTeamName, teamColour }: Props) {
+export function FoulMatrix({
+  data,
+  currentTeamName,
+  teamColour,
+  seasonLabel = "2025/26",
+  competitionName = "EPL",
+}: Props) {
   const colour = teamColour ?? "#DA291C";
 
   if (!data || data.length === 0) return null;
@@ -67,11 +81,13 @@ export function FoulMatrix({ data, currentTeamName, teamColour }: Props) {
 
       <div className="relative z-[1] px-5 pt-5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
-          Foul Character Matrix · 2025/26
+          Foul Character Matrix · {seasonLabel}
         </p>
         <div className="mb-3.5">
           <h3 className="text-lg font-extrabold tracking-tight leading-tight">Foul DNA</h3>
-          <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">Volume vs height · Every EPL team</p>
+          <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
+            Volume vs height · Every {competitionName} team
+          </p>
         </div>
       </div>
 

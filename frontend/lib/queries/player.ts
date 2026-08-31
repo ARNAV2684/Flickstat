@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { PlayerProfile, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData, PlayerLongBallStats, GoalkeeperMatchStats, PlayerAppearanceStats } from "@/types/player";
+import type { PlayerProfile, PlayerSeasonStats, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData, PlayerLongBallStats, GoalkeeperMatchStats, PlayerAppearanceStats } from "@/types/player";
 import type { Shot } from "@/types/feed";
 
 /**
@@ -100,6 +100,45 @@ export async function getPlayerBySlug(slug: string): Promise<PlayerProfile | nul
     () => _getPlayerBySlugCached(slug),
     null,
     "getPlayerBySlug",
+  );
+}
+
+/**
+ * The season-varying half of the profile, for the selected competition-season.
+ *
+ * getPlayerBySlug() above cannot take a scope: the page needs the player
+ * before it can look up which seasons he has, so the identity fetch has to
+ * come first. It reads the v_display_* views, which expose only the current
+ * season — so goals, assists, xA and rating stayed on 2026/27 no matter
+ * which tab was selected, while every scoped panel around them moved. The
+ * page merges this over the profile once scope is resolved.
+ */
+async function _getPlayerSeasonStatsCached(
+  lensPlayerId: string,
+  scope: PlayerScope,
+): Promise<PlayerSeasonStats | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_player_season_stats", {
+    p_lens_player_id: lensPlayerId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getPlayerSeasonStats RPC failed: ${error.message}`);
+  return data?.[0] ?? null;
+}
+
+export async function getPlayerSeasonStats(
+  lensPlayerId: string,
+  scope: PlayerScope,
+): Promise<PlayerSeasonStats | null> {
+  return safeFallback(
+    () => _getPlayerSeasonStatsCached(lensPlayerId, scope),
+    null,
+    "getPlayerSeasonStats",
   );
 }
 
