@@ -709,7 +709,15 @@ async function ScatterSection({
   code: string;
   seasonLabel: string;
 }) {
-  const seasonScatter = await getSeasonScatter(450, code);
+  // No minutes floor. 450' is five full games, and a 2026/27 season two
+  // matchdays old has nobody past 180' — so this returned zero rows, and the
+  // `length === 0` guard below silently removed the whole section from both
+  // league hubs. The panel was not broken, it was invisible.
+  //
+  // The floor belongs on the client anyway: the component has a Min Minutes
+  // slider, so a reader who wants the noise gone can raise it, and its
+  // default rises with the season (see the slider's data-derived max).
+  const seasonScatter = await getSeasonScatter(0, code);
   if (seasonScatter.length === 0) return null;
 
   return (
