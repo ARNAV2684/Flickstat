@@ -46,7 +46,7 @@ import asyncio
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 
@@ -158,6 +158,56 @@ def _latest_date(table: str, date_col: str, filter_col: str | None = None) -> st
     return None
 
 
+# ─── RESUME CUTOFFS ──────────────────────────────────────────────────────────
+#
+# Both cutoffs below are derived from the NEWEST match already scraped, and the
+# scrapers keep only matches after that date. That is a cliff: one success on a
+# later date buries every gap behind it, permanently, because the cutoff can
+# only move forward.
+#
+# It has cost data three times.
+#
+#   WhoScored events   Sunderland v Fulham succeeded on 30 Aug and pushed the
+#                      cutoff to 30 Aug, stranding the six other matches played
+#                      that day. Real Madrid v Malaga was still missing four
+#                      days later -- never re-requested, so not even a stale
+#                      cache, just never asked for.
+#
+#   Understat shots    A 31 Aug match set the cutoff to 31 Aug and stranded
+#                      every La Liga fixture from 24-30 Aug: 14 matches, nearly
+#                      half the season, with no xG, xA or shots.
+#
+#   Lineups            The same shape, fixed separately in #201 by widening the
+#                      window rather than by moving the cutoff.
+#
+# Each recovery needed a hand-run --since. Rather than make the cutoff smarter
+# about which matches are missing -- which for Understat means reconciling two
+# providers' fixture lists by club name, the exact thing that keeps breaking
+# elsewhere -- the cutoff simply looks back a fortnight.
+#
+# That is safe because the cutoff is only an optimisation. Both scrapers
+# already skip matches they have finished with (WhoScored: events AND a score;
+# Understat: shots present), so re-considering a done match costs one set
+# membership test, not a fetch. Widening the window buys self-healing for the
+# price of iterating a few more rows.
+#
+# A gap older than the window still needs an explicit --since. Fourteen days
+# covers a long weekend outage, an international break, or a scraper left
+# broken for a week -- and if it is longer than that, someone has noticed.
+RESUME_LOOKBACK_DAYS = 14
+
+
+def _with_lookback(iso_date: str | None) -> str | None:
+    """Wind a cutoff back so recent gaps stay in range. See above."""
+    if not iso_date:
+        return None
+    try:
+        d = datetime.strptime(iso_date[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return iso_date
+    return (d - timedelta(days=RESUME_LOOKBACK_DAYS)).isoformat()
+
+
 def get_ws_events_cutoff() -> str | None:
     """
     Latest match date with REAL events in raw_whoscored_matches.
@@ -184,7 +234,7 @@ def get_ws_events_cutoff() -> str | None:
              .limit(1)
              .execute())
         if m.data:
-            return str(m.data[0]["match_date"])[:10]
+            return _with_lookback(str(m.data[0]["match_date"])[:10])
     except Exception as e:
         log.warning(f"Could not detect WS events cutoff: {e}")
     return None
@@ -217,7 +267,7 @@ def get_us_shots_cutoff() -> str | None:
             .execute()
         )
         if date_res.data:
-            return str(date_res.data[0]["match_date_us"])[:10]
+            return _with_lookback(str(date_res.data[0]["match_date_us"])[:10])
     except Exception as e:
         log.warning(f"Could not detect Understat shots cutoff: {e}")
     return None
