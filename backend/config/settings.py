@@ -227,6 +227,20 @@ BSD_REQUEST_DELAY = 1.0    # Seconds between API calls (be polite — IP allowli
 BSD_BATCH_SIZE    = 200    # Rows per Supabase upsert call
 BSD_UCL_LEAGUE_ID = 7      # Confirmed via /events/202968/ (PSG vs Bayern SF leg 1)
 
+# ─── Fantasy Premier League (backend/fantasy) ────────────
+# The host is the ONE FPL constant that lives in .env rather than here, so it
+# can be pointed at a mirror or a proxy per environment without a code change.
+# It must be the API ROOT — including any /api suffix — because
+# fantasy/api/endpoints.py only ever appends path segments to it.
+#
+# Left as None when unset rather than defaulted: a silent fallback host would
+# turn a missing env var into confusing 404s deep in a service, whereas
+# fantasy/api/client.py raises once, at the first call, naming the variable.
+PL_BASE_URL         = os.environ.get("PL_BASE_URL")
+PL_REQUEST_DELAY    = 1.0   # Seconds between calls — the API is unauthenticated, so be polite
+PL_REQUEST_TIMEOUT  = 30    # Seconds; FPL responds in well under a second, a hang means trouble
+PL_MAX_RETRIES      = 4     # Attempts per request before giving up
+
 # ─── Resolver ────────────────────────────────────────────
 FUZZY_MATCH_THRESHOLD = 0.85   # rapidfuzz score cutoff
 
