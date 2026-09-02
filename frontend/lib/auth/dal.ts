@@ -19,6 +19,12 @@ export type Profile = {
   favourite_competition_id: string | null;
   /** The user's club. Collected at onboarding; nothing reads it yet. */
   favourite_team_id: string | null;
+  /**
+   * Linked Fantasy Premier League entry ("manager") id. Null until the user
+   * connects a team on /fantasy/connect. Read as a number even though the
+   * column is bigint — FPL ids are ~8 digits, far inside Number.MAX_SAFE_INTEGER.
+   */
+  fpl_manager_id: number | null;
 };
 
 export const getUser = cache(async () => {
@@ -38,7 +44,7 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
     .from("profiles")
     .select(
       "id, username, display_name, avatar_url, is_anonymous, " +
-        "favourite_competition_id, favourite_team_id",
+        "favourite_competition_id, favourite_team_id, fpl_manager_id",
     )
     .eq("id", user.id)
     .maybeSingle<Profile>();

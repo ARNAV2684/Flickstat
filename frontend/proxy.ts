@@ -1,6 +1,27 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/middleware";
+import { redirectWithSession, updateSession } from "@/lib/supabase/middleware";
+
+/**
+ * Routes that require a signed-in user, matched by prefix.
+ *
+ * `/fantasy` itself is deliberately NOT here: the pitch for the feature — what
+ * it does, and the CTA — should be readable by someone who has never signed
+ * in, because that page is what convinces them to. The gate starts where the
+ * feature starts asking for their data: linking an FPL team writes to their
+ * profile row, so it needs an account to write to.
+ *
+ * `/account` is not listed because it already redirects in the page itself and
+ * has no public shell to protect; this list is for routes where the signed-out
+ * experience differs from the signed-in one part-way through a flow.
+ */
+const AUTH_REQUIRED_PREFIXES = ["/fantasy/connect"];
+
+function requiresAuth(pathname: string): boolean {
+  return AUTH_REQUIRED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 /**
  * Simple IP-based rate limiter — APPLIED TO /api/* ROUTES ONLY.
@@ -80,10 +101,28 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Refresh the Supabase auth session and return its response (keeps session
-  // cookies in sync). Runs for every matched request. See
+  // Refresh the Supabase auth session (keeps session cookies in sync) and take
+  // the user it already resolved. Runs for every matched request. See
   // lib/supabase/middleware.ts.
-  return updateSession(request);
+  const { response, user } = await updateSession(request);
+
+  // Gate the signed-in-only routes. Doing it here rather than only in the page
+  // means the redirect happens before any of the page renders, and one list
+  // covers every route added under those prefixes later. The pages keep their
+  // own `getUser()` guard as well — middleware is a convenience, not the
+  // security boundary; RLS is (a profiles write is scoped to auth.uid()).
+  const { pathname, search } = request.nextUrl;
+  if (!user && requiresAuth(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    // Rebuild the query string: keep only `next`, so nothing from the blocked
+    // URL leaks into the login page's own params.
+    url.search = "";
+    url.searchParams.set("next", `${pathname}${search}`);
+    return redirectWithSession(url, response);
+  }
+
+  return response;
 }
 
 // Only run on pages and API routes — skip static files, images, etc.
