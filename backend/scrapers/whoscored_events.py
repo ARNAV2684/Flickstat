@@ -182,6 +182,31 @@ def ws_payload_path(game_id: int):
     return r.data_dir / "events" / f"{r.leagues[0]}_{r.seasons[0]}" / f"{game_id}.json"
 
 
+def drop_stale_payload(game_id: int, why: str) -> None:
+    """Delete the cached payload so the next run actually re-fetches.
+
+    soccerdata caches whatever it got, and every later run reads that same
+    file back. Any path that REJECTS a payload therefore has to delete it,
+    or "will retry on the next run" is not true and the match is stuck for
+    good.
+
+    This used to live inline in the completeness guard alone, which is why
+    only one of the three rejection paths healed. A match caught MID-play
+    hit that guard, dropped its file and recovered; a match fetched BEFORE
+    kickoff returned an empty array, took one of the other two exits, and
+    kept its empty file forever. Barcelona v Rayo still had a 4-byte "[]"
+    on disk from exactly that.
+    """
+    stale = ws_payload_path(game_id)
+    try:
+        if stale.exists():
+            stale.unlink()
+            logger.info(f"  Dropped the {why} payload for {game_id} "
+                        f"so the next run re-fetches it")
+    except OSError as e:
+        logger.warning(f"  Could not drop stale payload {stale}: {e}")
+
+
 def fetch_ws_score(game_id: int) -> tuple[int | None, int | None]:
     """
     WhoScored's own full-time score for a match, or (None, None).
@@ -380,6 +405,9 @@ def process_match(game_id: int, match_row) -> None:
     # ── Skip if events came back empty (safety net for edge cases) ──
     if len(events) == 0:
         logger.info(f"No events for {game_id} — skipping")
+        # An empty array is what WhoScored serves BEFORE kickoff. Cached, it
+        # would be read back as "no events" on every future run.
+        drop_stale_payload(game_id, "empty")
         return
 
     # ── Record the score now that the payload is cached ──
@@ -394,6 +422,7 @@ def process_match(game_id: int, match_row) -> None:
     has_real_events = events["player_id"].notna().any() if "player_id" in events.columns else False
     if not has_real_events:
         logger.info(f"No real events for {game_id} — all player_id null, skipping")
+        drop_stale_payload(game_id, "player-less")
         return
 
     # ── Completeness guard: reject matches scraped mid-game ───────────────
@@ -434,14 +463,7 @@ def process_match(game_id: int, match_row) -> None:
         # 0-2, 949 events, no full-time score. Dropping the snapshot is what
         # makes the retry real, and costs only a re-fetch of a payload we
         # were never going to store anyway.
-        stale = ws_payload_path(game_id)
-        try:
-            if stale.exists():
-                stale.unlink()
-                logger.info(f"  Dropped the in-progress payload for {game_id} "
-                            f"so the next run fetches the finished match")
-        except OSError as e:
-            logger.warning(f"  Could not drop stale payload {stale}: {e}")
+        drop_stale_payload(game_id, "in-progress")
         return
 
     # ── Build events payload ──
