@@ -12,9 +12,11 @@ interface Props {
   chances: ChancePoint[];
   teamName: string;
   teamColour: string | null;
+  /** Season this panel is showing, e.g. "2026/27". */
+  seasonLabel?: string;
 }
 
-export function ChanceHeatmap({ chances, teamName, teamColour }: Props) {
+export function ChanceHeatmap({ chances, teamName, teamColour, seasonLabel = "2025/26" }: Props) {
   const colour = teamColour ?? "#DA291C";
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -131,7 +133,7 @@ export function ChanceHeatmap({ chances, teamName, teamColour }: Props) {
 
       <div className="relative z-[1] px-5 pt-5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
-          Chance Creation Heatmap · 2025/26
+          Chance Creation Heatmap · {seasonLabel}
         </p>
         <div className="flex justify-between items-start mb-3.5">
           <div>

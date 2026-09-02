@@ -10,9 +10,11 @@ interface Props {
   bands: GoalBand[];
   teamName: string;
   teamColour: string | null;
+  /** Season this panel is showing, e.g. "2026/27". */
+  seasonLabel?: string;
 }
 
-export function GoalTimingChart({ bands, teamName, teamColour }: Props) {
+export function GoalTimingChart({ bands, teamName, teamColour, seasonLabel = "2025/26" }: Props) {
   const colour = teamColour ?? "#DA291C";
 
   if (!bands || bands.length === 0) return null;
@@ -36,7 +38,7 @@ export function GoalTimingChart({ bands, teamName, teamColour }: Props) {
 
       <div className="relative z-[1] px-5 pt-5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
-          Goal Timing · 2025/26
+          Goal Timing · {seasonLabel}
         </p>
         <div className="flex justify-between items-start mb-3.5">
           <div>

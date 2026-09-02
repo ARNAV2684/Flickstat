@@ -13,6 +13,8 @@ interface Props {
    * re-fetched rather than being filtered down here.
    */
   players: SeasonScatterPlayer[];
+  /** Season being shown, e.g. "2026/27". Was hardcoded to "2025/26". */
+  seasonLabel?: string;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -183,7 +185,7 @@ const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 /* ══════════════════════════════════════════════════════════════════════
    Component
    ══════════════════════════════════════════════════════════════════════ */
-export function SeasonPlayerScatter({ players }: Props) {
+export function SeasonPlayerScatter({ players, seasonLabel = "2025/26" }: Props) {
   /* ── League scope ──
      The scatter plots a population against itself — axis domains, quadrant
      lines and the team rail all derive from whoever is in the set — so it's
@@ -580,7 +582,7 @@ export function SeasonPlayerScatter({ players }: Props) {
           <div className="flex items-center gap-2 min-w-0">
             <LeagueTick />
             <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
-              Season Player Comparison &middot; 2025/26
+              Season Player Comparison &middot; {seasonLabel}
             </p>
           </div>
           <LeagueFilter
