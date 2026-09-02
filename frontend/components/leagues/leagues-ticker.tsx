@@ -1,26 +1,33 @@
+import Link from "next/link";
 import { InfiniteSlider } from "@/components/motion-primitives/infinite-slider";
-import { getCompetitions, type Competition } from "@/lib/queries/competitions";
+import { KickoffTime } from "@/components/wc/kickoff-time";
+import { getCompetitions } from "@/lib/queries/competitions";
+import { getUpcomingFixtures } from "@/lib/queries/landing";
+import type { MatchWithTeams } from "@/types/team";
 
 /**
  * Leagues marquee — the `/leagues/*` counterpart to the WC fixtures ticker
  * (WcFixturesTicker). Same chrome (fixed-height bar, blur + border, gradient
- * bg + dark overlay, InfiniteSlider underneath) so the two read as one
- * ticker slot that swaps by route (see SiteTicker) — stickiness itself is
- * owned by the shared wrapper in app/layout.tsx, not this component.
+ * bg + dark overlay, InfiniteSlider underneath) so the two read as one ticker
+ * slot that swaps by route (see SiteTicker) — stickiness itself is owned by
+ * the shared wrapper in app/layout.tsx, not this component.
  *
- * The chips used to be a hardcoded list carrying hand-written statuses
- * ("Coming soon", "Researching"). Those were stale in the most visible place
- * on the page: the bar sat above the header announcing La Liga as "Coming
- * soon" while its squads were actively being ingested, and teased "European
- * nights — Researching", which is not a competition in the registry at all.
+ * IT SHOWS FIXTURES NOW, NOT LEAGUE NAMES.
  *
- * Which competitions appear, and what each one claims, now comes from
- * public.competitions. The flags stay local because they're presentational
- * and a country's flag doesn't go stale — only the status does, and that is
- * exactly the part now derived from data.
+ * The bar used to scroll the competition list: "Premier League 2026/27 · La
+ * Liga 2026/27", repeating. That is the most prominent strip on the page and
+ * it spent it telling you which two leagues the site covers — something the
+ * page announces again in its own filter about 200px below, and which does
+ * not change from one visit to the next. A ticker earns its motion by
+ * carrying something that moves.
  *
- * Rendered server-side and passed into SiteTicker as a prop (the slots
- * pattern), so it can await here without forcing the client boundary up.
+ * Upcoming fixtures move. Both live competitions are merged into one stream
+ * ordered by kickoff, so the next match across the whole site leads, whichever
+ * league it belongs to.
+ *
+ * Club badges carry the identity rather than a league crest per cell — the
+ * club names already imply the competition, and a second crest on every cell
+ * doubles the artwork in a 28px-tall bar.
  */
 
 // Deep indigo → violet wash so the white chips stay legible (the WC ticker
@@ -28,94 +35,111 @@ import { getCompetitions, type Competition } from "@/lib/queries/competitions";
 const LEAGUES_TICKER_GRADIENT =
   "linear-gradient(90deg, #2B2A6B 0%, #4A3A7A 45%, #6D3A6B 75%, #2B2A6B 100%)";
 
-/**
- * Flag swatch per competition code. Presentational only — a competition with
- * no entry simply renders without one rather than being dropped, so adding a
- * league to the registry can never silently remove it from the ticker.
- */
-const FLAGS: Record<string, React.ReactNode> = {
-  EPL: (
-    <svg width="22" height="15" viewBox="0 0 24 16" className="rounded-[2px] shrink-0">
-      <rect width="24" height="16" fill="#FFFFFF" />
-      <rect x="10" width="4" height="16" fill="#CE1124" />
-      <rect y="6" width="24" height="4" fill="#CE1124" />
-    </svg>
-  ),
-  LALIGA: (
-    <svg width="22" height="15" viewBox="0 0 24 16" className="rounded-[2px] shrink-0">
-      <rect width="24" height="4" fill="#AA151B" />
-      <rect y="4" width="24" height="8" fill="#F1BF00" />
-      <rect y="12" width="24" height="4" fill="#AA151B" />
-    </svg>
-  ),
-  BUNDESLIGA: (
-    <svg width="22" height="15" viewBox="0 0 24 16" className="rounded-[2px] shrink-0">
-      <rect width="24" height="5.33" fill="#000000" />
-      <rect y="5.33" width="24" height="5.33" fill="#DD0000" />
-      <rect y="10.67" width="24" height="5.33" fill="#FFCC00" />
-    </svg>
-  ),
-  SERIEA: (
-    <svg width="22" height="15" viewBox="0 0 24 16" className="rounded-[2px] shrink-0">
-      <rect width="8" height="16" fill="#009246" />
-      <rect x="8" width="8" height="16" fill="#FFFFFF" />
-      <rect x="16" width="8" height="16" fill="#CE2B37" />
-    </svg>
-  ),
-  LIGUE1: (
-    <svg width="22" height="15" viewBox="0 0 24 16" className="rounded-[2px] shrink-0">
-      <rect width="8" height="16" fill="#002395" />
-      <rect x="8" width="8" height="16" fill="#FFFFFF" />
-      <rect x="16" width="8" height="16" fill="#ED2939" />
-    </svg>
-  ),
-  UCL: (
-    <svg width="22" height="15" viewBox="0 0 24 16" className="shrink-0">
-      <rect width="24" height="16" rx="2" fill="#FBBF24" fillOpacity="0.18" />
-      <path
-        d="M8 4h8v2c0 2.5-1.8 4.5-4 4.5S8 8.5 8 6V4z"
-        fill="none"
-        stroke="#FBBF24"
-        strokeWidth="1"
-        strokeOpacity="0.7"
-      />
-    </svg>
-  ),
-};
+/** How many fixtures the merged stream carries before it repeats. */
+const FIXTURE_COUNT = 12;
 
-function statusFor(c: Competition): string {
-  if (!c.has_data) return "Soon";
-  return c.current_season_label ?? "Live";
+/** Per-competition fetch depth — enough that one league can't crowd the other
+ *  out of the merged list on a weekend when only it is playing. */
+const PER_COMPETITION = 8;
+
+function matchHref(m: MatchWithTeams): string {
+  const home = m.home_team.toLowerCase().replace(/\s+/g, "-");
+  const away = m.away_team.toLowerCase().replace(/\s+/g, "-");
+  return `/match/${home}-vs-${away}-${m.match_date}`;
 }
 
-function LeagueCell({ competition: c }: { competition: Competition }) {
+/** Badge, or a colour dot when a club has no artwork — never an empty gap,
+ *  so the cells stay the same width and the marquee doesn't judder. */
+function ClubBadge({ url, colour }: { url: string | null; colour: string | null }) {
+  if (url) {
+    return (
+      <img
+        src={url}
+        alt=""
+        aria-hidden
+        className="h-[18px] w-[18px] shrink-0 object-contain"
+      />
+    );
+  }
   return (
-    <span className="flex items-center gap-2 rounded-md px-3">
-      {FLAGS[c.code] ?? null}
-      <span className="text-[12px] font-semibold text-text-primary/85">
-        {c.name}
+    <span
+      aria-hidden
+      className="h-[14px] w-[14px] shrink-0 rounded-full"
+      style={{ background: colour ?? "rgba(255,255,255,0.25)" }}
+    />
+  );
+}
+
+function FixtureCell({ m }: { m: MatchWithTeams }) {
+  return (
+    <Link
+      href={matchHref(m)}
+      className="group flex items-center gap-2 rounded-md px-3 transition-colors hover:bg-text-primary/[0.06]"
+      aria-label={`${m.home_team} versus ${m.away_team}`}
+    >
+      <span className="flex items-center gap-1.5">
+        <ClubBadge url={m.home_badge} colour={m.home_colour} />
+        <span className="text-[12px] font-semibold text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary">
+          {m.home_team}
+        </span>
       </span>
-      <span className="font-mono text-[11px] uppercase tracking-wide text-text-primary/45">
-        {statusFor(c)}
+
+      <span className="font-mono text-[10px] uppercase text-text-primary/30">vs</span>
+
+      <span className="flex items-center gap-1.5">
+        <span className="text-[12px] font-semibold text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary">
+          {m.away_team}
+        </span>
+        <ClubBadge url={m.away_badge} colour={m.away_colour} />
       </span>
-    </span>
+
+      {/* Kickoff renders client-side in the viewer's timezone — a build-time
+          server render would bake the build machine's zone into the HTML. */}
+      {m.kickoff_utc && (
+        <>
+          <span aria-hidden className="h-3 w-px bg-text-primary/10" />
+          <KickoffTime
+            iso={m.kickoff_utc}
+            compact
+            className="font-mono text-[11px] text-text-primary/45 whitespace-nowrap"
+          />
+        </>
+      )}
+    </Link>
   );
 }
 
 export async function LeaguesTicker() {
   const competitions = await getCompetitions();
 
-  // Only competitions with data. The bar used to carry every registry entry,
-  // the un-ingested ones reading "SOON" — but those leagues are no longer
-  // offered anywhere in the product, and the most prominent slot on the page
-  // is the wrong place to advertise coverage a visitor can't reach.
-  //
-  // Nothing to announce — render the bar empty rather than inventing filler,
-  // so a failed lookup degrades to quiet.
-  const chips = competitions.filter((c) => c.has_data);
+  // Only competitions we actually hold data for. A league with no fixtures
+  // ingested would otherwise contribute nothing but a wasted round trip.
+  const live = competitions.filter((c) => c.has_data);
 
-  // Not self-sticky — see components/layout/header.tsx: the shared wrapper
-  // in app/layout.tsx owns stickiness for the ticker+header pair.
+  // One request per competition, all in flight together. Both are "use cache"
+  // reads that the hub calls again lower down, so on a warm cache this costs
+  // nothing beyond the first render.
+  const perLeague = await Promise.all(
+    live.map((c) => getUpcomingFixtures(PER_COMPETITION, c.code)),
+  );
+
+  // Merge into one chronological stream so the next kickoff anywhere on the
+  // site leads, rather than all of one league then all of the other.
+  // Fixtures with no recorded kickoff sort last on date alone rather than
+  // being dropped — the cell just omits the time.
+  const fixtures = perLeague
+    .flat()
+    .sort((a, b) => {
+      const at = a.kickoff_utc ?? `${a.match_date}T23:59:59Z`;
+      const bt = b.kickoff_utc ?? `${b.match_date}T23:59:59Z`;
+      return at.localeCompare(bt);
+    })
+    .slice(0, FIXTURE_COUNT);
+
+  // Nothing scheduled — render the bar empty rather than inventing filler, so
+  // a failed lookup or an off-season degrades to quiet.
+  // Not self-sticky — see components/layout/header.tsx: the shared wrapper in
+  // app/layout.tsx owns stickiness for the ticker+header pair.
   return (
     <div className="relative z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated">
       {/* Static league-wash gradient background */}
@@ -130,7 +154,7 @@ export async function LeaguesTicker() {
       {/* Lead label pinned to the left, height = the bar */}
       <div className="absolute left-0 top-0 bottom-0 z-20 flex items-center pl-3 pr-3 pointer-events-none">
         <span className="font-mono text-[11px] font-semibold uppercase tracking-[2px] text-text-primary/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
-          Leagues
+          Fixtures
         </span>
       </div>
 
@@ -144,8 +168,8 @@ export async function LeaguesTicker() {
         }}
       >
         <InfiniteSlider gap={32} speed={32} speedOnHover={10} className="w-full">
-          {chips.map((c) => (
-            <LeagueCell key={c.code} competition={c} />
+          {fixtures.map((m) => (
+            <FixtureCell key={m.lens_match_id} m={m} />
           ))}
         </InfiniteSlider>
       </div>

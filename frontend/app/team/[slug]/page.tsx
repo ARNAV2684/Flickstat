@@ -240,6 +240,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
               <div className="space-y-6">
                 {standings.length > 0 && (
                   <StandingsTable
+                    scopeLabel={`${competitionName} · ${seasonLabel}`}
                     standings={standings}
                     currentTeamId={team.lens_team_id}
                   />
@@ -257,6 +258,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     exportContext={teamExportContext}
                   >
                     <SeasonTrajectory
+                      seasonLabel={seasonLabel}
                       points={trajectory}
                       teamName={team.name}
                       teamColour={teamColour}
@@ -275,6 +277,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       exportContext={teamExportContext}
                     >
                       <PassNetwork
+                        competitionLabel={`${seasonLabel} · ${competitionName}`}
                         players={analytics.pass_network.players}
                         connections={analytics.pass_network.connections}
                         teamName={team.name}
@@ -292,6 +295,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       exportContext={teamExportContext}
                     >
                       <PressingZoneHeatmap
+                        seasonLabel={seasonLabel}
                         actions={analytics.pressing_zones}
                         teamName={team.name}
                         teamColour={teamColour}
@@ -312,6 +316,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       exportContext={teamExportContext}
                     >
                       <GoalTimingChart
+                        seasonLabel={seasonLabel}
                         bands={analytics.goal_timing}
                         teamName={team.name}
                         teamColour={teamColour}
@@ -328,6 +333,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       exportContext={teamExportContext}
                     >
                       <ChanceHeatmap
+                        seasonLabel={seasonLabel}
                         chances={analytics.chance_creation}
                         teamName={team.name}
                         teamColour={teamColour}
