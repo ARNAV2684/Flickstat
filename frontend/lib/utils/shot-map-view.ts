@@ -28,9 +28,25 @@ export const GOAL_X = (PITCH_W - GOAL_W) / 2;
 export const PEN_SPOT = 11 * U;
 export const ARC_R = 9.15 * U;
 
-/** Understat y (0..1 across the pitch) → SVG x. */
+/* WHY EVERY MAPPER BELOW FLIPS y.
+ *
+ * In both providers' coordinates, y = 0 is the RIGHT touchline as the
+ * attacking team faces it. Screen x = 0 is the LEFT of the image. Feeding one
+ * straight into the other mirrors the pitch, so every shot appeared on the
+ * wrong wing.
+ *
+ * Confirmed two ways. Foden plays AMR and takes his corners from y <= 1, so
+ * low y is the right flank; and Understat and WhoScored agree shot for shot
+ * (Mbeumo v Ipswich: 0.469/47, 0.499/52, 0.419/42, 0.276/28, 0.329/33), so the
+ * one convention covers both.
+ *
+ * The WhoScored-based maps -- pass, defensive actions, dribbles, heatmap --
+ * already invert with (100 - y) and are correct. Only the Understat shot maps
+ * were missing it. */
+
+/** Understat y (0..1, 0 = RIGHT touchline) → SVG x. */
 export function shotX(uy: number): number {
-  return uy * PITCH_W;
+  return (1 - uy) * PITCH_W;
 }
 /** Understat x (0..1 along the pitch, 1 = goal line) → SVG y. */
 export function shotY(ux: number): number {

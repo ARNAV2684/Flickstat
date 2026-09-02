@@ -23,9 +23,11 @@ function toSvgX(ux: number): number {
   return PAD_X + ((ux - 0.5) / 0.5) * PITCH_W;
 }
 
-/** Understat y (0=top touchline, 1=bottom touchline) → SVG y */
+/** Understat y (0 = RIGHT touchline) → SVG y.
+ *  Flipped so the right flank sits at the bottom of a rightward-attacking
+ *  pitch — see lib/utils/shot-map-view.ts. */
 function toSvgY(uy: number): number {
-  return PAD_Y + uy * PITCH_H;
+  return PAD_Y + (1 - uy) * PITCH_H;
 }
 
 interface Props {
