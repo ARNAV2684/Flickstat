@@ -35,8 +35,12 @@ export function classifyZone(x: number, y: number): string {
 
   if (distFromGoalLine <= 5.5 && distFromCentre <= 9.16) return "6-Yard Box";
   if (distFromGoalLine <= 16.5 && distFromCentre <= 20.16) {
-    if (pitchY < 34 - 7) return "Box (Left)";
-    if (pitchY > 34 + 7) return "Box (Right)";
+    // y = 0 is the RIGHT touchline, so the LOW half of the pitch is the
+    // right side of the goal. These two were the wrong way round: every one
+    // of Mbeumo's shots against Ipswich sat at y <= 0.5 -- all of them on the
+    // right -- and the zone panel filed four of them under "Box (Left)".
+    if (pitchY < 34 - 7) return "Box (Right)";
+    if (pitchY > 34 + 7) return "Box (Left)";
     return "Box (Central)";
   }
   if (distFromGoalLine <= 24) return "Edge of Box";
@@ -51,9 +55,11 @@ export function toSvgX(ux: number, padX: number, pitchW: number): number {
   return padX + mapped * pitchW;
 }
 
-/** Understat y (0–1, top→bottom) → SVG y */
+/** Understat y (0–1, 0 = RIGHT touchline) → SVG y.
+ *  Flipped: attacking rightward, the right flank belongs at the BOTTOM of
+ *  the image. See the note on shotX in ./shot-map-view.ts. */
 export function toSvgY(uy: number, padY: number, pitchH: number): number {
-  return padY + uy * pitchH;
+  return padY + (1 - uy) * pitchH;
 }
 
 /* ─── Layer helpers ─── */

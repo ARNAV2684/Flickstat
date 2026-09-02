@@ -44,7 +44,9 @@ function toPixel(shot: MatchShot): { px: number; py: number } {
   const clampedX = Math.max(0.5, Math.min(1, shot.x));
   const clampedY = Math.max(0, Math.min(1, shot.y));
   const px = PAD + ((clampedX - 0.5) / 0.5) * PITCH_X;
-  const py = PAD + clampedY * PITCH_Y;
+  // y = 0 is the RIGHT touchline, so it belongs at the bottom of a
+  // rightward-attacking pitch — see lib/utils/shot-map-view.ts.
+  const py = PAD + (1 - clampedY) * PITCH_Y;
   return { px, py };
 }
 
