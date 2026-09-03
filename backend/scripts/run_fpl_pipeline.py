@@ -75,6 +75,8 @@ def main() -> int:
              f"gameweeks {ingest['events']} | fixtures {ingest['fixtures']}")
     log.info(f"  changes: {ingest['price_changes']} price, "
              f"{ingest['status_changes']} availability")
+    log.info(f"  daily series: {ingest['daily_rows']} player rows | "
+             f"{ingest['total_players']:,} FPL managers")
     if resolved:
         p = resolved["players"]
         log.info(f"  mapped {p['mapped']} new, {p['skipped']} existing, "

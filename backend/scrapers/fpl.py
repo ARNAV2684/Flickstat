@@ -10,6 +10,25 @@ Cloudflare, no WARP. Two plain HTTPS GETs, ~2 seconds total.
     fixtures/           160 KB   fixtures + FPL difficulty ratings
 
 
+WHAT IS LATEST-STATE AND WHAT IS HISTORY
+----------------------------------------
+raw_fpl_elements is LATEST-STATE ONLY -- one row per player, overwritten every
+run. Today's ownership, price and news live there; yesterday's do not. History
+is kept in three places, split by the SHAPE of the thing changing:
+
+  fpl_price_changes    discrete steps   a row only when the price moved
+  fpl_status_changes   discrete steps   a row only when status/news changed
+  fpl_player_daily     continuous       one row per player per day
+
+Ownership belongs in the third. selected_by_percent drifts for almost every
+player every day, so a change table for it would write ~650 rows daily and be
+a snapshot in disguise. Price is the opposite: it moves in listable steps, so
+an event log is exactly right and a daily row would be mostly noise.
+
+Get this backwards in either direction and you either lose the data or drown
+in it.
+
+
 DIFF-THEN-WRITE
 ---------------
 bootstrap-static is a snapshot of NOW. It says what a player costs today, not
@@ -39,7 +58,7 @@ import argparse
 import json
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from config.settings import FPL_BASE_URL
 from db.client import supabase
@@ -202,6 +221,96 @@ def _event_row(ev: dict) -> dict:
     }
 
 
+def _element_type_row(t: dict) -> dict:
+    return {
+        "element_type":        t["id"],
+        "singular_name":       t.get("singular_name"),
+        "singular_name_short": t.get("singular_name_short"),
+        "plural_name":         t.get("plural_name"),
+        "plural_name_short":   t.get("plural_name_short"),
+        "squad_select":        t.get("squad_select"),
+        "squad_min_play":      t.get("squad_min_play"),
+        "squad_max_play":      t.get("squad_max_play"),
+        "raw_json":            t,
+        "scraped_at":          datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _chip_row(c: dict) -> dict:
+    return {
+        "chip_id":     c["id"],
+        "name":        c.get("name"),
+        "number":      c.get("number"),
+        "start_event": c.get("start_event"),
+        "stop_event":  c.get("stop_event"),
+        "chip_type":   c.get("chip_type"),
+        "raw_json":    c,
+        "scraped_at":  datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _phase_row(p: dict) -> dict:
+    return {
+        "phase_id":    p["id"],
+        "name":        p.get("name"),
+        "start_event": p.get("start_event"),
+        "stop_event":  p.get("stop_event"),
+        "raw_json":    p,
+        "scraped_at":  datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _player_daily_row(e: dict, day: str, event_id: int | None) -> dict:
+    """One player's volatile numbers for one day.
+
+    Keyed (fpl_code, snapshot_date), so a second run the same day overwrites
+    rather than duplicating -- the same idempotency the change tables have.
+    """
+    return {
+        "fpl_code":                     e["code"],
+        "snapshot_date":                day,
+        "now_cost":                     e.get("now_cost"),
+        "selected_by_percent":          _num(e.get("selected_by_percent")),
+        "transfers_in_event":           e.get("transfers_in_event"),
+        "transfers_out_event":          e.get("transfers_out_event"),
+        "transfers_in":                 e.get("transfers_in"),
+        "transfers_out":                e.get("transfers_out"),
+        "total_points":                 e.get("total_points"),
+        "event_points":                 e.get("event_points"),
+        "form":                         _num(e.get("form")),
+        "points_per_game":              _num(e.get("points_per_game")),
+        "minutes":                      e.get("minutes"),
+        "status":                       e.get("status"),
+        "chance_of_playing_next_round": e.get("chance_of_playing_next_round"),
+        "event_id":                     event_id,
+        "scraped_at":                   datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _game_daily_row(boot: dict, day: str, current: int | None,
+                    nxt: int | None) -> dict:
+    """Game-wide state for one day.
+
+    total_players is the denominator for effective ownership and moves daily,
+    so a stored percentage is uninterpretable across weeks without it.
+    game_settings / game_config / element_stats are config and label lists --
+    no column earns its keep, but they are kept whole so nothing from
+    bootstrap-static is thrown away.
+    """
+    return {
+        "snapshot_date": day,
+        "total_players": boot.get("total_players"),
+        "current_event": current,
+        "next_event":    nxt,
+        "raw_json": {
+            "game_settings": boot.get("game_settings"),
+            "game_config":   boot.get("game_config"),
+            "element_stats": boot.get("element_stats"),
+        },
+        "scraped_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 def _fixture_row(f: dict, team_code_by_id: dict[int, int]) -> dict:
     return {
         "fixture_id":        f["id"],
@@ -289,13 +398,20 @@ def run(dry_run: bool = False) -> dict:
     team_code_by_id = {t["id"]: t["code"] for t in teams}
 
     current = next((e["id"] for e in events if e.get("is_current")), None)
+    nxt = next((e["id"] for e in events if e.get("is_next")), None)
     if current is None:
-        current = next((e["id"] for e in events if e.get("is_next")), None)
+        current = nxt
+
+    # UTC, matching the ~02:00 UTC schedule. Local dates would make the series
+    # skip or double a day whenever the runner's zone crossed midnight
+    # differently from the schedule.
+    day = datetime.now(timezone.utc).date().isoformat()
 
     log.info(
         f"  {len(elements)} players | {len(teams)} clubs | "
         f"{len(events)} gameweeks | {len(fixtures)} fixtures | current GW {current}"
     )
+    log.info(f"  {boot.get('total_players'):,} FPL managers | series date {day}")
 
     prices, statuses = diff_changes(elements, current)
     log.info(f"  changes: {len(prices)} price, {len(statuses)} availability")
@@ -309,6 +425,7 @@ def run(dry_run: bool = False) -> dict:
         return {"elements": len(elements), "teams": len(teams),
                 "events": len(events), "fixtures": len(fixtures),
                 "price_changes": len(prices), "status_changes": len(statuses),
+                "daily_rows": len(elements), "total_players": boot.get("total_players"),
                 "written": False}
 
     # Changes first. If the upsert below fails halfway, we would rather have
@@ -331,10 +448,29 @@ def run(dry_run: bool = False) -> dict:
         "fixture_id",
     )
 
+    # Reference data. Small, near-static, but stored rather than hardcoded:
+    # element_type was a bare 1-4 whose meaning lived only in a comment.
+    _chunked_upsert("raw_fpl_element_types",
+                    [_element_type_row(t) for t in boot["element_types"]], "element_type")
+    _chunked_upsert("raw_fpl_chips", [_chip_row(c) for c in boot["chips"]], "chip_id")
+    _chunked_upsert("raw_fpl_phases", [_phase_row(p) for p in boot["phases"]], "phase_id")
+
+    # The daily series. This is what makes ownership answerable later --
+    # selected_by_percent is overwritten in raw_fpl_elements every run, so
+    # without this row today's number is gone tomorrow.
+    _chunked_upsert("fpl_game_daily",
+                    [_game_daily_row(boot, day, current, nxt)], "snapshot_date")
+    _chunked_upsert(
+        "fpl_player_daily",
+        [_player_daily_row(e, day, current) for e in elements],
+        "fpl_code,snapshot_date",
+    )
+
     log.info("FPL ingest complete")
     return {"elements": len(elements), "teams": len(teams),
             "events": len(events), "fixtures": len(fixtures),
             "price_changes": len(prices), "status_changes": len(statuses),
+            "daily_rows": len(elements), "total_players": boot.get("total_players"),
             "written": True}
 
 

@@ -812,11 +812,39 @@ Arsenal = 3; `id` 1..20 per season).
 tested and false: Raya is 154561 in FPL, 276366 in WhoScored; Saka 223340 vs 367185. Every
 pair differs. Identity is resolved by name + DOB like every other provider.
 
-**Tables (6, migration 0106):** `raw_fpl_elements` (PK `fpl_code`), `raw_fpl_teams` (PK
-`fpl_team_code`), `raw_fpl_events` (gameweeks + `deadline_time`), `raw_fpl_fixtures`
-(both difficulty ratings, team ids AND stable codes), plus the append-only
-`fpl_price_changes` / `fpl_status_changes`. Each raw table carries `raw_json` with the
-full payload, so a field we do not read yet never needs a backfill we cannot do.
+**Tables (11, migrations 0106 + 0107).** Latest state: `raw_fpl_elements` (PK
+`fpl_code`), `raw_fpl_teams` (PK `fpl_team_code`), `raw_fpl_events` (gameweeks +
+`deadline_time`), `raw_fpl_fixtures` (both difficulty ratings, team ids AND stable
+codes). Reference: `raw_fpl_element_types` (the GKP/DEF/MID/FWD lookup — `element_type`
+is a bare 1-4 and its meaning used to live only in a comment), `raw_fpl_chips`,
+`raw_fpl_phases`. History: `fpl_price_changes`, `fpl_status_changes`,
+`fpl_player_daily`, `fpl_game_daily`. Each raw table carries `raw_json` with the full
+payload, so a field we do not read yet never needs a backfill we cannot do.
+
+**WHAT IS LATEST-STATE AND WHAT IS HISTORY — the thing to understand before reading
+any of this.** `raw_fpl_elements` is **latest-state only**: one row per player,
+overwritten every run. Today's ownership, price and news are in it; yesterday's are
+not. History is split by the SHAPE of the thing that changes:
+
+| | shape | table |
+|---|---|---|
+| price | discrete steps | `fpl_price_changes` (row only when it moved) |
+| status / news | discrete steps | `fpl_status_changes` (row only when it changed) |
+| ownership, form, points, transfers | continuous | `fpl_player_daily` (one row per player per day) |
+| `total_players` + config | continuous | `fpl_game_daily` (one row per day) |
+
+Ownership had to go in the third: `selected_by_percent` drifts for nearly every player
+every day (493 of 652 are non-zero owned), so a change table for it would write ~650
+rows daily — a snapshot in disguise. Price is the opposite; a daily row for it would be
+almost all noise. **Get this backwards in either direction and you either lose the data
+or drown in it.** The first cut of this flow had no ownership history at all and would
+have silently discarded it forever.
+
+`fpl_game_daily.total_players` (~10.4M) is the **denominator for effective ownership**
+and moves daily — a stored percentage is uninterpretable across weeks without the
+population it was taken over. `fpl_player_daily` is keyed `(fpl_code, snapshot_date)`,
+so a second run the same day overwrites rather than duplicating. ~189k rows and ~14 MB
+per season.
 **RLS enabled with NO policies — service-role only**, matching the club raw layer
 (`raw_understat_player_profiles` etc.). This is deliberately NOT the `wc_` treatment,
 which is anon-readable because that prototype reads tables directly; club-flow reads go
@@ -858,6 +886,14 @@ first run of this resolver got that backwards and dropped a correct **El Hadji M
 Diouf** mapping over a single day.
 
 **Current state: 595/652 mapped (91.3%), 20/20 clubs, 0 double-claims, 0 wrong mappings.**
+
+**CI gotcha, learned the hard way.** An undefined GitHub repository variable is passed
+into a job as an **empty string**, not left unset — so `os.environ.get(key, default)`
+never fires its default. `FPL_BASE_URL` collapsed to `"/"` and the ingest died on
+`unknown url type: '/bootstrap-static/'`. It passed locally and would have broken the
+first scheduled run with an error naming neither the variable nor the workflow. Settings
+use `os.environ.get(k) or default` for exactly this reason. Also settled by that run:
+**FPL serves a GitHub Actions runner without complaint** — no WARP needed.
 
 **UNMATCHED IS USUALLY TRANSFERMARKT LAG, NOT A RESOLVER FAULT.** FPL lists a transfer the
 day it happens; a canonical player only exists once the TM scraper has seen him. With the
