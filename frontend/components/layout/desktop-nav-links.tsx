@@ -2,25 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const navItems = [
-  { label: "Home", href: "/" },
-  { label: "Survivors", href: "/worldcup/bracket" },
-  { label: "World Cup", href: "/worldcup" },
-  { label: "Leagues", href: "/leagues" },
-  { label: "Search", href: "/search" },
-];
+import { DESKTOP_NAV, isNavItemActive } from "@/lib/constants/nav";
 
 export function DesktopNavLinks() {
   const pathname = usePathname();
 
   return (
     <>
-      {navItems.map((item) => {
-        const isActive =
-          item.href === "/"
-            ? pathname === "/"
-            : pathname.startsWith(item.href);
+      {DESKTOP_NAV.map((item) => {
+        const isActive = isNavItemActive(item.href, pathname);
 
         return (
           <Link

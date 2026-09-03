@@ -151,8 +151,18 @@ function MatchRow({
         />
       </span>
 
-      {/* Home side */}
+      {/* Home side — name outward, crest inward against the score.
+          The crest used to lead, so its position moved with the length of
+          the name beside it: "Wolverhampton Wanderers" pushed it far from
+          the score, "Leeds" left it stranded near the middle, and the
+          column of crests down a fixture list never lined up. Mirroring the
+          two sides around the score — the layout /matches already uses —
+          pins both crests to a fixed distance from the centre and lets the
+          names grow outward instead. */}
       <div className="flex items-center gap-1.5 min-w-0 flex-1 justify-end">
+        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] text-right line-clamp-2">
+          {homeName}
+        </span>
         {match.home_badge && (
           <img
             src={match.home_badge}
@@ -160,9 +170,6 @@ function MatchRow({
             className="w-[20px] h-[20px] shrink-0 object-contain"
           />
         )}
-        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] text-right line-clamp-2">
-          {homeName}
-        </span>
       </div>
 
       {/* Score */}
@@ -176,11 +183,8 @@ function MatchRow({
         )}
       </div>
 
-      {/* Away side */}
+      {/* Away side — mirrored: crest inward, name outward. */}
       <div className="flex items-center gap-1.5 min-w-0 flex-1">
-        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] line-clamp-2">
-          {awayName}
-        </span>
         {match.away_badge && (
           <img
             src={match.away_badge}
@@ -188,6 +192,9 @@ function MatchRow({
             className="w-[20px] h-[20px] shrink-0 object-contain"
           />
         )}
+        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] line-clamp-2">
+          {awayName}
+        </span>
       </div>
 
       {/* Result indicator */}
