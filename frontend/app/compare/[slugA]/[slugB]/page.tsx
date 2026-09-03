@@ -16,6 +16,7 @@ import {
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
+import { getCompetitions } from "@/lib/queries/competitions";
 import { resolveCompareColours } from "@/lib/utils/compare-colours";
 import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareGeneral } from "@/components/compare/compare-general";
@@ -154,6 +155,32 @@ export default async function ComparePage({ params }: PageProps) {
   const scopeA = resolvePlayerScope(seasonsA, sharedParam);
   const scopeB = resolvePlayerScope(seasonsB, sharedParam);
 
+  // Cross-league pairing. Reachable from the search modal, which pools every
+  // league we hold — and always reachable by URL, since this route has never
+  // had a competition guard any more than it has a position one.
+  //
+  // It is allowed because most of this page survives the league boundary
+  // intact: the stat table is per-90 raw counts, and the shot and touch maps
+  // are coordinates. What does NOT survive is the radar. Percentile ranks are
+  // computed within (competition, season, position) — see get_player_radar —
+  // so "82nd percentile" means 82nd among La Liga midfielders on one polygon
+  // and 82nd among Premier League midfielders on the other. The shapes are
+  // directly comparable only if you believe the two leagues are equally
+  // strong, which is exactly the assumption a reader should be making
+  // knowingly rather than by default.
+  const isCrossLeague =
+    !!scopeA &&
+    !!scopeB &&
+    scopeA.competitionCode !== scopeB.competitionCode;
+
+  // Display names for the league chips + caption. Only worth a fetch when the
+  // leagues actually differ; same-league pairings render no league copy.
+  const competitions = isCrossLeague ? await getCompetitions() : [];
+  const leagueName = (code: string | undefined) =>
+    competitions.find((c) => c.code === code)?.name ?? code ?? null;
+  const leagueA = isCrossLeague ? leagueName(scopeA?.competitionCode) : null;
+  const leagueB = isCrossLeague ? leagueName(scopeB?.competitionCode) : null;
+
   // Parallel fetch — every per-player query runs concurrently. GK match
   // stats only fetched for goalkeepers; outfielders pass null through.
   const [
@@ -281,7 +308,12 @@ export default async function ComparePage({ params }: PageProps) {
             stat table independently. Both use the iOS-safe
             data-URI + off-screen-clone pipeline from PR #32. */}
         <div className="space-y-5">
-          <CompareHeader playerA={profileA} playerB={profileB} />
+          <CompareHeader
+            playerA={profileA}
+            playerB={profileB}
+            leagueA={leagueA}
+            leagueB={leagueB}
+          />
 
           <CompareGeneral
             playerA={profileA}
@@ -290,6 +322,52 @@ export default async function ComparePage({ params }: PageProps) {
 
           {showRadar ? (
             <div className="space-y-2">
+              {/* Cross-league note. Sits with the radar, not at the top of the
+                  page, because the radar is the only surface the league
+                  boundary actually breaks — the stat table is per-90 counts
+                  and the maps are coordinates, neither of which is ranked
+                  against anything. A page-level banner would have implied the
+                  whole comparison was suspect, which would be its own lie.
+
+                  Neutral chrome rather than the amber treatment used for
+                  GK-vs-outfield: that one replaces the chart because the
+                  chart is meaningless. This one is a caveat on a chart that
+                  still says something real. */}
+              {isCrossLeague && (
+                <div className="rounded-[var(--radius-card)] border border-text-primary/[0.08] bg-text-primary/[0.02] p-3 flex items-start gap-2.5">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-text-primary/35 shrink-0 mt-[1px]"
+                    aria-hidden
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                  </svg>
+                  <p className="text-[11.5px] leading-relaxed text-text-primary/60">
+                    <span className="font-semibold text-text-primary/85">
+                      Different leagues.
+                    </span>{" "}
+                    {profileA.name} is ranked against{" "}
+                    <span className="text-text-primary/75">{leagueA}</span>{" "}
+                    players and {profileB.name} against{" "}
+                    <span className="text-text-primary/75">{leagueB}</span>{" "}
+                    players, so each polygon is measured on its own pool — a
+                    high percentile reads as &ldquo;high for that league&rdquo;,
+                    not &ldquo;high overall&rdquo;. The per-90 stats and maps
+                    further down aren&apos;t ranked against anyone, so those
+                    compare directly.
+                  </p>
+                </div>
+              )}
+
               {/* Cross-outfield caption — both polygons are computed on
                   Player A's position-peer baseline, so reading them as
                   "ranked vs {posA} peers" makes the chart honest about
