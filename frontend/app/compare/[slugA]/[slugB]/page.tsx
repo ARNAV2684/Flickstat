@@ -13,10 +13,10 @@ import {
   getPlayerSeasons,
   resolvePlayerScope,
 } from "@/lib/queries/player";
+import type { PlayerSeason, PlayerScope } from "@/lib/queries/player";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
-import { getCompetitions } from "@/lib/queries/competitions";
 import { resolveCompareColours } from "@/lib/utils/compare-colours";
 import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareGeneral } from "@/components/compare/compare-general";
@@ -76,6 +76,80 @@ export async function generateStaticParams() {
 }
 
 
+/**
+ * Both players' season scopes, plus the display label for each.
+ *
+ * Shared by generateMetadata and the page body because they resolve scope
+ * independently, and the two used to disagree by construction: the page
+ * scoped every panel to a resolved competition-season while the tab title
+ * said "Premier League 2025/26" no matter what. A La Liga comparison
+ * announced the wrong league in the title, the description, and the caption
+ * stamped onto exported radar PNGs.
+ *
+ * The competition NAME comes from the season list rather than a separate
+ * competitions lookup, so the label is guaranteed to describe the same row
+ * the scope was resolved from. Every read here is "use cache", so the second
+ * caller costs nothing.
+ */
+async function resolveComparisonScope(idA: string, idB: string) {
+  const [seasonsA, seasonsB] = await Promise.all([
+    getPlayerSeasons(idA),
+    getPlayerSeasons(idB),
+  ]);
+
+  // Prefer the newest season BOTH have played, so a comparison is like for
+  // like. get_player_seasons() returns newest-first, so the first of A's
+  // seasons that also appears in B's is the newest shared one.
+  const sharedYear = seasonsA.find((a) =>
+    seasonsB.some((b) => b.season_start_year === a.season_start_year),
+  )?.season_start_year;
+  const sharedParam = sharedYear != null ? String(sharedYear) : undefined;
+  const scopeA = resolvePlayerScope(seasonsA, sharedParam);
+  const scopeB = resolvePlayerScope(seasonsB, sharedParam);
+
+  const rowFor = (rows: PlayerSeason[], scope: PlayerScope | null) =>
+    scope
+      ? (rows.find(
+          (r) =>
+            r.season_start_year === scope.seasonStartYear &&
+            r.competition_code === scope.competitionCode,
+        ) ?? null)
+      : null;
+  const rowA = rowFor(seasonsA, scopeA);
+  const rowB = rowFor(seasonsB, scopeB);
+
+  const label = (r: PlayerSeason | null) =>
+    r ? `${r.competition_name} ${r.season_label}` : null;
+  const labelA = label(rowA);
+  const labelB = label(rowB);
+
+  // One label when both columns show the same competition-season, both when
+  // they don't — a cross-league or cross-season pairing has no single answer,
+  // and picking one player's would misdescribe the other's half of the page.
+  const combinedLabel =
+    labelA && labelB
+      ? labelA === labelB
+        ? labelA
+        : `${labelA} · ${labelB}`
+      : (labelA ?? labelB);
+
+  const isCrossLeague =
+    !!scopeA && !!scopeB && scopeA.competitionCode !== scopeB.competitionCode;
+
+  return {
+    seasonsA,
+    seasonsB,
+    scopeA,
+    scopeB,
+    // League names for the header chips + radar caption; only meaningful
+    // when the two differ, so same-league pairings render no league copy.
+    leagueA: isCrossLeague ? (rowA?.competition_name ?? null) : null,
+    leagueB: isCrossLeague ? (rowB?.competition_name ?? null) : null,
+    combinedLabel,
+    isCrossLeague,
+  };
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slugA, slugB } = await params;
   const [a, b] = await Promise.all([
@@ -85,8 +159,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!a || !b) {
     return { title: "Compare · FlickStat" };
   }
-  const title = `${a.name} vs ${b.name} — Premier League 2025/26 | FlickStat`;
-  const description = `Side-by-side comparison of ${a.name} (${a.team_name ?? ""}) and ${b.name} (${b.team_name ?? ""}) — radar percentiles, attacking + creation + defensive stats from the 2025/26 Premier League season.`;
+  const { combinedLabel } = await resolveComparisonScope(
+    a.lens_player_id,
+    b.lens_player_id,
+  );
+  const scopeSuffix = combinedLabel ? ` — ${combinedLabel}` : "";
+  const title = `${a.name} vs ${b.name}${scopeSuffix} | FlickStat`;
+  const description = `Side-by-side comparison of ${a.name} (${a.team_name ?? ""}) and ${b.name} (${b.team_name ?? ""}) — radar percentiles, attacking + creation + defensive stats${combinedLabel ? ` from ${combinedLabel}` : ""}.`;
   return {
     title,
     description,
@@ -144,16 +223,8 @@ export default async function ComparePage({ params }: PageProps) {
   // cross-season comparison, which is not ideal, but the alternative is
   // blanking one column entirely. The season each column is showing is
   // rendered on the page, so it is stated rather than hidden.
-  const [seasonsA, seasonsB] = await Promise.all([
-    getPlayerSeasons(profileA.lens_player_id),
-    getPlayerSeasons(profileB.lens_player_id),
-  ]);
-  const sharedYear = seasonsA.find((a) =>
-    seasonsB.some((b) => b.season_start_year === a.season_start_year),
-  )?.season_start_year;
-  const sharedParam = sharedYear != null ? String(sharedYear) : undefined;
-  const scopeA = resolvePlayerScope(seasonsA, sharedParam);
-  const scopeB = resolvePlayerScope(seasonsB, sharedParam);
+  const { scopeA, scopeB, leagueA, leagueB, combinedLabel, isCrossLeague } =
+    await resolveComparisonScope(profileA.lens_player_id, profileB.lens_player_id);
 
   // Cross-league pairing. Reachable from the search modal, which pools every
   // league we hold — and always reachable by URL, since this route has never
@@ -168,18 +239,6 @@ export default async function ComparePage({ params }: PageProps) {
   // directly comparable only if you believe the two leagues are equally
   // strong, which is exactly the assumption a reader should be making
   // knowingly rather than by default.
-  const isCrossLeague =
-    !!scopeA &&
-    !!scopeB &&
-    scopeA.competitionCode !== scopeB.competitionCode;
-
-  // Display names for the league chips + caption. Only worth a fetch when the
-  // leagues actually differ; same-league pairings render no league copy.
-  const competitions = isCrossLeague ? await getCompetitions() : [];
-  const leagueName = (code: string | undefined) =>
-    competitions.find((c) => c.code === code)?.name ?? code ?? null;
-  const leagueA = isCrossLeague ? leagueName(scopeA?.competitionCode) : null;
-  const leagueB = isCrossLeague ? leagueName(scopeB?.competitionCode) : null;
 
   // Parallel fetch — every per-player query runs concurrently. GK match
   // stats only fetched for goalkeepers; outfielders pass null through.
@@ -283,8 +342,12 @@ export default async function ComparePage({ params }: PageProps) {
       <span>{profileA.name}</span>
       <span>vs</span>
       <span>{profileB.name}</span>
-      <span>·</span>
-      <span>Premier League 2025/26</span>
+      {combinedLabel && (
+        <>
+          <span>·</span>
+          <span>{combinedLabel}</span>
+        </>
+      )}
     </>
   );
 
