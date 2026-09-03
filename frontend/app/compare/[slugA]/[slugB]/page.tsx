@@ -248,9 +248,22 @@ export default async function ComparePage({ params }: PageProps) {
   // than informative. Better to hide the radar entirely and let the
   // stat table (raw counters + per-90, unaffected by the threshold)
   // carry the comparison.
+  //
+  // The minutes MUST come from the radar row, not the profile. profileA/B are
+  // built by getPlayerBySlug() from the v_display_* views, which only ever
+  // expose the CURRENT season — while everything else on this page is scoped
+  // to the season resolved above. Where those differ the gate read a season
+  // the page was not showing: /compare/kylian-mbappe/jarrod-bowen hid Bowen's
+  // radar and announced "Jarrod Bowen has 0 mins" directly above a shot map
+  // rendering his 79 shots from that same season. get_player_radar returns
+  // `minutes` for the exact competition-season the percentiles were computed
+  // in, so gating on it can't disagree with the polygon it gates.
+  //
+  // The profile figure stays as a fallback for the placeholder copy when a
+  // player has no radar row at all; showRadar is false in that case anyway.
   const RADAR_MIN_MINUTES = 900;
-  const aMinutes = profileA.minutes_us ?? 0;
-  const bMinutes = profileB.minutes_us ?? 0;
+  const aMinutes = radarA?.minutes ?? profileA.minutes_us ?? 0;
+  const bMinutes = radarB?.minutes ?? profileB.minutes_us ?? 0;
   const showRadar =
     !!radarA &&
     !!radarB &&
