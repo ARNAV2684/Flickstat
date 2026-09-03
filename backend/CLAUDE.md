@@ -885,7 +885,31 @@ same footballer with two providers disagreeing about his birthday, kept and logg
 first run of this resolver got that backwards and dropped a correct **El Hadji Malick
 Diouf** mapping over a single day.
 
-**Current state: 595/652 mapped (91.3%), 20/20 clubs, 0 double-claims, 0 wrong mappings.**
+**Per-gameweek history — SEPARATE WEEKLY JOB.** `scrapers/fpl_history.py` sweeps
+`element-summary/{id}/` for every player into `raw_fpl_element_history` (one row per
+player per FIXTURE) and `raw_fpl_element_history_past` (past seasons).
+`.github/workflows/scheduled-fpl-history.yml`, weekly, e.g. Tuesday ~03:00 UTC.
+
+Not folded into the nightly job because it is ~650 requests and ~6.5 minutes against
+two requests and 15 seconds, and the data only changes when matches are played. It also
+contains the risk: two requests a night is unremarkable on an undocumented keyless API,
+650 in a burst is where throttling becomes plausible — keep them apart and a blocked
+sweep never stops prices and injuries.
+
+**Timing barely matters here, unlike the nightly job.** element-summary is
+RETROSPECTIVE — it serves the whole season to date on every call, so a late or missed
+run loses nothing and the next catches up. That is why starting this after the daily
+series cost nothing: the sweep still backfilled 610 gameweek-1 rows the daily series
+never saw. Ownership is the opposite and is why `fpl_player_daily` had to exist.
+
+**PK is `(fpl_code, fixture_id)`, not `(fpl_code, round)`** — a double gameweek gives a
+player two fixtures in one round, and keying on round would silently drop one.
+`history.element` is the SEASON-SCOPED id and is translated through `raw_fpl_elements`;
+`history_past` already carries `element_code`. Individual player failures are tolerated
+and reported, but >5% failing raises rather than looking like a thin success.
+
+**Current state: 595/652 mapped (91.3%), 20/20 clubs, 0 double-claims, 0 wrong mappings.
+History: 1,236 gameweek rows (rounds 1-2), 2,093 past-season rows across 20 seasons.**
 
 **CI gotcha, learned the hard way.** An undefined GitHub repository variable is passed
 into a job as an **empty string**, not left unset — so `os.environ.get(key, default)`

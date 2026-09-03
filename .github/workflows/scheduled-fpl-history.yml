@@ -1,0 +1,93 @@
+name: Scheduled Pipeline — FPL History (weekly)
+
+# Sweeps element-summary/{id}/ for every player into per-gameweek and
+# past-season history. Separate from the nightly FPL job on purpose.
+#
+#   POST https://api.github.com/repos/ARNAV2684/Flickstat/actions/workflows/scheduled-fpl-history.yml/dispatches
+#   Body: {"ref":"main"}
+#
+# SCHEDULE IT WEEKLY, e.g. Tuesday ~03:00 UTC -- after a gameweek has finished
+# and its bonus points have been confirmed. The exact time barely matters:
+# element-summary is RETROSPECTIVE, serving the whole season to date on every
+# call, so a late or missed run loses nothing and the next one catches up. That
+# is the opposite of scheduled-fpl.yml, where being late means a day's price
+# moves collapse into one jump.
+#
+# WHY NOT FOLD IT INTO THE NIGHTLY JOB. This is ~650 requests and takes about
+# six minutes, against two requests and fifteen seconds for the nightly one --
+# and the data behind it only changes when matches are played. Running it daily
+# would be hundreds of requests a day re-fetching yesterday's answer.
+#
+# It also contains the risk. FPL is an undocumented public API with no key. Two
+# requests a night is unremarkable; 650 in a burst is where rate limiting
+# becomes plausible. Keeping them apart means that if this ever gets throttled,
+# prices and injuries keep flowing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run ("true" = fetch and report, no DB writes)'
+        required: false
+        default: "false"
+        # String, not boolean — external API callers send strings and
+        # workflow_dispatch does not coerce them.
+        type: string
+      limit:
+        description: "Only sweep the first N players (blank = all)"
+        required: false
+        default: ""
+        type: string
+
+# Its own group, and never queued behind the nightly job: the two share no
+# table. Serialised against itself so two sweeps cannot interleave upserts.
+concurrency:
+  group: fpl-history
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    # ~6.5 minutes observed for 652 players at a 0.15s pace. The headroom is
+    # for FPL responding slowly rather than for more players.
+    timeout-minutes: 40
+
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      # Blank when the repo variable is undefined; settings.py treats an empty
+      # value as absent, which it did NOT before -- see the note there.
+      FPL_BASE_URL: ${{ vars.FPL_BASE_URL }}
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Sweep FPL per-gameweek history
+        working-directory: backend
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ -n "${{ inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ inputs.limit }}"; fi
+          echo "Running: python -m scrapers.fpl_history $ARGS"
+          python -m scrapers.fpl_history $ARGS
+
+      # A few individual players failing is tolerated and reported; the scraper
+      # raises only when more than ~5% fail, so a red job here means the sweep
+      # was blocked rather than merely incomplete.
+      - name: Summary
+        if: always()
+        run: echo "FPL history sweep finished with status ${{ job.status }}"
