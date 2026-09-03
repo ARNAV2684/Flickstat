@@ -57,8 +57,13 @@ WS_MAX_RETRIES = 3            # Retry attempts per page before giving up
 # other providers -- it is a single undocumented origin with no fallback, so
 # being able to point at a mirror or proxy without a code change is worth the
 # indirection.
-FPL_BASE_URL = os.environ.get(
-    "FPL_BASE_URL", "https://fantasy.premierleague.com/api/"
+# `or`, not os.environ.get's default argument. CI sets an undefined repo
+# variable to the EMPTY STRING rather than leaving it unset, so the key is
+# present and the default never fires -- the base URL silently became "/" and
+# the job died on "unknown url type: '/bootstrap-static/'". Caught on a real
+# runner before merge; it would have broken the first scheduled run.
+FPL_BASE_URL = (
+    os.environ.get("FPL_BASE_URL") or "https://fantasy.premierleague.com/api/"
 ).rstrip("/") + "/"
 
 # ─── Understat ─────────────────────────────────────────
