@@ -795,6 +795,13 @@ def store_profiles(profiles: list[dict], competition_code: str,
             "weaknesses_ws":     p.get("weaknesses_ws"),
             "style_of_play_ws":  p.get("style_of_play_ws"),
             "overall_rating_ws": p.get("overall_rating_ws"),
+            # Set by _scrape_player_profile ONLY on its success path, so a
+            # blocked or failed visit leaves it null and the player is retried.
+            # This row builder is an explicit whitelist: a field added to the
+            # scrape output but not listed here is silently dropped on the way
+            # to the database, which is exactly what happened the first time
+            # this column was added.
+            "bio_attempted_at":  p.get("bio_attempted_at"),
         })
 
     supabase.table("raw_whoscored_player_profiles").upsert(
@@ -856,7 +863,14 @@ def _get_already_scraped(competition_code: str, season_start_year: int) -> set:
     existing = set()
     offset = 0
     while True:
-        res = supabase.table("raw_whoscored_player_profiles")             .select("player_id_ws, dob_ws, bio_attempted_at")             .eq("competition_code", competition_code)             .eq("season_start_year", season_start_year)             .range(offset, offset + 999)             .execute()
+        res = (
+            supabase.table("raw_whoscored_player_profiles")
+            .select("player_id_ws, dob_ws, bio_attempted_at")
+            .eq("competition_code", competition_code)
+            .eq("season_start_year", season_start_year)
+            .range(offset, offset + 999)
+            .execute()
+        )
         if not res.data:
             break
         for row in res.data:
