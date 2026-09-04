@@ -320,10 +320,25 @@ export function CompareRadar({
       : isGoalkeeper
         ? "all goalkeepers"
         : `${positionCategory}s`;
-  const compareCount =
-    profile === "full" && !isGoalkeeper
-      ? radarA.outfield_count
-      : radarA.peer_count;
+  // Pool size for each player, on whichever axis the active profile ranks
+  // against. Both are needed because the two can differ — see isCrossLeague.
+  const poolSize = (r: RadarData) =>
+    profile === "full" && !isGoalkeeper ? r.outfield_count : r.peer_count;
+  const compareCount = poolSize(radarA);
+
+  // Percentiles are ranked within (competition, season, position). When the
+  // two players come from different competitions there is no single pool to
+  // count, and the footer used to state radarA's — quietly attributing
+  // Player A's denominator to Player B as well (390 La Liga midfielders
+  // reported as the pool a Premier League midfielder was ranked in).
+  //
+  // The footer names the baseline instead of a number; the exact per-player
+  // pools are spelled out in the caption above the chart, which has the room
+  // to attach each count to the player it belongs to.
+  const isCrossLeague =
+    !!radarA.competition_code &&
+    !!radarB.competition_code &&
+    radarA.competition_code !== radarB.competition_code;
 
   return (
     <div className={`mx-auto w-full transition-all duration-500 ${isSeparate ? "max-w-6xl" : "lg:max-w-2xl"}`}>
@@ -444,7 +459,10 @@ export function CompareRadar({
 
         {/* Shared Footer */}
         <p className="text-center text-[10px] font-mono text-white/30 uppercase tracking-widest mt-8">
-          Percentile Rank · Per 90 · vs {compareLabel} · {compareCount} players
+          Percentile Rank · Per 90 · vs {compareLabel}
+          {isCrossLeague
+            ? ` · own league each · ${poolSize(radarA)} vs ${poolSize(radarB)} players`
+            : ` · ${compareCount} players`}
         </p>
       </div>
     </div>

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAllPlayerSlugs, getPlayerBySlug, getPlayerSeasonStats, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
 import { SeasonSwitcher } from "@/components/season-switcher";
-import { getCompareCandidates } from "@/lib/queries/compare";
+import { getCompareCandidatePool } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { classifyPosition, longToShort } from "@/lib/utils/position";
 import { PlayerHeader } from "@/components/player/player-header";
@@ -124,9 +124,18 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
 
   // Fetch shots, event stats, heatmap grid, touch events, passes,
   // defensive actions, and the compare-modal candidate list in parallel.
-  // Compare candidates are scoped to the same position bucket as the
-  // current player so cross-bucket comparisons (which the route would
-  // refuse anyway) aren't even reachable from the UI.
+  //
+  // Compare candidates span every league, led by the player's own.
+  //
+  // This call used to pass no arguments at all, so the RPC fell back to its
+  // 'EPL' default: opening Compare on Pedri offered Premier League players,
+  // and there was no route from one La Liga player to another anywhere in
+  // the UI. Passing the player's own competition fixed that; pooling the
+  // rest behind it makes the cross-league comparison the route has always
+  // permitted actually reachable.
+  //
+  // Position stays unfiltered — the compare route dropped its bucket guard
+  // and allows any-to-any, so narrowing here would only hide valid pairs.
   const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, longBalls, appearanceStats, teams, compareCandidates] = await Promise.all([
     player.player_id_us && scope ? getPlayerShots(player.player_id_us, scope) : Promise.resolve([]),
     scope ? getPlayerEventStats(player.lens_player_id, scope) : Promise.resolve(null),
@@ -138,7 +147,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
     scope ? getPlayerLongBallStats(player.lens_player_id, scope) : Promise.resolve(null),
     scope ? getPlayerAppearanceStats(player.lens_player_id, scope) : Promise.resolve(null),
     getTeamsForBadges(),
-    getCompareCandidates(),
+    scope ? getCompareCandidatePool(scope.competitionCode) : Promise.resolve([]),
   ]);
 
   // Fetch GK events only for goalkeepers
@@ -228,6 +237,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           currentPlayerName={player.name}
           positionCategory={positionCategory}
           candidates={compareCandidates}
+          ownCompetitionCode={scope?.competitionCode ?? ""}
           teamColour={player.colour_primary}
         />
 
