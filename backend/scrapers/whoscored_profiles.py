@@ -816,27 +816,45 @@ def _safe_float(val) -> float | None:
 
 
 def _get_already_scraped(competition_code: str, season_start_year: int) -> set:
-    """player_id_ws already scraped FOR THIS COMPETITION-SEASON — resume
-    protection.
+    """player_id_ws SUCCESSFULLY scraped for this competition-season.
 
-    Must be scoped: profiles are now keyed (player, season, competition), so
-    an unscoped check would treat a player scraped for last season as done
-    for this one and skip them, leaving the new season permanently empty for
+    Must be scoped: profiles are keyed (player, season, competition), so an
+    unscoped check would treat a player scraped for last season as done for
+    this one and skip them, leaving the new season permanently empty for
     everyone who also played the previous one.
+
+    "SUCCESSFULLY" is load-bearing, and used not to be. This returned every
+    row that EXISTED, so a row written without bio counted as done and was
+    skipped on every subsequent run. The per-player profile visit is where
+    dob/height/nationality come from, and it is the part that fails: a
+    Cloudflare streak aborts the run after 5 consecutive blocks, while the
+    stats gathered from the team feed are still written. The result was four
+    clubs where every player had a row and none had a date of birth --
+
+        Chelsea 20/20, Fulham 17/17, Barcelona 19/19, Osasuna 18/18
+
+    -- and a re-run that reported "already scraped: 390" and changed nothing.
+    Age and height rendered as an em dash on those players' pages, with no
+    error logged anywhere.
+
+    So a row with no dob_ws counts as NOT done and is re-attempted. This is
+    the same rule the World Cup scraper reached independently, where --resume
+    re-attempts exactly the dob-null rows.
+
+    Keyed on dob_ws specifically, not on "any bio field missing": a player
+    WhoScored genuinely holds no bio for (fringe squad members, roughly 20% of
+    a normal squad) would otherwise be retried on every run forever. What this
+    distinguishes is the profile visit failing, not the player lacking data.
     """
     existing = set()
     offset = 0
     while True:
-        res = supabase.table("raw_whoscored_player_profiles") \
-            .select("player_id_ws") \
-            .eq("competition_code", competition_code) \
-            .eq("season_start_year", season_start_year) \
-            .range(offset, offset + 999) \
-            .execute()
+        res = supabase.table("raw_whoscored_player_profiles")             .select("player_id_ws, dob_ws")             .eq("competition_code", competition_code)             .eq("season_start_year", season_start_year)             .range(offset, offset + 999)             .execute()
         if not res.data:
             break
         for row in res.data:
-            existing.add(str(row["player_id_ws"]))  # type: ignore
+            if row.get("dob_ws"):  # type: ignore
+                existing.add(str(row["player_id_ws"]))  # type: ignore
         if len(res.data) < 1000:
             break
         offset += 1000
