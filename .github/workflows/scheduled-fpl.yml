@@ -1,0 +1,91 @@
+name: Scheduled Pipeline — Fantasy Premier League
+
+# Daily FPL ingest: prices, injuries, ownership, fixtures + the identity
+# bridge onto canonical players.
+#
+# Triggered by the external scheduler (cron-job.org), or manually from the
+# Actions tab. Timing is owned by the scheduler, not by a `schedule:` block
+# here -- the same convention as every other scheduled workflow in this repo.
+#
+#   POST https://api.github.com/repos/ARNAV2684/Flickstat/actions/workflows/scheduled-fpl.yml/dispatches
+#   Body: {"ref":"main"}
+#
+# SCHEDULE IT FOR ~02:00 UTC. FPL applies price changes at about 01:30 UTC.
+# Running before that reads yesterday's prices and the day's moves are then
+# folded into the next run as a single larger jump -- the change history stops
+# being one row per actual move, which is the entire point of the table.
+#
+# Unlike the club pipeline this needs NO browser: two plain HTTPS GETs, about
+# two minutes end to end. No Playwright install, no WARP, no Cloudflare.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run ("true" = fetch and report, no DB writes)'
+        required: false
+        default: "false"
+        # String, not boolean — external API callers send strings and
+        # workflow_dispatch does not coerce them.
+        type: string
+      skip_resolver:
+        description: 'Ingest only ("true" = skip identity mapping)'
+        required: false
+        default: "false"
+        type: string
+
+# Its own group. The FPL job shares no scraping target with the club
+# pipelines, so it never needs to queue behind them -- but two FPL runs
+# overlapping could double-write change rows, so serialise against itself.
+concurrency:
+  group: fpl-pipeline
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    # Generous next to a ~2 minute job: FPL is a single origin with no
+    # fallback, and a slow response should wait rather than fail the day.
+    timeout-minutes: 20
+
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      # Overridable so a mirror or proxy can be swapped in without a code
+      # change; falls back to the default in config/settings.py when unset.
+      FPL_BASE_URL: ${{ vars.FPL_BASE_URL }}
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run FPL pipeline
+        working-directory: backend
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ "${{ inputs.skip_resolver }}" = "true" ]; then ARGS="$ARGS --skip-resolver"; fi
+          echo "Running: python -m scripts.run_fpl_pipeline $ARGS"
+          python -m scripts.run_fpl_pipeline $ARGS
+
+      # The pipeline returns a non-zero exit on a failed fetch rather than
+      # logging DONE over a partial load, so a red job here means the data did
+      # NOT land. A 403 is the one to expect: FPL is entitled to refuse a
+      # cloud IP, and _pipeline-club.yml already carries the WARP setup to
+      # borrow if that starts happening.
+      - name: Summary
+        if: always()
+        run: echo "FPL pipeline finished with status ${{ job.status }}"

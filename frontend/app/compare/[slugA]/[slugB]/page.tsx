@@ -13,6 +13,7 @@ import {
   getPlayerSeasons,
   resolvePlayerScope,
 } from "@/lib/queries/player";
+import type { PlayerSeason, PlayerScope } from "@/lib/queries/player";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
@@ -75,6 +76,80 @@ export async function generateStaticParams() {
 }
 
 
+/**
+ * Both players' season scopes, plus the display label for each.
+ *
+ * Shared by generateMetadata and the page body because they resolve scope
+ * independently, and the two used to disagree by construction: the page
+ * scoped every panel to a resolved competition-season while the tab title
+ * said "Premier League 2025/26" no matter what. A La Liga comparison
+ * announced the wrong league in the title, the description, and the caption
+ * stamped onto exported radar PNGs.
+ *
+ * The competition NAME comes from the season list rather than a separate
+ * competitions lookup, so the label is guaranteed to describe the same row
+ * the scope was resolved from. Every read here is "use cache", so the second
+ * caller costs nothing.
+ */
+async function resolveComparisonScope(idA: string, idB: string) {
+  const [seasonsA, seasonsB] = await Promise.all([
+    getPlayerSeasons(idA),
+    getPlayerSeasons(idB),
+  ]);
+
+  // Prefer the newest season BOTH have played, so a comparison is like for
+  // like. get_player_seasons() returns newest-first, so the first of A's
+  // seasons that also appears in B's is the newest shared one.
+  const sharedYear = seasonsA.find((a) =>
+    seasonsB.some((b) => b.season_start_year === a.season_start_year),
+  )?.season_start_year;
+  const sharedParam = sharedYear != null ? String(sharedYear) : undefined;
+  const scopeA = resolvePlayerScope(seasonsA, sharedParam);
+  const scopeB = resolvePlayerScope(seasonsB, sharedParam);
+
+  const rowFor = (rows: PlayerSeason[], scope: PlayerScope | null) =>
+    scope
+      ? (rows.find(
+          (r) =>
+            r.season_start_year === scope.seasonStartYear &&
+            r.competition_code === scope.competitionCode,
+        ) ?? null)
+      : null;
+  const rowA = rowFor(seasonsA, scopeA);
+  const rowB = rowFor(seasonsB, scopeB);
+
+  const label = (r: PlayerSeason | null) =>
+    r ? `${r.competition_name} ${r.season_label}` : null;
+  const labelA = label(rowA);
+  const labelB = label(rowB);
+
+  // One label when both columns show the same competition-season, both when
+  // they don't — a cross-league or cross-season pairing has no single answer,
+  // and picking one player's would misdescribe the other's half of the page.
+  const combinedLabel =
+    labelA && labelB
+      ? labelA === labelB
+        ? labelA
+        : `${labelA} · ${labelB}`
+      : (labelA ?? labelB);
+
+  const isCrossLeague =
+    !!scopeA && !!scopeB && scopeA.competitionCode !== scopeB.competitionCode;
+
+  return {
+    seasonsA,
+    seasonsB,
+    scopeA,
+    scopeB,
+    // League names for the header chips + radar caption; only meaningful
+    // when the two differ, so same-league pairings render no league copy.
+    leagueA: isCrossLeague ? (rowA?.competition_name ?? null) : null,
+    leagueB: isCrossLeague ? (rowB?.competition_name ?? null) : null,
+    combinedLabel,
+    isCrossLeague,
+  };
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slugA, slugB } = await params;
   const [a, b] = await Promise.all([
@@ -84,8 +159,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!a || !b) {
     return { title: "Compare · FlickStat" };
   }
-  const title = `${a.name} vs ${b.name} — Premier League 2025/26 | FlickStat`;
-  const description = `Side-by-side comparison of ${a.name} (${a.team_name ?? ""}) and ${b.name} (${b.team_name ?? ""}) — radar percentiles, attacking + creation + defensive stats from the 2025/26 Premier League season.`;
+  const { combinedLabel } = await resolveComparisonScope(
+    a.lens_player_id,
+    b.lens_player_id,
+  );
+  const scopeSuffix = combinedLabel ? ` — ${combinedLabel}` : "";
+  const title = `${a.name} vs ${b.name}${scopeSuffix} | FlickStat`;
+  const description = `Side-by-side comparison of ${a.name} (${a.team_name ?? ""}) and ${b.name} (${b.team_name ?? ""}) — radar percentiles, attacking + creation + defensive stats${combinedLabel ? ` from ${combinedLabel}` : ""}.`;
   return {
     title,
     description,
@@ -143,16 +223,22 @@ export default async function ComparePage({ params }: PageProps) {
   // cross-season comparison, which is not ideal, but the alternative is
   // blanking one column entirely. The season each column is showing is
   // rendered on the page, so it is stated rather than hidden.
-  const [seasonsA, seasonsB] = await Promise.all([
-    getPlayerSeasons(profileA.lens_player_id),
-    getPlayerSeasons(profileB.lens_player_id),
-  ]);
-  const sharedYear = seasonsA.find((a) =>
-    seasonsB.some((b) => b.season_start_year === a.season_start_year),
-  )?.season_start_year;
-  const sharedParam = sharedYear != null ? String(sharedYear) : undefined;
-  const scopeA = resolvePlayerScope(seasonsA, sharedParam);
-  const scopeB = resolvePlayerScope(seasonsB, sharedParam);
+  const { scopeA, scopeB, leagueA, leagueB, combinedLabel, isCrossLeague } =
+    await resolveComparisonScope(profileA.lens_player_id, profileB.lens_player_id);
+
+  // Cross-league pairing. Reachable from the search modal, which pools every
+  // league we hold — and always reachable by URL, since this route has never
+  // had a competition guard any more than it has a position one.
+  //
+  // It is allowed because most of this page survives the league boundary
+  // intact: the stat table is per-90 raw counts, and the shot and touch maps
+  // are coordinates. What does NOT survive is the radar. Percentile ranks are
+  // computed within (competition, season, position) — see get_player_radar —
+  // so "82nd percentile" means 82nd among La Liga midfielders on one polygon
+  // and 82nd among Premier League midfielders on the other. The shapes are
+  // directly comparable only if you believe the two leagues are equally
+  // strong, which is exactly the assumption a reader should be making
+  // knowingly rather than by default.
 
   // Parallel fetch — every per-player query runs concurrently. GK match
   // stats only fetched for goalkeepers; outfielders pass null through.
@@ -221,9 +307,22 @@ export default async function ComparePage({ params }: PageProps) {
   // than informative. Better to hide the radar entirely and let the
   // stat table (raw counters + per-90, unaffected by the threshold)
   // carry the comparison.
+  //
+  // The minutes MUST come from the radar row, not the profile. profileA/B are
+  // built by getPlayerBySlug() from the v_display_* views, which only ever
+  // expose the CURRENT season — while everything else on this page is scoped
+  // to the season resolved above. Where those differ the gate read a season
+  // the page was not showing: /compare/kylian-mbappe/jarrod-bowen hid Bowen's
+  // radar and announced "Jarrod Bowen has 0 mins" directly above a shot map
+  // rendering his 79 shots from that same season. get_player_radar returns
+  // `minutes` for the exact competition-season the percentiles were computed
+  // in, so gating on it can't disagree with the polygon it gates.
+  //
+  // The profile figure stays as a fallback for the placeholder copy when a
+  // player has no radar row at all; showRadar is false in that case anyway.
   const RADAR_MIN_MINUTES = 900;
-  const aMinutes = profileA.minutes_us ?? 0;
-  const bMinutes = profileB.minutes_us ?? 0;
+  const aMinutes = radarA?.minutes ?? profileA.minutes_us ?? 0;
+  const bMinutes = radarB?.minutes ?? profileB.minutes_us ?? 0;
   const showRadar =
     !!radarA &&
     !!radarB &&
@@ -243,8 +342,12 @@ export default async function ComparePage({ params }: PageProps) {
       <span>{profileA.name}</span>
       <span>vs</span>
       <span>{profileB.name}</span>
-      <span>·</span>
-      <span>Premier League 2025/26</span>
+      {combinedLabel && (
+        <>
+          <span>·</span>
+          <span>{combinedLabel}</span>
+        </>
+      )}
     </>
   );
 
@@ -281,7 +384,12 @@ export default async function ComparePage({ params }: PageProps) {
             stat table independently. Both use the iOS-safe
             data-URI + off-screen-clone pipeline from PR #32. */}
         <div className="space-y-5">
-          <CompareHeader playerA={profileA} playerB={profileB} />
+          <CompareHeader
+            playerA={profileA}
+            playerB={profileB}
+            leagueA={leagueA}
+            leagueB={leagueB}
+          />
 
           <CompareGeneral
             playerA={profileA}
@@ -290,6 +398,52 @@ export default async function ComparePage({ params }: PageProps) {
 
           {showRadar ? (
             <div className="space-y-2">
+              {/* Cross-league note. Sits with the radar, not at the top of the
+                  page, because the radar is the only surface the league
+                  boundary actually breaks — the stat table is per-90 counts
+                  and the maps are coordinates, neither of which is ranked
+                  against anything. A page-level banner would have implied the
+                  whole comparison was suspect, which would be its own lie.
+
+                  Neutral chrome rather than the amber treatment used for
+                  GK-vs-outfield: that one replaces the chart because the
+                  chart is meaningless. This one is a caveat on a chart that
+                  still says something real. */}
+              {isCrossLeague && (
+                <div className="rounded-[var(--radius-card)] border border-text-primary/[0.08] bg-text-primary/[0.02] p-3 flex items-start gap-2.5">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-text-primary/35 shrink-0 mt-[1px]"
+                    aria-hidden
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                  </svg>
+                  <p className="text-[11.5px] leading-relaxed text-text-primary/60">
+                    <span className="font-semibold text-text-primary/85">
+                      Different leagues.
+                    </span>{" "}
+                    {profileA.name} is ranked against{" "}
+                    <span className="text-text-primary/75">{leagueA}</span>{" "}
+                    players and {profileB.name} against{" "}
+                    <span className="text-text-primary/75">{leagueB}</span>{" "}
+                    players, so each polygon is measured on its own pool — a
+                    high percentile reads as &ldquo;high for that league&rdquo;,
+                    not &ldquo;high overall&rdquo;. The per-90 stats and maps
+                    further down aren&apos;t ranked against anyone, so those
+                    compare directly.
+                  </p>
+                </div>
+              )}
+
               {/* Cross-outfield caption — both polygons are computed on
                   Player A's position-peer baseline, so reading them as
                   "ranked vs {posA} peers" makes the chart honest about

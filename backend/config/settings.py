@@ -48,6 +48,24 @@ WS_PAGE_DELAY_MAX = 5         # Max seconds between page loads (randomized)
 WS_HEADLESS = False            # Must be False — manual captcha solve required
 WS_MAX_RETRIES = 3            # Retry attempts per page before giving up
 
+# ─── Fantasy Premier League ──────────────────────
+# The official FPL JSON API. No key, no auth and no browser for everything we
+# need: bootstrap-static/ alone carries every player with price, ownership,
+# injury status and the news text, and answers in under two seconds.
+#
+# Read from env rather than hardcoded, which matters more here than for the
+# other providers -- it is a single undocumented origin with no fallback, so
+# being able to point at a mirror or proxy without a code change is worth the
+# indirection.
+# `or`, not os.environ.get's default argument. CI sets an undefined repo
+# variable to the EMPTY STRING rather than leaving it unset, so the key is
+# present and the default never fires -- the base URL silently became "/" and
+# the job died on "unknown url type: '/bootstrap-static/'". Caught on a real
+# runner before merge; it would have broken the first scheduled run.
+FPL_BASE_URL = (
+    os.environ.get("FPL_BASE_URL") or "https://fantasy.premierleague.com/api/"
+).rstrip("/") + "/"
+
 # ─── Understat ─────────────────────────────────────────
 US_BASE_URL = "https://understat.com"
 US_LEAGUE = "EPL"

@@ -17,9 +17,16 @@ import type { PlayerProfile } from "@/types/player";
 
 interface PlayerChipProps {
   player: PlayerProfile;
+  /**
+   * League badge line, set ONLY when the two players are from different
+   * competitions. A same-league pairing gets nothing: naming the league on
+   * both chips when it's the same on both is chrome, and the difference is
+   * the whole reason the line exists.
+   */
+  leagueName?: string | null;
 }
 
-function PlayerChip({ player }: PlayerChipProps) {
+function PlayerChip({ player, leagueName }: PlayerChipProps) {
   const colour = player.colour_primary ?? "#ffffff";
 
   return (
@@ -90,6 +97,11 @@ function PlayerChip({ player }: PlayerChipProps) {
         ) : null}
       </p>
 
+      {leagueName && (
+        <p className="mt-0.5 inline-flex w-fit items-center rounded-full border border-text-primary/[0.08] bg-text-primary/[0.03] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[1.5px] text-text-primary/45">
+          {leagueName}
+        </p>
+      )}
     </div>
   );
 }
@@ -97,13 +109,21 @@ function PlayerChip({ player }: PlayerChipProps) {
 interface CompareHeaderProps {
   playerA: PlayerProfile;
   playerB: PlayerProfile;
+  /** Both set only for a cross-league pairing — see PlayerChip.leagueName. */
+  leagueA?: string | null;
+  leagueB?: string | null;
 }
 
-export function CompareHeader({ playerA, playerB }: CompareHeaderProps) {
+export function CompareHeader({
+  playerA,
+  playerB,
+  leagueA,
+  leagueB,
+}: CompareHeaderProps) {
   return (
     <div className="grid grid-cols-2 gap-3">
-      <PlayerChip player={playerA} />
-      <PlayerChip player={playerB} />
+      <PlayerChip player={playerA} leagueName={leagueA} />
+      <PlayerChip player={playerB} leagueName={leagueB} />
     </div>
   );
 }

@@ -2,16 +2,22 @@
 
 import { useState } from "react";
 import { PlayerSearchModal } from "./player-search-modal";
-import type { CompareCandidate, PositionCategory } from "@/types/player";
+import type { PooledCompareCandidate, PositionCategory } from "@/types/player";
 
 /**
  * "Compare Player" entry point — sits below the player header on
- * /player/[slug]. Tapping it opens the search modal scoped to the
- * same position bucket as the current player.
+ * /player/[slug]. Tapping it opens the search modal over every league
+ * we hold data for, led by the current player's own.
+ *
+ * Neither position nor league narrows the pool: the compare route has
+ * no guard on either, so filtering here would hide pairings the app
+ * is happy to render. Where a cross-league pairing genuinely changes
+ * how a chart should be read, the compare page says so — see the
+ * percentile-baseline caption on /compare/[slugA]/[slugB].
  *
  * Candidates are pre-fetched server-side and passed in as a prop so
- * the modal feels instant when opened. Filtered to ~150 players
- * per bucket (excluding the current player), payload is small.
+ * the modal feels instant when opened. A few hundred rows of slug +
+ * display chrome per league.
  *
  * No disabled state — even if `candidates` is empty (e.g. cache
  * miss or a transient RPC failure), the modal can render its own
@@ -25,7 +31,9 @@ interface Props {
   currentPlayerSlug: string;
   currentPlayerName: string;
   positionCategory: PositionCategory;
-  candidates: CompareCandidate[];
+  candidates: PooledCompareCandidate[];
+  /** Player's own competition — the modal leads with it. */
+  ownCompetitionCode: string;
   /** Player's team primary colour for accent on the button. */
   teamColour: string | null;
 }
@@ -42,6 +50,7 @@ export function CompareButton({
   currentPlayerName,
   positionCategory,
   candidates,
+  ownCompetitionCode,
   teamColour,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -85,6 +94,7 @@ export function CompareButton({
           currentPlayerSlug={currentPlayerSlug}
           currentPlayerName={currentPlayerName}
           candidates={candidates}
+          ownCompetitionCode={ownCompetitionCode}
         />
       )}
     </>

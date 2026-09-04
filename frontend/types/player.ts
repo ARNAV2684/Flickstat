@@ -216,6 +216,26 @@ export interface GoalkeeperEvent {
 
 export interface RadarData {
   position_category: PositionCategory;
+  /**
+   * The competition these percentiles were ranked within.
+   *
+   * Percentile ranks are computed per (competition, season, position) — see
+   * get_player_radar — so two radars carrying different codes were ranked
+   * against different populations and cannot share a denominator. Optional
+   * because the WC radar RPC does not return it.
+   */
+  competition_code?: string;
+  /**
+   * Minutes played in THIS competition-season — the same scope the
+   * percentiles were computed for.
+   *
+   * Prefer this over PlayerProfile.minutes_us anywhere the radar is being
+   * gated or described. The profile figure comes from the v_display_* views,
+   * which only ever expose the current season, so on a page showing an older
+   * season the two disagree. Optional for the same reason as
+   * competition_code: the WC radar RPC does not return it.
+   */
+  minutes?: number;
   outfield_count: number;
   peer_count: number;
   full: Record<string, number>;        // vs all outfield players
@@ -254,6 +274,19 @@ export interface CompareCandidate {
   colour_primary: string | null;
   minutes_us: number;
   goals_us: number;
+}
+
+/**
+ * A compare candidate tagged with the competition its minutes were played
+ * in, so the search modal can group results by league.
+ *
+ * The `get_compare_candidates` RPC is single-competition by design — it
+ * ranks by minutes within one league — so the tag is applied in the query
+ * layer after the per-league calls resolve, not returned by the RPC.
+ */
+export interface PooledCompareCandidate extends CompareCandidate {
+  competition_code: string;
+  competition_name: string;
 }
 
 /**
