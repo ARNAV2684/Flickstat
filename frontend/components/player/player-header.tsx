@@ -5,6 +5,7 @@ import { formatMarketValue } from "@/lib/utils/stats";
 import worldCupColors from "@/color";
 import wcGroups from "@/lib/constants/wc/groups.json";
 import { WcPlayerBadges } from "@/components/wc/wc-player-badges";
+import { displayAge, displayHeight } from "@/lib/utils/player-bio";
 
 // Map of normalized nationality → team badge URL, built once from the WC
 // groups data. Keyed by both normalized_name and a normalized country_name so
@@ -179,16 +180,16 @@ export function PlayerHeader({
               {/* Meta line — club, age, height, market value inline */}
               <p className="text-[13px] text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 {player.team_name && <span>{player.team_name}</span>}
-                {player.age_ws != null && (
+                {displayAge(player) != null && (
                   <>
                     <span className="text-white/20">·</span>
-                    <span>{player.age_ws} yrs</span>
+                    <span>{displayAge(player)} yrs</span>
                   </>
                 )}
-                {(player.height ?? player.height_ws) && (
+                {displayHeight(player) && (
                   <>
                     <span className="text-white/20">·</span>
-                    <span>{player.height ?? player.height_ws}</span>
+                    <span>{displayHeight(player)}</span>
                   </>
                 )}
                 {player.market_value_tm && (
@@ -320,16 +321,16 @@ export function PlayerHeader({
           {/* Meta line — nationality, age, height, market value inline */}
           <p className="text-[13px] text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             {player.nationality && <span>{player.nationality}</span>}
-            {player.age_ws != null && (
+            {displayAge(player) != null && (
               <>
                 <span className="text-white/20">·</span>
-                <span>{player.age_ws} yrs</span>
+                <span>{displayAge(player)} yrs</span>
               </>
             )}
-            {(player.height ?? player.height_ws) && (
+            {displayHeight(player) && (
               <>
                 <span className="text-white/20">·</span>
-                <span>{player.height ?? player.height_ws}</span>
+                <span>{displayHeight(player)}</span>
               </>
             )}
             {player.market_value_tm && (
