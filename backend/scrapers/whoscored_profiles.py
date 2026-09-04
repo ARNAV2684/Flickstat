@@ -28,6 +28,7 @@ import json
 import re
 import time
 import random
+from datetime import datetime, timezone
 
 from seleniumbase import Driver
 
@@ -344,6 +345,10 @@ def extract_profile_data(driver, player: dict) -> dict | None:
             "weaknesses_ws":     None,   # not available on profile page
             "style_of_play_ws":  None,   # not available on profile page
             "overall_rating_ws": rating,
+            # Written only here, on the success path. A Cloudflare block or an
+            # exception returns before this, leaving the column null so the
+            # resume check retries the player. See migration 0111.
+            "bio_attempted_at":  datetime.now(timezone.utc).isoformat(),
         }
 
     except Exception as e:
@@ -841,19 +846,25 @@ def _get_already_scraped(competition_code: str, season_start_year: int) -> set:
     the same rule the World Cup scraper reached independently, where --resume
     re-attempts exactly the dob-null rows.
 
-    Keyed on dob_ws specifically, not on "any bio field missing": a player
-    WhoScored genuinely holds no bio for (fringe squad members, roughly 20% of
-    a normal squad) would otherwise be retried on every run forever. What this
-    distinguishes is the profile visit failing, not the player lacking data.
+    A dob alone is NOT sufficient to decide, because ~100 players genuinely
+    have no bio on WhoScored and would then be re-visited every night forever.
+    bio_attempted_at closes that: it is stamped only when the profile page
+    actually loaded and parsed, so "asked and got nothing" counts as done
+    while "never managed to ask" does not. A blocked visit writes no row at
+    all, so it retries. See migration 0111.
     """
     existing = set()
     offset = 0
     while True:
-        res = supabase.table("raw_whoscored_player_profiles")             .select("player_id_ws, dob_ws")             .eq("competition_code", competition_code)             .eq("season_start_year", season_start_year)             .range(offset, offset + 999)             .execute()
+        res = supabase.table("raw_whoscored_player_profiles")             .select("player_id_ws, dob_ws, bio_attempted_at")             .eq("competition_code", competition_code)             .eq("season_start_year", season_start_year)             .range(offset, offset + 999)             .execute()
         if not res.data:
             break
         for row in res.data:
-            if row.get("dob_ws"):  # type: ignore
+            # Done = we have a dob, OR we already opened his profile and
+            # there simply was no bio on it. Without the second clause the
+            # ~100 players WhoScored genuinely holds nothing for get
+            # re-visited on every single run, forever.
+            if row.get("dob_ws") or row.get("bio_attempted_at"):  # type: ignore
                 existing.add(str(row["player_id_ws"]))  # type: ignore
         if len(res.data) < 1000:
             break
