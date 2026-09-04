@@ -789,6 +789,144 @@ python -m scrapers.understat --profiles-only  # Phase 1 + 2 only
 ### venv Fix (March 2026)
 venv was broken — pointed to `C:\Python312` (deleted). Fixed `venv/pyvenv.cfg` to use `C:\Users\arnav\AppData\Local\Programs\Python\Python312\python.exe`.
 
+## Fantasy Premier League (FPL) — daily ingest (BUILT)
+
+Prices, injuries, ownership, set-piece order and fixture difficulty, plus the identity
+bridge onto canonical players. **EPL only** (`competitions.has_fantasy` is true for EPL
+alone). Run from `backend/`: `python -m scripts.run_fpl_pipeline [--dry-run|--skip-resolver]`.
+
+The lightest flow in the repo: **no browser, no key, no Cloudflare, no WARP** — two plain
+HTTPS GETs, ~15s end to end. `bootstrap-static/` (1.7 MB, 652 players x 109 fields, 20
+clubs, 38 gameweeks) and `fixtures/` (380 fixtures with FPL's own difficulty ratings).
+`FPL_BASE_URL` is env-overridable so a mirror/proxy can be swapped in without a code change.
+
+**KEY ON `code`, NEVER ON `id`.** FPL ships two identifiers per player. `id` is
+**reassigned every season** — it runs 1..~650 densely and is grouped by club (Raya id=1,
+Saka id=12, both Arsenal), so it renumbers as squads change. `code` is the stable Opta
+person id (= `opta_code` minus the leading `p`). Everything keys on the code; the id is an
+ordinary column. Keying on `id` looks perfect all season and then silently re-points every
+mapping at a different player at the rollover. Clubs split the same way (`code` stable,
+Arsenal = 3; `id` 1..20 per season).
+
+**`opta_code` is NOT our WhoScored id.** Tempting, since WhoScored is Opta-powered — but
+tested and false: Raya is 154561 in FPL, 276366 in WhoScored; Saka 223340 vs 367185. Every
+pair differs. Identity is resolved by name + DOB like every other provider.
+
+**Tables (11, migrations 0106 + 0107).** Latest state: `raw_fpl_elements` (PK
+`fpl_code`), `raw_fpl_teams` (PK `fpl_team_code`), `raw_fpl_events` (gameweeks +
+`deadline_time`), `raw_fpl_fixtures` (both difficulty ratings, team ids AND stable
+codes). Reference: `raw_fpl_element_types` (the GKP/DEF/MID/FWD lookup — `element_type`
+is a bare 1-4 and its meaning used to live only in a comment), `raw_fpl_chips`,
+`raw_fpl_phases`. History: `fpl_price_changes`, `fpl_status_changes`,
+`fpl_player_daily`, `fpl_game_daily`. Each raw table carries `raw_json` with the full
+payload, so a field we do not read yet never needs a backfill we cannot do.
+
+**WHAT IS LATEST-STATE AND WHAT IS HISTORY — the thing to understand before reading
+any of this.** `raw_fpl_elements` is **latest-state only**: one row per player,
+overwritten every run. Today's ownership, price and news are in it; yesterday's are
+not. History is split by the SHAPE of the thing that changes:
+
+| | shape | table |
+|---|---|---|
+| price | discrete steps | `fpl_price_changes` (row only when it moved) |
+| status / news | discrete steps | `fpl_status_changes` (row only when it changed) |
+| ownership, form, points, transfers | continuous | `fpl_player_daily` (one row per player per day) |
+| `total_players` + config | continuous | `fpl_game_daily` (one row per day) |
+
+Ownership had to go in the third: `selected_by_percent` drifts for nearly every player
+every day (493 of 652 are non-zero owned), so a change table for it would write ~650
+rows daily — a snapshot in disguise. Price is the opposite; a daily row for it would be
+almost all noise. **Get this backwards in either direction and you either lose the data
+or drown in it.** The first cut of this flow had no ownership history at all and would
+have silently discarded it forever.
+
+`fpl_game_daily.total_players` (~10.4M) is the **denominator for effective ownership**
+and moves daily — a stored percentage is uninterpretable across weeks without the
+population it was taken over. `fpl_player_daily` is keyed `(fpl_code, snapshot_date)`,
+so a second run the same day overwrites rather than duplicating. ~189k rows and ~14 MB
+per season.
+**RLS enabled with NO policies — service-role only**, matching the club raw layer
+(`raw_understat_player_profiles` etc.). This is deliberately NOT the `wc_` treatment,
+which is anon-readable because that prototype reads tables directly; club-flow reads go
+through `SECURITY DEFINER` RPCs. No FKs, per the raw-layer convention.
+
+**Change history, not snapshots.** `bootstrap-static` says what a player costs *today*;
+overwrite the row and the history is gone with no endpoint to recover it. So every run
+reads stored price/status/news FIRST, appends a row only where a value actually moved,
+then upserts latest state. **Running twice in a day must append zero change rows** — that
+property is the whole history layer, and it is worth re-checking after any edit to
+`diff_changes()`. A player's first observation is a baseline, never a change row.
+
+**Cadence: once daily, ~02:00 UTC.** FPL applies price changes at ~01:30 UTC, so one
+well-placed run captures each move exactly once. Run it BEFORE that window and the day's
+moves fold into the next run as a single larger jump — the table stops being one row per
+actual move. `.github/workflows/scheduled-fpl.yml` is `workflow_dispatch` only, triggered
+by cron-job.org like every other scheduled job here.
+
+**Resolver** (`resolver/resolver_fpl.py`) reuses `find_match()` from `resolver_players.py`
+rather than growing a second matcher — its `(name, dob, team)` signature already takes
+exactly what FPL provides. FPL never CREATES canonical players; Transfermarkt stays master.
+Two additions on top:
+- **Diminutive recovery** (`dob+surname+firstname_prefix`): FPL sends legal first names
+  where canonical has the known one, so "Benjamin White" missed "Ben White" despite an
+  identical DOB. Requires exact DOB **and** exact surname **and** one first name being a
+  prefix of the other. All three, because the first two alone map **Quinten Timber onto his
+  twin brother Jurrien** — same birthday, same surname. Neither first name prefixes the
+  other, so the rule refuses them.
+- **DOB conflict refused at match time**, not left to the audit. `find_match`'s exact-name
+  and alias steps do not check DOB, which is how FPL's display name "Andre" landed on a
+  different Andre four years older. Catching it only in the audit meant mapping and
+  dropping him again on *every* run, forever.
+
+**DOB audit** distinguishes two things that look alike. Far-apart dates or a
+non-corroborating name = a wrong match, dropped (a wrong mapping is worse than none —
+everything downstream trusts it). A near-identical name within `DOB_TOLERANCE_DAYS` = the
+same footballer with two providers disagreeing about his birthday, kept and logged. The
+first run of this resolver got that backwards and dropped a correct **El Hadji Malick
+Diouf** mapping over a single day.
+
+**Per-gameweek history — SEPARATE WEEKLY JOB.** `scrapers/fpl_history.py` sweeps
+`element-summary/{id}/` for every player into `raw_fpl_element_history` (one row per
+player per FIXTURE) and `raw_fpl_element_history_past` (past seasons).
+`.github/workflows/scheduled-fpl-history.yml`, weekly, e.g. Tuesday ~03:00 UTC.
+
+Not folded into the nightly job because it is ~650 requests and ~6.5 minutes against
+two requests and 15 seconds, and the data only changes when matches are played. It also
+contains the risk: two requests a night is unremarkable on an undocumented keyless API,
+650 in a burst is where throttling becomes plausible — keep them apart and a blocked
+sweep never stops prices and injuries.
+
+**Timing barely matters here, unlike the nightly job.** element-summary is
+RETROSPECTIVE — it serves the whole season to date on every call, so a late or missed
+run loses nothing and the next catches up. That is why starting this after the daily
+series cost nothing: the sweep still backfilled 610 gameweek-1 rows the daily series
+never saw. Ownership is the opposite and is why `fpl_player_daily` had to exist.
+
+**PK is `(fpl_code, fixture_id)`, not `(fpl_code, round)`** — a double gameweek gives a
+player two fixtures in one round, and keying on round would silently drop one.
+`history.element` is the SEASON-SCOPED id and is translated through `raw_fpl_elements`;
+`history_past` already carries `element_code`. Individual player failures are tolerated
+and reported, but >5% failing raises rather than looking like a thin success.
+
+**Current state: 595/652 mapped (91.3%), 20/20 clubs, 0 double-claims, 0 wrong mappings.
+History: 1,236 gameweek rows (rounds 1-2), 2,093 past-season rows across 20 seasons.**
+
+**CI gotcha, learned the hard way.** An undefined GitHub repository variable is passed
+into a job as an **empty string**, not left unset — so `os.environ.get(key, default)`
+never fires its default. `FPL_BASE_URL` collapsed to `"/"` and the ingest died on
+`unknown url type: '/bootstrap-static/'`. It passed locally and would have broken the
+first scheduled run with an error naming neither the variable nor the workflow. Settings
+use `os.environ.get(k) or default` for exactly this reason. Also settled by that run:
+**FPL serves a GitHub Actions runner without complaint** — no WARP needed.
+
+**UNMATCHED IS USUALLY TRANSFERMARKT LAG, NOT A RESOLVER FAULT.** FPL lists a transfer the
+day it happens; a canonical player only exists once the TM scraper has seen him. With the
+TM scrape ~10 days old, the 39 active unmatched are dominated by recent signings (Goretzka
+at Villa, Chilwell at Palace, Harwood-Bellis) and youth callups — genuinely absent from
+`players`, not mis-matched. A further 18 carry `status='u'` (left the league). **Re-run the
+TM scraper, then this, before treating any unmatched player as a matching bug.** The
+resolver logs this note itself.
+
 ## The revalidate call goes through a firewall
 
 `POST /api/revalidate` (step 7 of the pipeline) reaches a site behind Vercel Bot
