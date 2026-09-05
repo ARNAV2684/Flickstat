@@ -1,44 +1,141 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { getProfile } from "@/lib/auth/dal";
+import { getFplSquad } from "@/lib/queries/fpl-team";
+import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
+import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
 import { FplPitch } from "@/components/fantasy/fpl-pitch";
+import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
 
 /**
- * PHASE 4 SHELL. The regions and the width policy are real; what fills them is
- * not. Phases 5 and 6 replace the placeholders with the summary bar, the squad
- * and the chip rail, and add the four data states — see FPL_TEAM_PAGE_PLAN.md.
+ * PHASE 5. The components are real and wired to live data; the four data
+ * states are still placeholder copy — Phase 6 gives them their proper
+ * treatment (deadline countdown, relink CTA, retry).
  *
- * The layout above this sets the page width (`app/fantasy/team/layout.tsx`).
- * This file's job is the arrangement inside it.
+ * THE PITCH IS CAPPED BY HEIGHT, NOT WIDTH. It is a 400:734 portrait now that
+ * the bench band is part of it, so width is what makes it tall: a flat 620px
+ * cap rendered it over a thousand pixels tall and pushed everything below it
+ * off the fold. `(100dvh − 13rem) × 0.545` is the width whose derived height
+ * fits what is left after the header, the summary bar and the gaps; the 560px
+ * cap stops it growing absurd on a tall monitor. The 0.545 is 400/734 and MUST
+ * be updated if the pitch's aspect ratio changes.
  *
- * THE PITCH GETS ITS OWN CAP, SEPARATE FROM THE PAGE'S. Running a 400:600
- * portrait out to 1800px would make it two-and-a-half thousand pixels tall and
- * push the bench and chips far below the fold — the page would be "full width"
- * and less usable than the container it left. So the pitch is capped near
- * 620px and centred, and the width the page gained goes to the columns beside
- * it. That is the point of widening: not a bigger pitch, but room for the
- * pitch and its context to sit side by side instead of stacked.
+ * Widening the page does not mean a bigger pitch — the room goes to the
+ * columns beside it. That is the argument for the wider container.
  *
- * `items-start` on the grid, so the flanking columns hang from the top rather
- * than centring themselves against a very tall pitch.
- *
- * noindex: this is one user's private team. There is nothing here to rank, and
- * an indexed page that renders differently for every visitor is worse than no
- * page. `proxy.ts` already gates the route on a session, so a crawler would
- * only ever see the sign-in redirect anyway.
+ * noindex: this is one user's private team. `proxy.ts` gates the route on a
+ * session, so a crawler would only ever see the sign-in redirect anyway.
  */
 export const metadata: Metadata = {
   title: "Your team | FlickStat Fantasy",
   robots: { index: false },
 };
 
-/** Phase 4 scaffolding. Deleted as each region gets its real component. */
-function Placeholder({ label, className = "" }: { label: string; className?: string }) {
+const PITCH_WIDTH = "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
+
+function Notice({ title, body, cta }: { title: string; body: string; cta?: { href: string; label: string } }) {
   return (
-    <div
-      className={`flex items-center justify-center rounded-[14px] border border-dashed border-text-primary/[0.12] bg-text-primary/[0.015] p-6 ${className}`}
-    >
-      <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/30">
-        {label}
-      </span>
+    <div className="mx-auto max-w-md rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-6 py-10 text-center">
+      <h1 className="mb-2 text-[18px] font-bold text-text-primary/85">{title}</h1>
+      <p className="text-[14px] leading-relaxed text-text-primary/45">{body}</p>
+      {cta && (
+        <Link
+          href={cta.href}
+          className="mt-5 inline-block rounded-lg bg-text-primary px-5 py-2.5 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90"
+        >
+          {cta.label}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+async function Squad() {
+  const profile = await getProfile();
+  const managerId = profile?.fpl_manager_id ?? null;
+
+  if (!managerId) {
+    return (
+      <Notice
+        title="No team connected"
+        body="Link your FPL team and it shows up here, gameweek by gameweek."
+        cta={{ href: "/fantasy/connect", label: "Connect your FPL team" }}
+      />
+    );
+  }
+
+  const result = await getFplSquad(managerId);
+
+  if (result.state === "unknown_manager") {
+    return (
+      <Notice
+        title="We can't find that team"
+        body="FPL doesn't recognise the team ID saved on your account. It may have been mistyped."
+        cta={{ href: "/fantasy/connect", label: "Update your team ID" }}
+      />
+    );
+  }
+
+  if (result.state === "not_locked") {
+    return (
+      <Notice
+        title={`${result.gameweek.name} hasn't locked yet`}
+        body="FPL only publishes a squad once the deadline has passed. Your team appears here as soon as it does."
+      />
+    );
+  }
+
+  if (result.state === "unavailable") {
+    return (
+      <Notice
+        title="Couldn't reach FPL"
+        body="The Fantasy Premier League API didn't answer. This is usually brief — try again in a moment."
+      />
+    );
+  }
+
+  const { squad } = result;
+
+  return (
+    <>
+      <FplManagerBar squad={squad} />
+
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[1fr_minmax(0,560px)_1fr] lg:gap-6">
+        {/* Flanking columns are Phase 6+ territory — transfers, price moves,
+            the fixture ticker. They hold the layout's shape for now. */}
+        <div className="hidden lg:block" />
+
+        <div className={PITCH_WIDTH}>
+          <FplPitch bench={<FplSquadBench bench={squad.bench} />}>
+            <FplSquadXI xi={squad.xi} />
+          </FplPitch>
+          <p className="mt-2 text-center font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/30">
+            {squad.formation}
+          </p>
+        </div>
+
+        <div className="hidden lg:block" />
+      </div>
+
+      <div className="mt-4 md:mt-6">
+        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
+      </div>
+    </>
+  );
+}
+
+/** Reserves the summary bar's height so nothing jumps when the squad lands. */
+function SquadFallback() {
+  return (
+    <div className="animate-pulse">
+      <div className="h-[152px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+      <div className={`mt-4 md:mt-6 ${PITCH_WIDTH}`}>
+        <div
+          className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
+          style={{ aspectRatio: "400 / 734" }}
+        />
+      </div>
     </div>
   );
 }
@@ -46,35 +143,9 @@ function Placeholder({ label, className = "" }: { label: string; className?: str
 export default function FantasyTeamPage() {
   return (
     <div className="py-6 md:py-8">
-      {/* Manager summary — full width, above everything. Phase 5. */}
-      <Placeholder label="Manager summary" className="mb-4 h-24 md:mb-6" />
-
-      {/* Pitch, with a column either side on desktop. Below lg the flanks drop
-          away and the pitch takes the full column. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_minmax(0,620px)_1fr] lg:gap-6">
-        <Placeholder label="Left column" className="hidden min-h-60 lg:flex" />
-
-        {/* THE PITCH IS CAPPED BY HEIGHT, NOT BY WIDTH — because it is a 2:3
-            portrait, so width is what makes it tall. A flat 620px cap looked
-            reasonable and rendered 930px tall: on a 1080p screen the pitch
-            alone filled the fold and the bench and chips were both below it.
-
-            `(100dvh − 13rem) × 2/3` is the width whose derived height fits
-            what is left after the header, the summary bar and the gaps, and
-            the 560px cap stops it growing absurd on a tall monitor. dvh, not
-            vh, so a mobile browser's collapsing toolbar does not overstate
-            the room available. */}
-        <div className="mx-auto w-full max-w-[560px] lg:max-w-[min(560px,calc((100dvh-13rem)*2/3))]">
-          <FplPitch />
-          {/* Bench sits under the pitch, matching FPL's own arrangement. */}
-          <Placeholder label="Bench" className="mt-4 h-28" />
-        </div>
-
-        <Placeholder label="Right column" className="hidden min-h-60 lg:flex" />
-      </div>
-
-      {/* Chips — full width, below the pitch. Phase 5. */}
-      <Placeholder label="Chips" className="mt-4 h-24 md:mt-6" />
+      <Suspense fallback={<SquadFallback />}>
+        <Squad />
+      </Suspense>
     </div>
   );
 }
