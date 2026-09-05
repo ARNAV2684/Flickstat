@@ -160,13 +160,89 @@ export interface FplEntry {
   name: string;
   player_first_name: string;
   player_last_name: string;
+  /**
+   * THE LIVE SCOREBOARD. These four are the fresh copies; the equivalents in
+   * `history.current[]` LAG BADLY during a gameweek in progress — verified in
+   * GW3 with eight of ten fixtures played, where history said 3 points and
+   * these said 39. Read the scoreboard from here whenever `current_event`
+   * matches the gameweek being rendered.
+   */
   summary_overall_points: number | null;
   summary_overall_rank: number | null;
   summary_event_points: number | null;
+  summary_event_rank: number | null;
+  /** The gameweek the four `summary_*` fields above describe. */
   current_event: number | null;
   /** The gameweek this manager joined in — null-ish for a brand new entry. */
   started_event: number | null;
   last_deadline_bank: number | null;
   last_deadline_value: number | null;
+  [key: string]: unknown;
+}
+
+/**
+ * One element's stats for a gameweek. `event/{gw}/live/`.
+ *
+ * `total_points` EXCLUDES bonus until the fixture is settled, and `bonus` is 0
+ * until then — which is the entire reason `services/live.ts` projects bonus
+ * from `bps`. Verified in GW3: eight settled fixtures carried real bonus while
+ * two in-progress ones carried none.
+ */
+export interface FplLiveStats {
+  minutes: number;
+  goals_scored: number;
+  assists: number;
+  clean_sheets: number;
+  goals_conceded: number;
+  own_goals: number;
+  penalties_saved: number;
+  penalties_missed: number;
+  yellow_cards: number;
+  red_cards: number;
+  saves: number;
+  /** Confirmed bonus. 0 while the fixture is still being played. */
+  bonus: number;
+  /** The ranking BPS that decides bonus. Live throughout. */
+  bps: number;
+  starts: number;
+  total_points: number;
+  in_dreamteam: boolean;
+  /** True once the player has been on the pitch this gameweek. */
+  played: boolean;
+  [key: string]: unknown;
+}
+
+/** One scoring line in a live element's breakdown. */
+export interface FplLiveExplainStat {
+  /** FPL's own key: `minutes`, `goals_scored`, `clean_sheets`, `bonus`, … */
+  identifier: string;
+  points: number;
+  value: number;
+  [key: string]: unknown;
+}
+
+/**
+ * A player's scoring, per fixture.
+ *
+ * ONE ENTRY PER FIXTURE, so a DOUBLE gameweek yields two — which is also the
+ * only place the live payload names a fixture at all, and therefore the only
+ * way to group elements for a bonus calculation.
+ */
+export interface FplLiveExplain {
+  fixture: number;
+  stats: FplLiveExplainStat[];
+  [key: string]: unknown;
+}
+
+export interface FplLiveElement {
+  id: number;
+  stats: FplLiveStats;
+  explain: FplLiveExplain[];
+  [key: string]: unknown;
+}
+
+/** `event/{gw}/live/` — every element in the game, ~460 KB. */
+export interface FplLiveResponse {
+  elements: FplLiveElement[];
   [key: string]: unknown;
 }

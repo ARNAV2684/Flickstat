@@ -54,7 +54,13 @@ function cardWidth(count: number): string {
   return `${Math.min(share, 19)}%`;
 }
 
-function Row({ players }: { players: FplSquadPlayer[] }) {
+function Row({
+  players,
+  showPoints,
+}: {
+  players: FplSquadPlayer[];
+  showPoints: boolean;
+}) {
   if (players.length === 0) return null;
   const top = rowTop(players[0].position_short);
   const width = cardWidth(players.length);
@@ -71,7 +77,7 @@ function Row({ players }: { players: FplSquadPlayer[] }) {
             width,
           }}
         >
-          <FplPlayerCard player={p} />
+          <FplPlayerCard player={p} showPoints={showPoints} />
         </div>
       ))}
     </>
@@ -79,11 +85,21 @@ function Row({ players }: { players: FplSquadPlayer[] }) {
 }
 
 /** The starting eleven, laid out on the grass. */
-export function FplSquadXI({ xi }: { xi: FplSquadPlayer[] }) {
+export function FplSquadXI({
+  xi,
+  showPoints = false,
+}: {
+  xi: FplSquadPlayer[];
+  showPoints?: boolean;
+}) {
   return (
     <>
       {ROW_ORDER.map((position) => (
-        <Row key={position} players={xi.filter((p) => p.position_short === position)} />
+        <Row
+          key={position}
+          players={xi.filter((p) => p.position_short === position)}
+          showPoints={showPoints}
+        />
       ))}
     </>
   );
@@ -101,7 +117,13 @@ export function FplSquadXI({ xi }: { xi: FplSquadPlayer[] }) {
  * gives no positional cue: four cards in a line say nothing about which one is
  * the reserve keeper. FPL labels them for the same reason.
  */
-export function FplSquadBench({ bench }: { bench: FplSquadPlayer[] }) {
+export function FplSquadBench({
+  bench,
+  showPoints = false,
+}: {
+  bench: FplSquadPlayer[];
+  showPoints?: boolean;
+}) {
   return (
     <div className="flex h-full items-center justify-around gap-[1%] px-[2%]">
       {bench.map((p) => (
@@ -109,7 +131,7 @@ export function FplSquadBench({ bench }: { bench: FplSquadPlayer[] }) {
           <span className="font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/35">
             {p.position_short}
           </span>
-          <FplPlayerCard player={p} />
+          <FplPlayerCard player={p} showPoints={showPoints} />
         </div>
       ))}
     </div>
