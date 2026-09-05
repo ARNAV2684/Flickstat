@@ -1,5 +1,4 @@
 import { TIER_COLOUR, tierFor } from "@/lib/utils/wc/grades";
-import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
 import type { PlayerRoleGrade } from "@/lib/queries/grades";
 
 /**
@@ -131,7 +130,7 @@ function AspectBar({ label, score }: { label: string; score: number }) {
  *
  *   - NOT ENOUGH MINUTES. The common case, and near-universal early in a
  *     season. Percentiles are per-90 rates, so they are computed only above
- *     MIN_PERCENTILE_MINUTES; below it there is no row to grade. Telling
+ *     the season's minutes floor; below it there is no row to grade. Telling
  *     someone their position "doesn't map cleanly to a single role" when the
  *     real answer is "come back in six games" is just wrong.
  *   - NO PLACEABLE ROLE. About a dozen players a season have a recorded
@@ -147,11 +146,19 @@ function AspectBar({ label, score }: { label: string; score: number }) {
  */
 export function PlayerGradeUnavailable({
   minutes,
+  minutesFloor,
 }: {
   /** Minutes in the season being displayed; omit if unknown. */
   minutes?: number | null;
+  /**
+   * The bar in force for that competition-season. Passed in rather than
+   * imported: since migration 0115 it moves with the season, so a hardcoded
+   * figure here would confidently state a threshold that was never applied.
+   */
+  minutesFloor?: number | null;
 }) {
-  const shortOfMinutes = minutes != null && minutes < MIN_PERCENTILE_MINUTES;
+  const shortOfMinutes =
+    minutes != null && minutesFloor != null && minutes < minutesFloor;
 
   return (
     <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.015] px-4 py-5">
@@ -161,16 +168,18 @@ export function PlayerGradeUnavailable({
       <p className="text-[13px] text-text-primary/40 leading-relaxed">
         {shortOfMinutes ? (
           <>
-            Not enough minutes yet — {minutes} of {MIN_PERCENTILE_MINUTES} this
-            season. A grade is a percentile rank built from per-90 rates, and
-            over a handful of appearances those rates say more about the sample
-            than the player.
+            Not enough minutes yet — {minutes} of {minutesFloor} this season. A
+            grade is a percentile rank built from per-90 rates, and over a
+            handful of appearances those rates say more about the sample than
+            the player.
           </>
         ) : (
           <>
-            No grade yet — this player&apos;s recorded position doesn&apos;t map
-            cleanly to a single role, and grading them against the wrong peers
-            would be worse than not grading them at all.
+            No grade yet — either too few players share this role so far this
+            season for a rank to mean anything, or this player&apos;s recorded
+            position doesn&apos;t map cleanly to a single role. Grading someone
+            against the wrong peers, or against four of them, would be worse
+            than not grading them at all.
           </>
         )}
       </p>

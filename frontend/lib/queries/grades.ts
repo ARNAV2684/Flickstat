@@ -9,7 +9,7 @@ import {
   type PlayerRole,
   type RoleGrades,
 } from "@/lib/utils/grades-club";
-import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
+import { getPercentileFloor } from "./percentiles";
 import type { GradeTier } from "@/lib/utils/wc/grades";
 
 /**
@@ -59,17 +59,12 @@ interface PoolRow {
   percentiles: Record<string, number | null> | null;
 }
 
-/**
- * Minutes floor for leaderboards and tiers.
- *
- * This used to be a local 900 sitting above the view's own 270, on the
- * reasoning that 270 was right for a player's own radar but wrong for a
- * superlative. That split is what let the same player be above the bar on one
- * surface and below it on another. Migration 0113 moved 900 into
- * mv_player_radar itself, so the floor is now the same everywhere and this
- * passes the shared constant rather than a second opinion.
- */
-const LEADERBOARD_MIN_MINUTES = MIN_PERCENTILE_MINUTES;
+// The leaderboard floor used to be a local 900 sitting above the view's own
+// 270, on the reasoning that 270 was right for a player's own radar but wrong
+// for a superlative. That split is what let the same player be above the bar
+// on one surface and below it on another. There is now one floor, it lives in
+// mv_player_radar, and it moves with the season — so instead of a constant
+// this asks what it currently is.
 
 async function _getGradedPlayersCached(
   competitionCode: string,
@@ -119,10 +114,12 @@ async function _getGradedPlayersCached(
 export async function getGradedPlayers(
   competitionCode: string,
   seasonStartYear: number,
-  minMinutes = LEADERBOARD_MIN_MINUTES,
+  minMinutes?: number,
 ): Promise<GradedPlayer[]> {
+  const floor =
+    minMinutes ?? (await getPercentileFloor(competitionCode, seasonStartYear));
   return safeFallback(
-    () => _getGradedPlayersCached(competitionCode, seasonStartYear, minMinutes),
+    () => _getGradedPlayersCached(competitionCode, seasonStartYear, floor),
     [],
     "getGradedPlayers",
   );
@@ -290,7 +287,7 @@ async function _getPlayerRoleGradeCached(
  *   - no placeable role (a WhoScored composite position like "Defender
  *     (Left, Right), Midfielder (Right)" that normalize_player_role() won't
  *     guess at),
- *   - fewer than MIN_PERCENTILE_MINUTES in this competition-season,
+ *   - fewer minutes than the floor in force for this competition-season,
  *   - a role pool below MIN_PERCENTILE_POOL, where a rank carries no
  *     information.
  *

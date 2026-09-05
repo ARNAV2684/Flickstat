@@ -18,10 +18,7 @@ import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
-import {
-  MIN_PERCENTILE_MATCHES,
-  MIN_PERCENTILE_MINUTES,
-} from "@/lib/constants/percentiles";
+import { getPercentileFloor } from "@/lib/queries/percentiles";
 import { PositionCard } from "@/components/player/position-card";
 import {
   PlayerGradeCard,
@@ -114,6 +111,28 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   // page could show a grade earned in 2025/26 against a pool that season had
   // and this one does not.
   const roleGrade = scope ? await getPlayerRoleGrade(slug, scope) : null;
+
+  // The minutes bar in force for THIS competition-season. Not a constant
+  // since 0115 — it is half the leading player's minutes, clamped to
+  // [180, 900], so it rises as the season is played. Fetched rather than
+  // hardcoded because the empty states below quote it, and "needs at least
+  // 900 minutes" on a page whose real bar is 180 is worse than saying
+  // nothing. It gates nothing: the view applies the floor itself.
+  const minutesFloor = scope
+    ? await getPercentileFloor(scope.competitionCode, scope.seasonStartYear)
+    : null;
+
+  // Labels for the radar header and footer. Derived from the season row the
+  // page resolved rather than left to RadarChart's EPL-shaped defaults, and
+  // the season half falls back to the radar's OWN season_start_year so the
+  // caption can never name a season the polygon was not computed from.
+  const seasonLabel =
+    activeSeason?.season_label ??
+    (scope ? `${scope.seasonStartYear}/${String((scope.seasonStartYear + 1) % 100).padStart(2, "0")}` : undefined);
+  const competitionLabel =
+    activeSeason && seasonLabel
+      ? `${activeSeason.competition_name} ${seasonLabel}`
+      : seasonLabel;
 
   // getPlayerBySlug had to run before the season list existed, so it reads
   // the v_display_* views — which only ever expose the current season. Left
@@ -260,6 +279,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           eventStats={eventStats}
           teamColour={player.colour_primary}
           radarData={radarData}
+          minutesFloor={minutesFloor}
           matchEvents={{ shots, passes, defensiveActions, gkEvents, touchEvents }}
         />
 
@@ -283,7 +303,10 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               <PlayerGradeCard grade={roleGrade} />
             </Shareable>
           ) : (
-            <PlayerGradeUnavailable minutes={player.minutes_us} />
+            <PlayerGradeUnavailable
+              minutes={player.minutes_us}
+              minutesFloor={minutesFloor}
+            />
           )}
         </div>
 
@@ -292,10 +315,11 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             fills it and drops below the radar on narrow screens. */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* Radar chart — shown for all positions when data available.
-              Players below MIN_PERCENTILE_MINUTES are excluded from
+              Players below the season's minutes floor are excluded from
               mv_player_radar to prevent small-sample outliers from landing in
               inflated percentiles, and get_player_radar additionally withholds
-              a rank computed against fewer than MIN_PERCENTILE_POOL peers. We show a placeholder card so
+              a rank computed against fewer than MIN_PERCENTILE_POOL peers.
+              Early in a season the pool is usually what withholds it. We show a placeholder card so
               users understand why no radar is rendered. */}
           {radarData && (radarData.full || radarData.percentiles) ? (
             <Shareable
@@ -321,11 +345,21 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 </>
               }
             >
+              {/* Both labels MUST be passed. RadarChart defaults them to
+                  "2025/26" and "Premier League 2025/26" — fine when this page
+                  only ever rendered one league and one season, and wrong the
+                  moment it did not. Kylian Mbappe's radar was captioned
+                  "2025/26" over percentiles computed from La Liga 2026/27,
+                  against the right 171 players under the wrong heading. Only
+                  visible once the season's floor dropped far enough for a
+                  2026/27 radar to render at all. */}
               <RadarChart
                 radarData={radarData}
                 playerName={player.name}
                 positionCategory={positionCategory}
                 teamColour={player.colour_primary}
+                seasonLabel={seasonLabel}
+                competitionLabel={competitionLabel}
               />
             </Shareable>
           ) : (
@@ -341,7 +375,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                   Not enough minutes yet
                 </p>
                 <p className="text-text-primary/45 text-[12px] leading-relaxed">
-                  {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · {`radar requires at least ${MIN_PERCENTILE_MATCHES} full matches (${MIN_PERCENTILE_MINUTES} minutes) this season so per-90 percentiles stay honest for low-sample players.`}
+                  {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · {minutesFloor != null
+                    ? `radar requires at least ${minutesFloor} minutes this season so per-90 percentiles stay honest for low-sample players. That bar rises as the season is played.`
+                    : "radar needs more minutes this season so per-90 percentiles stay honest for low-sample players."}
                 </p>
               </div>
             </div>

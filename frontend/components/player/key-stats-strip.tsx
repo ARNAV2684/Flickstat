@@ -5,7 +5,6 @@ import {
   lastFive,
   type MatchEventSources,
 } from "@/lib/utils/player-match-series";
-import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
 import { KeyStatsTiles, type KeyStatTile } from "./key-stats-tiles";
 
 interface KeyStat {
@@ -40,9 +39,17 @@ interface KeyStatsStripProps {
   /**
    * Percentile source for the tile underlines + reveal drawer. Optional —
    * without it the strip renders as plain tiles (no hairline, no rank), which
-   * is what players below MIN_PERCENTILE_MINUTES and the compare page get.
+   * is what players below the season's minutes floor and the compare page
+   * get.
    */
   radarData?: RadarData | null;
+  /**
+   * Minutes bar in force for the displayed competition-season, used only to
+   * explain an absent percentile. It moves with the season (migration 0115),
+   * so it is passed in rather than imported as a constant. Null when unknown
+   * — the copy then avoids naming a figure rather than inventing one.
+   */
+  minutesFloor?: number | null;
   /**
    * Event arrays the page already fetched, used to derive the per-match
    * "Last 5" sparkline in the reveal drawer. Optional — omit it (as the
@@ -200,13 +207,20 @@ function per90Line(raw: number | null | undefined, minutes: number | null, quali
  * The drawer's read of the number. Every branch restates the percentile in
  * plain words — no claim beyond what the percentile itself establishes.
  */
-function readFor(ranked: Ranked | null, hasRadar: boolean, isRate: boolean): string {
+function readFor(
+  ranked: Ranked | null,
+  hasRadar: boolean,
+  isRate: boolean,
+  minutesFloor?: number | null,
+): string {
   if (!ranked) {
     if (isRate) {
       return "Success rates aren't ranked here — the percentiles on this strip measure per-90 volume, so a rate would be scored against the wrong baseline.";
     }
     if (!hasRadar) {
-      return `No percentile yet — peer ranks need at least ${MIN_PERCENTILE_MINUTES} minutes this season so small samples can't land in inflated percentiles.`;
+      return minutesFloor != null
+        ? `No percentile yet — peer ranks need at least ${minutesFloor} minutes this season so small samples can't land in inflated percentiles. That bar rises as the season is played.`
+        : "No percentile yet — peer ranks need more minutes this season so small samples can't land in inflated percentiles.";
     }
     return "No peer baseline for this metric in the current position radar.";
   }
@@ -221,7 +235,7 @@ function readFor(ranked: Ranked | null, hasRadar: boolean, isRate: boolean): str
   return `Below the positional median — ${Math.round(p)}% of ${peerLabel} rank lower.`;
 }
 
-export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour, radarData, matchEvents, title }: KeyStatsStripProps) {
+export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour, radarData, minutesFloor, matchEvents, title }: KeyStatsStripProps) {
   let stats: KeyStat[];
 
   switch (positionCategory) {
@@ -260,7 +274,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
       pct: ranked?.pct ?? null,
       peerLabel: ranked?.peerLabel ?? null,
       per90: per90Line(s.raw, player.minutes_us, s.rawQualifier),
-      note: readFor(ranked, hasRadar, s.pctKey == null && s.raw == null),
+      note: readFor(ranked, hasRadar, s.pctKey == null && s.raw == null, minutesFloor),
       last5: lastFive(built, s.seriesKey),
     };
   });
