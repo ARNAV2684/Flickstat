@@ -15,7 +15,7 @@ import { redirectWithSession, updateSession } from "@/lib/supabase/middleware";
  * has no public shell to protect; this list is for routes where the signed-out
  * experience differs from the signed-in one part-way through a flow.
  */
-const AUTH_REQUIRED_PREFIXES = ["/fantasy/connect"];
+const AUTH_REQUIRED_PREFIXES = ["/fantasy/connect", "/fantasy/team"];
 
 function requiresAuth(pathname: string): boolean {
   return AUTH_REQUIRED_PREFIXES.some(
