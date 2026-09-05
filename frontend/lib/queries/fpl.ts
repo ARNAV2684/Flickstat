@@ -120,6 +120,17 @@ export interface FplFixture {
   is_home: boolean;
   difficulty: number;
   kickoff_time: string | null;
+  /** Stable FPL club code for the row's own club. Join on this, never on
+   *  `club` — three club-naming conventions exist in this codebase and none
+   *  agree (see the fixture-bridge note in backend/CLAUDE.md). */
+  fpl_team_code: number;
+  opponent_code: number;
+  /** Three-letter opponent abbreviation ("COV"), for fixture pills. Uppercase
+   *  it for home and lowercase for away, per FPL's own convention. */
+  opponent_short: string;
+  /** Whether this fixture has been played. A window starting at the current
+   *  gameweek can contain one already in progress or finished. */
+  finished: boolean;
 }
 
 export interface FplSetPieceTaker {
