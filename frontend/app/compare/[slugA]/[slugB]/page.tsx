@@ -298,42 +298,36 @@ export default async function ComparePage({ params }: PageProps) {
     profileB.colour_secondary,
   );
 
-  // Radar gating. mv_player_radar excludes players with fewer than
-  // ~900 mins (~10 full matches) to keep position-peer percentile
-  // baselines stable. Below the threshold, a player's radar row either
-  // isn't in the view at all OR returns mostly-zero percentiles —
-  // either way the polygon collapses near the centre and reads as
-  // "this player is bad at everything," which is misleading rather
-  // than informative. Better to hide the radar entirely and let the
-  // stat table (raw counters + per-90, unaffected by the threshold)
-  // carry the comparison.
+  // Radar gating. THE VIEW IS THE GATE, and this page must not add a second
+  // one. mv_player_radar applies the minutes floor itself, and since 0115
+  // that floor moves with the season — half the leading player's minutes,
+  // clamped to [180, 900]. get_player_radar additionally returns nothing when
+  // the position pool is too small to rank against. So a player who comes
+  // back with a radar row has already cleared every bar there is, and
+  // re-checking a number here can only disagree with the database.
   //
-  // The minutes MUST come from the radar row, not the profile. profileA/B are
-  // built by getPlayerBySlug() from the v_display_* views, which only ever
-  // expose the CURRENT season — while everything else on this page is scoped
-  // to the season resolved above. Where those differ the gate read a season
-  // the page was not showing: /compare/kylian-mbappe/jarrod-bowen hid Bowen's
-  // radar and announced "Jarrod Bowen has 0 mins" directly above a shot map
-  // rendering his 79 shots from that same season. get_player_radar returns
-  // `minutes` for the exact competition-season the percentiles were computed
-  // in, so gating on it can't disagree with the polygon it gates.
+  // It did disagree. This held a local `RADAR_MIN_MINUTES = 900` which was
+  // harmless while the view's floor was also 900, and became wrong the moment
+  // the floor could be 180: every early-season player with valid, honestly
+  // computed percentiles would have had their radar hidden by a constant on
+  // the frontend. The previous bug here was the same shape — the gate read
+  // `profileA.minutes_us`, which comes from the v_display_* views and only
+  // ever exposes the CURRENT season, so /compare/kylian-mbappe/jarrod-bowen
+  // announced "Jarrod Bowen has 0 mins" directly above a shot map rendering
+  // his 79 shots from the season being displayed.
   //
-  // The profile figure stays as a fallback for the placeholder copy when a
-  // player has no radar row at all; showRadar is false in that case anyway.
-  const RADAR_MIN_MINUTES = 900;
-  const aMinutes = radarA?.minutes ?? profileA.minutes_us ?? 0;
-  const bMinutes = radarB?.minutes ?? profileB.minutes_us ?? 0;
-  const showRadar =
-    !!radarA &&
-    !!radarB &&
-    aMinutes >= RADAR_MIN_MINUTES &&
-    bMinutes >= RADAR_MIN_MINUTES &&
-    !isGKvsOutfield;
-  // Names of any players who fall below the threshold — surfaced in
-  // the placeholder so users know exactly why the radar is missing.
+  // What remains is the one thing the database cannot decide: a goalkeeper
+  // and an outfielder have no shared axis, so that pairing is still refused
+  // here. Everything else is the stat table's job — raw counters and per-90,
+  // unaffected by any threshold.
+  const showRadar = !!radarA && !!radarB && !isGKvsOutfield;
+
+  // Whoever is missing a radar, for the placeholder copy. Their minutes come
+  // from the radar row when there is one and the profile only as a last
+  // resort — if they had a radar row we would not be explaining its absence.
   const lowMinutesPlayers: { name: string; mins: number }[] = [];
-  if (aMinutes < RADAR_MIN_MINUTES) lowMinutesPlayers.push({ name: profileA.name, mins: aMinutes });
-  if (bMinutes < RADAR_MIN_MINUTES) lowMinutesPlayers.push({ name: profileB.name, mins: bMinutes });
+  if (!radarA) lowMinutesPlayers.push({ name: profileA.name, mins: profileA.minutes_us ?? 0 });
+  if (!radarB) lowMinutesPlayers.push({ name: profileB.name, mins: profileB.minutes_us ?? 0 });
 
   // Export context for the Shareable PNG. Single-line, comma-separated
   // — picks up the same styling as the other Shareable headers.
@@ -517,12 +511,15 @@ export default async function ComparePage({ params }: PageProps) {
                     </p>
                   ) : (
                     <>
+                      {/* No single minutes figure is quoted here on purpose.
+                          The floor moves with the season and is per
+                          competition, so a cross-league pairing has TWO of
+                          them — naming one would misdescribe the other half
+                          of the page. Each player's own total is shown
+                          instead, which is the part a reader can act on. */}
                       <p>
-                        Radar comparison hidden — needs at least{" "}
-                        <span className="text-text-primary/85 font-semibold">
-                          {RADAR_MIN_MINUTES} mins
-                        </span>{" "}
-                        played from each player for stable percentile rankings.{" "}
+                        Radar comparison hidden — not enough minutes in the
+                        season shown for stable percentile rankings.{" "}
                         {lowMinutesPlayers.map((p, i) => (
                           <span key={p.name}>
                             {i > 0 && " and "}

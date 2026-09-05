@@ -18,7 +18,9 @@ import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
+import { getPercentileFloor } from "@/lib/queries/percentiles";
 import { PositionCard } from "@/components/player/position-card";
+import { ContractCard } from "@/components/player/contract-card";
 import {
   PlayerGradeCard,
   PlayerGradeUnavailable,
@@ -85,7 +87,6 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { season } = await searchParams;
   const identity = await getPlayerBySlug(slug);
-  const roleGrade = await getPlayerRoleGrade(slug);
 
   if (!identity) {
     notFound();
@@ -104,6 +105,42 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   const activeSeason = seasons.find(
     (s) => s.season_start_year === scope?.seasonStartYear,
   );
+
+  // The grade belongs to the season on screen. It used to be fetched above,
+  // before `scope` existed, and resolved its own season server-side — the one
+  // panel on this page that ignored the season toggle. That is why a 2026/27
+  // page could show a grade earned in 2025/26 against a pool that season had
+  // and this one does not.
+  const roleGrade = scope ? await getPlayerRoleGrade(slug, scope) : null;
+
+  // The minutes bar in force for THIS competition-season. Not a constant
+  // since 0115 — it is half the leading player's minutes, clamped to
+  // [180, 900], so it rises as the season is played. Fetched rather than
+  // hardcoded because the empty states below quote it, and "needs at least
+  // 900 minutes" on a page whose real bar is 180 is worse than saying
+  // nothing. It gates nothing: the view applies the floor itself.
+  const minutesFloor = scope
+    ? await getPercentileFloor(scope.competitionCode, scope.seasonStartYear)
+    : null;
+
+  // Labels for the radar header and footer. Derived from the season row the
+  // page resolved rather than left to RadarChart's EPL-shaped defaults, and
+  // the season half falls back to the radar's OWN season_start_year so the
+  // caption can never name a season the polygon was not computed from.
+  const seasonLabel =
+    activeSeason?.season_label ??
+    (scope ? `${scope.seasonStartYear}/${String((scope.seasonStartYear + 1) % 100).padStart(2, "0")}` : undefined);
+  const competitionLabel =
+    activeSeason && seasonLabel
+      ? `${activeSeason.competition_name} ${seasonLabel}`
+      : seasonLabel;
+  // The maps and heatmaps caption themselves the other way round
+  // ("2026/27 · La Liga"). Same two facts, each component's own order kept so
+  // this change is a label fix and not a restyle.
+  const vizLabel =
+    activeSeason && seasonLabel
+      ? `${seasonLabel} · ${activeSeason.competition_name}`
+      : seasonLabel;
 
   // getPlayerBySlug had to run before the season list existed, so it reads
   // the v_display_* views — which only ever expose the current season. Left
@@ -150,10 +187,21 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
     scope ? getCompareCandidatePool(scope.competitionCode) : Promise.resolve([]),
   ]);
 
-  // Fetch GK events only for goalkeepers
-  const gkEvents = positionCategory === "Goalkeeper"
-    ? await getGoalkeeperEvents(player.lens_player_id, scope!)
-    : [];
+  // Fetch GK events only for goalkeepers.
+  //
+  // `scope &&` rather than the `scope!` that was here. The assertion was not
+  // true: resolvePlayerScope returns null for a player with no season we
+  // hold, and a goalkeeper is exactly the case that then dereferenced it —
+  // David Button (Ipswich, outside our leagues this season) threw
+  // "Cannot read properties of null (reading 'competitionCode')" inside the
+  // cached read on every request. safeFallback swallowed it to [] so the page
+  // looked fine, which is why it survived: a thrown error inside a "use
+  // cache" function is also never cached, so it re-threw every single load.
+  // Every sibling fetch on the Promise.all above already guards this way.
+  const gkEvents =
+    positionCategory === "Goalkeeper" && scope
+      ? await getGoalkeeperEvents(player.lens_player_id, scope)
+      : [];
 
   const gkSaves = gkEvents.filter((e) => e.event_type === "Save");
   const gkSweepers = gkEvents.filter((e) => e.event_type === "KeeperSweeper");
@@ -229,6 +277,36 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           className="mt-3"
         />
 
+        {/* Former-club notice.
+            Everything below this point belongs to ONE competition-season, and
+            the header above it shows the player's club TODAY. Those are
+            different facts, and when a player has moved the page silently
+            invited the wrong reading of both: Gabriel Jesus showed "FC
+            Barcelona" in the header and "3 goals, 14 matches" underneath,
+            which are Arsenal's numbers from a season he has no successor to.
+            72 players currently have that shape.
+
+            Only rendered when BOTH clubs are known and differ. A season whose
+            club could not be resolved returns null from get_player_seasons
+            and says nothing, because the alternative — comparing provider
+            name strings — reported 532 of 730 players as transferred purely
+            because Understat writes "Brentford" and we write "Brentford
+            FC". */}
+        {activeSeason?.team_name &&
+          identity.team_name &&
+          activeSeason.team_name !== identity.team_name && (
+            <p className="mt-3 text-[12px] leading-relaxed text-text-primary/45">
+              <span className="text-text-primary/70 font-medium">
+                {activeSeason.season_label} stats are for{" "}
+                {activeSeason.team_name}.
+              </span>{" "}
+              {identity.name} is now at {identity.team_name}
+              {seasons.length === 1
+                ? ", and this is the only season we hold for them."
+                : "."}
+            </p>
+          )}
+
         {/* Compare entry point — opens a search modal scoped to the
             current player's position bucket. Sits directly under the
             header so it's the first interactive surface after meta. */}
@@ -250,6 +328,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           eventStats={eventStats}
           teamColour={player.colour_primary}
           radarData={radarData}
+          minutesFloor={minutesFloor}
           matchEvents={{ shots, passes, defensiveActions, gkEvents, touchEvents }}
         />
 
@@ -273,7 +352,10 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               <PlayerGradeCard grade={roleGrade} />
             </Shareable>
           ) : (
-            <PlayerGradeUnavailable />
+            <PlayerGradeUnavailable
+              minutes={player.minutes_us}
+              minutesFloor={minutesFloor}
+            />
           )}
         </div>
 
@@ -282,9 +364,11 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             fills it and drops below the radar on narrow screens. */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* Radar chart — shown for all positions when data available.
-              Players with fewer than 900 mins (~10 full matches) are excluded
-              from mv_player_radar to prevent small-sample outliers from
-              landing in inflated percentiles. We show a placeholder card so
+              Players below the season's minutes floor are excluded from
+              mv_player_radar to prevent small-sample outliers from landing in
+              inflated percentiles, and get_player_radar additionally withholds
+              a rank computed against fewer than MIN_PERCENTILE_POOL peers.
+              Early in a season the pool is usually what withholds it. We show a placeholder card so
               users understand why no radar is rendered. */}
           {radarData && (radarData.full || radarData.percentiles) ? (
             <Shareable
@@ -310,11 +394,21 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 </>
               }
             >
+              {/* Both labels MUST be passed. RadarChart defaults them to
+                  "2025/26" and "Premier League 2025/26" — fine when this page
+                  only ever rendered one league and one season, and wrong the
+                  moment it did not. Kylian Mbappe's radar was captioned
+                  "2025/26" over percentiles computed from La Liga 2026/27,
+                  against the right 171 players under the wrong heading. Only
+                  visible once the season's floor dropped far enough for a
+                  2026/27 radar to render at all. */}
               <RadarChart
                 radarData={radarData}
                 playerName={player.name}
                 positionCategory={positionCategory}
                 teamColour={player.colour_primary}
+                seasonLabel={seasonLabel}
+                competitionLabel={competitionLabel}
               />
             </Shareable>
           ) : (
@@ -330,31 +424,43 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                   Not enough minutes yet
                 </p>
                 <p className="text-text-primary/45 text-[12px] leading-relaxed">
-                  {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · radar requires at least 10 full matches (900 minutes) this season so per-90 percentiles stay honest for low-sample players.
+                  {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · {minutesFloor != null
+                    ? `radar requires at least ${minutesFloor} minutes this season so per-90 percentiles stay honest for low-sample players. That bar rises as the season is played.`
+                    : "radar needs more minutes this season so per-90 percentiles stay honest for low-sample players."}
                 </p>
               </div>
             </div>
           )}
 
-          {/* Preferred position — TM `position` is the primary role, the
-              WhoScored `positions_ws` roles are the secondaries. */}
-          <PositionCard
-            position={player.position}
-            positionsWs={player.positions_ws}
-            teamColour={player.colour_primary}
-            className="lg:max-w-md lg:flex-1 lg:min-w-0"
-          />
+          {/* Right column: position, then contract. Stacked rather than
+              added as a third flex child so the row stays two columns — a
+              third would squeeze the radar, which needs the width. Both are
+              identity rather than performance, so they belong together. */}
+          <div className="flex flex-col gap-6 lg:max-w-md lg:flex-1 lg:min-w-0">
+            {/* Preferred position — TM `position` is the primary role, the
+                WhoScored `positions_ws` roles are the secondaries. */}
+            <PositionCard
+              position={player.position}
+              positionsWs={player.positions_ws}
+              teamColour={player.colour_primary}
+            />
+            {/* Renders nothing when Transfermarkt has no expiry for him. */}
+            <ContractCard
+              contractExpires={player.contract_expires_tm}
+              teamColour={player.colour_primary}
+            />
+          </div>
         </div>
 
         {/* Goalkeeper report — 3 separate cards */}
         {positionCategory === "Goalkeeper" && gkSaves.length > 0 && (
-          <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} />
+          <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
         )}
         {positionCategory === "Goalkeeper" && eventStats && (
           <GkActionBreakdown eventStats={eventStats} />
         )}
         {positionCategory === "Goalkeeper" && gkSweepers.length > 0 && (
-          <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} />
+          <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
         )}
 
         {/* Visualizations — stacked full-width so the shot/heat/pass/defensive
@@ -389,7 +495,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 </>
               }
             >
-              <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} />
+              <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} competitionLabel={vizLabel} />
             </Shareable>
           )}
 
@@ -422,6 +528,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               isGoalkeeper={positionCategory === "Goalkeeper"}
               teamName={player.team_name}
               teams={teams}
+              competitionLabel={vizLabel}
             />
           </Shareable>
 
@@ -454,6 +561,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 teamColour={player.colour_primary}
                 teamName={player.team_name}
                 teams={teams}
+                competitionLabel={vizLabel}
               />
             </Shareable>
           )}
@@ -487,6 +595,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 teamName={player.team_name}
                 eventStats={eventStats}
                 teams={teams}
+                competitionLabel={vizLabel}
               />
             </Shareable>
           )}
@@ -494,6 +603,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
 
         {/* Advanced derived stats — position-aware, per-90 normalised, with percentile bars */}
         <AdvancedStats
+          competitionLabel={competitionLabel}
           stats={derivedStats}
           positionCategory={positionCategory}
           eventStats={eventStats}

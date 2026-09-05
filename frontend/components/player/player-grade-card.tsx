@@ -15,13 +15,15 @@ import type { PlayerRoleGrade } from "@/lib/queries/grades";
  * Server component — no interaction.
  */
 
-/** Minutes below which a percentile is thin enough to say so. */
-const THIN_SAMPLE_MINUTES = 900;
-
+// There was a THIN_SAMPLE_MINUTES = 900 here, and a caveat line that rendered
+// when a graded player fell under it. Migration 0113 put that same 900 into
+// mv_player_radar's WHERE clause, so every player who reaches this card now
+// clears it by construction and the caveat could never fire again. Removed
+// rather than left in place: a dead branch guarding against a state the data
+// no longer permits reads like a live safeguard to whoever edits this next.
 export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
   const { grades, role, roleSize, minutes } = grade;
   const colour = TIER_COLOUR[grades.tier];
-  const thin = minutes < THIN_SAMPLE_MINUTES;
 
   const aspects = [...grades.aspects].sort((a, b) => b.score - a.score);
 
@@ -66,12 +68,9 @@ export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
             </span>{" "}
             in the same competition.
           </p>
-          {thin && (
-            <p className="text-[12px] text-text-primary/30 mt-1">
-              {minutes.toLocaleString()} minutes — a small sample; rates from a
-              part-season move more than they should.
-            </p>
-          )}
+          <p className="text-[12px] text-text-primary/30 mt-1">
+            {minutes.toLocaleString()} minutes
+          </p>
         </div>
       </div>
 
@@ -123,23 +122,66 @@ function AspectBar({ label, score }: { label: string; score: number }) {
 }
 
 /**
- * Shown instead of the card when a player has no placeable role.
+ * Shown instead of the card when there is no grade for the selected season.
  *
- * About a dozen players a season have a recorded position that is a
- * WhoScored composite string ("Defender (Left, Right), Midfielder (Right)").
- * normalize_player_role() refuses to guess, so they get no grade. Saying so
- * is better than rendering a zero that looks like a verdict.
+ * There are two reasons that happens and they read completely differently to
+ * whoever is on the page, so this takes the player's minutes and says which
+ * one applies. It previously asserted the rarer of the two unconditionally:
+ *
+ *   - NOT ENOUGH MINUTES. The common case, and near-universal early in a
+ *     season. Percentiles are per-90 rates, so they are computed only above
+ *     the season's minutes floor; below it there is no row to grade. Telling
+ *     someone their position "doesn't map cleanly to a single role" when the
+ *     real answer is "come back in six games" is just wrong.
+ *   - NO PLACEABLE ROLE. About a dozen players a season have a recorded
+ *     position that is a WhoScored composite string ("Defender (Left,
+ *     Right), Midfielder (Right)"). normalize_player_role() refuses to guess.
+ *
+ * A third case — a role pool below MIN_PERCENTILE_POOL — is folded into the
+ * minutes message, because it only arises when the season is too young for
+ * twenty players to have qualified, which is the same thing in practice.
+ *
+ * Either way this says so rather than rendering a zero that looks like a
+ * verdict.
  */
-export function PlayerGradeUnavailable() {
+export function PlayerGradeUnavailable({
+  minutes,
+  minutesFloor,
+}: {
+  /** Minutes in the season being displayed; omit if unknown. */
+  minutes?: number | null;
+  /**
+   * The bar in force for that competition-season. Passed in rather than
+   * imported: since migration 0115 it moves with the season, so a hardcoded
+   * figure here would confidently state a threshold that was never applied.
+   */
+  minutesFloor?: number | null;
+}) {
+  const shortOfMinutes =
+    minutes != null && minutesFloor != null && minutes < minutesFloor;
+
   return (
     <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.015] px-4 py-5">
       <p className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/25 mb-1.5">
         Flickstat Grade
       </p>
       <p className="text-[13px] text-text-primary/40 leading-relaxed">
-        No grade yet — this player&apos;s recorded position doesn&apos;t map
-        cleanly to a single role, and grading them against the wrong peers
-        would be worse than not grading them at all.
+        {shortOfMinutes ? (
+          <>
+            Not enough minutes yet — {minutes} of {minutesFloor} this season. A
+            grade is a percentile rank built from per-90 rates, and over a
+            handful of appearances those rates say more about the sample than
+            the player.
+          </>
+        ) : (
+          <>
+            No grade yet — either too few players share this role so far this
+            season for a rank to mean anything, or this player&apos;s recorded
+            position doesn&apos;t map cleanly to a single role. Grading someone
+            against the wrong peers, or against four of them, would be worse
+            than not grading them at all.
+          </>
+        )}
       </p>
     </div>
   );

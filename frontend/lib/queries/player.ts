@@ -28,6 +28,13 @@ export interface PlayerSeason {
   matches: number;
   events: number;
   has_events: boolean;
+  /**
+   * Canonical club the player was at for this competition-season, or null
+   * when the provider's team string has no mapping. Null means "we don't
+   * know", never "same as now" — see migration 0116 for why an unresolved
+   * name is withheld rather than passed through.
+   */
+  team_name: string | null;
 }
 
 /**

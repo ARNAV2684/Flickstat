@@ -665,17 +665,36 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     show_stats()
 
     # Refresh materialized views + team analytics cache in Supabase
-    _refresh_db_caches()
+    caches_ok = _refresh_db_caches()
 
-    # Bust the frontend cache so visitors see fresh data
+    # Bust the frontend cache so visitors see fresh data.
+    #
+    # Still revalidated even when the refresh above failed: the scrapers DID
+    # land new matches and stats, and withholding those to punish a failed
+    # view refresh would leave the whole site a day behind over one broken
+    # part of it.
     await _revalidate_frontend()
+
+    # ...but the run is red. Exiting non-zero here rather than at the point of
+    # failure is what lets the revalidation above still happen, and it is the
+    # same rule the rest of this pipeline follows: a step that did not do its
+    # job does not get to report success. cron-job.org surfaces the non-zero
+    # exit, which a log line nobody reads does not.
+    if not caches_ok:
+        log.error("")
+        log.error("  Daily update finished with a FAILED cache refresh.")
+        sys.exit(1)
 
 
 # ─── DATABASE CACHE REFRESH ─────────────────────────────────────────────────
 
-def _refresh_db_caches():
+def _refresh_db_caches() -> bool:
     """
     Refresh all materialized views and pre-computed caches in Supabase.
+
+    Returns True on success, False on failure. The caller fails the run on
+    False — this used to log a warning and return, so a refresh that never
+    happened looked identical to one that did.
 
     This updates:
       - mv_player_radar        (player radar chart percentiles)
@@ -695,9 +714,16 @@ def _refresh_db_caches():
     try:
         supabase.rpc("refresh_all_caches").execute()
         log.info("  OK Database caches refreshed successfully")
+        return True
     except Exception as e:
-        log.warning(f"  Database cache refresh failed: {e}")
-        log.warning("  Pages may show stale radar/analytics data until next refresh")
+        log.error(f"  FAILED Database cache refresh failed: {e}")
+        log.error("  Percentiles, radars and Flickstat Grades are now computed")
+        log.error("  from the PREVIOUS run's rates while every other panel on the")
+        log.error("  page shows today's. The run is marked failed rather than")
+        log.error("  warned about, because a stale MV is invisible on the page:")
+        log.error("  a La Liga floor of 360 minutes sat behind a view still")
+        log.error("  holding 270 for weeks without anyone noticing.")
+        return False
 
 
 # ─── FRONTEND CACHE REVALIDATION ────────────────────────────────────────────

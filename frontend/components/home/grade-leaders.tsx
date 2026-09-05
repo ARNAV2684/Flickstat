@@ -125,7 +125,8 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
       <p className="text-[12px] text-text-primary/25 mt-2.5 px-0.5 leading-relaxed">
         A grade blends percentiles measured against others in the same role —
         strikers against strikers, centre-backs against centre-backs — so it
-        reads as &ldquo;how good at your job&rdquo;. Minimum 900 minutes.
+        reads as &ldquo;how good at your job&rdquo;. Players below the
+        season&rsquo;s minutes floor are excluded.
       </p>
     </div>
   );
