@@ -54,6 +54,13 @@ jobs:
       # Overridable so a mirror or proxy can be swapped in without a code
       # change; falls back to the default in config/settings.py when unset.
       FPL_BASE_URL: ${{ vars.FPL_BASE_URL }}
+      # Revalidation needs both: the secret authenticates AND satisfies the
+      # Vercel Bot Protection bypass rule, which matches /api/revalidate plus
+      # an Authorization header. Without it the pipeline warns and carries on
+      # rather than failing -- a missed revalidation costs a day of staleness,
+      # not the ingest.
+      REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
       PYTHONUNBUFFERED: "1"
 
     steps:

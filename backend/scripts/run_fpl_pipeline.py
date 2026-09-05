@@ -3,6 +3,7 @@ Lens Data Platform — FPL Daily Pipeline
 =========================================
     1. scrapers.fpl            bootstrap-static + fixtures -> raw_fpl_*
     2. resolver.resolver_fpl   FPL ids -> canonical players/teams + DOB audit
+    3. POST /api/revalidate    bust the "fpl" cache tag so pages refresh
 
 Deliberately NOT a step inside scripts/run_pipeline.py. That pipeline runs
 per-league on matchdays and carries a browser stack; this one is EPL-only,
@@ -23,12 +24,64 @@ Run from backend/:
 """
 
 import argparse
+import os
 import sys
 import time
+
+import httpx
 
 from utils.logger import get_logger
 
 log = get_logger(__name__)
+
+
+def revalidate_frontend() -> None:
+    """Bust the "fpl" cache tag so pages pick up tonight's data.
+
+    Every FPL read is cached with cacheLife("max"), which means a page renders
+    the same numbers forever until something tells it not to. Prices and
+    injuries change nightly, so without this the pipeline would update the
+    database and the site would keep showing yesterday.
+
+    NOT fatal on failure. A missed revalidation costs one day of staleness and
+    self-corrects on the next run; aborting here would instead discard a
+    perfectly good ingest that has already been written. So this warns and
+    returns rather than raising.
+
+    THE REQUEST GOES THROUGH A FIREWALL. www.flickstat.com sits behind Vercel
+    Bot Protection, which challenges non-browser clients -- and this is a
+    Python script. It only gets through because of a bypass rule matching
+    /api/revalidate PLUS an Authorization header. Drop the header or lose the
+    rule and this silently receives a challenge page instead of a 200, with no
+    error: the site just quietly stops updating. See docs/BOT_PROTECTION.md.
+    """
+    secret = os.environ.get("REVALIDATE_SECRET")
+    base_url = os.environ.get("FRONTEND_URL", "https://www.flickstat.com")
+
+    if not secret:
+        log.warning("  REVALIDATE_SECRET not set -- skipping cache revalidation")
+        return
+
+    url = f"{base_url}/api/revalidate"
+    tags = ["fpl"]
+    try:
+        resp = httpx.post(
+            url, json={"tags": tags},
+            headers={"Authorization": f"Bearer {secret}"}, timeout=15,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            # `skipped` is how an unknown tag surfaces: the endpoint returns
+            # 200 and silently drops it, so a typo would otherwise look like a
+            # success. Worth a warning.
+            if data.get("skipped"):
+                log.warning(f"  revalidate SKIPPED tags: {data['skipped']} "
+                            f"-- not in the endpoint allowlist")
+            log.info(f"  revalidated: {data.get('revalidated', [])}")
+        else:
+            log.warning(f"  revalidate failed ({resp.status_code}): {resp.text[:200]}")
+    except Exception as e:  # noqa: BLE001 - never fatal, see docstring
+        log.warning(f"  revalidate request failed: {e}")
 
 
 def main() -> int:
@@ -37,6 +90,8 @@ def main() -> int:
                     help="Fetch and report; write nothing")
     ap.add_argument("--skip-resolver", action="store_true",
                     help="Ingest only, leave identity mapping alone")
+    ap.add_argument("--skip-revalidate", action="store_true",
+                    help="Do not bust the frontend cache")
     args = ap.parse_args()
 
     started = time.time()
@@ -84,6 +139,11 @@ def main() -> int:
                  f"({p['unmatched_gone']} left the league)")
         if resolved["audit_wrong"]:
             log.warning(f"  DOB audit dropped {resolved['audit_wrong']} wrong mapping(s)")
+    if args.skip_revalidate or args.dry_run:
+        log.info("  revalidation skipped")
+    else:
+        revalidate_frontend()
+
     log.info(f"  done in {time.time() - started:.1f}s")
     log.info("=" * 62)
     return 0

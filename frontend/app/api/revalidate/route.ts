@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
  * Call after a scraper finishes to bust stale caches instantly:
  *   POST /api/revalidate
  *   Headers: { Authorization: Bearer <REVALIDATE_SECRET> }
- *   Body:    { "tags": ["wc"] }
+ *   Body:    { "tags": ["wc"] }  or  { "tags": ["fpl"] }
  *
  * Each tag corresponds to a cacheTag() used in lib/queries/(wc/)*.ts.
  *
@@ -46,6 +46,10 @@ const STATIC_VALID_TAGS = new Set([
 function isValidTag(tag: string): boolean {
   // World Cup: coarse "wc" + any granular "wc-..." entity tag.
   if (tag === "wc" || tag.startsWith("wc-")) return true;
+  // Fantasy Premier League: same shape. The nightly FPL pipeline posts the
+  // coarse "fpl"; granular "fpl-..." tags are reserved for when per-entity
+  // FPL pages exist.
+  if (tag === "fpl" || tag.startsWith("fpl-")) return true;
   return STATIC_VALID_TAGS.has(tag);
 }
 
