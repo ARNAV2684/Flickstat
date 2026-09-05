@@ -1,10 +1,12 @@
-import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { FplSquadPlayer } from "@/lib/queries/fpl-team";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { FplFixturePill } from "./fpl-fixture-pill";
+import { FplPlayerPhoto } from "./fpl-player-photo";
 
 /**
- * One player on the pitch: photo, name, fixture strip.
+ * One player on the pitch: club-colour wash, photo, name, fixture strip.
  *
  * NO TRANSFER OR REMOVE CONTROLS, deliberately. FPL's own card carries a swap
  * arrow and a cross; ours cannot, because this view is a read-only mirror of a
@@ -30,6 +32,41 @@ import { FplFixturePill } from "./fpl-fixture-pill";
  * actually owns is worse than one showing a name without a link.
  */
 
+/* ── The club-colour wash ──
+   Fifteen cards on one pitch is the first place on this site where club colour
+   does real work: it is what lets you find your Arsenal defender without
+   reading four names. The gradient is strongest at the top, behind the head,
+   and gone before the fixture strip — which is not only taste. The strip's own
+   difficulty washes are red/amber/green and carry meaning; a club colour still
+   running underneath them would shift those hues and break the one thing on
+   the card that must stay readable at a glance.
+
+   CORRECTED THROUGH lightenIfVisible(), NOT USED RAW. Four PL clubs ship
+   `#FFFFFF` as their primary (Fulham, Leeds, Newcastle, Spurs) and Coventry is
+   `#77bbff`: raw, those are a glare in dark mode and invisible in light. That
+   helper clamps luminance into a band that survives both themes while keeping
+   hue and saturation, so Spurs reads as a dimmed white and Arsenal is still
+   Arsenal red. It costs Man City's sky blue some brightness — its ceiling is
+   set for text contrast and a wash could afford more — and that is accepted
+   rather than fixed here, because a second luminance policy on the same site
+   is worse than one slightly conservative colour.
+
+   ALPHA VARIES BY THEME, THE COLOUR DOES NOT. The card sits on a near-white
+   surface in light mode and a near-black one in dark, and the same alpha does
+   not read the same on both — the dark card needs more to register at all.
+   Same technique as the pitch's `--fpl-bench`. */
+const CLUB_WASH =
+  "[--fpl-club-a1:0.42] [--fpl-club-a2:0.15] dark:[--fpl-club-a1:0.60] dark:[--fpl-club-a2:0.22]";
+
+/** `#RRGGBB` → `"239 1 7"`, for `rgb(var(--x) / <alpha>)`. Null-safe. */
+function rgbTriple(hex: string | null): string | null {
+  if (!hex) return null;
+  const h = hex.replace(/^#/, "");
+  const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)).join(" ");
+}
+
 /** `a` (available) is the only status worth saying nothing about. */
 const STATUS_DOT: Record<string, { className: string; label: string }> = {
   d: { className: "bg-result-draw", label: "Doubtful" },
@@ -52,57 +89,72 @@ export function FplPlayerCard({ player }: { player: FplSquadPlayer }) {
   const status = STATUS_DOT[player.status];
   const armband = armbandFor(player);
   const fullName = player.player_name ?? player.web_name;
+  const club = rgbTriple(player.team_colour && lightenIfVisible(player.team_colour));
 
   const card = (
     <div
       // The one size everything else is derived from.
-      className="w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 text-[clamp(7px,1.9cqw,12.5px)] shadow-sm transition-colors group-hover:border-text-primary/25"
+      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 text-[clamp(7px,1.9cqw,12.5px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
+      style={club ? ({ "--fpl-club": club } as CSSProperties) : undefined}
     >
-      <div className="relative flex aspect-5/4 w-full items-end justify-center overflow-hidden bg-text-primary/[0.05]">
-        {player.photo_url ? (
-          <Image
-            src={player.photo_url}
-            alt=""
-            fill
-            // The pitch is at most ~560px wide and a card is a fifth of that,
-            // so these never need more than ~240px even at 2x.
-            sizes="120px"
-            className="object-cover object-top"
+      {club && (
+        // Behind everything, so the photo's cut-out background is club colour.
+        // Transparent by 82% of the card — see the note on CLUB_WASH.
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            background:
+              "linear-gradient(to bottom, rgb(var(--fpl-club) / var(--fpl-club-a1)) 0%, rgb(var(--fpl-club) / var(--fpl-club-a2)) 48%, transparent 82%)",
+          }}
+        />
+      )}
+
+      {/* Positioned, so it paints above the absolutely-positioned wash. */}
+      <div className="relative z-10">
+        <div
+          // The grey only appears where there is no club colour to sit on —
+          // over the wash it would mute the very thing it is there to show.
+          className={`relative flex aspect-5/4 w-full items-end justify-center overflow-hidden ${
+            club ? "" : "bg-text-primary/[0.05]"
+          }`}
+        >
+          {/* Our headshot first, FPL's cut-out behind it, the position code
+              last. The two sources have complementary gaps — see
+              fpl-player-photo.tsx. */}
+          <FplPlayerPhoto
+            fplCode={player.fpl_code}
+            ourPhotoUrl={player.photo_url}
+            positionShort={player.position_short}
           />
-        ) : (
-          // No photo is normal, not an error — render the position instead of
-          // an empty grey box so the card still says something.
-          <span className="pb-[0.45em] font-mono text-[0.85em] font-bold text-text-primary/25">
-            {player.position_short}
-          </span>
-        )}
 
-        {armband && (
-          <span
-            title={armband.title}
-            aria-label={armband.title}
-            className="absolute left-[0.35em] top-[0.35em] z-10 flex h-[1.5em] min-w-[1.5em] items-center justify-center rounded-full bg-text-primary px-[0.3em] font-mono text-[0.75em] font-black leading-none text-bg-primary"
-          >
-            {armband.text}
-          </span>
-        )}
+          {armband && (
+            <span
+              title={armband.title}
+              aria-label={armband.title}
+              className="absolute left-[0.35em] top-[0.35em] z-10 flex h-[1.5em] min-w-[1.5em] items-center justify-center rounded-full bg-text-primary px-[0.3em] font-mono text-[0.75em] font-black leading-none text-bg-primary"
+            >
+              {armband.text}
+            </span>
+          )}
 
-        {status && (
-          // Colour is not the only signal — the title carries FPL's own news
-          // string, which is the actually useful part ("Knock - 75% chance").
-          <span
-            title={player.news || status.label}
-            aria-label={status.label}
-            className={`absolute right-[0.35em] top-[0.35em] z-10 h-[0.65em] w-[0.65em] rounded-full ring-1 ring-bg-card ${status.className}`}
-          />
-        )}
+          {status && (
+            // Colour is not the only signal — the title carries FPL's own news
+            // string, which is the actually useful part ("Knock - 75% chance").
+            <span
+              title={player.news || status.label}
+              aria-label={status.label}
+              className={`absolute right-[0.35em] top-[0.35em] z-10 h-[0.65em] w-[0.65em] rounded-full ring-1 ring-bg-card ${status.className}`}
+            />
+          )}
+        </div>
+
+        <div className="truncate px-[0.4em] py-[0.45em] text-center font-semibold leading-none text-text-primary/85">
+          {player.web_name}
+        </div>
+
+        <FplFixturePill fixtures={player.fixtures} />
       </div>
-
-      <div className="truncate px-[0.4em] py-[0.45em] text-center font-semibold leading-none text-text-primary/85">
-        {player.web_name}
-      </div>
-
-      <FplFixturePill fixtures={player.fixtures} />
     </div>
   );
 

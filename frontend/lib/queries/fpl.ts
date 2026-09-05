@@ -342,6 +342,15 @@ export interface FplSquadPlayerRow extends FplPlayer {
   fpl_code: number;
   /** Stable club code — join to `FplFixture.fpl_team_code`, never on `club`. */
   fpl_team_code: number;
+  /**
+   * The club's primary colour as a `#RRGGBB` hex, from `teams.colour_primary`.
+   *
+   * Null for a club we have not bridged onto a `teams` row — the join is a
+   * LEFT one and a promoted side can sit unbridged for a day. It is also the
+   * RAW brand hex, uncorrected: four clubs are `#FFFFFF`. Anything painting
+   * with it must run it through `lightenIfVisible()` first. See migration 0119.
+   */
+  team_colour: string | null;
 }
 
 /** A chip as FPL defines it, from our nightly copy of `raw_fpl_chips`. */
