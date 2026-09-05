@@ -31,14 +31,35 @@ import type { ReactNode } from "react";
 
 /* ── Geometry ──
    Every marking derives from these, so the pitch rescales from one place.
-   x: 0 = left touchline. y: TOP = goal line, H − BOT = halfway line. */
+   x: 0 = left touchline. y: TOP = goal line, PITCH_H − BOT = halfway line.
+
+   TWO REGIONS, ONE BOX. The field occupies 0..PITCH_H and the bench band sits
+   below it, so H is the whole component and PITCH_H is only the grass. Every
+   field marking is written against PITCH_H — using H for any of them would
+   push the halfway line down into the bench. */
 const W = 400;
-const H = 600;
+const PITCH_H = 600;
 const P = 10; // touchline inset
 const TOP = 46; // goal line — the strip above it holds the goal and the boards
-const BOT = 3; // halfway inset, so that line's stroke isn't sliced by the viewBox
+const BOT = 3; // halfway inset, so that line's stroke isn't sliced by the band
 const fW = W - P * 2;
-const fH = H - BOT - TOP;
+const fH = PITCH_H - BOT - TOP;
+
+/* ── Bench band ──
+   The four substitutes belong to the same object as the eleven — one squad,
+   one frame — which is why this is part of the pitch rather than a sibling
+   panel below it. FPL draws it the same way for the same reason.
+
+   It does NOT overlap the grass. FPL's own bench sits on top of the pitch and
+   crops it; here the halfway line and the centre circle are the two markings
+   that would go under it, and they are the only thing telling you this is a
+   HALF pitch rather than a small whole one. So the band clears them by
+   BAND_GAP and the pitch stays legible. */
+const BAND_GAP = 6;
+const BAND_Y = PITCH_H + BAND_GAP;
+const BAND_H = 122;
+const BAND_R = 12;
+const H = BAND_Y + BAND_H + 6;
 
 const GOAL_W = fW * 0.28;
 const GOAL_D = 32;
@@ -111,17 +132,47 @@ function BrandBoard({ x }: { x: number }) {
   );
 }
 
+/**
+ * Where the grass starts and ends, as percentages of the whole component.
+ *
+ * Exported because the squad layout positions the eleven in % of the BOX while
+ * they have to land on the FIELD, and the box now includes the bench band. Row
+ * coordinates written against 0–100 of the box would drift downward every time
+ * the band's height changed; written against these they do not.
+ */
+export const FIELD_TOP_PCT = (TOP / H) * 100;
+export const FIELD_BOTTOM_PCT = (PITCH_H / H) * 100;
+
+/** The band's box as percentages of the whole component, for the bench slot. */
+const BAND_BOX = {
+  left: `${(P / W) * 100}%`,
+  top: `${(BAND_Y / H) * 100}%`,
+  width: `${(fW / W) * 100}%`,
+  height: `${(BAND_H / H) * 100}%`,
+};
+
 export function FplPitch({
   children,
+  bench,
   className = "",
 }: {
-  /** Squad cards, positioned absolutely in % over the pitch. */
+  /** The starting eleven, positioned absolutely in % over the FIELD. */
   children?: ReactNode;
+  /**
+   * The four substitutes. Rendered into the bench band, whose position this
+   * component owns — a caller placing them itself would have to duplicate
+   * BAND_Y/BAND_H and would drift the moment either changed.
+   */
+  bench?: ReactNode;
   className?: string;
 }) {
   return (
     <div
-      className={`relative overflow-hidden rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015] ${className}`}
+      // `@container`, so cards inside can size in `cqw` and scale with the
+      // pitch rather than with the viewport. The pitch is capped by height on
+      // this page, so its width varies a lot between screens and a card sized
+      // in px would be wrong at one end or the other.
+      className={`@container relative overflow-hidden rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015] [--fpl-bench:rgba(0,0,0,0.10)] dark:[--fpl-bench:rgba(0,0,0,0.32)] ${className}`}
       style={{ aspectRatio: `${W} / ${H}` }}
     >
       <svg
@@ -197,16 +248,16 @@ export function FplPitch({
 
         {/* ── Touchlines ── three sides; the fourth is the halfway cut ── */}
         <path
-          d={`M ${P} ${H - BOT} L ${P} ${TOP} L ${W - P} ${TOP} L ${W - P} ${H - BOT}`}
+          d={`M ${P} ${PITCH_H - BOT} L ${P} ${TOP} L ${W - P} ${TOP} L ${W - P} ${PITCH_H - BOT}`}
           stroke={LINE}
           strokeWidth="1"
           fill="none"
         />
         <line
           x1={P}
-          y1={H - BOT}
+          y1={PITCH_H - BOT}
           x2={W - P}
-          y2={H - BOT}
+          y2={PITCH_H - BOT}
           stroke="rgba(var(--fs-ink-rgb),0.11)"
           strokeWidth="1"
         />
@@ -260,18 +311,46 @@ export function FplPitch({
         <g clipPath="url(#fplField)">
           <circle
             cx={W / 2}
-            cy={H - BOT}
+            cy={PITCH_H - BOT}
             r={CENTRE_R}
             stroke={ARC}
             strokeWidth="1.1"
             fill="none"
           />
         </g>
-        <circle cx={W / 2} cy={H - BOT} r="1.8" fill="rgba(var(--fs-ink-rgb),0.15)" />
+        <circle cx={W / 2} cy={PITCH_H - BOT} r="1.8" fill="rgba(var(--fs-ink-rgb),0.15)" />
+
+        {/* ── Bench band ──
+            A RECESS, WHICH IS WHY THIS ONE FILL IS NOT INK-ON-SURFACE. Every
+            other colour here is rgba(var(--fs-ink-rgb), x) so it inverts with
+            the theme — correct for a line, wrong for this. "Recessed" is a
+            fixed direction (darker than its surroundings) rather than a
+            contrast relationship, and an inverting fill would sink the band in
+            light mode and float it in dark. So --fpl-bench is a black overlay
+            set per theme on the wrapper, deeper in dark mode because there is
+            less room below #1A1819 to darken into. */}
+        <rect
+          x={P}
+          y={BAND_Y}
+          width={fW}
+          height={BAND_H}
+          rx={BAND_R}
+          fill="var(--fpl-bench)"
+          stroke="rgba(var(--fs-ink-rgb),0.06)"
+          strokeWidth="0.8"
+        />
       </svg>
 
-      {/* Squad layer — position cards in % against this box. */}
+      {/* Starting eleven — positioned in % against the whole box. The field
+          ends at PITCH_H/H of the height; see FIELD_BOTTOM_PCT. */}
       {children && <div className="absolute inset-0 z-10">{children}</div>}
+
+      {/* Substitutes, clipped to the band the SVG drew above. */}
+      {bench && (
+        <div className="absolute z-10" style={BAND_BOX}>
+          {bench}
+        </div>
+      )}
     </div>
   );
 }
