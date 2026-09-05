@@ -18,6 +18,7 @@ import { calculateDerivedStats } from "@/lib/utils/stats";
 import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
 import { resolveCompareColours } from "@/lib/utils/compare-colours";
+import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
 import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareGeneral } from "@/components/compare/compare-general";
 import { CompareRadar } from "@/components/compare/compare-radar";
@@ -320,7 +321,9 @@ export default async function ComparePage({ params }: PageProps) {
   //
   // The profile figure stays as a fallback for the placeholder copy when a
   // player has no radar row at all; showRadar is false in that case anyway.
-  const RADAR_MIN_MINUTES = 900;
+  // Shared with the player page, the grade leaderboards and the SQL floor in
+  // migration 0113 — this was a local 900 that happened to agree.
+  const RADAR_MIN_MINUTES = MIN_PERCENTILE_MINUTES;
   const aMinutes = radarA?.minutes ?? profileA.minutes_us ?? 0;
   const bMinutes = radarB?.minutes ?? profileB.minutes_us ?? 0;
   const showRadar =

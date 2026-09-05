@@ -18,6 +18,10 @@ import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
+import {
+  MIN_PERCENTILE_MATCHES,
+  MIN_PERCENTILE_MINUTES,
+} from "@/lib/constants/percentiles";
 import { PositionCard } from "@/components/player/position-card";
 import {
   PlayerGradeCard,
@@ -85,7 +89,6 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { season } = await searchParams;
   const identity = await getPlayerBySlug(slug);
-  const roleGrade = await getPlayerRoleGrade(slug);
 
   if (!identity) {
     notFound();
@@ -104,6 +107,13 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   const activeSeason = seasons.find(
     (s) => s.season_start_year === scope?.seasonStartYear,
   );
+
+  // The grade belongs to the season on screen. It used to be fetched above,
+  // before `scope` existed, and resolved its own season server-side — the one
+  // panel on this page that ignored the season toggle. That is why a 2026/27
+  // page could show a grade earned in 2025/26 against a pool that season had
+  // and this one does not.
+  const roleGrade = scope ? await getPlayerRoleGrade(slug, scope) : null;
 
   // getPlayerBySlug had to run before the season list existed, so it reads
   // the v_display_* views — which only ever expose the current season. Left
@@ -273,7 +283,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               <PlayerGradeCard grade={roleGrade} />
             </Shareable>
           ) : (
-            <PlayerGradeUnavailable />
+            <PlayerGradeUnavailable minutes={player.minutes_us} />
           )}
         </div>
 
@@ -282,9 +292,10 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             fills it and drops below the radar on narrow screens. */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* Radar chart — shown for all positions when data available.
-              Players with fewer than 900 mins (~10 full matches) are excluded
-              from mv_player_radar to prevent small-sample outliers from
-              landing in inflated percentiles. We show a placeholder card so
+              Players below MIN_PERCENTILE_MINUTES are excluded from
+              mv_player_radar to prevent small-sample outliers from landing in
+              inflated percentiles, and get_player_radar additionally withholds
+              a rank computed against fewer than MIN_PERCENTILE_POOL peers. We show a placeholder card so
               users understand why no radar is rendered. */}
           {radarData && (radarData.full || radarData.percentiles) ? (
             <Shareable
@@ -330,7 +341,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                   Not enough minutes yet
                 </p>
                 <p className="text-text-primary/45 text-[12px] leading-relaxed">
-                  {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · radar requires at least 10 full matches (900 minutes) this season so per-90 percentiles stay honest for low-sample players.
+                  {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · {`radar requires at least ${MIN_PERCENTILE_MATCHES} full matches (${MIN_PERCENTILE_MINUTES} minutes) this season so per-90 percentiles stay honest for low-sample players.`}
                 </p>
               </div>
             </div>

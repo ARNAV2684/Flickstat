@@ -9,6 +9,7 @@ import {
   type PlayerRole,
   type RoleGrades,
 } from "@/lib/utils/grades-club";
+import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
 import type { GradeTier } from "@/lib/utils/wc/grades";
 
 /**
@@ -61,15 +62,14 @@ interface PoolRow {
 /**
  * Minutes floor for leaderboards and tiers.
  *
- * Higher than the 270 baked into the view, and deliberately so. 270 is right
- * for a player's own radar — a squad player should still see their profile.
- * It is wrong for a superlative. Percentiles are per-90 rates, so a
- * 309-minute substitute posts inflated rates off a third of a season: on the
- * 270 floor the "best forward in the Premier League" came out as a player
- * with 309 minutes, ahead of Saka and Salah. 900 minutes is ten full matches
- * — enough that the rate means something.
+ * This used to be a local 900 sitting above the view's own 270, on the
+ * reasoning that 270 was right for a player's own radar but wrong for a
+ * superlative. That split is what let the same player be above the bar on one
+ * surface and below it on another. Migration 0113 moved 900 into
+ * mv_player_radar itself, so the floor is now the same everywhere and this
+ * passes the shared constant rather than a second opinion.
  */
-const LEADERBOARD_MIN_MINUTES = 900;
+const LEADERBOARD_MIN_MINUTES = MIN_PERCENTILE_MINUTES;
 
 async function _getGradedPlayersCached(
   competitionCode: string,
@@ -243,6 +243,8 @@ interface RoleGradeRow {
 
 async function _getPlayerRoleGradeCached(
   slug: string,
+  competitionCode: string,
+  seasonStartYear: number,
 ): Promise<PlayerRoleGrade | null> {
   "use cache";
   cacheLife("max");
@@ -250,6 +252,8 @@ async function _getPlayerRoleGradeCached(
 
   const { data, error } = await supabase.rpc("get_player_role_grade", {
     p_slug: slug,
+    p_competition_code: competitionCode,
+    p_season_start_year: seasonStartYear,
   });
   if (error) {
     throw new Error(`get_player_role_grade failed: ${error.message}`);
@@ -270,25 +274,41 @@ async function _getPlayerRoleGradeCached(
 }
 
 /**
- * One player's Flickstat Grade, computed against others in the same role.
+ * One player's Flickstat Grade for a specific competition-season.
  *
- * Returns null when the player has no role we can place them in — the
- * dozen-odd players a season whose recorded position is a WhoScored
- * composite string like "Defender (Left, Right), Midfielder (Right)".
- * normalize_player_role() refuses to guess for those, so they keep their
- * radar and simply get no grade. The page must handle null rather than
- * rendering a zero.
+ * THE SEASON IS REQUIRED, and that is the whole point of the argument. This
+ * used to take a slug alone and resolve the season itself with `order by
+ * season_start_year desc limit 1`, which meant it answered a different
+ * question from every other panel on the page: the page resolves one scope
+ * through resolvePlayerScope() and hands it to the shot map, the heatmap, the
+ * radar and the stat cards, and the grade quietly went and picked its own.
+ * Cody Gakpo's 2026/27 page therefore showed a grade he earned in 2025/26,
+ * against a pool of 61 wingers who were not in the season being displayed.
  *
- * No minutes floor here, unlike the leaderboards. The 900-minute bar exists
- * to stop a substitute topping a superlative; a squad player looking at
- * their own page should still see their profile. `minutes` comes back so
- * the caller can caveat a small sample.
+ * Returns null in three cases the caller cannot tell apart from the return
+ * value alone, so the empty state must not assert a specific one:
+ *   - no placeable role (a WhoScored composite position like "Defender
+ *     (Left, Right), Midfielder (Right)" that normalize_player_role() won't
+ *     guess at),
+ *   - fewer than MIN_PERCENTILE_MINUTES in this competition-season,
+ *   - a role pool below MIN_PERCENTILE_POOL, where a rank carries no
+ *     information.
+ *
+ * The minutes floor is no longer a leaderboard-only rule. It lives in
+ * mv_player_role_radar's source view now, so a player's own page and the
+ * leaderboards agree about who qualifies.
  */
 export async function getPlayerRoleGrade(
   slug: string,
+  scope: { competitionCode: string; seasonStartYear: number },
 ): Promise<PlayerRoleGrade | null> {
   return safeFallback(
-    () => _getPlayerRoleGradeCached(slug),
+    () =>
+      _getPlayerRoleGradeCached(
+        slug,
+        scope.competitionCode,
+        scope.seasonStartYear,
+      ),
     null,
     "getPlayerRoleGrade",
   );

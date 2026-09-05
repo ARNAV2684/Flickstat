@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { TIER_COLOUR } from "@/lib/utils/wc/grades";
+import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
 import {
   PLAYER_ROLES,
   ROLE_SHORT,
@@ -125,7 +126,8 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
       <p className="text-[12px] text-text-primary/25 mt-2.5 px-0.5 leading-relaxed">
         A grade blends percentiles measured against others in the same role —
         strikers against strikers, centre-backs against centre-backs — so it
-        reads as &ldquo;how good at your job&rdquo;. Minimum 900 minutes.
+        reads as &ldquo;how good at your job&rdquo;. Minimum{" "}
+        {MIN_PERCENTILE_MINUTES} minutes.
       </p>
     </div>
   );

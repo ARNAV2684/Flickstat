@@ -5,6 +5,7 @@ import {
   lastFive,
   type MatchEventSources,
 } from "@/lib/utils/player-match-series";
+import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
 import { KeyStatsTiles, type KeyStatTile } from "./key-stats-tiles";
 
 interface KeyStat {
@@ -39,7 +40,7 @@ interface KeyStatsStripProps {
   /**
    * Percentile source for the tile underlines + reveal drawer. Optional —
    * without it the strip renders as plain tiles (no hairline, no rank), which
-   * is what sub-900-minute players and the compare page get.
+   * is what players below MIN_PERCENTILE_MINUTES and the compare page get.
    */
   radarData?: RadarData | null;
   /**
@@ -205,7 +206,7 @@ function readFor(ranked: Ranked | null, hasRadar: boolean, isRate: boolean): str
       return "Success rates aren't ranked here — the percentiles on this strip measure per-90 volume, so a rate would be scored against the wrong baseline.";
     }
     if (!hasRadar) {
-      return "No percentile yet — peer ranks need at least 900 minutes this season so small samples can't land in inflated percentiles.";
+      return `No percentile yet — peer ranks need at least ${MIN_PERCENTILE_MINUTES} minutes this season so small samples can't land in inflated percentiles.`;
     }
     return "No peer baseline for this metric in the current position radar.";
   }

@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
+import { MIN_PERCENTILE_MINUTES } from "@/lib/constants/percentiles";
 import type {
   PlayerWithStats,
   SeasonScatterPlayer,
@@ -308,11 +309,13 @@ export async function getMatchXgTotals(
 
 /**
  * Top dribblers by successful TakeOn events (WhoScored).
- * Backed by get_top_dribblers RPC — min-minutes floor defaults to 900.
+ * Backed by get_top_dribblers RPC. The min-minutes floor is the shared
+ * MIN_PERCENTILE_MINUTES rather than a local 900, so a leaderboard cannot
+ * disagree with the player page about who has played enough to rank.
  */
 async function _getTopDribblersCached(
   limit = 5,
-  minMinutes = 900,
+  minMinutes = MIN_PERCENTILE_MINUTES,
   competitionCode = "EPL",
 ): Promise<TopDribbler[]> {
   "use cache";
@@ -331,7 +334,7 @@ async function _getTopDribblersCached(
 
 export async function getTopDribblers(
   limit = 5,
-  minMinutes = 900,
+  minMinutes = MIN_PERCENTILE_MINUTES,
   competitionCode = "EPL",
 ): Promise<TopDribbler[]> {
   return safeFallback(
