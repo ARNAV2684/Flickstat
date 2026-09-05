@@ -2,6 +2,7 @@
 
 import type { PlayerProfile } from "@/types/player";
 import { formatMarketValue } from "@/lib/utils/stats";
+import { displayAge, displayHeight } from "@/lib/utils/player-bio";
 
 interface Props {
   playerA: PlayerProfile;
@@ -18,14 +19,17 @@ export function CompareGeneral({ playerA, playerB }: Props) {
 
   const rows = [
     {
+      // WhoScored first, canonical second. Reading age_ws alone blanked age
+      // and height for four entire squads whose profile scrape failed, while
+      // the dates of birth sat in our own players table untouched.
       label: "Age",
-      valA: playerA.age_ws ? `${playerA.age_ws}` : "—",
-      valB: playerB.age_ws ? `${playerB.age_ws}` : "—",
+      valA: displayAge(playerA)?.toString() ?? "—",
+      valB: displayAge(playerB)?.toString() ?? "—",
     },
     {
       label: "Height",
-      valA: playerA.height_ws ?? "—",
-      valB: playerB.height_ws ?? "—",
+      valA: displayHeight(playerA) ?? "—",
+      valB: displayHeight(playerB) ?? "—",
     },
     {
       label: "Market Value",
