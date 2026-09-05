@@ -323,3 +323,100 @@ async function _getFplSetPieceTakersCached(): Promise<FplSetPieceTaker[]> {
 export async function getFplSetPieceTakers(): Promise<FplSetPieceTaker[]> {
   return safeFallback(() => _getFplSetPieceTakersCached(), [], "getFplSetPieceTakers");
 }
+
+// ─── squad reads ────────────────────────────────────────────────────────────
+// Added for /fantasy/team. Both back migrations 0117/0118.
+
+/**
+ * A player row keyed by FPL element id — every field `FplPlayer` carries, plus
+ * the two FPL identifiers and the club code.
+ *
+ * Extends rather than duplicates: `get_fpl_players_by_element_ids` returns
+ * `get_fpl_player_pool`'s columns in the same order by design, so the two row
+ * types are the same shape and stay in step when either gains a field.
+ */
+export interface FplSquadPlayerRow extends FplPlayer {
+  /** Season-scoped id. What picks speak, and what must never be persisted. */
+  fpl_element_id: number;
+  /** Stable Opta person id. Persist this one. */
+  fpl_code: number;
+  /** Stable club code — join to `FplFixture.fpl_team_code`, never on `club`. */
+  fpl_team_code: number;
+}
+
+/** A chip as FPL defines it, from our nightly copy of `raw_fpl_chips`. */
+export interface FplChipDefinition {
+  chip_id: number;
+  /** `wildcard` | `freehit` | `bboost` | `3xc` */
+  name: string;
+  /** `transfer` | `team` */
+  chip_type: string;
+  /** Reads like "which instance" and is not — FPL sends 1 on all eight rows.
+   *  Derive the half from `start_event`. */
+  number: number;
+  start_event: number;
+  stop_event: number;
+}
+
+async function _getFplPlayersByElementIdsCached(
+  elementIds: number[],
+): Promise<FplSquadPlayerRow[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  const { data, error } = await supabase.rpc("get_fpl_players_by_element_ids", {
+    p_element_ids: elementIds,
+  });
+  if (error) {
+    throw new Error(`getFplPlayersByElementIds RPC failed: ${error.message}`);
+  }
+  return data ?? [];
+}
+
+/**
+ * Resolve FPL element ids to full player rows, in one round trip.
+ *
+ * `cacheLife("max")` + the `fpl` tag, like every other read here: the fields
+ * involved (price, status, news, photo) move nightly and the ingest pipeline
+ * busts that tag when they do. It is the ids that are per-user, not the rows,
+ * so this cache is shared across managers who own the same player.
+ *
+ * The array is de-duplicated and sorted before it becomes the cache key. Two
+ * managers owning the same fifteen players in a different bench order would
+ * otherwise miss each other's entry for no reason — and the caller re-orders by
+ * pick position anyway, so the order coming out of here is never load-bearing.
+ */
+export async function getFplPlayersByElementIds(
+  elementIds: number[],
+): Promise<FplSquadPlayerRow[]> {
+  if (elementIds.length === 0) return [];
+  const key = [...new Set(elementIds)].sort((a, b) => a - b);
+  return safeFallback(
+    () => _getFplPlayersByElementIdsCached(key),
+    [],
+    "getFplPlayersByElementIds",
+  );
+}
+
+async function _getFplChipsCached(): Promise<FplChipDefinition[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  const { data, error } = await supabase.rpc("get_fpl_chips");
+  if (error) throw new Error(`getFplChips RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+/**
+ * The chip catalogue — eight rows, each chip once per half of the season.
+ *
+ * Read from our own table rather than hardcoded, because the set of chips is
+ * FPL's to change (there is no Assistant Manager chip this season, and there
+ * has been talk of others) and because the per-half windows are what
+ * availability actually depends on.
+ */
+export async function getFplChips(): Promise<FplChipDefinition[]> {
+  return safeFallback(() => _getFplChipsCached(), [], "getFplChips");
+}
