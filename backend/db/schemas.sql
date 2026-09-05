@@ -1,9 +1,34 @@
 -- ============================================================
 -- Lens Data Platform — Reference Schema (Supabase Postgres 17)
 -- ============================================================
--- This file is for DOCUMENTATION ONLY — not executed by scripts.
--- The actual tables live in Supabase and were created via the dashboard.
--- Keep this in sync if you modify tables.
+-- DOCUMENTATION ONLY. Never executed.
+--
+-- READ THIS BEFORE TRUSTING THE FILE: IT IS PARTIAL.
+--
+-- The header used to say "keep this in sync if you modify tables". That is a
+-- manual instruction, nobody followed it, and the file drifted for months
+-- without anything noticing — which is the whole reason this warning replaced
+-- it. As of September 2026 the database has 88 tables and this file describes
+-- 58. A third of the schema is absent, including whole subsystems, so a table
+-- being missing here tells you NOTHING about whether it exists.
+--
+-- THE SOURCE OF TRUTH IS supabase/migrations/. Every table arrived through a
+-- numbered migration. To see what is really there:
+--
+--   select tablename from pg_tables where schemaname = 'public' order by 1;
+--
+-- Kept rather than deleted because ~400 of its lines are hand-written
+-- explanation the migrations do not repeat.
+--
+-- KNOWN ABSENT (September 2026), so nobody hunts for them:
+--   competitions, seasons, team_competition_seasons, team_analytics_cache
+--   pg_actuals, pg_entries, pg_items, pg_match_windows      (prediction game)
+--   wc_live_ball, wc_live_events, wc_webhook_events, wc_media_*,
+--   wc_raw_bsd_lineups, wc_raw_bsd_squads, wc_team_analytics_cache,
+--   wc_trending_media                                       (World Cup live)
+--
+-- The FANTASY PREMIER LEAGUE block at the end of this file IS current
+-- (migrations 0106-0111).
 -- ============================================================
 
 -- ─── RAW LAYER (no FK relationships) ────────────────────
@@ -2129,3 +2154,192 @@ CREATE TABLE IF NOT EXISTS wc_odds_snapshots (   -- display-only odds
 --   emiliano-martinez  → emiliano-martinez-arg, emiliano-martinez-uru
 --   danilo (Brazil×2)  → danilo-bra-0df4, danilo-bra-b29a
 -- Verified: 1246/1246 distinct slugs, 0 collisions remain.
+
+
+-- ============================================================
+-- FANTASY PREMIER LEAGUE (migrations 0106-0111) — CURRENT
+-- ============================================================
+-- Premier League only; FPL is a Premier League game.
+--
+-- KEYED ON FPL's `code`, NEVER ON `id`. FPL ships two identifiers per player:
+-- `id` is REASSIGNED EVERY SEASON (it runs 1..~650 grouped by club), while
+-- `code` is the stable Opta person id. Keying on `id` looks perfect all season
+-- and then silently re-points every mapping at a different player at the
+-- rollover. Clubs split the same way: `code` stable, `id` per-season.
+--
+-- RLS is enabled on all of these with NO policies: service-role only, like the
+-- rest of the club raw layer. The frontend reads exclusively through the
+-- get_fpl_* SECURITY DEFINER functions (0109/0110). A direct .from() call
+-- returns ZERO ROWS RATHER THAN AN ERROR.
+--
+-- LATEST STATE vs HISTORY is the distinction to understand here:
+--   raw_fpl_elements    latest only, overwritten nightly
+--   fpl_price_changes   discrete steps — a row only when the price moved
+--   fpl_status_changes  discrete steps — a row only when status/news moved
+--   fpl_player_daily    continuous     — one row per player per day
+-- Ownership drifts for nearly every player every day, so it belongs in the
+-- daily series; price moves in listable steps, so it belongs in an event log.
+-- Neither can be backfilled: FPL has no history endpoint.
+
+-- ─── Latest state ───────────────────────────────────────
+CREATE TABLE IF NOT EXISTS raw_fpl_elements (
+    fpl_code        BIGINT PRIMARY KEY,     -- stable Opta person id
+    fpl_element_id  INTEGER NOT NULL,       -- season-scoped, do NOT key on this
+    web_name        TEXT,
+    first_name      TEXT,
+    second_name     TEXT,
+    known_name      TEXT,
+    birth_date      DATE,                   -- the resolver's primary anchor
+    fpl_team_code   INTEGER,                -- stable
+    fpl_team_id     INTEGER,                -- season-scoped
+    element_type    INTEGER,                -- 1 GK 2 DEF 3 MID 4 FWD
+    now_cost        INTEGER,                -- tenths: 56 = £5.6m
+    status          TEXT,                   -- a d i s u
+    news            TEXT,
+    news_added      TIMESTAMPTZ,
+    chance_of_playing_this_round INTEGER,
+    chance_of_playing_next_round INTEGER,
+    selected_by_percent          NUMERIC,
+    defensive_contribution       INTEGER,   -- newer FPL scoring category
+    penalties_order              INTEGER,   -- 1 = first choice, null for most
+    direct_freekicks_order       INTEGER,
+    corners_and_indirect_freekicks_order INTEGER,
+    raw_json        JSONB NOT NULL,         -- all 109 fields, so a new one
+    scraped_at      TIMESTAMPTZ NOT NULL DEFAULT now()   -- never needs backfill
+);
+
+CREATE TABLE IF NOT EXISTS raw_fpl_teams (
+    fpl_team_code INTEGER PRIMARY KEY,      -- stable (Arsenal = 3)
+    fpl_team_id   INTEGER NOT NULL,         -- season-scoped 1..20
+    name TEXT, short_name TEXT, pulse_id INTEGER,
+    raw_json JSONB NOT NULL,
+    scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_fpl_events (       -- gameweeks
+    event_id INTEGER PRIMARY KEY, name TEXT,
+    deadline_time TIMESTAMPTZ, finished BOOLEAN, data_checked BOOLEAN,
+    is_current BOOLEAN, is_next BOOLEAN, is_previous BOOLEAN,
+    raw_json JSONB NOT NULL, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_fpl_fixtures (
+    fixture_id INTEGER PRIMARY KEY, event_id INTEGER,
+    team_h_id INTEGER, team_a_id INTEGER,      -- season-scoped, as served
+    team_h_code INTEGER, team_a_code INTEGER,  -- stable, resolved at load
+    team_h_difficulty INTEGER, team_a_difficulty INTEGER,
+    kickoff_time TIMESTAMPTZ, finished BOOLEAN,
+    raw_json JSONB NOT NULL, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ─── Reference ──────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS raw_fpl_element_types (
+    element_type INTEGER PRIMARY KEY,       -- what the bare 1-4 MEANS
+    singular_name TEXT, singular_name_short TEXT,   -- GKP DEF MID FWD
+    plural_name TEXT, plural_name_short TEXT,
+    squad_select INTEGER, squad_min_play INTEGER, squad_max_play INTEGER,
+    raw_json JSONB NOT NULL, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_fpl_chips (
+    chip_id INTEGER PRIMARY KEY, name TEXT, number INTEGER,
+    start_event INTEGER, stop_event INTEGER, chip_type TEXT,
+    raw_json JSONB NOT NULL, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS raw_fpl_phases (
+    phase_id INTEGER PRIMARY KEY, name TEXT,
+    start_event INTEGER, stop_event INTEGER,
+    raw_json JSONB NOT NULL, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ─── History: discrete transitions ──────────────────────
+CREATE TABLE IF NOT EXISTS fpl_price_changes (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fpl_code BIGINT NOT NULL,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    old_cost INTEGER NOT NULL, new_cost INTEGER NOT NULL,
+    delta INTEGER GENERATED ALWAYS AS (new_cost - old_cost) STORED,
+    event_id INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS fpl_status_changes (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fpl_code BIGINT NOT NULL,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    old_status TEXT, new_status TEXT,
+    old_news TEXT, new_news TEXT,          -- news moves while status holds
+    chance_of_playing_next_round INTEGER,
+    news_added TIMESTAMPTZ, event_id INTEGER
+);
+
+-- ─── History: continuous series ─────────────────────────
+CREATE TABLE IF NOT EXISTS fpl_player_daily (
+    fpl_code BIGINT NOT NULL, snapshot_date DATE NOT NULL,
+    now_cost INTEGER,
+    selected_by_percent NUMERIC,           -- ownership lives HERE, not above
+    transfers_in_event INTEGER, transfers_out_event INTEGER,
+    transfers_in INTEGER, transfers_out INTEGER,
+    total_points INTEGER, event_points INTEGER,
+    form NUMERIC, points_per_game NUMERIC, minutes INTEGER,
+    status TEXT, chance_of_playing_next_round INTEGER,
+    event_id INTEGER, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (fpl_code, snapshot_date)  -- re-run overwrites, not appends
+);
+
+CREATE TABLE IF NOT EXISTS fpl_game_daily (
+    snapshot_date DATE PRIMARY KEY,
+    total_players INTEGER,   -- ~10.4M; DENOMINATOR for effective ownership
+    current_event INTEGER, next_event INTEGER,
+    raw_json JSONB NOT NULL, -- game_settings / game_config / element_stats
+    scraped_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ─── History: per-gameweek (weekly element-summary sweep) ───
+-- PK is (code, FIXTURE), not (code, round): a double gameweek gives one
+-- player two fixtures in a round, and keying on round drops one silently.
+CREATE TABLE IF NOT EXISTS raw_fpl_element_history (
+    fpl_code BIGINT NOT NULL, fixture_id INTEGER NOT NULL,
+    fpl_element_id INTEGER, round INTEGER,
+    opponent_team_id INTEGER, was_home BOOLEAN, kickoff_time TIMESTAMPTZ,
+    team_h_score INTEGER, team_a_score INTEGER,
+    total_points INTEGER, minutes INTEGER, starts INTEGER,
+    goals_scored INTEGER, assists INTEGER, clean_sheets INTEGER,
+    bonus INTEGER, bps INTEGER,
+    influence NUMERIC, creativity NUMERIC, threat NUMERIC, ict_index NUMERIC,
+    expected_goals NUMERIC, expected_assists NUMERIC,
+    defensive_contribution INTEGER,
+    value INTEGER,     -- price that week
+    selected INTEGER,  -- actual manager COUNT, not a percentage
+    transfers_in INTEGER, transfers_out INTEGER, transfers_balance INTEGER,
+    raw_json JSONB NOT NULL, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (fpl_code, fixture_id)
+);
+
+CREATE TABLE IF NOT EXISTS raw_fpl_element_history_past (
+    fpl_code BIGINT NOT NULL, season_name TEXT NOT NULL,
+    start_cost INTEGER, end_cost INTEGER,
+    total_points INTEGER, minutes INTEGER,
+    goals_scored INTEGER, assists INTEGER,
+    bonus INTEGER, bps INTEGER,
+    raw_json JSONB NOT NULL, scraped_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (fpl_code, season_name)  -- season TOTALS only; FPL does not
+);                                       -- serve past-season gameweek detail
+
+-- ─── Identity bridges live in the shared canonical tables ───
+--   player_external_ids (provider='fpl', external_id = fpl_code)
+--   team_external_ids   (provider='fpl', external_id = fpl_team_code)
+--   match_external_ids  (provider='fpl', external_id = fixture_id)
+--
+-- The match bridge joins on (home lens_team_id, away lens_team_id), NOT on
+-- names — matches.home_team, teams.name and raw_fpl_teams.name use three
+-- different conventions and a direct name join matches 60 of 380.
+
+-- ─── Added by 0111 to raw_whoscored_player_profiles ─────
+-- Not an FPL table, but the same class of bug:
+--   bio_attempted_at TIMESTAMPTZ
+--     Set ONLY when a profile page actually loaded and parsed. Distinguishes
+--     "asked and there was no bio" from "never managed to ask", so the resume
+--     check retries the second and not the first. Without it, either four
+--     clubs stay permanently bio-less or ~100 fringe players are re-visited
+--     every single night forever.

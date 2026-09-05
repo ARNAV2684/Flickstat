@@ -26,7 +26,7 @@ WC history, legend trophy cabinets — see the **"World Cup 2026 — Legends & H
 **Fixtures + standings BUILT** (`wc/seed/fixtures.py` + `data/wc_fixtures.csv`): full 104-match
 schedule in `wc_matches` (72 group + 32 knockout w/ bracket linkage) + `wc_group_standings` seeded.
 Remaining: live results ingestion (BSD / WhoScored events, post-kickoff ~Jun 11) + RPCs.
-Full DDL mirror is in `db/schemas.sql` (World Cup section). Plan: `~/.claude/plans/…jazzy-kahan.md`.
+DDL for the WC tables is in `db/schemas.sql` (World Cup section) -- note that file is PARTIAL, describing 58 of 88 live tables; `supabase/migrations/` is the source of truth. Plan: `~/.claude/plans/…jazzy-kahan.md`.
 **After a scrape run, refresh the site:** `POST /api/revalidate` with `{tags:["wc"]}` — the
 endpoint accepts `wc` + any `wc-*` tag. Full contract + post-kickoff match-page wiring map:
 `wc/REVALIDATION_CONTRACT.md`.
@@ -812,7 +812,7 @@ Arsenal = 3; `id` 1..20 per season).
 tested and false: Raya is 154561 in FPL, 276366 in WhoScored; Saka 223340 vs 367185. Every
 pair differs. Identity is resolved by name + DOB like every other provider.
 
-**Tables (11, migrations 0106 + 0107).** Latest state: `raw_fpl_elements` (PK
+**Tables (13, migrations 0106-0108) + 5 RPCs (0109-0110).** Latest state: `raw_fpl_elements` (PK
 `fpl_code`), `raw_fpl_teams` (PK `fpl_team_code`), `raw_fpl_events` (gameweeks +
 `deadline_time`), `raw_fpl_fixtures` (both difficulty ratings, team ids AND stable
 codes). Reference: `raw_fpl_element_types` (the GKP/DEF/MID/FWD lookup — `element_type`
@@ -908,8 +908,31 @@ player two fixtures in one round, and keying on round would silently drop one.
 `history_past` already carries `element_code`. Individual player failures are tolerated
 and reported, but >5% failing raises rather than looking like a thin success.
 
-**Current state: 595/652 mapped (91.3%), 20/20 clubs, 0 double-claims, 0 wrong mappings.
-History: 1,236 gameweek rows (rounds 1-2), 2,093 past-season rows across 20 seasons.**
+**FIXTURE BRIDGE (resolver phase 3).** `match_external_ids(provider='fpl',
+external_id=fixture_id)` links all 380 FPL fixtures to canonical matches. Without it FPL
+is a parallel silo -- this is what lets a player's gameweek points sit beside his shot
+map. **Matched on (home lens_team_id, away lens_team_id), NOT on names**: three naming
+conventions are in play and none agree (`matches.home_team` "Spurs", `teams.name`
+"Tottenham Hotspur", `raw_fpl_teams.name` "Spurs"), so a direct name join matches 60 of
+380 while resolving both sides to lens ids matches all 380. Date is a CHECK, not part of
+the key -- 376 agree exactly and 4 are one day out (late kickoffs crossing midnight UTC);
+keying on date would have dropped those four. A gap over 3 days is refused.
+
+**READ LAYER (0109/0110).** Five `get_fpl_*` SECURITY DEFINER functions are the ONLY way
+the frontend sees FPL data: `get_fpl_player_pool` (the workhorse -- filterable, with photo,
+badge and next fixture folded in), `get_fpl_injury_list`, `get_fpl_price_changes`,
+`get_fpl_fixture_ticker`, `get_fpl_set_piece_takers`. Every player-shaped one returns
+`lens_player_id` + slug so an FPL row links into our own player pages -- the reason FPL was
+bridged onto canonical identity at all. Frontend wrappers: `frontend/lib/queries/fpl.ts`.
+Handoff brief for whoever builds the UI: **`backend/FPL_FRONTEND_HANDOFF.md`**.
+
+The injury list's ownership threshold defaults to 0 deliberately: managers sell injured
+players fast, so ownership among unavailable players tops out near 4.5%, and a 5% floor
+returns an empty list that reads as a broken query.
+
+**Current state: 621/652 mapped (95.2%), 20/20 clubs, 380/380 fixtures, 0 wrong mappings.
+Zero unmatched among players who have actually played. History: 1,236 gameweek rows,
+2,093 past-season rows across 20 seasons.**
 
 **CI gotcha, learned the hard way.** An undefined GitHub repository variable is passed
 into a job as an **empty string**, not left unset — so `os.environ.get(key, default)`
