@@ -132,8 +132,12 @@ async function Squad() {
         </div>
 
         <div className={`order-1 lg:order-none ${PITCH_WIDTH}`}>
-          <FplPitch bench={<FplSquadBench bench={squad.bench} />}>
-            <FplSquadXI xi={squad.xi} />
+          <FplPitch
+            bench={
+              <FplSquadBench bench={squad.bench} showPoints={squad.summary.hasLivePoints} />
+            }
+          >
+            <FplSquadXI xi={squad.xi} showPoints={squad.summary.hasLivePoints} />
           </FplPitch>
           <p className="mt-2 text-center font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/30">
             {squad.formation}

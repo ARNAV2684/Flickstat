@@ -80,6 +80,11 @@ function ValueDelta({ delta }: { delta: number | null }) {
 export function FplManagerBar({ squad }: { squad: FplSquad }) {
   const { summary, entry, gameweek } = squad;
   const hit = summary.transfersCost > 0;
+  // Matches are being played: somebody has taken the field and FPL has not
+  // signed the gameweek off yet. `finished` alone is not enough — it flips
+  // before bonus is confirmed, and the numbers still move in that window.
+  const live = summary.hasLivePoints && !gameweek.data_checked;
+  const pending = summary.provisionalBonusPoints;
 
   return (
     <section
@@ -93,21 +98,47 @@ export function FplManagerBar({ squad }: { squad: FplSquad }) {
         <span className="text-[13px] text-text-primary/40">
           {entry.player_first_name} {entry.player_last_name}
         </span>
-        <span className="ml-auto font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-accent/70">
+        <span className="ml-auto flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-accent/70">
+          {live && (
+            // A pulsing dot is the one place animation earns its keep here: it
+            // says the numbers below will change on their own, which is the
+            // difference between this page and a scorecard.
+            <span className="flex items-center gap-1.5 text-result-win">
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-result-win motion-safe:animate-pulse"
+              />
+              Live
+            </span>
+          )}
           {gameweek.name}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
         <Stat
-          label="GW points"
-          title={hit ? `Includes a −${summary.transfersCost} hit for transfers` : undefined}
+          label={live ? "Live points" : "GW points"}
+          title={[
+            hit ? `Includes a −${summary.transfersCost} hit for transfers` : "",
+            pending > 0
+              ? `${pending} more from bonus FPL has not awarded yet, projected from BPS`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(". ")}
         >
           {summary.gameweekPoints}
           {hit && (
             <span className="ml-1 text-[12px] font-bold text-result-loss">
               −{summary.transfersCost}
             </span>
+          )}
+          {/* PENDING BONUS IS NOT ADDED IN. `gameweekPoints` is FPL's own
+              number and has to keep matching the FPL app; folding a projection
+              into it would put the two out of step with no visible cause.
+              Shown beside it, in the accent, as the thing still to come. */}
+          {pending > 0 && (
+            <span className="ml-1.5 text-[12px] font-bold text-accent">+{pending}</span>
           )}
         </Stat>
         <Stat label="Total" value={String(summary.totalPoints)} />

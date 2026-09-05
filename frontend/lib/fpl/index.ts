@@ -53,6 +53,12 @@ export {
   getCurrentGameweek,
 } from "./services/events";
 
+export {
+  getLiveGameweek,
+  livePoints,
+  type FplLivePlayerPoints,
+} from "./services/live";
+
 export { getEntry, getEntryHistory, valueDelta } from "./services/manager";
 
 export {

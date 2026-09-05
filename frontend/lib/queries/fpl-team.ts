@@ -4,11 +4,14 @@ import {
   getCurrentGameweek,
   getEntry,
   getEntryHistory,
+  getLiveGameweek,
   getPicksOrNull,
+  livePoints,
   valueDelta,
   type FplEntry,
   type FplEntryHistory,
   type FplEvent,
+  type FplLivePlayerPoints,
   type FplPick,
   type FplPicksResponse,
 } from "@/lib/fpl";
@@ -29,12 +32,17 @@ import { safeFallback } from "./safe-cache";
  * here rather than in a component.
  *
  *
- * FOUR SOURCES, FOUR CACHE LIFETIMES, AND THAT IS THE WHOLE DESIGN.
+ * FIVE SOURCES, FIVE CACHE LIFETIMES, AND THAT IS THE WHOLE DESIGN.
  *
- *   gameweek       minutes  flips at a deadline; the key everything else uses
- *   picks          hours    IMMUTABLE once the deadline passes (see below)
- *   entry+history  minutes  points, ranks and value move while matches play
- *   our own RPCs   max      player rows, fixtures, chips — the nightly ingest
+ *   gameweek       minutes      flips at a deadline; the key everything else uses
+ *   picks          hours        IMMUTABLE once the deadline passes (see below)
+ *   entry+history  minutes      points, ranks and value move while matches play
+ *   live scoring   minutes/max  per-player points; `max` once `data_checked`
+ *   our own RPCs   max          player rows, fixtures, chips — the nightly ingest
+ *
+ * Live scoring is the one keyed on the GAMEWEEK alone rather than the manager,
+ * because `event/{gw}/live/` scores every element in the game — so one entry
+ * serves every user on the site.
  *
  * THE FACT THAT DRIVES ALL OF IT: a gameweek's picks are frozen at its
  * deadline. A manager editing their team in the FPL app is editing the NEXT
@@ -92,6 +100,15 @@ export interface FplSquadPlayer extends FplSquadPlayerRow {
    *  ingest has not seen yet. See `placeholderFor`. */
   isKnown: boolean;
   fixtures: FplPillFixture[];
+  /**
+   * What this player has scored in the gameweek being viewed, including bonus
+   * projected from BPS where a fixture has not settled.
+   *
+   * Null when the live payload has no row for the element — a pick FPL has
+   * only just created — or when the live call failed. Absent is not zero, and
+   * the card renders no badge rather than a false 0.
+   */
+  live: FplLivePlayerPoints | null;
 }
 
 export type FplChipStatus =
@@ -142,6 +159,21 @@ export interface FplSquadSummary {
    *  sends 4 for a -4 hit. */
   transfersCost: number;
   pointsOnBench: number;
+  /**
+   * Bonus the XI is in line for but FPL has not awarded yet, weighted by
+   * multiplier. 0 once every fixture in the gameweek has settled.
+   *
+   * SEPARATE FROM `gameweekPoints` ON PURPOSE. That figure is FPL's own, and
+   * folding a projection into it would put a number on the page that disagrees
+   * with the FPL app for no visible reason. Shown beside it as pending instead.
+   */
+  provisionalBonusPoints: number;
+  /**
+   * Whether any of the fifteen has taken the field yet. False between the
+   * deadline and the first kick-off, when every score is a true 0 and a pitch
+   * full of zeroes would read as a loading failure.
+   */
+  hasLivePoints: boolean;
 }
 
 export interface FplSquad {
@@ -270,6 +302,65 @@ async function _getManagerMetaCached(
 
   if (!entry || !history) return null;
   return { entry, history };
+}
+
+/*
+ * LIVE POINTS — THE FOURTH SOURCE, AND THE ONLY ONE NOT KEYED ON THE MANAGER.
+ *
+ * `event/{gw}/live/` scores every element in the game, so one cache entry per
+ * gameweek serves every user on the site. Keying it on the manager as well
+ * would fetch the same ~460 KB payload once per person for identical data —
+ * which is exactly why the reduction to `FplLivePlayerPoints` happens inside
+ * the service, before this boundary.
+ *
+ * TWO LIFETIMES, PICKED ON `data_checked`. Once FPL confirms a gameweek's
+ * scores and bonus, the payload is frozen for good — and `is_current` keeps
+ * pointing at that gameweek for the several days until the next deadline. A
+ * single short lifetime would re-fetch half a megabyte every minute, for a
+ * week, to be told nothing changed.
+ *
+ * `minutes` (revalidate 60s) rather than `seconds` (revalidate 1s) for the live
+ * case: a second-by-second revalidation of a payload this size would hammer a
+ * third-party origin for a page whose numbers FPL itself only moves every
+ * minute or two.
+ */
+
+async function _getLivePointsInProgress(
+  gameweek: number,
+): Promise<FplLivePlayerPoints[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("fpl-live");
+  return getLiveGameweek(gameweek);
+}
+
+async function _getLivePointsSettled(
+  gameweek: number,
+): Promise<FplLivePlayerPoints[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl-live");
+  return getLiveGameweek(gameweek);
+}
+
+/**
+ * Live scoring, or an empty list.
+ *
+ * SEPARATELY TOLERANT OF FAILURE, unlike every other input here. A live-points
+ * outage must not take the pitch down with it: the squad, its fixtures and its
+ * chips are all still perfectly renderable without a single score. So this one
+ * gets its own `safeFallback` rather than being allowed to reach the outer one,
+ * which would turn the whole page into `unavailable`.
+ */
+async function getLivePoints(gameweek: FplEvent): Promise<FplLivePlayerPoints[]> {
+  return safeFallback(
+    () =>
+      gameweek.data_checked
+        ? _getLivePointsSettled(gameweek.id)
+        : _getLivePointsInProgress(gameweek.id),
+    [],
+    "getLivePoints",
+  );
 }
 
 // ─── Merge ──────────────────────────────────────────────────────────────────
@@ -418,11 +509,14 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
   // The pill window: this gameweek and the next two.
   const events = [gameweek.id, gameweek.id + 1, gameweek.id + 2];
 
-  const [rows, ticker, chipDefs] = await Promise.all([
+  const [rows, ticker, chipDefs, live] = await Promise.all([
     getFplPlayersByElementIds(elementIds),
     getFplFixtureTicker(events[0], events[events.length - 1]),
     getFplChips(),
+    getLivePoints(gameweek),
   ]);
+
+  const liveByElement = new Map(live.map((l) => [l.element, l]));
 
   const rowByElement = new Map(rows.map((r) => [r.fpl_element_id, r]));
 
@@ -460,6 +554,9 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
         fixtures: row
           ? fixturesForClub(fixturesByClub, row.fpl_team_code, events)
           : [],
+        // Keyed on the pick's own element id, not the resolved row's — a
+        // placeholder pick has no row but FPL is already scoring it.
+        live: liveByElement.get(pick.element) ?? null,
       };
     });
 
@@ -495,6 +592,42 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
     picks.entry_history;
   const deltaTenths = valueDelta(history, gameweek.id);
 
+  // POINTS AND RANKS COME FROM `entry`, NOT FROM `history`, AND THAT IS A FIX.
+  //
+  // The two are supposed to agree and do not while a gameweek is being played.
+  // Verified in GW3 with eight of ten fixtures finished: `history.current`
+  // reported 3 points and 176 total, while `entry` reported 39 and 212 — and 39
+  // is what summing this squad's live per-player points gives, to the point.
+  // The page was showing a number an order of magnitude too small for most of
+  // every match day.
+  //
+  // Guarded on `current_event` rather than used unconditionally: the `summary_*`
+  // fields describe whichever gameweek FPL considers current, so if that ever
+  // disagreed with the gameweek we are rendering they would be about the wrong
+  // week entirely. History is the correct source then, and the fallback.
+  //
+  // MONEY, TRANSFERS AND THE VALUE DELTA STAY ON `history`. `entry` has no
+  // equivalent for them beyond `last_deadline_*`, which is a different quantity
+  // — and those figures were verified to agree between the two sources anyway,
+  // because they are fixed at the deadline rather than moving with the matches.
+  const liveScoreboard = entry.current_event === gameweek.id;
+  const pick = <T,>(fresh: T | null | undefined, stale: T): T =>
+    liveScoreboard && fresh !== null && fresh !== undefined ? fresh : stale;
+
+  // Bench points recomputed from live data for the same reason, since
+  // `h.points_on_bench` lags with the rest of the history row. Ignores the
+  // multiplier deliberately: under Bench Boost these points are already counted
+  // in the gameweek total, and "points on the bench" still means what the four
+  // substitutes scored.
+  const benchLive = players
+    .filter((p) => !p.isStarter)
+    .reduce((sum, p) => sum + (p.live ? livePoints(p.live) : 0), 0);
+
+  const provisionalBonusPoints = xi.reduce(
+    (sum, p) => sum + (p.live?.provisionalBonus ?? 0) * p.multiplier,
+    0,
+  );
+
   return {
     state: "ok",
     squad: {
@@ -504,17 +637,19 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
       xi,
       bench,
       summary: {
-        gameweekPoints: h.points,
-        totalPoints: h.total_points,
-        gameweekRank: h.rank,
-        overallRank: h.overall_rank,
+        gameweekPoints: pick(entry.summary_event_points, h.points),
+        totalPoints: pick(entry.summary_overall_points, h.total_points),
+        gameweekRank: pick(entry.summary_event_rank, h.rank),
+        overallRank: pick(entry.summary_overall_rank, h.overall_rank),
         bank: h.bank / 10,
         teamValue: h.value / 10,
         squadCost: (h.value - h.bank) / 10,
         valueDelta: deltaTenths === null ? null : deltaTenths / 10,
         transfers: h.event_transfers,
         transfersCost: h.event_transfers_cost,
-        pointsOnBench: h.points_on_bench,
+        pointsOnBench: live.length > 0 ? benchLive : h.points_on_bench,
+        provisionalBonusPoints,
+        hasLivePoints: players.some((p) => p.live?.played === true),
       },
       chips: resolveChips(chipDefs, history, gameweek.id),
       activeChip: picks.active_chip,
