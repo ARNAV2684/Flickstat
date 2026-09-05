@@ -29,22 +29,27 @@ import { safeFallback } from "./safe-cache";
  * here rather than in a component.
  *
  *
- * TWO SOURCES, TWO CACHE LIFETIMES, AND THAT IS THE WHOLE DESIGN.
+ * FOUR SOURCES, FOUR CACHE LIFETIMES, AND THAT IS THE WHOLE DESIGN.
  *
- *   live FPL API  — picks, entry, history        per-manager, changes in-play
- *   our own RPCs  — player rows, fixtures, chips shared, changes nightly
+ *   gameweek       minutes  flips at a deadline; the key everything else uses
+ *   picks          hours    IMMUTABLE once the deadline passes (see below)
+ *   entry+history  minutes  points, ranks and value move while matches play
+ *   our own RPCs   max      player rows, fixtures, chips — the nightly ingest
  *
- * They are cached separately and deliberately unequally. The player rows keep
- * the house `cacheLife("max")` + `cacheTag("fpl")` (in ./fpl) because the
- * nightly pipeline busts that tag when prices move. The live half gets
- * `cacheLife("minutes")` and a per-manager tag, because nothing busts it and
- * points change while matches are being played — `max` there would freeze a
- * user's team on whatever it looked like the first time they loaded the page.
+ * THE FACT THAT DRIVES ALL OF IT: a gameweek's picks are frozen at its
+ * deadline. A managges eveer editing their team in the FPL app is editing the NEXT
+ * gameweek — `entry/{id}/event/3/picks/` keeps serving the GW3 squad,
+ * unchanged, until GW4's deadline. So the squad is immutable for a week while
+ * the scoreboard beside it chanry few minutes, and the two cannot share
+ * a lifetime.
  *
- * This function is NOT itself cached. Both halves already are, at the lifetime
- * each deserves, and wrapping them in a third cache would pick one lifetime for
- * both — which is the mistake the split exists to avoid. What is left here is a
- * merge over fifteen items.
+ * The player rows keep the house `cacheLife("max")` + `cacheTag("fpl")` (in
+ * ./fpl) because the nightly pipeline busts that tag when prices move.
+ *
+ * This function is NOT itself cached. Every input already is, at the lifetime
+ * it deserves, and wrapping them in one more cache would collapse four
+ * lifetimes into whichever was shortest. What is left here is a merge over
+ * fifteen items.
  *
  *
  * WHY CACHING PER-MANAGER DATA ON THE SERVER IS SAFE HERE.
@@ -190,32 +195,67 @@ const POSITION_BY_TYPE: Record<number, string> = {
 };
 
 // ─── Live half ──────────────────────────────────────────────────────────────
+//
+// THREE CACHES, BECAUSE THE THREE THINGS CHANGE AT THREE DIFFERENT RATES.
+//
+// The one that governs everything: **once a gameweek's deadline passes, its
+// picks are FROZEN.** A manager editing their team in the FPL app is editing
+// the NEXT gameweek; `entry/{id}/event/3/picks/` keeps serving the GW3 squad,
+// unchanged, until GW4's deadline. The squad is immutable for the whole week.
+//
+// What does keep moving inside a locked gameweek is points and ranks — so the
+// squad and the scoreboard cannot share a cache lifetime.
+//
+//   gameweek     minutes   flips at the deadline; everything else keys off it
+//   picks        hours     immutable once locked — see below
+//   entry+history minutes  points, ranks and value move while matches play
+//
+// PICKS ARE KEYED ON (manager, gameweek), AND THAT KEY IS THE INVALIDATION.
+// When the deadline passes and `is_current` moves to GW4, the key changes, so
+// a GW4 request cannot be served a cached GW3 squad no matter how long the
+// entry lives. The earlier version of this file resolved the gameweek INSIDE a
+// manager-only cache, which meant exactly that bug: for up to an hour after a
+// deadline it would serve the previous week's team.
+//
+// `hours` (revalidate 1h, expire 1 day) rather than `max`, despite the
+// immutability, for one reason: `automatic_subs` is empty until the gameweek
+// finishes and is then filled in once. An hour's lag on that is fine; a
+// month's is not.
 
-type LiveSquad =
-  | {
-      kind: "ok";
-      gameweek: FplEvent;
-      entry: FplEntry;
-      history: FplEntryHistory;
-      picks: FplPicksResponse;
-    }
-  | { kind: "not_locked"; gameweek: FplEvent }
-  | { kind: "unknown_manager" };
-
-async function _getManagerLiveCached(managerId: number): Promise<LiveSquad> {
+async function _getCurrentGameweekCached(): Promise<FplEvent | null> {
   "use cache";
-  // Points move while matches are played and nothing external busts this, so
-  // it expires on its own. `minutes` is stale-5m / revalidate-1m / expire-1h.
+  // Short, because this is what flips at a deadline. Everything downstream
+  // keys off it, so staleness here would propagate into every other cache.
   cacheLife("minutes");
-  // Per-manager, so one user's refresh never evicts another's. Matches the
-  // `fpl-*` pattern /api/revalidate already accepts, should we ever want to
-  // bust one from outside.
+  cacheTag("fpl-gameweek");
+  return getCurrentGameweek();
+}
+
+async function _getPicksCached(
+  managerId: number,
+  gameweek: number,
+): Promise<FplPicksResponse | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`fpl-team-${managerId}`);
+  // Null here means the deadline has not passed. Every other failure throws.
+  return getPicksOrNull(managerId, gameweek);
+}
+
+/**
+ * Profile and season history. Null when the manager id does not exist.
+ *
+ * Short-lived on purpose: `history.current` is where the summary bar's points
+ * and ranks come from, and those move while matches are being played.
+ */
+async function _getManagerMetaCached(
+  managerId: number,
+): Promise<{ entry: FplEntry; history: FplEntryHistory } | null> {
+  "use cache";
+  cacheLife("minutes");
   cacheTag(`fpl-team-${managerId}`);
 
-  // One wave, not three: none of these depends on the others. Picks needs the
-  // gameweek, so it is the only thing that has to wait.
-  const [gameweek, entry, history] = await Promise.all([
-    getCurrentGameweek(),
+  const [entry, history] = await Promise.all([
     // A 404 here is the "wrong manager id" state, not a failure. Every other
     // error still propagates.
     getEntry(managerId).catch((e: unknown) => {
@@ -228,17 +268,8 @@ async function _getManagerLiveCached(managerId: number): Promise<LiveSquad> {
     }),
   ]);
 
-  if (!entry || !history) return { kind: "unknown_manager" };
-  if (!gameweek) {
-    // No current and no next event. That is a broken bootstrap payload rather
-    // than a state worth rendering, so let it fail and retry.
-    throw new Error("FPL bootstrap returned no current or next gameweek");
-  }
-
-  const picks = await getPicksOrNull(managerId, gameweek.id);
-  if (!picks) return { kind: "not_locked", gameweek };
-
-  return { kind: "ok", gameweek, entry, history, picks };
+  if (!entry || !history) return null;
+  return { entry, history };
 }
 
 // ─── Merge ──────────────────────────────────────────────────────────────────
@@ -360,13 +391,24 @@ function resolveChips(
 // ─── Entry point ────────────────────────────────────────────────────────────
 
 async function assemble(managerId: number): Promise<FplSquadResult> {
-  const live = await _getManagerLiveCached(managerId);
-  if (live.kind === "unknown_manager") return { state: "unknown_manager" };
-  if (live.kind === "not_locked") {
-    return { state: "not_locked", gameweek: live.gameweek };
+  // Resolved first and on its own, because it is the key everything else is
+  // cached under. Cheap: its own cache absorbs the bootstrap fetch.
+  const gameweek = await _getCurrentGameweekCached();
+  if (!gameweek) {
+    // No current and no next event. A broken bootstrap payload rather than a
+    // state worth rendering, so let it fail and be retried.
+    throw new Error("FPL bootstrap returned no current or next gameweek");
   }
 
-  const { gameweek, entry, history, picks } = live;
+  const [meta, picks] = await Promise.all([
+    _getManagerMetaCached(managerId),
+    _getPicksCached(managerId, gameweek.id),
+  ]);
+
+  if (!meta) return { state: "unknown_manager" };
+  if (!picks) return { state: "not_locked", gameweek };
+
+  const { entry, history } = meta;
   const elementIds = picks.picks.map((p) => p.element);
 
   // The pill window: this gameweek and the next two.
@@ -431,7 +473,22 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
     .map((pos) => xi.filter((p) => p.position_short === pos).length)
     .join("-");
 
-  const h = picks.entry_history;
+  // THE SCOREBOARD COMES FROM `history`, NOT FROM `picks.entry_history`.
+  //
+  // The two carry the same shape and the same numbers, but they now sit in
+  // caches with very different lifetimes: picks is held for an hour because the
+  // squad cannot change, while history is held for a minute because points and
+  // ranks move as matches are played. Reading points off the long-cached copy
+  // would freeze the scoreboard for an hour mid-gameweek — the exact bug the
+  // split exists to avoid.
+  //
+  // Falls back to the picks copy for one real case: immediately after a
+  // deadline, before `history.current` has a row for the new gameweek. That
+  // copy is freshly fetched at that moment anyway, so the fallback is accurate
+  // rather than merely safe.
+  const h =
+    (history.current ?? []).find((r) => r.event === gameweek.id) ??
+    picks.entry_history;
   const deltaTenths = valueDelta(history, gameweek.id);
 
   return {
