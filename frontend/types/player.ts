@@ -119,6 +119,8 @@ export interface PlayerProfile extends PlayerWithStats {
   weaknesses_ws: string[] | null;
   style_of_play_ws: string[] | null;
   citizenship_tm: string | null;
+  /** Transfermarkt contract expiry (ISO date). Null for ~14% of players. */
+  contract_expires_tm: string | null;
 }
 
 export interface SeasonStatWs {

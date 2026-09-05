@@ -1,0 +1,314 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { supabase } from "@/lib/supabase/client";
+import { safeFallback } from "./safe-cache";
+
+/**
+ * Fantasy Premier League reads.
+ *
+ * EPL only — `competitions.has_fantasy` is true for the Premier League alone,
+ * because FPL is a Premier League game. Nothing here takes a competition
+ * parameter and nothing should.
+ *
+ *
+ * WHY THESE ALL GO THROUGH RPCs
+ *
+ * The raw_fpl_* tables are RLS-enabled with NO policies: service-role only.
+ * A `.from("raw_fpl_elements")` call here returns zero rows, not an error,
+ * which is the most confusing possible failure. Every read is a
+ * SECURITY DEFINER function (migrations 0109/0110). If you need a shape these
+ * don't provide, add an RPC rather than opening the tables.
+ *
+ *
+ * CACHING AND WHY THE TAG MATTERS
+ *
+ * Every read is `cacheLife("max")` + `cacheTag("fpl")`, the house pattern. The
+ * nightly pipeline POSTs `{tags:["fpl"]}` to /api/revalidate after it ingests,
+ * which is the ONLY thing that makes these pages update — without it a page
+ * renders the same prices forever. If FPL data ever looks frozen, check that
+ * revalidation is landing before suspecting the queries.
+ *
+ * Wrapped in safeFallback so a transient RPC failure renders an empty section
+ * rather than poisoning the cache with a null (see ./safe-cache).
+ */
+
+/** A player row from get_fpl_player_pool — the workhorse browse shape. */
+export interface FplPlayer {
+  /** Null for the ~13 academy players Transfermarkt doesn't carry. Render
+   *  those without a link rather than hiding them: they are real players in
+   *  the game, and a squad page that silently omits one is worse than one
+   *  that shows him unlinked. */
+  lens_player_id: string | null;
+  slug: string | null;
+  player_name: string | null;
+  web_name: string;
+  photo_url: string | null;
+  club: string;
+  club_short: string;
+  badge_url: string | null;
+  /** GKP | DEF | MID | FWD */
+  position_short: string;
+  /** Already divided by 10 — 5.6 means £5.6m. */
+  price: number;
+  total_points: number;
+  form: number | null;
+  points_per_game: number | null;
+  minutes: number;
+  starts: number;
+  goals: number;
+  assists: number;
+  expected_goals: number | null;
+  expected_assists: number | null;
+  expected_goal_involvements: number | null;
+  /** FPL's newer scoring category: tackles + interceptions + blocks +
+   *  clearances + recoveries. Often the difference between a cheap
+   *  midfielder who returns and one who doesn't. */
+  defensive_contribution: number | null;
+  /** Percent of all FPL managers. */
+  ownership: number | null;
+  transfers_in_event: number | null;
+  transfers_out_event: number | null;
+  /** a available · d doubtful · i injured · s suspended · u unavailable */
+  status: string;
+  news: string | null;
+  chance_next: number | null;
+  /** 1 = first-choice taker. Null for most players. */
+  penalties_order: number | null;
+  freekicks_order: number | null;
+  corners_order: number | null;
+  next_opponent: string | null;
+  next_is_home: boolean | null;
+  /** FPL's own 1–5 fixture difficulty. Lower is easier. */
+  next_difficulty: number | null;
+}
+
+export interface FplInjury {
+  lens_player_id: string | null;
+  slug: string | null;
+  player_name: string | null;
+  web_name: string;
+  club: string;
+  position_short: string;
+  price: number;
+  status: string;
+  news: string | null;
+  news_added: string | null;
+  chance_next: number | null;
+  ownership: number | null;
+}
+
+export interface FplPriceChange {
+  lens_player_id: string | null;
+  slug: string | null;
+  player_name: string | null;
+  web_name: string;
+  club: string;
+  position_short: string;
+  old_price: number;
+  new_price: number;
+  /** Negative for a fall. */
+  delta: number;
+  changed_at: string;
+  event_id: number | null;
+  ownership: number | null;
+}
+
+export interface FplFixture {
+  club: string;
+  short_name: string;
+  event_id: number;
+  opponent: string;
+  is_home: boolean;
+  difficulty: number;
+  kickoff_time: string | null;
+}
+
+export interface FplSetPieceTaker {
+  lens_player_id: string | null;
+  slug: string | null;
+  player_name: string | null;
+  web_name: string;
+  club: string;
+  position_short: string;
+  price: number;
+  penalties_order: number | null;
+  freekicks_order: number | null;
+  corners_order: number | null;
+  ownership: number | null;
+}
+
+// ─── player pool ────────────────────────────────────────────────────────────
+
+async function _getFplPlayerPoolCached(
+  position: string | null,
+  maxPrice: number | null,
+  minMinutes: number,
+  availableOnly: boolean,
+): Promise<FplPlayer[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  // .range() lifts PostgREST's default 1000-row cap. There are ~650 players
+  // today, but an unfiltered pool is close enough to the limit that a future
+  // season with more registered players would silently truncate.
+  const { data, error } = await supabase
+    .rpc("get_fpl_player_pool", {
+      p_position: position,
+      p_max_price: maxPrice,
+      p_min_minutes: minMinutes,
+      p_available_only: availableOnly,
+    })
+    .range(0, 1999);
+
+  if (error) throw new Error(`getFplPlayerPool RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+/**
+ * Every FPL player, filterable — the shape a browse/compare page is built on.
+ *
+ * Sorted by total points then ownership. Filters are applied in SQL rather
+ * than client-side so a "cheap defenders who actually play" view doesn't ship
+ * 650 rows to the browser to discard 600 of them.
+ */
+export async function getFplPlayerPool(opts?: {
+  position?: "GKP" | "DEF" | "MID" | "FWD";
+  maxPrice?: number;
+  minMinutes?: number;
+  availableOnly?: boolean;
+}): Promise<FplPlayer[]> {
+  return safeFallback(
+    () =>
+      _getFplPlayerPoolCached(
+        opts?.position ?? null,
+        opts?.maxPrice ?? null,
+        opts?.minMinutes ?? 0,
+        opts?.availableOnly ?? false,
+      ),
+    [],
+    "getFplPlayerPool",
+  );
+}
+
+// ─── injuries ───────────────────────────────────────────────────────────────
+
+async function _getFplInjuryListCached(minOwnership: number): Promise<FplInjury[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  const { data, error } = await supabase.rpc("get_fpl_injury_list", {
+    p_min_ownership: minOwnership,
+  });
+  if (error) throw new Error(`getFplInjuryList RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+/**
+ * Players who are not available: injured, doubtful, suspended or departed.
+ *
+ * `minOwnership` defaults to 0, and should stay there unless you have a
+ * reason. Managers sell injured players quickly, so ownership among
+ * unavailable players tops out around 4-5% — a threshold of 5 returns an
+ * empty list, which reads as a broken query rather than a correct one.
+ */
+export async function getFplInjuryList(minOwnership = 0): Promise<FplInjury[]> {
+  return safeFallback(
+    () => _getFplInjuryListCached(minOwnership),
+    [],
+    "getFplInjuryList",
+  );
+}
+
+// ─── price changes ──────────────────────────────────────────────────────────
+
+async function _getFplPriceChangesCached(days: number): Promise<FplPriceChange[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  const { data, error } = await supabase.rpc("get_fpl_price_changes", {
+    p_days: days,
+  });
+  if (error) throw new Error(`getFplPriceChanges RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+/**
+ * Price movements over the last N days, newest first, risers before fallers
+ * within a day.
+ *
+ * This reads an append-only change log the nightly pipeline maintains — FPL's
+ * own API has no history endpoint, so this data only exists because we record
+ * transitions as they happen. It cannot be backfilled if the pipeline stops.
+ */
+export async function getFplPriceChanges(days = 7): Promise<FplPriceChange[]> {
+  return safeFallback(
+    () => _getFplPriceChangesCached(days),
+    [],
+    "getFplPriceChanges",
+  );
+}
+
+// ─── fixture ticker ─────────────────────────────────────────────────────────
+
+async function _getFplFixtureTickerCached(
+  fromEvent: number | null,
+  toEvent: number | null,
+): Promise<FplFixture[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  const { data, error } = await supabase
+    .rpc("get_fpl_fixture_ticker", {
+      p_from_event: fromEvent,
+      p_to_event: toEvent,
+    })
+    .range(0, 1999);
+
+  if (error) throw new Error(`getFplFixtureTicker RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+/**
+ * FPL's own fixture difficulty, one row per club per fixture in the window.
+ *
+ * Returned flat rather than pre-pivoted so the caller can group by club for a
+ * ticker grid, or average for a "best runs" table, without the RPC guessing
+ * which. Passing nothing gives the next six gameweeks from the first
+ * unfinished one.
+ */
+export async function getFplFixtureTicker(
+  fromEvent?: number,
+  toEvent?: number,
+): Promise<FplFixture[]> {
+  return safeFallback(
+    () => _getFplFixtureTickerCached(fromEvent ?? null, toEvent ?? null),
+    [],
+    "getFplFixtureTicker",
+  );
+}
+
+// ─── set-piece takers ───────────────────────────────────────────────────────
+
+async function _getFplSetPieceTakersCached(): Promise<FplSetPieceTaker[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  const { data, error } = await supabase.rpc("get_fpl_set_piece_takers");
+  if (error) throw new Error(`getFplSetPieceTakers RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+/**
+ * Who actually takes penalties, direct free-kicks and corners, by club.
+ *
+ * Order 1 is first choice. Only players with at least one duty are returned —
+ * roughly 135 of 650 — because "who has the duty" is the question, and a list
+ * padded with 500 nulls answers it worse.
+ */
+export async function getFplSetPieceTakers(): Promise<FplSetPieceTaker[]> {
+  return safeFallback(() => _getFplSetPieceTakersCached(), [], "getFplSetPieceTakers");
+}

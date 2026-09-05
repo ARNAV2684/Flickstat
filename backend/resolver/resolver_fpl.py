@@ -5,6 +5,7 @@ Bridges raw_fpl_* onto the canonical layer:
 
     player_external_ids(provider='fpl', external_id=<FPL code>)
     team_external_ids  (provider='fpl', external_id=<FPL team code>)
+    match_external_ids (provider='fpl', external_id=<FPL fixture id>)
 
 FPL never CREATES canonical players. Transfermarkt is master, exactly as for
 WhoScored and Understat — FPL only maps onto players who already exist. An FPL
@@ -55,6 +56,7 @@ from datetime import date
 
 from rapidfuzz import fuzz
 
+from config.settings import DEFAULT_SEASON_START_YEAR, competition
 from db.client import supabase
 from utils.logger import get_logger
 from utils.helpers import normalize_name
@@ -346,6 +348,115 @@ def resolve_players(dry_run: bool = False) -> dict:
             "methods": methods}
 
 
+# ─── fixtures ───────────────────────────────────────────────────────────────
+
+def resolve_fixtures(dry_run: bool = False,
+                     competition_code: str = "EPL",
+                     season_start_year: int | None = None) -> dict:
+    """Bridge FPL fixtures onto canonical matches.
+
+    This is the join that makes FPL worth having on Flickstat rather than
+    being a parallel silo: without it, a player's gameweek points cannot be
+    put next to his shot map, because nothing links FPL fixture 8 to the
+    match our own event data describes.
+
+    MATCHED ON TEAMS, NOT NAMES, AND NOT PRIMARILY ON DATE.
+
+    Three naming conventions are in play and no two agree -- matches.home_team
+    holds provider text ("Bournemouth", "Spurs" style), teams.name holds the
+    canonical form ("AFC Bournemouth", "Tottenham Hotspur"), and FPL has its
+    own ("Bournemouth", "Spurs"). Joining on any of them directly matches
+    about 60 of 380. Resolving BOTH sides to lens_team_id first matches all
+    380.
+
+    (home_team, away_team) is unique within a season -- a double round-robin
+    plays each ordered pair exactly once -- so the pair alone identifies the
+    fixture. Date is therefore a CHECK, not part of the key: 376 of 380 agree
+    exactly and the rest are within a day, which is a late kickoff crossing
+    midnight UTC rather than a different match. Keying on date would have
+    dropped those four.
+    """
+    season = season_start_year or DEFAULT_SEASON_START_YEAR
+    comp_name = competition(competition_code)["name"]
+
+    fpl_team_lens = {
+        r["external_id"]: r["lens_team_id"]
+        for r in supabase.table("team_external_ids")
+        .select("external_id, lens_team_id").eq("provider", PROVIDER).execute().data
+    }
+    # Provider text on `matches` -> lens_team_id, via every provider's own name.
+    name_lens: dict[str, str] = {}
+    for r in _read_all("team_external_ids", "provider_name, lens_team_id"):
+        if r.get("provider_name"):
+            name_lens.setdefault(r["provider_name"].lower(), r["lens_team_id"])
+
+    canonical: dict[tuple, dict] = {}
+    for m in _read_all("matches", "lens_match_id, match_date, home_team, away_team, competition, season"):
+        if m.get("competition") != comp_name or str(m.get("season")) != str(season):
+            continue
+        h = name_lens.get((m.get("home_team") or "").lower())
+        a = name_lens.get((m.get("away_team") or "").lower())
+        if h and a:
+            canonical[(h, a)] = m
+
+    existing = {
+        r["external_id"]
+        for r in supabase.table("match_external_ids").select("external_id")
+        .eq("provider", PROVIDER).range(0, 9999).execute().data
+    }
+
+    fixtures = _read_all(
+        "raw_fpl_fixtures",
+        "fixture_id, event_id, team_h_code, team_a_code, kickoff_time",
+    )
+
+    rows, skipped, unmatched, date_warn = [], 0, [], 0
+    for f in fixtures:
+        fid = str(f["fixture_id"])
+        if fid in existing:
+            skipped += 1
+            continue
+        h = fpl_team_lens.get(str(f["team_h_code"]))
+        a = fpl_team_lens.get(str(f["team_a_code"]))
+        m = canonical.get((h, a)) if h and a else None
+        if not m:
+            unmatched.append(fid)
+            continue
+
+        # Date is corroboration, not identity. A gap beyond a couple of days
+        # means the pair matched something that is not this fixture.
+        if f.get("kickoff_time") and m.get("match_date"):
+            gap = abs((date.fromisoformat(f["kickoff_time"][:10])
+                       - date.fromisoformat(m["match_date"])).days)
+            if gap > 3:
+                log.warning(f"  fixture {fid}: matched on teams but dates are "
+                            f"{gap} days apart -- refusing")
+                unmatched.append(fid)
+                continue
+            if gap:
+                date_warn += 1
+
+        rows.append({
+            "lens_match_id": m["lens_match_id"],
+            "provider": PROVIDER,
+            "external_id": fid,
+            "provider_home": str(f["team_h_code"]),
+            "provider_away": str(f["team_a_code"]),
+        })
+
+    if not dry_run and rows:
+        for i in range(0, len(rows), 500):
+            supabase.table("match_external_ids").upsert(
+                rows[i:i + 500], on_conflict="provider,external_id"
+            ).execute()
+
+    log.info(f"  fixtures: {len(rows)} mapped, {skipped} already, "
+             f"{len(unmatched)} unmatched ({date_warn} with a 1-day kickoff offset)")
+    if unmatched:
+        log.warning(f"  unmatched fixture ids: {unmatched[:15]}")
+    return {"mapped": len(rows), "skipped": skipped, "unmatched": len(unmatched)}
+
+
 # ─── audit ──────────────────────────────────────────────────────────────────
 
 def dob_audit(drop: bool = False) -> dict:
@@ -415,11 +526,12 @@ def run(dry_run: bool = False, audit_only: bool = False) -> dict:
         return {"audit": dob_audit(drop=False)}
 
     teams = resolve_teams(dry_run=dry_run)
+    fixtures = resolve_fixtures(dry_run=dry_run)
     players = resolve_players(dry_run=dry_run)
     audit = {"wrong": [], "tolerated": []} if dry_run else dob_audit(drop=True)
 
     log.info("FPL resolver complete")
-    return {"teams": teams, "players": players,
+    return {"teams": teams, "fixtures": fixtures, "players": players,
             "audit_wrong": len(audit["wrong"]),
             "audit_tolerated": len(audit["tolerated"])}
 

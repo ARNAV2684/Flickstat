@@ -560,6 +560,11 @@ async def main(competition_code: str = "EPL",
                 logger.info(f"Squad refresh: {len(known_ids)} players already known — "
                             f"profiles will be visited only for new signings")
 
+            # Clubs we failed to read at all. Tracked because a player COUNT
+            # cannot reveal a missing club: 410 players looks perfectly
+            # healthy whether 20 clubs were read or 17.
+            skipped_clubs: list[str] = []
+
             # Phase 2+3: For each club, scrape squad + profiles
             for idx, club in enumerate(clubs):
                 logger.info(
@@ -570,10 +575,12 @@ async def main(competition_code: str = "EPL",
                     players = await get_squad_players(page, club)
                 except Exception as e:
                     logger.error(f"   Squad page failed for {club['club_name']}: {e} — skipping club")
+                    skipped_clubs.append(club["club_name"])
                     continue
 
                 if not players:
                     logger.warning(f"   No players found for {club['club_name']} — skipping")
+                    skipped_clubs.append(club["club_name"])
                     continue
 
                 # A squad refresh only needs to know WHERE each player is now,
@@ -623,14 +630,37 @@ async def main(competition_code: str = "EPL",
                 logger.info(f"   Saved {saved} players to raw_transfermarkt_players")
 
             logger.info("=" * 60)
+            done = len(clubs) - len(skipped_clubs)
             if squads_only:
-                logger.info(f"  DONE (squad refresh) — {total_saved} players touched, "
+                logger.info(f"  {done}/{len(clubs)} clubs — {total_saved} players touched, "
                             f"{new_signings} new signings enriched")
                 logger.info("  Run the team + player resolvers next so transfers "
                             "reach player_external_ids.")
             else:
-                logger.info(f"  DONE — {total_saved} total players saved")
+                logger.info(f"  {done}/{len(clubs)} clubs — {total_saved} total players saved")
             logger.info("=" * 60)
+            # A SKIPPED CLUB FAILS THE RUN.
+            #
+            # This used to log the error and still exit 0. On 2026-09-04 an
+            # EPL run reported "410 total players saved" while Ipswich,
+            # Coventry and Hull had all timed out and been skipped: a green
+            # exit, a cheerful summary, three squads missing. Those were
+            # promoted clubs whose players then failed to resolve downstream,
+            # and it was only caught because somebody read the log instead of
+            # the exit code. This runs from _pipeline-club.yml, where a green
+            # job is the only signal anyone sees.
+            #
+            # Recovery is cheap once you know: --squads-only re-reads squad
+            # pages and visits profiles only for players not already stored,
+            # so a failed club costs minutes rather than hours.
+            if skipped_clubs:
+                logger.error("=" * 60)
+                logger.error(f"  FAILED: {len(skipped_clubs)} club(s) skipped: "
+                             f"{', '.join(skipped_clubs)}")
+                logger.error("  Re-run with --squads-only to recover them.")
+                logger.error("=" * 60)
+                return 1
+
             return 0
 
         except Exception as e:
