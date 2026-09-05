@@ -20,6 +20,7 @@ import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
 import { getPercentileFloor } from "@/lib/queries/percentiles";
 import { PositionCard } from "@/components/player/position-card";
+import { ContractCard } from "@/components/player/contract-card";
 import {
   PlayerGradeCard,
   PlayerGradeUnavailable,
@@ -133,6 +134,13 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
     activeSeason && seasonLabel
       ? `${activeSeason.competition_name} ${seasonLabel}`
       : seasonLabel;
+  // The maps and heatmaps caption themselves the other way round
+  // ("2026/27 · La Liga"). Same two facts, each component's own order kept so
+  // this change is a label fix and not a restyle.
+  const vizLabel =
+    activeSeason && seasonLabel
+      ? `${seasonLabel} · ${activeSeason.competition_name}`
+      : seasonLabel;
 
   // getPlayerBySlug had to run before the season list existed, so it reads
   // the v_display_* views — which only ever expose the current season. Left
@@ -179,10 +187,21 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
     scope ? getCompareCandidatePool(scope.competitionCode) : Promise.resolve([]),
   ]);
 
-  // Fetch GK events only for goalkeepers
-  const gkEvents = positionCategory === "Goalkeeper"
-    ? await getGoalkeeperEvents(player.lens_player_id, scope!)
-    : [];
+  // Fetch GK events only for goalkeepers.
+  //
+  // `scope &&` rather than the `scope!` that was here. The assertion was not
+  // true: resolvePlayerScope returns null for a player with no season we
+  // hold, and a goalkeeper is exactly the case that then dereferenced it —
+  // David Button (Ipswich, outside our leagues this season) threw
+  // "Cannot read properties of null (reading 'competitionCode')" inside the
+  // cached read on every request. safeFallback swallowed it to [] so the page
+  // looked fine, which is why it survived: a thrown error inside a "use
+  // cache" function is also never cached, so it re-threw every single load.
+  // Every sibling fetch on the Promise.all above already guards this way.
+  const gkEvents =
+    positionCategory === "Goalkeeper" && scope
+      ? await getGoalkeeperEvents(player.lens_player_id, scope)
+      : [];
 
   const gkSaves = gkEvents.filter((e) => e.event_type === "Save");
   const gkSweepers = gkEvents.filter((e) => e.event_type === "KeeperSweeper");
@@ -257,6 +276,36 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           activeYear={scope?.seasonStartYear ?? 0}
           className="mt-3"
         />
+
+        {/* Former-club notice.
+            Everything below this point belongs to ONE competition-season, and
+            the header above it shows the player's club TODAY. Those are
+            different facts, and when a player has moved the page silently
+            invited the wrong reading of both: Gabriel Jesus showed "FC
+            Barcelona" in the header and "3 goals, 14 matches" underneath,
+            which are Arsenal's numbers from a season he has no successor to.
+            72 players currently have that shape.
+
+            Only rendered when BOTH clubs are known and differ. A season whose
+            club could not be resolved returns null from get_player_seasons
+            and says nothing, because the alternative — comparing provider
+            name strings — reported 532 of 730 players as transferred purely
+            because Understat writes "Brentford" and we write "Brentford
+            FC". */}
+        {activeSeason?.team_name &&
+          identity.team_name &&
+          activeSeason.team_name !== identity.team_name && (
+            <p className="mt-3 text-[12px] leading-relaxed text-text-primary/45">
+              <span className="text-text-primary/70 font-medium">
+                {activeSeason.season_label} stats are for{" "}
+                {activeSeason.team_name}.
+              </span>{" "}
+              {identity.name} is now at {identity.team_name}
+              {seasons.length === 1
+                ? ", and this is the only season we hold for them."
+                : "."}
+            </p>
+          )}
 
         {/* Compare entry point — opens a search modal scoped to the
             current player's position bucket. Sits directly under the
@@ -383,25 +432,35 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             </div>
           )}
 
-          {/* Preferred position — TM `position` is the primary role, the
-              WhoScored `positions_ws` roles are the secondaries. */}
-          <PositionCard
-            position={player.position}
-            positionsWs={player.positions_ws}
-            teamColour={player.colour_primary}
-            className="lg:max-w-md lg:flex-1 lg:min-w-0"
-          />
+          {/* Right column: position, then contract. Stacked rather than
+              added as a third flex child so the row stays two columns — a
+              third would squeeze the radar, which needs the width. Both are
+              identity rather than performance, so they belong together. */}
+          <div className="flex flex-col gap-6 lg:max-w-md lg:flex-1 lg:min-w-0">
+            {/* Preferred position — TM `position` is the primary role, the
+                WhoScored `positions_ws` roles are the secondaries. */}
+            <PositionCard
+              position={player.position}
+              positionsWs={player.positions_ws}
+              teamColour={player.colour_primary}
+            />
+            {/* Renders nothing when Transfermarkt has no expiry for him. */}
+            <ContractCard
+              contractExpires={player.contract_expires_tm}
+              teamColour={player.colour_primary}
+            />
+          </div>
         </div>
 
         {/* Goalkeeper report — 3 separate cards */}
         {positionCategory === "Goalkeeper" && gkSaves.length > 0 && (
-          <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} />
+          <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
         )}
         {positionCategory === "Goalkeeper" && eventStats && (
           <GkActionBreakdown eventStats={eventStats} />
         )}
         {positionCategory === "Goalkeeper" && gkSweepers.length > 0 && (
-          <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} />
+          <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
         )}
 
         {/* Visualizations — stacked full-width so the shot/heat/pass/defensive
@@ -436,7 +495,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 </>
               }
             >
-              <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} />
+              <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} competitionLabel={vizLabel} />
             </Shareable>
           )}
 
@@ -469,6 +528,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               isGoalkeeper={positionCategory === "Goalkeeper"}
               teamName={player.team_name}
               teams={teams}
+              competitionLabel={vizLabel}
             />
           </Shareable>
 
@@ -501,6 +561,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 teamColour={player.colour_primary}
                 teamName={player.team_name}
                 teams={teams}
+                competitionLabel={vizLabel}
               />
             </Shareable>
           )}
@@ -534,6 +595,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 teamName={player.team_name}
                 eventStats={eventStats}
                 teams={teams}
+                competitionLabel={vizLabel}
               />
             </Shareable>
           )}
@@ -541,6 +603,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
 
         {/* Advanced derived stats — position-aware, per-90 normalised, with percentile bars */}
         <AdvancedStats
+          competitionLabel={competitionLabel}
           stats={derivedStats}
           positionCategory={positionCategory}
           eventStats={eventStats}

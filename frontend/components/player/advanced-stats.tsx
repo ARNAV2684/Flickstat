@@ -51,6 +51,8 @@ interface AdvancedStatsProps {
   minutes: number | null;
   radarData: RadarData | null;
   teamColour: string | null;
+  /** Footer caption, e.g. "La Liga 2026/27". Defaults to the EPL wording. */
+  competitionLabel?: string;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -672,6 +674,7 @@ export function AdvancedStats({
   minutes,
   radarData,
   teamColour,
+  competitionLabel = "Premier League 2025/26",
 }: AdvancedStatsProps) {
   // Build sections per position
   let sections: StatSection[];
@@ -807,9 +810,11 @@ export function AdvancedStats({
         })}
       </div>
 
-      {/* One-line caption — matches the radar chart caption style. */}
+      {/* One-line caption — matches the radar chart caption style. Was the
+          literal "Premier League 2025/26", which captioned a Real Madrid
+          player's numbers with the wrong league. */}
       <p className="text-center text-[10px] font-mono text-text-primary/45 uppercase tracking-widest mt-3">
-        Premier League 2025/26
+        {competitionLabel}
       </p>
     </div>
   );
