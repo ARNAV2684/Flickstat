@@ -1,6 +1,7 @@
 "use server";
 
 import { getUser } from "@/lib/auth/dal";
+import { FplApiError, getEntry } from "@/lib/fpl";
 import { createClient } from "@/lib/supabase/server";
 
 export type ManagerIdResult = { ok: true } | { ok: false; error: string };
@@ -33,9 +34,22 @@ function extractManagerId(raw: string): string {
  * `auth.uid() = id` in RLS as well as the `.eq()` here, so a tampered request
  * cannot write to somebody else's row.
  *
- * The id is NOT verified against the FPL API yet — a typo that happens to be a
- * real entry silently links the wrong team. Worth a `GET /api/entry/<id>/`
- * check once the fantasy data layer exists and there is something to call.
+ * THE ID IS VERIFIED AGAINST FPL BEFORE IT IS SAVED. Without this, a mistyped
+ * digit is accepted here and only fails at /fantasy/team, a page away, as
+ * "FPL doesn't recognise that team ID" — a correct diagnosis delivered in the
+ * one place the user cannot act on it. The check belongs at the point of entry,
+ * where the field they got wrong is still on screen.
+ *
+ * A DOWN API DOES NOT BLOCK THE SAVE, and that asymmetry is deliberate. Only a
+ * 404 — FPL answering, and saying no such entry — is treated as a wrong id.
+ * A timeout or a 5xx proves nothing about the number the user typed, and
+ * refusing to link a team because FPL is having a bad afternoon would be us
+ * inventing an outage of our own. The id is saved, and /fantasy/team's
+ * `unavailable` state handles the rest.
+ *
+ * It still cannot catch a typo that lands on somebody else's real team — no
+ * check can, short of asking FPL to confirm ownership, which it offers no way
+ * to do. The form shows the linked team's name back to the user for that.
  */
 export async function saveFplManagerId(
   formData: FormData,
@@ -56,6 +70,18 @@ export async function saveFplManagerId(
 
   const value = Number(managerId);
   if (value < 1) return { ok: false, error: "Enter a valid FPL team ID." };
+
+  try {
+    await getEntry(value);
+  } catch (e: unknown) {
+    if (e instanceof FplApiError && e.isNotFound) {
+      return {
+        ok: false,
+        error: `FPL has no team with ID ${value}. Check the number in your team's URL.`,
+      };
+    }
+    // Anything else is FPL's problem, not the user's — fall through and save.
+  }
 
   const supabase = await createClient();
   const { error } = await supabase

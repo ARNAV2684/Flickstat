@@ -37,10 +37,10 @@ import { safeFallback } from "./safe-cache";
  *   our own RPCs   max      player rows, fixtures, chips — the nightly ingest
  *
  * THE FACT THAT DRIVES ALL OF IT: a gameweek's picks are frozen at its
- * deadline. A managges eveer editing their team in the FPL app is editing the NEXT
+ * deadline. A manager editing their team in the FPL app is editing the NEXT
  * gameweek — `entry/{id}/event/3/picks/` keeps serving the GW3 squad,
  * unchanged, until GW4's deadline. So the squad is immutable for a week while
- * the scoreboard beside it chanry few minutes, and the two cannot share
+ * the scoreboard beside it moves every few minutes, and the two cannot share
  * a lifetime.
  *
  * The player rows keep the house `cacheLife("max")` + `cacheTag("fpl")` (in
@@ -291,6 +291,10 @@ function placeholderFor(pick: FplPick): FplSquadPlayerRow {
     fpl_element_id: pick.element,
     fpl_code: 0,
     fpl_team_code: 0,
+    // No club resolved, so no club colour. The card falls back to a neutral
+    // wash rather than picking one — a red gradient on an unidentified player
+    // would assert a club we do not know.
+    team_colour: null,
     lens_player_id: null,
     slug: null,
     player_name: null,

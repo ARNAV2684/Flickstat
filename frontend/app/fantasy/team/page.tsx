@@ -1,28 +1,53 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { getProfile } from "@/lib/auth/dal";
-import { getFplSquad } from "@/lib/queries/fpl-team";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
+import { FplDeadline } from "@/components/fantasy/fpl-deadline";
+import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
 import { FplPitch } from "@/components/fantasy/fpl-pitch";
+import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
+import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
+import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
+import { getProfile } from "@/lib/auth/dal";
+import { getFplSquad } from "@/lib/queries/fpl-team";
 
 /**
- * PHASE 5. The components are real and wired to live data; the four data
- * states are still placeholder copy — Phase 6 gives them their proper
- * treatment (deadline countdown, relink CTA, retry).
+ * The signed-in manager's FPL squad.
+ *
+ * FIVE STATES, FOUR OF WHICH ARE NOT THE PITCH — and getting those right is
+ * most of this page. `getFplSquad` returns a discriminated union rather than a
+ * nullable squad precisely so they cannot be collapsed into "something went
+ * wrong": only ONE of them is a failure.
+ *
+ *   no manager id   settled here, before any fetch — nothing to look up
+ *   not_locked      the deadline hasn't passed; FPL won't serve picks yet
+ *   unknown_manager the saved id isn't a real entry
+ *   unavailable     FPL didn't answer — the only actual error
+ *   ok              the pitch
  *
  * THE PITCH IS CAPPED BY HEIGHT, NOT WIDTH. It is a 400:734 portrait now that
  * the bench band is part of it, so width is what makes it tall: a flat 620px
  * cap rendered it over a thousand pixels tall and pushed everything below it
- * off the fold. `(100dvh − 13rem) × 0.545` is the width whose derived height
+ * off the fold. `(100dvh − 14rem) × 0.545` is the width whose derived height
  * fits what is left after the header, the summary bar and the gaps; the 560px
- * cap stops it growing absurd on a tall monitor. The 0.545 is 400/734 and MUST
- * be updated if the pitch's aspect ratio changes.
+ * cap stops it growing absurd on a tall monitor and the 420px floor stops the
+ * cards becoming illegible on a short one. The 0.545 is 400/734 and MUST be
+ * updated if the pitch's aspect ratio changes.
  *
- * Widening the page does not mean a bigger pitch — the room goes to the
- * columns beside it. That is the argument for the wider container.
+ * Widening the page does not mean a bigger pitch — the room goes to the columns
+ * beside it, which is what they are now filled with. That is the argument for
+ * the wider container in layout.tsx.
+ *
+ * STREAMING: the shell paints immediately and everything that needs FPL is
+ * inside one `<Suspense>`. It is one boundary rather than three because the
+ * summary bar, the pitch and the side panels all come from the same await —
+ * splitting them would add boundaries without adding parallelism, and would
+ * make the page assemble in visible stages.
+ *
+ * `export const dynamic = "force-dynamic"` is NOT available here: `cacheComponents`
+ * in next.config.ts rejects the route segment config outright. Suspense is the
+ * mechanism, and it is sufficient.
  *
  * noindex: this is one user's private team. `proxy.ts` gates the route on a
  * session, so a crawler would only ever see the sign-in redirect anyway.
@@ -32,34 +57,21 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-const PITCH_WIDTH = "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
-
-function Notice({ title, body, cta }: { title: string; body: string; cta?: { href: string; label: string } }) {
-  return (
-    <div className="mx-auto max-w-md rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-6 py-10 text-center">
-      <h1 className="mb-2 text-[18px] font-bold text-text-primary/85">{title}</h1>
-      <p className="text-[14px] leading-relaxed text-text-primary/45">{body}</p>
-      {cta && (
-        <Link
-          href={cta.href}
-          className="mt-5 inline-block rounded-lg bg-text-primary px-5 py-2.5 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90"
-        >
-          {cta.label}
-        </Link>
-      )}
-    </div>
-  );
-}
+const PITCH_WIDTH =
+  "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
 
 async function Squad() {
   const profile = await getProfile();
   const managerId = profile?.fpl_manager_id ?? null;
 
+  // Settled before any request: there is nothing to fetch without an id, and
+  // this is the most common way to arrive here for the first time.
   if (!managerId) {
     return (
-      <Notice
-        title="No team connected"
-        body="Link your FPL team and it shows up here, gameweek by gameweek."
+      <FplStateNotice
+        eyebrow="Not connected"
+        title="Link your FPL team"
+        body="Add your team ID once and your squad shows up here every gameweek — on the pitch, with fixtures, flags and chips."
         cta={{ href: "/fantasy/connect", label: "Connect your FPL team" }}
       />
     );
@@ -69,9 +81,11 @@ async function Squad() {
 
   if (result.state === "unknown_manager") {
     return (
-      <Notice
-        title="We can't find that team"
-        body="FPL doesn't recognise the team ID saved on your account. It may have been mistyped."
+      <FplStateNotice
+        variant="alert"
+        eyebrow="Team not found"
+        title="FPL doesn't recognise that team ID"
+        body={`We looked up team ${managerId} and Fantasy Premier League has no such entry. It is almost always a digit out — the ID is the number in your team's URL.`}
         cta={{ href: "/fantasy/connect", label: "Update your team ID" }}
       />
     );
@@ -79,34 +93,45 @@ async function Squad() {
 
   if (result.state === "not_locked") {
     return (
-      <Notice
+      <FplStateNotice
+        eyebrow="Waiting on the deadline"
         title={`${result.gameweek.name} hasn't locked yet`}
-        body="FPL only publishes a squad once the deadline has passed. Your team appears here as soon as it does."
-      />
+        body="FPL only publishes a squad once its deadline passes — until then your team is still yours to change. It appears here the moment it locks."
+      >
+        <FplDeadline deadline={result.gameweek.deadline_time} />
+      </FplStateNotice>
     );
   }
 
   if (result.state === "unavailable") {
     return (
-      <Notice
-        title="Couldn't reach FPL"
-        body="The Fantasy Premier League API didn't answer. This is usually brief — try again in a moment."
-      />
+      <FplStateNotice
+        variant="alert"
+        eyebrow="Couldn't reach FPL"
+        title="Fantasy Premier League didn't answer"
+        body="Your team is fine — we just couldn't read it. This is usually over in a moment, particularly around a deadline when everyone is hitting FPL at once."
+      >
+        <FplRetryButton />
+      </FplStateNotice>
     );
   }
 
   const { squad } = result;
+  const allPlayers = [...squad.xi, ...squad.bench];
 
   return (
     <>
       <FplManagerBar squad={squad} />
 
       <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[1fr_minmax(0,560px)_1fr] lg:gap-6">
-        {/* Flanking columns are Phase 6+ territory — transfers, price moves,
-            the fixture ticker. They hold the layout's shape for now. */}
-        <div className="hidden lg:block" />
+        {/* Side panels are ordered for the NARROW case as well as the wide one:
+            below `lg` the three tracks stack, and the gameweek numbers are the
+            better thing to meet directly under the pitch than a flag list. */}
+        <div className="order-2 lg:order-none">
+          <FplGameweekPanel squad={squad} />
+        </div>
 
-        <div className={PITCH_WIDTH}>
+        <div className={`order-1 lg:order-none ${PITCH_WIDTH}`}>
           <FplPitch bench={<FplSquadBench bench={squad.bench} />}>
             <FplSquadXI xi={squad.xi} />
           </FplPitch>
@@ -115,7 +140,11 @@ async function Squad() {
           </p>
         </div>
 
-        <div className="hidden lg:block" />
+        <div className="order-3 lg:order-none">
+          {/* All fifteen, not just the eleven — a flagged substitute is exactly
+              the one you need to know about before the deadline. */}
+          <FplSquadNotes players={allPlayers} />
+        </div>
       </div>
 
       <div className="mt-4 md:mt-6">
@@ -125,16 +154,26 @@ async function Squad() {
   );
 }
 
-/** Reserves the summary bar's height so nothing jumps when the squad lands. */
+/**
+ * Reserves the shape of the loaded page so nothing jumps when the squad lands.
+ *
+ * The pitch's box is reserved by aspect ratio rather than a pixel height,
+ * because its height is derived from a width that is itself viewport-dependent
+ * — a fixed height here would be right at exactly one screen size.
+ */
 function SquadFallback() {
   return (
     <div className="animate-pulse">
       <div className="h-[152px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-      <div className={`mt-4 md:mt-6 ${PITCH_WIDTH}`}>
-        <div
-          className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
-          style={{ aspectRatio: "400 / 734" }}
-        />
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[1fr_minmax(0,560px)_1fr] lg:gap-6">
+        <div className="hidden h-[220px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] lg:block" />
+        <div className={PITCH_WIDTH}>
+          <div
+            className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
+            style={{ aspectRatio: "400 / 734" }}
+          />
+        </div>
+        <div className="hidden h-[220px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] lg:block" />
       </div>
     </div>
   );
