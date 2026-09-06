@@ -120,6 +120,34 @@ export interface FplEntryHistoryRow {
   [key: string]: unknown;
 }
 
+/**
+ * One transfer, from `entry/{id}/transfers/`.
+ *
+ * SEASON-SCOPED ELEMENT IDS, like `picks` and unlike everything we store —
+ * resolve them through `get_fpl_players_by_element_ids`, never against
+ * `fpl_code`. See migration 0106 for why the two must not be crossed.
+ *
+ * The costs are the prices AT THE MOMENT OF THE TRANSFER, in tenths of a
+ * million, which is why they are worth keeping rather than reading today's
+ * price off the player row. A player bought at 4.5 who is now 4.8 was still
+ * bought at 4.5, and a historical gameweek that claimed otherwise would be
+ * quietly rewriting what happened.
+ */
+export interface FplTransfer {
+  element_in: number;
+  /** Tenths of a million, at transfer time. */
+  element_in_cost: number;
+  element_out: number;
+  /** Tenths of a million, at transfer time. */
+  element_out_cost: number;
+  entry: number;
+  /** The gameweek the transfer was made FOR. */
+  event: number;
+  /** ISO timestamp. */
+  time: string;
+  [key: string]: unknown;
+}
+
 /** An automatic substitution FPL applied after the gameweek. */
 export interface FplAutomaticSub {
   element_in: number;

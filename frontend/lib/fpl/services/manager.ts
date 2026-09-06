@@ -8,8 +8,17 @@
  */
 
 import { getJson } from "../client";
-import { managerHistoryUrl, managerUrl } from "../endpoints";
-import type { FplEntry, FplEntryHistory, FplEntryHistoryRow } from "../types";
+import {
+  managerHistoryUrl,
+  managerTransfersUrl,
+  managerUrl,
+} from "../endpoints";
+import type {
+  FplEntry,
+  FplEntryHistory,
+  FplEntryHistoryRow,
+  FplTransfer,
+} from "../types";
 
 /**
  * The manager's profile — team name, overall points and rank.
@@ -31,6 +40,23 @@ export async function getEntryHistory(
   managerId: number,
 ): Promise<FplEntryHistory> {
   return getJson<FplEntryHistory>(managerHistoryUrl(managerId));
+}
+
+/**
+ * Every transfer made this season, across all gameweeks.
+ *
+ * Returned newest-first by FPL. Callers wanting one gameweek filter on `event`
+ * rather than asking for a narrower endpoint — see `managerTransfersUrl` for
+ * why the per-gameweek variant is unusable.
+ *
+ * An empty array is the correct, common answer: a manager who has made no
+ * transfers all season, or one on a Wildcard week where FPL records the swaps
+ * but the hit is nil. Absence of transfers is never an error.
+ */
+export async function getEntryTransfers(
+  managerId: number,
+): Promise<FplTransfer[]> {
+  return getJson<FplTransfer[]>(managerTransfersUrl(managerId));
 }
 
 /**
