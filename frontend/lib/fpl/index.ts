@@ -51,6 +51,8 @@ export {
   getBootstrap,
   getChipDefinitions,
   getCurrentGameweek,
+  getEvents,
+  pickCurrentEvent,
 } from "./services/events";
 
 export {

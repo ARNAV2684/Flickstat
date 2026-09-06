@@ -94,3 +94,21 @@ export function managerHistoryUrl(managerId: number): string {
 export function managerPicksUrl(managerId: number, gameweek: number): string {
   return url(`entry/${managerId}/event/${gameweek}/picks/`);
 }
+
+/**
+ * Every transfer the manager has made this season, newest first.
+ *
+ * THE WHOLE SEASON IN ONE CALL, AND THERE IS NO PER-GAMEWEEK VARIANT WORTH
+ * USING. `transfers-latest/` exists and is scoped to one gameweek, but it
+ * requires a session cookie — which nothing in this package asks a user for —
+ * and it only ever serves the most recent week, so it could not answer "what
+ * did I do in GW2" anyway. Callers filter this list on `event` instead.
+ *
+ * NOT THE SAME QUESTION AS `picks`. A gameweek's picks say who is in the squad;
+ * they do not say who left to make room. `entry_history.event_transfers` gives
+ * the COUNT and `event_transfers_cost` the points hit, but neither carries an
+ * element id — the identities exist only here.
+ */
+export function managerTransfersUrl(managerId: number): string {
+  return url(`entry/${managerId}/transfers/`);
+}

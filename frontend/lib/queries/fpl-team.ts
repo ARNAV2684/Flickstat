@@ -86,6 +86,13 @@ export interface FplPillFixture {
   /** FPL's own 1–5. Lower is easier. Null alongside a blank. */
   difficulty: number | null;
   finished: boolean;
+  /**
+   * ISO kickoff. Null for a blank gameweek, and also for a real fixture FPL
+   * has not scheduled yet — an unscheduled cup-affected weekend carries a
+   * fixture with no time. Both mean "cannot have started", which is why
+   * `hasKickedOff` treats null as not-started rather than as unknown.
+   */
+  kickoffTime: string | null;
 }
 
 export interface FplSquadPlayer extends FplSquadPlayerRow {
@@ -109,6 +116,51 @@ export interface FplSquadPlayer extends FplSquadPlayerRow {
    * the card renders no badge rather than a false 0.
    */
   live: FplLivePlayerPoints | null;
+  /**
+   * Whether this player's fixture in the gameweek being viewed has actually
+   * started. THE GATE ON SHOWING A SCORE AT ALL.
+   *
+   * `live.played` is not that question. It is `minutes > 0`, so it is false for
+   * a player whose match kicked off an hour ago and who is sitting on the
+   * bench, and false in exactly the same way for a player whose match is on
+   * Monday night. FPL's live payload carries a 0 for both from the moment the
+   * gameweek opens, so a card keyed on `played` alone shows fifteen zeroes on
+   * Saturday morning — which is what this replaces.
+   *
+   * Kickoff time is the accurate signal because it is a property of the
+   * FIXTURE rather than of the player, so it is true for the unused sub and
+   * the 90-minute starter alike, and false for everyone still waiting.
+   *
+   * TRUE IF ANY LEG HAS STARTED, for a double gameweek: points from the first
+   * match are real while the second is still days away.
+   */
+  hasKickedOff: boolean;
+}
+
+/** One side of a transfer, resolved onto a player row where we have one. */
+export interface FplTransferSide {
+  elementId: number;
+  /**
+   * Null when our nightly ingest has not met this element — a player FPL
+   * created after the last run. The panel falls back to the bare id rather
+   * than dropping the row, because a transfer that half-renders is worse
+   * than one that renders plainly.
+   */
+  player: FplSquadPlayerRow | null;
+  /**
+   * Price at the MOMENT OF THE TRANSFER, in £m — not today's price. A defender
+   * bought for 4.5 who is now 4.8 was still bought at 4.5, and a historical
+   * gameweek showing 4.8 would be quietly rewriting what happened.
+   */
+  cost: number;
+}
+
+/** One transfer in the gameweek being viewed: who left, who arrived. */
+export interface FplTransferMove {
+  playerIn: FplTransferSide;
+  playerOut: FplTransferSide;
+  /** ISO timestamp of when the manager made it. */
+  time: string;
 }
 
 export type FplChipStatus =
@@ -442,7 +494,14 @@ function fixturesForClub(
     const matching = rows.filter((r) => r.eventId === eventId);
     if (matching.length > 0) return matching;
     return [
-      { eventId, opponentShort: null, isHome: null, difficulty: null, finished: false },
+      {
+        eventId,
+        opponentShort: null,
+        isHome: null,
+        difficulty: null,
+        finished: false,
+        kickoffTime: null,
+      },
     ];
   });
 }
@@ -531,9 +590,16 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
       isHome: f.is_home,
       difficulty: f.difficulty,
       finished: f.finished,
+      kickoffTime: f.kickoff_time,
     });
     fixturesByClub.set(f.fpl_team_code, list);
   }
+
+  // Read once, not per player: fifteen separate `Date.now()` calls could
+  // straddle a kickoff and leave two players in the same fixture disagreeing
+  // about whether their match has started. `assemble` is uncached, so this is
+  // the render's own clock rather than a frozen one — see the cache map above.
+  const now = Date.now();
 
   const players: FplSquadPlayer[] = picks.picks
     // FPL's own `position` is the order. Sorting by anything of ours would
@@ -543,6 +609,9 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
     .map((pick) => {
       const row = rowByElement.get(pick.element);
       const resolved = row ?? placeholderFor(pick);
+      const fixtures = row
+        ? fixturesForClub(fixturesByClub, row.fpl_team_code, events)
+        : [];
       return {
         ...resolved,
         position: pick.position,
