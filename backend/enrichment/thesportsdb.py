@@ -147,6 +147,23 @@ def tsdb_search_player(player_name: str) -> list[dict]:
         return []
 
 
+def tsdb_lookup_squad(tsdb_team_id: str) -> list[dict]:
+    """Every player currently listed at a club, with all image fields.
+
+    Premium-tier endpoint. Unlike searchplayers.php this returns the complete
+    record per player — strCutout / strThumb / strCartoon are already
+    populated, so a roster match needs no follow-up lookupplayer call.
+    """
+    url = f"{TSDB_API_BASE}/lookup_all_players.php"
+    try:
+        resp = requests.get(url, params={"id": tsdb_team_id}, timeout=20)
+        resp.raise_for_status()
+        return resp.json().get("player") or []
+    except Exception as e:
+        log.warning(f"  TSDB squad error for team={tsdb_team_id}: {e}")
+        return []
+
+
 def tsdb_lookup_player(tsdb_id: str) -> dict | None:
     """Lookup full player profile by TheSportsDB ID.
     Returns all fields including strCartoon, strFanart1-4, strCreativeCommons.
@@ -1843,6 +1860,249 @@ def show_stats():
             log.info(f"    {badge} {t['name']:30s} colour={colour}")
 
 
+def _roster_surname_dob(roster: list[dict], our_name: str, our_dob):
+    """Roster-only pass: exact surname + exact DOB, and unambiguous.
+
+    Exists because the common-vs-formal name gap is wider than fuzzy matching
+    can bridge. "Alex Grimaldo" vs "Alejandro Grimaldo" scores under the 0.85
+    threshold and neither first name is a prefix of the other, so every pass in
+    _match_player fails even with an exact date of birth sitting right there.
+    Same for Kostas / Konstantinos.
+
+    This is NOT a relaxation. Within one club's ~30-man squad, sharing BOTH a
+    surname and a date of birth is essentially impossible, which makes this
+    stronger evidence than the global fuzzy_name+exact_dob pass it backs up —
+    and it is only available here because the candidate set is a single roster.
+    Run it globally and it would be reckless.
+
+    Requires exactly one hit. Two candidates sharing surname and DOB in one
+    squad means we cannot tell them apart, and guessing is how a fringe player's
+    stats end up on someone else's page.
+    """
+    if not our_dob:
+        return None, "none"
+    our_tokens = normalize_name(our_name).split()
+    if not our_tokens:
+        return None, "none"
+    our_surname = our_tokens[-1]
+
+    hits = []
+    for r in roster:
+        toks = normalize_name(r.get("strPlayer", "")).split()
+        if not toks:
+            continue
+        if toks[-1] == our_surname and str(r.get("dateBorn") or "") == str(our_dob):
+            hits.append(r)
+    if len(hits) == 1:
+        return hits[0], "surname+exact_dob"
+    return None, "none"
+
+
+def enrich_players_by_roster(dry_run: bool = False, include_matched: bool = False):
+    """PHASE 2D — match players inside their CLUB'S SQUAD instead of by name search.
+
+    WHY THIS EXISTS. The name-search phase asks TheSportsDB for a player by the
+    name we hold, and we hold formal names while they store common ones. That
+    single mismatch is the largest source of missing art, and it is invisible
+    in the logs because the run reports "matched, no images available" rather
+    than "I found the wrong record":
+
+        we search                 TheSportsDB stores        art
+        Alejandro Grimaldo        Alex Grimaldo             4/4
+        Konstantinos Tsimikas     Kostas Tsimikas           4/4
+        Odysseas Vlachodimos      Odisseas Vlachodimos      4/4
+
+    All three had complete images the whole time. It hits La Liga hardest,
+    because Spanish football runs on short forms — Alex, Nacho, Peque, Cala —
+    against a canonical source that stores legal names.
+
+    Worse, a name search can succeed and still be wrong. TheSportsDB keeps
+    duplicate `_Retired-Soccer` stubs with no art, and for Vlachodimos the
+    retired stub was the ONLY record our spelling matched. _retired_crossover()
+    exists for exactly that, but it can only rescue a stub when the active twin
+    appears in the same result set, and here it did not.
+
+    A club roster fixes both structurally rather than by adding more name
+    tricks. lookup_all_players.php returns the current squad with every image
+    field populated, so:
+
+      - the haystack is ~30 names, not the whole database. Resolving
+        "Alejandro Grimaldo" against Atletico's squad is trivial; against
+        every player TheSportsDB holds it is not.
+      - retired stubs cannot appear, because they are not in a club squad.
+      - records are current-squad, so club and kit are right by construction.
+      - it costs ~43 calls for a full sweep instead of ~1,400.
+
+    WHAT THIS DELIBERATELY DOES NOT DO. It does not relax matching. The roster
+    is passed straight to _match_player(), so all seven passes and the DOB and
+    nationality guards apply unchanged. A smaller haystack is a reason to
+    expect more hits, never a reason to accept weaker evidence — those guards
+    are what made the Alberto-Risco-mapped-onto-Isco error catchable at all.
+    Players a roster misses are left alone for the name-search phase.
+    """
+    log.info("=" * 60)
+    log.info("PHASE 2D: PLAYERS BY CLUB ROSTER")
+    log.info("=" * 60)
+
+    # Clubs we have already mapped to a TheSportsDB id (phase 1's output).
+    # Filtered in Python, not through paginated_load's `filters`: that helper
+    # applies every filter with .is_(), which Postgrest only accepts for
+    # null/true/false — passing a provider string there fails to parse. The
+    # table is small enough that this costs nothing.
+    team_ext = [t for t in paginated_load(
+        "team_external_ids", "lens_team_id, provider, external_id, provider_name")
+        if t.get("provider") == "thesportsdb"]
+    if not team_ext:
+        log.error("  No teams mapped to thesportsdb — run --teams-only first.")
+        return
+
+    all_players = paginated_load(
+        "players",
+        "lens_player_id, name, date_of_birth, nationality, photo_url, deleted_at",
+    )
+    players_by_id = {p["lens_player_id"]: p for p in all_players
+                     if p.get("deleted_at") is None}
+
+    player_teams = build_player_team_lookup()      # lens_player_id -> {tsdb team names}
+    _, mapped_player_ids = load_already_mapped("thesportsdb")
+
+    # Invert to club -> our players at that club.
+    team_to_players: dict[str, list] = {}
+    for pid, tnames in player_teams.items():
+        for tn in tnames:
+            team_to_players.setdefault(tn, []).append(pid)
+
+    stats = {"clubs": 0, "considered": 0, "matched": 0, "no_match": 0,
+             "images_uploaded": 0, "cartoons_uploaded": 0, "no_art": 0,
+             "roster_empty": 0}
+
+    for te in sorted(team_ext, key=lambda t: (t.get("provider_name") or "")):
+        tsdb_team_id = te["external_id"]
+        tsdb_team_name = (te.get("provider_name") or "").strip()
+        ours = team_to_players.get(tsdb_team_name.lower(), [])
+
+        # Only players still missing a photo, unless asked for the full squad.
+        todo = [players_by_id[p] for p in ours
+                if p in players_by_id
+                and (include_matched or not players_by_id[p].get("photo_url"))]
+        if not todo:
+            continue
+
+        stats["clubs"] += 1
+        log.info(f"  {tsdb_team_name} — {len(todo)} player(s) to resolve")
+
+        roster = tsdb_lookup_squad(tsdb_team_id)
+        time.sleep(TSDB_REQUEST_DELAY)
+        if not roster:
+            log.info(f"    Roster empty on TheSportsDB — skipping")
+            stats["roster_empty"] += 1
+            continue
+
+        for player in todo:
+            stats["considered"] += 1
+            name = player["name"]
+            lens_player_id = player["lens_player_id"]
+
+            # Same matcher, same guards — only the candidate list differs.
+            matched, method = _match_player(
+                roster, name, player.get("date_of_birth"),
+                {tsdb_team_name.lower()}, player.get("nationality"),
+            )
+            if not matched:
+                matched, method = _roster_surname_dob(
+                    roster, name, player.get("date_of_birth"))
+            if not matched:
+                log.info(f"    [no match] {name}")
+                stats["no_match"] += 1
+                continue
+
+            tsdb_id = matched.get("idPlayer")
+            log.info(f"    Matched: {name} -> {matched.get('strPlayer')} "
+                     f"(id={tsdb_id}, roster+{method})")
+            if dry_run:
+                stats["matched"] += 1
+                continue
+
+            # The roster response already carries every image field, so unlike
+            # the search path this needs no follow-up lookupplayer call.
+            cutout = matched.get("strCutout")
+            thumb = matched.get("strThumb")
+            cartoon = matched.get("strCartoon")
+
+            supabase.table("raw_thesportsdb_players").upsert({
+                "thesportsdb_id": tsdb_id,
+                "name_tsdb": matched.get("strPlayer"),
+                "team_name_tsdb": matched.get("strTeam"),
+                "nationality_tsdb": matched.get("strNationality"),
+                "date_born_tsdb": matched.get("dateBorn"),
+                "position_tsdb": matched.get("strPosition"),
+                "original_thumb_url": thumb,
+                "original_cutout_url": cutout,
+                "original_cartoon_url": cartoon,
+                "creative_commons_tsdb": matched.get("strCreativeCommons"),
+            }).execute()
+
+            if tsdb_id not in mapped_player_ids:
+                supabase.table("player_external_ids").upsert({
+                    "lens_player_id": lens_player_id,
+                    "provider": "thesportsdb",
+                    "external_id": tsdb_id,
+                    "provider_player_name": matched.get("strPlayer"),
+                    "provider_team_name": matched.get("strTeam"),
+                }, on_conflict="provider,external_id").execute()
+                mapped_player_ids.add(tsdb_id)
+
+            photo_url = None
+            data = download_image(cutout)
+            if data:
+                photo_url = upload_to_storage(
+                    PLAYER_BUCKET, f"{lens_player_id}.png", data, "image/png")
+            if not photo_url:
+                data = download_image(thumb)
+                if data:
+                    photo_url = upload_to_storage(
+                        PLAYER_BUCKET, f"{lens_player_id}.jpg", data, "image/jpeg")
+            if photo_url:
+                stats["images_uploaded"] += 1
+
+            cartoon_url = None
+            if cartoon:
+                data = download_image(cartoon)
+                if data:
+                    cartoon_url = upload_to_storage(
+                        PLAYER_BUCKET, f"{lens_player_id}_cartoon.png",
+                        data, "image/png")
+                    if cartoon_url:
+                        stats["cartoons_uploaded"] += 1
+
+            update = {}
+            if photo_url:
+                update["photo_url"] = photo_url
+            if cartoon_url:
+                update["cartoon_url"] = cartoon_url
+            if update:
+                supabase.table("players").update(update).eq(
+                    "lens_player_id", lens_player_id).execute()
+                log.info(f"      Updated: photo={'Y' if photo_url else 'N'} "
+                         f"cartoon={'Y' if cartoon_url else 'N'}")
+            else:
+                # Mapped correctly, TheSportsDB simply holds no art for them.
+                # A real upstream gap, not a matching failure — worth counting
+                # separately so the two are never conflated again.
+                log.info(f"      Matched but TheSportsDB has no art")
+                stats["no_art"] += 1
+
+            stats["matched"] += 1
+
+    log.info("")
+    log.info("  " + "-" * 50)
+    for k in ("clubs", "considered", "matched", "no_match", "no_art",
+              "images_uploaded", "cartoons_uploaded", "roster_empty"):
+        log.info(f"  {k:18s}: {stats[k]}")
+    if dry_run:
+        log.info("  [dry-run] nothing was written")
+
+
 # ─── CLI ────────────────────────────────────────────────
 
 if __name__ == "__main__":
@@ -1851,6 +2111,11 @@ if __name__ == "__main__":
     parser.add_argument("--players-only", action="store_true", help="Phase 2a only (missing photos)")
     parser.add_argument("--cartoons-only", action="store_true", help="Phase 2b only (cartoons for already-matched)")
     parser.add_argument("--retry-missing", action="store_true", help="Phase 2c: targeted retry for missing photos")
+    parser.add_argument("--roster", action="store_true",
+                        help="Phase 2d: match players inside their club squad "
+                             "(fixes common-name vs formal-name misses)")
+    parser.add_argument("--include-matched", action="store_true",
+                        help="With --roster, also revisit players who already have a photo")
     parser.add_argument("--stats", action="store_true", help="Show enrichment state")
     parser.add_argument("--refresh", action="store_true",
                         help="Phase 2a: re-fetch players that already have a photo "
@@ -1866,6 +2131,9 @@ if __name__ == "__main__":
         enrich_players(dry_run=args.dry_run, refresh=args.refresh)
     elif args.cartoons_only:
         enrich_cartoons(dry_run=args.dry_run)
+    elif args.roster:
+        enrich_players_by_roster(dry_run=args.dry_run,
+                                 include_matched=args.include_matched)
     elif args.retry_missing:
         retry_missing_photos(dry_run=args.dry_run)
     else:
