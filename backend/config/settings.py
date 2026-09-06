@@ -230,9 +230,30 @@ def us_league_url(code: str, season_start_year: int | None = None) -> str:
     return f"{US_BASE_URL}/league/{league}/{season_start_year or DEFAULT_SEASON_START_YEAR}"
 
 # ─── TheSportsDB ─────────────────────────────────────────
+# The "003797" fallback is a liability and is deliberately left in place for
+# now: it is an old premium key that has circulated publicly for years, so a
+# misspelt env var or an unset GitHub secret keeps working on a key we neither
+# own nor can renew, and the day it dies this looks like a TheSportsDB outage
+# rather than our misconfiguration. Removing it is a SEPARATE change, because
+# four workflows pass TSDB_API_KEY as an optional secret and the WC enrichment
+# reads the same settings — dropping the default before that secret is
+# actually set converts a silent-but-working state into broken pipelines.
+# Set the repo secret first, then delete the default.
 TSDB_API_KEY = os.environ.get("TSDB_API_KEY", "003797")
 TSDB_API_BASE = f"https://www.thesportsdb.com/api/v1/json/{TSDB_API_KEY}"
-TSDB_REQUEST_DELAY = 1.5   # Seconds between API calls (rate limit)
+
+# Seconds between API calls — sized to the plan, not to caution. The free key
+# tolerates roughly one call a second; the Single Developer plan allows 100 a
+# minute, i.e. 0.6s, and 0.7 keeps a margin under that ceiling.
+#
+# This is the entire practical benefit of the subscription for enrichment. The
+# matcher is unchanged and match QUALITY does not improve — it just stops
+# waiting. Across ~1,300 players at ~2 calls each, a full `--refresh` drops
+# from roughly 65 minutes to 30.
+#
+# It is shared with the WC and UCL enrichment scripts, which is fine: the rate
+# limit is per key, not per script, and only one of them runs at a time.
+TSDB_REQUEST_DELAY = 0.7
 
 # ─── BSD (UCL 2025/26 — archival, drops at season end) ───
 # REST API used only for the four-club Champions League knockout coverage.
