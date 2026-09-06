@@ -76,34 +76,113 @@ const STATUS_DOT: Record<string, { className: string; label: string }> = {
 };
 
 /**
- * What this player has scored, bottom-right of the photo.
+ * What this player has scored, as a solid band between the name and the
+ * fixtures.
  *
- * MIRRORS THE ARMBAND'S CORNER rather than taking a row of its own. The card is
- * three stacked bands — photo, name, fixtures — and adding a fourth for one
- * number would push the photo down at every size. The photo's own corners are
- * already the card's overflow space, which is why the armband and the status
- * dot live there.
+ * IN FPL'S OWN LIVERY — `--color-epl-green` under `--color-epl-purple`. This is
+ * the only place on the card that uses those two, and that exclusivity is the
+ * point: the strip directly below it is a red/amber/green difficulty wash, and
+ * a points readout has to be distinguishable from a fixture code at a glance,
+ * on a card that can be 80px wide. Green-and-purple is the pairing every FPL
+ * manager already reads as "score", so it does that work without a label —
+ * which matters, because a "PTS" caption at this scale would land near 5px and
+ * break the house floor on legible text. The tooltip carries the word instead.
  *
- * DIMMED WHEN THE PLAYER HAS NOT PLAYED, because "0" is otherwise two different
- * facts wearing the same face: a player who came on and did nothing, and a
- * player whose match kicks off on Monday. Both are honest zeroes and only one
- * is final, so the weight of the chip carries which.
+ * Both tokens are fixed rather than theme-resolved (see the note in
+ * `globals.css`), so the band looks identical in light and dark. That is the
+ * same reasoning as the armband's hardcoded ink: a theme-invariant background
+ * needs theme-invariant text on it. Purple on this green is 13:1.
+ *
+ * A FULL-WIDTH RECTANGLE, NOT A CENTRED CAPSULE. An inset pill was the earlier
+ * version and it sat in its own padded row, which cost vertical space twice —
+ * once for the pill and once for the gap holding it off the card edges. Edge to
+ * edge, the same number reads larger at the same font size, the card gains back
+ * a few pixels of photo, and the score now matches the fixture strip's own
+ * full-bleed geometry instead of floating above it in a different idiom.
+ *
+ * ABOVE THE FIXTURE STRIP, NOT BELOW IT. The card reads top-down as identity
+ * then state — photo, name, score, what is coming next — so the number a
+ * manager is scanning for sits directly under the name rather than beneath a
+ * row of opponents. Two full-width bands now stack, which is exactly why the
+ * colours have to stay far apart: the strip's `result-win` wash for an easy
+ * fixture is a muted green, and only the brand green's saturation keeps the
+ * two from reading as one block.
+ *
+ * TWO STATES, AND THE SECOND ONE IS A DASH RATHER THAN A ZERO. "0" was two
+ * facts wearing one face: a player who came on and did nothing, and a player
+ * whose match is on Monday. `hasKickedOff` separates them, and the pending one
+ * shows an em dash on a neutral grey band — not a faded green "0", which would
+ * put the ambiguity straight back and merely whisper it.
+ *
+ * IT IS A BAND AND NOT AN ABSENCE, WHICH IS THE WHOLE REASON IT EXISTS. The
+ * first version of this simply rendered nothing while a player waited. That is
+ * honest and it looks broken: mid-gameweek, some fixtures have kicked off and
+ * some have not, so a pitch row ends up with cards of two different heights and
+ * reads as a layout bug rather than as a gameweek in progress. The dash holds
+ * the space open. Before the first kick-off of the week nothing is rendered at
+ * all — `showPoints` is false squad-wide there, so all fifteen are short
+ * together and the pitch stays even.
+ *
+ * What the uniform treatment drops is the finer split between an unused sub on
+ * a real 0 and a starter on a real 0, both of whose matches are under way; the
+ * tooltip still says which.
  *
  * PROVISIONAL BONUS IS INCLUDED AND FLAGGED. FPL leaves `bonus` at 0 until a
  * fixture settles, so a player on 61 BPS shows their 3 bonus here before the
  * FPL app does. That is the point of a live view — but it is a projection, so
- * the chip takes an accent ring and the title says so. See `services/live.ts`
+ * the band takes an accent ring and the title says so. See `services/live.ts`
  * for the tie rules it follows.
  *
- * NOT MULTIPLIED BY THE CAPTAIN'S ARMBAND. This is what the player scored; the
- * doubling belongs to the squad total, and a captain showing 24 next to a `C`
- * would double-count it to anyone reading the pitch as a list of scores.
+ * THE ARMBAND'S MULTIPLIER IS APPLIED — a captain shows what they contributed,
+ * not what they scored. This matches the FPL app, which doubles the number on
+ * the captain's own card, and it makes the fifteen bands add up to the squad
+ * total in the bar above instead of falling short by the captain's score.
+ *
+ * `multiplier`, NOT `isCaptain`, is what does the doubling, for two reasons a
+ * literal `isCaptain ? 2 : 1` would get wrong: Triple Captain is 3, not 2, and
+ * when a captain does not play FPL moves the armband to the vice while
+ * `is_captain` still points at the original pick. Bench players carry
+ * multiplier 0 and are floored at 1 — their points are real, they just are not
+ * counted, and rendering a bench full of zeroes would say the wrong thing.
  */
-function PointsChip({ player }: { player: FplSquadPlayer }) {
-  const live = player.live;
-  if (!live) return null;
+/* ── The band's geometry ──
+   SHARED BY BOTH STATES, AND THAT IS THE POINT. Every dimension that decides
+   the band's height lives here, so the scored band and the pending one cannot
+   drift apart. When they were separate, a player yet to kick off rendered no
+   band at all and his card came out shorter than his neighbours' — which on a
+   pitch of fifteen shows up as a ragged row, not as a missing score. Only
+   colour differs between the two; if you add padding or change the type size,
+   do it here or the raggedness comes straight back. */
+const BAND_BASE =
+  "flex w-full items-center justify-center py-[0.4em] font-mono text-[0.95em] font-black leading-none tabular-nums";
 
-  const total = live.points + live.provisionalBonus;
+function PointsBand({ player }: { player: FplSquadPlayer }) {
+  const live = player.live;
+
+  // TWO DIFFERENT PENDINGS, ONE APPEARANCE. Either this player's match has not
+  // kicked off, or FPL has no live row for the pick at all (a transfer it has
+  // only just created, which our nightly ingest has not seen — see
+  // `placeholderFor`). Both mean the same thing to a reader: there is no score
+  // to show yet. They keep separate tooltips because they are not the same
+  // fact, and "no score from FPL" is worth being able to tell apart from
+  // "he plays on Monday" when something looks wrong.
+  if (!live || !player.hasKickedOff) {
+    return (
+      <div
+        title={live ? "Match hasn't kicked off" : "No score from FPL yet"}
+        className={`${BAND_BASE} bg-text-primary/[0.05] text-text-primary/30`}
+      >
+        {/* The em dash matches `fpl-fixture-pill`'s blank-gameweek cell — one
+            "nothing here" glyph on one card. The tooltip carries which. */}
+        —
+      </div>
+    );
+  }
+
+  const raw = live.points + live.provisionalBonus;
+  // 2 for the captain, 3 under Triple Captain, 1 for everyone else.
+  const factor = player.multiplier >= 2 ? player.multiplier : 1;
+  const total = raw * factor;
   const projected = live.provisionalBonus > 0;
 
   const detail = live.breakdown
@@ -111,12 +190,18 @@ function PointsChip({ player }: { player: FplSquadPlayer }) {
     .join(", ");
 
   return (
-    <span
+    // FULL-BLEED, so the band is squared off against the card's own edges and
+    // needs no radius of its own — the card clips it (`overflow-hidden`), which
+    // is also what stops it poking out of the rounded corners. No wrapper and
+    // no horizontal padding: any inset here would leave a sliver of card either
+    // side and turn the rectangle back into a floating chip.
+    <div
       title={
         !live.played
           ? "Yet to play"
           : [
               `${total} point${total === 1 ? "" : "s"}`,
+              factor > 1 ? `${raw} × ${factor} (armband)` : "",
               detail,
               projected
                 ? `includes ${live.provisionalBonus} provisional bonus (${live.bps} BPS)`
@@ -125,14 +210,15 @@ function PointsChip({ player }: { player: FplSquadPlayer }) {
               .filter(Boolean)
               .join(" · ")
       }
-      className={`absolute bottom-[0.35em] right-[0.35em] z-10 flex h-[1.5em] min-w-[1.5em] items-center justify-center rounded-[0.35em] px-[0.3em] font-mono text-[0.8em] font-black leading-none tabular-nums ${
-        live.played
-          ? "bg-bg-primary/85 text-text-primary"
-          : "bg-bg-primary/60 text-text-primary/40"
-      } ${projected ? "ring-1 ring-accent/70" : ""}`}
+      className={`${BAND_BASE} bg-epl-green text-epl-purple ${
+        // `ring-inset`, because a band flush to the card edge has no room for
+        // an outward ring — it would be clipped on both sides and read as two
+        // stray marks rather than an outline.
+        projected ? "ring-1 ring-inset ring-accent" : ""
+      }`}
     >
       {total}
-    </span>
+    </div>
   );
 }
 
@@ -145,6 +231,22 @@ function armbandFor(player: FplSquadPlayer): { text: string; title: string } | n
   if (player.isViceCaptain) return { text: "V", title: "Vice-captain" };
   return null;
 }
+
+/* ── The armband badge ──
+   THE ONE FIXED-PIXEL THING ON THIS CARD, and it is deliberate rather than an
+   oversight. Everything else is sized in `em` off the card's `cqw` root so it
+   scales with the pitch; this is a flat 24px circle with 12px text, so it holds
+   the same physical size whether the pitch is at its 420px floor or its 560px
+   cap. Worth knowing what that costs: at the floor a card is ~80px wide, so the
+   badge takes about 30% of it and reads as prominent. That is the trade — a
+   legible, consistently-sized armband over one that scales politely.
+
+   DARK TEXT ON THE ORANGE, NOT WHITE. `--color-accent` (#FF4F38) is
+   theme-invariant, so the text on it has to be too — `text-bg-primary` would
+   flip to near-white in light mode. White on this orange is 3.3:1, under the
+   4.5:1 floor for 12px text; the fixed near-black is 6.4:1 in both themes. */
+const ARMBAND_CLASS =
+  "absolute left-[0.35em] top-[0.35em] z-10 flex h-6 w-6 items-center justify-center rounded-full bg-accent font-mono text-[12px] font-black leading-none tracking-tight text-[#1A1819]";
 
 export function FplPlayerCard({
   player,
@@ -205,7 +307,7 @@ export function FplPlayerCard({
             <span
               title={armband.title}
               aria-label={armband.title}
-              className="absolute left-[0.35em] top-[0.35em] z-10 flex h-[1.5em] min-w-[1.5em] items-center justify-center rounded-full bg-text-primary px-[0.3em] font-mono text-[0.75em] font-black leading-none text-bg-primary"
+              className={ARMBAND_CLASS}
             >
               {armband.text}
             </span>
@@ -221,12 +323,13 @@ export function FplPlayerCard({
             />
           )}
 
-          {showPoints && <PointsChip player={player} />}
         </div>
 
         <div className="truncate px-[0.4em] py-[0.45em] text-center font-semibold leading-none text-text-primary/85">
           {player.web_name}
         </div>
+
+        {showPoints && <PointsBand player={player} />}
 
         <FplFixturePill fixtures={player.fixtures} />
       </div>
