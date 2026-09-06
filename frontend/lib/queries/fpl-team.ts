@@ -1,12 +1,14 @@
 import { cacheLife, cacheTag } from "next/cache";
 import {
   FplApiError,
-  getCurrentGameweek,
   getEntry,
   getEntryHistory,
+  getEntryTransfers,
+  getEvents,
   getLiveGameweek,
   getPicksOrNull,
   livePoints,
+  pickCurrentEvent,
   valueDelta,
   type FplEntry,
   type FplEntryHistory,
@@ -14,6 +16,7 @@ import {
   type FplLivePlayerPoints,
   type FplPick,
   type FplPicksResponse,
+  type FplTransfer,
 } from "@/lib/fpl";
 import {
   getFplChips,
@@ -229,13 +232,34 @@ export interface FplSquadSummary {
 }
 
 export interface FplSquad {
+  /** The gameweek being VIEWED, which is not always the live one. */
   gameweek: FplEvent;
+  /**
+   * The newest gameweek a squad can be shown for — the switcher's upper bound
+   * and the test for "am I looking at history".
+   *
+   * Not 38: FPL serves picks only once a deadline has passed, so anything
+   * beyond this has no squad to show. Kept beside `gameweek` rather than
+   * re-derived in the component, which would need its own bootstrap read.
+   */
+  latestGameweekId: number;
   entry: FplEntry;
   /** Outfield only, e.g. `"3-4-3"`. */
   formation: string;
   xi: FplSquadPlayer[];
   bench: FplSquadPlayer[];
   summary: FplSquadSummary;
+  /**
+   * Transfers made FOR the gameweek being viewed, oldest first.
+   *
+   * Named `transferMoves` and not `transfers` on purpose: `summary.transfers`
+   * is already the COUNT that FPL reports, and two fields a keystroke apart
+   * meaning a number and a list is how someone renders `[object Object]`.
+   *
+   * Empty is the common case and is not an error — most gameweeks see no
+   * transfer at all.
+   */
+  transferMoves: FplTransferMove[];
   chips: FplChipState[];
   /** The chip active THIS gameweek, if any. */
   activeChip: string | null;
@@ -306,13 +330,39 @@ const POSITION_BY_TYPE: Record<number, string> = {
 // finishes and is then filled in once. An hour's lag on that is fine; a
 // month's is not.
 
-async function _getCurrentGameweekCached(): Promise<FplEvent | null> {
+async function _getEventsCached(): Promise<FplEvent[]> {
   "use cache";
   // Short, because this is what flips at a deadline. Everything downstream
   // keys off it, so staleness here would propagate into every other cache.
   cacheLife("minutes");
   cacheTag("fpl-gameweek");
-  return getCurrentGameweek();
+  // The whole list rather than just the current event: the switcher needs
+  // every gameweek's name and the season's last id, and one cached bootstrap
+  // answers all three questions. `pickCurrentEvent` keeps the "which is now"
+  // rule shared with `getCurrentGameweek` instead of restating it here.
+  return getEvents();
+}
+
+/**
+ * The season's transfers, cached like picks and for the same reason.
+ *
+ * NOT KEYED ON THE GAMEWEEK, because the endpoint is not: one call returns
+ * every transfer of the season, so switching gameweeks re-filters a list we
+ * already hold rather than making a request. That is the main argument for
+ * this endpoint over `transfers-latest/`, which is per-gameweek AND needs a
+ * cookie.
+ *
+ * `hours` rather than `minutes`: a transfer is only ever displayed for a
+ * gameweek whose deadline has passed, and those are frozen — the same
+ * immutability that lets picks sit in an hour-long cache. New transfers append
+ * to the end of the list for the UPCOMING gameweek, which this page never
+ * renders, so an hour of lag on them is invisible.
+ */
+async function _getTransfersCached(managerId: number): Promise<FplTransfer[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`fpl-team-${managerId}`);
+  return getEntryTransfers(managerId);
 }
 
 async function _getPicksCached(
@@ -544,26 +594,74 @@ function resolveChips(
 
 // ─── Entry point ────────────────────────────────────────────────────────────
 
-async function assemble(managerId: number): Promise<FplSquadResult> {
+async function assemble(
+  managerId: number,
+  requestedGameweek?: number,
+): Promise<FplSquadResult> {
   // Resolved first and on its own, because it is the key everything else is
   // cached under. Cheap: its own cache absorbs the bootstrap fetch.
-  const gameweek = await _getCurrentGameweekCached();
-  if (!gameweek) {
+  const allEvents = await _getEventsCached();
+  const latest = pickCurrentEvent(allEvents);
+  if (!latest) {
     // No current and no next event. A broken bootstrap payload rather than a
     // state worth rendering, so let it fail and be retried.
     throw new Error("FPL bootstrap returned no current or next gameweek");
   }
 
-  const [meta, picks] = await Promise.all([
+  // WHICH GAMEWEEK THIS RENDER IS ABOUT.
+  //
+  // Clamped rather than rejected, and that is deliberate: `?gw=` is in a URL a
+  // user can type, share and mangle. A 99 is a request for the newest squad and
+  // a 0 is a request for the first, so both resolve to something rather than
+  // erroring — and the switcher never generates either, so the clamp only fires
+  // on hand-edited input.
+  //
+  // THE CEILING IS `latest`, NOT 38. FPL will not serve picks for a gameweek
+  // whose deadline has not passed (that squad is still a private draft), so a
+  // request for a future week could only ever produce the `not_locked` state.
+  // Clamping means a stale link from last week lands on this week's team
+  // instead of on a message about a deadline that has already gone.
+  const target =
+    requestedGameweek === undefined || !Number.isFinite(requestedGameweek)
+      ? latest.id
+      : Math.min(Math.max(Math.trunc(requestedGameweek), 1), latest.id);
+
+  // Falls back to `latest` only if bootstrap has no event with that id, which
+  // the clamp above already makes unreachable — belt and braces so a future
+  // change to the clamp cannot produce an undefined gameweek.
+  const gameweek = allEvents.find((e) => e.id === target) ?? latest;
+
+  const [meta, picks, allTransfers] = await Promise.all([
     _getManagerMetaCached(managerId),
     _getPicksCached(managerId, gameweek.id),
+    _getTransfersCached(managerId),
   ]);
 
   if (!meta) return { state: "unknown_manager" };
   if (!picks) return { state: "not_locked", gameweek };
 
   const { entry, history } = meta;
-  const elementIds = picks.picks.map((p) => p.element);
+
+  // Oldest first: FPL returns newest-first, but the panel reads as a list of
+  // things that happened, and a reader goes down it in the order they were
+  // done. Filtered to the viewed gameweek before sorting so a season of
+  // transfers never gets ordered for the sake of two rows.
+  const gwTransfers = allTransfers
+    .filter((t) => t.event === gameweek.id)
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+
+  // ONE PLAYER LOOKUP FOR BOTH JOBS. The transferred-OUT player is by
+  // definition not in this gameweek's squad, so resolving him needs his id in
+  // the same request — a second RPC call would be a second round trip for
+  // data the first one could have carried. Deduped because a player
+  // transferred in is in the squad too, and asking for him twice would widen
+  // the query for nothing.
+  const elementIds = [
+    ...new Set([
+      ...picks.picks.map((p) => p.element),
+      ...gwTransfers.flatMap((t) => [t.element_in, t.element_out]),
+    ]),
+  ];
 
   // The pill window: this gameweek and the next two.
   const events = [gameweek.id, gameweek.id + 1, gameweek.id + 2];
@@ -620,12 +718,19 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
         isViceCaptain: pick.is_vice_captain,
         isStarter: pick.position <= 11,
         isKnown: row !== undefined,
-        fixtures: row
-          ? fixturesForClub(fixturesByClub, row.fpl_team_code, events)
-          : [],
+        fixtures,
         // Keyed on the pick's own element id, not the resolved row's — a
         // placeholder pick has no row but FPL is already scoring it.
         live: liveByElement.get(pick.element) ?? null,
+        // Only this gameweek's legs: `fixtures` also carries the next two
+        // gameweeks for the pill strip, and a fixture eight days out saying
+        // "not started" is not the question being asked.
+        hasKickedOff: fixtures.some(
+          (f) =>
+            f.eventId === gameweek.id &&
+            f.kickoffTime !== null &&
+            Date.parse(f.kickoffTime) <= now,
+        ),
       };
     });
 
@@ -697,14 +802,30 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
     0,
   );
 
+  // Costs come off the TRANSFER, not off the player row, so a historical
+  // gameweek shows the price paid rather than today's — see FplTransferSide.
+  const side = (elementId: number, tenths: number): FplTransferSide => ({
+    elementId,
+    player: rowByElement.get(elementId) ?? null,
+    cost: tenths / 10,
+  });
+
+  const transferMoves: FplTransferMove[] = gwTransfers.map((t) => ({
+    playerIn: side(t.element_in, t.element_in_cost),
+    playerOut: side(t.element_out, t.element_out_cost),
+    time: t.time,
+  }));
+
   return {
     state: "ok",
     squad: {
       gameweek,
+      latestGameweekId: latest.id,
       entry,
       formation,
       xi,
       bench,
+      transferMoves,
       summary: {
         gameweekPoints: pick(entry.summary_event_points, h.points),
         totalPoints: pick(entry.summary_overall_points, h.total_points),
@@ -734,9 +855,17 @@ async function assemble(managerId: number): Promise<FplSquadResult> {
  * absences — deadline not passed, manager id wrong — are their own states and
  * are reached on the success path.
  */
-export async function getFplSquad(managerId: number): Promise<FplSquadResult> {
+export async function getFplSquad(
+  managerId: number,
+  /**
+   * Which gameweek to render. Omit for the newest one, which is what the page
+   * does when no `?gw=` is in the URL. Out-of-range values are clamped rather
+   * than rejected — see the note in `assemble`.
+   */
+  gameweek?: number,
+): Promise<FplSquadResult> {
   return safeFallback(
-    () => assemble(managerId),
+    () => assemble(managerId, gameweek),
     { state: "unavailable" },
     "getFplSquad",
   );

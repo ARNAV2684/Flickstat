@@ -10,6 +10,7 @@ import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
 import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
 import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
+import { FplTransfersPanel } from "@/components/fantasy/fpl-transfers-panel";
 import { getProfile } from "@/lib/auth/dal";
 import { getFplSquad } from "@/lib/queries/fpl-team";
 
@@ -141,6 +142,9 @@ async function Squad({
             better thing to meet directly under the pitch than a flag list. */}
         <div className="order-2 lg:order-none">
           <FplGameweekPanel squad={squad} />
+          {/* Directly under the gameweek numbers, because a transfer hit is one
+              of them — it comes straight off the score in the panel above. */}
+          <FplTransfersPanel squad={squad} />
         </div>
 
         <div className={`order-1 lg:order-none ${PITCH_WIDTH}`}>
@@ -202,11 +206,30 @@ function SquadFallback() {
   );
 }
 
-export default function FantasyTeamPage() {
+/**
+ * THE SEARCH PARAMS PROMISE IS PASSED IN UNAWAITED, AND THAT IS LOAD-BEARING.
+ *
+ * `searchParams` is uncached data. Awaiting it here — outside the boundary —
+ * makes the whole route block on it before anything can paint, which
+ * `cacheComponents` rejects outright at build time:
+ *
+ *   Error: Route "/fantasy/team": Uncached data was accessed outside of
+ *   <Suspense>. This delays the entire page from rendering.
+ *
+ * So the promise crosses the boundary and is awaited by `Squad`, where the
+ * fallback is already covering the wait. This is the same reason the page
+ * cannot use `export const dynamic = "force-dynamic"` — Suspense is the
+ * mechanism here, and it has to actually contain every uncached read.
+ */
+export default function FantasyTeamPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ gw?: string }>;
+}) {
   return (
     <div className="py-6 md:py-8">
       <Suspense fallback={<SquadFallback />}>
-        <Squad />
+        <Squad searchParams={searchParams} />
       </Suspense>
     </div>
   );

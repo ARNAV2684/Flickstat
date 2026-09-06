@@ -154,7 +154,7 @@ const STATUS_DOT: Record<string, { className: string; label: string }> = {
    colour differs between the two; if you add padding or change the type size,
    do it here or the raggedness comes straight back. */
 const BAND_BASE =
-  "flex w-full items-center justify-center py-[0.4em] font-mono text-[0.95em] font-black leading-none tabular-nums";
+  "flex w-full items-center justify-center py-[0.4em] font-mono text-[1em] font-black leading-none tabular-nums";
 
 function PointsBand({ player }: { player: FplSquadPlayer }) {
   const live = player.live;
