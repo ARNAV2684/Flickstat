@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
 import { FplDeadline } from "@/components/fantasy/fpl-deadline";
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
+import { FplGameweekSwitcher } from "@/components/fantasy/fpl-gameweek-switcher";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
 import { FplPitch } from "@/components/fantasy/fpl-pitch";
 import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
@@ -60,7 +61,18 @@ export const metadata: Metadata = {
 const PITCH_WIDTH =
   "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
 
-async function Squad() {
+async function Squad({
+  searchParams,
+}: {
+  searchParams: Promise<{ gw?: string }>;
+}) {
+  // Inside the boundary on purpose — see the note on the default export.
+  // `Number.parseInt` on junk yields NaN, which `assemble` treats as "no
+  // preference", so `?gw=banana` renders the current gameweek rather than
+  // erroring. Out-of-range numbers are clamped there too.
+  const { gw } = await searchParams;
+  const gameweek = gw === undefined ? undefined : Number.parseInt(gw, 10);
+
   const profile = await getProfile();
   const managerId = profile?.fpl_manager_id ?? null;
 
@@ -77,7 +89,7 @@ async function Squad() {
     );
   }
 
-  const result = await getFplSquad(managerId);
+  const result = await getFplSquad(managerId, gameweek);
 
   if (result.state === "unknown_manager") {
     return (
@@ -132,6 +144,13 @@ async function Squad() {
         </div>
 
         <div className={`order-1 lg:order-none ${PITCH_WIDTH}`}>
+          {/* Inside the pitch column rather than above the whole grid, so it
+              tracks the pitch's width at every breakpoint instead of spanning
+              the side panels — the thing it steps through is the squad. */}
+          <FplGameweekSwitcher
+            current={squad.gameweek.id}
+            latest={squad.latestGameweekId}
+          />
           <FplPitch
             bench={
               <FplSquadBench bench={squad.bench} showPoints={squad.summary.hasLivePoints} />
