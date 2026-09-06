@@ -9,8 +9,10 @@ import { clearFplManagerId, saveFplManagerId } from "@/lib/actions/fantasy";
  *
  * Same shape as the username editor on the account page — a transition around
  * a Server Action that returns a result object, with the error rendered inline
- * rather than thrown. On success it goes back to /fantasy and refreshes so the
- * page picks up the newly linked team from the server.
+ * rather than thrown. On success it goes to /fantasy/team and refreshes so the
+ * squad is read with the newly linked id rather than the one from the render
+ * that produced this form. `getProfile` is memoized per render pass only, so
+ * the refresh is enough — there is no persistent cache to bust.
  *
  * inputMode="numeric" (not type="number"): this is a digit string, not a
  * quantity — type="number" would bring spinners and scroll-to-change with it,
@@ -27,7 +29,11 @@ export function ManagerIdForm({ current }: { current: number | null }) {
     startTransition(async () => {
       const res = await saveFplManagerId(formData);
       if (res.ok) {
-        router.push("/fantasy");
+        // Straight to the squad, not back to /fantasy. The user came here to
+        // link a team and the team is the payoff — and /fantasy would now
+        // bounce them here anyway, so going via it would cost a second
+        // navigation to reach the same place.
+        router.push("/fantasy/team");
         router.refresh();
       } else {
         setError(res.error);
