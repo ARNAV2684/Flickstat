@@ -68,6 +68,18 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "lh3.googleusercontent.com",
       },
+      {
+        // FPL's own player cut-outs — the FALLBACK behind our hosted headshots
+        // on the squad cards at /fantasy/team, for picks we have no `players`
+        // row for. Scoped to the players path: this host also serves club
+        // badges, kit renders and editorial imagery we have no reason to proxy.
+        //
+        // Missing photos there come back 403 rather than 404 — see
+        // components/fantasy/fpl-player-photo.tsx.
+        protocol: "https",
+        hostname: "resources.premierleague.com",
+        pathname: "/premierleague/photos/players/**",
+      },
     ],
   },
 };

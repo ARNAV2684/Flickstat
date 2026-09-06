@@ -1,0 +1,674 @@
+import { cacheLife, cacheTag } from "next/cache";
+import {
+  FplApiError,
+  getCurrentGameweek,
+  getEntry,
+  getEntryHistory,
+  getLiveGameweek,
+  getPicksOrNull,
+  livePoints,
+  valueDelta,
+  type FplEntry,
+  type FplEntryHistory,
+  type FplEvent,
+  type FplLivePlayerPoints,
+  type FplPick,
+  type FplPicksResponse,
+} from "@/lib/fpl";
+import {
+  getFplChips,
+  getFplFixtureTicker,
+  getFplPlayersByElementIds,
+  type FplChipDefinition,
+  type FplSquadPlayerRow,
+} from "./fpl";
+import { safeFallback } from "./safe-cache";
+
+/**
+ * The signed-in manager's squad, assembled.
+ *
+ * One exported function — `getFplSquad(managerId)` — returning one view model,
+ * so the page awaits a single thing and every join, split and derivation lives
+ * here rather than in a component.
+ *
+ *
+ * FIVE SOURCES, FIVE CACHE LIFETIMES, AND THAT IS THE WHOLE DESIGN.
+ *
+ *   gameweek       minutes      flips at a deadline; the key everything else uses
+ *   picks          hours        IMMUTABLE once the deadline passes (see below)
+ *   entry+history  minutes      points, ranks and value move while matches play
+ *   live scoring   minutes/max  per-player points; `max` once `data_checked`
+ *   our own RPCs   max          player rows, fixtures, chips — the nightly ingest
+ *
+ * Live scoring is the one keyed on the GAMEWEEK alone rather than the manager,
+ * because `event/{gw}/live/` scores every element in the game — so one entry
+ * serves every user on the site.
+ *
+ * THE FACT THAT DRIVES ALL OF IT: a gameweek's picks are frozen at its
+ * deadline. A manager editing their team in the FPL app is editing the NEXT
+ * gameweek — `entry/{id}/event/3/picks/` keeps serving the GW3 squad,
+ * unchanged, until GW4's deadline. So the squad is immutable for a week while
+ * the scoreboard beside it moves every few minutes, and the two cannot share
+ * a lifetime.
+ *
+ * The player rows keep the house `cacheLife("max")` + `cacheTag("fpl")` (in
+ * ./fpl) because the nightly pipeline busts that tag when prices move.
+ *
+ * This function is NOT itself cached. Every input already is, at the lifetime
+ * it deserves, and wrapping them in one more cache would collapse four
+ * lifetimes into whichever was shortest. What is left here is a merge over
+ * fifteen items.
+ *
+ *
+ * WHY CACHING PER-MANAGER DATA ON THE SERVER IS SAFE HERE.
+ *
+ * `managerId` is a function argument, so it is part of the cache key and one
+ * manager can never be served another's squad. The runtime read that produces
+ * it (the session, the profile row) happens in the page, OUTSIDE the cache —
+ * which is what Next's own guidance recommends over `"use cache: private"`,
+ * and `"use cache: private"` would not work anyway: it is experimental and
+ * stores nothing on the server.
+ *
+ * It is also worth being clear that none of this is secret. `entry/{id}/` and
+ * its picks are public endpoints — anyone can read any manager's team. The id
+ * is the only thing tying it to our user, and it never leaves the key.
+ */
+
+// ─── View model ─────────────────────────────────────────────────────────────
+
+/** A fixture as the card's pill renders it. */
+export interface FplPillFixture {
+  eventId: number;
+  /** Null for a BLANK gameweek — the club has no fixture that week. Render an
+   *  explicit dash: an omitted cell reads as a loading bug. */
+  opponentShort: string | null;
+  isHome: boolean | null;
+  /** FPL's own 1–5. Lower is easier. Null alongside a blank. */
+  difficulty: number | null;
+  finished: boolean;
+}
+
+export interface FplSquadPlayer extends FplSquadPlayerRow {
+  /** 1–11 starters in pitch order, 12–15 bench in substitution order. */
+  position: number;
+  /** 0 benched · 1 playing · 2 captain · 3 captain under Triple Captain. */
+  multiplier: number;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+  isStarter: boolean;
+  /** Whether FPL knows this player at all — false for a pick our nightly
+   *  ingest has not seen yet. See `placeholderFor`. */
+  isKnown: boolean;
+  fixtures: FplPillFixture[];
+  /**
+   * What this player has scored in the gameweek being viewed, including bonus
+   * projected from BPS where a fixture has not settled.
+   *
+   * Null when the live payload has no row for the element — a pick FPL has
+   * only just created — or when the live call failed. Absent is not zero, and
+   * the card renders no badge rather than a false 0.
+   */
+  live: FplLivePlayerPoints | null;
+}
+
+export type FplChipStatus =
+  /** In its window, not yet played. */
+  | "available"
+  /** Played, in this window. `usedInEvent` says when. */
+  | "used"
+  /** Its window has not started — a second-half chip before GW20. */
+  | "upcoming"
+  /** Its window closed unused. A first-half wildcard is gone after GW19. */
+  | "expired";
+
+export interface FplChipState {
+  chipId: number;
+  /** FPL's own key: `wildcard` | `freehit` | `bboost` | `3xc`. */
+  name: string;
+  /** Display name, falling back to `name` for a chip we have not met. */
+  label: string;
+  chipType: string;
+  startEvent: number;
+  stopEvent: number;
+  /** 1 = first half of the season, 2 = second. */
+  half: 1 | 2;
+  status: FplChipStatus;
+  usedInEvent: number | null;
+}
+
+/** The KPI strip above the pitch. Money is in £m, ready to `toFixed(1)`. */
+export interface FplSquadSummary {
+  gameweekPoints: number;
+  totalPoints: number;
+  gameweekRank: number | null;
+  overallRank: number | null;
+  /** In the bank. */
+  bank: number;
+  /** FPL's "team value" — INCLUDES the bank. */
+  teamValue: number;
+  /** What the eleven-plus-four actually cost: `teamValue - bank`. */
+  squadCost: number;
+  /**
+   * Change in team value since last gameweek, in £m. Null when there is no
+   * previous gameweek to compare against (GW1, or a late joiner) — render no
+   * arrow at all rather than a flat one, which would assert "unchanged".
+   */
+  valueDelta: number | null;
+  transfers: number;
+  /** Points deducted for those transfers. Already negative in spirit: FPL
+   *  sends 4 for a -4 hit. */
+  transfersCost: number;
+  pointsOnBench: number;
+  /**
+   * Bonus the XI is in line for but FPL has not awarded yet, weighted by
+   * multiplier. 0 once every fixture in the gameweek has settled.
+   *
+   * SEPARATE FROM `gameweekPoints` ON PURPOSE. That figure is FPL's own, and
+   * folding a projection into it would put a number on the page that disagrees
+   * with the FPL app for no visible reason. Shown beside it as pending instead.
+   */
+  provisionalBonusPoints: number;
+  /**
+   * Whether any of the fifteen has taken the field yet. False between the
+   * deadline and the first kick-off, when every score is a true 0 and a pitch
+   * full of zeroes would read as a loading failure.
+   */
+  hasLivePoints: boolean;
+}
+
+export interface FplSquad {
+  gameweek: FplEvent;
+  entry: FplEntry;
+  /** Outfield only, e.g. `"3-4-3"`. */
+  formation: string;
+  xi: FplSquadPlayer[];
+  bench: FplSquadPlayer[];
+  summary: FplSquadSummary;
+  chips: FplChipState[];
+  /** The chip active THIS gameweek, if any. */
+  activeChip: string | null;
+}
+
+/**
+ * Every state the page has to render, as a discriminated union rather than a
+ * nullable squad. The four map one-to-one onto Phase 6's four states; the
+ * fifth ("no manager id linked") is settled by the page before it calls here,
+ * because there is nothing to fetch.
+ */
+export type FplSquadResult =
+  | { state: "ok"; squad: FplSquad }
+  /** Deadline not passed — FPL will not serve picks yet. Not an error. */
+  | { state: "not_locked"; gameweek: FplEvent }
+  /** The stored manager id does not exist. Offer a relink. */
+  | { state: "unknown_manager" }
+  /** Something actually failed. */
+  | { state: "unavailable" };
+
+// ─── Chip display ───────────────────────────────────────────────────────────
+
+/**
+ * FPL's chip keys are not presentable. Unknown keys fall through to the raw
+ * name rather than being dropped, so a chip FPL adds mid-season shows up
+ * looking slightly wrong instead of silently missing from the rail.
+ */
+const CHIP_LABELS: Record<string, string> = {
+  wildcard: "Wildcard",
+  freehit: "Free Hit",
+  bboost: "Bench Boost",
+  "3xc": "Triple Captain",
+};
+
+/** GKP/DEF/MID/FWD from FPL's bare 1–4, for picks we cannot resolve. */
+const POSITION_BY_TYPE: Record<number, string> = {
+  1: "GKP",
+  2: "DEF",
+  3: "MID",
+  4: "FWD",
+};
+
+// ─── Live half ──────────────────────────────────────────────────────────────
+//
+// THREE CACHES, BECAUSE THE THREE THINGS CHANGE AT THREE DIFFERENT RATES.
+//
+// The one that governs everything: **once a gameweek's deadline passes, its
+// picks are FROZEN.** A manager editing their team in the FPL app is editing
+// the NEXT gameweek; `entry/{id}/event/3/picks/` keeps serving the GW3 squad,
+// unchanged, until GW4's deadline. The squad is immutable for the whole week.
+//
+// What does keep moving inside a locked gameweek is points and ranks — so the
+// squad and the scoreboard cannot share a cache lifetime.
+//
+//   gameweek     minutes   flips at the deadline; everything else keys off it
+//   picks        hours     immutable once locked — see below
+//   entry+history minutes  points, ranks and value move while matches play
+//
+// PICKS ARE KEYED ON (manager, gameweek), AND THAT KEY IS THE INVALIDATION.
+// When the deadline passes and `is_current` moves to GW4, the key changes, so
+// a GW4 request cannot be served a cached GW3 squad no matter how long the
+// entry lives. The earlier version of this file resolved the gameweek INSIDE a
+// manager-only cache, which meant exactly that bug: for up to an hour after a
+// deadline it would serve the previous week's team.
+//
+// `hours` (revalidate 1h, expire 1 day) rather than `max`, despite the
+// immutability, for one reason: `automatic_subs` is empty until the gameweek
+// finishes and is then filled in once. An hour's lag on that is fine; a
+// month's is not.
+
+async function _getCurrentGameweekCached(): Promise<FplEvent | null> {
+  "use cache";
+  // Short, because this is what flips at a deadline. Everything downstream
+  // keys off it, so staleness here would propagate into every other cache.
+  cacheLife("minutes");
+  cacheTag("fpl-gameweek");
+  return getCurrentGameweek();
+}
+
+async function _getPicksCached(
+  managerId: number,
+  gameweek: number,
+): Promise<FplPicksResponse | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`fpl-team-${managerId}`);
+  // Null here means the deadline has not passed. Every other failure throws.
+  return getPicksOrNull(managerId, gameweek);
+}
+
+/**
+ * Profile and season history. Null when the manager id does not exist.
+ *
+ * Short-lived on purpose: `history.current` is where the summary bar's points
+ * and ranks come from, and those move while matches are being played.
+ */
+async function _getManagerMetaCached(
+  managerId: number,
+): Promise<{ entry: FplEntry; history: FplEntryHistory } | null> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(`fpl-team-${managerId}`);
+
+  const [entry, history] = await Promise.all([
+    // A 404 here is the "wrong manager id" state, not a failure. Every other
+    // error still propagates.
+    getEntry(managerId).catch((e: unknown) => {
+      if (e instanceof FplApiError && e.isNotFound) return null;
+      throw e;
+    }),
+    getEntryHistory(managerId).catch((e: unknown) => {
+      if (e instanceof FplApiError && e.isNotFound) return null;
+      throw e;
+    }),
+  ]);
+
+  if (!entry || !history) return null;
+  return { entry, history };
+}
+
+/*
+ * LIVE POINTS — THE FOURTH SOURCE, AND THE ONLY ONE NOT KEYED ON THE MANAGER.
+ *
+ * `event/{gw}/live/` scores every element in the game, so one cache entry per
+ * gameweek serves every user on the site. Keying it on the manager as well
+ * would fetch the same ~460 KB payload once per person for identical data —
+ * which is exactly why the reduction to `FplLivePlayerPoints` happens inside
+ * the service, before this boundary.
+ *
+ * TWO LIFETIMES, PICKED ON `data_checked`. Once FPL confirms a gameweek's
+ * scores and bonus, the payload is frozen for good — and `is_current` keeps
+ * pointing at that gameweek for the several days until the next deadline. A
+ * single short lifetime would re-fetch half a megabyte every minute, for a
+ * week, to be told nothing changed.
+ *
+ * `minutes` (revalidate 60s) rather than `seconds` (revalidate 1s) for the live
+ * case: a second-by-second revalidation of a payload this size would hammer a
+ * third-party origin for a page whose numbers FPL itself only moves every
+ * minute or two.
+ */
+
+async function _getLivePointsInProgress(
+  gameweek: number,
+): Promise<FplLivePlayerPoints[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("fpl-live");
+  return getLiveGameweek(gameweek);
+}
+
+async function _getLivePointsSettled(
+  gameweek: number,
+): Promise<FplLivePlayerPoints[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl-live");
+  return getLiveGameweek(gameweek);
+}
+
+/**
+ * Live scoring, or an empty list.
+ *
+ * SEPARATELY TOLERANT OF FAILURE, unlike every other input here. A live-points
+ * outage must not take the pitch down with it: the squad, its fixtures and its
+ * chips are all still perfectly renderable without a single score. So this one
+ * gets its own `safeFallback` rather than being allowed to reach the outer one,
+ * which would turn the whole page into `unavailable`.
+ */
+async function getLivePoints(gameweek: FplEvent): Promise<FplLivePlayerPoints[]> {
+  return safeFallback(
+    () =>
+      gameweek.data_checked
+        ? _getLivePointsSettled(gameweek.id)
+        : _getLivePointsInProgress(gameweek.id),
+    [],
+    "getLivePoints",
+  );
+}
+
+// ─── Merge ──────────────────────────────────────────────────────────────────
+
+/**
+ * A stand-in for a pick we hold no player row for.
+ *
+ * FPL lists a transfer the moment it happens; our `raw_fpl_elements` is a
+ * nightly snapshot. So a player signed and picked today resolves to nothing,
+ * and dropping him would leave a hole in the user's own eleven — the same
+ * failure the LEFT JOIN in migration 0117 exists to prevent, one layer up.
+ *
+ * The pick itself carries `element_type`, so the placeholder still lands in the
+ * right row of the pitch. `isKnown: false` lets the card render it plainly
+ * instead of pretending to a name and a price it does not have.
+ */
+function placeholderFor(pick: FplPick): FplSquadPlayerRow {
+  return {
+    fpl_element_id: pick.element,
+    fpl_code: 0,
+    fpl_team_code: 0,
+    // No club resolved, so no club colour. The card falls back to a neutral
+    // wash rather than picking one — a red gradient on an unidentified player
+    // would assert a club we do not know.
+    team_colour: null,
+    lens_player_id: null,
+    slug: null,
+    player_name: null,
+    web_name: "Unknown",
+    photo_url: null,
+    club: "",
+    club_short: "",
+    badge_url: null,
+    position_short: POSITION_BY_TYPE[pick.element_type] ?? "",
+    price: 0,
+    total_points: 0,
+    form: null,
+    points_per_game: null,
+    minutes: 0,
+    starts: 0,
+    goals: 0,
+    assists: 0,
+    expected_goals: null,
+    expected_assists: null,
+    expected_goal_involvements: null,
+    defensive_contribution: null,
+    ownership: null,
+    transfers_in_event: null,
+    transfers_out_event: null,
+    status: "a",
+    news: null,
+    chance_next: null,
+    penalties_order: null,
+    freekicks_order: null,
+    corners_order: null,
+    next_opponent: null,
+    next_is_home: null,
+    next_difficulty: null,
+  };
+}
+
+/**
+ * Fixtures for one club across a gameweek window, one entry per gameweek.
+ *
+ * Blanks and doubles are both real and both handled: a gameweek with no
+ * fixture yields a single entry with a null opponent, and a DOUBLE gameweek
+ * yields two entries for the same `eventId`. That is why the return is a flat
+ * list rather than a fixed-length tuple — assuming three would quietly drop the
+ * second leg of a double, which is exactly the bug migration 0108's primary key
+ * was chosen to avoid at the storage layer.
+ */
+function fixturesForClub(
+  byClub: Map<number, FplPillFixture[]>,
+  teamCode: number,
+  events: number[],
+): FplPillFixture[] {
+  const rows = byClub.get(teamCode) ?? [];
+  return events.flatMap((eventId) => {
+    const matching = rows.filter((r) => r.eventId === eventId);
+    if (matching.length > 0) return matching;
+    return [
+      { eventId, opponentShort: null, isHome: null, difficulty: null, finished: false },
+    ];
+  });
+}
+
+/** Resolve every chip's state for the gameweek being viewed. */
+function resolveChips(
+  definitions: FplChipDefinition[],
+  history: FplEntryHistory,
+  currentEvent: number,
+): FplChipState[] {
+  return definitions.map((def) => {
+    // A chip is spent only within the window it was played in — the same name
+    // in the other half is a different, still-available chip.
+    const play = (history.chips ?? []).find(
+      (c) =>
+        c.name === def.name &&
+        c.event >= def.start_event &&
+        c.event <= def.stop_event,
+    );
+
+    let status: FplChipStatus;
+    if (play) status = "used";
+    else if (currentEvent < def.start_event) status = "upcoming";
+    else if (currentEvent > def.stop_event) status = "expired";
+    else status = "available";
+
+    return {
+      chipId: def.chip_id,
+      name: def.name,
+      label: CHIP_LABELS[def.name] ?? def.name,
+      chipType: def.chip_type,
+      startEvent: def.start_event,
+      stopEvent: def.stop_event,
+      half: def.start_event < 20 ? 1 : 2,
+      status,
+      usedInEvent: play?.event ?? null,
+    };
+  });
+}
+
+// ─── Entry point ────────────────────────────────────────────────────────────
+
+async function assemble(managerId: number): Promise<FplSquadResult> {
+  // Resolved first and on its own, because it is the key everything else is
+  // cached under. Cheap: its own cache absorbs the bootstrap fetch.
+  const gameweek = await _getCurrentGameweekCached();
+  if (!gameweek) {
+    // No current and no next event. A broken bootstrap payload rather than a
+    // state worth rendering, so let it fail and be retried.
+    throw new Error("FPL bootstrap returned no current or next gameweek");
+  }
+
+  const [meta, picks] = await Promise.all([
+    _getManagerMetaCached(managerId),
+    _getPicksCached(managerId, gameweek.id),
+  ]);
+
+  if (!meta) return { state: "unknown_manager" };
+  if (!picks) return { state: "not_locked", gameweek };
+
+  const { entry, history } = meta;
+  const elementIds = picks.picks.map((p) => p.element);
+
+  // The pill window: this gameweek and the next two.
+  const events = [gameweek.id, gameweek.id + 1, gameweek.id + 2];
+
+  const [rows, ticker, chipDefs, live] = await Promise.all([
+    getFplPlayersByElementIds(elementIds),
+    getFplFixtureTicker(events[0], events[events.length - 1]),
+    getFplChips(),
+    getLivePoints(gameweek),
+  ]);
+
+  const liveByElement = new Map(live.map((l) => [l.element, l]));
+
+  const rowByElement = new Map(rows.map((r) => [r.fpl_element_id, r]));
+
+  // Grouped on the stable club CODE, never on the club name — see the note on
+  // FplFixture.fpl_team_code and migration 0118.
+  const fixturesByClub = new Map<number, FplPillFixture[]>();
+  for (const f of ticker) {
+    const list = fixturesByClub.get(f.fpl_team_code) ?? [];
+    list.push({
+      eventId: f.event_id,
+      opponentShort: f.opponent_short,
+      isHome: f.is_home,
+      difficulty: f.difficulty,
+      finished: f.finished,
+    });
+    fixturesByClub.set(f.fpl_team_code, list);
+  }
+
+  const players: FplSquadPlayer[] = picks.picks
+    // FPL's own `position` is the order. Sorting by anything of ours would
+    // throw away the bench ordering, which decides who comes on first.
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((pick) => {
+      const row = rowByElement.get(pick.element);
+      const resolved = row ?? placeholderFor(pick);
+      return {
+        ...resolved,
+        position: pick.position,
+        multiplier: pick.multiplier,
+        isCaptain: pick.is_captain,
+        isViceCaptain: pick.is_vice_captain,
+        isStarter: pick.position <= 11,
+        isKnown: row !== undefined,
+        fixtures: row
+          ? fixturesForClub(fixturesByClub, row.fpl_team_code, events)
+          : [],
+        // Keyed on the pick's own element id, not the resolved row's — a
+        // placeholder pick has no row but FPL is already scoring it.
+        live: liveByElement.get(pick.element) ?? null,
+      };
+    });
+
+  const xi = players.filter((p) => p.isStarter);
+  const bench = players.filter((p) => !p.isStarter);
+
+  // Outfield only, counted off the XI. Counting all fifteen would make every
+  // squad the same 2-5-5-3; including the keeper would read as "1-3-4-3".
+  //
+  // Counted from the resolved rows' `position_short` rather than the pick's
+  // `element_type`, so a placeholder counts too — its position comes from the
+  // pick either way, and a formation that silently omits an unresolved player
+  // would not add up to ten.
+  const formation = ["DEF", "MID", "FWD"]
+    .map((pos) => xi.filter((p) => p.position_short === pos).length)
+    .join("-");
+
+  // THE SCOREBOARD COMES FROM `history`, NOT FROM `picks.entry_history`.
+  //
+  // The two carry the same shape and the same numbers, but they now sit in
+  // caches with very different lifetimes: picks is held for an hour because the
+  // squad cannot change, while history is held for a minute because points and
+  // ranks move as matches are played. Reading points off the long-cached copy
+  // would freeze the scoreboard for an hour mid-gameweek — the exact bug the
+  // split exists to avoid.
+  //
+  // Falls back to the picks copy for one real case: immediately after a
+  // deadline, before `history.current` has a row for the new gameweek. That
+  // copy is freshly fetched at that moment anyway, so the fallback is accurate
+  // rather than merely safe.
+  const h =
+    (history.current ?? []).find((r) => r.event === gameweek.id) ??
+    picks.entry_history;
+  const deltaTenths = valueDelta(history, gameweek.id);
+
+  // POINTS AND RANKS COME FROM `entry`, NOT FROM `history`, AND THAT IS A FIX.
+  //
+  // The two are supposed to agree and do not while a gameweek is being played.
+  // Verified in GW3 with eight of ten fixtures finished: `history.current`
+  // reported 3 points and 176 total, while `entry` reported 39 and 212 — and 39
+  // is what summing this squad's live per-player points gives, to the point.
+  // The page was showing a number an order of magnitude too small for most of
+  // every match day.
+  //
+  // Guarded on `current_event` rather than used unconditionally: the `summary_*`
+  // fields describe whichever gameweek FPL considers current, so if that ever
+  // disagreed with the gameweek we are rendering they would be about the wrong
+  // week entirely. History is the correct source then, and the fallback.
+  //
+  // MONEY, TRANSFERS AND THE VALUE DELTA STAY ON `history`. `entry` has no
+  // equivalent for them beyond `last_deadline_*`, which is a different quantity
+  // — and those figures were verified to agree between the two sources anyway,
+  // because they are fixed at the deadline rather than moving with the matches.
+  const liveScoreboard = entry.current_event === gameweek.id;
+  const pick = <T,>(fresh: T | null | undefined, stale: T): T =>
+    liveScoreboard && fresh !== null && fresh !== undefined ? fresh : stale;
+
+  // Bench points recomputed from live data for the same reason, since
+  // `h.points_on_bench` lags with the rest of the history row. Ignores the
+  // multiplier deliberately: under Bench Boost these points are already counted
+  // in the gameweek total, and "points on the bench" still means what the four
+  // substitutes scored.
+  const benchLive = players
+    .filter((p) => !p.isStarter)
+    .reduce((sum, p) => sum + (p.live ? livePoints(p.live) : 0), 0);
+
+  const provisionalBonusPoints = xi.reduce(
+    (sum, p) => sum + (p.live?.provisionalBonus ?? 0) * p.multiplier,
+    0,
+  );
+
+  return {
+    state: "ok",
+    squad: {
+      gameweek,
+      entry,
+      formation,
+      xi,
+      bench,
+      summary: {
+        gameweekPoints: pick(entry.summary_event_points, h.points),
+        totalPoints: pick(entry.summary_overall_points, h.total_points),
+        gameweekRank: pick(entry.summary_event_rank, h.rank),
+        overallRank: pick(entry.summary_overall_rank, h.overall_rank),
+        bank: h.bank / 10,
+        teamValue: h.value / 10,
+        squadCost: (h.value - h.bank) / 10,
+        valueDelta: deltaTenths === null ? null : deltaTenths / 10,
+        transfers: h.event_transfers,
+        transfersCost: h.event_transfers_cost,
+        pointsOnBench: live.length > 0 ? benchLive : h.points_on_bench,
+        provisionalBonusPoints,
+        hasLivePoints: players.some((p) => p.live?.played === true),
+      },
+      chips: resolveChips(chipDefs, history, gameweek.id),
+      activeChip: picks.active_chip,
+    },
+  };
+}
+
+/**
+ * The squad for a linked manager, in whatever state it is actually in.
+ *
+ * Never throws: a genuine failure becomes `{ state: "unavailable" }` so the
+ * page renders a message rather than an error boundary. The two *expected*
+ * absences — deadline not passed, manager id wrong — are their own states and
+ * are reached on the success path.
+ */
+export async function getFplSquad(managerId: number): Promise<FplSquadResult> {
+  return safeFallback(
+    () => assemble(managerId),
+    { state: "unavailable" },
+    "getFplSquad",
+  );
+}
