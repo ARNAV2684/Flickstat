@@ -44,6 +44,7 @@ export {
   liveGameweekUrl,
   managerHistoryUrl,
   managerPicksUrl,
+  managerTransfersUrl,
   managerUrl,
 } from "./endpoints";
 
@@ -51,6 +52,8 @@ export {
   getBootstrap,
   getChipDefinitions,
   getCurrentGameweek,
+  getEvents,
+  pickCurrentEvent,
 } from "./services/events";
 
 export {
@@ -59,7 +62,12 @@ export {
   type FplLivePlayerPoints,
 } from "./services/live";
 
-export { getEntry, getEntryHistory, valueDelta } from "./services/manager";
+export {
+  getEntry,
+  getEntryHistory,
+  getEntryTransfers,
+  valueDelta,
+} from "./services/manager";
 
 export {
   bench,

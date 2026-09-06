@@ -31,11 +31,35 @@ export async function getBootstrap(): Promise<FplBootstrap> {
  * be a broken payload rather than a state worth modelling.
  */
 export async function getCurrentGameweek(): Promise<FplEvent | null> {
+  return pickCurrentEvent(await getEvents());
+}
+
+/**
+ * Every gameweek in the season, in FPL's own order.
+ *
+ * For callers that need more than "which one is now" — a gameweek switcher
+ * needs each event's name and the id of the last one, and deriving those from
+ * `getCurrentGameweek()` alone is impossible. Same 1.7 MB bootstrap behind it,
+ * so a caller wanting both this and the current event should take this one and
+ * run `pickCurrentEvent` over it rather than making two calls.
+ */
+export async function getEvents(): Promise<FplEvent[]> {
   const boot = await getBootstrap();
+  return boot.events;
+}
+
+/**
+ * The current-gameweek rule, factored out so it has exactly one definition.
+ *
+ * Split from `getCurrentGameweek` so a caller that already holds the event
+ * list can apply the same `is_current` → `is_next` fallback without re-reading
+ * bootstrap. Inlining the rule at such a call site is the bug this prevents:
+ * two places deciding what "current" means, disagreeing in the one window
+ * (before GW1's deadline) where the fallback is what makes the page work.
+ */
+export function pickCurrentEvent(events: FplEvent[]): FplEvent | null {
   return (
-    boot.events.find((e) => e.is_current) ??
-    boot.events.find((e) => e.is_next) ??
-    null
+    events.find((e) => e.is_current) ?? events.find((e) => e.is_next) ?? null
   );
 }
 

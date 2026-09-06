@@ -3,12 +3,14 @@ import { Suspense } from "react";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
 import { FplDeadline } from "@/components/fantasy/fpl-deadline";
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
+import { FplGameweekSwitcher } from "@/components/fantasy/fpl-gameweek-switcher";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
 import { FplPitch } from "@/components/fantasy/fpl-pitch";
 import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
 import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
 import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
+import { FplTransfersPanel } from "@/components/fantasy/fpl-transfers-panel";
 import { getProfile } from "@/lib/auth/dal";
 import { getFplSquad } from "@/lib/queries/fpl-team";
 
@@ -60,7 +62,18 @@ export const metadata: Metadata = {
 const PITCH_WIDTH =
   "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
 
-async function Squad() {
+async function Squad({
+  searchParams,
+}: {
+  searchParams: Promise<{ gw?: string }>;
+}) {
+  // Inside the boundary on purpose — see the note on the default export.
+  // `Number.parseInt` on junk yields NaN, which `assemble` treats as "no
+  // preference", so `?gw=banana` renders the current gameweek rather than
+  // erroring. Out-of-range numbers are clamped there too.
+  const { gw } = await searchParams;
+  const gameweek = gw === undefined ? undefined : Number.parseInt(gw, 10);
+
   const profile = await getProfile();
   const managerId = profile?.fpl_manager_id ?? null;
 
@@ -77,7 +90,7 @@ async function Squad() {
     );
   }
 
-  const result = await getFplSquad(managerId);
+  const result = await getFplSquad(managerId, gameweek);
 
   if (result.state === "unknown_manager") {
     return (
@@ -129,9 +142,19 @@ async function Squad() {
             better thing to meet directly under the pitch than a flag list. */}
         <div className="order-2 lg:order-none">
           <FplGameweekPanel squad={squad} />
+          {/* Directly under the gameweek numbers, because a transfer hit is one
+              of them — it comes straight off the score in the panel above. */}
+          <FplTransfersPanel squad={squad} />
         </div>
 
         <div className={`order-1 lg:order-none ${PITCH_WIDTH}`}>
+          {/* Inside the pitch column rather than above the whole grid, so it
+              tracks the pitch's width at every breakpoint instead of spanning
+              the side panels — the thing it steps through is the squad. */}
+          <FplGameweekSwitcher
+            current={squad.gameweek.id}
+            latest={squad.latestGameweekId}
+          />
           <FplPitch
             bench={
               <FplSquadBench bench={squad.bench} showPoints={squad.summary.hasLivePoints} />
@@ -183,11 +206,30 @@ function SquadFallback() {
   );
 }
 
-export default function FantasyTeamPage() {
+/**
+ * THE SEARCH PARAMS PROMISE IS PASSED IN UNAWAITED, AND THAT IS LOAD-BEARING.
+ *
+ * `searchParams` is uncached data. Awaiting it here — outside the boundary —
+ * makes the whole route block on it before anything can paint, which
+ * `cacheComponents` rejects outright at build time:
+ *
+ *   Error: Route "/fantasy/team": Uncached data was accessed outside of
+ *   <Suspense>. This delays the entire page from rendering.
+ *
+ * So the promise crosses the boundary and is awaited by `Squad`, where the
+ * fallback is already covering the wait. This is the same reason the page
+ * cannot use `export const dynamic = "force-dynamic"` — Suspense is the
+ * mechanism here, and it has to actually contain every uncached read.
+ */
+export default function FantasyTeamPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ gw?: string }>;
+}) {
   return (
     <div className="py-6 md:py-8">
       <Suspense fallback={<SquadFallback />}>
-        <Squad />
+        <Squad searchParams={searchParams} />
       </Suspense>
     </div>
   );
