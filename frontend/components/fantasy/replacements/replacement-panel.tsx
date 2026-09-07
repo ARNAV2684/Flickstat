@@ -1,0 +1,148 @@
+import Link from "next/link";
+import type { FplReplacements } from "@/lib/queries/fpl-team";
+import type { FplTeamParams } from "@/lib/utils/fpl-replacements";
+import { FplReplacementBand } from "./replacement-band";
+import { FplStretchStepToggle } from "./stretch-step-toggle";
+
+/**
+ * Everything below the chip rail once a player is selected.
+ *
+ * Header strip → budget → the affordable band → the reach control → the
+ * stretch band. That order is the reasoning order: who am I replacing, what
+ * can I spend, who does that buy, and only then what would a little more buy.
+ *
+ * FULL WIDTH, spanning all three columns of the pitch grid. Thirty columns do
+ * not fit in a 1fr side track — see §2.1 of the plan.
+ */
+
+function money(value: number): string {
+  return `£${value.toFixed(1)}m`;
+}
+
+export function FplReplacementPanel({
+  replacements,
+  params,
+}: {
+  replacements: FplReplacements;
+  params: FplTeamParams;
+}) {
+  const {
+    outgoing,
+    outgoingRow,
+    bank,
+    budget,
+    stretchStep,
+    stretchCeiling,
+    affordable,
+    stretch,
+    budgetIsOptimistic,
+  } = replacements;
+
+  const fullName = outgoing.player_name ?? outgoing.web_name;
+
+  return (
+    <section
+      // The anchor the selection link scrolls to, and a landmark so the table
+      // is reachable directly rather than by tabbing through fifteen cards.
+      id="replacements"
+      aria-label={`Replacements for ${fullName}`}
+      className="mt-8 border-t border-text-primary/[0.08] pt-6"
+    >
+      {/* ── Who, and what he frees up ── */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-text-primary/35">
+            Replacing
+          </p>
+          <h2 className="mt-1 flex flex-wrap items-baseline gap-x-3 text-[22px] font-semibold leading-tight text-text-primary">
+            {fullName}
+            <span className="font-mono text-[13px] font-bold uppercase tracking-[0.1em] text-text-primary/40">
+              {outgoing.position_short} · {outgoing.club_short} ·{" "}
+              {money(outgoing.price)}
+            </span>
+          </h2>
+
+          {/* THE PROFILE LINK LIVES HERE NOW. On this page a click on the card
+              selects instead of navigating, so the route to his profile has to
+              exist somewhere deliberate — see §0.2 of the plan. */}
+          {outgoing.slug && (
+            <Link
+              href={`/player/${outgoing.slug}`}
+              className="mt-1.5 inline-flex cursor-pointer items-center gap-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-text-primary/45 transition-colors duration-150 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+            >
+              View profile
+              <span aria-hidden="true">→</span>
+            </Link>
+          )}
+        </div>
+
+        <div className="text-right">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-text-primary/35">
+            Budget
+          </p>
+          <p className="mt-1 font-mono text-[22px] font-bold leading-tight tabular-nums text-text-primary">
+            {money(budget)}
+          </p>
+          <p className="mt-0.5 font-mono text-[12px] tabular-nums text-text-primary/40">
+            {money(outgoing.price)} + {money(bank)} in the bank
+          </p>
+        </div>
+      </div>
+
+      {/* THE ASSUMPTION, STATED IN WORDS AND NOT HIDDEN BEHIND AN ASTERISK.
+          FPL pays out the purchase price plus half of any rise since, and the
+          purchase price lives on an endpoint that needs the user's FPL
+          password. So the budget above assumes he sells at today's price,
+          which is exact for a player who has not risen and generous for one
+          who has. Only shown when he HAS risen — an unconditional disclaimer
+          on a number that is usually exact trains people to ignore it. */}
+      {budgetIsOptimistic && (
+        <p className="mt-3 max-w-[74ch] rounded-[10px] border border-text-primary/[0.07] bg-text-primary/[0.02] px-3 py-2 text-[12.5px] leading-relaxed text-text-primary/50">
+          This assumes he sells at his current {money(outgoing.price)}. He has
+          risen since the season started, and FPL only gives back half of a rise
+          that happened after you bought him — so your real budget may be up to
+          £0.2m lower. The second table below covers exactly that gap.
+        </p>
+      )}
+
+      {/* ── What that buys ── */}
+      <FplReplacementBand
+        heading="Can afford now"
+        explanation={`Every ${outgoing.position_short} in the game at ${money(
+          budget,
+        )} or less, with the fourteen players already in your squad removed.`}
+        emptyMessage={`Nothing in the game costs ${money(
+          budget,
+        )} or less at this position — he is already at the bottom of the market.`}
+        rows={affordable}
+        outgoingRow={outgoingRow}
+        outgoingSlug={outgoing.slug}
+        positionShort={outgoing.position_short}
+      />
+
+      {/* The control sits between the two bands, directly above the one it
+          governs: putting it at the top would imply it filtered both. */}
+      <div className="mt-8">
+        <FplStretchStepToggle params={params} active={stretchStep} />
+      </div>
+
+      <FplReplacementBand
+        heading={`Needs ${money(stretchStep)} more`}
+        explanation={`Free up ${money(
+          stretchStep,
+        )} anywhere else in your squad — a downgrade elsewhere, or a price rise — and these come into range too. Between ${money(
+          budget,
+        )} and ${money(stretchCeiling)}.`}
+        emptyMessage={`No ${outgoing.position_short} sits in the ${money(
+          budget,
+        )}–${money(
+          stretchCeiling,
+        )} band. Try a wider reach above.`}
+        rows={stretch}
+        outgoingRow={outgoingRow}
+        outgoingSlug={outgoing.slug}
+        positionShort={outgoing.position_short}
+      />
+    </section>
+  );
+}
