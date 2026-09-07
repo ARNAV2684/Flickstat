@@ -875,6 +875,7 @@ def phase_4b(ws_players, existing_mappings):
 
     matched = 0
     created_new = 0
+    skipped_no_dob = []
     skipped = 0
     unmatched = []
     method_counts = {}
@@ -942,8 +943,34 @@ def phase_4b(ws_players, existing_mappings):
                     if full_norm != canon_norm and full_norm not in alias_map:
                         insert_alias(lens_id, full_name_ws, "whoscored_full_name")
                         alias_map[full_norm] = lens_id
+        elif not dob:
+            # A CANONICAL ROW WITH NO DATE OF BIRTH CAN NEVER BE ADOPTED.
+            #
+            # Phase 4a will only attach Transfermarkt to an existing player via
+            # TRUSTED_FOR_CREATE — "exact_name+dob", "exact_name+dob_disambig"
+            # or a hand-seeded "alias". Every one of those needs a date of
+            # birth on BOTH sides. So a player created here without one is
+            # unmatchable by construction: when Transfermarkt later sees the
+            # same person WITH a dob, find_match can only return a bare
+            # "exact_name", that is not trusted, and Phase 4a creates a second
+            # canonical player.
+            #
+            # That is not hypothetical — it is exactly how seven footballers
+            # came to exist twice (migration 0123), every pair split the same
+            # way: dob and photo on the Transfermarkt row, every statistic on
+            # the row without a dob.
+            #
+            # Narrowing TRUSTED_FOR_CREATE's opposite — letting Phase 4a adopt
+            # on a bare name — is NOT the fix. That comment is right that a
+            # fusion is worse than a duplicate; "Pablo Martinez" alone would
+            # satisfy it. The fix is to stop minting rows that can never be
+            # reconciled.
+            skipped_no_dob.append(f"  {name_ws} (WS:{pid}, team:{team})")
+            skipped += 1
+            continue
         else:
-            # No match found — create new canonical player (use name_ws as canonical name)
+            # No match, but we DO have a dob — so this row stays adoptable if
+            # Transfermarkt meets him later.
             norm = normalize_name(name_ws)
             first_name, last_name = split_name(name_ws)
 
@@ -992,6 +1019,13 @@ def phase_4b(ws_players, existing_mappings):
             log.info(f"  Phase 4b progress: {i + 1}/{len(ws_players)}")
 
     log.info(f"  Phase 4b DONE: {matched} matched, {created_new} new, {skipped} skipped")
+    if skipped_no_dob:
+        log.info(f"  Not created — no date of birth, so they could never be "
+                 f"adopted later ({len(skipped_no_dob)}):")
+        for u in skipped_no_dob[:20]:
+            log.info(u)
+        if len(skipped_no_dob) > 20:
+            log.info(f"  ... and {len(skipped_no_dob) - 20} more")
     log.info(f"  Match methods: {method_counts}")
     if unmatched:
         log.info(f"  New canonical players created from WS ({len(unmatched)}):")
@@ -1017,6 +1051,7 @@ def phase_4c(us_players, existing_mappings):
 
     matched = 0
     created_new = 0
+    skipped_no_dob = []
     skipped = 0
     unmatched = []
     method_counts = {}
@@ -1061,55 +1096,49 @@ def phase_4c(us_players, existing_mappings):
                     insert_alias(lens_id, name, "understat")
                     alias_map[us_norm] = lens_id
         else:
-            # No match found — create new canonical player
-            norm = normalize_name(name)
-            first_name, last_name = split_name(name)
+            # UNDERSTAT NEVER CREATES A CANONICAL PLAYER, and the reason is
+            # structural rather than cautious: raw_understat_player_profiles
+            # HAS NO DATE-OF-BIRTH COLUMN. Understat does not publish one. The
+            # old code here passed `dob=None` — not because this player's
+            # birthday was unknown, but because it is unknowable from this
+            # source, for every row, always.
+            #
+            # And a canonical row without a dob can never be adopted. Phase 4a
+            # attaches Transfermarkt to an existing player only via
+            # TRUSTED_FOR_CREATE — "exact_name+dob", "exact_name+dob_disambig",
+            # "alias" — all of which need a dob on both sides. So this branch
+            # could only ever mint players that Transfermarkt is then forced to
+            # duplicate when it meets the same person carrying a birthday.
+            #
+            # It was a duplicate generator by construction, and it built seven
+            # of them (migration 0123): dob and photo on the Transfermarkt row,
+            # every statistic stranded on the Understat-created twin.
+            #
+            # This matches the documented architecture ("WhoScored/Understat
+            # only MAP to existing canonical players") and the FPL resolver,
+            # which reports unmatched players rather than inventing them. An
+            # unmatched Understat player is almost always Transfermarkt lag:
+            # re-run that scraper and he resolves on the next pass.
+            skipped_no_dob.append(f"  {name} (US:{pid}, team:{team_raw})")
+            skipped += 1
+            continue
 
-            lens_id = insert_canonical_player(
-                name=name,
-                normalized=norm,
-                first_name=first_name,
-                last_name=last_name,
-                dob=None,
-                nationality=None,
-                position=us.get("position_us"),
-                height=None,
-            )
-
-            insert_external_id(
-                lens_player_id=lens_id,
-                provider="understat",
-                external_id=pid,
-                provider_player_name=name,
-                provider_team_name=team_raw,
-            )
-
-            existing_mappings.add(("understat", str(pid)))
-            canonical.append({
-                "lens_player_id": lens_id,
-                "name": name,
-                "normalized_name": norm,
-                "first_name": first_name,
-                "last_name": last_name,
-                "date_of_birth": None,
-                "nationality": None,
-                "position": us.get("position_us"),
-            })
-
-            created_new += 1
-            unmatched.append(f"  NEW: {name} (US:{pid}, team:{team_raw})")
 
         if (i + 1) % 50 == 0:
             log.info(f"  Phase 4c progress: {i + 1}/{len(us_players)}")
 
-    log.info(f"  Phase 4c DONE: {matched} matched, {created_new} new, {skipped} skipped")
+    log.info(f"  Phase 4c DONE: {matched} matched, {skipped} skipped "
+             f"(Understat never creates canonical players)")
     log.info(f"  Match methods: {method_counts}")
-    if unmatched:
-        log.info(f"  New canonical players created from US ({len(unmatched)}):")
-        for u in unmatched[:20]:
+    if skipped_no_dob:
+        log.info(f"  Unmatched Understat players ({len(skipped_no_dob)}) — NOT created:")
+        for u in skipped_no_dob[:20]:
             log.info(u)
-        if len(unmatched) > 20:
-            log.info(f"  ... and {len(unmatched) - 20} more")
+        if len(skipped_no_dob) > 20:
+            log.info(f"  ... and {len(skipped_no_dob) - 20} more")
+        log.info("  These are usually Transfermarkt lag, not a matcher fault —")
+        log.info("  re-run the Transfermarkt scraper, then this, before")
+        log.info("  treating any of them as a bug.")
 
     return matched, created_new
 
