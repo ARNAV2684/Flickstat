@@ -1860,6 +1860,122 @@ def show_stats():
             log.info(f"    {badge} {t['name']:30s} colour={colour}")
 
 
+def _roster_surname_prefix(roster: list[dict], our_name: str, our_nationality):
+    """Roster-only pass: unique surname + a first name that is a DIMINUTIVE.
+
+    The last recoverable class. TheSportsDB stores the name a player is known
+    by; we store the one on his passport. Inside a squad the surname usually
+    settles it — but surname alone is not safe, and Chelsea proves why.
+
+    THE CASE THIS RECOVERS. Abdessamad Ezzalzouli is filed as "Abde
+    Ezzalzouli" with a cutout, a thumb and a render. We hold no date of birth
+    for him, so nothing DOB-anchored can fire; "abde" is neither an exact
+    match for "abdessamad" nor a token subset of it. One surname, one club,
+    and a first name that is literally the start of ours.
+
+    THE CASE THIS MUST REFUSE, and the reason for the prefix test. Searching
+    Chelsea's squad for "Fofana" returns exactly ONE player — Wesley Fofana.
+    Our David Datro Fofana is not in that squad at all. A unique-surname rule
+    would have matched them, with total confidence, and put one man's face on
+    another's profile. Uniqueness is not identity: it only tells you the squad
+    has one Fofana, never that he is YOUR Fofana.
+
+    So the first name has to corroborate. "Abde" is a prefix of "Abdessamad";
+    "David" is not a prefix of "Wesley" and never could be. Same shape as the
+    diminutive rule in the FPL resolver, which needs all of dob + surname +
+    prefix because surname and dob ALONE mapped Quinten Timber onto his twin
+    brother Jurrien. Here there is no dob to lean on, so the prefix does more
+    work and the minimum length is three characters — a single initial would
+    match half a dressing room.
+    """
+    target = normalize_name(our_name)
+    toks = target.split()
+    if len(toks) < 2:
+        return None, "none"          # mononyms have no surname to be sure of
+    our_first, our_surname = toks[0], toks[-1]
+
+    hits = []
+    for r in roster:
+        rtoks = normalize_name(r.get("strPlayer", "")).split()
+        if len(rtoks) < 2 or rtoks[-1] != our_surname:
+            continue
+        if _nationality_matches(our_nationality, r.get("strNationality")) is False:
+            continue
+        hits.append((r, rtoks[0]))
+
+    if len(hits) != 1:
+        return None, "none"
+
+    entry, their_first = hits[0]
+    a, b = sorted((our_first, their_first), key=len)
+    if len(a) >= 3 and b.startswith(a):
+        return entry, "roster_surname+diminutive"
+    return None, "none"
+
+
+def _roster_name_unique(roster: list[dict], our_name: str, our_nationality):
+    """Roster-only pass: an unambiguous NAME match, with no date of birth.
+
+    This is the pass that needs the least evidence, so it is worth being
+    precise about why it is safe here and would not be anywhere else.
+
+    Every other pass leans on date of birth. That is correct against a global
+    search, where "J. Egan" could be any of a thousand people. It is the wrong
+    instrument inside a club squad: we fetched these ~30 players using the
+    CLUB'S OWN TheSportsDB id, so team membership is already established by
+    construction. There is nothing left to disambiguate except which of thirty
+    team-mates this is, and an exact name that appears exactly once answers
+    that on its own.
+
+    JOHN EGAN IS THE CASE THIS EXISTS FOR. TheSportsDB has him at Hull with a
+    cutout, a thumb and a render. We have no date_of_birth for him, so passes
+    1-6 could not fire, and pass 7 (exact name + team verify) was blocked by a
+    second-order bug: _team_matches() compares strings, TheSportsDB files the
+    player under strTeam "Hull" while we store "Hull City", and its substring
+    check only handles OUR name being inside THEIRS ("Manchester United" in
+    "Manchester United U21"), not the reverse. So a player who was sitting in
+    the squad we had just downloaded, under his exact name, was rejected for
+    not being at the club we fetched him from.
+
+    Two tiers, strongest first, both requiring the match to be UNIQUE in the
+    squad — two players answering to the same name in one dressing room means
+    we cannot tell them apart, and guessing is how a fringe player's face ends
+    up on someone else's profile:
+
+      1. exact normalized name
+      2. token subset, either direction ("Iker Cordoba" / "Iker Cordoba
+         Sanchez"), which is how TheSportsDB carries second surnames
+
+    Nationality remains a hard veto when both sides know it. It costs nothing
+    and it is the guard that survives when name and club both agree and the
+    player still is not the same person.
+    """
+    target = normalize_name(our_name)
+    if not target:
+        return None, "none"
+    target_tokens = set(target.split())
+
+    def _ok(entry) -> bool:
+        return _nationality_matches(our_nationality, entry.get("strNationality")) is not False
+
+    exact = [r for r in roster
+             if normalize_name(r.get("strPlayer", "")) == target and _ok(r)]
+    if len(exact) == 1:
+        return exact[0], "roster_exact_name"
+
+    subset = []
+    for r in roster:
+        toks = set(normalize_name(r.get("strPlayer", "")).split())
+        if not toks or not _ok(r):
+            continue
+        if toks <= target_tokens or target_tokens <= toks:
+            subset.append(r)
+    if len(subset) == 1:
+        return subset[0], "roster_token_subset"
+
+    return None, "none"
+
+
 def _roster_surname_dob(roster: list[dict], our_name: str, our_dob):
     """Roster-only pass: exact surname + exact DOB, and unambiguous.
 
@@ -2011,6 +2127,14 @@ def enrich_players_by_roster(dry_run: bool = False, include_matched: bool = Fals
             if not matched:
                 matched, method = _roster_surname_dob(
                     roster, name, player.get("date_of_birth"))
+            if not matched:
+                # Last, and only inside a roster: the team is already proven,
+                # so an unambiguous name is enough without a date of birth.
+                matched, method = _roster_name_unique(
+                    roster, name, player.get("nationality"))
+            if not matched:
+                matched, method = _roster_surname_prefix(
+                    roster, name, player.get("nationality"))
             if not matched:
                 log.info(f"    [no match] {name}")
                 stats["no_match"] += 1
