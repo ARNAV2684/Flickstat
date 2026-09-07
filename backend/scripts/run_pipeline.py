@@ -696,7 +696,12 @@ def _refresh_db_caches() -> bool:
     False — this used to log a warning and return, so a refresh that never
     happened looked identical to one that did.
 
+    Split into three RPC calls rather than one — see the comment in the body;
+    a single call shares one 8s statement timeout and was failing nightly.
+
     This updates:
+      - percentile_floor_cache (the per-season minutes floor mv_player_radar
+                                filters on; must be rebuilt FIRST)
       - mv_player_radar        (player radar chart percentiles)
       - mv_player_role_radar   (same rates re-ranked within a fine-grained
                                 role — feeds Flickstat Grades; refreshed
@@ -711,8 +716,33 @@ def _refresh_db_caches() -> bool:
     log.info("")
     log.info("  Refreshing database caches (materialized views + team analytics)...")
 
+    # THREE CALLS, NOT ONE, AND THAT IS THE WHOLE POINT.
+    #
+    # supabase.rpc() runs as the `authenticator` role, which carries
+    # statement_timeout=8s. refresh_all_caches() does every refresh in a
+    # single statement, so all of them shared that 8s and the La Liga
+    # pipeline failed two nights running with 57014 "canceling statement due
+    # to statement timeout" — 5.88s of work on an idle database, run here on
+    # one that has just absorbed a full scrape.
+    #
+    # The timeout cannot be widened from inside the function: PostgreSQL arms
+    # the timer when the calling statement starts, so a SET LOCAL within it is
+    # a no-op (verified — it still died at 1s while setting 120s internally).
+    # Each rpc() is its own statement, so splitting gives each step a fresh
+    # 8s. The largest is ~1.3s.
+    #
+    # Order is load-bearing: floors feed mv_player_radar's WHERE clause, and
+    # mv_player_role_radar derives from mv_player_radar.
+    steps = (
+        ("percentile floors", "refresh_percentile_floors"),
+        ("player radars",     "refresh_radar_caches"),
+        ("team caches",       "refresh_team_caches"),
+    )
+
     try:
-        supabase.rpc("refresh_all_caches").execute()
+        for label, fn in steps:
+            supabase.rpc(fn).execute()
+            log.info(f"    OK {label}")
         log.info("  OK Database caches refreshed successfully")
         return True
     except Exception as e:
