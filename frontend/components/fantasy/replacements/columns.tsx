@@ -1,0 +1,489 @@
+import type { ReactNode } from "react";
+import type { FplCandidate } from "@/lib/queries/fpl-team";
+import { FplFixturePill } from "../fpl-fixture-pill";
+import { FplTrendLine } from "./trend-line";
+
+/**
+ * THE COLUMN REGISTRY. Every column in the replacement table is one entry in
+ * the array at the bottom of this file, and nothing else knows what the
+ * columns are.
+ *
+ * ADDING A COLUMN IS THREE LINES IN THREE PLACES:
+ *
+ *   1. the field on `get_fpl_replacement_candidates` (a migration),
+ *   2. the field on `FplCandidateRow` (lib/queries/fpl.ts),
+ *   3. one object in `REPLACEMENT_COLUMNS` below.
+ *
+ * The table component, the row component, the sort, the header and the group
+ * rules all read from here and none of them change. THAT IS THE WHOLE POINT OF
+ * THE FILE, and it holds only as long as no column gets special-cased inside
+ * the table body. If a column needs behaviour the registry cannot express,
+ * widen `ReplacementColumn` — do not branch on `key` in the renderer.
+ *
+ *
+ * `value` AND `render` ARE SEPARATE ON PURPOSE.
+ *
+ * `value` is what the column SORTS BY; `render` is what it LOOKS LIKE. For
+ * most columns they are the same number and `render` is omitted. They diverge
+ * exactly where a cell is not a number — the fixture run sorts on the average
+ * difficulty of the next three while rendering three coloured pills, and the
+ * trend charts sort on the season's net movement while rendering a line. A
+ * single field would force one of those to be wrong.
+ *
+ *
+ * `higherIsBetter` DECIDES WHICH WAY THE FIRST CLICK SORTS.
+ *
+ * Clicking a header sorts best-first, which is not the same as descending.
+ * Clicking Price on a list of transfer targets should put the CHEAPEST at the
+ * top; clicking Form should put the best form at the top. Both are "the useful
+ * end first". The arrow always shows the actual direction of the data, so the
+ * reader is never guessing.
+ */
+
+export type ColumnGroup =
+  | "player"
+  | "price"
+  | "ownership"
+  | "returns"
+  | "underlying"
+  | "ict"
+  | "defence"
+  | "minutes"
+  | "fixtures";
+
+/** Order of the group bands across the table, and their labels. */
+export const COLUMN_GROUPS: { key: ColumnGroup; label: string }[] = [
+  { key: "player", label: "Player" },
+  { key: "price", label: "Price" },
+  { key: "ownership", label: "Ownership" },
+  { key: "returns", label: "Returns" },
+  { key: "underlying", label: "Underlying" },
+  { key: "ict", label: "ICT" },
+  { key: "defence", label: "Defence" },
+  { key: "minutes", label: "Minutes" },
+  { key: "fixtures", label: "Fixtures" },
+];
+
+export interface ReplacementColumn {
+  key: string;
+  /** Header text. Short — the header row is the width budget. */
+  label: string;
+  /** Spelled out, for the header's `title` and its accessible name. */
+  title: string;
+  group: ColumnGroup;
+  align: "left" | "right";
+  /**
+   * What this column sorts on. Null sorts LAST in both directions — a player
+   * with no xG recorded must never top an xG sort in either direction.
+   */
+  value: (r: FplCandidate) => number | string | null;
+  /** Defaults to the raw value, formatted by `defaultCell`. */
+  render?: (r: FplCandidate) => ReactNode;
+  /** First click sorts best-first; this says which end "best" is. */
+  higherIsBetter?: boolean;
+  /** Roomier than the default for charts and pills. */
+  widthClass?: string;
+}
+
+// ─── Cell helpers ───────────────────────────────────────────────────────────
+
+/** An em dash, not a zero. Absent and nil are different facts. */
+const DASH = <span className="text-text-primary/25">—</span>;
+
+function num(value: number | null | undefined, dp = 0): ReactNode {
+  if (value == null) return DASH;
+  return value.toFixed(dp);
+}
+
+/**
+ * A signed price movement, coloured and always carrying its sign.
+ *
+ * The `+` is explicit because a bare `0.3` beside a `-0.2` in the same column
+ * reads as an absolute value at a glance. Zero renders as a dash rather than
+ * `0.0`: "has not moved" is better said with nothing than with a number that
+ * invites comparison.
+ */
+function priceDelta(value: number | null): ReactNode {
+  if (value == null) return DASH;
+  if (value === 0) return DASH;
+  const up = value > 0;
+  return (
+    <span className={up ? "text-result-win" : "text-result-loss"}>
+      {up ? "+" : "−"}
+      {Math.abs(value).toFixed(1)}
+    </span>
+  );
+}
+
+/** Net movement across a series, for sorting a chart column. */
+function netMovement(series: { v: number }[]): number | null {
+  if (!series || series.length < 2) return null;
+  return series[series.length - 1].v - series[0].v;
+}
+
+/** Mean difficulty of the fixture run — lower is a kinder set of games. */
+function meanDifficulty(r: FplCandidate): number | null {
+  const rated = r.fixtures
+    .map((f) => f.difficulty)
+    .filter((d): d is number => d != null);
+  if (rated.length === 0) return null;
+  return rated.reduce((a, b) => a + b, 0) / rated.length;
+}
+
+// ─── The registry ───────────────────────────────────────────────────────────
+
+export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
+  // ── Price ──
+  {
+    key: "price",
+    label: "£",
+    title: "Current price",
+    group: "price",
+    align: "right",
+    value: (r) => r.price,
+    render: (r) => <span className="font-semibold">{r.price.toFixed(1)}</span>,
+    // Cheapest first: this is a list of things you are deciding whether to
+    // afford, so the affordable end is the useful end.
+    higherIsBetter: false,
+  },
+  {
+    key: "cost_change_event",
+    label: "ΔGW",
+    title: "Price change this gameweek",
+    group: "price",
+    align: "right",
+    value: (r) => r.cost_change_event,
+    render: (r) => priceDelta(r.cost_change_event),
+    higherIsBetter: false,
+  },
+  {
+    key: "cost_change_start",
+    label: "Δ Season",
+    title: "Price change since the season began",
+    group: "price",
+    align: "right",
+    value: (r) => r.cost_change_start,
+    render: (r) => priceDelta(r.cost_change_start),
+    higherIsBetter: false,
+  },
+  {
+    key: "price_trend",
+    label: "Trend",
+    title: "Price by gameweek, from the start of the season",
+    group: "price",
+    align: "left",
+    // Sorts on net movement, renders a line. The clearest case for `value`
+    // and `render` being different things.
+    value: (r) => netMovement(r.price_series),
+    render: (r) => (
+      <FplTrendLine
+        points={r.price_series}
+        kind="price"
+        playerName={r.web_name}
+      />
+    ),
+    higherIsBetter: false,
+    widthClass: "w-[72px]",
+  },
+
+  // ── Ownership ──
+  {
+    key: "ownership",
+    label: "Own %",
+    title: "Selected by, as a percentage of all FPL managers",
+    group: "ownership",
+    align: "right",
+    value: (r) => r.ownership,
+    render: (r) => num(r.ownership, 1),
+    higherIsBetter: true,
+  },
+  {
+    key: "ownership_trend",
+    label: "Trend",
+    title: "Managers owning him, by gameweek, from the start of the season",
+    group: "ownership",
+    align: "left",
+    value: (r) => netMovement(r.ownership_series),
+    render: (r) => (
+      <FplTrendLine
+        points={r.ownership_series}
+        kind="ownership"
+        playerName={r.web_name}
+      />
+    ),
+    higherIsBetter: true,
+    widthClass: "w-[72px]",
+  },
+  {
+    key: "transfers_in_event",
+    label: "In",
+    title: "Transfers in this gameweek",
+    group: "ownership",
+    align: "right",
+    value: (r) => r.transfers_in_event,
+    render: (r) =>
+      r.transfers_in_event == null
+        ? DASH
+        : r.transfers_in_event.toLocaleString(),
+    higherIsBetter: true,
+  },
+  {
+    key: "transfers_out_event",
+    label: "Out",
+    title: "Transfers out this gameweek",
+    group: "ownership",
+    align: "right",
+    value: (r) => r.transfers_out_event,
+    render: (r) =>
+      r.transfers_out_event == null
+        ? DASH
+        : r.transfers_out_event.toLocaleString(),
+    higherIsBetter: false,
+  },
+
+  // ── Returns ──
+  {
+    key: "total_points",
+    label: "Pts",
+    title: "Total points this season",
+    group: "returns",
+    align: "right",
+    value: (r) => r.total_points,
+    render: (r) => <span className="font-semibold">{r.total_points}</span>,
+    higherIsBetter: true,
+  },
+  {
+    key: "form",
+    label: "Form",
+    title: "Average points over the last 30 days",
+    group: "returns",
+    align: "right",
+    value: (r) => r.form,
+    render: (r) => num(r.form, 1),
+    higherIsBetter: true,
+  },
+  {
+    key: "points_per_game",
+    label: "PPG",
+    title: "Points per game",
+    group: "returns",
+    align: "right",
+    value: (r) => r.points_per_game,
+    render: (r) => num(r.points_per_game, 1),
+    higherIsBetter: true,
+  },
+  {
+    key: "goals",
+    label: "G",
+    title: "Goals scored",
+    group: "returns",
+    align: "right",
+    value: (r) => r.goals,
+    higherIsBetter: true,
+  },
+  {
+    key: "assists",
+    label: "A",
+    title: "Assists",
+    group: "returns",
+    align: "right",
+    value: (r) => r.assists,
+    higherIsBetter: true,
+  },
+  {
+    key: "bonus",
+    label: "Bns",
+    title: "Bonus points",
+    group: "returns",
+    align: "right",
+    value: (r) => r.bonus,
+    render: (r) => num(r.bonus),
+    higherIsBetter: true,
+  },
+  {
+    key: "bps",
+    label: "BPS",
+    title: "Bonus points system score — what bonus is awarded from",
+    group: "returns",
+    align: "right",
+    value: (r) => r.bps,
+    render: (r) => num(r.bps),
+    higherIsBetter: true,
+  },
+
+  // ── Underlying ──
+  {
+    key: "expected_goals",
+    label: "xG",
+    title: "Expected goals",
+    group: "underlying",
+    align: "right",
+    value: (r) => r.expected_goals,
+    render: (r) => num(r.expected_goals, 2),
+    higherIsBetter: true,
+  },
+  {
+    key: "expected_assists",
+    label: "xA",
+    title: "Expected assists",
+    group: "underlying",
+    align: "right",
+    value: (r) => r.expected_assists,
+    render: (r) => num(r.expected_assists, 2),
+    higherIsBetter: true,
+  },
+  {
+    key: "expected_goal_involvements",
+    label: "xGI",
+    title: "Expected goal involvements — xG plus xA",
+    group: "underlying",
+    align: "right",
+    value: (r) => r.expected_goal_involvements,
+    render: (r) => num(r.expected_goal_involvements, 2),
+    higherIsBetter: true,
+  },
+  {
+    key: "expected_goals_conceded",
+    label: "xGC",
+    title: "Expected goals conceded while on the pitch",
+    group: "underlying",
+    align: "right",
+    value: (r) => r.expected_goals_conceded,
+    render: (r) => num(r.expected_goals_conceded, 2),
+    // Conceding less is better, so the first click puts the meanest defence on
+    // top rather than the leakiest.
+    higherIsBetter: false,
+  },
+
+  // ── ICT ──
+  {
+    key: "influence",
+    label: "Infl",
+    title: "Influence — FPL's measure of match-deciding actions",
+    group: "ict",
+    align: "right",
+    value: (r) => r.influence,
+    render: (r) => num(r.influence, 1),
+    higherIsBetter: true,
+  },
+  {
+    key: "creativity",
+    label: "Crea",
+    title: "Creativity — chance creation",
+    group: "ict",
+    align: "right",
+    value: (r) => r.creativity,
+    render: (r) => num(r.creativity, 1),
+    higherIsBetter: true,
+  },
+  {
+    key: "threat",
+    label: "Thrt",
+    title: "Threat — goal-scoring danger",
+    group: "ict",
+    align: "right",
+    value: (r) => r.threat,
+    render: (r) => num(r.threat, 1),
+    higherIsBetter: true,
+  },
+  {
+    key: "ict_index",
+    label: "ICT",
+    title: "ICT index — influence, creativity and threat combined",
+    group: "ict",
+    align: "right",
+    value: (r) => r.ict_index,
+    render: (r) => num(r.ict_index, 1),
+    higherIsBetter: true,
+  },
+
+  // ── Defence ──
+  {
+    key: "defensive_contribution",
+    label: "DC",
+    title:
+      "Defensive contribution — tackles, interceptions, blocks, clearances and recoveries",
+    group: "defence",
+    align: "right",
+    value: (r) => r.defensive_contribution,
+    render: (r) => num(r.defensive_contribution),
+    higherIsBetter: true,
+  },
+  {
+    key: "clean_sheets",
+    label: "CS",
+    title: "Clean sheets",
+    group: "defence",
+    align: "right",
+    value: (r) => r.clean_sheets,
+    render: (r) => num(r.clean_sheets),
+    higherIsBetter: true,
+  },
+  {
+    key: "goals_conceded",
+    label: "GC",
+    title: "Goals conceded while on the pitch",
+    group: "defence",
+    align: "right",
+    value: (r) => r.goals_conceded,
+    render: (r) => num(r.goals_conceded),
+    higherIsBetter: false,
+  },
+  {
+    key: "saves",
+    label: "Sv",
+    title: "Saves — goalkeepers only",
+    group: "defence",
+    align: "right",
+    value: (r) => r.saves,
+    render: (r) => num(r.saves),
+    higherIsBetter: true,
+  },
+
+  // ── Minutes ──
+  {
+    key: "minutes",
+    label: "Min",
+    title: "Minutes played",
+    group: "minutes",
+    align: "right",
+    value: (r) => r.minutes,
+    render: (r) => r.minutes.toLocaleString(),
+    higherIsBetter: true,
+  },
+  {
+    key: "starts",
+    label: "St",
+    title: "Starts",
+    group: "minutes",
+    align: "right",
+    value: (r) => r.starts,
+    higherIsBetter: true,
+  },
+
+  // ── Fixtures ──
+  {
+    key: "fixtures",
+    label: "Next 3",
+    title:
+      "The next three gameweeks. Uppercase is home, lowercase away; the wash is FPL's own 1–5 difficulty",
+    group: "fixtures",
+    align: "left",
+    // Sorts on how kind the run is, renders the run itself.
+    value: (r) => meanDifficulty(r),
+    render: (r) => (
+      <div className="w-[84px]">
+        <FplFixturePill fixtures={r.fixtures} />
+      </div>
+    ),
+    higherIsBetter: false,
+    widthClass: "w-[92px]",
+  },
+];
+
+/** Default cell contents when a column declares no `render`. */
+export function defaultCell(column: ReplacementColumn, row: FplCandidate) {
+  const value = column.value(row);
+  if (value == null) return DASH;
+  return value;
+}

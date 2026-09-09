@@ -1,6 +1,7 @@
 import type { FplSquadPlayer } from "@/lib/queries/fpl-team";
 import { FIELD_BOTTOM_PCT, FIELD_TOP_PCT } from "./fpl-pitch";
 import { FplPlayerCard } from "./fpl-player-card";
+import { FplCardSelect } from "./replacements/fpl-card-select";
 
 /**
  * Where the eleven stand, and where the four sit.
@@ -54,12 +55,52 @@ function cardWidth(count: number): string {
   return `${Math.min(share, 19)}%`;
 }
 
+/**
+ * One card, either as a profile link or as a selector.
+ *
+ * NO SELECTION STATE CROSSES THIS BOUNDARY, and that is deliberate. The
+ * obvious design threads `selectedElementId` down from the page — but the page
+ * would then have to read `?sel=` on the server, which re-suspends the whole
+ * pitch on every click. `FplCardSelect` reads it in the browser instead, so
+ * everything here stays a pure function of the squad. See that file.
+ */
+function Card({
+  player,
+  showPoints,
+  selectable,
+}: {
+  player: FplSquadPlayer;
+  showPoints: boolean;
+  selectable: boolean;
+}) {
+  const card = (
+    <FplPlayerCard
+      player={player}
+      showPoints={showPoints}
+      interaction={selectable ? "select" : "link"}
+    />
+  );
+
+  if (!selectable) return card;
+
+  return (
+    <FplCardSelect
+      elementId={player.fpl_element_id}
+      playerName={player.player_name ?? player.web_name}
+    >
+      {card}
+    </FplCardSelect>
+  );
+}
+
 function Row({
   players,
   showPoints,
+  selectable,
 }: {
   players: FplSquadPlayer[];
   showPoints: boolean;
+  selectable: boolean;
 }) {
   if (players.length === 0) return null;
   const top = rowTop(players[0].position_short);
@@ -77,7 +118,7 @@ function Row({
             width,
           }}
         >
-          <FplPlayerCard player={p} showPoints={showPoints} />
+          <Card player={p} showPoints={showPoints} selectable={selectable} />
         </div>
       ))}
     </>
@@ -88,9 +129,12 @@ function Row({
 export function FplSquadXI({
   xi,
   showPoints = false,
+  selectable = false,
 }: {
   xi: FplSquadPlayer[];
   showPoints?: boolean;
+  /** False (the default) leaves each card a link to the player's page. */
+  selectable?: boolean;
 }) {
   return (
     <>
@@ -99,6 +143,7 @@ export function FplSquadXI({
           key={position}
           players={xi.filter((p) => p.position_short === position)}
           showPoints={showPoints}
+          selectable={selectable}
         />
       ))}
     </>
@@ -120,9 +165,12 @@ export function FplSquadXI({
 export function FplSquadBench({
   bench,
   showPoints = false,
+  selectable = false,
 }: {
   bench: FplSquadPlayer[];
   showPoints?: boolean;
+  /** False (the default) leaves each card a link to the player's page. */
+  selectable?: boolean;
 }) {
   return (
     <div className="flex h-full items-center justify-around gap-[1%] px-[2%]">
@@ -131,7 +179,7 @@ export function FplSquadBench({
           <span className="font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/35">
             {p.position_short}
           </span>
-          <FplPlayerCard player={p} showPoints={showPoints} />
+          <Card player={p} showPoints={showPoints} selectable={selectable} />
         </div>
       ))}
     </div>

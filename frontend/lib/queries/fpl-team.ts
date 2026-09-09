@@ -19,9 +19,15 @@ import {
   type FplTransfer,
 } from "@/lib/fpl";
 import {
+  DEFAULT_STRETCH,
+  type StretchStep,
+} from "@/lib/utils/fpl-replacements";
+import {
   getFplChips,
   getFplFixtureTicker,
   getFplPlayersByElementIds,
+  getFplReplacementCandidates,
+  type FplCandidateRow,
   type FplChipDefinition,
   type FplSquadPlayerRow,
 } from "./fpl";
@@ -534,6 +540,34 @@ function placeholderFor(pick: FplPick): FplSquadPlayerRow {
  * second leg of a double, which is exactly the bug migration 0108's primary key
  * was chosen to avoid at the storage layer.
  */
+/**
+ * Ticker rows grouped on the stable club CODE, never on the club name — see
+ * the note on `FplFixture.fpl_team_code` and migration 0118.
+ *
+ * Shared by the squad assembly and the replacement finder. It was inline in
+ * the former until the latter needed the identical map; two copies of a
+ * grouping keyed on a column with three competing naming conventions is the
+ * kind of duplication that ends with one of them joining on `club`.
+ */
+function groupFixturesByClub(
+  ticker: Awaited<ReturnType<typeof getFplFixtureTicker>>,
+): Map<number, FplPillFixture[]> {
+  const byClub = new Map<number, FplPillFixture[]>();
+  for (const f of ticker) {
+    const list = byClub.get(f.fpl_team_code) ?? [];
+    list.push({
+      eventId: f.event_id,
+      opponentShort: f.opponent_short,
+      isHome: f.is_home,
+      difficulty: f.difficulty,
+      finished: f.finished,
+      kickoffTime: f.kickoff_time,
+    });
+    byClub.set(f.fpl_team_code, list);
+  }
+  return byClub;
+}
+
 function fixturesForClub(
   byClub: Map<number, FplPillFixture[]>,
   teamCode: number,
@@ -677,21 +711,7 @@ async function assemble(
 
   const rowByElement = new Map(rows.map((r) => [r.fpl_element_id, r]));
 
-  // Grouped on the stable club CODE, never on the club name — see the note on
-  // FplFixture.fpl_team_code and migration 0118.
-  const fixturesByClub = new Map<number, FplPillFixture[]>();
-  for (const f of ticker) {
-    const list = fixturesByClub.get(f.fpl_team_code) ?? [];
-    list.push({
-      eventId: f.event_id,
-      opponentShort: f.opponent_short,
-      isHome: f.is_home,
-      difficulty: f.difficulty,
-      finished: f.finished,
-      kickoffTime: f.kickoff_time,
-    });
-    fixturesByClub.set(f.fpl_team_code, list);
-  }
+  const fixturesByClub = groupFixturesByClub(ticker);
 
   // Read once, not per player: fifteen separate `Date.now()` calls could
   // straddle a kickoff and leave two players in the same fixture disagreeing
@@ -869,4 +889,227 @@ export async function getFplSquad(
     { state: "unavailable" },
     "getFplSquad",
   );
+}
+
+// ─── Replacement finder ─────────────────────────────────────────────────────
+
+/**
+ * Who a selected player could be transferred out for.
+ *
+ * A SECOND EXPORTED FUNCTION RATHER THAN A WIDER `getFplSquad`, and that is
+ * the whole reason the pitch does not flicker when you select someone.
+ * `getFplSquad` is what the pitch awaits; folding this into it would make the
+ * squad wait on a table that is only rendered when a player is selected, and
+ * would re-run three FPL calls every time the selection changed.
+ *
+ * IT MAKES NO FPL CALL AT ALL. Everything it needs about the manager — bank,
+ * the fifteen ids, their prices and club codes — is already in the assembled
+ * `FplSquad` it is handed. What is left is one read of our own tables, which
+ * is why this can sit behind `cacheLife("max")` while the squad around it
+ * cannot: the candidate list for "GKP under £5.5m in GW3" is the same list for
+ * every manager on the site.
+ */
+export interface FplCandidate extends FplCandidateRow {
+  /**
+   * This gameweek and the next two, exactly as the pitch card draws them.
+   *
+   * The RPC returns a SINGLE next fixture (`next_opponent` and friends), which
+   * is enough for a squad card sitting beside a pitch and not enough here: a
+   * transfer is a three-week decision, and "who does he play next" is the
+   * least interesting third of it. The ticker covers all twenty clubs in one
+   * cached call, so the run costs nothing per candidate.
+   */
+  fixtures: FplPillFixture[];
+  /**
+   * His club already holds three of the fifteen, so signing him would be
+   * illegal. Attached per row rather than left to the component so the table
+   * never has to reach outside the row it is drawing.
+   */
+  isClubBlocked: boolean;
+}
+
+export interface FplReplacements {
+  /** The squad row, for the header strip — carries captaincy, live points and
+   *  the pick position that a candidate row knows nothing about. */
+  outgoing: FplSquadPlayer;
+  /**
+   * The SAME player as a candidate row, for the pinned baseline (§2.3).
+   *
+   * The baseline is rendered by the same registry as every row beneath it, so
+   * it has to carry the same fields — ICT, the scoring counters, both trend
+   * series. `FplSquadPlayer` has none of those: it comes from
+   * `get_fpl_players_by_element_ids`, which predates them.
+   *
+   * So he is deliberately NOT excluded from his own candidate query, and is
+   * picked back out of the results here. He is always in them: the budget is
+   * his own price plus the bank, so he can always afford himself, and he is
+   * trivially in his own position. Null only if the ingest lost him between
+   * the squad read and this one.
+   */
+  outgoingRow: FplCandidate | null;
+  /** In the bank, £m. */
+  bank: number;
+  /** `outgoing.price + bank`. An ESTIMATE — see `budgetIsOptimistic`. */
+  budget: number;
+  /** The chosen rung of the ladder: 0.1, 0.2 or 0.5. */
+  stretchStep: StretchStep;
+  /** `budget + stretchStep`. */
+  stretchCeiling: number;
+  /** At or under `budget`, best first. */
+  affordable: FplCandidate[];
+  /** Above `budget`, at or under `stretchCeiling`. Usually a handful. */
+  stretch: FplCandidate[];
+  /**
+   * Clubs that already have three of the squad, so a fourth would be illegal.
+   * The outgoing player's own club is never in here: selling him frees a slot.
+   */
+  blockedClubCodes: number[];
+  /**
+   * Whether `budget` is likely to be an over-estimate.
+   *
+   * FPL pays out the PURCHASE price plus half of any rise since, and the
+   * purchase price is per-manager state on an endpoint we cannot read without
+   * the user's FPL password. So the budget assumes he sells at today's price,
+   * which is right for a player who has not risen and generous for one who
+   * has. `cost_change_start > 0` says he has risen at some point this season,
+   * which is the honest signal that the number is soft.
+   *
+   * NOT USED TO COMPUTE A CORRECTED PRICE. We do not know when he was bought,
+   * so any "corrected" figure would be a guess wearing a decimal point. The UI
+   * states the assumption instead.
+   */
+  budgetIsOptimistic: boolean;
+}
+
+/** £m arithmetic in tenths, so 5.6 + 0.3 is 5.9 and not 5.899999999999999. */
+function tenths(value: number): number {
+  return Math.round(value * 10);
+}
+
+function fromTenths(value: number): number {
+  return value / 10;
+}
+
+/**
+ * One of the fifteen, by FPL element id. Exported because the panel needs to
+ * tell "not in this squad" (render nothing) from "in the squad but our ingest
+ * has never seen him" (say so) BEFORE deciding whether a fetch is worth
+ * making, and both of those look like a null return from the function below.
+ */
+export function findFplSquadPlayer(
+  squad: FplSquad,
+  elementId: number,
+): FplSquadPlayer | null {
+  return (
+    [...squad.xi, ...squad.bench].find(
+      (p) => p.fpl_element_id === elementId,
+    ) ?? null
+  );
+}
+
+export async function getFplReplacements(
+  squad: FplSquad,
+  elementId: number,
+  stretchStep: StretchStep = DEFAULT_STRETCH,
+): Promise<FplReplacements | null> {
+  const squadPlayers = [...squad.xi, ...squad.bench];
+  const outgoing = findFplSquadPlayer(squad, elementId);
+
+  // Not one of the fifteen — a hand-edited `?sel=`. Null rather than a throw:
+  // the page renders no band, which is the correct response to a junk id.
+  if (!outgoing) return null;
+
+  // A pick our nightly ingest has never met (`placeholderFor`). His price is 0
+  // and his position may be an empty string, so a lookup would either return
+  // nothing or, worse, return every goalkeeper under £0.0. The caller checks
+  // `isKnown` first and says so; this is the belt.
+  if (!outgoing.isKnown || !outgoing.position_short) return null;
+
+  const bank = squad.summary.bank;
+  const budgetTenths = tenths(outgoing.price) + tenths(bank);
+  const ceilingTenths = budgetTenths + tenths(stretchStep);
+
+  // The pill window, identical to the squad's: this gameweek and the next two.
+  const events = [
+    squad.gameweek.id,
+    squad.gameweek.id + 1,
+    squad.gameweek.id + 2,
+  ];
+
+  // ONE FETCH FOR BOTH BANDS, partitioned below. See the RPC's own note.
+  // In parallel with the ticker, which is twenty clubs regardless of how many
+  // candidates come back and is already warm from the squad's own render.
+  const [rawRows, ticker] = await Promise.all([
+    getFplReplacementCandidates({
+      position: outgoing.position_short,
+      maxPrice: fromTenths(ceilingTenths),
+      // FOURTEEN, NOT FIFTEEN. The outgoing player stays in the query so his
+      // own candidate row comes back with it — that row is the pinned
+      // baseline, and it has to carry the same fields as everything below it
+      // (see `outgoingRow`). He is filtered out of both bands below, so he
+      // never appears twice.
+      excludeElementIds: squadPlayers
+        .filter((p) => p.fpl_element_id !== elementId)
+        .map((p) => p.fpl_element_id),
+      // The series stop at the gameweek being VIEWED, not at today. Looking
+      // at GW3 in December should draw the price line as it stood in GW3.
+      maxEvent: squad.gameweek.id,
+    }),
+    getFplFixtureTicker(events[0], events[events.length - 1]),
+  ]);
+
+  // THE THREE-PER-CLUB RULE. Counted over all fifteen and keyed on
+  // `fpl_team_code`, never on `club` — three club-naming conventions exist in
+  // this codebase and none of them agree.
+  const perClub = new Map<number, number>();
+  for (const p of squadPlayers) {
+    perClub.set(p.fpl_team_code, (perClub.get(p.fpl_team_code) ?? 0) + 1);
+  }
+  const blockedClubCodes = [...perClub.entries()]
+    .filter(
+      ([code, count]) =>
+        count >= 3 &&
+        // Selling him frees one of his club's three slots, so his own club is
+        // never blocked BY this transfer. Getting this backwards would grey
+        // out exactly the swap most people are looking for: like-for-like at
+        // the same club.
+        code !== outgoing.fpl_team_code &&
+        // A placeholder pick carries code 0, which is not a club.
+        code !== 0,
+    )
+    .map(([code]) => code);
+
+  const blocked = new Set(blockedClubCodes);
+  const fixturesByClub = groupFixturesByClub(ticker);
+
+  const rows: FplCandidate[] = rawRows.map((row) => ({
+    ...row,
+    fixtures: fixturesForClub(fixturesByClub, row.fpl_team_code, events),
+    isClubBlocked: blocked.has(row.fpl_team_code),
+  }));
+
+  const outgoingRow =
+    rows.find((r) => r.fpl_element_id === elementId) ?? null;
+
+  const affordable: FplCandidate[] = [];
+  const stretch: FplCandidate[] = [];
+  for (const row of rows) {
+    // He is the baseline, not a suggestion.
+    if (row.fpl_element_id === elementId) continue;
+    if (tenths(row.price) <= budgetTenths) affordable.push(row);
+    else stretch.push(row);
+  }
+
+  return {
+    outgoing,
+    outgoingRow,
+    bank,
+    budget: fromTenths(budgetTenths),
+    stretchStep,
+    stretchCeiling: fromTenths(ceilingTenths),
+    affordable,
+    stretch,
+    blockedClubCodes,
+    budgetIsOptimistic: (outgoingRow?.cost_change_start ?? 0) > 0,
+  };
 }

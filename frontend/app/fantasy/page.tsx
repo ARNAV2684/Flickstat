@@ -1,21 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getProfile, getUser } from "@/lib/auth/dal";
 
 /**
- * Fantasy — placeholder, plus the one thing that is real: connecting a team.
+ * Fantasy — a signpost for signed-in users, the pitch for everyone else.
  *
- * The bottom nav needs a fourth destination now that Leagues has become the
- * home page, and Fantasy is what goes there. The feature itself is not built:
- * it is Premier League only, suggestion-led rather than a prediction model,
- * and behind a mandatory sign-in.
+ * FOR A SIGNED-IN USER THIS PAGE IS NEVER SEEN. Tapping Fantasy in the nav
+ * should land on the thing they came for, not on a page about the thing:
  *
- * The page stays readable signed-out on purpose — this is the pitch, and it is
- * what convinces someone to make an account. Only the CTA changes with auth
- * state, and only /fantasy/connect is gated (see proxy.ts). The CTA is in its
- * own Suspense boundary so reading the session does not hold up the static
- * copy around it.
+ *   linked FPL team  →  /fantasy/team
+ *   no linked team   →  /fantasy/connect
+ *
+ * SIGNED-OUT USERS STILL GET THE PITCH, and that is deliberate rather than an
+ * oversight in the redirect. `proxy.ts` documents why `/fantasy` is the one
+ * route in this area left ungated: it is what convinces someone to make an
+ * account, and bouncing a first-time visitor straight into a login wall would
+ * throw that away. A signed-out user has no profile row to read a manager id
+ * from, so there is nothing to route on anyway.
+ *
+ * THE WHOLE PAGE SITS INSIDE ONE `<Suspense>`, WHICH IS A `cacheComponents`
+ * REQUIREMENT AND NOT A STYLE CHOICE. The session and profile are uncached
+ * reads; touching them in the page body makes the whole route block and fails
+ * the build with "Uncached data was accessed outside of <Suspense>". Wrapping
+ * only the CTA — which is what this page used to do — is not enough once the
+ * REDIRECT depends on that read, because the decision has to be made before
+ * any of the copy is worth showing. Hence one boundary around everything, with
+ * a fallback that commits to no content.
  *
  * Deliberately says nothing about WHEN. Every dated promise on the old leagues
  * index ("Coming Q3 2026", "Researching") was a guess that quietly went stale,
@@ -49,6 +61,47 @@ const PLANNED = [
 
 export default function FantasyPage() {
   return (
+    <Suspense fallback={<PitchFallback />}>
+      <FantasyGate />
+    </Suspense>
+  );
+}
+
+/**
+ * Reserves the page while the session is read.
+ *
+ * COMMITS TO NO CONTENT ON PURPOSE. A signed-in user is about to be redirected
+ * away, so anything rendered here is something they see and then lose — and
+ * "Fantasy is being built" flashing at a user who has a squad linked is worse
+ * than a blank moment. It keeps only the outer spacing, so a signed-out user
+ * gets no layout jump when the pitch resolves into the same box.
+ */
+function PitchFallback() {
+  return <main className="mx-auto max-w-lg px-4 py-16 md:max-w-2xl md:px-8" />;
+}
+
+/**
+ * Routes a signed-in user to where they actually wanted to go.
+ *
+ * `redirect()` THROWS, so nothing below it runs and the pitch never renders
+ * for a signed-in user. That also means it must not be wrapped in a try/catch
+ * — `NEXT_REDIRECT` would be swallowed as an error and the user would silently
+ * land on the wrong page. There is no catch here, and there should not be one.
+ */
+async function FantasyGate() {
+  const user = await getUser();
+
+  if (user) {
+    const profile = await getProfile();
+    redirect(profile?.fpl_manager_id ? "/fantasy/team" : "/fantasy/connect");
+  }
+
+  return <FantasyPitch />;
+}
+
+/** The signed-out pitch. Never reached by a signed-in user — see FantasyGate. */
+function FantasyPitch() {
+  return (
     <main className="mx-auto max-w-lg px-4 py-16 md:max-w-2xl md:px-8">
       <div className="text-center">
         <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-accent/70">
@@ -64,9 +117,7 @@ export default function FantasyPage() {
         </p>
 
         <div className="mt-7">
-          <Suspense fallback={<div className="h-11.5" />}>
-            <ConnectCta />
-          </Suspense>
+          <ConnectCta />
         </div>
       </div>
 
@@ -99,38 +150,33 @@ export default function FantasyPage() {
 }
 
 /**
- * The CTA into the connect flow, in three states.
+ * The CTA into the connect flow. ONE STATE NOW, WHERE THERE USED TO BE THREE.
  *
- * Signed out it still points at /fantasy/connect rather than /login — the
- * middleware bounces the user to /login with `next` set, so they land back on
- * the form after signing in instead of on the home page having forgotten what
- * they were doing. Sending them to /login directly from here would work too,
- * but it puts the sign-in ask before the thing they asked for.
+ * The "Change your team" and "Connected · ID …" variants are gone because they
+ * were only ever shown to a signed-in user, and a signed-in user no longer
+ * reaches this page — `FantasyGate` redirects them first. Leaving the branches
+ * in would have been dead code that reads like live behaviour, which is the
+ * kind of thing someone later trusts and debugs against. Changing a linked
+ * team is still reachable: /fantasy/connect renders the current id and takes a
+ * new one.
+ *
+ * It points at /fantasy/connect rather than /login — the middleware bounces
+ * the user to /login with `next` set, so they land back on the form after
+ * signing in instead of on the home page having forgotten what they were
+ * doing. Sending them to /login directly from here would work too, but it puts
+ * the sign-in ask before the thing they asked for.
  */
-async function ConnectCta() {
-  const user = await getUser();
-  const profile = user ? await getProfile() : null;
-  const linked = profile?.fpl_manager_id ?? null;
-
+function ConnectCta() {
   return (
     <div className="flex flex-col items-center gap-2">
       <Link
         href="/fantasy/connect"
         className="inline-block rounded-lg bg-text-primary px-6 py-3 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90"
       >
-        {linked ? "Change your team" : "Connect your FPL team"}
+        Connect your FPL team
       </Link>
       <p className="text-[12px] text-text-primary/35">
-        {linked ? (
-          <>
-            Connected ·{" "}
-            <span className="font-mono text-text-primary/55">ID {linked}</span>
-          </>
-        ) : user ? (
-          "Add your team ID now — suggestions land against your squad."
-        ) : (
-          "Takes a sign-in and your FPL team ID."
-        )}
+        Takes a sign-in and your FPL team ID.
       </p>
     </div>
   );
