@@ -30,6 +30,12 @@ import { FplPlayerPhoto } from "./fpl-player-photo";
  * carry, and any pick our nightly ingest has not seen — it renders as a plain
  * div. It is never hidden: a squad that silently drops a player the user
  * actually owns is worse than one showing a name without a link.
+ *
+ * ...EXCEPT IN `interaction="select"` MODE, where the click SELECTS instead.
+ * `/fantasy/team` uses that mode so a click picks the player whose replacements
+ * the table below lists, and the profile link moves to that table's header. See
+ * the `interaction` prop, and §0.2 of FPL_REPLACEMENT_SUGGESTIONS_PLAN.md for
+ * why this is a mode rather than a change of destination.
  */
 
 /* ── The club-colour wash ──
@@ -251,6 +257,7 @@ const ARMBAND_CLASS =
 export function FplPlayerCard({
   player,
   showPoints = false,
+  interaction = "link",
 }: {
   player: FplSquadPlayer;
   /**
@@ -260,6 +267,26 @@ export function FplPlayerCard({
    * gameweek that has not begun. One squad-level fact, one decision.
    */
   showPoints?: boolean;
+  /**
+   * What a click DOES. `"link"` opens the player's profile — the default, and
+   * the reason FPL was bridged onto canonical players at all. `"select"` picks
+   * him as the subject of the replacement table below the pitch, and navigates
+   * nowhere.
+   *
+   * A MODE RATHER THAN A REWRITE. On `/fantasy/team` a click must select, but
+   * the profile link is right everywhere else the card appears, and deleting
+   * it because one page wants something different is how it gets "fixed" back
+   * six months later. The profile route is not lost on that page either — it
+   * moves into the selected player's header, where it is a deliberate act
+   * rather than something you trigger by trying to select someone.
+   *
+   * `"select"` RENDERS NO LINK OF ITS OWN. It renders the card bare, and
+   * `FplCardSelect` — a client component — supplies the link, the ring and the
+   * dimming from around it. That split is not stylistic: the selected id has
+   * to be read in the browser rather than on the server, or the pitch
+   * re-suspends on every click. The reasoning is written out in that file.
+   */
+  interaction?: "link" | "select";
 }) {
   const status = STATUS_DOT[player.status];
   const armband = armbandFor(player);
@@ -335,6 +362,10 @@ export function FplPlayerCard({
       </div>
     </div>
   );
+
+  // Bare. `FplCardSelect` wraps this with the link and the selection styling —
+  // the `group` class it carries is what the card's hover states hang off.
+  if (interaction === "select") return card;
 
   if (!player.slug) {
     return (

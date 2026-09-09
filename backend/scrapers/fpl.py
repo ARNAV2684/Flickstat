@@ -176,7 +176,28 @@ def _element_row(e: dict, team_code_by_id: dict[int, int]) -> dict:
         "expected_goals":                       _num(e.get("expected_goals")),
         "expected_assists":                     _num(e.get("expected_assists")),
         "expected_goal_involvements":           _num(e.get("expected_goal_involvements")),
+        "expected_goals_conceded":              _num(e.get("expected_goals_conceded")),
         "defensive_contribution":               e.get("defensive_contribution"),
+
+        # ICT. FPL sends all four as decimal STRINGS, so they go through _num()
+        # like the xG family above and unlike the bare counters below.
+        "influence":                            _num(e.get("influence")),
+        "creativity":                           _num(e.get("creativity")),
+        "threat":                               _num(e.get("threat")),
+        "ict_index":                            _num(e.get("ict_index")),
+
+        # Scoring counters, season totals. Hoisted for the replacement table
+        # (migration 0120) -- before it these lived only in raw_json.
+        "clean_sheets":                         e.get("clean_sheets"),
+        "goals_conceded":                       e.get("goals_conceded"),
+        "own_goals":                            e.get("own_goals"),
+        "penalties_saved":                      e.get("penalties_saved"),
+        "penalties_missed":                     e.get("penalties_missed"),
+        "yellow_cards":                         e.get("yellow_cards"),
+        "red_cards":                            e.get("red_cards"),
+        "saves":                                e.get("saves"),
+        "bonus":                                e.get("bonus"),
+        "bps":                                  e.get("bps"),
         "penalties_order":                      e.get("penalties_order"),
         "direct_freekicks_order":               e.get("direct_freekicks_order"),
         "corners_and_indirect_freekicks_order": e.get("corners_and_indirect_freekicks_order"),
