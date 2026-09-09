@@ -408,6 +408,120 @@ export async function getFplPlayersByElementIds(
   );
 }
 
+// ─── replacement candidates ─────────────────────────────────────────────────
+
+/**
+ * One point on a trend line: a gameweek and a value.
+ *
+ * Deliberately two single letters. There are ~38 of these per player per
+ * series, two series per row and up to a hundred rows, so `{"e":3,"v":5.4}`
+ * against `{"event":3,"value":5.4}` is a meaningful share of the payload for
+ * data that is read by exactly one component.
+ */
+export interface FplTrendPoint {
+  /** Gameweek. */
+  e: number;
+  /** Price in £m for the price series; the raw manager COUNT for ownership. */
+  v: number;
+}
+
+/**
+ * A transfer candidate — every number FPL publishes, plus two trend series.
+ *
+ * Extends `FplSquadPlayerRow`, and that is enforced by the RPC rather than by
+ * discipline: `get_fpl_replacement_candidates` returns
+ * `get_fpl_players_by_element_ids`' columns first, in its order, before adding
+ * its own. Migration 0121 says so at the top and 0117/0118/0119 set the
+ * property up. Add a field to that function and it belongs here too.
+ */
+export interface FplCandidateRow extends FplSquadPlayerRow {
+  // ICT — FPL's own three components and their index.
+  influence: number | null;
+  creativity: number | null;
+  threat: number | null;
+  ict_index: number | null;
+  /** Expected goals conceded while on the pitch. Meaningful for GKP/DEF. */
+  expected_goals_conceded: number | null;
+  clean_sheets: number | null;
+  goals_conceded: number | null;
+  own_goals: number | null;
+  penalties_saved: number | null;
+  penalties_missed: number | null;
+  yellow_cards: number | null;
+  red_cards: number | null;
+  saves: number | null;
+  bonus: number | null;
+  bps: number | null;
+  /** Signed, in £m. `-0.1` is a fall. Already divided by 10 by the RPC. */
+  cost_change_event: number | null;
+  /** Signed, in £m, since the season began. */
+  cost_change_start: number | null;
+  /** GW1 → the gameweek being viewed. `[]` when we have no history. */
+  price_series: FplTrendPoint[];
+  /** Same span. `v` is a manager COUNT, not a percentage — see 0121. */
+  ownership_series: FplTrendPoint[];
+}
+
+async function _getFplReplacementCandidatesCached(
+  position: string,
+  maxPrice: number,
+  excludeElementIds: number[],
+  maxEvent: number | null,
+): Promise<FplCandidateRow[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  const { data, error } = await supabase
+    .rpc("get_fpl_replacement_candidates", {
+      p_position: position,
+      p_max_price: maxPrice,
+      p_exclude_element_ids: excludeElementIds,
+      p_max_event: maxEvent,
+    })
+    .range(0, 1999);
+
+  if (error) {
+    throw new Error(`getFplReplacementCandidates RPC failed: ${error.message}`);
+  }
+  return data ?? [];
+}
+
+/**
+ * Every player in one position at or under a price, minus a squad.
+ *
+ * ONE CALL COVERS BOTH BANDS. Pass `budget + stretchStep` as `maxPrice` and
+ * partition the result on `price > budget` in the caller. Two calls would be a
+ * second round trip to split a list already in hand.
+ *
+ * The exclusion array is sorted and de-duplicated before it becomes part of
+ * the cache key, exactly as `getFplPlayersByElementIds` does it: fifteen ids in
+ * bench order and the same fifteen in pick order are the same question, and
+ * letting the order through would fragment the cache for nothing. The RPC's
+ * own `<> all(...)` does not care about order either.
+ */
+export async function getFplReplacementCandidates(opts: {
+  position: string;
+  maxPrice: number;
+  excludeElementIds?: number[];
+  maxEvent?: number | null;
+}): Promise<FplCandidateRow[]> {
+  const exclude = [...new Set(opts.excludeElementIds ?? [])].sort(
+    (a, b) => a - b,
+  );
+  return safeFallback(
+    () =>
+      _getFplReplacementCandidatesCached(
+        opts.position,
+        opts.maxPrice,
+        exclude,
+        opts.maxEvent ?? null,
+      ),
+    [],
+    "getFplReplacementCandidates",
+  );
+}
+
 async function _getFplChipsCached(): Promise<FplChipDefinition[]> {
   "use cache";
   cacheLife("max");

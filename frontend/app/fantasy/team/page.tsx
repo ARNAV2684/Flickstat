@@ -11,8 +11,15 @@ import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout
 import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
 import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
 import { FplTransfersPanel } from "@/components/fantasy/fpl-transfers-panel";
+import { FplReplacementPanel } from "@/components/fantasy/replacements/replacement-panel";
 import { getProfile } from "@/lib/auth/dal";
-import { getFplSquad } from "@/lib/queries/fpl-team";
+import {
+  findFplSquadPlayer,
+  getFplReplacements,
+  getFplSquad,
+  type FplSquad,
+} from "@/lib/queries/fpl-team";
+import { parseStretchStep } from "@/lib/utils/fpl-replacements";
 
 /**
  * The signed-in manager's FPL squad.
@@ -59,18 +66,117 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+/** The route's URL contract. `gw` gameweek, `sel` selection, `st` reach step. */
+interface SearchParams {
+  gw?: string;
+  sel?: string;
+  st?: string;
+}
+
+/**
+ * The replacement table, in its OWN Suspense boundary, awaiting the search
+ * params for itself.
+ *
+ * THIS SEPARATION IS THE LOAD-BEARING PART OF THE FEATURE, and it is worth
+ * being explicit about why, because the obvious implementation is wrong in a
+ * way that only shows up in the browser.
+ *
+ * `Squad` awaits `searchParams` to read `gw`. If it also read `sel`, then
+ * every selection — every click on a player — would re-run `Squad`, re-suspend
+ * the boundary around it, and drop the whole page back to the skeleton before
+ * repainting the identical pitch. The squad would flash on every click.
+ *
+ * So `sel` is never read up there. The PROMISE is passed down here, this
+ * component awaits it inside its own boundary, and a selection change
+ * re-renders this subtree alone: the pitch above it never suspends, because
+ * nothing it rendered depended on the value that changed.
+ *
+ * It takes the assembled squad as a prop rather than re-fetching it, so there
+ * is no second FPL call and no chance of the table describing a different
+ * gameweek from the pitch above it.
+ */
+async function Replacements({
+  searchParams,
+  squad,
+}: {
+  searchParams: Promise<SearchParams>;
+  squad: FplSquad;
+}) {
+  const { gw, sel, st } = await searchParams;
+
+  // `parseInt` on junk yields NaN, which `findFplSquadPlayer` will not match,
+  // so `?sel=banana` renders nothing rather than erroring — the same treatment
+  // `?gw=banana` already gets.
+  const selected = sel === undefined ? null : Number.parseInt(sel, 10);
+  if (selected === null || !Number.isFinite(selected)) return null;
+
+  const outgoing = findFplSquadPlayer(squad, selected);
+
+  // Not one of the fifteen. A hand-edited id, or a link from another gameweek
+  // whose squad was different. Nothing to say about it.
+  if (!outgoing) return null;
+
+  // In the squad, but our nightly ingest has never met him — no position and
+  // no price, so there is no list to build. Said plainly rather than rendered
+  // as an empty table, which would look like a failure.
+  if (!outgoing.isKnown) {
+    return (
+      <section className="mt-8 border-t border-text-primary/[0.08] pt-6">
+        <p className="text-[13px] text-text-primary/50">
+          We don&apos;t hold a profile for this player yet — FPL added him more
+          recently than our last import. Replacements will appear once he is in.
+        </p>
+      </section>
+    );
+  }
+
+  const step = parseStretchStep(st);
+  const replacements = await getFplReplacements(squad, selected, step);
+  if (!replacements) return null;
+
+  return (
+    <FplReplacementPanel
+      replacements={replacements}
+      params={{
+        // Carried so every link the panel builds keeps the gameweek. Parsed
+        // from the raw param rather than taken from `squad.gameweek.id`: the
+        // latter is the CLAMPED value, and writing it back into the URL would
+        // silently rewrite `?gw=99` to `?gw=3` on the next click.
+        gw: gw === undefined ? null : Number.parseInt(gw, 10),
+        sel: selected,
+        st: step,
+      }}
+    />
+  );
+}
+
+/** Reserves roughly a ten-row table so the page does not jump as it lands. */
+function ReplacementsFallback() {
+  return (
+    <div className="mt-8 animate-pulse border-t border-text-primary/[0.08] pt-6 motion-reduce:animate-none">
+      <div className="h-[56px] w-[280px] rounded-[10px] bg-text-primary/[0.03]" />
+      <div className="mt-6 h-[320px] rounded-[12px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+    </div>
+  );
+}
+
 const PITCH_WIDTH =
   "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
 
 async function Squad({
   searchParams,
 }: {
-  searchParams: Promise<{ gw?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   // Inside the boundary on purpose — see the note on the default export.
   // `Number.parseInt` on junk yields NaN, which `assemble` treats as "no
   // preference", so `?gw=banana` renders the current gameweek rather than
   // erroring. Out-of-range numbers are clamped there too.
+  // ONLY `gw` IS READ HERE. Reading `sel` at this level would make every
+  // selection re-run this component and re-suspend the boundary around it,
+  // flashing the whole pitch back to its skeleton on each click. The promise
+  // itself is forwarded to `Replacements`, which awaits it inside its own
+  // boundary. See the note on that component.
   const { gw } = await searchParams;
   const gameweek = gw === undefined ? undefined : Number.parseInt(gw, 10);
 
@@ -157,10 +263,18 @@ async function Squad({
           />
           <FplPitch
             bench={
-              <FplSquadBench bench={squad.bench} showPoints={squad.summary.hasLivePoints} />
+              <FplSquadBench
+              bench={squad.bench}
+              showPoints={squad.summary.hasLivePoints}
+              selectable
+            />
             }
           >
-            <FplSquadXI xi={squad.xi} showPoints={squad.summary.hasLivePoints} />
+            <FplSquadXI
+              xi={squad.xi}
+              showPoints={squad.summary.hasLivePoints}
+              selectable
+            />
           </FplPitch>
           <p className="mt-2 text-center font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/30">
             {squad.formation}
@@ -177,6 +291,16 @@ async function Squad({
       <div className="mt-4 md:mt-6">
         <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
       </div>
+
+      {/* A SECOND, NESTED BOUNDARY — see the note on `Replacements`. The whole
+          point is that this one, and only this one, re-renders when the
+          selection changes. `key` on the selection would force the fallback on
+          every switch; leaving it off lets React keep the previous table on
+          screen while the next one streams in, which reads as the table
+          updating rather than as the page reloading. */}
+      <Suspense fallback={<ReplacementsFallback />}>
+        <Replacements searchParams={searchParams} squad={squad} />
+      </Suspense>
     </>
   );
 }
@@ -224,7 +348,7 @@ function SquadFallback() {
 export default function FantasyTeamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ gw?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   return (
     <div className="py-6 md:py-8">
