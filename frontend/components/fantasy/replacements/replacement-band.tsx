@@ -1,4 +1,6 @@
-import type { FplCandidate } from "@/lib/queries/fpl-team";
+import type { FplReplacementRequest } from "@/lib/actions/fpl-replacements";
+import type { FplCandidate, FplCandidatePage } from "@/lib/queries/fpl-team";
+import type { ReplacementBand } from "@/lib/utils/fpl-replacements";
 import { FplReplacementTable } from "./replacement-table";
 
 /**
@@ -23,11 +25,17 @@ const POSITION_PLURAL: Record<string, string> = {
   FWD: "forwards",
 };
 
-function priceRange(rows: FplCandidate[]): string | null {
-  if (rows.length === 0) return null;
-  const prices = rows.map((r) => r.price);
-  const lo = Math.min(...prices);
-  const hi = Math.max(...prices);
+/**
+ * The band's price spread, from the SET rather than from the page.
+ *
+ * `priceMin`/`priceMax` are window aggregates the RPC computes over every
+ * matching candidate (0124), which is the only way this sentence can be true:
+ * the table below holds twenty rows, and taking the range off those would
+ * rewrite the heading on every "load more" and on every re-sort.
+ */
+function priceRange(page: FplCandidatePage): string | null {
+  const { priceMin: lo, priceMax: hi } = page;
+  if (lo == null || hi == null) return null;
   return lo === hi
     ? `£${lo.toFixed(1)}m`
     : `£${lo.toFixed(1)}m – £${hi.toFixed(1)}m`;
@@ -37,7 +45,9 @@ export function FplReplacementBand({
   heading,
   explanation,
   emptyMessage,
-  rows,
+  page,
+  band,
+  request,
   outgoingRow,
   outgoingSlug,
   positionShort,
@@ -47,13 +57,17 @@ export function FplReplacementBand({
   explanation: string;
   /** What to say when there is nothing here. */
   emptyMessage: string;
-  rows: FplCandidate[];
+  /** The first page of this band, and the totals describing the whole of it. */
+  page: FplCandidatePage;
+  /** Which band this is — passed on so the table can ask for more of it. */
+  band: ReplacementBand;
+  request: FplReplacementRequest;
   outgoingRow: FplCandidate | null;
   outgoingSlug: string | null;
   positionShort: string;
 }) {
   const noun = POSITION_PLURAL[positionShort] ?? "players";
-  const range = priceRange(rows);
+  const range = priceRange(page);
 
   return (
     <section className="mt-6">
@@ -61,9 +75,9 @@ export function FplReplacementBand({
         <h3 className="text-[15px] font-semibold text-text-primary/90">
           {heading}
         </h3>
-        {rows.length > 0 && (
+        {page.total > 0 && (
           <p className="font-mono text-[12px] tracking-[0.04em] text-text-primary/40">
-            {rows.length} {noun}
+            {page.total} {noun}
             {range ? ` · ${range}` : ""}
           </p>
         )}
@@ -74,13 +88,15 @@ export function FplReplacementBand({
       </p>
 
       <div className="mt-3">
-        {rows.length === 0 ? (
+        {page.total === 0 ? (
           <p className="rounded-[12px] border border-dashed border-text-primary/[0.09] px-4 py-6 text-center text-[13px] text-text-primary/45">
             {emptyMessage}
           </p>
         ) : (
           <FplReplacementTable
-            rows={rows}
+            page={page}
+            band={band}
+            request={request}
             outgoingRow={outgoingRow}
             outgoingSlug={outgoingSlug}
             caption={`${heading}. ${explanation}`}
