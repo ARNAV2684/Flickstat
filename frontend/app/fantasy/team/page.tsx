@@ -8,7 +8,7 @@ import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
 import { FplPitch } from "@/components/fantasy/fpl-pitch";
 import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
-import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
+// import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
 import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
 import { FplTransfersPanel } from "@/components/fantasy/fpl-transfers-panel";
 import { FplReplacementsSection } from "@/components/fantasy/replacements/replacements-section";
@@ -39,9 +39,9 @@ import { getFplSquad } from "@/lib/queries/fpl-team";
  * cards becoming illegible on a short one. The 0.545 is 400/734 and MUST be
  * updated if the pitch's aspect ratio changes.
  *
- * Widening the page does not mean a bigger pitch — the room goes to the columns
- * beside it, which is what they are now filled with. That is the argument for
- * the wider container in layout.tsx.
+ * Widening the page does not mean a bigger pitch — the room goes to the half
+ * beside it, which holds the gameweek numbers and the transfers. That is the
+ * argument for the wider container in layout.tsx.
  *
  * STREAMING: the shell paints immediately and everything that needs FPL is
  * inside one `<Suspense>`. It is one boundary rather than three because the
@@ -80,6 +80,17 @@ interface SearchParams {
 
 const PITCH_WIDTH =
   "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
+
+/**
+ * The side column is capped and centred in its half rather than filling it.
+ *
+ * The container runs to 1800px (see layout.tsx), so half of it is ~885px — and
+ * every row in both panels is a label hard left with a number hard right. At
+ * that width "Your score" and "78" are most of a foot apart and the eye has to
+ * travel to pair them, which is the opposite of legible. 560px matches the
+ * pitch's own cap, so the two halves read as a matched pair.
+ */
+const PANEL_WIDTH = "mx-auto w-full max-w-[560px]";
 
 async function Squad({
   searchParams,
@@ -153,24 +164,24 @@ async function Squad({
   }
 
   const { squad } = result;
-  const allPlayers = [...squad.xi, ...squad.bench];
+  // Only the (commented-out) squad notes read this.
+  // const allPlayers = [...squad.xi, ...squad.bench];
 
   return (
     <>
       <FplManagerBar squad={squad} />
 
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[1fr_minmax(0,560px)_1fr] lg:gap-6">
-        {/* Side panels are ordered for the NARROW case as well as the wide one:
-            below `lg` the three tracks stack, and the gameweek numbers are the
-            better thing to meet directly under the pitch than a flag list. */}
-        <div className="order-2 lg:order-none">
-          <FplGameweekPanel squad={squad} />
-          {/* Directly under the gameweek numbers, because a transfer hit is one
-              of them — it comes straight off the score in the panel above. */}
-          <FplTransfersPanel squad={squad} />
-        </div>
+      {/* TWO EQUAL HALVES: the squad on the left, everything about the gameweek
+          on the right. `minmax(0,1fr)` twice rather than `grid-cols-2` — a bare
+          `1fr` floors at min-content, so a long player name or an unbroken news
+          string in a panel would push its track past half and shove the pitch
+          over. The two caps above keep each half's content to 560px, centred,
+          so the halves stay visually matched on a 1800px container.
 
-        <div className={`order-1 lg:order-none ${PITCH_WIDTH}`}>
+          Below `lg` the tracks stack, pitch first — the reading order the page
+          wants anyway, which is why no `order-*` classes are needed. */}
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+        <div className={PITCH_WIDTH}>
           {/* Inside the pitch column rather than above the whole grid, so it
               tracks the pitch's width at every breakpoint instead of spanning
               the side panels — the thing it steps through is the squad. */}
@@ -198,10 +209,15 @@ async function Squad({
           </p>
         </div>
 
-        <div className="order-3 lg:order-none">
+        <div className={PANEL_WIDTH}>
+          <FplGameweekPanel squad={squad} />
+          {/* Directly under the gameweek numbers, because a transfer hit is one
+              of them — it comes straight off the score in the panel above. */}
+          <FplTransfersPanel squad={squad} />
+
           {/* All fifteen, not just the eleven — a flagged substitute is exactly
               the one you need to know about before the deadline. */}
-          <FplSquadNotes players={allPlayers} />
+          {/* <FplSquadNotes players={allPlayers} /> */}
         </div>
       </div>
 
@@ -227,15 +243,16 @@ function SquadFallback() {
   return (
     <div className="animate-pulse">
       <div className="h-[152px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[1fr_minmax(0,560px)_1fr] lg:gap-6">
-        <div className="hidden h-[220px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] lg:block" />
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
         <div className={PITCH_WIDTH}>
           <div
             className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
             style={{ aspectRatio: "400 / 734" }}
           />
         </div>
-        <div className="hidden h-[220px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] lg:block" />
+        <div className={`hidden lg:block ${PANEL_WIDTH}`}>
+          <div className="h-[220px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+        </div>
       </div>
     </div>
   );

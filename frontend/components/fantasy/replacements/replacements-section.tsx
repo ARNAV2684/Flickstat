@@ -144,6 +144,12 @@ export function FplReplacementsSection() {
     <div aria-busy={isStale}>
       <FplReplacementPanel
         replacements={result.replacements}
+        request={{
+          elementId: selectedElementId,
+          gameweek:
+            rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
+          stretchStep: rawStretch,
+        }}
         params={{
           // Carried so the reach toggle's links keep the gameweek. Parsed from
           // the raw param rather than from the squad, because the latter is the
