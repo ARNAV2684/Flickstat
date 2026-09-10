@@ -57,6 +57,40 @@ export function parseStretchStep(raw: string | undefined): StretchStep {
   );
 }
 
+/**
+ * How many candidate rows one request asks for — the first page and every
+ * "load more" after it.
+ *
+ * SHARED BECAUSE BOTH ENDS COUNT IN IT. The RPC pages on it, the action
+ * defaults to it, and the button says "Load 20 more" — three numbers that have
+ * to be the same number or the label lies about what the click does.
+ */
+export const REPLACEMENT_PAGE_SIZE = 20;
+
+/** Which of the two tables a request is asking about. */
+export type ReplacementBand = "affordable" | "stretch";
+
+export type ReplacementSortDirection = "asc" | "desc";
+
+/**
+ * A sort, as the table holds it and as the action sends it.
+ *
+ * `key` IS UNVALIDATED HERE ON PURPOSE. The closed set lives in two places
+ * that can both enforce it — `REPLACEMENT_COLUMNS` builds the headers from it,
+ * and the RPC's own whitelist falls back to the default for anything it does
+ * not recognise. A third copy in this file would be the one that goes stale.
+ */
+export interface ReplacementSort {
+  key: string;
+  direction: ReplacementSortDirection;
+}
+
+/** Total points, best first — the order the RPC ranks by when asked for none. */
+export const DEFAULT_REPLACEMENT_SORT: ReplacementSort = {
+  key: "total_points",
+  direction: "desc",
+};
+
 /** The two params the route understands. `null` clears one. */
 export interface FplTeamParams {
   gw?: number | null;

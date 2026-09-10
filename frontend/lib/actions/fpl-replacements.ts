@@ -3,11 +3,17 @@
 import { getProfile } from "@/lib/auth/dal";
 import {
   findFplSquadPlayer,
+  getFplReplacementBand,
   getFplReplacements,
   getFplSquad,
+  type FplCandidatePage,
   type FplReplacements,
 } from "@/lib/queries/fpl-team";
-import { parseStretchStep } from "@/lib/utils/fpl-replacements";
+import {
+  parseStretchStep,
+  type ReplacementBand,
+  type ReplacementSort,
+} from "@/lib/utils/fpl-replacements";
 
 /**
  * The replacement table, fetched for a selection that lives in React state.
@@ -96,4 +102,90 @@ export async function loadFplReplacements({
   return replacements
     ? { state: "ok", replacements }
     : { state: "unknown_player" };
+}
+
+
+/**
+ * What identifies the list a page is a page of.
+ *
+ * The same three values the section already holds, passed down to the table so
+ * a "load more" can ask the same question the first page asked. Deliberately
+ * NOT the squad, the position or the price band: those are derived on the
+ * server from the session, below, and a client that could name them could ask
+ * about a band it has no business seeing.
+ */
+export interface FplReplacementRequest {
+  elementId: number;
+  /** The `gw` the page is showing, or null for the current one. */
+  gameweek: number | null;
+  /** The raw `st` param, parsed server-side so the ladder has one owner. */
+  stretchStep: string | undefined;
+}
+
+export type FplReplacementPageResult =
+  | { state: "ok"; page: FplCandidatePage }
+  /**
+   * The squad could not be read, the selection means nothing in it, or the
+   * RPC did not answer. One state for all three because the table already has
+   * rows on screen: the only thing it can usefully do is say the click failed
+   * and leave what is there alone.
+   */
+  | { state: "unavailable" };
+
+/**
+ * The next page of one band, or the first page of it in a different order.
+ *
+ * EVERY LOAD-MORE AND EVERY COLUMN HEADER CLICK COMES THROUGH HERE. Since
+ * migration 0124 the rows are paged and ordered in SQL, so neither is a thing
+ * the browser can do to rows it already holds — twenty of eighty rows cannot
+ * be sorted into the right twenty.
+ *
+ * THE MANAGER ID IS READ FROM THE SESSION, NEVER ACCEPTED FROM THE CALLER, for
+ * the reason `loadFplReplacements` gives at length: a Server Action is its own
+ * public endpoint. Everything that decides WHICH players may be returned — the
+ * squad, the position, the budget, the fourteen exclusions — is re-derived
+ * here from that id. What the caller gets to choose is which of the two bands,
+ * how it is ordered, and how far into it, and `getFplReplacementBand` clamps
+ * the last of those.
+ *
+ * THE SORT KEY IS NOT VALIDATED HERE, ON PURPOSE. The RPC holds the whitelist
+ * (0124) and falls back to total points for anything it does not recognise, so
+ * a junk key renders a sensible table rather than an error. A second copy of
+ * that list in this file would be the one that goes stale after a migration.
+ */
+export async function loadFplReplacementPage({
+  request,
+  band,
+  sort,
+  offset,
+}: {
+  request: FplReplacementRequest;
+  band: ReplacementBand;
+  sort: ReplacementSort;
+  /** Rows already held. Clamped downstream. */
+  offset: number;
+}): Promise<FplReplacementPageResult> {
+  const { elementId, gameweek, stretchStep } = request;
+  if (!Number.isFinite(elementId)) return { state: "unavailable" };
+
+  const profile = await getProfile();
+  const managerId = profile?.fpl_manager_id ?? null;
+  if (!managerId) return { state: "unavailable" };
+
+  const result = await getFplSquad(
+    managerId,
+    gameweek !== null && Number.isFinite(gameweek) ? gameweek : undefined,
+  );
+  if (result.state !== "ok") return { state: "unavailable" };
+
+  const page = await getFplReplacementBand(
+    result.squad,
+    elementId,
+    parseStretchStep(stretchStep),
+    band === "stretch" ? "stretch" : "affordable",
+    sort,
+    offset,
+  );
+
+  return page ? { state: "ok", page } : { state: "unavailable" };
 }
