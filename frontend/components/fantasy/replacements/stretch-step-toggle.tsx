@@ -20,11 +20,13 @@ import {
  * separate buttons does not: three detached pills read as three independent
  * toggles you might turn on together.
  *
- * LINKS, NOT STATE, on the same argument as the gameweek switcher. The step
- * changes the price ceiling the server queries with, so it has to reach the
- * server anyway — and as a URL it is shareable, survives the back button and
- * keeps this a server component. `fplTeamHref` carries `gw` and `sel` through,
- * which is the entire reason that helper exists.
+ * LINKS, NOT STATE, on the same argument as the gameweek switcher — and NOT on
+ * the argument that applies to the selection. "How far past budget to reach" is
+ * the same question whoever is asking, so it belongs in a URL: shareable,
+ * survives the back button, and keeps this a server component. WHICH player you
+ * are replacing is per-person, which is why that one is client state and this
+ * one is not. `fplTeamHref` carries `gw` through, which is the entire reason
+ * that helper exists.
  */
 
 const CELL =

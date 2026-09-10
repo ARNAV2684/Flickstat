@@ -1015,8 +1015,9 @@ export async function getFplReplacements(
   const squadPlayers = [...squad.xi, ...squad.bench];
   const outgoing = findFplSquadPlayer(squad, elementId);
 
-  // Not one of the fifteen — a hand-edited `?sel=`. Null rather than a throw:
-  // the page renders no band, which is the correct response to a junk id.
+  // Not one of the fifteen — a stale selection from another gameweek's squad,
+  // or a forged action argument. Null rather than a throw: the page renders no
+  // band, which is the correct response to an id that means nothing here.
   if (!outgoing) return null;
 
   // A pick our nightly ingest has never met (`placeholderFor`). His price is 0

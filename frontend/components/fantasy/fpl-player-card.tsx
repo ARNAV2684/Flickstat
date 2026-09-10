@@ -252,7 +252,7 @@ function armbandFor(player: FplSquadPlayer): { text: string; title: string } | n
    flip to near-white in light mode. White on this orange is 3.3:1, under the
    4.5:1 floor for 12px text; the fixed near-black is 6.4:1 in both themes. */
 const ARMBAND_CLASS =
-  "absolute left-[0.35em] top-[0.35em] z-10 flex h-6 w-6 items-center justify-center rounded-full bg-accent font-mono text-[12px] font-black leading-none tracking-tight text-[#1A1819]";
+  "absolute left-[0.35em] top-[0.35em] z-10 flex h-5 w-5 items-center justify-center rounded-full bg-accent font-mono text-[12px] font-black leading-none tracking-tight text-[#1A1819]";
 
 export function FplPlayerCard({
   player,

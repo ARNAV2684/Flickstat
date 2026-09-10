@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { fplSelectHref, type FplTeamParams } from "@/lib/utils/fpl-replacements";
+import { useFplSelection } from "./selection-context";
 
 /**
  * Makes one server-rendered player card selectable.
@@ -17,18 +15,24 @@ import { fplSelectHref, type FplTeamParams } from "@/lib/utils/fpl-replacements"
  *      pixels below, so it is not optional decoration.
  *   2. Selecting a player must NOT make the pitch flicker. The squad sits
  *      inside a `<Suspense>` boundary; if any server component above it read
- *      `?sel=` from `searchParams`, every click would re-run that component,
- *      re-suspend the boundary, and drop the page to its skeleton before
- *      repainting an identical pitch.
+ *      the selection from `searchParams`, every click would re-run that
+ *      component, re-suspend the boundary, and drop the page to its skeleton
+ *      before repainting an identical pitch.
  *
- * Reading the param on the SERVER satisfies (1) and breaks (2). Reading it
- * here satisfies both: the server tree never depends on `sel`, so it never
- * re-renders when `sel` changes, and the highlight is applied in the browser
- * from a hook that re-runs on navigation for free.
+ * Reading the selection on the SERVER satisfies (1) and breaks (2). Reading it
+ * here satisfies both: the server tree never depends on the selection, so it
+ * never re-renders when the selection changes.
+ *
+ * A BUTTON, NOT A LINK, AND NOT A URL. This used to navigate to `?sel=<id>`.
+ * That made the selection part of any shared link — see the note on
+ * `FplSelectionProvider` — so it is now a plain toggle against React state.
+ * Nothing navigates, which also means nothing to suppress: the `scroll={false}`
+ * that used to stop each click jumping to the top of the page is gone with the
+ * navigation that caused it.
  *
  * THE CARD ITSELF STAYS ON THE SERVER. It arrives as `children` — already
  * rendered, photos, fixture pills, club wash and all — and this component only
- * wraps it in a link and two classes. A client component may render
+ * wraps it in a button and two classes. A client component may render
  * server-rendered children passed as props; that is the whole reason this
  * costs a few hundred bytes rather than moving the squad to the client.
  */
@@ -42,52 +46,35 @@ export function FplCardSelect({
   playerName: string;
   children: ReactNode;
 }) {
-  const searchParams = useSearchParams();
+  const { selectedElementId, toggle } = useFplSelection();
 
-  const raw = searchParams.get("sel");
-  const parsed = raw === null ? Number.NaN : Number.parseInt(raw, 10);
-  const selectedId = Number.isFinite(parsed) ? parsed : null;
-
-  const isSelected = selectedId === elementId;
+  const isSelected = selectedElementId === elementId;
   // Nothing recedes until something is chosen. Dimming fourteen cards on first
   // load, before the reader has done anything, reads as a rendering fault.
-  const isDimmed = selectedId !== null && !isSelected;
-
-  // Everything currently in the URL, so the built href keeps the gameweek and
-  // the reach step. Read from the live params rather than threaded down: this
-  // component already has them, and a prop would be a second source of truth.
-  const current: FplTeamParams = {
-    gw: numberParam(searchParams.get("gw")),
-    sel: selectedId,
-    st: numberParam(searchParams.get("st")),
-  };
+  const isDimmed = selectedElementId !== null && !isSelected;
 
   const label = isSelected
     ? `${playerName} — selected. Choose again to clear.`
     : `Find replacements for ${playerName}`;
 
   return (
-    <Link
-      href={fplSelectHref(current, elementId)}
-      // The table is below the fold on most screens and has its own anchor;
-      // jumping to the top of the page on every selection would lose the pitch.
-      scroll={false}
+    <button
+      type="button"
+      onClick={() => toggle(elementId)}
       title={label}
       aria-label={label}
-      // `aria-current`, not `aria-pressed`: this is a link, and aria-pressed is
-      // defined for buttons. "The current item in a set" is what it means here.
-      aria-current={isSelected ? "true" : undefined}
-      className={`group block w-full cursor-pointer rounded-[0.55em] transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none ${
+      // `aria-pressed`, not `aria-current`: this is a toggle button now rather
+      // than a link, and "the current item in a set" no longer describes it —
+      // there is no set of pages to be current within.
+      aria-pressed={isSelected}
+      // The panel it opens is well below the fold on most screens, and it is
+      // the thing the reader is now looking for.
+      aria-controls={isSelected ? "replacements" : undefined}
+      className={`group block w-full cursor-pointer rounded-[0.55em] text-left transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none ${
         isSelected ? "ring-2 ring-accent" : ""
       } ${isDimmed ? "opacity-55 hover:opacity-100" : ""}`}
     >
       {children}
-    </Link>
+    </button>
   );
-}
-
-function numberParam(raw: string | null): number | null {
-  if (raw === null) return null;
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) ? parsed : null;
 }

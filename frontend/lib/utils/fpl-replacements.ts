@@ -6,13 +6,21 @@
  * import from here, and a query module pulled into a client bundle is a build
  * error, not a slow page.
  *
- * THREE PARAMS ON ONE ROUTE, WHICH IS WHY THIS EXISTS AT ALL.
+ * TWO PARAMS ON ONE ROUTE, WHICH IS WHY THIS EXISTS AT ALL.
  *
- * `/fantasy/team` now carries `gw` (which gameweek), `sel` (which player is
- * selected) and `st` (the stretch step). Four components build links into it,
- * and four hand-rolled `URLSearchParams` blocks is exactly how one of them ends
- * up dropping `gw` and silently throwing the reader back to the current week.
- * One builder, and every caller states only what it is changing.
+ * `/fantasy/team` carries `gw` (which gameweek) and `st` (the stretch step).
+ * Two components build links into it, and two hand-rolled `URLSearchParams`
+ * blocks is exactly how one of them ends up dropping `gw` and silently
+ * throwing the reader back to the current week. One builder, and every caller
+ * states only what it is changing.
+ *
+ * THERE USED TO BE A THIRD, `sel`, AND ITS ABSENCE IS DELIBERATE. It carried
+ * which of the fifteen was selected, which made the selection part of every
+ * link anyone copied: two managers can own the same player, so a URL shared
+ * from one team opened on the other with a player already ringed that they
+ * never clicked. `gw` and `st` describe the VIEW and are the same question
+ * whoever asks, so they stay. The selection is per-person and now lives in
+ * `FplSelectionProvider`. Do not add it back.
  */
 
 /** Money is £m throughout, matching `FplPlayer.price`. */
@@ -49,10 +57,9 @@ export function parseStretchStep(raw: string | undefined): StretchStep {
   );
 }
 
-/** The three params the route understands. `null` clears one. */
+/** The two params the route understands. `null` clears one. */
 export interface FplTeamParams {
   gw?: number | null;
-  sel?: number | null;
   st?: number | null;
 }
 
@@ -60,9 +67,9 @@ export interface FplTeamParams {
  * Build a `/fantasy/team` URL, carrying forward everything not named.
  *
  * `current` is what the page was rendered with; `changes` is the delta. A
- * `null` in `changes` removes the param, which is how deselection works — and
- * why the signature takes `number | null` rather than `number | undefined`:
- * undefined has to mean "leave it alone" for the carry-forward to work at all.
+ * `null` in `changes` removes the param, and that is why the signature takes
+ * `number | null` rather than `number | undefined`: undefined has to mean
+ * "leave it alone" for the carry-forward to work at all.
  *
  * The default value is omitted rather than written. `?st=0.2` is the same page
  * as no `st` at all, and a URL that states its defaults is one a reader cannot
@@ -74,33 +81,15 @@ export function fplTeamHref(
 ): string {
   const merged: FplTeamParams = {
     gw: changes.gw !== undefined ? changes.gw : current.gw,
-    sel: changes.sel !== undefined ? changes.sel : current.sel,
     st: changes.st !== undefined ? changes.st : current.st,
   };
 
   const params = new URLSearchParams();
   if (merged.gw != null) params.set("gw", String(merged.gw));
-  if (merged.sel != null) params.set("sel", String(merged.sel));
   if (merged.st != null && merged.st !== DEFAULT_STRETCH) {
     params.set("st", String(merged.st));
   }
 
   const qs = params.toString();
   return qs ? `/fantasy/team?${qs}` : "/fantasy/team";
-}
-
-/**
- * The link that selects a player — or deselects him if he is already selected.
- *
- * Toggling lives here rather than at the call site because "clicking the
- * selected player clears the selection" is a property of the URL contract, and
- * a card that had to work out whether it was the selected one before choosing
- * an href would need to know about the other fourteen.
- */
-export function fplSelectHref(
-  current: FplTeamParams,
-  elementId: number,
-): string {
-  const isSelected = current.sel === elementId;
-  return fplTeamHref(current, { sel: isSelected ? null : elementId });
 }
