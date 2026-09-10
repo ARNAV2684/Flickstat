@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import type { Metadata } from "next";
 import {
   getPlayerBySlug,
@@ -18,6 +17,7 @@ import { calculateDerivedStats } from "@/lib/utils/stats";
 import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
 import { resolveCompareColours } from "@/lib/utils/compare-colours";
+import { CompareBackLink } from "@/components/compare/compare-back-link";
 import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareGeneral } from "@/components/compare/compare-general";
 import { CompareRadar } from "@/components/compare/compare-radar";
@@ -348,29 +348,13 @@ export default async function ComparePage({ params }: PageProps) {
   return (
     <div className="min-h-screen relative">
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
-        {/* Back link — returns to player A's page since that's where the
-            comparison flow originates from */}
-        <Link
-          href={`/player/${slugA}`}
-          className="inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            className="shrink-0"
-          >
-            <path
-              d="M10 12L6 8L10 4"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Back to {profileA.name}
-        </Link>
+        {/* Returns to whichever route this tab came from — the compare flow no
+            longer always starts on player A's page (the FPL replacement table
+            links straight in from /fantasy/team). Player A is the fallback for
+            a shared link or a new tab. See the component. */}
+        <CompareBackLink
+          fallbackHref={`/player/${slugA}`}
+        />
 
         {/* Header chips are not Shareable — they're page chrome that
             identifies the two players. Each viz below is wrapped in

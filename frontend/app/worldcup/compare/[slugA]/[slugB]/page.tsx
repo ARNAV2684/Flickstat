@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import type { Metadata } from "next";
 
 import { getWcPlayerProfile } from "@/lib/queries/wc/players";
@@ -14,6 +13,7 @@ import {
 import { wcCompareProfile, wcCompareInput } from "@/lib/queries/wc/compare-input";
 import { getWcAxesByProfile, wcPositionBucket } from "@/lib/utils/wc/radar-axes";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { CompareBackLink } from "@/components/compare/compare-back-link";
 import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareRadar } from "@/components/compare/compare-radar";
 import { CompareStatTable } from "@/components/compare/compare-stat-table";
@@ -121,15 +121,10 @@ export default async function WcComparePage({ params }: PageProps) {
   return (
     <div className="min-h-screen relative">
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
-        <Link
-          href={`/worldcup/player/${slugA}`}
-          className="inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
-            <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Back to {nameA}
-        </Link>
+        {/* Same back-where-you-came-from link as the league compare page. */}
+        <CompareBackLink
+          fallbackHref={`/worldcup/player/${slugA}`}
+        />
 
         <div className="space-y-5">
           {profA && profB ? (
