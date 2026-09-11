@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { FplReplacementRequest } from "@/lib/actions/fpl-replacements";
 import type { FplReplacements } from "@/lib/queries/fpl-team";
 import type { FplTeamParams } from "@/lib/utils/fpl-replacements";
 import { FplReplacementBand } from "./replacement-band";
@@ -22,9 +23,17 @@ function money(value: number): string {
 export function FplReplacementPanel({
   replacements,
   params,
+  request,
 }: {
   replacements: FplReplacements;
   params: FplTeamParams;
+  /**
+   * What the tables below need in order to ask for their own next page: which
+   * player, which gameweek, which reach step. Carried down rather than
+   * rebuilt, so a "load more" cannot end up asking about a slightly different
+   * list than the one it is adding to.
+   */
+  request: FplReplacementRequest;
 }) {
   const {
     outgoing,
@@ -114,7 +123,9 @@ export function FplReplacementPanel({
         emptyMessage={`Nothing in the game costs ${money(
           budget,
         )} or less at this position — he is already at the bottom of the market.`}
-        rows={affordable}
+        page={affordable}
+        band="affordable"
+        request={request}
         outgoingRow={outgoingRow}
         outgoingSlug={outgoing.slug}
         positionShort={outgoing.position_short}
@@ -138,7 +149,9 @@ export function FplReplacementPanel({
         )}–${money(
           stretchCeiling,
         )} band. Try a wider reach above.`}
-        rows={stretch}
+        page={stretch}
+        band="stretch"
+        request={request}
         outgoingRow={outgoingRow}
         outgoingSlug={outgoing.slug}
         positionShort={outgoing.position_short}

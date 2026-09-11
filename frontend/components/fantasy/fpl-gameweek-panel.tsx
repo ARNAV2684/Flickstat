@@ -58,7 +58,7 @@ export function FplGameweekPanel({ squad }: { squad: FplSquad }) {
       aria-label="Gameweek"
       className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
     >
-      <h2 className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+      <h2 className="mb-1 font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary">
         {gameweek.name}
       </h2>
 

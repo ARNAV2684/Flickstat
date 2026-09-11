@@ -60,9 +60,11 @@ function cardWidth(count: number): string {
  *
  * NO SELECTION STATE CROSSES THIS BOUNDARY, and that is deliberate. The
  * obvious design threads `selectedElementId` down from the page — but the page
- * would then have to read `?sel=` on the server, which re-suspends the whole
- * pitch on every click. `FplCardSelect` reads it in the browser instead, so
- * everything here stays a pure function of the squad. See that file.
+ * would then have to know the selection on the server, which re-suspends the
+ * whole pitch on every click, and the only way to get it there is a URL param
+ * that then travels in every shared link. `FplCardSelect` reads it from client
+ * state instead, so everything here stays a pure function of the squad. See
+ * that file and `FplSelectionProvider`.
  */
 function Card({
   player,

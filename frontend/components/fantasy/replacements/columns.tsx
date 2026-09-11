@@ -8,27 +8,45 @@ import { FplTrendLine } from "./trend-line";
  * the array at the bottom of this file, and nothing else knows what the
  * columns are.
  *
- * ADDING A COLUMN IS THREE LINES IN THREE PLACES:
+ * ADDING A COLUMN IS FOUR LINES IN FOUR PLACES:
  *
  *   1. the field on `get_fpl_replacement_candidates` (a migration),
- *   2. the field on `FplCandidateRow` (lib/queries/fpl.ts),
- *   3. one object in `REPLACEMENT_COLUMNS` below.
+ *   2. its `key` in that function's sort whitelist, if it is to be sortable,
+ *   3. the field on `FplCandidateRow` (lib/queries/fpl.ts),
+ *   4. one object in `REPLACEMENT_COLUMNS` below.
  *
- * The table component, the row component, the sort, the header and the group
- * rules all read from here and none of them change. THAT IS THE WHOLE POINT OF
- * THE FILE, and it holds only as long as no column gets special-cased inside
- * the table body. If a column needs behaviour the registry cannot express,
- * widen `ReplacementColumn` — do not branch on `key` in the renderer.
+ * The table component, the row component, the header and the group rules all
+ * read from here and none of them change. THAT IS THE WHOLE POINT OF THE FILE,
+ * and it holds only as long as no column gets special-cased inside the table
+ * body. If a column needs behaviour the registry cannot express, widen
+ * `ReplacementColumn` — do not branch on `key` in the renderer.
+ *
+ *
+ * `key` IS THE SORT, AND IT IS A CONTRACT WITH THE DATABASE.
+ *
+ * Since migration 0124 the rows are paged and ordered in SQL — a client
+ * holding twenty of eighty rows cannot order the eighty — so a header click
+ * sends this `key` to the RPC, which matches it against its own whitelist of
+ * sortable column aliases and falls back to total points for anything it does
+ * not know. A key added here and not there therefore fails SILENTLY, as a
+ * column that always sorts by points. The three keys that are not stored
+ * columns — `price_trend`, `ownership_trend` and `fixtures` — are computed in
+ * the RPC under exactly those aliases for this reason.
  *
  *
  * `value` AND `render` ARE SEPARATE ON PURPOSE.
  *
- * `value` is what the column SORTS BY; `render` is what it LOOKS LIKE. For
- * most columns they are the same number and `render` is omitted. They diverge
- * exactly where a cell is not a number — the fixture run sorts on the average
- * difficulty of the next three while rendering three coloured pills, and the
- * trend charts sort on the season's net movement while rendering a line. A
- * single field would force one of those to be wrong.
+ * `value` is what the cell READS; `render` is what it LOOKS LIKE. For most
+ * columns they are the same number and `render` is omitted — `defaultCell`
+ * formats `value`, and an absent value becomes a dash rather than a zero. They
+ * diverge exactly where a cell is not a number: the fixture run renders three
+ * coloured pills, and the trend charts render a line.
+ *
+ * `value` USED TO DRIVE THE SORT AS WELL, which is why the two agree on the
+ * numbers they both express — the fixture run reads as the mean difficulty of
+ * the next three, and the RPC orders by that same mean. Keep them agreeing.
+ * A column whose SQL ordering does not match what its cell shows is a table
+ * that looks mis-sorted and cannot be argued with.
  *
  *
  * `higherIsBetter` DECIDES WHICH WAY THE FIRST CLICK SORTS.

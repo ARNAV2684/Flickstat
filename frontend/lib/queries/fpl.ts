@@ -462,37 +462,124 @@ export interface FplCandidateRow extends FplSquadPlayerRow {
   ownership_series: FplTrendPoint[];
 }
 
+/**
+ * A page of candidates, plus what it is a page OF.
+ *
+ * The three summary numbers repeat on every row the RPC returns (they are
+ * window aggregates over the filtered set) and are lifted off the first row
+ * here, so nothing downstream has to know that. They describe the WHOLE band,
+ * not the twenty rows in hand — the heading says "84 midfielders · £4.5m –
+ * £8.0m" while showing the first twenty of them, and the "load more" button
+ * needs `total` to know whether it should exist at all.
+ */
+export interface FplCandidatePageRows {
+  rows: FplCandidateRow[];
+  /** Rows matching the filter, ignoring limit and offset. */
+  total: number;
+  /** Cheapest and dearest in the whole band. Null when the band is empty. */
+  priceMin: number | null;
+  priceMax: number | null;
+}
+
+/** The window aggregates, as they arrive glued to each row. */
+type CandidateRowWithTotals = FplCandidateRow & {
+  total_count: number | string | null;
+  price_min: number | string | null;
+  price_max: number | string | null;
+};
+
+/** `numeric` arrives as a string from PostgREST often enough to be worth this. */
+function toNumber(value: number | string | null | undefined): number | null {
+  if (value == null) return null;
+  const parsed = typeof value === "number" ? value : Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 async function _getFplReplacementCandidatesCached(
   position: string,
-  maxPrice: number,
+  maxPrice: number | null,
+  minPrice: number | null,
   excludeElementIds: number[],
+  elementIds: number[] | null,
   maxEvent: number | null,
-): Promise<FplCandidateRow[]> {
+  eventFrom: number | null,
+  eventTo: number | null,
+  sort: string,
+  direction: string,
+  limit: number,
+  offset: number,
+): Promise<FplCandidatePageRows> {
   "use cache";
   cacheLife("max");
   cacheTag("fpl");
 
-  const { data, error } = await supabase
-    .rpc("get_fpl_replacement_candidates", {
+  const { data, error } = await supabase.rpc(
+    "get_fpl_replacement_candidates",
+    {
       p_position: position,
       p_max_price: maxPrice,
+      p_min_price: minPrice,
       p_exclude_element_ids: excludeElementIds,
+      p_element_ids: elementIds,
       p_max_event: maxEvent,
-    })
-    .range(0, 1999);
+      p_event_from: eventFrom,
+      p_event_to: eventTo,
+      p_sort: sort,
+      p_direction: direction,
+      p_limit: limit,
+      p_offset: offset,
+    },
+  );
 
   if (error) {
     throw new Error(`getFplReplacementCandidates RPC failed: ${error.message}`);
   }
-  return data ?? [];
+
+  const raw = (data ?? []) as CandidateRowWithTotals[];
+  const first = raw[0];
+
+  // AN EMPTY PAGE REPORTS total: 0, WHICH IS ONLY TRUE FOR AN EMPTY BAND.
+  // Window aggregates ride on rows, so a page past the end of the list has
+  // nowhere to carry them. That is not a case the UI can reach — the button
+  // that asks for the next page only exists while `total` says there is one —
+  // and every genuinely empty band really does have a total of zero.
+  const rows = raw.map(({ total_count, price_min, price_max, ...row }) => {
+    void total_count;
+    void price_min;
+    void price_max;
+    return row as FplCandidateRow;
+  });
+
+  return {
+    rows,
+    total: toNumber(first?.total_count) ?? 0,
+    priceMin: toNumber(first?.price_min),
+    priceMax: toNumber(first?.price_max),
+  };
 }
 
+/** What an unreachable RPC leaves the section rendering: an empty band. */
+const EMPTY_CANDIDATE_PAGE: FplCandidatePageRows = {
+  rows: [],
+  total: 0,
+  priceMin: null,
+  priceMax: null,
+};
+
 /**
- * Every player in one position at or under a price, minus a squad.
+ * One page of the players in a position who fit a price band, minus a squad.
  *
- * ONE CALL COVERS BOTH BANDS. Pass `budget + stretchStep` as `maxPrice` and
- * partition the result on `price > budget` in the caller. Two calls would be a
- * second round trip to split a list already in hand.
+ * PAGED AND SORTED SERVER-SIDE, and those two are one decision. See migration
+ * 0124: a client that has twenty of eighty rows cannot order them, so the
+ * moment the fetch became incremental the sort had to come here with it. Both
+ * arrive as parameters and the RPC whitelists the sort key.
+ *
+ * ONE CALL PER BAND NOW, WHERE THERE USED TO BE ONE FOR BOTH. The old function
+ * fetched everything up to `budget + stretchStep` and partitioned the result
+ * on price in the caller, which is the right shape when you are holding the
+ * whole list and the wrong one when you are not: "the first twenty of the
+ * combined list" is not "the first twenty affordable". `minPrice` is exclusive
+ * so the two bands tile without overlapping.
  *
  * The exclusion array is sorted and de-duplicated before it becomes part of
  * the cache key, exactly as `getFplPlayersByElementIds` does it: fifteen ids in
@@ -502,22 +589,45 @@ async function _getFplReplacementCandidatesCached(
  */
 export async function getFplReplacementCandidates(opts: {
   position: string;
-  maxPrice: number;
+  maxPrice?: number | null;
+  /** EXCLUSIVE lower bound — the stretch band starts above the budget. */
+  minPrice?: number | null;
   excludeElementIds?: number[];
+  /** Restrict to these ids. Used for the one pinned baseline row. */
+  elementIds?: number[] | null;
   maxEvent?: number | null;
-}): Promise<FplCandidateRow[]> {
+  /** The fixture window the `fixtures` sort key averages over. */
+  eventFrom?: number | null;
+  eventTo?: number | null;
+  sort?: string;
+  direction?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<FplCandidatePageRows> {
   const exclude = [...new Set(opts.excludeElementIds ?? [])].sort(
     (a, b) => a - b,
   );
+  const only = opts.elementIds
+    ? [...new Set(opts.elementIds)].sort((a, b) => a - b)
+    : null;
+
   return safeFallback(
     () =>
       _getFplReplacementCandidatesCached(
         opts.position,
-        opts.maxPrice,
+        opts.maxPrice ?? null,
+        opts.minPrice ?? null,
         exclude,
+        only,
         opts.maxEvent ?? null,
+        opts.eventFrom ?? null,
+        opts.eventTo ?? null,
+        opts.sort ?? "total_points",
+        opts.direction === "asc" ? "asc" : "desc",
+        opts.limit ?? 20,
+        opts.offset ?? 0,
       ),
-    [],
+    EMPTY_CANDIDATE_PAGE,
     "getFplReplacementCandidates",
   );
 }
