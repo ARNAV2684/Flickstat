@@ -540,6 +540,42 @@ def update_external_team(provider: str, external_id: str, team_name: str) -> Non
      .execute())
 
 
+def _is_dob_corroborated(method: str | None) -> bool:
+    """Did this match actually confirm identity, or only agree on a name?
+
+    AN ALIAS IS EVIDENCE, AND THE RESOLVER WRITES ITS OWN EVIDENCE. Phase 4b
+    and 4c record a provider's spelling as an alias after a successful match,
+    and find_match's step 2 then trusts the alias table with NO corroboration
+    at all — name equality and it returns. So a single weak match becomes a
+    permanent fact that upgrades itself to a "trusted" method on the next run.
+
+    That loop put Celta Vigo's Javier Rodriguez inside Rodri, and Getafe's
+    Alberto Risco inside Isco. Both were mapped, deleted by hand in migration
+    0114, and RE-CREATED by the next resolver run — because 0114 removed the
+    mappings and left the aliases that regenerate them. Two Rodris in
+    Barcelona's XI is what that looks like on the site.
+
+    So an alias may only be minted by a match that corroborated identity with
+    a date of birth. A weaker match can still MAP — it is often right, and
+    Javier Rodriguez does resolve correctly to Javi Rodriguez at 93% once the
+    bad alias is gone — but it must not leave behind evidence that makes the
+    next run more confident than this one was.
+
+    Note what this implies for Understat: it publishes no date of birth, so
+    find_match is always called with dob=None and nothing it matches can ever
+    be corroborated. Phase 4c therefore stops writing aliases entirely, which
+    is correct — a source that cannot confirm identity should not be allowed
+    to assert it.
+    """
+    if not method:
+        return False
+    # Every corroborated label carries its dob step: exact_name+dob,
+    # exact_name+dob_disambig, token_subset+dob, fuzzy+dob(NN%). The
+    # uncorroborated ones — alias, exact_name, token_subset(single),
+    # fuzzy+name(NN%) — deliberately do not.
+    return method.startswith(("exact_name+dob", "token_subset+dob", "fuzzy+dob"))
+
+
 def insert_alias(lens_player_id, alias, source):
     """Insert an alias for a canonical player."""
     supabase.table("player_aliases").insert({
@@ -927,10 +963,13 @@ def phase_4b(ws_players, existing_mappings):
             matched += 1
             method_counts[method] = method_counts.get(method, 0) + 1
 
-            # Create aliases for name variants that differ from canonical
+            # Create aliases for name variants that differ from canonical.
+            # Only when the match corroborated identity with a date of birth —
+            # see _is_dob_corroborated(). A name-only match may map, but it
+            # must not mint an alias that makes the NEXT run trust it more.
             canonical_entry = next(
                 (p for p in canonical if p["lens_player_id"] == lens_id), None)
-            if canonical_entry:
+            if canonical_entry and _is_dob_corroborated(method):
                 canon_norm = canonical_entry["normalized_name"]
                 # Alias for name_ws if different
                 ws_norm = normalize_name(name_ws)
@@ -1087,11 +1126,17 @@ def phase_4c(us_players, existing_mappings):
             matched += 1
             method_counts[method] = method_counts.get(method, 0) + 1
 
-            # Create alias if normalized names differ
+            # Create alias if normalized names differ — but only from a
+            # dob-corroborated match. Understat publishes no date of birth, so
+            # this is now never true here, and that is the point: the provider
+            # that cannot confirm identity is the one that wrote "Javier
+            # Rodriguez" onto Rodri and "Alberto Risco" onto Isco.
             us_norm = normalize_name(name)
             canonical_entry = next(
                 (p for p in canonical if p["lens_player_id"] == lens_id), None)
-            if canonical_entry and us_norm != canonical_entry["normalized_name"]:
+            if (canonical_entry
+                    and _is_dob_corroborated(method)
+                    and us_norm != canonical_entry["normalized_name"]):
                 if us_norm not in alias_map:
                     insert_alias(lens_id, name, "understat")
                     alias_map[us_norm] = lens_id
