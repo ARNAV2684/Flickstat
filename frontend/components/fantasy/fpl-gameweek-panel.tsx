@@ -22,6 +22,25 @@ import { StatRow } from "./cells";
  * BENCH POINTS ARE NOT FRAMED AS A LOSS. FPL shows them plainly and so do we:
  * they are only wasted under Bench Boost, and calling them "points wasted"
  * would be editorialising on a decision the user cannot now change.
+ *
+ *
+ * TWO VARIANTS, BECAUSE THE COLUMN HAS A SECOND OCCUPANT NOW.
+ *
+ * Selecting a player on the pitch opens the dossier panel above this one, and
+ * the column is 560px wide — there is not room for a stat sheet and six rows
+ * of gameweek figures without the thing the reader just asked for opening
+ * below the fold. So `variant="compact"` collapses this to a single strip.
+ *
+ * WHICH THREE NUMBERS SURVIVE, AND WHY THOSE. The gameweek name, the score,
+ * and the score against the average. That last one is the whole of how an FPL
+ * manager reads their week — "78" means nothing, "78 against 61" means
+ * everything — so a compact variant that kept the raw score and dropped the
+ * comparison would have kept the less useful half. Bench points, the global
+ * highest and the transfer count are all still one click away: deselect.
+ *
+ * IT COLLAPSES RATHER THAN UNMOUNTING. A panel that vanishes when you tap a
+ * player reads as a bug, and the manager's own score is the one number on this
+ * page they did not have to ask for.
  */
 
 /* `Row` MOVED OUT, to `components/fantasy/cells.tsx` as `StatRow`.
@@ -31,7 +50,17 @@ import { StatRow } from "./cells";
    two stacked cards. Identical markup and classes; nothing here renders
    differently than it did. */
 
-export function FplGameweekPanel({ squad }: { squad: FplSquad }) {
+export function FplGameweekPanel({
+  squad,
+  variant = "full",
+}: {
+  squad: FplSquad;
+  /**
+   * `"compact"` while a player is selected and the dossier has the column.
+   * See the docblock — it is a collapse, not a different panel.
+   */
+  variant?: "full" | "compact";
+}) {
   const { summary, gameweek } = squad;
   const average = gameweek.average_entry_score;
   const highest = gameweek.highest_score;
@@ -39,6 +68,45 @@ export function FplGameweekPanel({ squad }: { squad: FplSquad }) {
   // Only meaningful once there is an average to be above or below. Null before
   // a gameweek starts, and 0 is a real value there rather than a missing one.
   const vsAverage = average === null ? null : summary.gameweekPoints - average;
+
+  if (variant === "compact") {
+    return (
+      <section
+        aria-label="Gameweek"
+        className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-2.5"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="truncate font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/70">
+            {gameweek.name}
+          </h2>
+          <p className="shrink-0 font-mono text-[14px] font-semibold tabular-nums text-text-primary/85">
+            {summary.gameweekPoints}
+            <span className="ml-1 text-[11px] font-bold uppercase tracking-[1px] text-text-primary/35">
+              pts
+            </span>
+            {/* Same colours and same explicit sign as the full variant's own
+                row — including the `±` for dead level, which is what keeps a
+                zero from reading as a missing value. */}
+            {vsAverage !== null && (
+              <span
+                title="Your score minus the global average"
+                className={`ml-2 ${
+                  vsAverage > 0
+                    ? "text-result-win"
+                    : vsAverage < 0
+                      ? "text-result-loss"
+                      : "text-text-primary/50"
+                }`}
+              >
+                {vsAverage > 0 ? "+" : vsAverage < 0 ? "−" : "±"}
+                {Math.abs(vsAverage)}
+              </span>
+            )}
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
 import { FplDeadline } from "@/components/fantasy/fpl-deadline";
+import { FplDossierColumn } from "@/components/fantasy/dossier/dossier-column";
+import { FplDossierProvider } from "@/components/fantasy/dossier/dossier-context";
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
 import { FplGameweekSwitcher } from "@/components/fantasy/fpl-gameweek-switcher";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
@@ -209,14 +211,35 @@ async function Squad({
           </p>
         </div>
 
+        {/* THE COLUMN'S ORDER CHANGES ON A CLICK, which is why a client
+            component owns it rather than this server one.
+
+            Nothing selected  →  gameweek (full)  ·  transfers
+            A player selected →  dossier  ·  gameweek (compact)  ·  transfers
+
+            Both gameweek variants are rendered HERE, on the server, and handed
+            over as props — so the squad never crosses into the client bundle
+            and `FplDossierColumn` only decides which one to show. The
+            reasoning, and why this beats passing `variant` down, is on that
+            component. */}
         <div className={PANEL_WIDTH}>
-          <FplGameweekPanel squad={squad} />
-          {/* Directly under the gameweek numbers, because a transfer hit is one
-              of them — it comes straight off the score in the panel above. */}
-          <FplTransfersPanel squad={squad} />
+          <FplDossierColumn
+            // The RESOLVED gameweek, not the raw `?gw=`: the dossier has to
+            // describe the same week as the pitch, including when the URL asks
+            // for one that does not exist.
+            gameweek={squad.gameweek.id}
+            gameweekFull={<FplGameweekPanel squad={squad} />}
+            gameweekCompact={<FplGameweekPanel squad={squad} variant="compact" />}
+            // Directly under the gameweek numbers, because a transfer hit is
+            // one of them — it comes straight off the score in the panel above.
+            transfers={<FplTransfersPanel squad={squad} />}
+          />
 
           {/* All fifteen, not just the eleven — a flagged substitute is exactly
-              the one you need to know about before the deadline. */}
+              the one you need to know about before the deadline.
+              PERMANENTLY COMMENTED OUT (§7.4 of FPL_PLAYER_DOSSIER_PLAN.md).
+              The flag list it existed for now lives in the dossier's signals
+              strip, which is the only place FPL's `news` string is readable. */}
           {/* <FplSquadNotes players={allPlayers} /> */}
         </div>
       </div>
@@ -298,6 +321,21 @@ function SquadFallback() {
  * through an action, not a promise. It is because `useSearchParams` in a client
  * component must be inside a boundary or the route cannot be prerendered at
  * all. Null, because there is nothing to reserve space for until a click.
+ *
+ *
+ * `FplDossierProvider` SITS OUT HERE FOR THE SAME REASON, AND IT IS NOT
+ * OPTIONAL.
+ *
+ * It caches what we know about each (player, gameweek) pair. The panel that
+ * reads it renders in the right-hand column, which is INSIDE the boundary
+ * above — so a gameweek step unmounts that panel. With the cache out here the
+ * remount is a render; with the cache inside it, every step backwards and
+ * forwards would refetch a dossier we had already read.
+ *
+ * It deliberately does NOT read `useSearchParams`: the panel is handed
+ * `squad.gameweek.id` from the server instead. That keeps the hook out of this
+ * subtree, which matters because a component calling it must be inside a
+ * Suspense boundary — and this provider has to be outside one.
  */
 export default function FantasyTeamPage({
   searchParams,
@@ -306,15 +344,17 @@ export default function FantasyTeamPage({
 }) {
   return (
     <FplSelectionProvider>
-      <div className="py-6 md:py-8">
-        <Suspense fallback={<SquadFallback />}>
-          <Squad searchParams={searchParams} />
-        </Suspense>
+      <FplDossierProvider>
+        <div className="py-6 md:py-8">
+          <Suspense fallback={<SquadFallback />}>
+            <Squad searchParams={searchParams} />
+          </Suspense>
 
-        <Suspense fallback={null}>
-          <FplReplacementsSection />
-        </Suspense>
-      </div>
+          <Suspense fallback={null}>
+            <FplReplacementsSection />
+          </Suspense>
+        </div>
+      </FplDossierProvider>
     </FplSelectionProvider>
   );
 }
