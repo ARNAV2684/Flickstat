@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
+import { meanDifficulty, netMovement } from "@/lib/utils/fpl-stats";
+import { DASH, num, priceDelta } from "../cells";
 import { FplFixturePill } from "../fpl-fixture-pill";
 import { FplTrendLine } from "./trend-line";
 
@@ -103,50 +105,13 @@ export interface ReplacementColumn {
   widthClass?: string;
 }
 
-// ─── Cell helpers ───────────────────────────────────────────────────────────
-
-/** An em dash, not a zero. Absent and nil are different facts. */
-const DASH = <span className="text-text-primary/25">—</span>;
-
-function num(value: number | null | undefined, dp = 0): ReactNode {
-  if (value == null) return DASH;
-  return value.toFixed(dp);
-}
-
-/**
- * A signed price movement, coloured and always carrying its sign.
- *
- * The `+` is explicit because a bare `0.3` beside a `-0.2` in the same column
- * reads as an absolute value at a glance. Zero renders as a dash rather than
- * `0.0`: "has not moved" is better said with nothing than with a number that
- * invites comparison.
- */
-function priceDelta(value: number | null): ReactNode {
-  if (value == null) return DASH;
-  if (value === 0) return DASH;
-  const up = value > 0;
-  return (
-    <span className={up ? "text-result-win" : "text-result-loss"}>
-      {up ? "+" : "−"}
-      {Math.abs(value).toFixed(1)}
-    </span>
-  );
-}
-
-/** Net movement across a series, for sorting a chart column. */
-function netMovement(series: { v: number }[]): number | null {
-  if (!series || series.length < 2) return null;
-  return series[series.length - 1].v - series[0].v;
-}
-
-/** Mean difficulty of the fixture run — lower is a kinder set of games. */
-function meanDifficulty(r: FplCandidate): number | null {
-  const rated = r.fixtures
-    .map((f) => f.difficulty)
-    .filter((d): d is number => d != null);
-  if (rated.length === 0) return null;
-  return rated.reduce((a, b) => a + b, 0) / rated.length;
-}
+/* ── Cell helpers used to live here ──
+   `DASH`, `num` and `priceDelta` moved to `components/fantasy/cells.tsx`, and
+   `netMovement`/`meanDifficulty` to `lib/utils/fpl-stats.ts`, when the player
+   dossier became a second reader of all five. The dossier renders the same
+   kinds of value in the column beside this table, and a second copy of the
+   em dash or the signed delta is how two surfaces on one page end up looking
+   like two products. The moved functions are unchanged. */
 
 // ─── The registry ───────────────────────────────────────────────────────────
 
@@ -488,7 +453,7 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
     group: "fixtures",
     align: "left",
     // Sorts on how kind the run is, renders the run itself.
-    value: (r) => meanDifficulty(r),
+    value: (r) => meanDifficulty(r.fixtures),
     render: (r) => (
       <div className="w-[84px]">
         <FplFixturePill fixtures={r.fixtures} />

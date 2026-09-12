@@ -1,4 +1,5 @@
 import type { FplSquad } from "@/lib/queries/fpl-team";
+import { StatRow } from "./cells";
 
 /**
  * How this gameweek is going, in the column beside the pitch.
@@ -23,26 +24,12 @@ import type { FplSquad } from "@/lib/queries/fpl-team";
  * would be editorialising on a decision the user cannot now change.
  */
 
-function Row({
-  label,
-  children,
-  title,
-}: {
-  label: string;
-  children: React.ReactNode;
-  title?: string;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-2" title={title}>
-      <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
-        {label}
-      </span>
-      <span className="font-mono text-[14px] font-semibold tabular-nums text-text-primary/85">
-        {children}
-      </span>
-    </div>
-  );
-}
+/* `Row` MOVED OUT, to `components/fantasy/cells.tsx` as `StatRow`.
+   The dossier panel directly above this one in the same column is built from
+   the same line — mono micro-label left, tabular figure right — and that
+   shared shape is the whole reason the two read as one surface rather than as
+   two stacked cards. Identical markup and classes; nothing here renders
+   differently than it did. */
 
 export function FplGameweekPanel({ squad }: { squad: FplSquad }) {
   const { summary, gameweek } = squad;
@@ -63,11 +50,11 @@ export function FplGameweekPanel({ squad }: { squad: FplSquad }) {
       </h2>
 
       <div className="divide-y divide-text-primary/[0.05]">
-        <Row label="Your score">{summary.gameweekPoints}</Row>
+        <StatRow label="Your score">{summary.gameweekPoints}</StatRow>
 
-        <Row label="Average" title="Every FPL manager's average score this gameweek">
+        <StatRow label="Average" title="Every FPL manager's average score this gameweek">
           {average ?? "—"}
-        </Row>
+        </StatRow>
 
         {/* ITS OWN ROW, NOT A DELTA BESIDE "Your score" — and that is a
             correction, not a preference. The summary bar directly above already
@@ -76,7 +63,7 @@ export function FplGameweekPanel({ squad }: { squad: FplSquad }) {
             meaning "below average" is a genuine misreading waiting to happen,
             and the label is what disambiguates it. */}
         {vsAverage !== null && (
-          <Row label="vs average" title="Your score minus the global average">
+          <StatRow label="vs average" title="Your score minus the global average">
             <span
               className={
                 vsAverage > 0
@@ -89,28 +76,28 @@ export function FplGameweekPanel({ squad }: { squad: FplSquad }) {
               {vsAverage > 0 ? "+" : vsAverage < 0 ? "−" : "±"}
               {Math.abs(vsAverage)}
             </span>
-          </Row>
+          </StatRow>
         )}
 
-        <Row label="Highest" title="The best score in the world this gameweek">
+        <StatRow label="Highest" title="The best score in the world this gameweek">
           {highest ?? "—"}
-        </Row>
+        </StatRow>
 
-        <Row
+        <StatRow
           label="On the bench"
           title="Points scored by your substitutes. Only counted if you play Bench Boost."
         >
           {summary.pointsOnBench}
-        </Row>
+        </StatRow>
 
-        <Row label="Transfers">
+        <StatRow label="Transfers">
           {summary.transfers}
           {summary.transfersCost > 0 && (
             <span className="ml-1.5 text-[12px] font-bold text-result-loss">
               −{summary.transfersCost}
             </span>
           )}
-        </Row>
+        </StatRow>
       </div>
     </section>
   );
