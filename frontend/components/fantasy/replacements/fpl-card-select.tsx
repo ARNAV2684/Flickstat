@@ -35,6 +35,16 @@ import { useFplSelection } from "./selection-context";
  * wraps it in a button and two classes. A client component may render
  * server-rendered children passed as props; that is the whole reason this
  * costs a few hundred bytes rather than moving the squad to the client.
+ *
+ *
+ * IT NO LONGER PROMISES A REPLACEMENT TABLE, AND THAT IS A CORRECTION.
+ *
+ * A click used to load the table below; it now opens the dossier panel beside
+ * the pitch, and the table waits behind that panel's own button. So the label
+ * says what the click does — shows his stats — and the `aria-controls` that
+ * pointed at `#replacements` has MOVED to the button that actually opens it.
+ * Leaving it here would tell a screen-reader user that this card controls a
+ * region it does not, which is worse than having no relationship declared.
  */
 export function FplCardSelect({
   elementId,
@@ -55,7 +65,7 @@ export function FplCardSelect({
 
   const label = isSelected
     ? `${playerName} — selected. Choose again to clear.`
-    : `Find replacements for ${playerName}`;
+    : `Show ${playerName}'s stats`;
 
   return (
     <button
@@ -67,9 +77,6 @@ export function FplCardSelect({
       // than a link, and "the current item in a set" no longer describes it —
       // there is no set of pages to be current within.
       aria-pressed={isSelected}
-      // The panel it opens is well below the fold on most screens, and it is
-      // the thing the reader is now looking for.
-      aria-controls={isSelected ? "replacements" : undefined}
       className={`group block w-full cursor-pointer rounded-[0.55em] text-left transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none ${
         isSelected ? "ring-2 ring-accent" : ""
       } ${isDimmed ? "opacity-55 hover:opacity-100" : ""}`}

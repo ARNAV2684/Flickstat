@@ -10,6 +10,7 @@ import { useFplDossier } from "./dossier-context";
 import { FplDossierSection } from "./dossier-section";
 import { FplDossierSignals } from "./dossier-signals";
 import { dossierSections } from "./metrics";
+import { FplSeeReplacementsButton } from "./see-replacements-button";
 
 /**
  * About the player: everything the game publishes about one of your fifteen.
@@ -177,10 +178,11 @@ function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
         ))}
       </div>
 
-      {/* The "See transfer replacements" button belongs here and arrives in
-          Phase 5. Until then the replacement table still loads eagerly on
-          selection, exactly as it does today — this panel adds to the page
-          without changing what the page fetches. */}
+      {/* THE ONLY THING ON THIS PAGE THAT LOADS THE REPLACEMENT TABLE.
+          Everything above it came from one cached read; the table costs a
+          squad merge and two band queries, so it waits to be asked for. See
+          the button, and `FplSelectionProvider` for the flag it sets. */}
+      <FplSeeReplacementsButton playerName={row.web_name} />
     </Shell>
   );
 }
@@ -196,7 +198,12 @@ function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
 function FplDossierSkeleton() {
   return (
     <Shell label="Loading player stats">
-      <div className="animate-pulse motion-reduce:animate-none">
+      {/* `aria-busy`, because the pulse is the only other thing saying so and
+          it is purely visual — and under `prefers-reduced-motion` it does not
+          even pulse. Without this a screen reader announces a box labelled
+          "Loading player stats" with no content and no indication that content
+          is coming. */}
+      <div aria-busy="true" className="animate-pulse motion-reduce:animate-none">
         <div className="flex items-center gap-3 border-b border-text-primary/[0.06] px-4 py-3">
           <div className="size-11 shrink-0 rounded-full bg-text-primary/[0.05]" />
           <div className="min-w-0 flex-1">
