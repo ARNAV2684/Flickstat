@@ -318,16 +318,16 @@ const OWNERSHIP: DossierSection = {
 
 const FIXTURES: DossierSection = {
   key: "fixtures",
-  label: "Next three",
+  label: "Next five",
   metrics: [
     {
       key: "fixtures",
       label: "Run",
       title:
-        "The next three gameweeks. Uppercase is home, lowercase away; the wash is FPL's own 1–5 difficulty",
+        "The five gameweeks after this one. Uppercase is home, lowercase away; the wash is FPL's own 1–5 difficulty",
       value: (d) => meanDifficulty(d.row.fixtures),
       render: (d) => (
-        <div className="w-[96px]">
+        <div className="w-[164px]">
           <FplFixturePill fixtures={d.row.fixtures} />
         </div>
       ),
@@ -336,7 +336,7 @@ const FIXTURES: DossierSection = {
       key: "mean_difficulty",
       label: "Difficulty",
       title:
-        "Average FPL difficulty of those three fixtures. Lower is a kinder run",
+        "Average FPL difficulty of those five fixtures. Lower is a kinder run",
       value: (d) => meanDifficulty(d.row.fixtures),
       dp: 1,
     },

@@ -1048,6 +1048,23 @@ export function findFplSquadPlayer(
  * the first; a paged list whose filter drifts between pages repeats rows and
  * drops others.
  */
+/**
+ * How many gameweeks ahead a fixture run covers, and where it STARTS.
+ *
+ * FIVE, FROM THE GAMEWEEK AFTER THE ONE BEING VIEWED. It used to be three,
+ * starting AT the viewed gameweek — which meant the first pill was a match that
+ * had usually already kicked off, and on a settled gameweek was one whose
+ * result the reader could see on the pitch behind it. A fixture run exists to
+ * answer "what is coming", so a run whose first entry is in the past spends a
+ * third of its width on a question nobody asked.
+ *
+ * THIS IS ALSO THE `fixtures` SORT WINDOW. The RPC averages difficulty over the
+ * same span (see `fetchBand`), so the column orders by exactly what it draws —
+ * a table ordered over a different window than it displays looks mis-sorted and
+ * cannot be argued with. Change one and you change both, which is correct.
+ */
+const FIXTURE_RUN_LENGTH = 5;
+
 interface FplReplacementContext {
   outgoing: FplSquadPlayer;
   position: string;
@@ -1059,7 +1076,11 @@ interface FplReplacementContext {
   stretchStep: StretchStep;
   /** All FIFTEEN — see the note in `bandFilter`. */
   excludeElementIds: number[];
-  /** This gameweek and the next two: the pill window, and the `fixtures` sort. */
+  /**
+   * The `FIXTURE_RUN_LENGTH` gameweeks AFTER the one being viewed: the pill
+   * window, and the `fixtures` sort window. Trimmed to events that exist —
+   * see `decorate`.
+   */
   events: number[];
   /** The gameweek being VIEWED — the series stop there, not at today. */
   maxEvent: number;
@@ -1127,7 +1148,12 @@ function replacementContext(
     ceiling: fromTenths(ceilingTenths),
     stretchStep,
     excludeElementIds: squadPlayers.map((p) => p.fpl_element_id),
-    events: [squad.gameweek.id, squad.gameweek.id + 1, squad.gameweek.id + 2],
+    // `+ 1 + i`: the run starts AFTER the viewed gameweek. See
+    // `FIXTURE_RUN_LENGTH`.
+    events: Array.from(
+      { length: FIXTURE_RUN_LENGTH },
+      (_, i) => squad.gameweek.id + 1 + i,
+    ),
     maxEvent: squad.gameweek.id,
     blockedClubCodes,
   };
@@ -1166,9 +1192,24 @@ function decorate(
 ): FplCandidate[] {
   const blocked = new Set(ctx.blockedClubCodes);
   const fixturesByClub = groupFixturesByClub(ticker);
+
+  // THE WINDOW IS TRIMMED TO GAMEWEEKS THAT EXIST, and that is not fussiness:
+  // a five-long run reaches past GW38 from GW34 onwards, and
+  // `fixturesForClub` synthesises a blank placeholder for any event it finds
+  // no fixture in. Untrimmed, a manager in May would see three dashes that
+  // read as "blank gameweek" for gameweeks that are not blank but absent.
+  //
+  // Derived from the ticker rather than clamped to a hardcoded 38: the ticker
+  // carries every club's fixtures in the range, so an event that appears in
+  // NO row is an event the season does not have. A club with a genuine blank
+  // still gets its dash, because other clubs played that week and the event is
+  // therefore in the set.
+  const realEvents = new Set(ticker.map((f) => f.event_id));
+  const events = ctx.events.filter((e) => realEvents.has(e));
+
   return rows.map((row) => ({
     ...row,
-    fixtures: fixturesForClub(fixturesByClub, row.fpl_team_code, ctx.events),
+    fixtures: fixturesForClub(fixturesByClub, row.fpl_team_code, events),
     isClubBlocked: blocked.has(row.fpl_team_code),
   }));
 }

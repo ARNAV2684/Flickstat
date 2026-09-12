@@ -46,7 +46,8 @@ import { FplTrendLine } from "./trend-line";
  *
  * `value` USED TO DRIVE THE SORT AS WELL, which is why the two agree on the
  * numbers they both express — the fixture run reads as the mean difficulty of
- * the next three, and the RPC orders by that same mean. Keep them agreeing.
+ * the run it draws, and the RPC orders by that same mean over the same window
+ * (`FIXTURE_RUN_LENGTH` in lib/queries/fpl-team.ts). Keep them agreeing.
  * A column whose SQL ordering does not match what its cell shows is a table
  * that looks mis-sorted and cannot be argued with.
  *
@@ -447,20 +448,22 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
   // ── Fixtures ──
   {
     key: "fixtures",
-    label: "Next 3",
+    label: "Next 5",
     title:
-      "The next three gameweeks. Uppercase is home, lowercase away; the wash is FPL's own 1–5 difficulty",
+      "The five gameweeks after this one. Uppercase is home, lowercase away; the wash is FPL's own 1–5 difficulty",
     group: "fixtures",
     align: "left",
     // Sorts on how kind the run is, renders the run itself.
     value: (r) => meanDifficulty(r.fixtures),
     render: (r) => (
-      <div className="w-[84px]">
+      // Five pills, not three: each is `flex-1`, so the container's width is
+      // what decides whether a three-letter club code still fits. ~28px each.
+      <div className="w-[144px]">
         <FplFixturePill fixtures={r.fixtures} />
       </div>
     ),
     higherIsBetter: false,
-    widthClass: "w-[92px]",
+    widthClass: "w-[152px]",
   },
 ];
 
