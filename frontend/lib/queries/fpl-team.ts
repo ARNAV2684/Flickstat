@@ -1066,10 +1066,19 @@ interface FplReplacementContext {
   blockedClubCodes: number[];
 }
 
+/**
+ * `stretchStep` DEFAULTS, and that is for the dossier's benefit.
+ *
+ * Every replacement caller passes one explicitly. `getFplPlayerDossier` reads
+ * nothing that depends on it — it wants the position, the event window and the
+ * two rejections below, and never looks at `budget` or `ceiling`. Passing
+ * `DEFAULT_STRETCH` from there would put a meaningless argument at a call site
+ * and invite the next reader to wonder which rung the dossier is showing.
+ */
 function replacementContext(
   squad: FplSquad,
   elementId: number,
-  stretchStep: StretchStep,
+  stretchStep: StretchStep = DEFAULT_STRETCH,
 ): FplReplacementContext | null {
   const squadPlayers = [...squad.xi, ...squad.bench];
   const outgoing = findFplSquadPlayer(squad, elementId);
@@ -1309,4 +1318,87 @@ export async function getFplReplacementBand(
       ? Math.min(REPLACEMENT_PAGE_SIZE, Math.max(1, Math.trunc(limit)))
       : REPLACEMENT_PAGE_SIZE,
   );
+}
+
+// ─── The player dossier ─────────────────────────────────────────────────────
+
+/**
+ * One of your fifteen, with every stat the game publishes about him.
+ *
+ * WHAT THIS IS FOR: the "About the player" panel beside the pitch — the read
+ * that answers "should he stay or should he go" BEFORE anyone asks for a list
+ * of replacements. See FPL_PLAYER_DOSSIER_PLAN.md.
+ *
+ * IT IS DELIBERATELY A THIRD OF `getFplReplacements`. That function fetches the
+ * baseline row AND both bands AND the totals describing them; this one fetches
+ * the baseline row and stops. Most selections are someone poking at their own
+ * squad rather than committing to a transfer, and those should not pay for two
+ * band queries nobody reads. The bands are the button's job now.
+ */
+export interface FplPlayerDossier {
+  /**
+   * The squad row. Carries what only a PICK knows — captaincy, the armband
+   * multiplier, bench position, live gameweek points, `isStarter` — none of
+   * which exists on a candidate row.
+   */
+  player: FplSquadPlayer;
+  /**
+   * THE SAME PLAYER AS A CANDIDATE ROW, and the reason this function needs a
+   * query at all rather than just reading the squad.
+   *
+   * `FplSquadPlayer` comes from `get_fpl_players_by_element_ids`, which
+   * predates the ICT block, the scoring counters (saves, clean sheets, bonus,
+   * BPS, cards), the price deltas and both trend series. Every one of those is
+   * something the dossier shows, and several are the whole argument for a
+   * position — a goalkeeper's saves, a defender's xGC. So he is re-read
+   * through `get_fpl_replacement_candidates` filtered to his own id, which is
+   * exactly what the pinned baseline row above the replacement table does.
+   */
+  row: FplCandidate;
+  /**
+   * The gameweek being VIEWED, not today's.
+   *
+   * Both trend series stop here and "this gameweek" in any label means this
+   * number. A dossier opened on GW3 while GW7 is live must not quietly show
+   * GW7 ownership under a GW3 heading.
+   */
+  event: number;
+}
+
+/**
+ * Assemble the dossier for one of the fifteen. `null` if he is not one.
+ *
+ * NO FPL API CALL, like `getFplReplacements`. Everything about the manager is
+ * already on the `FplSquad` it is handed; what is left is two reads of our own
+ * tables, both behind `cacheLife("max")` + `cacheTag("fpl")` and both already
+ * warmed by the pitch's own render. The fixture ticker in particular is the
+ * same twenty-club read the pills above were drawn from.
+ *
+ * THE TWO NULL CASES ARE DIFFERENT FACTS AND THE CALLER MUST SPLIT THEM:
+ *
+ *   `replacementContext` returns null   not one of the fifteen, OR a pick our
+ *                                       ingest has never met (`!isKnown`)
+ *   `fetchBaseline` returns null        he IS known, but the candidate RPC has
+ *                                       no row for him — ingest lost him
+ *                                       between the two reads
+ *
+ * Both surface as `null` here because the distinction is not this function's
+ * to make: the action above it checks `isKnown` itself so it can say
+ * `unknown_player` in words rather than rendering silence. See
+ * `lib/actions/fpl-dossier.ts`.
+ */
+export async function getFplPlayerDossier(
+  squad: FplSquad,
+  elementId: number,
+): Promise<FplPlayerDossier | null> {
+  // `stretchStep` is omitted on purpose — the dossier reads the position, the
+  // event window and the two rejections, and never touches the budget the
+  // ladder feeds. See the note on `replacementContext`.
+  const ctx = replacementContext(squad, elementId);
+  if (!ctx) return null;
+
+  const row = await fetchBaseline(ctx, elementId);
+  if (!row) return null;
+
+  return { player: ctx.outgoing, row, event: ctx.maxEvent };
 }
