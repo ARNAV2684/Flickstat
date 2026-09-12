@@ -9,7 +9,9 @@ import { useFplSelection } from "../replacements/selection-context";
 import { useFplDossier } from "./dossier-context";
 import { FplDossierSection } from "./dossier-section";
 import { FplDossierSignals } from "./dossier-signals";
-import { dossierSections } from "./metrics";
+import { FplDossierSlots } from "./dossier-slots";
+import { FplDossierWhere } from "./dossier-where";
+import { dossierLayout } from "./metrics";
 import { FplSeeReplacementsButton } from "./see-replacements-button";
 
 /**
@@ -113,7 +115,7 @@ function Shell({
 function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
   const { row, player } = dossier;
   const fullName = row.player_name ?? row.web_name;
-  const sections = dossierSections(row.position_short);
+  const { spine, block } = dossierLayout(row.position_short);
 
   // The club wash, as everywhere else in this area: lifted first, because four
   // clubs ship `#FFFFFF` as their brand hex and it is invisible on this
@@ -164,19 +166,58 @@ function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
 
       <FplDossierSignals dossier={dossier} />
 
-      {/* ── The numbers ── */}
-      <div className="divide-y divide-text-primary/[0.05]">
-        {sections.map((section, i) => (
-          <FplDossierSection
+      {/* ── The spine ──
+          TWO COLUMNS, AND THAT IS THE WHOLE REASON THE SECTIONS STOPPED BEING
+          COLLAPSIBLE. Five blocks of four-to-five rows is twenty-five rows
+          stacked; paired up it is thirteen, which fits without folding.
+
+          IT STAYS ONE COLUMN ON A PHONE ON PURPOSE. A spine row is a mono
+          micro-label and a tabular figure — "Mins / start" against "2,340" is
+          about 172px before the cell's own 32px of padding, so two of them
+          need a 408px-wide PANEL, which needs roughly a 440px viewport. Most
+          phones are 390–430, so forcing two columns there buys nothing and
+          wraps the longest labels. `sm` (640px) is the first house breakpoint
+          that clears it everywhere the panel can be: ~272px per cell at 640,
+          ~242px in the half-width column at `lg`.
+
+          The breakpoint is on the VIEWPORT rather than the container because
+          this column is `max-w-[560px]` beside the pitch at `lg` and full
+          width below it. A container query would be more correct and would
+          also be the only one in the area, so the plain breakpoint stays until
+          something else needs one.
+
+          `Next five` spans both columns as the odd one out: it is last, and
+          the fixture pills want about 164px of unbroken width to draw five
+          opponents without wrapping mid-run. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2">
+        {spine.map((section, i) => (
+          <div
             key={section.key}
-            section={section}
-            dossier={dossier}
-            // Availability and Returns stay open; they decide most transfers
-            // on their own. See the docblock on FplDossierSection.
-            collapsible={i >= 2}
-          />
+            className={
+              i === spine.length - 1 && spine.length % 2 === 1
+                ? "sm:col-span-2"
+                : "min-w-0"
+            }
+          >
+            <FplDossierSection section={section} dossier={dossier} />
+          </div>
         ))}
       </div>
+
+      {/* ── Where he plays ──
+          Null until the channel query exists, and permanently null for
+          goalkeepers. See the docblock on `FplDossierWhere` for why a keeper
+          has no honest version of this. */}
+      <FplDossierWhere zone={null} playerName={row.web_name} />
+
+      {/* ── The position block ── */}
+      {block && (
+        <FplDossierSlots
+          section={block}
+          dossier={dossier}
+          position={row.position_short}
+        />
+      )}
 
       {/* THE ONLY THING ON THIS PAGE THAT LOADS THE REPLACEMENT TABLE.
           Everything above it came from one cached read; the table costs a
@@ -190,10 +231,17 @@ function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
 /**
  * Reserves the panel's shape while it loads.
  *
- * Roughly the real height — a header band, two signal chips, five section
- * headings — so the gameweek panel below does not jump up and back down as the
- * dossier lands. It cannot be exact: the number of sections is fixed at five
- * or six, but the position block's length is not known until the position is.
+ * IT TRACKS THE GRID NOW, NOT THE OLD STACK. The point of this component is
+ * that the gameweek panel below does not jump up and back down as the dossier
+ * lands, which only works while the placeholder is roughly the height of the
+ * thing replacing it. Two-column spine and a slot grid are a much SHORTER
+ * panel than five stacked sections were, so the old five-full-width-blocks
+ * skeleton would now overshoot by a few hundred pixels and produce exactly the
+ * jump it exists to prevent — in the other direction.
+ *
+ * It still cannot be exact: the spine is always five blocks, but the position
+ * block runs seven to fourteen slots and nobody knows which until the row
+ * arrives. Three rows of three is the middle of that range.
  */
 function FplDossierSkeleton() {
   return (
@@ -211,17 +259,36 @@ function FplDossierSkeleton() {
             <div className="mt-1.5 h-[10px] w-[30%] rounded bg-text-primary/[0.04]" />
           </div>
         </div>
+
+        {/* Two signal chips. */}
         <div className="flex flex-col gap-1.5 px-4 py-3">
           <div className="h-[30px] rounded-[8px] bg-text-primary/[0.03]" />
           <div className="h-[30px] w-[70%] rounded-[8px] bg-text-primary/[0.03]" />
         </div>
-        <div className="flex flex-col gap-4 px-4 pb-4">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i}>
-              <div className="h-[10px] w-[28%] rounded bg-text-primary/[0.05]" />
-              <div className="mt-2 h-[56px] rounded bg-text-primary/[0.02]" />
+
+        {/* The spine: two columns, three rows, the last one spanning. */}
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 px-4 pb-3 sm:grid-cols-2">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="border-t border-text-primary/[0.06] pt-3">
+              <div className="h-[10px] w-[45%] rounded bg-text-primary/[0.05]" />
+              <div className="mt-2.5 h-[84px] rounded bg-text-primary/[0.02]" />
             </div>
           ))}
+          <div className="border-t border-text-primary/[0.06] pt-3 sm:col-span-2">
+            <div className="h-[10px] w-[22%] rounded bg-text-primary/[0.05]" />
+            <div className="mt-2.5 h-[44px] rounded bg-text-primary/[0.02]" />
+          </div>
+        </div>
+
+        {/* The position block: nine slots, the middle of the seven-to-fourteen
+            range the registry actually produces. */}
+        <div className="border-t border-text-primary/[0.06] px-4 pb-4 pt-3">
+          <div className="h-[10px] w-[34%] rounded bg-text-primary/[0.05]" />
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div key={i} className="h-[52px] rounded-[10px] bg-text-primary/[0.02]" />
+            ))}
+          </div>
         </div>
       </div>
     </Shell>

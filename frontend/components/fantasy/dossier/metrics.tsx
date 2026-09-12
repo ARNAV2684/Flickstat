@@ -689,20 +689,30 @@ const POSITION_BLOCK: Record<string, DossierSection> = {
 };
 
 /**
- * The sections to render for one player: the spine, then his position's block.
+ * What one player's panel is made of: the spine, and his position's block.
  *
- * THE POSITION BLOCK GOES LAST rather than first, and that is worth defending.
- * The spine answers "is he playing, is he scoring, what is he costing me, what
- * is everyone else doing" — the questions that decide most transfers outright.
- * The position block is the specialist read for when those did not settle it.
+ * THE TWO ARE RETURNED SEPARATELY RATHER THAN CONCATENATED, and that is the
+ * whole reason this replaced `dossierSections`. They are no longer drawn the
+ * same way — the spine is a grid of short label/value columns, the position
+ * block is a grid of slot cards — so a caller that receives one flat array has
+ * to know that the last element is special and slice it back apart. Handing
+ * back the shape the panel actually renders keeps that knowledge here.
  *
- * An unrecognised position yields the spine alone rather than throwing. It
- * should be unreachable — `loadFplPlayerDossier` rejects a player with no
- * position as `unknown_player` before this is called — but a panel that
- * renders four sections instead of five is a better failure than one that
- * renders a stack trace.
+ * THE POSITION BLOCK STILL GOES LAST. The spine answers "is he playing, is he
+ * scoring, what is he costing me, what is everyone else doing" — the questions
+ * that decide most transfers outright. The position block is the specialist
+ * read for when those did not settle it.
+ *
+ * An unrecognised position yields a null block rather than throwing. It should
+ * be unreachable — `loadFplPlayerDossier` rejects a player with no position as
+ * `unknown_player` before this is called — but a panel that renders the spine
+ * and stops is a better failure than one that renders a stack trace.
  */
-export function dossierSections(position: string): DossierSection[] {
-  const block = POSITION_BLOCK[position];
-  return block ? [...SPINE, block] : [...SPINE];
+export interface DossierLayout {
+  spine: DossierSection[];
+  block: DossierSection | null;
+}
+
+export function dossierLayout(position: string): DossierLayout {
+  return { spine: SPINE, block: POSITION_BLOCK[position] ?? null };
 }

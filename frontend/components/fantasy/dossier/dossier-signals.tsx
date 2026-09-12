@@ -174,7 +174,7 @@ export function FplDossierSignals({ dossier }: { dossier: FplPlayerDossier }) {
   return (
     <ul
       aria-label="Things worth knowing"
-      className="flex flex-col gap-1.5 px-4 pb-1 pt-3"
+      className="flex flex-col gap-1.5 px-4 pb-3 pt-3"
     >
       {chips}
     </ul>
