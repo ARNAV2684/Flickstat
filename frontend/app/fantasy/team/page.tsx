@@ -241,6 +241,27 @@ async function Squad({
     <>
       <FplManagerBar squad={squad} />
 
+      {/* THE CHIP RAIL IS PART OF THE HEADER ON A PHONE AND A FOOTER ON A
+          DESKTOP, so it is rendered in both places with complementary
+          visibility and never moved.
+
+          WHY IT MOVES AT ALL. Below `lg` the grid's tracks stack, which puts
+          the rail roughly 800px of scrolling below the numbers it belongs
+          with — a wildcard is a fact about this gameweek, and FPL's own mobile
+          screen puts chips in the header block for that reason.
+
+          WHY TWO INSTANCES RATHER THAN ONE MOVED BY `order-*`. Ordering only
+          works between siblings of one flex or grid container, and these two
+          positions are on opposite sides of the pitch grid — the rail would
+          have to become a child of that grid and then span it, which is a
+          layout change to the pitch to reposition a row of eight small tiles.
+          The rail is cheap markup and no extra request; the hidden copy is
+          `display:none`, so it is out of the accessibility tree too and there
+          is no duplicate "Chips" landmark. */}
+      <div className="mt-4 lg:hidden">
+        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
+      </div>
+
       {/* TWO FIFTHS TO THE SQUAD, THREE TO EVERYTHING ABOUT THE GAMEWEEK.
           It was an even split, which spent half the page on a pitch that is
           capped by viewport HEIGHT anyway — on a 1080p screen the pitch wants
@@ -335,7 +356,9 @@ async function Squad({
         </div>
       </div>
 
-      <div className="mt-4 md:mt-6">
+      {/* The desktop position — unchanged, and the only one at `lg`. See the
+          note on the mobile instance above the pitch. */}
+      <div className="mt-4 hidden md:mt-6 lg:block">
         <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
       </div>
 

@@ -23,11 +23,29 @@ import type { ReactNode } from "react";
  * reason it exists everywhere else: content flush against the viewport reads as
  * broken rather than as immersive.
  *
- * DESKTOP FIRST, AND THAT IS A CHOICE, NOT AN OVERSIGHT. The mobile treatment
- * is deliberately deferred (see FPL_TEAM_PAGE_PLAN.md). Below `lg` this falls
- * back to the standard container so the route is merely UNTUNED on a phone
- * rather than broken — a 1800px-wide grid on a 375px screen would be. Do not
- * read the narrow behaviour as the finished mobile design.
+ * BELOW `lg` THIS IS A DIFFERENT PAGE, NOT A NARROWER ONE. It used to say the
+ * mobile treatment was deferred and that the narrow render was "merely untuned
+ * rather than broken". That was true until 2026-09-13 and is not any more —
+ * see FPL_MOBILE_TEAM_FLOW_PLAN.md, which is the pass that landed.
+ *
+ * What the container does here is unchanged and still right: fall back to the
+ * standard house widths, because 1800px on a 390px screen is not a layout.
+ * What changed is everything inside it. Below `lg` the page is a SUMMARY
+ * HEADER (the manager bar as one scrolling row of six, then the chip rail),
+ * then NOTHING BUT THE SQUAD, then the gameweek and transfers panels folded
+ * into one collapsed disclosure. That much is built.
+ *
+ * STILL TO COME, AND NOT YET TRUE OF THIS ROUTE: selecting a player will open
+ * a bottom sheet (Phase 3) whose primary action slides in a drawer of
+ * replacements (Phase 5). Until those land, a tap below `lg` opens the dossier
+ * panel stacked under the pitch, exactly as it did before this pass — see the
+ * note in `dossier-column.tsx` for why that is held back a phase rather than
+ * hidden now. Neither overlay will live in this subtree when it arrives; both
+ * portal to `document.body` via `components/ui/overlay-panel.tsx`.
+ *
+ * `lg` IS THE ONLY SEAM, and it is the same 1024px the pitch grid switches on.
+ * If you are adding a breakpoint to this route, check first whether the thing
+ * you are reaching for is really a third layout or just this one, unfinished.
  *
  * `pb-*` clears the fixed bottom nav, which the root layout only pads for on
  * `<main>` — that padding still applies, so nothing extra is needed here.
