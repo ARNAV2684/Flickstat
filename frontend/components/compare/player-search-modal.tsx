@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import type { PooledCompareCandidate } from "@/types/player";
 
 /**
@@ -292,9 +293,11 @@ function CandidateRow({
         className="flex items-center gap-3 px-4 py-2.5 hover:bg-text-primary/[0.03] transition-colors"
       >
         {c.photo_url ? (
-          <img
+          <Image
             src={c.photo_url}
             alt={c.name}
+            width={36}
+            height={36}
             className="w-9 h-9 rounded-full object-cover bg-text-primary/[0.04] border border-text-primary/[0.06]"
           />
         ) : (
@@ -308,9 +311,11 @@ function CandidateRow({
           </p>
           <p className="text-[10px] text-text-primary/40 truncate flex items-center gap-1.5">
             {c.badge_url && (
-              <img
+              <Image
                 src={c.badge_url}
                 alt=""
+                width={12}
+                height={12}
                 className="w-3 h-3 inline-block shrink-0"
               />
             )}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Suspense } from "react";
 import type { PlayerProfile } from "@/types/player";
 import { formatMarketValue } from "@/lib/utils/stats";
@@ -140,9 +141,11 @@ export function PlayerHeader({
             {/* Player photo */}
             <div className="relative shrink-0">
               {player.cutout_url || player.photo_url ? (
-                <img
+                <Image
                   src={player.cutout_url ?? player.photo_url!}
                   alt={player.name}
+                  width={80}
+                  height={80}
                   className="w-20 h-20 rounded-full object-cover bg-white/[0.04] border-2 border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.15)]"
                 />
               ) : (
@@ -155,9 +158,11 @@ export function PlayerHeader({
                 if (!badge) return null;
                 return (
                   <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full overflow-hidden border border-white/20 bg-neutral-900 shadow-md flex items-center justify-center">
-                    <img
+                    <Image
                       src={badge}
                       alt={player.nationality ?? ""}
+                      width={28}
+                      height={28}
                       className="w-full h-full object-contain p-0.5"
                     />
                   </div>
@@ -270,9 +275,11 @@ export function PlayerHeader({
         {/* Player photo */}
         <div className="relative shrink-0">
           {player.cutout_url || player.photo_url ? (
-            <img
+            <Image
               src={player.cutout_url ?? player.photo_url!}
               alt={player.name}
+              width={80}
+              height={80}
               className="w-20 h-20 rounded-full object-cover bg-white/[0.04] border-2"
               style={{
                 borderColor: `${colour}50`,
@@ -291,9 +298,11 @@ export function PlayerHeader({
             </div>
           )}
           {player.badge_url && (
-            <img
+            <Image
               src={player.badge_url}
               alt={player.team_name ?? ""}
+              width={28}
+              height={28}
               className="absolute -bottom-1 -right-1 w-7 h-7"
             />
           )}

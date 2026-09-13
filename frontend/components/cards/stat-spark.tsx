@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { StatSparkCard } from "@/types/feed";
 import { slugify } from "@/lib/utils";
 import { ShareButton } from "@/components/ui/share-button";
@@ -18,9 +19,11 @@ export function StatSpark({ card }: { card: StatSparkCard }) {
         <p className="text-text-secondary text-sm mt-1">{card.label}</p>
         <div className="flex items-center gap-2 mt-3">
           {card.player.photo_url && (
-            <img
+            <Image
               src={card.player.photo_url}
               alt={card.player.name}
+              width={32}
+              height={32}
               className="w-8 h-8 rounded-full object-cover bg-bg-elevated"
             />
           )}
@@ -34,9 +37,11 @@ export function StatSpark({ card }: { card: StatSparkCard }) {
           </div>
           <div className="ml-auto flex items-center gap-2">
             {card.player.badge_url && (
-              <img
+              <Image
                 src={card.player.badge_url}
                 alt=""
+                width={20}
+                height={20}
                 className="w-5 h-5"
               />
             )}

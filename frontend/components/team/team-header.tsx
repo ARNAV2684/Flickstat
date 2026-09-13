@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { TeamProfile, StandingsRow } from "@/types/team";
 
 /** "1st", "2nd", "3rd", "4th" ... */
@@ -150,9 +151,11 @@ export function TeamHeader({
         {/* Badge + Team name */}
         <div className="flex items-center gap-3">
           {team.badge_url ? (
-            <img
+            <Image
               src={team.badge_url}
               alt={team.name}
+              width={52}
+              height={52}
               className="w-[52px] h-[52px] shrink-0 object-contain"
               style={{ filter: `drop-shadow(0 0 12px ${colour}50)` }}
             />
