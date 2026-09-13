@@ -35,12 +35,48 @@ import {
  * the selection alive across a `gw` or `st` navigation. Mount it inside
  * `<Suspense>` and every reach-step click would silently clear the selection
  * when the boundary re-suspended and remounted its subtree.
+ *
+ *
+ * IT ALSO HOLDS WHETHER THE REPLACEMENT TABLE HAS BEEN ASKED FOR, AND THAT IS
+ * A SECOND, SEPARATE ACT.
+ *
+ * Selecting a player used to load the replacement table immediately — one
+ * click bought a squad merge, a baseline read and two band queries. Most
+ * selections are someone poking at their own fifteen rather than committing to
+ * a transfer, so the table now waits behind the dossier panel's "See transfer
+ * replacements" button, and `replacementsRequested` is the gate.
+ *
+ * IT BELONGS HERE, NOT IN A THIRD PROVIDER, because it is a property OF THE
+ * SELECTION: it means "for this player", and it has to die with him.
  */
 interface FplSelection {
   /** The selected FPL element id, or null when nothing is selected. */
   selectedElementId: number | null;
   /** Select him, or clear the selection if he is already the selected one. */
   toggle: (elementId: number) => void;
+  /**
+   * Has the user asked for replacements FOR THE CURRENT SELECTION?
+   *
+   * False on every new selection — see `toggle`. Nothing below the chip rail
+   * renders or fetches until this is true.
+   */
+  replacementsRequested: boolean;
+  /**
+   * HOW MANY TIMES they have asked, for the current selection. 0 before the
+   * first press.
+   *
+   * WHY A COUNT AND NOT JUST THE BOOLEAN ABOVE. The boolean gates the fetch,
+   * which only needs to happen once. The SCROLL needs to happen on every
+   * press — the table is already open and off-screen by the time someone
+   * presses the button a second time, and taking them back down to it is the
+   * only reason that press exists. A boolean cannot express "asked again",
+   * because it has not changed.
+   *
+   * Both are derived from one piece of state; see the provider.
+   */
+  replacementsRequestId: number;
+  /** Ask for them. Fetches once; scrolls every time. */
+  requestReplacements: () => void;
 }
 
 const FplSelectionContext = createContext<FplSelection | null>(null);
@@ -49,6 +85,10 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
   const [selectedElementId, setSelectedElementId] = useState<number | null>(
     null,
   );
+  // ONE PIECE OF STATE, TWO VALUES READ OFF IT. `> 0` is the gate and the
+  // number itself is what the scroll effect watches. Keeping them as separate
+  // state would let them disagree.
+  const [replacementsRequestId, setReplacementsRequestId] = useState(0);
 
   // Toggling lives here rather than at the call site because "clicking the
   // selected player clears the selection" is a property of the selection
@@ -58,11 +98,37 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
     setSelectedElementId((current) =>
       current === elementId ? null : elementId,
     );
+
+    // THE RESET IS NOT OPTIONAL, AND IT IS UNCONDITIONAL.
+    //
+    // Two bugs live in the version of this function that forgets it. Leaving
+    // the flag true would keep player A's replacement table on screen
+    // underneath player B's dossier — a page stating something false about
+    // what the reader just clicked. It would also fetch B's table without
+    // being asked, which is the eager load the gate exists to remove.
+    //
+    // The cost, stated plainly: someone comparing two players presses the
+    // button once per player. That is the trade — see §4.1 of
+    // FPL_PLAYER_DOSSIER_PLAN.md, where keeping it sticky is logged as a
+    // question worth revisiting once the flow has had some use.
+    setReplacementsRequestId(0);
+  }, []);
+
+  // Increments rather than setting true, so a second press is distinguishable
+  // from the first. The fetch ignores the difference; the scroll does not.
+  const requestReplacements = useCallback(() => {
+    setReplacementsRequestId((n) => n + 1);
   }, []);
 
   const value = useMemo<FplSelection>(
-    () => ({ selectedElementId, toggle }),
-    [selectedElementId, toggle],
+    () => ({
+      selectedElementId,
+      toggle,
+      replacementsRequested: replacementsRequestId > 0,
+      replacementsRequestId,
+      requestReplacements,
+    }),
+    [selectedElementId, toggle, replacementsRequestId, requestReplacements],
   );
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   loadFplReplacements,
   type FplReplacementsResult,
@@ -40,9 +40,41 @@ import { useFplSelection } from "./selection-context";
  * THIS SECTION MOUNTS OUTSIDE THE SQUAD'S SUSPENSE BOUNDARY, alongside the
  * provider. Inside it, a `gw` or `st` navigation would re-suspend, unmount this
  * component and throw away both the selection and the fetched table.
+ *
+ *
+ * IT IS NOW GATED ON `replacementsRequested`, NOT ON THE SELECTION ALONE.
+ *
+ * Selecting a card opens the dossier panel beside the pitch and nothing else.
+ * This section — and the three reads behind it — waits for that panel's "See
+ * transfer replacements" button. The flag resets on every new selection, so
+ * the table can never outlive the player it describes. See
+ * `FplSelectionProvider`.
+ *
+ *
+ * AND IT SCROLLS ITSELF INTO VIEW, WHICH THE BUTTON CANNOT DO.
+ *
+ * The obvious implementation is `scrollIntoView` in the button's click
+ * handler, and it cannot work: this section is not mounted when the button is
+ * pressed — that is the entire point of the gate — so there is nothing to
+ * scroll to yet. The sequence has to be
+ *
+ *   1. press  →  `requestReplacements()` bumps the request id
+ *   2. this component re-renders, is no longer gated, and paints its SKELETON
+ *      synchronously (it is stale-on-first-render by construction)
+ *   3. an effect here, watching that id, scrolls to the wrapper
+ *
+ * STEP 2 IS WHAT MAKES STEP 3 LAND IN THE RIGHT PLACE. The skeleton reserves
+ * roughly the height of the real table, so the scroll target is already its
+ * final size. Scrolling to a zero-height element and then growing it under the
+ * viewport is the failure mode this ordering avoids.
+ *
+ * IT WATCHES THE REQUEST ID, NOT THE BOOLEAN, so a second press scrolls again
+ * — by then the table is open and somewhere above the fold, and "take me back
+ * to it" is the only thing that press can usefully mean.
  */
 export function FplReplacementsSection() {
-  const { selectedElementId } = useFplSelection();
+  const { selectedElementId, replacementsRequested, replacementsRequestId } =
+    useFplSelection();
   const searchParams = useSearchParams();
 
   // The RAW params, not the clamped ones. `gw` is passed on exactly as the URL
@@ -72,7 +104,10 @@ export function FplReplacementsSection() {
   } | null>(null);
 
   useEffect(() => {
-    if (selectedElementId === null) return;
+    // THE GUARD THAT ACTUALLY SAVES THE REQUESTS. The one in the render below
+    // only stops the skeleton appearing; without this one the fetch still
+    // fires on every selection and the gate is decoration.
+    if (selectedElementId === null || !replacementsRequested) return;
 
     // A Server Action cannot be aborted, so staleness is handled on arrival
     // instead: a fast second click must not be overwritten by the slow first
@@ -97,9 +132,46 @@ export function FplReplacementsSection() {
     return () => {
       cancelled = true;
     };
-  }, [selectedElementId, rawGameweek, rawStretch, requestKey]);
+  }, [
+    selectedElementId,
+    replacementsRequested,
+    rawGameweek,
+    rawStretch,
+    requestKey,
+  ]);
 
-  if (selectedElementId === null) return null;
+  // ── The scroll ──
+  const scrollTargetRef = useRef<HTMLDivElement>(null);
+  // Which request we have already scrolled for. Guards against a re-run that
+  // did not come from a press — React's development double-invoke, or a
+  // dependency changing for an unrelated reason.
+  const scrolledFor = useRef(0);
+
+  useEffect(() => {
+    if (replacementsRequestId === 0) return;
+    if (scrolledFor.current === replacementsRequestId) return;
+
+    const target = scrollTargetRef.current;
+    if (!target) return;
+    scrolledFor.current = replacementsRequestId;
+
+    // A smooth scroll IS motion, and a long one across a tall page is exactly
+    // the kind that causes trouble for people who have asked for less of it.
+    // `match-list.tsx` does the same scroll without this check; do not copy
+    // that one wholesale.
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")
+      .matches;
+
+    target.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [replacementsRequestId]);
+
+  // Nothing below the chip rail until it has been asked for. The render guard
+  // is what stops a skeleton flashing for a selection that never requested a
+  // table; the effect guard above is what stops the fetch.
+  if (selectedElementId === null || !replacementsRequested) return null;
 
   // Deselecting does NOT clear `loaded`, which is why re-opening the same
   // player is instant: the key still matches, so his table is on screen for the
@@ -107,13 +179,16 @@ export function FplReplacementsSection() {
   const isStale = loaded === null || loaded.key !== requestKey;
   const result = loaded?.result ?? null;
 
+  // ONE WRAPPER AROUND ALL FOUR OUTCOMES, so the scroll has a single target
+  // whichever one is showing. Four `scrollIntoView` targets would be four
+  // chances for one of them to be missing a scroll margin.
+  let body: ReactNode = null;
+
   // Nothing to keep on screen yet, so this is the first load of the session.
   if (result === null || result.state === "none") {
-    return isStale ? <ReplacementsSkeleton /> : null;
-  }
-
-  if (result.state === "unknown_player") {
-    return (
+    body = isStale ? <ReplacementsSkeleton /> : null;
+  } else if (result.state === "unknown_player") {
+    body = (
       <section
         className="mt-8 border-t border-text-primary/[0.08] pt-6"
         aria-busy={isStale}
@@ -124,10 +199,8 @@ export function FplReplacementsSection() {
         </p>
       </section>
     );
-  }
-
-  if (result.state === "unavailable") {
-    return (
+  } else if (result.state === "unavailable") {
+    body = (
       <section
         className="mt-8 border-t border-text-primary/[0.08] pt-6"
         aria-busy={isStale}
@@ -138,27 +211,44 @@ export function FplReplacementsSection() {
         </p>
       </section>
     );
+  } else {
+    body = (
+      <div aria-busy={isStale}>
+        <FplReplacementPanel
+          replacements={result.replacements}
+          request={{
+            elementId: selectedElementId,
+            gameweek:
+              rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
+            stretchStep: rawStretch,
+          }}
+          params={{
+            // Carried so the reach toggle's links keep the gameweek. Parsed
+            // from the raw param rather than from the squad, because the
+            // latter is the CLAMPED value and writing it back would silently
+            // rewrite `?gw=99` to `?gw=3` on the next click.
+            gw: rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
+            st: step,
+          }}
+        />
+      </div>
+    );
   }
 
   return (
-    <div aria-busy={isStale}>
-      <FplReplacementPanel
-        replacements={result.replacements}
-        request={{
-          elementId: selectedElementId,
-          gameweek:
-            rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
-          stretchStep: rawStretch,
-        }}
-        params={{
-          // Carried so the reach toggle's links keep the gameweek. Parsed from
-          // the raw param rather than from the squad, because the latter is the
-          // CLAMPED value and writing it back would silently rewrite `?gw=99`
-          // to `?gw=3` on the next click.
-          gw: rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
-          st: step,
-        }}
-      />
+    <div
+      ref={scrollTargetRef}
+      // THE SCROLL MARGIN IS COMPUTED FROM THE HEADER'S OWN TOKENS, not from a
+      // measured 7rem, because the sticky wrapper's height is not constant:
+      // `app/layout.tsx` sticks the ticker and the header together, and the
+      // ticker collapses to zero when there are no fixtures to show. A margin
+      // tuned to today's empty ticker would tuck the table's heading under the
+      // bar the day one comes back. Budgeting for the ticker being PRESENT
+      // costs 40px of extra clearance when it is not, which nobody will
+      // notice; getting it the other way round hides the heading.
+      className="scroll-mt-[calc(var(--spacing-wc-ticker)+var(--spacing-header-desktop)+1rem)]"
+    >
+      {body}
     </div>
   );
 }

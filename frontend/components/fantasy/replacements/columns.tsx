@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
+import { meanDifficulty, netMovement } from "@/lib/utils/fpl-stats";
+import { DASH, num, priceDelta } from "../cells";
 import { FplFixturePill } from "../fpl-fixture-pill";
 import { FplTrendLine } from "./trend-line";
 
@@ -44,7 +46,8 @@ import { FplTrendLine } from "./trend-line";
  *
  * `value` USED TO DRIVE THE SORT AS WELL, which is why the two agree on the
  * numbers they both express — the fixture run reads as the mean difficulty of
- * the next three, and the RPC orders by that same mean. Keep them agreeing.
+ * the run it draws, and the RPC orders by that same mean over the same window
+ * (`FIXTURE_RUN_LENGTH` in lib/queries/fpl-team.ts). Keep them agreeing.
  * A column whose SQL ordering does not match what its cell shows is a table
  * that looks mis-sorted and cannot be argued with.
  *
@@ -103,50 +106,13 @@ export interface ReplacementColumn {
   widthClass?: string;
 }
 
-// ─── Cell helpers ───────────────────────────────────────────────────────────
-
-/** An em dash, not a zero. Absent and nil are different facts. */
-const DASH = <span className="text-text-primary/25">—</span>;
-
-function num(value: number | null | undefined, dp = 0): ReactNode {
-  if (value == null) return DASH;
-  return value.toFixed(dp);
-}
-
-/**
- * A signed price movement, coloured and always carrying its sign.
- *
- * The `+` is explicit because a bare `0.3` beside a `-0.2` in the same column
- * reads as an absolute value at a glance. Zero renders as a dash rather than
- * `0.0`: "has not moved" is better said with nothing than with a number that
- * invites comparison.
- */
-function priceDelta(value: number | null): ReactNode {
-  if (value == null) return DASH;
-  if (value === 0) return DASH;
-  const up = value > 0;
-  return (
-    <span className={up ? "text-result-win" : "text-result-loss"}>
-      {up ? "+" : "−"}
-      {Math.abs(value).toFixed(1)}
-    </span>
-  );
-}
-
-/** Net movement across a series, for sorting a chart column. */
-function netMovement(series: { v: number }[]): number | null {
-  if (!series || series.length < 2) return null;
-  return series[series.length - 1].v - series[0].v;
-}
-
-/** Mean difficulty of the fixture run — lower is a kinder set of games. */
-function meanDifficulty(r: FplCandidate): number | null {
-  const rated = r.fixtures
-    .map((f) => f.difficulty)
-    .filter((d): d is number => d != null);
-  if (rated.length === 0) return null;
-  return rated.reduce((a, b) => a + b, 0) / rated.length;
-}
+/* ── Cell helpers used to live here ──
+   `DASH`, `num` and `priceDelta` moved to `components/fantasy/cells.tsx`, and
+   `netMovement`/`meanDifficulty` to `lib/utils/fpl-stats.ts`, when the player
+   dossier became a second reader of all five. The dossier renders the same
+   kinds of value in the column beside this table, and a second copy of the
+   em dash or the signed delta is how two surfaces on one page end up looking
+   like two products. The moved functions are unchanged. */
 
 // ─── The registry ───────────────────────────────────────────────────────────
 
@@ -482,20 +448,22 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
   // ── Fixtures ──
   {
     key: "fixtures",
-    label: "Next 3",
+    label: "Next 5",
     title:
-      "The next three gameweeks. Uppercase is home, lowercase away; the wash is FPL's own 1–5 difficulty",
+      "The five gameweeks after this one. Uppercase is home, lowercase away; the wash is FPL's own 1–5 difficulty",
     group: "fixtures",
     align: "left",
     // Sorts on how kind the run is, renders the run itself.
-    value: (r) => meanDifficulty(r),
+    value: (r) => meanDifficulty(r.fixtures),
     render: (r) => (
-      <div className="w-[84px]">
+      // Five pills, not three: each is `flex-1`, so the container's width is
+      // what decides whether a three-letter club code still fits. ~28px each.
+      <div className="w-[144px]">
         <FplFixturePill fixtures={r.fixtures} />
       </div>
     ),
     higherIsBetter: false,
-    widthClass: "w-[92px]",
+    widthClass: "w-[152px]",
   },
 ];
 

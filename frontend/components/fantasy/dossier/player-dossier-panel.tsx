@@ -1,0 +1,296 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect } from "react";
+import type { FplPlayerDossier } from "@/lib/queries/fpl-team";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { FplPlayerPhoto } from "../fpl-player-photo";
+import { useFplSelection } from "../replacements/selection-context";
+import { useFplDossier } from "./dossier-context";
+import { FplDossierSection } from "./dossier-section";
+import { FplDossierSignals } from "./dossier-signals";
+import { FplDossierSlots } from "./dossier-slots";
+import { FplDossierWhere } from "./dossier-where";
+import { dossierLayout } from "./metrics";
+import { FplSeeReplacementsButton } from "./see-replacements-button";
+
+/**
+ * About the player: everything the game publishes about one of your fifteen.
+ *
+ * A PURE READER OF TWO CONTEXTS. Which player is selected comes from
+ * `FplSelectionProvider`; what we know about him comes from
+ * `FplDossierProvider`. Both are mounted above the page's `<Suspense>`
+ * boundary and this panel renders inside it, so a `?gw=` step unmounts and
+ * remounts this component without losing either — see the docblock on
+ * `dossier-context.tsx` for why that is the only arrangement that works.
+ *
+ * THE GAMEWEEK ARRIVES AS A SERVER PROP RATHER THAN FROM `useSearchParams`,
+ * and that is load-bearing in two ways. It is `squad.gameweek.id` — the
+ * RESOLVED gameweek, already clamped — so the dossier always describes the
+ * same week as the pitch beside it, including when the URL says `?gw=99`. And
+ * it keeps `useSearchParams` out of this subtree entirely: that hook must sit
+ * inside a Suspense boundary or the route cannot be prerendered, which would
+ * have forced a boundary around the provider that is deliberately outside one.
+ *
+ * THE SKELETON PAINTS ON THE FIRST RENDER AFTER A CLICK, not from an effect.
+ * `request` is called in an effect and effects run after paint, so the render
+ * in which a selection first appears finds nothing in the cache — `null` from
+ * `get` is therefore treated as loading rather than as "nothing to show". Get
+ * that backwards and the click visibly does nothing for a frame, which is the
+ * bug `FplReplacementsSection` documents at length.
+ *
+ * THE PROFILE LINK LIVES IN THE HEADER, because on this page a click on a
+ * player card SELECTS rather than navigating (`interaction="select"`, see
+ * §0.2 of FPL_REPLACEMENT_SUGGESTIONS_PLAN.md). The replacement table's header
+ * carries the same link for the same reason; a reader who wants his full
+ * profile needs somewhere deliberate to go, and this panel is now the first
+ * place they will look.
+ */
+export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
+  const { selectedElementId } = useFplSelection();
+  const { get, request } = useFplDossier();
+
+  useEffect(() => {
+    if (selectedElementId === null) return;
+    request(selectedElementId, gameweek);
+  }, [selectedElementId, gameweek, request]);
+
+  if (selectedElementId === null) return null;
+
+  const entry = get(selectedElementId, gameweek);
+
+  // Null = never asked, which on the first render after a click is exactly the
+  // same situation as "asked, waiting". See the docblock.
+  if (entry === null || entry.status === "loading") {
+    return <FplDossierSkeleton />;
+  }
+
+  // Not one of the fifteen, or no manager linked. Both are already said by the
+  // page around this column; repeating them here would say it twice.
+  if (entry.status === "none") return null;
+
+  if (entry.status === "unknown_player") {
+    return (
+      <Shell>
+        <p className="px-4 py-3.5 text-[13px] leading-relaxed text-text-primary/50">
+          We don&apos;t hold a profile for this player yet — FPL added him more
+          recently than our last import. His stats will appear once he is in.
+        </p>
+      </Shell>
+    );
+  }
+
+  if (entry.status === "unavailable") {
+    return (
+      <Shell>
+        <p className="px-4 py-3.5 text-[13px] leading-relaxed text-text-primary/50">
+          We couldn&apos;t read his stats just now — the squad behind them
+          didn&apos;t come back. Choose him again in a moment.
+        </p>
+      </Shell>
+    );
+  }
+
+  return <Dossier dossier={entry.dossier} />;
+}
+
+/** The panel's box, shared by the two failure states and the real thing. */
+function Shell({
+  children,
+  label = "About the player",
+}: {
+  children: React.ReactNode;
+  label?: string;
+}) {
+  return (
+    <section
+      aria-label={label}
+      className="mb-4 overflow-hidden rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]"
+    >
+      {children}
+    </section>
+  );
+}
+
+function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
+  const { row, player } = dossier;
+  const fullName = row.player_name ?? row.web_name;
+  const { spine, block } = dossierLayout(row.position_short);
+
+  // The club wash, as everywhere else in this area: lifted first, because four
+  // clubs ship `#FFFFFF` as their brand hex and it is invisible on this
+  // background. Null for a club our `teams` bridge has not caught up with.
+  const colour = row.team_colour ? lightenIfVisible(row.team_colour) : null;
+
+  return (
+    <Shell label={`About ${fullName}`}>
+      {/* ── Who ── */}
+      <header
+        className="flex items-center gap-3 border-b border-text-primary/[0.06] px-4 py-3"
+        style={
+          colour
+            ? { background: `linear-gradient(180deg, ${colour}14, transparent)` }
+            : undefined
+        }
+      >
+        <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.04] text-[14px]">
+          <FplPlayerPhoto
+            fplCode={row.fpl_code}
+            ourPhotoUrl={row.photo_url}
+            positionShort={row.position_short}
+          />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[16px] font-semibold leading-tight text-text-primary">
+            {fullName}
+          </h2>
+          <p className="mt-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/40">
+            {row.position_short} · {row.club_short} · £{row.price.toFixed(1)}m
+            {/* Captaincy is the one thing only the PICK knows — it is not on
+                the candidate row, which is why the dossier carries both. */}
+            {player.isCaptain && " · C"}
+            {player.isViceCaptain && " · V"}
+          </p>
+        </div>
+
+        {row.slug && (
+          <Link
+            href={`/player/${row.slug}`}
+            className="shrink-0 cursor-pointer font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/45 transition-colors duration-150 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+          >
+            Profile <span aria-hidden="true">→</span>
+          </Link>
+        )}
+      </header>
+
+      <FplDossierSignals dossier={dossier} />
+
+      {/* ── The spine ──
+          TWO COLUMNS, AND THAT IS THE WHOLE REASON THE SECTIONS STOPPED BEING
+          COLLAPSIBLE. Five blocks of four-to-five rows is twenty-five rows
+          stacked; paired up it is thirteen, which fits without folding.
+
+          IT STAYS ONE COLUMN ON A PHONE ON PURPOSE. A spine row is a mono
+          micro-label and a tabular figure — "Mins / start" against "2,340" is
+          about 172px before the cell's own 32px of padding, so two of them
+          need a 408px-wide PANEL, which needs roughly a 440px viewport. Most
+          phones are 390–430, so forcing two columns there buys nothing and
+          wraps the longest labels. `sm` (640px) is the first house breakpoint
+          that clears it everywhere the panel can be: ~272px per cell at 640,
+          ~242px in the half-width column at `lg`.
+
+          The breakpoint is on the VIEWPORT rather than the container because
+          this column is `max-w-[560px]` beside the pitch at `lg` and full
+          width below it. A container query would be more correct and would
+          also be the only one in the area, so the plain breakpoint stays until
+          something else needs one.
+
+          `Next five` spans both columns as the odd one out: it is last, and
+          the fixture pills want about 164px of unbroken width to draw five
+          opponents without wrapping mid-run. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2">
+        {spine.map((section, i) => (
+          <div
+            key={section.key}
+            className={
+              i === spine.length - 1 && spine.length % 2 === 1
+                ? "sm:col-span-2"
+                : "min-w-0"
+            }
+          >
+            <FplDossierSection section={section} dossier={dossier} />
+          </div>
+        ))}
+      </div>
+
+      {/* ── Where he plays ──
+          Null until the channel query exists, and permanently null for
+          goalkeepers. See the docblock on `FplDossierWhere` for why a keeper
+          has no honest version of this. */}
+      <FplDossierWhere zone={null} playerName={row.web_name} />
+
+      {/* ── The position block ── */}
+      {block && (
+        <FplDossierSlots
+          section={block}
+          dossier={dossier}
+          position={row.position_short}
+        />
+      )}
+
+      {/* THE ONLY THING ON THIS PAGE THAT LOADS THE REPLACEMENT TABLE.
+          Everything above it came from one cached read; the table costs a
+          squad merge and two band queries, so it waits to be asked for. See
+          the button, and `FplSelectionProvider` for the flag it sets. */}
+      <FplSeeReplacementsButton playerName={row.web_name} />
+    </Shell>
+  );
+}
+
+/**
+ * Reserves the panel's shape while it loads.
+ *
+ * IT TRACKS THE GRID NOW, NOT THE OLD STACK. The point of this component is
+ * that the gameweek panel below does not jump up and back down as the dossier
+ * lands, which only works while the placeholder is roughly the height of the
+ * thing replacing it. Two-column spine and a slot grid are a much SHORTER
+ * panel than five stacked sections were, so the old five-full-width-blocks
+ * skeleton would now overshoot by a few hundred pixels and produce exactly the
+ * jump it exists to prevent — in the other direction.
+ *
+ * It still cannot be exact: the spine is always five blocks, but the position
+ * block runs seven to fourteen slots and nobody knows which until the row
+ * arrives. Three rows of three is the middle of that range.
+ */
+function FplDossierSkeleton() {
+  return (
+    <Shell label="Loading player stats">
+      {/* `aria-busy`, because the pulse is the only other thing saying so and
+          it is purely visual — and under `prefers-reduced-motion` it does not
+          even pulse. Without this a screen reader announces a box labelled
+          "Loading player stats" with no content and no indication that content
+          is coming. */}
+      <div aria-busy="true" className="animate-pulse motion-reduce:animate-none">
+        <div className="flex items-center gap-3 border-b border-text-primary/[0.06] px-4 py-3">
+          <div className="size-11 shrink-0 rounded-full bg-text-primary/[0.05]" />
+          <div className="min-w-0 flex-1">
+            <div className="h-[15px] w-[45%] rounded bg-text-primary/[0.05]" />
+            <div className="mt-1.5 h-[10px] w-[30%] rounded bg-text-primary/[0.04]" />
+          </div>
+        </div>
+
+        {/* Two signal chips. */}
+        <div className="flex flex-col gap-1.5 px-4 py-3">
+          <div className="h-[30px] rounded-[8px] bg-text-primary/[0.03]" />
+          <div className="h-[30px] w-[70%] rounded-[8px] bg-text-primary/[0.03]" />
+        </div>
+
+        {/* The spine: two columns, three rows, the last one spanning. */}
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 px-4 pb-3 sm:grid-cols-2">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="border-t border-text-primary/[0.06] pt-3">
+              <div className="h-[10px] w-[45%] rounded bg-text-primary/[0.05]" />
+              <div className="mt-2.5 h-[84px] rounded bg-text-primary/[0.02]" />
+            </div>
+          ))}
+          <div className="border-t border-text-primary/[0.06] pt-3 sm:col-span-2">
+            <div className="h-[10px] w-[22%] rounded bg-text-primary/[0.05]" />
+            <div className="mt-2.5 h-[44px] rounded bg-text-primary/[0.02]" />
+          </div>
+        </div>
+
+        {/* The position block: nine slots, the middle of the seven-to-fourteen
+            range the registry actually produces. */}
+        <div className="border-t border-text-primary/[0.06] px-4 pb-4 pt-3">
+          <div className="h-[10px] w-[34%] rounded bg-text-primary/[0.05]" />
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div key={i} className="h-[52px] rounded-[10px] bg-text-primary/[0.02]" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </Shell>
+  );
+}

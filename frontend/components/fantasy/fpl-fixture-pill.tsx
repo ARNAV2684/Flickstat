@@ -57,7 +57,7 @@ export function FplFixturePill({ fixtures }: { fixtures: FplPillFixture[] }) {
           // Sized in `em` off the card's own font-size rather than clamping
           // again here, so the strip scales with the card as one object. See
           // the note in fpl-player-card.tsx.
-          className={`flex-1 py-[0.45em] text-center font-mono text-[8px] font-bold leading-none tracking-[0.03em] ${difficultyStyle(
+          className={`flex-1 py-[0.45em] text-center font-mono text-[10px] font-bold leading-none tracking-[0.03em] ${difficultyStyle(
             f.difficulty,
           )} ${f.finished ? "opacity-45" : ""}`}
         >
