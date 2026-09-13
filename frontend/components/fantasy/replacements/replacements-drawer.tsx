@@ -76,12 +76,22 @@ export function FplReplacementsDrawer({
       // and goes `inert` while this is on top.
       layer={1}
       label={name ? `Replacements for ${name}` : "Replacements"}
-      // Full height: this is a table, and vertical room is the only thing it
-      // wants. Narrower than the viewport by a sliver so the dimmed squad stays
-      // visible down the left edge — the drawer reads as being *over* the team
-      // rather than as a new page.
-      width="min(560px, 94vw)"
-      className="rounded-l-[18px]"
+      // FULL WIDTH ON A PHONE. This was `94vw`, to leave a sliver of dimmed
+      // squad down the left edge so the drawer read as being *over* the team
+      // rather than as a new page. On a real handset that sliver is not a
+      // signal, it is a margin: the table inside is thirty columns wide and
+      // every pixel spent on backdrop is a pixel of data the reader has to
+      // scroll for. Reverted on the author's report, 2026-09-14.
+      //
+      // The cap still bites above ~560px — a tablet in portrait gets a panel,
+      // not a full-screen takeover — which is why this is `min()` and not
+      // `100vw`.
+      width="min(560px, 100vw)"
+      // The rounded left edge goes with the sliver. A radius at the exact edge
+      // of the screen reads as a rendering fault rather than as a corner, so it
+      // only applies at the widths where there is something to its left. The
+      // 560px here is the cap above, and the two must agree.
+      className="rounded-l-[18px] max-[560px]:rounded-l-none"
     >
       {/* ── Header ──
           `shrink-0` so it stays put while the body below scrolls. Not

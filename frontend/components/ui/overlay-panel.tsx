@@ -21,7 +21,7 @@ import { usePrefersReducedMotion } from "./use-media-query";
  * See FPL_MOBILE_TEAM_FLOW_PLAN.md §4.1 for the brief this implements and §5.1
  * for why the stacking is a requirement rather than an accident.
  *
- * It owns the six things neither consumer should implement twice:
+ * It owns the things neither consumer should implement twice:
  *
  *   1. a portal to `document.body`
  *   2. a backdrop that closes on click
@@ -31,10 +31,12 @@ import { usePrefersReducedMotion } from "./use-media-query";
  *   6. body scroll lock that survives two panels and restores the exact
  *      scroll position
  *
- * WHAT IT DELIBERATELY DOES NOT OWN: a close button, a grabber, a header, drag
- * gestures. Those differ per consumer — the sheet has a grabber, the drawer a
- * back chevron — and a primitive that guesses at them ends up with six props
- * to turn each one off.
+ * WHAT IT DELIBERATELY DOES NOT OWN: a close button, a grabber, a header.
+ * Those differ per consumer — the sheet has a grabber, the drawer a back
+ * chevron — and a primitive that guesses at them ends up with six props to
+ * turn each one off. The swipe gesture is the exception, and belongs here for
+ * the reason everything else does: it manipulates the panel's own transform,
+ * which is this file's to own.
  *
  *
  * NO LIBRARY, AND THAT IS A CONSIDERED CHOICE. The house has no dialog
@@ -45,30 +47,18 @@ import { usePrefersReducedMotion } from "./use-media-query";
  * thing it could not do.
  *
  *
- * THE ANDROID BACK GESTURE DOES NOT CLOSE THESE, AND THAT IS A DECISION WITH A
- * REASON RATHER THAN AN OVERSIGHT. §5.3 of FPL_MOBILE_TEAM_FLOW_PLAN.md asked
- * for it; Phase 6 traced it and declined.
+ * IT ALSO OWNS TWO DISMISSAL GESTURES, ADDED 2026-09-14 ON REQUEST:
  *
- * The standard implementation is a marker history entry — `pushState` on open,
- * close on `popstate`, and `history.back()` in the cleanup to pop the marker
- * when the panel is closed some other way. That last step is what makes it
- * unsafe HERE, specifically:
+ *   7. the Android/system BACK gesture, via a marker history entry
+ *   8. SWIPE DOWN, for `side="bottom"` only
  *
- *   · The dossier sheet is mounted INSIDE the page's `<Suspense>` boundary, so
- *     any `?gw=`/`?st=` navigation unmounts it. Its cleanup would fire
- *     `history.back()` and undo the navigation the reader just asked for —
- *     tapping the reach toggle inside the drawer would bounce the URL back.
- *   · React gives no reliable way to tell "this effect is re-running" from
- *     "this component is going away", so the cleanup cannot simply skip the
- *     unmount case. The declaration-order trick that nearly works leaks the
- *     marker instead, which swallows the reader's next back press.
- *   · Next's App Router owns this history stack. A marker pushed underneath it
- *     is not something to validate by reading code.
- *
- * So: Escape, the backdrop, and each panel's own control. If the gesture is
- * wanted it needs a real device, and it probably needs the sheet mounted
- * OUTSIDE the Suspense boundary first — which in turn needs the resolved
- * gameweek to reach it from somewhere other than the squad render.
+ * Phase 6 had declined the back gesture, and the reason it gave was real: the
+ * textbook implementation consumes its marker with `history.back()` in the
+ * effect cleanup, and the dossier sheet unmounts on every `?gw=`/`?st=`
+ * navigation — so that cleanup would undo the navigation the reader just
+ * asked for. The version here keeps the marker and the listener but NEVER
+ * consumes on unmount, only on a real close. See the back-gesture block below
+ * for the mechanism and for the one bounded cost that choice leaves behind.
  */
 
 /* ── The stack ────────────────────────────────────────────────────────────
@@ -91,6 +81,12 @@ interface StackEntry {
   id: string;
   layer: number;
   seq: number;
+  /**
+   * How to dismiss this panel, read through a ref so the entry always calls
+   * the CURRENT `onClose` rather than the one that was in scope when it
+   * joined the stack. The back-gesture handler below is the only caller.
+   */
+  close: { current: () => void };
 }
 
 let seqCounter = 0;
@@ -131,17 +127,25 @@ function subscribeStack(onStoreChange: () => void): () => void {
   };
 }
 
-function useIsTopmost(id: string, layer: number, active: boolean): boolean {
+function useIsTopmost(
+  id: string,
+  layer: number,
+  active: boolean,
+  close: { current: () => void },
+): boolean {
   useEffect(() => {
     if (!active) return;
-    stack.push({ id, layer, seq: seqCounter++ });
+    stack.push({ id, layer, seq: seqCounter++, close });
+    if (stack.length === 1) window.addEventListener("popstate", onPopState);
     notifyStack();
     return () => {
       const i = stack.findIndex((e) => e.id === id);
       if (i >= 0) stack.splice(i, 1);
+      if (stack.length === 0)
+        window.removeEventListener("popstate", onPopState);
       notifyStack();
     };
-  }, [id, layer, active]);
+  }, [id, layer, active, close]);
 
   return useSyncExternalStore(
     subscribeStack,
@@ -149,6 +153,57 @@ function useIsTopmost(id: string, layer: number, active: boolean): boolean {
     // Nothing is topmost on the server, where nothing is open.
     () => false,
   );
+}
+
+/* ── The system back gesture ──────────────────────────────────────────────
+   ANDROID'S BACK IS WHAT A PHONE USER REACHES FOR TO CLOSE A THING, and
+   without this it leaves the page instead — losing the squad, the selection
+   and any table they had loaded.
+
+   THE MECHANISM: one marker history entry per open panel, and a back press
+   pops the marker instead of the page. One listener for the whole stack, not
+   one per panel — with two panels open, a per-panel listener means one press
+   is seen twice and both would close.
+
+   `history.state` IS SPREAD, NEVER REPLACED. Next's App Router keeps its
+   router tree in there; a bare `pushState({}, "")` erases it and client
+   navigation stops working in ways that look nothing like this file.
+
+   `selfPops` IS WHAT STOPS THE LOOP. Closing by backdrop, Escape or a button
+   consumes the marker with `history.back()` — which fires `popstate`, which
+   would otherwise close the NEXT panel down as well. The counter marks those
+   as ours.
+
+   THE ONE ROUGH EDGE, STATED PLAINLY: a panel that unmounts without closing —
+   which the dossier sheet does on every `?gw=`/`?st=` navigation, because it
+   lives inside the page's Suspense boundary — cannot consume its marker. It
+   must not: `history.back()` there would undo the navigation the reader just
+   asked for, which is the collision that made Phase 6 decline this in the
+   first place. So that sequence leaves one stale marker, and one back press
+   in it does nothing visible before the next one works. Bounded, rare, and
+   the right way round: a swallowed press is recoverable, an undone navigation
+   is not. */
+
+/** Pops we caused ourselves, which must not read as a back press. */
+let selfPops = 0;
+
+function pushHistoryMarker(): void {
+  window.history.pushState({ ...window.history.state, __fsOverlay: true }, "");
+}
+
+/** Consume the marker this panel pushed. Never call this on unmount. */
+function consumeHistoryMarker(): void {
+  selfPops += 1;
+  window.history.back();
+}
+
+function onPopState(): void {
+  if (selfPops > 0) {
+    selfPops -= 1;
+    return;
+  }
+  const top = stack.find((e) => e.id === topId);
+  top?.close.current();
 }
 
 /* ── Body scroll lock ─────────────────────────────────────────────────────
@@ -245,6 +300,16 @@ function focusableWithin(root: HTMLElement): HTMLElement[] {
  *  enough that a double-tap does not queue behind it. */
 const MOTION_MS = 220;
 
+/**
+ * How far a sheet has to be dragged down before letting go dismisses it.
+ *
+ * 96px is about a thumb's comfortable travel and comfortably past the slop a
+ * tap produces. Lower and the sheet closes when someone meant to scroll a list
+ * that happened to be at the top; higher and the gesture stops feeling
+ * connected to the sheet.
+ */
+const DISMISS_AFTER_PX = 96;
+
 /* ── The z-index ladder ──────────────────────────────────────────────────
    THE SITE HEADER AND THE BOTTOM NAV ARE BOTH `z-50`
    (components/layout/header.tsx, components/layout/bottom-nav.tsx), so a
@@ -309,6 +374,10 @@ export function OverlayPanel({
 }: OverlayPanelProps) {
   const id = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  /** Where a swipe-to-dismiss began, or null when no drag is in progress. */
+  const dragStartY = useRef<number | null>(null);
+  /** How far it has travelled, read on release. */
+  const dragDistance = useRef(0);
   /** Who had focus when this opened, so it can be given back. */
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -331,6 +400,23 @@ export function OverlayPanel({
      set-state-in-effect` exists to reject, and it would be a worse
      implementation anyway — it paints one frame of the old state first, which
      on open is a frame of a fully-arrived panel with no animation. */
+  /* ── Is this cleanup a close, or a teardown? ──
+     The history marker below must be handed back on a CLOSE and kept on an
+     UNMOUNT, and React runs the same cleanup for both. This effect is the
+     sentinel that tells them apart: its cleanup runs only when the component
+     is going away, and effect cleanups fire in declaration order — so DECLARED
+     HERE, ABOVE THE MARKER EFFECT, it has already set the flag by the time the
+     marker's cleanup reads it. Moving it below would silently invert the
+     behaviour, which is the whole reason it is not sitting next to its
+     reader. */
+  const unmounting = useRef(false);
+  useEffect(
+    () => () => {
+      unmounting.current = true;
+    },
+    [],
+  );
+
   const [prevOpen, setPrevOpen] = useState(open);
   const [mounted, setMounted] = useState(open);
   const [entered, setEntered] = useState(false);
@@ -370,7 +456,32 @@ export function OverlayPanel({
     return () => clearTimeout(timer);
   }, [open, mounted, exitMs]);
 
-  const isTopmost = useIsTopmost(id, layer, mounted);
+  // The stack entry calls back through this, so a back press always reaches the
+  // CURRENT `onClose` rather than the one captured when the panel opened.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const isTopmost = useIsTopmost(id, layer, mounted, onCloseRef);
+
+  /* ── The back gesture's marker ──
+     Pushed when the panel opens, consumed when it closes. Keyed on `open`
+     rather than `mounted`, and that is the whole trick: `open` going false is
+     a CLOSE and must give the marker back, while the component going away is
+     an UNMOUNT and must not — `history.back()` there would undo a navigation.
+     An effect keyed on `open` runs its cleanup for both, so the cleanup checks
+     which happened — see the `unmounting` sentinel declared above. */
+  useEffect(() => {
+    if (!open) return;
+    pushHistoryMarker();
+    return () => {
+      // Going away rather than closing: keep the marker. Giving it back here
+      // is what would undo the reader's `?gw=`/`?st=` navigation.
+      if (unmounting.current) return;
+      consumeHistoryMarker();
+    };
+  }, [open]);
 
   /* ── Scroll lock ──
      Keyed on `mounted` rather than `open` so the page stays locked for the
@@ -508,6 +619,73 @@ export function OverlayPanel({
     [isTopmost],
   );
 
+  /* ── Swipe down to dismiss (`side="bottom"` only) ──
+     THE GESTURE PEOPLE ACTUALLY USE. The grabber is a target; a flick down
+     anywhere on the sheet is the reflex, and a sheet that ignores it feels
+     stuck even though three other dismissals exist.
+
+     IT ONLY STARTS WHEN THE CONTENT IS SCROLLED TO THE TOP, which is what
+     stops it fighting the list inside. `dragAllowedFrom` walks up from the
+     touched element to the panel looking for anything already scrolled — if
+     the reader is half way down the spine, a downward drag scrolls the spine,
+     exactly as it should, and the sheet does not move.
+
+     IT WRITES THE TRANSFORM DIRECTLY RATHER THAN THROUGH STATE. A touchmove
+     fires at screen rate, and a `setState` per frame on a subtree this size is
+     how a drag goes janky on the mid-range Android this whole flow is for. The
+     inline style is cleared on release and the class-driven transform takes
+     over again — so the exit animation is untouched.
+
+     NO VELOCITY, NO RUBBER-BANDING. A distance threshold is the whole of it;
+     real gesture physics is a non-goal (§10 of the plan). */
+  const dragAllowedFrom = (target: EventTarget | null): boolean => {
+    let node = target instanceof HTMLElement ? target : null;
+    const panel = panelRef.current;
+    while (node && node !== panel) {
+      if (node.scrollHeight > node.clientHeight && node.scrollTop > 0) {
+        return false;
+      }
+      node = node.parentElement;
+    }
+    return true;
+  };
+
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (side !== "bottom" || e.touches.length !== 1) return;
+    if (!dragAllowedFrom(e.target)) return;
+    dragStartY.current = e.touches[0].clientY;
+    dragDistance.current = 0;
+  };
+
+  const onTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = dragStartY.current;
+    const panel = panelRef.current;
+    if (start === null || !panel) return;
+
+    // Downward only. An upward drag is the reader reaching for the content
+    // above, and the sheet must not follow it off the top of the screen.
+    const dy = Math.max(0, e.touches[0].clientY - start);
+    dragDistance.current = dy;
+    panel.style.transition = "none";
+    panel.style.transform = dy > 0 ? `translateY(${dy}px)` : "";
+  };
+
+  const endDrag = () => {
+    const panel = panelRef.current;
+    if (dragStartY.current === null || !panel) return;
+    const dy = dragDistance.current;
+    dragStartY.current = null;
+    dragDistance.current = 0;
+
+    // Hand the transform back to the classes either way: on a dismissal the
+    // exit animation needs it, and on a snap-back the transition returning is
+    // what makes the sheet spring home rather than jump.
+    panel.style.transition = "";
+    panel.style.transform = "";
+
+    if (dy > DISMISS_AFTER_PX) onClose();
+  };
+
   if (!canPortal || !mounted) return null;
 
   const backdropZ = BACKDROP_Z + layer * LAYER_STEP;
@@ -548,6 +726,13 @@ export function OverlayPanel({
         // a boolean.
         inert={!isTopmost}
         onKeyDownCapture={onKeyDownCapture}
+        // Passive by default in React, which is what we want: nothing here
+        // calls `preventDefault`, so the browser keeps its own scrolling
+        // behaviour for every touch this does not claim.
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={endDrag}
+        onTouchCancel={endDrag}
         style={{
           zIndex: panelZ,
           ...(side === "bottom" ? { height } : { width }),
