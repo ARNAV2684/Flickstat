@@ -43,6 +43,32 @@ import { usePrefersReducedMotion } from "./use-media-query";
  * known behaviour. This file is the version of that modal's mechanics that
  * survives a second panel opening on top of the first — which is the only
  * thing it could not do.
+ *
+ *
+ * THE ANDROID BACK GESTURE DOES NOT CLOSE THESE, AND THAT IS A DECISION WITH A
+ * REASON RATHER THAN AN OVERSIGHT. §5.3 of FPL_MOBILE_TEAM_FLOW_PLAN.md asked
+ * for it; Phase 6 traced it and declined.
+ *
+ * The standard implementation is a marker history entry — `pushState` on open,
+ * close on `popstate`, and `history.back()` in the cleanup to pop the marker
+ * when the panel is closed some other way. That last step is what makes it
+ * unsafe HERE, specifically:
+ *
+ *   · The dossier sheet is mounted INSIDE the page's `<Suspense>` boundary, so
+ *     any `?gw=`/`?st=` navigation unmounts it. Its cleanup would fire
+ *     `history.back()` and undo the navigation the reader just asked for —
+ *     tapping the reach toggle inside the drawer would bounce the URL back.
+ *   · React gives no reliable way to tell "this effect is re-running" from
+ *     "this component is going away", so the cleanup cannot simply skip the
+ *     unmount case. The declaration-order trick that nearly works leaks the
+ *     marker instead, which swallows the reader's next back press.
+ *   · Next's App Router owns this history stack. A marker pushed underneath it
+ *     is not something to validate by reading code.
+ *
+ * So: Escape, the backdrop, and each panel's own control. If the gesture is
+ * wanted it needs a real device, and it probably needs the sheet mounted
+ * OUTSIDE the Suspense boundary first — which in turn needs the resolved
+ * gameweek to reach it from somewhere other than the squad render.
  */
 
 /* ── The stack ────────────────────────────────────────────────────────────
@@ -380,7 +406,29 @@ export function OverlayPanel({
      sheet drops focus to `<body>` and the next Tab starts at the top of the
      site. Returning it to the player card also re-announces that card's
      `aria-pressed`, which is how a screen-reader user learns the selection
-     cleared. */
+     cleared.
+
+     NEITHER HALF RUNS WHILE SOMETHING IS ON TOP, AND THAT IS A FIX FOR A REAL
+     SEQUENCE RATHER THAN A refinement. Found tracing Phase 6's first case:
+
+       1. sheet open, drawer open over it
+       2. the reader taps the reach toggle INSIDE the drawer, which is a
+          `<Link>` to `?st=`
+       3. that re-suspends the squad boundary — and the sheet is mounted inside
+          it, so the sheet UNMOUNTS and remounts
+       4. the old code's cleanup then handed focus to the sheet's trigger: a
+          player card on the pitch, behind two modals
+
+     So focus is moved in only when this panel is the topmost one, and handed
+     back only if it still was when it went away. `wasTopmost` is a ref rather
+     than the value in scope because the cleanup needs the LAST COMMITTED
+     answer, and the effect that maintains it does not re-run on unmount —
+     which is exactly the property that makes it correct here. */
+  const wasTopmost = useRef(isTopmost);
+  useEffect(() => {
+    wasTopmost.current = isTopmost;
+  }, [isTopmost]);
+
   useEffect(() => {
     if (!mounted) return;
     triggerRef.current =
@@ -388,20 +436,44 @@ export function OverlayPanel({
         ? document.activeElement
         : null;
 
+    return () => {
+      // Something is above this panel: it owns focus, and taking it now would
+      // pull the reader out of the thing they are actually looking at.
+      if (!wasTopmost.current) return;
+      const trigger = triggerRef.current;
+      // `preventScroll`, because body scroll was restored microseconds ago and
+      // the browser would otherwise scroll the trigger into view, undoing it.
+      // `isConnected`, because a trigger inside a panel that has since closed
+      // is no longer in the document.
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [mounted]);
+
+  /* ONCE PER MOUNT, AND ONLY ON BECOMING TOPMOST.
+     `isTopmost` is false on the very first render — the stack is joined in an
+     effect — so this cannot key on `mounted` alone without racing that push.
+     It also must not re-fire when a panel above closes and this one is top
+     again: the closing panel has just handed focus to its own trigger, which
+     is a control INSIDE this one, and that is a better place to be than this
+     panel's root. `hasFocused` is what makes it once. */
+  const hasFocused = useRef(false);
+  useEffect(() => {
+    if (!mounted) {
+      hasFocused.current = false;
+      return;
+    }
+    if (!isTopmost || hasFocused.current) return;
+    hasFocused.current = true;
+
     const panel = panelRef.current;
     // A frame's delay: the panel is in the DOM but the enter transform is
     // still in flight, and focusing mid-transform makes some browsers scroll
     // the panel's container to chase it.
-    const frame = requestAnimationFrame(() => panel?.focus({ preventScroll: true }));
-
-    return () => {
-      cancelAnimationFrame(frame);
-      const trigger = triggerRef.current;
-      // `preventScroll`, because body scroll was restored microseconds ago and
-      // the browser would otherwise scroll the trigger into view, undoing it.
-      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, [mounted]);
+    const frame = requestAnimationFrame(() =>
+      panel?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [mounted, isTopmost]);
 
   /* ── Focus trap ──
      Tab and Shift+Tab wrap within the panel. Only the topmost traps: the one
