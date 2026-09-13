@@ -111,13 +111,21 @@ export function FplGameweekPanel({
   return (
     <section
       aria-label="Gameweek"
-      className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
+      // `@container` for the same reason the dossier above it has one: this
+      // column now fills the page beside the pitch, and six label/number rows
+      // in one column across 1200px is the "Your score ......... 78" problem
+      // the old 560px cap existed to prevent. Columns instead of a cap, so the
+      // width is spent rather than thrown away.
+      className="@container rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
     >
       <h2 className="mb-1 font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary">
         {gameweek.name}
       </h2>
 
-      <div className="divide-y divide-text-primary/[0.05]">
+      {/* `divide-y` only works down a single column, so the dividers move onto
+          the rows themselves once this is a grid — `border-t` on every child
+          draws the same hairlines and survives wrapping. */}
+      <div className="grid grid-cols-1 gap-x-6 *:border-t *:border-text-primary/[0.05] *:first:border-t-0 @[420px]:grid-cols-2 @[420px]:[&>*:nth-child(-n+2)]:border-t-0 @[680px]:grid-cols-3 @[680px]:[&>*:nth-child(-n+3)]:border-t-0">
         <StatRow label="Your score">{summary.gameweekPoints}</StatRow>
 
         <StatRow label="Average" title="Every FPL manager's average score this gameweek">

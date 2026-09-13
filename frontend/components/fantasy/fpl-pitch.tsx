@@ -143,6 +143,23 @@ function BrandBoard({ x }: { x: number }) {
 export const FIELD_TOP_PCT = (TOP / H) * 100;
 export const FIELD_BOTTOM_PCT = (PITCH_H / H) * 100;
 
+/**
+ * The touchlines, as percentages of the whole component — 2.5% and 97.5%.
+ *
+ * THE SAME PROBLEM AS THE VERTICAL PAIR, AND IT BIT LATER. The box is wider
+ * than the grass: `P` insets the touchline on both sides, so a card positioned
+ * at "1% of the box" is not near the edge of the PITCH, it is outside it,
+ * sitting on the margin between the touchline and the component's rounded
+ * border. A row of five spread to the box's edges looked clipped for exactly
+ * that reason.
+ *
+ * Exported so `fpl-squad-layout` can lay a row out against the grass instead
+ * of against the box, and so changing `P` moves the players with the paint
+ * rather than silently leaving them behind it.
+ */
+export const FIELD_LEFT_PCT = (P / W) * 100;
+export const FIELD_RIGHT_PCT = ((W - P) / W) * 100;
+
 /** The band's box as percentages of the whole component, for the bench slot. */
 const BAND_BOX = {
   left: `${(P / W) * 100}%`,

@@ -35,7 +35,8 @@ export function FplDossierColumn({
   gameweek,
   gameweekFull,
   gameweekCompact,
-  transfers,
+  transfersFull,
+  transfersCompact,
 }: {
   /**
    * `squad.gameweek.id` — the RESOLVED gameweek, not the raw `?gw=`. The
@@ -45,7 +46,15 @@ export function FplDossierColumn({
   gameweek: number;
   gameweekFull: ReactNode;
   gameweekCompact: ReactNode;
-  transfers: ReactNode;
+  /**
+   * BOTH PANELS COLLAPSE TOGETHER, and they have to. The dossier is tall, and
+   * collapsing only the gameweek numbers while a fifteen-move Wildcard list
+   * stayed open below it would free a few rows and then spend far more. One
+   * selection, one state: either the column belongs to the squad or it belongs
+   * to the player.
+   */
+  transfersFull: ReactNode;
+  transfersCompact: ReactNode;
 }) {
   const { selectedElementId } = useFplSelection();
   const selected = selectedElementId !== null;
@@ -54,7 +63,7 @@ export function FplDossierColumn({
     <>
       <FplPlayerDossierPanel gameweek={gameweek} />
       {selected ? gameweekCompact : gameweekFull}
-      {transfers}
+      {selected ? transfersCompact : transfersFull}
     </>
   );
 }

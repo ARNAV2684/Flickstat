@@ -94,7 +94,21 @@ export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
   return <Dossier dossier={entry.dossier} />;
 }
 
-/** The panel's box, shared by the two failure states and the real thing. */
+/**
+ * The panel's box, shared by the two failure states and the real thing.
+ *
+ * `@container`, AND EVERY GRID INSIDE SIZES AGAINST IT RATHER THAN THE
+ * VIEWPORT. This column takes the whole page minus the pitch, and the pitch's
+ * width is decided by viewport HEIGHT — so this panel gets WIDER as the window
+ * gets SHORTER at a fixed width, and a viewport breakpoint choosing the column
+ * count cannot see that at all. The pitch next door declares `@container` for
+ * the same reason and its cards size in `cqw` off it.
+ *
+ * The ladder is 1 → 2 → 3 → 5 across for the spine and 2 → 3 → 4 → 6 for the
+ * slot cards, so the panel gets SHORTER as it gets wider. That is the point:
+ * it sits beside a pitch roughly 800px tall, and every row it sheds is a row
+ * of dead space on the other side of the page.
+ */
 function Shell({
   children,
   label = "About the player",
@@ -105,7 +119,7 @@ function Shell({
   return (
     <section
       aria-label={label}
-      className="mb-4 overflow-hidden rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]"
+      className="@container mb-4 overflow-hidden rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]"
     >
       {children}
     </section>
@@ -171,31 +185,36 @@ function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
           COLLAPSIBLE. Five blocks of four-to-five rows is twenty-five rows
           stacked; paired up it is thirteen, which fits without folding.
 
-          IT STAYS ONE COLUMN ON A PHONE ON PURPOSE. A spine row is a mono
-          micro-label and a tabular figure — "Mins / start" against "2,340" is
-          about 172px before the cell's own 32px of padding, so two of them
-          need a 408px-wide PANEL, which needs roughly a 440px viewport. Most
-          phones are 390–430, so forcing two columns there buys nothing and
-          wraps the longest labels. `sm` (640px) is the first house breakpoint
-          that clears it everywhere the panel can be: ~272px per cell at 640,
-          ~242px in the half-width column at `lg`.
+          THE BREAKPOINTS ARE THE PANEL'S WIDTH, NOT THE VIEWPORT'S — see the
+          `@container` note on `Shell`. A spine row is a mono micro-label and a
+          tabular figure: "Mins / start" against "2,340" needs about 172px
+          before the cell's own 32px of padding, so a second column needs ~408px
+          of panel and a third needs ~640px. 420 and 680 are those numbers with
+          a little air.
 
-          The breakpoint is on the VIEWPORT rather than the container because
-          this column is `max-w-[560px]` beside the pitch at `lg` and full
-          width below it. A container query would be more correct and would
-          also be the only one in the area, so the plain breakpoint stays until
-          something else needs one.
+          ONE COLUMN ON A PHONE IS THE CORRECT ANSWER, not a fallback. The
+          panel is full width there, which is 358px on a 390px handset —
+          genuinely too narrow for two, and forcing them just wraps the longest
+          labels.
 
-          `Next five` spans both columns as the odd one out: it is last, and
-          the fixture pills want about 164px of unbroken width to draw five
-          opponents without wrapping mid-run. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2">
+          FIVE ACROSS IS THE TOP OF THE LADDER, and it is the shape the
+          wireframe drew: the spine is exactly five sections, so past ~1040px
+          they all sit in ONE row and the whole spine costs a single section's
+          height. That is most of what filling the track buys back.
+
+          `Next five` spans two while there is an odd one out, which fills the
+          last row at both two and three columns — 2+2+1(spanning) and
+          3+1+1(spanning) — and stops spanning at five, where there is no
+          remainder to fill. It is also the section that most wants width: the
+          fixture pills need about 164px unbroken to draw five opponents
+          without wrapping mid-run. */}
+      <div className="grid grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[1040px]:grid-cols-5">
         {spine.map((section, i) => (
           <div
             key={section.key}
             className={
               i === spine.length - 1 && spine.length % 2 === 1
-                ? "sm:col-span-2"
+                ? "@[420px]:col-span-2 @[1040px]:col-span-1"
                 : "min-w-0"
             }
           >
@@ -267,14 +286,14 @@ function FplDossierSkeleton() {
         </div>
 
         {/* The spine: two columns, three rows, the last one spanning. */}
-        <div className="grid grid-cols-1 gap-x-4 gap-y-3 px-4 pb-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 px-4 pb-3 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[1040px]:grid-cols-5">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="border-t border-text-primary/[0.06] pt-3">
               <div className="h-[10px] w-[45%] rounded bg-text-primary/[0.05]" />
               <div className="mt-2.5 h-[84px] rounded bg-text-primary/[0.02]" />
             </div>
           ))}
-          <div className="border-t border-text-primary/[0.06] pt-3 sm:col-span-2">
+          <div className="border-t border-text-primary/[0.06] pt-3 @[420px]:col-span-2 @[1040px]:col-span-1">
             <div className="h-[10px] w-[22%] rounded bg-text-primary/[0.05]" />
             <div className="mt-2.5 h-[44px] rounded bg-text-primary/[0.02]" />
           </div>
@@ -284,7 +303,7 @@ function FplDossierSkeleton() {
             range the registry actually produces. */}
         <div className="border-t border-text-primary/[0.06] px-4 pb-4 pt-3">
           <div className="h-[10px] w-[34%] rounded bg-text-primary/[0.05]" />
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 @[420px]:grid-cols-3 @[680px]:grid-cols-4 @[1040px]:grid-cols-6">
             {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               <div key={i} className="h-[52px] rounded-[10px] bg-text-primary/[0.02]" />
             ))}
