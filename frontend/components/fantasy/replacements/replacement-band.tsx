@@ -51,6 +51,7 @@ export function FplReplacementBand({
   outgoingRow,
   outgoingSlug,
   positionShort,
+  showScrollHint = false,
 }: {
   heading: string;
   /** Why this band exists, as a sentence. Shown under the heading. */
@@ -65,6 +66,22 @@ export function FplReplacementBand({
   outgoingRow: FplCandidate | null;
   outgoingSlug: string | null;
   positionShort: string;
+  /**
+   * Say, on phones only, that the table scrolls sideways.
+   *
+   * THE HIGHEST-RISK THING IN THE MOBILE FLOW (§9.1 of
+   * FPL_MOBILE_TEAM_FLOW_PLAN.md). The table is thirty columns wide with the
+   * player pinned left and the action pinned right, which works on a phone —
+   * but nothing on screen says the middle moves, and a reader who does not
+   * discover that sees a four-column table and concludes we show less than FPL
+   * does. One line of text is the cheap mitigation; if a real device says it is
+   * not enough, the answer is a card list driven by `REPLACEMENT_COLUMNS`, not
+   * a louder hint.
+   *
+   * Set on the first band only. Both bands scroll the same way, and saying so
+   * twice on one screen reads as an apology for the design.
+   */
+  showScrollHint?: boolean;
 }) {
   const noun = POSITION_PLURAL[positionShort] ?? "players";
   const range = priceRange(page);
@@ -86,6 +103,16 @@ export function FplReplacementBand({
       <p className="mt-1 max-w-[68ch] text-[13px] leading-relaxed text-text-primary/50">
         {explanation}
       </p>
+
+      {showScrollHint && page.total > 0 && (
+        <p
+          aria-hidden="true"
+          className="mt-2 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/35 lg:hidden"
+        >
+          <span>Scroll the table sideways for every stat</span>
+          <span>&rarr;</span>
+        </p>
+      )}
 
       <div className="mt-3">
         {page.total === 0 ? (
