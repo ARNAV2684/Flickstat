@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
 import type { FplPlayerDossier } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 import { useFplSelection } from "../replacements/selection-context";
-import { useFplDossier } from "./dossier-context";
+import { DOSSIER_STATUS_COPY, useDossierEntry } from "./dossier-context";
 import { FplDossierSection } from "./dossier-section";
 import { FplDossierSignals } from "./dossier-signals";
 import { FplDossierSlots } from "./dossier-slots";
@@ -48,16 +47,12 @@ import { FplSeeReplacementsButton } from "./see-replacements-button";
  */
 export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
   const { selectedElementId } = useFplSelection();
-  const { get, request } = useFplDossier();
-
-  useEffect(() => {
-    if (selectedElementId === null) return;
-    request(selectedElementId, gameweek);
-  }, [selectedElementId, gameweek, request]);
+  // THE REQUEST EFFECT AND THE CACHE READ MOVED TO `useDossierEntry`, shared
+  // with the mobile sheet. Nothing about the sequence changed — see that hook
+  // for why `null` here still has to mean "waiting" rather than "nothing".
+  const entry = useDossierEntry(selectedElementId, gameweek);
 
   if (selectedElementId === null) return null;
-
-  const entry = get(selectedElementId, gameweek);
 
   // Null = never asked, which on the first render after a click is exactly the
   // same situation as "asked, waiting". See the docblock.
@@ -69,23 +64,14 @@ export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
   // page around this column; repeating them here would say it twice.
   if (entry.status === "none") return null;
 
-  if (entry.status === "unknown_player") {
+  if (entry.status !== "ok") {
     return (
       <Shell>
+        {/* The words live beside the statuses they describe, so this panel and
+            the mobile sheet cannot end up apologising differently for the same
+            failure. */}
         <p className="px-4 py-3.5 text-[13px] leading-relaxed text-text-primary/50">
-          We don&apos;t hold a profile for this player yet — FPL added him more
-          recently than our last import. His stats will appear once he is in.
-        </p>
-      </Shell>
-    );
-  }
-
-  if (entry.status === "unavailable") {
-    return (
-      <Shell>
-        <p className="px-4 py-3.5 text-[13px] leading-relaxed text-text-primary/50">
-          We couldn&apos;t read his stats just now — the squad behind them
-          didn&apos;t come back. Choose him again in a moment.
+          {DOSSIER_STATUS_COPY[entry.status]}
         </p>
       </Shell>
     );

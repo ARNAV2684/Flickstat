@@ -89,6 +89,26 @@ export interface DossierMetric {
   render?: (d: FplPlayerDossier) => ReactNode;
   /** Decimal places for the default render. Ignored when `render` is given. */
   dp?: number;
+  /**
+   * Lift this metric into the mobile sheet's headline trio, directly under the
+   * hero.
+   *
+   * A FLAG ON THE METRIC RATHER THAN A LIST OF KEYS IN THE SHEET, per the rule
+   * at the top of this file: widen the type, never branch on `key` in a
+   * renderer. A sheet holding `["form", "points_per_game", "ownership"]` would
+   * be a second registry that silently disagrees with this one the first time a
+   * metric is renamed.
+   *
+   * THE ORDER IS THIS FILE'S ORDER, not the sheet's. `dossierHeadline()` walks
+   * the spine and collects what is flagged, so the trio reads Form → Pts/Match
+   * → Selected because that is the order the spine already states them in.
+   * Resist adding a `headlineOrder` number to override it: two orderings for
+   * three figures is not worth a field that can contradict itself.
+   *
+   * KEEP IT TO THREE. They sit in one row on a 390px screen; a fourth wraps,
+   * and the point of the trio is that it is readable without reading.
+   */
+  sheetHeadline?: true;
 }
 
 export interface DossierSection {
@@ -202,6 +222,7 @@ const RETURNS: DossierSection = {
       title: "Average points over the last 30 days",
       value: (d) => d.row.form,
       dp: 1,
+      sheetHeadline: true,
     },
     {
       key: "points_per_game",
@@ -209,6 +230,7 @@ const RETURNS: DossierSection = {
       title: "Points per game played",
       value: (d) => d.row.points_per_game,
       dp: 1,
+      sheetHeadline: true,
     },
     {
       key: "bonus",
@@ -279,6 +301,7 @@ const OWNERSHIP: DossierSection = {
       title: "Selected by, as a percentage of all FPL managers",
       value: (d) => d.row.ownership,
       render: (d) => (d.row.ownership == null ? DASH : `${d.row.ownership.toFixed(1)}%`),
+      sheetHeadline: true,
     },
     {
       key: "transfers_in_event",
@@ -715,4 +738,23 @@ export interface DossierLayout {
 
 export function dossierLayout(position: string): DossierLayout {
   return { spine: SPINE, block: POSITION_BLOCK[position] ?? null };
+}
+
+/**
+ * The three figures the mobile sheet puts under the hero.
+ *
+ * Derived from the spine rather than listed here — see `sheetHeadline` on
+ * `DossierMetric`. Walking the registry means a renamed or removed metric
+ * changes the trio automatically instead of leaving the sheet rendering a
+ * metric that no longer exists.
+ *
+ * THE SPINE ONLY, NOT THE POSITION BLOCKS. The trio has to mean the same thing
+ * for a keeper and a striker, because it is the first thing read and there is
+ * no heading above it saying which position's terms it is in. Everything
+ * position-specific is further down, under a block that names itself.
+ */
+export function dossierHeadline(): DossierMetric[] {
+  return SPINE.flatMap((section) =>
+    section.metrics.filter((metric) => metric.sheetHeadline),
+  );
 }
