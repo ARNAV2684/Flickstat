@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { PlayerProfile } from "@/types/player";
 
 /**
@@ -40,9 +41,11 @@ function PlayerChip({ player, leagueName }: PlayerChipProps) {
       {/* Photo + badge cluster */}
       <div className="relative shrink-0 w-fit">
         {player.cutout_url || player.photo_url ? (
-          <img
+          <Image
             src={player.cutout_url ?? player.photo_url!}
             alt={player.name}
+            width={56}
+            height={56}
             className="w-14 h-14 rounded-full object-cover bg-text-primary/[0.04] border-2"
             style={{ borderColor: `${colour}50` }}
           />
@@ -55,9 +58,11 @@ function PlayerChip({ player, leagueName }: PlayerChipProps) {
           </div>
         )}
         {player.badge_url && (
-          <img
+          <Image
             src={player.badge_url}
             alt={player.team_name ?? ""}
+            width={20}
+            height={20}
             className="absolute -bottom-1 -right-1 w-5 h-5"
           />
         )}

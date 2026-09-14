@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import type { FormationPlayer } from "@/types/team";
 
 interface Props {
@@ -382,9 +383,11 @@ export function FormationPitch({
                   style={{ backgroundColor: `${colour}0d` }}
                 >
                   {p.cutout_url || p.photo_url ? (
-                    <img
+                    <Image
                       src={p.cutout_url ?? p.photo_url!}
                       alt={p.short_name}
+                      width={50}
+                      height={50}
                       className="w-full h-full object-cover brightness-[0.95] contrast-[1.05]"
                     />
                   ) : (

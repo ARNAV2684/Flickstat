@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import type { MatchWithTeams } from "@/types/team";
 import { displayTeamName } from "@/lib/utils/team-name";
 import { KickoffStamp } from "@/components/ui/local-time";
@@ -164,9 +165,11 @@ function MatchRow({
           {homeName}
         </span>
         {match.home_badge && (
-          <img
+          <Image
             src={match.home_badge}
             alt={homeName}
+            width={20}
+            height={20}
             className="w-[20px] h-[20px] shrink-0 object-contain"
           />
         )}
@@ -186,9 +189,11 @@ function MatchRow({
       {/* Away side — mirrored: crest inward, name outward. */}
       <div className="flex items-center gap-1.5 min-w-0 flex-1">
         {match.away_badge && (
-          <img
+          <Image
             src={match.away_badge}
             alt={awayName}
+            width={20}
+            height={20}
             className="w-[20px] h-[20px] shrink-0 object-contain"
           />
         )}

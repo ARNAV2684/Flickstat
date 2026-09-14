@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { HeadToHeadCard } from "@/types/feed";
 import { slugify } from "@/lib/utils";
 
@@ -20,9 +21,11 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
           className="flex flex-col items-center gap-2 flex-1"
         >
           {card.playerA.photo_url && (
-            <img
+            <Image
               src={card.playerA.photo_url}
               alt={card.playerA.name}
+              width={48}
+              height={48}
               className="w-12 h-12 rounded-full object-cover bg-bg-elevated"
             />
           )}
@@ -44,9 +47,11 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
           className="flex flex-col items-center gap-2 flex-1"
         >
           {card.playerB.photo_url && (
-            <img
+            <Image
               src={card.playerB.photo_url}
               alt={card.playerB.name}
+              width={48}
+              height={48}
               className="w-12 h-12 rounded-full object-cover bg-bg-elevated"
             />
           )}

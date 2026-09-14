@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { MatchProfile, MatchKeyEvent } from "@/types/match";
 import { displayTeamName } from "@/lib/utils/team-name";
 
@@ -131,9 +132,11 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
           <div className="flex-1 flex flex-col items-center gap-2 min-w-0">
             <Link href={`/team/${match.home_team_slug}`}>
               {match.home_badge_url ? (
-                <img
+                <Image
                   src={match.home_badge_url}
                   alt={homeName}
+                  width={56}
+                  height={56}
                   className="w-[56px] h-[56px] object-contain hover:scale-105 transition-transform"
                   style={{ filter: `drop-shadow(0 0 14px ${homeColour}55)` }}
                 />
@@ -173,9 +176,11 @@ export function MatchHeader({ match, keyEvents = [] }: Props) {
           <div className="flex-1 flex flex-col items-center gap-2 min-w-0">
             <Link href={`/team/${match.away_team_slug}`}>
               {match.away_badge_url ? (
-                <img
+                <Image
                   src={match.away_badge_url}
                   alt={awayName}
+                  width={56}
+                  height={56}
                   className="w-[56px] h-[56px] object-contain hover:scale-105 transition-transform"
                   style={{ filter: `drop-shadow(0 0 14px ${awayColour}55)` }}
                 />
