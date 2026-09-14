@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import type { TeamSquadPlayer } from "@/types/team";
 
 interface Props {
@@ -126,9 +127,11 @@ export function SquadList({ players, teamColour }: Props) {
                 style={{ backgroundColor: `${colour}22` }}
               >
                 {p.cutout_url || p.photo_url ? (
-                  <img
+                  <Image
                     src={p.cutout_url ?? p.photo_url!}
                     alt={p.name}
+                    width={32}
+                    height={32}
                     className="w-full h-full object-cover"
                   />
                 ) : (

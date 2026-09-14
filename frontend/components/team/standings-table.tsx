@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { StandingsRow } from "@/types/team";
 import { displayTeamName } from "@/lib/utils/team-name";
 
@@ -93,9 +94,11 @@ export function StandingsTable({ standings, currentTeamId, scopeLabel }: Props) 
                 {/* Badge + Team name */}
                 <div className="flex items-center gap-1.5 flex-1 min-w-0">
                   {row.badge_url ? (
-                    <img
+                    <Image
                       src={row.badge_url}
                       alt={teamName}
+                      width={16}
+                      height={16}
                       className="w-4 h-4 shrink-0 object-contain"
                     />
                   ) : (

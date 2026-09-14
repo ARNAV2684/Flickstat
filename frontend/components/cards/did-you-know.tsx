@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { DidYouKnowCard } from "@/types/feed";
 import { slugify } from "@/lib/utils";
 
@@ -16,9 +17,11 @@ export function DidYouKnow({ card }: { card: DidYouKnowCard }) {
         </p>
         <div className="flex items-center gap-2 mt-3">
           {card.player.photo_url && (
-            <img
+            <Image
               src={card.player.photo_url}
               alt={card.player.name}
+              width={24}
+              height={24}
               className="w-6 h-6 rounded-full object-cover bg-bg-elevated"
             />
           )}

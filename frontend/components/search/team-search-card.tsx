@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { TeamSearchResult } from "@/lib/queries/search";
 
 export function TeamSearchCard({ team }: { team: TeamSearchResult }) {
@@ -8,9 +9,11 @@ export function TeamSearchCard({ team }: { team: TeamSearchResult }) {
     <Link href={`/team/${slug}`}>
       <div className="flex items-center gap-3 px-4 py-3 hover:bg-bg-elevated transition-colors rounded-[var(--radius-badge)]">
         {team.badge_url ? (
-          <img
+          <Image
             src={team.badge_url}
             alt={team.name}
+            width={40}
+            height={40}
             className="w-10 h-10 object-contain shrink-0"
           />
         ) : (
