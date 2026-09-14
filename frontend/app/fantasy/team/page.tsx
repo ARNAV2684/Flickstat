@@ -80,19 +80,87 @@ interface SearchParams {
   st?: string;
 }
 
-const PITCH_WIDTH =
-  "mx-auto w-full max-w-[560px] lg:max-w-[min(560px,max(420px,calc((100dvh-14rem)*0.545)))]";
+/**
+ * The pitch's own width, as a CSS expression — used TWICE, and that is the
+ * point.
+ *
+ * `(100dvh - 14rem) * 0.545` is the aspect ratio worked backwards: 0.545 is
+ * W/H of the pitch box, so this is the width at which the whole thing — grass
+ * plus bench band — fits the viewport without scrolling.
+ *
+ * 550px IS THE FLOOR AND IT IS ABOUT CARD SIZE. A five-man row fits five cards
+ * at ~17.8% of the pitch each (see `rowGeometry`), and the name on each is
+ * `clamp(7px, 1.9cqw, 12.5px)` sized off the PITCH — so pitch width is what
+ * decides whether that card is 78px or 98px, and whether the name under the
+ * photo is readable or a smudge. Below 550 a 3-5-2 stops being legible.
+ *
+ * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the same height-fitted term as
+ * before: `(100dvh - 14rem) * 0.545` is the width whose derived HEIGHT fills
+ * what is left under the header, so growing through it never costs more
+ * scrolling than the pitch already needs. It only exceeds the floor above
+ * ~1230px of viewport height, so on a laptop the pitch is 550px and ~1009px
+ * tall — taller than the fold, and scrolling to the bench is the accepted
+ * price of legible cards. On a tall monitor it opens up on its own.
+ *
+ * 720px CAPS IT, and that cap protects the DOSSIER rather than the pitch: this
+ * column is subtracted from the page before the panel beside it gets anything,
+ * and past ~720 the panel starts losing the container-query breakpoints that
+ * keep it short. 0.545 is 400/734 and must track the pitch's aspect ratio.
+ *
+ * THE GRID TRACK USES THE SAME EXPRESSION, so the column is exactly as wide as
+ * the pitch inside it and the dossier absorbs everything else. Giving the
+ * pitch a fraction of the page instead — it had two fifths — hands it a track
+ * it cannot fill, because its width is decided by HEIGHT: on a 1080p screen
+ * the pitch wants ~440px and was sitting centred in a ~685px track with 120px
+ * of dead space either side, which is exactly the gap visible beside it in the
+ * screenshot. If you change this, change it in one place; the two must agree
+ * or the dead space comes back.
+ *
+ * THE SPACES AROUND THE MINUS ARE MANDATORY AND ARE NOT A STYLE CHOICE. CSS
+ * `calc()` requires whitespace around `+` and `-`; `calc((100dvh-14rem)*...)`
+ * is invalid and the browser drops it. That exact string appears in Tailwind
+ * arbitrary values all over this repo and works there ONLY because Tailwind
+ * parses and re-emits the arithmetic itself — `calc((100dvh-13rem)*2/3)` ships
+ * as `66.6667dvh - 8.66667rem`. This is a plain inline style, so nothing
+ * normalises it and it has to be written correctly by hand.
+ *
+ * When it was written the compact way, `var(--fpl-pitch-w)` resolved to
+ * nonsense, which made `grid-template-columns` invalid at computed-value time.
+ * That does NOT fall back to the `grid-cols-1` rule underneath — it falls back
+ * to the property's initial value, `none` — so the whole page silently
+ * collapsed into one implicit column with the pitch full width and the panels
+ * stacked below it.
+ */
+const PITCH_W = "min(720px, max(550px, calc((100dvh - 14rem) * 0.545)))";
 
 /**
- * The side column is capped and centred in its half rather than filling it.
- *
- * The container runs to 1800px (see layout.tsx), so half of it is ~885px — and
- * every row in both panels is a label hard left with a number hard right. At
- * that width "Your score" and "78" are most of a foot apart and the eye has to
- * travel to pair them, which is the opposite of legible. 560px matches the
- * pitch's own cap, so the two halves read as a matched pair.
+ * Below `lg` the tracks stack and the pitch is capped and centred like any
+ * other block. From `lg` up its track is already exactly `PITCH_W`, so the cap
+ * is removed and it simply fills — `mx-0` because centring inside a track that
+ * fits it precisely is a no-op that only confuses the next reader.
  */
-const PANEL_WIDTH = "mx-auto w-full max-w-[560px]";
+const PITCH_WIDTH = "mx-auto w-full max-w-[560px] lg:mx-0 lg:max-w-none";
+
+/**
+ * The side column FILLS its track. There is no cap any more.
+ *
+ * IT WAS CAPPED AT 560 FOR A GOOD REASON THAT NO LONGER HOLDS. Every row in
+ * every panel used to be a label hard left and a number hard right, and at
+ * 900px wide "Your score" and "78" are most of a foot apart with nothing
+ * pairing them. So the column was capped and centred, which is what left the
+ * gap between the dossier's right edge and the manager bar's.
+ *
+ * Both panels are grids now, and every grid in them is driven by a CONTAINER
+ * query rather than the viewport — so width buys COLUMNS, not leader lines.
+ * The dossier goes two, three, then five across; the gameweek panel goes two
+ * then three. Wider is now strictly shorter, which is the whole reason to fill
+ * the track.
+ *
+ * If a panel is ever added here that is still a plain list of label/number
+ * rows, it needs the same treatment before it goes in — not a cap put back on
+ * this column, which would re-introduce the dead space for everyone.
+ */
+const PANEL_WIDTH = "w-full min-w-0";
 
 async function Squad({
   searchParams,
@@ -173,16 +241,56 @@ async function Squad({
     <>
       <FplManagerBar squad={squad} />
 
-      {/* TWO EQUAL HALVES: the squad on the left, everything about the gameweek
-          on the right. `minmax(0,1fr)` twice rather than `grid-cols-2` — a bare
-          `1fr` floors at min-content, so a long player name or an unbroken news
-          string in a panel would push its track past half and shove the pitch
-          over. The two caps above keep each half's content to 560px, centred,
-          so the halves stay visually matched on a 1800px container.
+      {/* THE CHIP RAIL IS PART OF THE HEADER ON A PHONE AND A FOOTER ON A
+          DESKTOP, so it is rendered in both places with complementary
+          visibility and never moved.
+
+          WHY IT MOVES AT ALL. Below `lg` the grid's tracks stack, which puts
+          the rail roughly 800px of scrolling below the numbers it belongs
+          with — a wildcard is a fact about this gameweek, and FPL's own mobile
+          screen puts chips in the header block for that reason.
+
+          WHY TWO INSTANCES RATHER THAN ONE MOVED BY `order-*`. Ordering only
+          works between siblings of one flex or grid container, and these two
+          positions are on opposite sides of the pitch grid — the rail would
+          have to become a child of that grid and then span it, which is a
+          layout change to the pitch to reposition a row of eight small tiles.
+          The rail is cheap markup and no extra request; the hidden copy is
+          `display:none`, so it is out of the accessibility tree too and there
+          is no duplicate "Chips" landmark. */}
+      <div className="mt-4 lg:hidden">
+        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
+      </div>
+
+      {/* TWO FIFTHS TO THE SQUAD, THREE TO EVERYTHING ABOUT THE GAMEWEEK.
+          It was an even split, which spent half the page on a pitch that is
+          capped by viewport HEIGHT anyway — on a 1080p screen the pitch wants
+          ~466px and was being handed a ~690px track to sit centred in, while
+          the dossier beside it was squeezed to the same 560px cap.
+
+          THE PITCH TRACK IS THE PITCH'S OWN WIDTH, NOT A FRACTION OF THE PAGE.
+          A fraction is the obvious thing and is wrong here, because the pitch
+          is sized by viewport HEIGHT — hand it two fifths of a 1920 screen and
+          it takes ~440 of the ~685 it was given and sits centred in the rest.
+          `PITCH_W` is the same expression the pitch itself uses, so the track
+          fits it exactly and every remaining pixel goes to the dossier.
+
+          `minmax(0, 1fr)` on the right, and the `0` is load-bearing — a bare
+          `1fr` floors at min-content, so one unbroken news string in a panel
+          would push its track wider and shove the pitch over.
 
           Below `lg` the tracks stack, pitch first — the reading order the page
-          wants anyway, which is why no `order-*` classes are needed. */}
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+          wants anyway, which is why no `order-*` classes are needed. The whole
+          expression is scoped to `lg` so its 440px floor can never overflow a
+          phone. */}
+      <div
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6"
+        // Through a custom property rather than inlined into the arbitrary
+        // class: the expression carries commas and nested functions, and
+        // Tailwind's bracket syntax would need every space escaped. This also
+        // keeps `PITCH_W` the single definition, shared with the pitch itself.
+        style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
+      >
         <div className={PITCH_WIDTH}>
           {/* Inside the pitch column rather than above the whole grid, so it
               tracks the pitch's width at every breakpoint instead of spanning
@@ -214,14 +322,15 @@ async function Squad({
         {/* THE COLUMN'S ORDER CHANGES ON A CLICK, which is why a client
             component owns it rather than this server one.
 
-            Nothing selected  →  gameweek (full)  ·  transfers
-            A player selected →  dossier  ·  gameweek (compact)  ·  transfers
+            Nothing selected  →  gameweek (full)     ·  transfers (full)
+            A player selected →  dossier  ·  gameweek (compact)  ·  transfers (compact)
 
-            Both gameweek variants are rendered HERE, on the server, and handed
-            over as props — so the squad never crosses into the client bundle
-            and `FplDossierColumn` only decides which one to show. The
-            reasoning, and why this beats passing `variant` down, is on that
-            component. */}
+            ALL FOUR VARIANTS ARE RENDERED HERE, on the server, and handed over
+            as props — so the squad never crosses into the client bundle and
+            `FplDossierColumn` only decides which pair to show. The reasoning,
+            and why this beats passing `variant` down, is on that component.
+            Rendering the unused half and discarding it is a little extra
+            markup and no extra request. */}
         <div className={PANEL_WIDTH}>
           <FplDossierColumn
             // The RESOLVED gameweek, not the raw `?gw=`: the dossier has to
@@ -232,7 +341,10 @@ async function Squad({
             gameweekCompact={<FplGameweekPanel squad={squad} variant="compact" />}
             // Directly under the gameweek numbers, because a transfer hit is
             // one of them — it comes straight off the score in the panel above.
-            transfers={<FplTransfersPanel squad={squad} />}
+            transfersFull={<FplTransfersPanel squad={squad} />}
+            transfersCompact={
+              <FplTransfersPanel squad={squad} variant="compact" />
+            }
           />
 
           {/* All fifteen, not just the eleven — a flagged substitute is exactly
@@ -244,7 +356,9 @@ async function Squad({
         </div>
       </div>
 
-      <div className="mt-4 md:mt-6">
+      {/* The desktop position — unchanged, and the only one at `lg`. See the
+          note on the mobile instance above the pitch. */}
+      <div className="mt-4 hidden md:mt-6 lg:block">
         <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
       </div>
 
@@ -266,7 +380,12 @@ function SquadFallback() {
   return (
     <div className="animate-pulse">
       <div className="h-[152px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+      {/* Tracks must match the real grid above, or the pitch jumps sideways
+          the moment the squad resolves. */}
+      <div
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6"
+        style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
+      >
         <div className={PITCH_WIDTH}>
           <div
             className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"

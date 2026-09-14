@@ -84,10 +84,27 @@ import {
  * always know whose row you are reading, and Compare sticks right so acting on
  * a row never requires scrolling back. Both need an opaque background: a
  * translucent sticky cell shows the scrolling cells sliding underneath it.
+ *
+ * COMPARE IS STICKY FROM `lg` ONLY. On a phone the table lives in a drawer
+ * barely wider than the screen, and a pinned right column spends scarce width
+ * on an action rather than on the numbers the reader opened the drawer to
+ * read — with the identity column pinned left as well, the scrolling middle is
+ * what is left of ~390px minus two pinned columns. The identity column stays
+ * pinned at every width because "whose row is this" is not optional; Compare
+ * scrolls into view with the rest of the row.
+ *
+ * ITS OPAQUE BACKGROUND IS SCOPED THE SAME WAY, and that pairing is the point:
+ * `bg-bg-primary` exists so scrolling cells do not show through a pinned one.
+ * A static cell with nothing passing underneath it does not need it, and
+ * keeping it would draw a differently-coloured column down the right of every
+ * row for no reason.
  */
 
 /** Opaque, because the scrolling body passes underneath these. */
 const STICKY_CELL = "bg-bg-primary";
+
+/** The Compare column: pinned, and therefore opaque, only from `lg`. */
+const COMPARE_CELL = "lg:sticky lg:bg-bg-primary";
 
 function SortArrow({ direction }: { direction: ReplacementSort["direction"] }) {
   return (
@@ -405,7 +422,7 @@ export function FplReplacementTable({
                   </th>
                 );
               })}
-              <th className={`sticky right-0 z-20 ${STICKY_CELL}`} />
+              <th className={`right-0 z-20 ${COMPARE_CELL}`} />
             </tr>
 
             <tr className="border-b border-text-primary/10">
@@ -461,7 +478,7 @@ export function FplReplacementTable({
 
               <th
                 scope="col"
-                className={`sticky right-0 z-20 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary/45 ${STICKY_CELL}`}
+                className={`right-0 z-20 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary/45 ${COMPARE_CELL}`}
               >
                 <span className="sr-only">Compare</span>
               </th>
@@ -487,7 +504,7 @@ export function FplReplacementTable({
                   <Cell key={column.key} column={column} row={outgoingRow} />
                 ))}
                 <td
-                  className={`sticky right-0 z-10 px-3 py-2 text-right ${STICKY_CELL}`}
+                  className={`right-0 z-10 px-3 py-2 text-right ${COMPARE_CELL}`}
                 >
                   {/* He is the thing being compared against, so there is
                       nothing here to compare him to. */}
@@ -518,7 +535,7 @@ export function FplReplacementTable({
                   <Cell key={column.key} column={column} row={row} />
                 ))}
                 <td
-                  className={`sticky right-0 z-10 px-3 py-1.5 text-right ${STICKY_CELL}`}
+                  className={`right-0 z-10 px-3 py-1.5 text-right ${COMPARE_CELL}`}
                 >
                   <CompareCell
                     outgoingSlug={outgoingSlug}

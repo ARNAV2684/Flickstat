@@ -1,13 +1,15 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useIsDesktop } from "@/components/ui/use-media-query";
 import {
   loadFplReplacements,
   type FplReplacementsResult,
 } from "@/lib/actions/fpl-replacements";
 import { parseStretchStep } from "@/lib/utils/fpl-replacements";
 import { FplReplacementPanel } from "./replacement-panel";
+import { FplReplacementsDrawer } from "./replacements-drawer";
 import { useFplSelection } from "./selection-context";
 
 /**
@@ -76,6 +78,26 @@ export function FplReplacementsSection() {
   const { selectedElementId, replacementsRequested, replacementsRequestId } =
     useFplSelection();
   const searchParams = useSearchParams();
+  const isDesktop = useIsDesktop();
+
+  // ── Whether the mobile drawer is showing ──
+  //
+  // DERIVED FROM THE REQUEST ID RATHER THAN HELD AS A BOOLEAN, which is the
+  // second use that count was built for. `replacementsRequested` must stay
+  // true after the drawer is dismissed — the rows stay in `loaded`, so
+  // re-pressing the sheet's button should re-open a populated table rather
+  // than refetch one. A plain `open` boolean cannot distinguish "dismissed"
+  // from "asked again", because the second press does not change it. The id
+  // does change, so recording WHICH request was dismissed answers both.
+  //
+  // It resets for free: `toggle` sets the id back to 0 on every new selection,
+  // so choosing another player closes this without anything here watching for
+  // it.
+  const [closedFor, setClosedFor] = useState(0);
+  const closeDrawer = useCallback(
+    () => setClosedFor(replacementsRequestId),
+    [replacementsRequestId],
+  );
 
   // The RAW params, not the clamped ones. `gw` is passed on exactly as the URL
   // states it, so `?gw=99` resolves the same way here as it does for the pitch
@@ -151,6 +173,19 @@ export function FplReplacementsSection() {
     if (replacementsRequestId === 0) return;
     if (scrolledFor.current === replacementsRequestId) return;
 
+    // NOT ON MOBILE, WHERE THE DRAWER IS THE ANSWER TO "TAKE ME TO IT". The
+    // table is not on the page below any more; it is in a panel over the top.
+    // Scrolling here would move the squad behind the drawer — invisible while
+    // it is open, and the page left in the wrong place once it is dismissed.
+    //
+    // THE REF IS STILL BUMPED, and that is not tidiness. Without it, a phone
+    // rotated past `lg` after a press would satisfy this guard for the first
+    // time and fire a scroll for a request the reader made minutes ago.
+    if (isDesktop !== true) {
+      scrolledFor.current = replacementsRequestId;
+      return;
+    }
+
     const target = scrollTargetRef.current;
     if (!target) return;
     scrolledFor.current = replacementsRequestId;
@@ -166,7 +201,7 @@ export function FplReplacementsSection() {
       behavior: reduced ? "auto" : "smooth",
       block: "start",
     });
-  }, [replacementsRequestId]);
+  }, [replacementsRequestId, isDesktop]);
 
   // Nothing below the chip rail until it has been asked for. The render guard
   // is what stops a skeleton flashing for a selection that never requested a
@@ -190,7 +225,12 @@ export function FplReplacementsSection() {
   } else if (result.state === "unknown_player") {
     body = (
       <section
-        className="mt-8 border-t border-text-primary/[0.08] pt-6"
+        // `lg:` chrome, for the same reason `FplReplacementPanel`'s is: this
+        // rule and margin separate the block from the chip rail ABOVE IT on the
+        // page. In the drawer there is nothing above it but a header that has
+        // its own border, and a stray rule across the top of an error message
+        // reads as a broken layout on top of a failed read.
+        className="lg:mt-8 lg:border-t lg:border-text-primary/[0.08] lg:pt-6"
         aria-busy={isStale}
       >
         <p className="text-[13px] text-text-primary/50">
@@ -202,7 +242,12 @@ export function FplReplacementsSection() {
   } else if (result.state === "unavailable") {
     body = (
       <section
-        className="mt-8 border-t border-text-primary/[0.08] pt-6"
+        // `lg:` chrome, for the same reason `FplReplacementPanel`'s is: this
+        // rule and margin separate the block from the chip rail ABOVE IT on the
+        // page. In the drawer there is nothing above it but a header that has
+        // its own border, and a stray rule across the top of an error message
+        // reads as a broken layout on top of a failed read.
+        className="lg:mt-8 lg:border-t lg:border-text-primary/[0.08] lg:pt-6"
         aria-busy={isStale}
       >
         <p className="text-[13px] text-text-primary/50">
@@ -235,9 +280,57 @@ export function FplReplacementsSection() {
     );
   }
 
+  // ── Where that body goes ──
+  //
+  // ONE `body`, TWO DESTINATIONS, AND THIS IS A JS BRANCH ON PURPOSE.
+  //
+  // §0.4 of the plan says layout is decided in CSS. Two things make this the
+  // exception rather than a breach of it:
+  //
+  //   1. The drawer PORTALS to `document.body`, so no ancestor's `lg:hidden`
+  //      reaches it — CSS cannot express "this panel is mobile-only". Same
+  //      structural reason the dossier sheet branches.
+  //   2. NOTHING HERE RENDERS BEFORE A TAP. This whole component returns null
+  //      until `replacementsRequested`, which only becomes true when someone
+  //      presses a button — long after hydration. So `isDesktop` is never
+  //      `null` at the moment it is read, and there is no first-render guess
+  //      to get wrong.
+  //
+  // RENDERING `body` TWICE AND HIDING ONE WOULD BE THE CSS-PURE VERSION AND IS
+  // THE WRONG TRADE HERE. It was right for the dossier — a few hundred bytes
+  // of markup. This is twenty rows across thirty columns with two trend charts
+  // apiece, and every table is a client component holding its own sort and
+  // paging state: two copies would mean sorting the hidden one did nothing to
+  // the visible one the moment a resize swapped them.
+  if (isDesktop === false) {
+    return (
+      <FplReplacementsDrawer
+        open={replacementsRequestId > 0 && closedFor !== replacementsRequestId}
+        onClose={closeDrawer}
+        // Only the `ok` result has a budget and a reach step to put in the
+        // header; the other three outcomes get a plain title.
+        replacements={
+          result !== null && result.state === "ok" ? result.replacements : null
+        }
+        params={{
+          gw: rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
+          st: step,
+        }}
+      >
+        {/* THE ID LIVES ON WHICHEVER SURFACE IS REAL, so the sheet button's
+            `aria-controls="replacements"` resolves to something on screen. It
+            used to sit on `FplReplacementPanel`'s own `<section>`; it moved out
+            here because that panel is now rendered into two different shells
+            and an id is a promise about one element. */}
+        <div id="replacements">{body}</div>
+      </FplReplacementsDrawer>
+    );
+  }
+
   return (
     <div
       ref={scrollTargetRef}
+      id="replacements"
       // THE SCROLL MARGIN IS COMPUTED FROM THE HEADER'S OWN TOKENS, not from a
       // measured 7rem, because the sticky wrapper's height is not constant:
       // `app/layout.tsx` sticks the ticker and the header together, and the
@@ -257,7 +350,10 @@ export function FplReplacementsSection() {
 function ReplacementsSkeleton() {
   return (
     <div
-      className="mt-8 animate-pulse border-t border-text-primary/[0.08] pt-6 motion-reduce:animate-none"
+      // Same `lg:` chrome as the outcomes it stands in for — see the note on
+      // the error branches above. A skeleton that reserves a different shape
+      // from the thing replacing it is the one bug a skeleton can have.
+      className="animate-pulse motion-reduce:animate-none lg:mt-8 lg:border-t lg:border-text-primary/[0.08] lg:pt-6"
       aria-busy="true"
     >
       <div className="h-[56px] w-[280px] rounded-[10px] bg-text-primary/[0.03]" />

@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -141,4 +142,56 @@ export function useFplDossier(): FplDossierApi {
     throw new Error("useFplDossier must be used inside <FplDossierProvider>.");
   }
   return context;
+}
+
+/**
+ * What the two failure statuses SAY, in one place.
+ *
+ * THERE ARE TWO SURFACES READING THIS CACHE NOW — the desktop panel beside the
+ * pitch and the mobile bottom sheet — and this is the wording a reader sees
+ * when something has gone wrong. Two copies of it is how, in six months, the
+ * phone apologises differently from the laptop for the same failure. The
+ * statuses are declared a few lines up; the prose for each belongs beside them.
+ *
+ * `loading` and `none` have no copy on purpose: the first draws a skeleton and
+ * the second renders nothing at all.
+ */
+export const DOSSIER_STATUS_COPY: Record<
+  "unknown_player" | "unavailable",
+  string
+> = {
+  unknown_player:
+    "We don’t hold a profile for this player yet — FPL added him more recently than our last import. His stats will appear once he is in.",
+  unavailable:
+    "We couldn’t read his stats just now — the squad behind them didn’t come back. Choose him again in a moment.",
+};
+
+/**
+ * Ask for a (player, gameweek) pair and read back what we hold.
+ *
+ * EXTRACTED SO THE PANEL AND THE SHEET CANNOT DRIFT. Both surfaces run the
+ * identical sequence — request in an effect, read from the cache during render
+ * — and both depend on the same subtlety: `request` is called from an effect,
+ * effects run after paint, so THE FIRST RENDER AFTER A CLICK SEES `null`. That
+ * null means "asked, nothing back yet", not "nothing to show". A second
+ * hand-written copy of this is a second chance to get that backwards, and the
+ * symptom (a click that visibly does nothing for a frame) is the bug this
+ * whole area is arranged to avoid.
+ *
+ * `elementId` IS NULLABLE and a null short-circuits the fetch. Callers keep the
+ * "nothing is selected" branch themselves, because the two surfaces answer it
+ * differently: the panel renders nothing, the sheet stays closed.
+ */
+export function useDossierEntry(
+  elementId: number | null,
+  gameweek: number,
+): FplDossierEntry | null {
+  const { get, request } = useFplDossier();
+
+  useEffect(() => {
+    if (elementId === null) return;
+    request(elementId, gameweek);
+  }, [elementId, gameweek, request]);
+
+  return elementId === null ? null : get(elementId, gameweek);
 }

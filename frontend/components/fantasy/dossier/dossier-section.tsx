@@ -55,7 +55,7 @@ export function FplDossierSection({
             of the ~180px of empty cell beside them. */}
         <h3
           title={section.blurb}
-          className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55"
+          className="font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary"
         >
           {section.label}
         </h3>

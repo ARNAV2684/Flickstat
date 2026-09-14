@@ -60,7 +60,7 @@ export function FplDossierSlots({
         </p>
       )}
 
-      <dl className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+      <dl className="mt-3 grid grid-cols-2 gap-1.5 @[420px]:grid-cols-3 @[680px]:grid-cols-4 @[1040px]:grid-cols-6">
         {section.metrics.map((metric) => (
           <div
             key={metric.key}

@@ -155,7 +155,7 @@ export function FplDossierWhere({
       className="border-t border-text-primary/[0.06] px-4 pb-4 pt-3"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        <h3 className="font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary">
           {heading}
         </h3>
         <span className="shrink-0 font-mono text-[11px] tabular-nums text-text-primary/25">
@@ -191,7 +191,11 @@ export function FplDossierWhere({
         </span>
       </div>
 
-      <dl className="mt-2">
+      {/* CAPPED, UNLIKE EVERY OTHER GRID IN THIS PANEL. The rest get shorter
+          as the column gets wider; a bar chart just gets a longer bar, and a
+          1200px rail encoding "43%" is harder to read than a 500px one, not
+          easier. Width past this point goes to the sentence below instead. */}
+      <dl className="mt-2 max-w-[560px]">
         {CHANNELS.map((channel, i) => {
           const on = ld.clear && ld.idx === i;
           return (

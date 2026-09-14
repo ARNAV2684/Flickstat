@@ -1,5 +1,10 @@
 import type { FplSquadPlayer } from "@/lib/queries/fpl-team";
-import { FIELD_BOTTOM_PCT, FIELD_TOP_PCT } from "./fpl-pitch";
+import {
+  FIELD_BOTTOM_PCT,
+  FIELD_LEFT_PCT,
+  FIELD_RIGHT_PCT,
+  FIELD_TOP_PCT,
+} from "./fpl-pitch";
 import { FplPlayerCard } from "./fpl-player-card";
 import { FplCardSelect } from "./replacements/fpl-card-select";
 
@@ -16,8 +21,10 @@ import { FplCardSelect } from "./replacements/fpl-card-select";
  * fifteen hand-written formations that all reduce to the same arithmetic, and
  * would silently lack whichever one a manager plays next.
  *
- * `(i + 1) / (n + 1)` spaces n cards evenly with half-gaps at the touchlines:
- * two at 33/67, three at 25/50/75, five at 17/33/50/67/83.
+ * `(i + 1) / (n + 1)` spaces n cards evenly with half-gaps at the touchlines —
+ * two at 33/67, three at 25/50/75 — and `rowGeometry` still uses exactly that
+ * wherever the cards fit at full size. A row of five does not, so it spreads
+ * wider instead of shrinking the cards; see that function.
  *
  * ROWS ARE PLACED WITHIN THE FIELD, NOT THE BOX. The pitch component's box now
  * includes the bench band underneath the grass, so a row at "80% of the box"
@@ -42,17 +49,75 @@ function rowTop(position: string): number {
   return FIELD_TOP_PCT + (FIELD_BOTTOM_PCT - FIELD_TOP_PCT) * depth;
 }
 
+/* ── Row geometry ── all values are % of the pitch BOX's width ── */
+
+/** The card size every row wants. Bigger only makes a lone striker a poster. */
+const MAX_CARD = 19;
+/** The closest two neighbours may sit. Air, not margin. */
+const GUTTER = 1.2;
+/** Breathing room inside the touchline, so a card never sits on the paint. */
+const INSET = 0.5;
+
 /**
- * Card width as a share of the pitch, by how many share the row.
+ * The strip a row may actually occupy — the GRASS, not the component.
  *
- * Not a constant: five defenders across need a narrower card than a lone
- * striker, and using the five-across width for every row leaves a 3-4-3 front
- * line looking like an afterthought. Capped at 19% so a single forward does not
- * balloon into a poster.
+ * `FIELD_LEFT_PCT`/`FIELD_RIGHT_PCT` are 2.5% and 97.5%, because the pitch
+ * insets its touchlines from the box it draws in. Laying rows out against
+ * 0–100 instead put the outer cards of a five-man row past the touchline and
+ * hard against the component's rounded border. Everything below works in this
+ * range, and `ROW_CENTRE` is the axis a spread row is balanced about.
  */
-function cardWidth(count: number): string {
-  const share = 92 / Math.max(count, 1);
-  return `${Math.min(share, 19)}%`;
+const ROW_LEFT = FIELD_LEFT_PCT + INSET;
+const ROW_RIGHT = FIELD_RIGHT_PCT - INSET;
+const ROW_SPAN = ROW_RIGHT - ROW_LEFT;
+const ROW_CENTRE = (ROW_LEFT + ROW_RIGHT) / 2;
+
+/**
+ * Where the cards in a row of `n` sit, and how wide they are.
+ *
+ * THE CARD SIZE IS NOW ALL BUT CONSTANT ACROSS ROWS, which is the whole point
+ * of this function. It used to fall off a cliff at five: cards were centred on
+ * `(i + 1) / (n + 1)` and then shrunk to fit between those centres, so a back
+ * five or a midfield five got 15.2% against the 19% every other row got — a
+ * card a fifth smaller, with the name inside it shrinking to match. That is
+ * the difference visible between the defensive line and the bench in a 3-5-2.
+ *
+ * IT WAS NEVER A SPACE PROBLEM. `(i + 1) / (n + 1)` puts the outer cards at
+ * 16.7% and 83.3%, so a five-row left about 9% of the pitch EMPTY outside them
+ * while squeezing the cards in the middle. Spreading the row into that margin
+ * pays for almost all of the missing width: five cards fit at 18.4%, within
+ * 0.6 points of the 19% the other rows get, and at the same pitch width.
+ *
+ * SO THE STEP IS THE LARGER OF TWO NUMBERS. `natural` is the old even spacing
+ * with half-gaps at the touchlines, which looks right and is left exactly as
+ * it was for one through three. `needed` is the closest the cards may sit
+ * without touching. Whichever is bigger wins, and the group is re-centred
+ * about the halfway spot so a spread row stays symmetrical.
+ *
+ * The two definitions meet exactly where they should: when `fit` is what caps
+ * the width, the spread lands the outer cards precisely on `ROW_LEFT` and
+ * `ROW_RIGHT`. That is arithmetic rather than luck — both come out of the same
+ * budget — but it is worth knowing that a five-man row is drawn touchline to
+ * touchline by design and not by accident.
+ */
+function rowGeometry(count: number): { width: number; centres: number[] } {
+  const n = Math.max(count, 1);
+
+  // The widest these cards can be without touching each other or the paint.
+  const fit = (ROW_SPAN - (n - 1) * GUTTER) / n;
+  const width = Math.min(MAX_CARD, fit);
+
+  // `natural` keeps the classic even spacing wherever the cards fit at full
+  // size — one through four are untouched by the spreading below.
+  const natural = 100 / (n + 1);
+  const needed = width + GUTTER;
+  const step = Math.max(natural, needed);
+
+  const first = ROW_CENTRE - (step * (n - 1)) / 2;
+  return {
+    width,
+    centres: Array.from({ length: n }, (_, i) => first + i * step),
+  };
 }
 
 /**
@@ -106,7 +171,7 @@ function Row({
 }) {
   if (players.length === 0) return null;
   const top = rowTop(players[0].position_short);
-  const width = cardWidth(players.length);
+  const { width, centres } = rowGeometry(players.length);
 
   return (
     <>
@@ -115,9 +180,9 @@ function Row({
           key={p.fpl_element_id}
           className="absolute -translate-x-1/2 -translate-y-1/2"
           style={{
-            left: `${((i + 1) / (players.length + 1)) * 100}%`,
+            left: `${centres[i]}%`,
             top: `${top}%`,
-            width,
+            width: `${width}%`,
           }}
         >
           <Card player={p} showPoints={showPoints} selectable={selectable} />

@@ -42,7 +42,10 @@ function Stat({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5" title={title}>
+    // `shrink-0` is for the mobile strip, where this is a flex item and would
+    // otherwise be squeezed until "Overall rank" wraps mid-word. Grid items
+    // ignore `flex-shrink`, so it is inert at `lg` and needs no variant.
+    <div className="flex shrink-0 flex-col gap-1.5" title={title}>
       <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
         {label}
       </span>
@@ -115,7 +118,25 @@ export function FplManagerBar({ squad }: { squad: FplSquad }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
+      {/* ONE SCROLLING ROW BELOW `lg`, THE SIX-COLUMN GRID AT `lg` AND ABOVE.
+          All six numbers survive: they are the "stats for your team" the mobile
+          header is for, and dropping two to fit would mean choosing between
+          overall rank and team value on the screen where that choice is least
+          defensible.
+
+          THE OLD `grid-cols-2 sm:grid-cols-3` COST THREE ROWS ON A PHONE —
+          about 150px above a pitch that already runs past the fold. One
+          horizontal row is ~52px, and horizontal scrolling is the correct
+          gesture for a strip of peers with no ranking between them.
+
+          `hide-scrollbar` is the house utility from globals.css. A visible
+          scrollbar under six numbers reads as a broken layout rather than as
+          an affordance, and iOS draws one only while scrolling anyway.
+
+          AT `lg` THIS COMPUTES TO EXACTLY WHAT IT DID BEFORE — `grid`,
+          `grid-cols-6`, `gap-x-4 gap-y-4` — so the desktop render is
+          unchanged. Check that first if you touch this line. */}
+      <div className="hide-scrollbar flex gap-6 overflow-x-auto lg:grid lg:grid-cols-6 lg:gap-x-4 lg:gap-y-4 lg:overflow-visible">
         <Stat
           label={live ? "Live points" : "GW points"}
           title={[

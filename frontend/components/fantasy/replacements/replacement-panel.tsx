@@ -51,14 +51,28 @@ export function FplReplacementPanel({
 
   return (
     <section
-      // The anchor the selection link scrolls to, and a landmark so the table
-      // is reachable directly rather than by tabbing through fifteen cards.
-      id="replacements"
+      // A landmark, so the table is reachable directly rather than by tabbing
+      // through fifteen cards.
+      //
+      // `id="replacements"` USED TO BE HERE AND HAS MOVED OUT to
+      // `FplReplacementsSection`'s two wrappers. This panel is now rendered
+      // into either the page or the mobile drawer, and an id is a promise
+      // about exactly one element — the section decides which shell is real
+      // and puts the id there. The sheet's `aria-controls` still resolves.
       aria-label={`Replacements for ${fullName}`}
-      className="mt-8 border-t border-text-primary/[0.08] pt-6"
+      // THE SEPARATOR IS DESKTOP CHROME. In the page this block follows the
+      // chip rail and needs a rule and some air above it to read as a new
+      // region; in the drawer it is the only thing there, under a header that
+      // already has a border.
+      className="lg:mt-8 lg:border-t lg:border-text-primary/[0.08] lg:pt-6"
     >
-      {/* ── Who, and what he frees up ── */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      {/* ── Who, and what he frees up ──
+          HIDDEN BELOW `lg`, BECAUSE THE DRAWER'S HEADER ALREADY SAYS ALL OF
+          IT — the name, the position and the budget, pinned where they survive
+          every scroll position instead of sitting at the top of a long table.
+          Repeating them here would be the first two hundred pixels of a panel
+          whose whole problem on a phone is vertical room. */}
+      <div className="hidden flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:flex">
         <div className="min-w-0">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-text-primary/35">
             Replacing
@@ -129,11 +143,21 @@ export function FplReplacementPanel({
         outgoingRow={outgoingRow}
         outgoingSlug={outgoing.slug}
         positionShort={outgoing.position_short}
+        // The first table a phone meets, and the only one that needs telling
+        // that it scrolls sideways. Twice would be nagging.
+        showScrollHint
       />
 
       {/* The control sits between the two bands, directly above the one it
-          governs: putting it at the top would imply it filtered both. */}
-      <div className="mt-8">
+          governs: putting it at the top would imply it filtered both.
+
+          THAT ARGUMENT IS A DESKTOP ARGUMENT AND DOES NOT SURVIVE A PHONE. On
+          a 390px screen "between the bands" is a full table's scroll from
+          where the reader forms the thought, so below `lg` the toggle lives in
+          the drawer's header instead and this copy steps aside. One control,
+          two positions, never both at once — the drawer's is `lg:hidden` by
+          virtue of being in the drawer at all. */}
+      <div className="mt-8 hidden lg:block">
         <FplStretchStepToggle params={params} active={stretchStep} />
       </div>
 
