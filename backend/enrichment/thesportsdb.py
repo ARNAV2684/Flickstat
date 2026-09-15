@@ -874,12 +874,28 @@ def _match_player(
     return None, "none"
 
 
-def _retired_crossover(matched: dict, all_results: list[dict]) -> dict:
+def _retired_crossover(matched: dict, all_results: list[dict],
+                       our_teams: set[str] | None = None) -> dict:
     """If matched entry is _Retired-Soccer, find Active twin's cutout.
 
     Many TSDB players have a _Retired ghost with correct DOB but no image,
     and an Active entry with wrong DOB but HAS the cutout. Take the cutout
     from the Active twin.
+
+    A same-name twin is only trusted when something beyond the name says it
+    is the same person. Name alone put a UFC heavyweight's photo on
+    Bournemouth's Antonio Silva and a road cyclist's on Atletico's Dani
+    Martinez: both searches returned a non-football "Antonio Silva" /
+    "Daniel Martinez" with art, ahead of the real footballer. So a twin must:
+
+      - not be from another sport, and
+      - agree with the retired stub's date of birth (within 45 days, the
+        usual TheSportsDB drift between duplicate records), OR play for one
+        of the player's known clubs.
+
+    The club clause matters: TheSportsDB twins often carry a badly typo'd
+    DOB (Leny Yoro exactly one year out, Aaron Martin exactly ten) while
+    being unmistakably the same player at the same club.
     """
     if not _is_retired(matched):
         return matched  # Already active, nothing to do
@@ -889,17 +905,30 @@ def _retired_crossover(matched: dict, all_results: list[dict]) -> dict:
         return matched
 
     matched_norm = normalize_name(matched.get("strPlayer", ""))
+    stub_dob = matched.get("dateBorn")
 
     # Find an Active entry with the same name that has a cutout
     for r in all_results:
         if _is_retired(r):
             continue
         r_norm = normalize_name(r.get("strPlayer", ""))
-        if r_norm == matched_norm and r.get("strCutout"):
-            # Merge: keep Active twin's metadata + images, just mark crossover
-            merged = dict(r)
-            merged["_crossover_from"] = matched["idPlayer"]
-            return merged
+        if r_norm != matched_norm or not r.get("strCutout"):
+            continue
+        sport = r.get("strSport")
+        if sport and sport != "Soccer":
+            continue
+        dob_ok = bool(stub_dob and r.get("dateBorn")
+                      and _fuzzy_dob_match(stub_dob, r["dateBorn"]))
+        team_ok = bool(our_teams and _team_matches(r.get("strTeam") or "", our_teams))
+        if not (dob_ok or team_ok):
+            log.info(f"    Crossover refused: {r.get('strPlayer')} "
+                     f"(id={r.get('idPlayer')}, sport={sport}, dob={r.get('dateBorn')}, "
+                     f"team={r.get('strTeam')}) does not corroborate stub dob={stub_dob}")
+            continue
+        # Merge: keep Active twin's metadata + images, just mark crossover
+        merged = dict(r)
+        merged["_crossover_from"] = matched["idPlayer"]
+        return merged
 
     return matched  # No active twin found, use retired as-is
 
@@ -1026,7 +1055,7 @@ def enrich_players(dry_run: bool = False, refresh: bool = False):
         # ── Retired Crossover ─────────────────────────
         # If we matched a _Retired entry, grab cutout from Active twin
         original_matched = matched
-        matched = _retired_crossover(matched, results)
+        matched = _retired_crossover(matched, results, our_teams)
         if matched.get("_crossover_from"):
             stats["crossovers"] += 1
             log.info(f"    Crossover: cutout from Active entry {matched['_crossover_from']}")
