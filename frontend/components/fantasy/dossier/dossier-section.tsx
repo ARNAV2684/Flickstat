@@ -61,12 +61,12 @@ export function FplDossierSection({
         </h3>
         {/* The row count. Cheap, and it tells a reader scanning for something
             whether this cell is worth their eyes before they read any of it. */}
-        <span
+        {/* <span
           aria-hidden="true"
           className="font-mono text-[11px] tabular-nums text-text-primary/20"
         >
           {section.metrics.length}
-        </span>
+        </span> */}
       </div>
 
       <dl className="mt-0.5 divide-y divide-text-primary/[0.05]">

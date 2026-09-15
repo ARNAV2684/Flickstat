@@ -294,11 +294,39 @@ function focusableWithin(root: HTMLElement): HTMLElement[] {
   );
 }
 
-/* ── Motion ──────────────────────────────────────────────────────────────── */
+/* ── Motion, split in two ──
+   ARRIVING AND LEAVING ARE NOT THE SAME GESTURE and were sharing one curve and
+   one duration, which is what made the sheet feel heavy at the end of a close.
 
-/** Enter and exit both. Long enough to read as a surface arriving, short
- *  enough that a double-tap does not queue behind it. */
-const MOTION_MS = 220;
+   ENTER DECELERATES. `cubic-bezier(0.32, 0.72, 0, 1)` is the iOS sheet curve:
+   it leaves fast and settles slowly, so the surface reads as arriving under
+   its own weight rather than being pushed. It is also what the EXPAND uses,
+   because growing from half to full height is the same kind of motion.
+
+   EXIT ACCELERATES. `ease-out` on the way out means the sheet crawls over the
+   last few pixels — the reader has already decided, and the animation is
+   making them wait for it. Accelerating away gets out of the way.
+
+   EXIT IS ALSO SHORTER. Dismissal should feel immediate; arrival can afford to
+   be graceful.
+
+   THE CLASS STRINGS ARE WRITTEN OUT IN FULL AND THE DURATION IS REPEATED IN
+   `MOTION_MS` BELOW, WHICH IS NOT AN OVERSIGHT. Tailwind reads source text, so
+   a composed `duration-${EXIT_MS}` generates no CSS at all and the panel falls
+   back to whatever duration it inherits — a class name has to appear
+   literally. The 240 therefore lives twice and the two MUST agree. */
+const ENTER_MOTION = "duration-320 ease-[cubic-bezier(0.32,0.72,0,1)]";
+const EXIT_MOTION = "duration-240 ease-[cubic-bezier(0.4,0,1,1)]";
+
+/**
+ * How long a closing panel stays mounted, in milliseconds.
+ *
+ * MUST EQUAL THE `duration-*` IN `EXIT_MOTION` — 240 — or the node is torn out
+ * from under its own animation (too short) or the page sits locked behind an
+ * invisible panel (too long). They cannot be derived from one another; see the
+ * note above.
+ */
+const MOTION_MS = 240;
 
 /**
  * How far a sheet has to be dragged down before letting go dismisses it.
@@ -446,6 +474,21 @@ export function OverlayPanel({
   // makes them correct: each one is a reply to something outside React.
   useEffect(() => {
     if (!open || !mounted) return;
+
+    // WIPE ANY INLINE TRANSFORM LEFT BY A GESTURE BEFORE ANIMATING IN.
+    // A swipe-dismiss parks `translateY(100%)` on the node so the exit can run
+    // from where the finger left it (see `endDrag`). Normally the node then
+    // unmounts and the next open builds a clean one — but re-selecting the
+    // same player inside the exit's 240ms cancels the unmount timer, and the
+    // panel would reopen still pinned off-screen by that leftover style. This
+    // runs while the class is still the closed transform, so clearing it is
+    // invisible and the entrance below starts from the right place.
+    const panel = panelRef.current;
+    if (panel) {
+      panel.style.removeProperty("transform");
+      panel.style.removeProperty("transition");
+    }
+
     const frame = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(frame);
   }, [open, mounted]);
@@ -677,13 +720,32 @@ export function OverlayPanel({
     dragStartY.current = null;
     dragDistance.current = 0;
 
-    // Hand the transform back to the classes either way: on a dismissal the
-    // exit animation needs it, and on a snap-back the transition returning is
-    // what makes the sheet spring home rather than jump.
+    // The transition comes back either way — it is the thing the drag turned
+    // off, and it is what animates whichever of the two endings follows.
     panel.style.transition = "";
-    panel.style.transform = "";
 
-    if (dy > DISMISS_AFTER_PX) onClose();
+    if (dy > DISMISS_AFTER_PX) {
+      // CARRY ON DOWNWARD FROM WHERE THE FINGER LEFT IT.
+      //
+      // Clearing the inline transform here — which is what this did first —
+      // hands the panel back to the `entered` class for one frame, and
+      // `entered` is still true at this point because `onClose` has not been
+      // called yet. So the sheet SNAPS BACK UP to its open position and only
+      // then plays the exit from the top, which reads as a bounce on every
+      // swipe-to-dismiss.
+      //
+      // Setting the end state explicitly instead lets the transition run from
+      // the dragged position to off-screen, unbroken. The inline value beats
+      // the class, and the class is about to say the same thing anyway.
+      panel.style.transform = "translateY(100%)";
+      onClose();
+      return;
+    }
+
+    // Snap back: clearing the inline transform returns the panel to the
+    // `entered` class, and the restored transition is what makes it spring
+    // home rather than jump.
+    panel.style.transform = "";
   };
 
   if (!canPortal || !mounted) return null;
@@ -693,6 +755,10 @@ export function OverlayPanel({
 
   const closed = side === "bottom" ? "translate-y-full" : "translate-x-full";
   const opened = side === "bottom" ? "translate-y-0" : "translate-x-0";
+
+  // `entered` is the open state, so it also covers the expand — growing from
+  // half to full height gets the arrival curve, which is what it is.
+  const motion = entered ? ENTER_MOTION : EXIT_MOTION;
 
   const position =
     side === "bottom"
@@ -710,7 +776,7 @@ export function OverlayPanel({
         aria-hidden="true"
         onClick={onClose}
         style={{ zIndex: backdropZ }}
-        className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-220 ease-out motion-reduce:transition-none ${
+        className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity ${motion} motion-reduce:transition-none ${
           entered ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -737,7 +803,15 @@ export function OverlayPanel({
           zIndex: panelZ,
           ...(side === "bottom" ? { height } : { width }),
         }}
-        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-transform duration-220 ease-out motion-reduce:transition-none pb-[env(safe-area-inset-bottom)] ${
+        // `height` IS IN THE TRANSITION LIST, AND THAT IS THE EXPAND FIX. The
+        // sheet's two heights arrive as an inline style from its consumer, and
+        // `transition-transform` alone animated the arrival but let the
+        // 60dvh → 92dvh change snap. Growing a fixed element anchored to
+        // `bottom: 0` moves only its top edge, and the scroll container inside
+        // does not re-lay-out its children when its viewport changes height —
+        // so this is far cheaper than animating a height usually is. The
+        // drawer's height never changes, so it pays nothing for being here.
+        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-[transform,height] ${motion} motion-reduce:transition-none pb-[env(safe-area-inset-bottom)] ${
           entered ? opened : closed
         } ${className}`}
       >

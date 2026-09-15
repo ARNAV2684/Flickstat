@@ -82,7 +82,17 @@ export function FplPlayerDossierSheet({ gameweek }: { gameweek: number }) {
   const [prevSelected, setPrevSelected] = useState(selectedElementId);
   if (prevSelected !== selectedElementId) {
     setPrevSelected(selectedElementId);
-    setExpanded(false);
+    // ONLY WHEN A PLAYER IS ARRIVING, NEVER WHEN ONE IS LEAVING.
+    //
+    // Dismissing clears the selection, so an unconditional reset fired on the
+    // way out too — and the sheet's height is animated now, so it collapsed
+    // 92dvh → 60dvh WHILE it was sliding off screen. The top edge raced the
+    // slide and the close read as a crumple rather than an exit. Leaving the
+    // height alone lets it leave at whatever size it was.
+    //
+    // The next selection still opens at half height: `null` → an id is a
+    // change too, so this fires on the way back in.
+    if (selectedElementId !== null) setExpanded(false);
   }
 
   const close = useCallback(() => {
@@ -176,7 +186,7 @@ function Grabber({
     >
       <span
         aria-hidden="true"
-        className="h-1 w-9 rounded-full bg-text-primary/20"
+        className="h-1 w-9 rounded-full bg-accent/40"
       />
     </button>
   );
