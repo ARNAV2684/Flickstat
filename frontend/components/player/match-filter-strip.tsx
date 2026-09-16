@@ -1,5 +1,9 @@
 "use client";
 
+import { findTeam, isSameTeam, type TeamBadge } from "@/lib/utils/team-badge";
+
+export type { TeamBadge };
+
 /* ─── Types ─── */
 export interface MatchOption {
   /** Unique key: "home_team|away_team|match_date" */
@@ -43,39 +47,11 @@ const SHORT_NAMES: Record<string, string> = {
   "Leeds United": "Leeds",
 };
 
-/* ─── Nickname → canonical name mapping for badge matching ─── */
-const TEAM_ALIASES: Record<string, string> = {
-  "Wolves": "Wolverhampton Wanderers",
-  "Spurs": "Tottenham Hotspur",
-  "Brighton": "Brighton & Hove Albion",
-  "Bournemouth": "AFC Bournemouth",
-  "Newcastle": "Newcastle United",
-  "West Ham": "West Ham United",
-  "Nottingham Forest": "Nottingham Forest",
-  "Leicester": "Leicester City",
-  "Ipswich": "Ipswich Town",
-  "Leeds": "Leeds United",
-  "Sunderland": "Sunderland AFC",
-  "Burnley": "Burnley FC",
-  "Liverpool": "Liverpool FC",
-  "Chelsea": "Chelsea FC",
-  "Brentford": "Brentford FC",
-  "Everton": "Everton FC",
-  "Fulham": "Fulham FC",
-};
-
 function getShortName(name: string): string {
   return SHORT_NAMES[name] ?? name;
 }
 
 /* ─── Helpers ─── */
-
-/** Minimal team info for badge matching */
-export interface TeamBadge {
-  name: string;
-  normalized_name: string;
-  badge_url: string | null;
-}
 
 /** Build a sorted list of unique matches from event data that has home_team / away_team / match_date */
 export function extractMatches<
@@ -89,11 +65,10 @@ export function extractMatches<
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const isHome = playerTeamName
-      ? e.home_team === playerTeamName ||
-        e.home_team.includes(playerTeamName) ||
-        playerTeamName.includes(e.home_team)
-      : true;
+    // Resolved through the club's provider aliases: the player's club is the
+    // Transfermarkt name ("FC Barcelona") while events carry WhoScored's
+    // ("Barcelona"), so a plain string compare never matched.
+    const isHome = playerTeamName ? isSameTeam(e.home_team, playerTeamName, teams) : true;
 
     const opponent = isHome ? e.away_team : e.home_team;
     const venue: "H" | "A" = isHome ? "H" : "A";
@@ -103,16 +78,7 @@ export function extractMatches<
     const month = d.toLocaleString("en-GB", { month: "short" });
     const dateLabel = `${day} ${month}`;
 
-    // Find badge for the opponent (try direct match, then alias, then fuzzy)
-    const alias = TEAM_ALIASES[opponent];
-    const team = teams.find(
-      (t) =>
-        t.name === opponent ||
-        (alias && t.name === alias) ||
-        t.normalized_name === opponent.toLowerCase().replace(/\s+/g, "-") ||
-        t.name.includes(opponent) ||
-        opponent.includes(t.name),
-    );
+    const team = findTeam(opponent, teams);
 
     matches.push({
       key,
