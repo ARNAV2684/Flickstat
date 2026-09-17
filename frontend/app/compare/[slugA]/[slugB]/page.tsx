@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import {
@@ -22,6 +23,10 @@ import { CompareHeader } from "@/components/compare/compare-header";
 import { CompareGeneral } from "@/components/compare/compare-general";
 import { CompareRadar } from "@/components/compare/compare-radar";
 import { CompareHeatmap } from "@/components/compare/compare-heatmap";
+import {
+  CompareFplSection,
+  CompareFplSkeleton,
+} from "@/components/compare/fpl/compare-fpl-section";
 import { CompareStatTable } from "@/components/compare/compare-stat-table";
 import { CompareShotMap } from "@/components/compare/compare-shot-map";
 import { KeyStatsStrip } from "@/components/player/key-stats-strip";
@@ -528,6 +533,20 @@ export default async function ComparePage({ params }: PageProps) {
               </div>
             </div>
           )}
+
+          {/* The FPL band sits on the seam between the two halves of this
+              page: the radar ends "who is the better footballer" and the
+              heatmap starts "where do they play". It renders ONLY when both
+              players are FPL players, and its own Suspense keeps it off the
+              critical path — see the component. */}
+          <Suspense fallback={<CompareFplSkeleton />}>
+            <CompareFplSection
+              lensIdA={profileA.lens_player_id}
+              lensIdB={profileB.lens_player_id}
+              cA={cA}
+              cB={cB}
+            />
+          </Suspense>
 
           <CompareHeatmap
             playerA={profileA}
