@@ -36,6 +36,11 @@ import {
   type FplSquadPlayerRow,
 } from "./fpl";
 import { safeFallback } from "./safe-cache";
+import {
+  groupFixturesByClub,
+  fixturesForClub,
+  type FplPillFixture,
+} from "@/lib/utils/fpl-fixtures";
 
 /**
  * The signed-in manager's squad, assembled.
@@ -89,24 +94,7 @@ import { safeFallback } from "./safe-cache";
 
 // ─── View model ─────────────────────────────────────────────────────────────
 
-/** A fixture as the card's pill renders it. */
-export interface FplPillFixture {
-  eventId: number;
-  /** Null for a BLANK gameweek — the club has no fixture that week. Render an
-   *  explicit dash: an omitted cell reads as a loading bug. */
-  opponentShort: string | null;
-  isHome: boolean | null;
-  /** FPL's own 1–5. Lower is easier. Null alongside a blank. */
-  difficulty: number | null;
-  finished: boolean;
-  /**
-   * ISO kickoff. Null for a blank gameweek, and also for a real fixture FPL
-   * has not scheduled yet — an unscheduled cup-affected weekend carries a
-   * fixture with no time. Both mean "cannot have started", which is why
-   * `hasKickedOff` treats null as not-started rather than as unknown.
-   */
-  kickoffTime: string | null;
-}
+export type { FplPillFixture } from "@/lib/utils/fpl-fixtures";
 
 export interface FplSquadPlayer extends FplSquadPlayerRow {
   /** 1–11 starters in pitch order, 12–15 bench in substitution order. */
@@ -553,47 +541,6 @@ function placeholderFor(pick: FplPick): FplSquadPlayerRow {
  * grouping keyed on a column with three competing naming conventions is the
  * kind of duplication that ends with one of them joining on `club`.
  */
-function groupFixturesByClub(
-  ticker: Awaited<ReturnType<typeof getFplFixtureTicker>>,
-): Map<number, FplPillFixture[]> {
-  const byClub = new Map<number, FplPillFixture[]>();
-  for (const f of ticker) {
-    const list = byClub.get(f.fpl_team_code) ?? [];
-    list.push({
-      eventId: f.event_id,
-      opponentShort: f.opponent_short,
-      isHome: f.is_home,
-      difficulty: f.difficulty,
-      finished: f.finished,
-      kickoffTime: f.kickoff_time,
-    });
-    byClub.set(f.fpl_team_code, list);
-  }
-  return byClub;
-}
-
-function fixturesForClub(
-  byClub: Map<number, FplPillFixture[]>,
-  teamCode: number,
-  events: number[],
-): FplPillFixture[] {
-  const rows = byClub.get(teamCode) ?? [];
-  return events.flatMap((eventId) => {
-    const matching = rows.filter((r) => r.eventId === eventId);
-    if (matching.length > 0) return matching;
-    return [
-      {
-        eventId,
-        opponentShort: null,
-        isHome: null,
-        difficulty: null,
-        finished: false,
-        kickoffTime: null,
-      },
-    ];
-  });
-}
-
 /** Resolve every chip's state for the gameweek being viewed. */
 function resolveChips(
   definitions: FplChipDefinition[],

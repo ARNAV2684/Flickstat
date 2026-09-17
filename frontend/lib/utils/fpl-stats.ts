@@ -90,3 +90,25 @@ export function netMovement(
   if (!series || series.length < 2) return null;
   return series[series.length - 1].v - series[0].v;
 }
+
+/**
+ * Mean of some number ABOUT EACH OPPONENT across a fixture run — the average
+ * xGA of the defences a forward is about to face, or the average xG of the
+ * attacks a defender is about to face.
+ *
+ * Blanks are skipped rather than counted as zero: a club with no fixture has
+ * no opponent, and a zero would read as "faces the weakest attack in the
+ * league" — the exact opposite of what a blank gameweek means for a manager.
+ * Returns null when the run resolves to nothing, so the caller shows a dash.
+ */
+export function meanOpponent(
+  fixtures: readonly { opponentCode: number | null }[] | null | undefined,
+  pick: (opponentCode: number) => number | null,
+): number | null {
+  if (!fixtures || fixtures.length === 0) return null;
+  const values = fixtures
+    .map((f) => (f.opponentCode == null ? null : pick(f.opponentCode)))
+    .filter((v): v is number => v != null);
+  if (values.length === 0) return null;
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}

@@ -2,6 +2,7 @@ import { FplPlayerPhoto } from "@/components/fantasy/fpl-player-photo";
 import { getFplComparePair, type FplComparePlayer } from "@/lib/queries/fpl-compare";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { CompareFplClub } from "./compare-fpl-club";
+import { CompareFplFixtures } from "./compare-fpl-fixtures";
 import {
   CompareFplBlockHeading,
   CompareFplRow,
@@ -195,6 +196,14 @@ export async function CompareFplSection({ lensIdA, lensIdB, cA, cB }: Props) {
           <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} />
         ))}
       </div>
+
+      <CompareFplFixtures
+        a={pair.a}
+        b={pair.b}
+        clubs={pair.clubs}
+        cA={cA}
+        cB={cB}
+      />
 
       <CompareFplClub a={pair.a} b={pair.b} cA={cA} cB={cB} />
     </section>

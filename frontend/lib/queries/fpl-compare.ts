@@ -3,9 +3,14 @@ import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
 import {
   getFplReplacementCandidates,
+  getFplFixtureTicker,
   type FplCandidateRow,
 } from "./fpl";
-import type { FplCandidate, FplPillFixture } from "./fpl-team";
+import type { FplCandidate } from "./fpl-team";
+import {
+  groupFixturesByClub,
+  fixturesForClub,
+} from "@/lib/utils/fpl-fixtures";
 import { getTeamXgTable, getTeamFormTable, getLeagueStandings } from "./team";
 
 /**
@@ -94,6 +99,13 @@ export interface FplComparePlayer {
 export interface FplComparePair {
   a: FplComparePlayer;
   b: FplComparePlayer;
+  /**
+   * Every club, for resolving an OPPONENT in the fixture run. Block B reads a
+   * fixture through the opposite club's numbers — a defender against the
+   * attack he faces — so it needs more than the two clubs the players play
+   * for. Twenty small objects, already fetched for the two columns.
+   */
+  clubs: FplClubContext[];
   /** Last finished gameweek — every series stops here. */
   event: number;
   /** The fixture run both columns are read over: `event + 1` onwards. */
@@ -229,7 +241,7 @@ async function _getFplComparePairCached(
     (_, i) => lastFinished + 1 + i,
   );
 
-  const [pageA, pageB, bridgeRes, xg, form, standings] = await Promise.all([
+  const [pageA, pageB, bridgeRes, xg, form, standings, ticker] = await Promise.all([
     getFplReplacementCandidates({
       position: elA.position_short,
       elementIds: [elA.fpl_element_id],
@@ -250,6 +262,7 @@ async function _getFplComparePairCached(
     getTeamXgTable("EPL"),
     getTeamFormTable("EPL"),
     getLeagueStandings("EPL"),
+    getFplFixtureTicker(events[0], events[events.length - 1]),
   ]);
 
   const rowA = pageA.rows[0] as FplCandidateRow | undefined;
@@ -263,10 +276,13 @@ async function _getFplComparePairCached(
   }
   const bridge = (bridgeRes.data ?? []) as FplTeamBridgeRow[];
 
-  // `fixtures` stays empty until Phase 4 lifts groupFixturesByClub out of
-  // fpl-team.ts; `isClubBlocked` is a squad rule (three per club) and has no
-  // meaning on a page with no squad, so it is false by construction here.
-  const emptyRun: FplPillFixture[] = [];
+  // THE RUN IS TRIMMED TO GAMEWEEKS THAT EXIST, for the reason decorate() in
+  // fpl-team.ts states: `fixturesForClub` synthesises a blank for any event it
+  // finds no fixture in, so an untrimmed run past GW38 would draw dashes that
+  // read as blank gameweeks rather than as the end of the season.
+  const byClub = groupFixturesByClub(ticker);
+  const realEvents = new Set(ticker.map((f) => f.event_id));
+  const runEvents = events.filter((e) => realEvents.has(e));
 
   const build = (
     el: FplElementLookupRow,
@@ -276,15 +292,24 @@ async function _getFplComparePairCached(
     elementId: el.fpl_element_id,
     fplCode: el.fpl_code,
     position: el.position_short,
-    row: { ...row, fixtures: emptyRun, isClubBlocked: false } as FplCandidate,
+    // `isClubBlocked` is a squad rule (three players per club) and has no
+    // meaning on a page with no squad, so it is false by construction.
+    row: {
+      ...row,
+      fixtures: fixturesForClub(byClub, row.fpl_team_code, runEvents),
+      isClubBlocked: false,
+    } as FplCandidate,
     club: buildClubContext(row.fpl_team_code, bridge, xg, form, standings),
   });
 
   return {
     a: build(elA, rowA),
     b: build(elB, rowB),
+    clubs: bridge
+      .map((t) => buildClubContext(t.fpl_team_code, bridge, xg, form, standings))
+      .filter((c): c is FplClubContext => c !== null),
     event: lastFinished,
-    events,
+    events: runEvents,
   };
 }
 
