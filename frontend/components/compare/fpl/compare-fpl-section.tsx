@@ -1,6 +1,15 @@
 import { FplPlayerPhoto } from "@/components/fantasy/fpl-player-photo";
 import { getFplComparePair, type FplComparePlayer } from "@/lib/queries/fpl-compare";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { CompareFplClub } from "./compare-fpl-club";
+import {
+  CompareFplBlockHeading,
+  CompareFplRow,
+  DASH,
+  fmt,
+  higher,
+  type CompareFplRowData,
+} from "./compare-fpl-row";
 
 /**
  * The FPL head-to-head band, between the radar and the heatmap.
@@ -36,39 +45,13 @@ interface Props {
   cB: string;
 }
 
-/** Winner per row. `null` = no winner exists for this metric (see below). */
-type Winner = "A" | "B" | "tie" | null;
-
-interface HeadlineRow {
-  label: string;
-  aDisplay: string;
-  bDisplay: string;
-  winner: Winner;
-}
-
-const DASH = "—";
-
-function fmt(value: number | null | undefined, dp = 1): string {
-  if (value == null) return DASH;
-  return value.toFixed(dp);
-}
-
-/** Higher wins, nulls never win, equal is a tie. */
-function higher(a: number | null, b: number | null): Winner {
-  if (a == null && b == null) return null;
-  if (a == null) return "B";
-  if (b == null) return "A";
-  if (a === b) return "tie";
-  return a > b ? "A" : "B";
-}
-
 function pointsPerMillion(p: FplComparePlayer): number | null {
   const price = p.row.price;
   if (!price) return null;
   return p.row.total_points / price;
 }
 
-function headlineRows(a: FplComparePlayer, b: FplComparePlayer): HeadlineRow[] {
+function headlineRows(a: FplComparePlayer, b: FplComparePlayer): CompareFplRowData[] {
   const ppmA = pointsPerMillion(a);
   const ppmB = pointsPerMillion(b);
 
@@ -155,47 +138,6 @@ function PlayerIdentity({
   );
 }
 
-function Row({ row, cA, cB }: { row: HeadlineRow; cA: string; cB: string }) {
-  // The stat table's dominant-value grammar, unchanged: winner at full
-  // opacity in the player's colour, loser muted, neutral rows mid-white so
-  // neither side reads as suppressed. A third visual language on one page
-  // would make this band look bolted on, which is exactly what it must not be.
-  const aIsWinner = row.winner === "A";
-  const bIsWinner = row.winner === "B";
-  const neutral = row.winner === null || row.winner === "tie";
-
-  const aClass = neutral
-    ? "text-text-primary/65"
-    : aIsWinner
-      ? "text-text-primary"
-      : "text-text-primary/25";
-  const bClass = neutral
-    ? "text-text-primary/65"
-    : bIsWinner
-      ? "text-text-primary"
-      : "text-text-primary/25";
-
-  return (
-    <div className="grid grid-cols-[1fr_110px_1fr] items-center gap-1 px-3 py-2 sm:grid-cols-[1fr_150px_1fr] sm:gap-2 sm:px-4">
-      <div
-        className={`text-center text-[14px] font-black leading-tight tabular-nums ${aClass}`}
-        style={aIsWinner ? { color: cA } : undefined}
-      >
-        {row.aDisplay}
-      </div>
-      <div className="text-center font-mono text-[10px] uppercase leading-tight tracking-wide text-text-primary/45">
-        {row.label}
-      </div>
-      <div
-        className={`text-center text-[14px] font-black leading-tight tabular-nums ${bClass}`}
-        style={bIsWinner ? { color: cB } : undefined}
-      >
-        {row.bDisplay}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Reserves the band's height while it streams, so the heatmap below does not
  * jump when it lands. Roughly the real height rather than exactly: a pairing
@@ -247,11 +189,14 @@ export async function CompareFplSection({ lensIdA, lensIdB, cA, cB }: Props) {
         <PlayerIdentity player={pair.b} colour={cB} align="right" />
       </div>
 
-      <div className="divide-y divide-white/[0.03] border-t border-white/[0.04]">
+      <CompareFplBlockHeading title="Season so far" />
+      <div className="divide-y divide-white/[0.03]">
         {rows.map((row) => (
-          <Row key={row.label} row={row} cA={cA} cB={cB} />
+          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} />
         ))}
       </div>
+
+      <CompareFplClub a={pair.a} b={pair.b} cA={cA} cB={cB} />
     </section>
   );
 }

@@ -67,6 +67,10 @@ export interface FplClubContext {
   xgAgainst: number | null;
   goalsFor: number | null;
   goalsAgainst: number | null;
+  /** Season totals, not per game. The share-of-attack row needs a denominator
+   *  that is a count of goals, not a rate. */
+  goalsForTotal: number | null;
+  goalsAgainstTotal: number | null;
   /** 1–20 among the clubs in the xG table. Derived here, not in SQL. */
   attackRank: number | null;
   defenceRank: number | null;
@@ -168,6 +172,8 @@ function buildClubContext(
     xgAgainst: perGame(xgRow?.xg_against),
     goalsFor: perGame(xgRow?.goals_for),
     goalsAgainst: perGame(xgRow?.goals_against),
+    goalsForTotal: xgRow?.goals_for ?? null,
+    goalsAgainstTotal: xgRow?.goals_against ?? null,
     attackRank:
       xgRow == null
         ? null
