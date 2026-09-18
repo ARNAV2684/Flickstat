@@ -54,7 +54,11 @@ function Bar({
 }) {
   if (!point) {
     return (
-      <div className="flex w-3 flex-col items-center justify-end sm:w-4" aria-label={`${name}: did not feature`}>
+      <div
+        className="flex w-3 flex-col items-center justify-end sm:w-4"
+        role="img"
+        aria-label={`${name}: did not feature`}
+      >
         <span className="font-mono text-[11px] leading-none text-text-primary/25">—</span>
       </div>
     );
@@ -64,12 +68,16 @@ function Bar({
   const height = Math.max(2, Math.round((Math.max(0, point.totalPoints) / max) * BAR_MAX_PX));
   return (
     <div className="flex w-3 flex-col items-center justify-end sm:w-4">
-      <span className="mb-0.5 font-mono text-[10px] leading-none tabular-nums text-text-primary/55">
+      <span
+        className="mb-0.5 font-mono text-[10px] leading-none tabular-nums text-text-primary/55"
+        aria-hidden
+      >
         {point.totalPoints}
       </span>
       <div
         className="w-full rounded-t-[2px]"
         style={{ height, background: colour }}
+        role="img"
         aria-label={`${name}: ${point.totalPoints} points${point.fixtures > 1 ? " across two fixtures" : ""}`}
       />
     </div>
@@ -184,7 +192,7 @@ export function CompareFplForm({
 
       <div className="divide-y divide-white/[0.03]">
         {rows.map((row) => (
-          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} />
+          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} names={[a.row.web_name, b.row.web_name]} />
         ))}
       </div>
     </>

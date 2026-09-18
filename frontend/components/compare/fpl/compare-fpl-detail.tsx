@@ -81,18 +81,20 @@ function Group({
   rows,
   cA,
   cB,
+  names,
 }: {
   title: string;
   rows: CompareFplRowData[];
   cA: string;
   cB: string;
+  names: readonly [string, string];
 }) {
   return (
     <>
       <CompareFplBlockHeading title={title} />
       <div className="divide-y divide-white/[0.03]">
         {rows.map((row) => (
-          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} />
+          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} names={names} />
         ))}
       </div>
     </>
@@ -112,6 +114,7 @@ export function CompareFplDetail({
 }) {
   const ra = a.row;
   const rb = b.row;
+  const names = [ra.web_name, rb.web_name] as const;
 
   const dcA = perNinety(ra.defensive_contribution, ra.minutes);
   const dcB = perNinety(rb.defensive_contribution, rb.minutes);
@@ -223,9 +226,9 @@ export function CompareFplDetail({
         </span>
       </summary>
 
-      <Group title="FPL scoring" rows={scoring} cA={cA} cB={cB} />
-      <Group title="Price & transfers" rows={market} cA={cA} cB={cB} />
-      <Group title="Risk & duty" rows={duty} cA={cA} cB={cB} />
+      <Group title="FPL scoring" rows={scoring} cA={cA} cB={cB} names={names} />
+      <Group title="Price & transfers" rows={market} cA={cA} cB={cB} names={names} />
+      <Group title="Risk & duty" rows={duty} cA={cA} cB={cB} names={names} />
     </details>
   );
 }

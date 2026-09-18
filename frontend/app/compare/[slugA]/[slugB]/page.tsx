@@ -545,6 +545,9 @@ export default async function ComparePage({ params }: PageProps) {
               lensIdB={profileB.lens_player_id}
               cA={cA}
               cB={cB}
+              shareFilename={`flickstat-compare-fpl-${slugA}-vs-${slugB}`}
+              shareTitle={`${profileA.name} vs ${profileB.name} — FPL Head-to-Head`}
+              exportContext={exportContext}
             />
           </Suspense>
 

@@ -116,7 +116,7 @@ export function CompareFplClub({
       />
       <div className="divide-y divide-white/[0.03]">
         {rows.map((row) => (
-          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} />
+          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} names={[a.row.web_name, b.row.web_name]} />
         ))}
       </div>
     </>

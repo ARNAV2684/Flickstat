@@ -66,14 +66,41 @@ export function ordinal(n: number | null): string | null {
   }
 }
 
+/**
+ * What a screen reader hears for one row. The visual row says who wins with
+ * COLOUR AND OPACITY ALONE, which is exactly what must not carry meaning on
+ * its own — so the winner is stated in words here, and the three visual cells
+ * are hidden from assistive tech so the row is not read twice.
+ */
+function spokenRow(row: CompareFplRowData, names: readonly [string, string]): string {
+  const side = (name: string, value: string, sub?: string | null) =>
+    `${name} ${value}${sub ? ` (${sub})` : ""}`;
+  const verdict =
+    row.winner === "A"
+      ? ` ${names[0]} leads.`
+      : row.winner === "B"
+        ? ` ${names[1]} leads.`
+        : row.winner === "tie"
+          ? " Level."
+          : "";
+  return `${row.label}: ${side(names[0], row.aDisplay, row.aSub)}, ${side(
+    names[1],
+    row.bDisplay,
+    row.bSub,
+  )}.${verdict}`;
+}
+
 export function CompareFplRow({
   row,
   cA,
   cB,
+  names,
 }: {
   row: CompareFplRowData;
   cA: string;
   cB: string;
+  /** The two players' names, for the spoken summary. */
+  names: readonly [string, string];
 }) {
   const aIsWinner = row.winner === "A";
   const bIsWinner = row.winner === "B";
@@ -91,8 +118,12 @@ export function CompareFplRow({
       : "text-text-primary/25";
 
   return (
-    <div className="grid grid-cols-[1fr_110px_1fr] items-center gap-1 px-3 py-2 sm:grid-cols-[1fr_150px_1fr] sm:gap-2 sm:px-4">
-      <div className="text-center">
+    <div
+      role="group"
+      aria-label={spokenRow(row, names)}
+      className="grid grid-cols-[1fr_110px_1fr] items-center gap-1 px-3 py-2 sm:grid-cols-[1fr_150px_1fr] sm:gap-2 sm:px-4"
+    >
+      <div className="text-center" aria-hidden>
         <div
           className={`text-[14px] font-black leading-tight tabular-nums ${aClass}`}
           style={aIsWinner ? { color: cA } : undefined}
@@ -106,11 +137,14 @@ export function CompareFplRow({
         )}
       </div>
 
-      <div className="text-center font-mono text-[10px] uppercase leading-tight tracking-wide text-text-primary/45">
+      <div
+        className="text-center font-mono text-[10px] uppercase leading-tight tracking-wide text-text-primary/45"
+        aria-hidden
+      >
         {row.label}
       </div>
 
-      <div className="text-center">
+      <div className="text-center" aria-hidden>
         <div
           className={`text-[14px] font-black leading-tight tabular-nums ${bClass}`}
           style={bIsWinner ? { color: cB } : undefined}
