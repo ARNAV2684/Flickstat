@@ -85,6 +85,30 @@ export interface FplClubContext {
   position: number | null;
 }
 
+/**
+ * One gameweek of one player — Block A. From get_fpl_player_gw_history (0130),
+ * already summed per ROUND, so a double gameweek arrives as one point with
+ * `fixtures: 2` rather than as two points in the same round.
+ *
+ * A round the player did not feature in is ABSENT from the array, not a zero:
+ * a blank gameweek and a goalless one are different facts, and the bars draw
+ * them differently.
+ */
+export interface FplGwPoint {
+  round: number;
+  fixtures: number;
+  totalPoints: number;
+  minutes: number;
+  starts: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  bonus: number;
+  bps: number;
+  xgi: number | null;
+  defensiveContribution: number;
+}
+
 export interface FplComparePlayer {
   lensPlayerId: string;
   elementId: number;
@@ -94,6 +118,8 @@ export interface FplComparePlayer {
   /** The rich row: ICT, scoring counters, price deltas, both trend series. */
   row: FplCandidate;
   club: FplClubContext | null;
+  /** Last up-to-five finished gameweeks, oldest first. See `FplGwPoint`. */
+  history: FplGwPoint[];
 }
 
 export interface FplComparePair {
@@ -110,6 +136,13 @@ export interface FplComparePair {
   event: number;
   /** The fixture run both columns are read over: `event + 1` onwards. */
   events: number[];
+  /**
+   * The gameweeks the form block actually covers, derived from the rows that
+   * CAME BACK rather than from the window asked for. At GW4 a "last 5" window
+   * has four rounds in it, and a label claiming five would divide by the wrong
+   * number. Null when neither player has any history yet.
+   */
+  window: { from: number; to: number; rounds: number[] } | null;
 }
 
 /** How many upcoming fixtures the band reads. */
@@ -121,6 +154,22 @@ interface FplElementLookupRow {
   fpl_code: number;
   position_short: string;
   web_name: string;
+}
+
+interface FplGwHistoryRow {
+  fpl_code: number;
+  round: number;
+  fixtures: number;
+  total_points: number;
+  minutes: number;
+  starts: number;
+  goals_scored: number;
+  assists: number;
+  clean_sheets: number;
+  bonus: number;
+  bps: number;
+  expected_goal_involvements: number | string | null;
+  defensive_contribution: number;
 }
 
 interface FplTeamBridgeRow {
@@ -241,7 +290,7 @@ async function _getFplComparePairCached(
     (_, i) => lastFinished + 1 + i,
   );
 
-  const [pageA, pageB, bridgeRes, xg, form, standings, ticker] = await Promise.all([
+  const [pageA, pageB, bridgeRes, xg, form, standings, ticker, historyRes] = await Promise.all([
     getFplReplacementCandidates({
       position: elA.position_short,
       elementIds: [elA.fpl_element_id],
@@ -263,6 +312,11 @@ async function _getFplComparePairCached(
     getTeamFormTable("EPL"),
     getLeagueStandings("EPL"),
     getFplFixtureTicker(events[0], events[events.length - 1]),
+    // Keyed on fpl_code, NEVER fpl_element_id — passing the element id returns
+    // an empty set rather than an error. See 0130.
+    supabase.rpc("get_fpl_player_gw_history", {
+      p_fpl_codes: [elA.fpl_code, elB.fpl_code],
+    }),
   ]);
 
   const rowA = pageA.rows[0] as FplCandidateRow | undefined;
@@ -275,6 +329,39 @@ async function _getFplComparePairCached(
     throw new Error(`get_fpl_team_bridge failed: ${bridgeRes.error.message}`);
   }
   const bridge = (bridgeRes.data ?? []) as FplTeamBridgeRow[];
+
+  if (historyRes.error) {
+    throw new Error(`get_fpl_player_gw_history failed: ${historyRes.error.message}`);
+  }
+  const historyRows = (historyRes.data ?? []) as FplGwHistoryRow[];
+  const historyFor = (code: number): FplGwPoint[] =>
+    historyRows
+      .filter((h) => Number(h.fpl_code) === Number(code))
+      .map((h) => ({
+        round: h.round,
+        fixtures: h.fixtures,
+        totalPoints: h.total_points,
+        minutes: h.minutes,
+        starts: h.starts,
+        goals: h.goals_scored,
+        assists: h.assists,
+        cleanSheets: h.clean_sheets,
+        bonus: h.bonus,
+        bps: h.bps,
+        // numeric arrives from PostgREST as a string; a null stays null.
+        xgi:
+          h.expected_goal_involvements == null
+            ? null
+            : Number(h.expected_goal_involvements),
+        defensiveContribution: h.defensive_contribution,
+      }))
+      .sort((x, y) => x.round - y.round);
+
+  const rounds = [...new Set(historyRows.map((h) => h.round))].sort((x, y) => x - y);
+  const window =
+    rounds.length === 0
+      ? null
+      : { from: rounds[0], to: rounds[rounds.length - 1], rounds };
 
   // THE RUN IS TRIMMED TO GAMEWEEKS THAT EXIST, for the reason decorate() in
   // fpl-team.ts states: `fixturesForClub` synthesises a blank for any event it
@@ -300,6 +387,7 @@ async function _getFplComparePairCached(
       isClubBlocked: false,
     } as FplCandidate,
     club: buildClubContext(row.fpl_team_code, bridge, xg, form, standings),
+    history: historyFor(el.fpl_code),
   });
 
   return {
@@ -310,6 +398,7 @@ async function _getFplComparePairCached(
       .filter((c): c is FplClubContext => c !== null),
     event: lastFinished,
     events: runEvents,
+    window,
   };
 }
 

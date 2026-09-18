@@ -3,6 +3,7 @@ import { getFplComparePair, type FplComparePlayer } from "@/lib/queries/fpl-comp
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { CompareFplClub } from "./compare-fpl-club";
 import { CompareFplFixtures } from "./compare-fpl-fixtures";
+import { CompareFplForm } from "./compare-fpl-form";
 import {
   CompareFplBlockHeading,
   CompareFplRow,
@@ -196,6 +197,8 @@ export async function CompareFplSection({ lensIdA, lensIdB, cA, cB }: Props) {
           <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} />
         ))}
       </div>
+
+      <CompareFplForm pair={pair} cA={cA} cB={cB} />
 
       <CompareFplFixtures
         a={pair.a}
