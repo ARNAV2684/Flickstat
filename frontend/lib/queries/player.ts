@@ -509,6 +509,7 @@ export interface TeamBadgeInfo {
   name: string;
   normalized_name: string;
   badge_url: string | null;
+  aliases: string[];
 }
 
 /**
@@ -519,14 +520,19 @@ async function _getTeamsForBadgesCached(): Promise<TeamBadgeInfo[]> {
   cacheLife("max");
   cacheTag("player");
 
-  const { data, error } = await supabase.rpc("get_league_standings");
+  // Every club in every league, with the names each provider uses for it.
+  // This used to read get_league_standings(), which defaults to EPL, so La
+  // Liga pages resolved opponents against Premier League clubs only and every
+  // match chip fell back to a letter.
+  const { data, error } = await supabase.rpc("get_team_badges");
 
   if (error) throw new Error(`getTeamsForBadges RPC failed: ${error.message}`);
 
-  return (data ?? []).map((row: { team_name: string; normalized_name: string; badge_url: string | null }) => ({
-    name: row.team_name,
+  return (data ?? []).map((row: TeamBadgeInfo) => ({
+    name: row.name,
     normalized_name: row.normalized_name,
     badge_url: row.badge_url,
+    aliases: row.aliases ?? [],
   }));
 }
 

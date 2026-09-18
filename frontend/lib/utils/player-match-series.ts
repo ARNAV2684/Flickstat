@@ -1,5 +1,6 @@
 import type { PassEvent, DefensiveAction, GoalkeeperEvent, TouchEvent } from "@/types/player";
 import type { Shot } from "@/types/feed";
+import { findTeam, isSameTeam, type TeamBadge } from "@/lib/utils/team-badge";
 
 /**
  * Per-match series for the Key Numbers "Last 5" sparkline.
@@ -21,6 +22,9 @@ export interface MatchRef {
   date: string;
   /** Opponent short code for the sparkline axis, e.g. "CHE". */
   code: string;
+  /** Opponent badge, when the club resolves. */
+  badgeUrl: string | null;
+  opponent: string;
   isHome: boolean;
 }
 
@@ -182,6 +186,7 @@ function sumBy<T extends MatchStamp>(
 export function buildPlayerMatchSeries(
   sources: MatchEventSources,
   teamName: string | null,
+  teams: TeamBadge[] = [],
 ): PlayerMatchSeries {
   // Appearance list = union of every event array. Touch events alone would
   // usually do it (everyone who plays touches the ball), but the union keeps
@@ -198,11 +203,18 @@ export function buildPlayerMatchSeries(
   for (const s of stamps) {
     const key = matchKey(s);
     if (key == null || seen.has(key)) continue;
-    const isHome = s.home_team === teamName;
+    // Not an exact string compare: the player's club is the Transfermarkt
+    // name ("FC Barcelona") and events carry WhoScored's ("Barcelona"), so it
+    // called every match an away game and listed Barcelona as Raphinha's
+    // opponent. isSameTeam resolves both through the club's provider aliases.
+    const isHome = isSameTeam(s.home_team, teamName, teams);
+    const opponent = isHome ? s.away_team! : s.home_team!;
     seen.set(key, {
       key,
       date: s.match_date!,
-      code: opponentCode(isHome ? s.away_team! : s.home_team!),
+      code: opponentCode(opponent),
+      badgeUrl: findTeam(opponent, teams)?.badge_url ?? null,
+      opponent,
       isHome,
     });
   }
@@ -257,6 +269,9 @@ export function buildPlayerMatchSeries(
 export interface LastFive {
   values: number[];
   codes: string[];
+  /** Opponent badge per point, aligned with `codes`; null falls back to the code. */
+  badges: (string | null)[];
+  opponents: string[];
   isRate: boolean;
 }
 
@@ -282,6 +297,8 @@ export function lastFive(
   return {
     values: window as number[],
     codes: built.matches.slice(-LAST_N).map((m) => m.code),
+    badges: built.matches.slice(-LAST_N).map((m) => m.badgeUrl),
+    opponents: built.matches.slice(-LAST_N).map((m) => m.opponent),
     isRate: series.isRate,
   };
 }
