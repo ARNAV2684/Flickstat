@@ -1,4 +1,4 @@
-import type { FplPillFixture } from "@/lib/queries/fpl-team";
+import type { FplPillFixture } from "@/lib/utils/fpl-fixtures";
 
 /**
  * The next few fixtures for a player's club, as FPL's own difficulty strip.
