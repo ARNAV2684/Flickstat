@@ -78,7 +78,14 @@ export async function POST(request: NextRequest) {
 
     for (const tag of tags) {
       if (isValidTag(tag)) {
-        revalidateTag(tag, "max");
+        // { expire: 0 }, NOT "max". "max" is stale-while-revalidate: the first
+        // visitor after a pipeline run is served the OLD page while the new one
+        // builds in the background. For a match that means a finished game still
+        // shows the pre-match preview until someone happens to reload -- seen on
+        // Leeds v Newcastle (14 Sep 2026). This endpoint is only called when data
+        // has actually landed, so the next request should wait for the fresh
+        // render instead. Next's docs recommend exactly this for webhooks.
+        revalidateTag(tag, { expire: 0 });
         revalidated.push(tag);
       } else {
         skipped.push(tag);
