@@ -1,4 +1,5 @@
 import type { PlayerProfile, PlayerEventStats, PositionCategory, RadarData } from "@/types/player";
+import type { TeamBadge } from "@/lib/utils/team-badge";
 import { formatStat } from "@/lib/utils/stats";
 import {
   buildPlayerMatchSeries,
@@ -32,6 +33,8 @@ interface KeyStat {
 }
 
 interface KeyStatsStripProps {
+  /** Clubs with badges + provider aliases, for the Last-5 opponent badges. */
+  teams?: TeamBadge[];
   player: PlayerProfile;
   positionCategory: PositionCategory;
   eventStats: PlayerEventStats | null;
@@ -235,7 +238,7 @@ function readFor(
   return `Below the positional median — ${Math.round(p)}% of ${peerLabel} rank lower.`;
 }
 
-export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour, radarData, minutesFloor, matchEvents, title }: KeyStatsStripProps) {
+export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour, radarData, minutesFloor, matchEvents, title, teams = [] }: KeyStatsStripProps) {
   let stats: KeyStat[];
 
   switch (positionCategory) {
@@ -264,7 +267,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
   // the player has actually played LAST_N matches, so early in a season (or
   // for a fringe player) the sparkline column simply doesn't render — a
   // two-match "trend" is noise, not form.
-  const built = matchEvents ? buildPlayerMatchSeries(matchEvents, player.team_name) : null;
+  const built = matchEvents ? buildPlayerMatchSeries(matchEvents, player.team_name, teams) : null;
 
   const tiles: KeyStatTile[] = stats.map((s) => {
     const ranked = resolvePercentile(radarData, s.pctKey);

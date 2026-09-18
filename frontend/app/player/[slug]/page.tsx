@@ -330,6 +330,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           radarData={radarData}
           minutesFloor={minutesFloor}
           matchEvents={{ shots, passes, defensiveActions, gkEvents, touchEvents }}
+          teams={teams}
         />
 
         {/* Flickstat Grade — the headline verdict, so it sits above the

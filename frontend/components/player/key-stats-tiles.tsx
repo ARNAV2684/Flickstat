@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import type { LastFive } from "@/lib/utils/player-match-series";
 import { KeyStatsScroller } from "./key-stats-scroller";
 
@@ -137,12 +138,26 @@ function LastFiveChart({ data, colour }: { data: LastFive; colour: string }) {
           </svg>
 
           <div
-            className="flex justify-between font-mono text-[10px]"
+            className="flex justify-between items-center font-mono text-[10px] h-[18px]"
             style={{ color: "rgba(var(--fs-ink-rgb),0.3)" }}
           >
-            {data.codes.map((code, i) => (
-              <span key={`${code}-${i}`}>{code}</span>
-            ))}
+            {data.codes.map((code, i) => {
+              const badge = data.badges[i];
+              const label = data.opponents[i] ?? code;
+              return badge ? (
+                <Image
+                  key={`${code}-${i}`}
+                  src={badge}
+                  alt={label}
+                  title={label}
+                  width={18}
+                  height={18}
+                  className="object-contain shrink-0"
+                />
+              ) : (
+                <span key={`${code}-${i}`}>{code}</span>
+              );
+            })}
           </div>
         </div>
       </div>
