@@ -1,5 +1,8 @@
 import { FplFixturePill } from "@/components/fantasy/fpl-fixture-pill";
-import type { FplClubContext, FplComparePlayer } from "@/lib/queries/fpl-compare";
+import type {
+  FplClubContext,
+  FplComparePlayer,
+} from "@/lib/queries/fpl-compare";
 import { meanDifficulty, meanOpponent } from "@/lib/utils/fpl-stats";
 import {
   CompareFplBlockHeading,
@@ -61,12 +64,15 @@ export function CompareFplFixtures({
   clubs,
   cA,
   cB,
+  neutral = false,
 }: {
   a: FplComparePlayer;
   b: FplComparePlayer;
   clubs: FplClubContext[];
   cA: string;
   cB: string;
+  /** Avoid naming the game in copy — the signed-out /fantasy preview. */
+  neutral?: boolean;
 }) {
   const byCode = new Map(clubs.map((c) => [c.fplTeamCode, c]));
   const pick = (lens: Lens) => (code: number) => {
@@ -122,8 +128,12 @@ export function CompareFplFixtures({
         title="Next fixtures"
         blurb={
           sameLens
-            ? `Both read against ${lensNote(lensA)} — a ${a.position} lives or dies by it. FDR is FPL's own, unaltered.`
-            : `Each column is read against the half of its opponents that pays it: ${a.position} against ${lensNote(lensA)}, ${b.position} against ${lensNote(lensB)}. The two numbers are therefore not comparable — FDR beside them is.`
+            ? neutral
+              ? `Both read against ${lensNote(lensA)}, which is what a ${a.position} lives or dies by. FDR is the game's own, unaltered.`
+              : `Both read against ${lensNote(lensA)} — a ${a.position} lives or dies by it. FDR is FPL's own, unaltered.`
+            : neutral
+              ? `Each column is read against the half of its opponents that pays it: ${a.position} against ${lensNote(lensA)}, ${b.position} against ${lensNote(lensB)}. The two numbers are therefore not comparable, but the FDR beside them is.`
+              : `Each column is read against the half of its opponents that pays it: ${a.position} against ${lensNote(lensA)}, ${b.position} against ${lensNote(lensB)}. The two numbers are therefore not comparable — FDR beside them is.`
         }
       />
 
@@ -138,7 +148,13 @@ export function CompareFplFixtures({
 
       <div className="divide-y divide-white/[0.03]">
         {rows.map((row) => (
-          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} names={[a.row.web_name, b.row.web_name]} />
+          <CompareFplRow
+            key={row.label}
+            row={row}
+            cA={cA}
+            cB={cB}
+            names={[a.row.web_name, b.row.web_name]}
+          />
         ))}
       </div>
     </>

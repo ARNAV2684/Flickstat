@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getProfile, getUser } from "@/lib/auth/dal";
+import { FantasyShowcase } from "@/components/fantasy/showcase/fantasy-showcase";
 
 /**
  * Fantasy — a signpost for signed-in users, the pitch for everyone else.
@@ -29,10 +30,13 @@ import { getProfile, getUser } from "@/lib/auth/dal";
  * any of the copy is worth showing. Hence one boundary around everything, with
  * a fallback that commits to no content.
  *
- * Deliberately says nothing about WHEN. Every dated promise on the old leagues
- * index ("Coming Q3 2026", "Researching") was a guess that quietly went stale,
- * and this page would age the same way. It says what it will do and that it is
- * being built; that is all we can stand behind.
+ * THE PITCH IS A CAROUSEL OF THE REAL THING. A squad on the pitch, a
+ * head-to-head and a player dossier, rendered from live data by the same
+ * components a signed-in manager gets — see `FantasyShowcase`. It replaced an
+ * "in progress" placeholder once the tools behind the gate were built.
+ *
+ * NO GAME BRAND NAME ON THIS PAGE, by decision: the copy describes what the
+ * tools do, never whose fantasy game they serve.
  *
  * noindex because there is nothing here worth ranking, and an indexed empty
  * page is worse than no page.
@@ -40,24 +44,9 @@ import { getProfile, getUser } from "@/lib/auth/dal";
 export const metadata: Metadata = {
   title: "Fantasy | FlickStat",
   description:
-    "Fantasy tools for the Premier League — squad suggestions built on the same data behind the rest of FlickStat.",
+    "Fantasy football tools built on the same data behind the rest of FlickStat: your squad, head-to-heads and every player in detail.",
   robots: { index: false },
 };
-
-const PLANNED = [
-  {
-    title: "Suggestions, not predictions",
-    body: "Where the numbers disagree with the crowd — a defender whose underlying volume says more than his price does.",
-  },
-  {
-    title: "Every route to points",
-    body: "A full-back scores differently from a centre-back: assists, clean sheets and defensive contributions are not one profile.",
-  },
-  {
-    title: "Your own squad",
-    body: "Bring your team in and get suggestions against the players you actually own, not a generic top ten.",
-  },
-];
 
 export default function FantasyPage() {
   return (
@@ -72,12 +61,12 @@ export default function FantasyPage() {
  *
  * COMMITS TO NO CONTENT ON PURPOSE. A signed-in user is about to be redirected
  * away, so anything rendered here is something they see and then lose — and
- * "Fantasy is being built" flashing at a user who has a squad linked is worse
+ * the signed-out pitch flashing at a user who has a squad linked is worse
  * than a blank moment. It keeps only the outer spacing, so a signed-out user
  * gets no layout jump when the pitch resolves into the same box.
  */
 function PitchFallback() {
-  return <main className="mx-auto max-w-lg px-4 py-16 md:max-w-2xl md:px-8" />;
+  return <main className="mx-auto max-w-lg px-4 py-14 md:max-w-5xl md:px-8" />;
 }
 
 /**
@@ -102,18 +91,18 @@ async function FantasyGate() {
 /** The signed-out pitch. Never reached by a signed-in user — see FantasyGate. */
 function FantasyPitch() {
   return (
-    <main className="mx-auto max-w-lg px-4 py-16 md:max-w-2xl md:px-8">
+    <main className="mx-auto max-w-lg px-4 py-14 md:max-w-5xl md:px-8">
       <div className="text-center">
-        <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-accent/70">
-          In progress
+        <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[2.5px] text-accent/80">
+          Fantasy
         </p>
-        <h1 className="mb-3 text-[26px] font-black tracking-tight text-text-primary/90 md:text-[32px]">
-          Fantasy is being built
+        <h1 className="mb-3 text-[28px] font-black tracking-tight text-text-primary/90 md:text-[40px]">
+          Fantasy, decided by data
         </h1>
-        <p className="mx-auto max-w-md text-[14px] leading-relaxed text-text-primary/45">
-          Premier League fantasy tools, built on the same shot maps, xG and
-          Flickstat Grades behind the rest of the site. It is not ready yet, and
-          we would rather ship it right than early.
+        <p className="mx-auto max-w-xl text-[14px] leading-relaxed text-text-primary/50 md:text-[15px]">
+          Your squad, the players you are weighing up and the fixtures ahead,
+          read through the same xG, shot maps and Flickstat Grades behind the
+          rest of the site. Suggestions, never predictions.
         </p>
 
         <div className="mt-7">
@@ -121,23 +110,20 @@ function FantasyPitch() {
         </div>
       </div>
 
-      <ul className="mt-10 space-y-3">
-        {PLANNED.map((item) => (
-          <li
-            key={item.title}
-            className="rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.015] p-4"
-          >
-            <h2 className="mb-1 text-[13px] font-bold text-text-primary/80">
-              {item.title}
-            </h2>
-            <p className="text-[13px] leading-relaxed text-text-primary/40">
-              {item.body}
-            </p>
-          </li>
-        ))}
-      </ul>
+      {/* Its own boundary: the headline and the button paint immediately, and
+          the carousel streams in beneath them. The fallback holds roughly the
+          carousel's height so the page does not jump when it lands. */}
+      <div className="mt-12">
+        <Suspense fallback={<div className="h-[560px] md:h-[520px]" />}>
+          <FantasyShowcase />
+        </Suspense>
+      </div>
 
-      <div className="mt-10 text-center">
+      <div className="mt-12 text-center">
+        <ConnectCta />
+      </div>
+
+      <div className="mt-8 text-center">
         <Link
           href="/"
           className="inline-block rounded-lg border border-text-primary/[0.08] px-4 py-2 text-[13px] font-semibold text-text-primary/50 transition-colors hover:border-text-primary/[0.14] hover:text-text-primary/80"
@@ -149,23 +135,6 @@ function FantasyPitch() {
   );
 }
 
-/**
- * The CTA into the connect flow. ONE STATE NOW, WHERE THERE USED TO BE THREE.
- *
- * The "Change your team" and "Connected · ID …" variants are gone because they
- * were only ever shown to a signed-in user, and a signed-in user no longer
- * reaches this page — `FantasyGate` redirects them first. Leaving the branches
- * in would have been dead code that reads like live behaviour, which is the
- * kind of thing someone later trusts and debugs against. Changing a linked
- * team is still reachable: /fantasy/connect renders the current id and takes a
- * new one.
- *
- * It points at /fantasy/connect rather than /login — the middleware bounces
- * the user to /login with `next` set, so they land back on the form after
- * signing in instead of on the home page having forgotten what they were
- * doing. Sending them to /login directly from here would work too, but it puts
- * the sign-in ask before the thing they asked for.
- */
 function ConnectCta() {
   return (
     <div className="flex flex-col items-center gap-2">
@@ -173,10 +142,10 @@ function ConnectCta() {
         href="/fantasy/connect"
         className="inline-block rounded-lg bg-text-primary px-6 py-3 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90"
       >
-        Connect your FPL team
+        Connect your team
       </Link>
-      <p className="text-[12px] text-text-primary/35">
-        Takes a sign-in and your FPL team ID.
+      <p className="text-[12px] text-text-primary/40">
+        Takes a sign-in and your team ID.
       </p>
     </div>
   );
