@@ -15,20 +15,25 @@ const nextConfig: NextConfig = {
      but we cache at the function level via 'use cache' + cacheLife(). */
   cacheComponents: true,
 
-  /* Build-time throttle for prerendering.
+  /* Prerender resilience.
 
-     Our pages read Supabase at build, and a full prerender fans out far more
-     parallel reads than the project's compute can answer: PostgREST starts
-     returning 500s and queries get killed by the `anon` role's 3s statement
-     timeout, which fails the whole build. The queries themselves are fast
-     (the WC player-events read that broke the build is 63ms in isolation), so
-     this is queueing, not slow SQL.
+     Builds were failing wherever a prerendered page read Supabase. The cause
+     was not SQL and not page count: the project was running on NANO compute,
+     where 24 concurrent calls to a 2ms query each took 15 SECONDS, queued at
+     the API layer. Next allows a cache entry 50 seconds to fill during
+     prerender (hard-coded), so queued reads that would have succeeded blew
+     past it and failed the build.
 
-     Halving the concurrency keeps the fan-out inside what the database can
-     serve, and one retry absorbs the occasional transient 500 rather than
-     throwing away a ten-minute build. */
+     Moving the instance to MICRO took that same 24-way test from 15.3s to
+     1.27s, so no concurrency throttle is needed here any more. The retry stays
+     as cheap insurance: a transient 500 costs one page retry instead of a
+     ten-minute build.
+
+     If builds ever start timing out again, check the instance size FIRST.
+     staticGenerationMaxConcurrency (per worker) and
+     staticGenerationMinPagesPerWorker (worker count) are the knobs to throttle
+     with, but they treat the symptom. */
   experimental: {
-    staticGenerationMaxConcurrency: 4,
     staticGenerationRetryCount: 2,
   },
 
