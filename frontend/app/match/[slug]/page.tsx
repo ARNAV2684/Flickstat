@@ -28,7 +28,7 @@ import { MatchPreview } from "@/components/match/match-preview";
 import { XgBar } from "@/components/match/xg-bar";
 import { KeyEventsTimeline } from "@/components/match/key-events-timeline";
 import { ShotMap } from "@/components/match/shot-map";
-import { MatchMomentum } from "@/components/match/match-momentum";
+import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
 import { FormationDisplay } from "@/components/match/formation-display";
 import { FlankAttack } from "@/components/match/flank-attack";
@@ -303,25 +303,21 @@ export default async function MatchPage({ params }: PageProps) {
                   </Shareable>
                 )}
 
-                {/* Match momentum */}
+                {/* Match momentum — territory tide. Not Shareable-wrapped: a
+                    PNG of a playback card only captures one frame, so sharing
+                    waits until we can export the animation itself. */}
                 {(shots.length > 0 || keyEvents.length > 0) && (
-                  <Shareable
-                    filename={`flickstat-momentum-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
-                    shareTitle={`${match.home_team} vs ${match.away_team} — Match Momentum`}
-                    exportContext={matchExportContext}
-                  >
-                    <MatchMomentum
-                      shots={shots}
-                      keyEvents={keyEvents}
-                      momentumEvents={momentumEvents}
-                      homeTeam={match.home_team}
-                      awayTeam={match.away_team}
-                      homeBadge={match.home_badge_url}
-                      awayBadge={match.away_badge_url}
-                      homeColour={homeColour}
-                      awayColour={awayColour}
-                    />
-                  </Shareable>
+                  <MatchMomentumTide
+                    shots={shots}
+                    keyEvents={keyEvents}
+                    momentumEvents={momentumEvents}
+                    homeTeam={match.home_team}
+                    awayTeam={match.away_team}
+                    homeBadge={match.home_badge_url}
+                    awayBadge={match.away_badge_url}
+                    homeColour={vizHomeColour}
+                    awayColour={vizAwayColour}
+                  />
                 )}
 
                 {/* xG bar */}
