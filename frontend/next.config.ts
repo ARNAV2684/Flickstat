@@ -15,6 +15,23 @@ const nextConfig: NextConfig = {
      but we cache at the function level via 'use cache' + cacheLife(). */
   cacheComponents: true,
 
+  /* Build-time throttle for prerendering.
+
+     Our pages read Supabase at build, and a full prerender fans out far more
+     parallel reads than the project's compute can answer: PostgREST starts
+     returning 500s and queries get killed by the `anon` role's 3s statement
+     timeout, which fails the whole build. The queries themselves are fast
+     (the WC player-events read that broke the build is 63ms in isolation), so
+     this is queueing, not slow SQL.
+
+     Halving the concurrency keeps the fan-out inside what the database can
+     serve, and one retry absorbs the occasional transient 500 rather than
+     throwing away a ten-minute build. */
+  experimental: {
+    staticGenerationMaxConcurrency: 4,
+    staticGenerationRetryCount: 2,
+  },
+
   /* Iframe-embedding policy. The portfolio sites (arnav.works and
      arnav2684.github.io) embed the Flickstat hub in an iframe; allow them to
      frame us, and block every OTHER origin — clickjacking protection for the

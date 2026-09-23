@@ -29,8 +29,11 @@ import { lightenIfVisible } from "@/lib/utils/match-colors";
 const NEUTRAL = "#9ca3af";
 
 /** Prerender all 104 match numbers (stable FIFA 1–104). */
+// LAZY / ON-DEMAND ISR: prebuild ONE match page, the other 103 render on first visit
+// and cache (cacheLife "max"). Full prebuild made every deploy re-render the whole
+// finished tournament. `dynamicParams` stays default true.
 export async function generateStaticParams() {
-  return Array.from({ length: 104 }, (_, i) => ({ match_no: `${i + 1}` }));
+  return [{ match_no: "1" }];
 }
 
 export async function generateMetadata({

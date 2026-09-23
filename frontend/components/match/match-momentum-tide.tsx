@@ -236,7 +236,6 @@ export function MatchMomentumTide({
 
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [tilted, setTilted] = useState(true);
   const [toast, setToast] = useState<Goal | null>(null);
 
   const playingRef = useRef(false);
@@ -599,12 +598,11 @@ export function MatchMomentumTide({
       <style>{`
         @keyframes mmt-bump { 0% { transform: scale(1.55); } 100% { transform: scale(1); } }
         .mmt-bump { animation: mmt-bump .6s cubic-bezier(.2,.9,.3,1.3); }
-        .mmt-tilt { transition: transform .8s cubic-bezier(.4,0,.2,1); transform-origin: 50% 60%; }
-        .mmt-tilt.on { transform: rotateX(32deg) scale(.94); }
+        .mmt-tilt { transform: rotateX(32deg) scale(.94); transform-origin: 50% 60%; }
         .mmt-toast { transition: opacity .35s, transform .35s cubic-bezier(.2,.9,.3,1.2); }
-        @media (max-width: 560px) { .mmt-tilt.on { transform: rotateX(24deg) scale(.96); } }
+        @media (max-width: 560px) { .mmt-tilt { transform: rotateX(24deg) scale(.96); } }
         @media (prefers-reduced-motion: reduce) {
-          .mmt-tilt, .mmt-toast { transition: none; }
+          .mmt-toast { transition: none; }
           .mmt-bump { animation: none; }
         }
       `}</style>
@@ -690,7 +688,7 @@ export function MatchMomentumTide({
           </span>
         </div>
 
-        <div className={`mmt-tilt${tilted ? " on" : ""}`}>
+        <div className="mmt-tilt">
           <svg
             viewBox={`0 0 ${W} ${H}`}
             className="block h-auto w-full overflow-visible rounded-[10px]"
@@ -943,18 +941,6 @@ export function MatchMomentumTide({
           className="h-9 rounded-full border border-text-primary/10 bg-text-primary/[0.03] px-3.5 font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-text-primary/75 transition-colors hover:border-text-primary/25 hover:text-text-primary"
         >
           {speed}x
-        </button>
-        <button
-          type="button"
-          onClick={() => setTilted((v) => !v)}
-          aria-pressed={tilted}
-          className={`h-9 rounded-full border px-3.5 font-mono text-[10px] font-bold uppercase tracking-[1.5px] transition-colors ${
-            tilted
-              ? "border-text-primary/20 bg-text-primary/[0.08] text-text-primary"
-              : "border-text-primary/10 bg-text-primary/[0.03] text-text-primary/75 hover:border-text-primary/25 hover:text-text-primary"
-          }`}
-        >
-          3D
         </button>
       </div>
 
