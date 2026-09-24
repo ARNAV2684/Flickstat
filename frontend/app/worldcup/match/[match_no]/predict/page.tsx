@@ -21,9 +21,9 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** Prerender all 104 match numbers, mirroring the parent match route. */
+/** Prebuild one, mirroring the parent match route; the rest render on first visit. */
 export async function generateStaticParams() {
-  return Array.from({ length: 104 }, (_, i) => ({ match_no: `${i + 1}` }));
+  return [{ match_no: "1" }];
 }
 
 export default function PredictPage({

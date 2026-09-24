@@ -19,9 +19,16 @@ interface PageProps {
 
 const ACCENT_FALLBACK = "#FF4F38";
 
+// LAZY / ON-DEMAND ISR, same pattern as the PL routes (see app/match/[slug]/page.tsx
+// and RENDERING_STRATEGY_PLAN.md Part A). The tournament is over, so these 48 nation
+// pages are an archive: prebuild ONE at deploy and let the rest render on first visit
+// and cache forever (cacheLife "max"), refreshed by the "wc" revalidate tag.
+// Prebuilding all of them meant ~48 heavy reads on every deploy, which is what tips the
+// build over when the database is under pressure. `dynamicParams` stays default true,
+// so every nation still resolves.
 export async function generateStaticParams() {
   const slugs = await getAllWcTeamSlugs();
-  return slugs.map((slug) => ({ slug }));
+  return slugs.slice(0, 1).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

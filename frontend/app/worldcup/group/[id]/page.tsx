@@ -10,8 +10,14 @@ import { WcGroupTeamOfTheGroup } from "@/components/wc/wc-group-team-of-the-grou
 
 const GROUP_IDS = "abcdefghijkl".split("");
 
+// LAZY / ON-DEMAND ISR, completing the cold-storage treatment the rest of the
+// finished tournament already has. Each group page pulls standings, fixtures
+// and a team-of-the-group lineup, so prebuilding all twelve fires the heaviest
+// World Cup reads in one burst, which is what the build kept dying on. One is
+// prebuilt; the other eleven render on first visit and cache (cacheLife "max").
+// dynamicParams stays default true, so every group still resolves.
 export async function generateStaticParams() {
-  return GROUP_IDS.map((id) => ({ id }));
+  return GROUP_IDS.slice(0, 1).map((id) => ({ id }));
 }
 
 export async function generateMetadata({

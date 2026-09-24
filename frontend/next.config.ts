@@ -15,6 +15,28 @@ const nextConfig: NextConfig = {
      but we cache at the function level via 'use cache' + cacheLife(). */
   cacheComponents: true,
 
+  /* Prerender resilience.
+
+     Builds were failing wherever a prerendered page read Supabase. The cause
+     was not SQL and not page count: the project was running on NANO compute,
+     where 24 concurrent calls to a 2ms query each took 15 SECONDS, queued at
+     the API layer. Next allows a cache entry 50 seconds to fill during
+     prerender (hard-coded), so queued reads that would have succeeded blew
+     past it and failed the build.
+
+     Moving the instance to MICRO took that same 24-way test from 15.3s to
+     1.27s, so no concurrency throttle is needed here any more. The retry stays
+     as cheap insurance: a transient 500 costs one page retry instead of a
+     ten-minute build.
+
+     If builds ever start timing out again, check the instance size FIRST.
+     staticGenerationMaxConcurrency (per worker) and
+     staticGenerationMinPagesPerWorker (worker count) are the knobs to throttle
+     with, but they treat the symptom. */
+  experimental: {
+    staticGenerationRetryCount: 2,
+  },
+
   /* Iframe-embedding policy. The portfolio sites (arnav.works and
      arnav2684.github.io) embed the Flickstat hub in an iframe; allow them to
      frame us, and block every OTHER origin — clickjacking protection for the

@@ -1,0 +1,12 @@
+-- 0131: give `anon` the same 8s statement budget `authenticated` already has.
+--
+-- Every page read on the site runs as `anon`, including the reads a production
+-- build makes while prerendering. A full prerender fans out far more parallel
+-- requests than the instance can answer at once, so requests queue, and queued
+-- time counts toward statement_timeout. At 3s that killed ~19 queries per build
+-- and failed it outright.
+--
+-- The cap is a safety net against a runaway query, not a performance knob, and
+-- 8s is what a signed-in user's identical read already gets. Raising it removes
+-- the cliff; migration 0132 removes the reason they were slow in the first place.
+alter role anon set statement_timeout = '8s';
