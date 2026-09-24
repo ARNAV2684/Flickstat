@@ -112,7 +112,31 @@ function Shell({
   );
 }
 
-function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
+/**
+ * The dossier itself, without the panel's data plumbing — exported so the
+ * signed-out /fantasy carousel can preview it with real data.
+ *
+ * `showReplacements` defaults to true, which is exactly the panel's behaviour.
+ * The preview turns it off because `FplSeeReplacementsButton` reads the team
+ * page's selection context, which does not exist anywhere else and would throw.
+ */
+export function FplDossierBody({
+  dossier,
+  showReplacements = true,
+}: {
+  dossier: FplPlayerDossier;
+  showReplacements?: boolean;
+}) {
+  return <Dossier dossier={dossier} showReplacements={showReplacements} />;
+}
+
+function Dossier({
+  dossier,
+  showReplacements = true,
+}: {
+  dossier: FplPlayerDossier;
+  showReplacements?: boolean;
+}) {
   const { row, player } = dossier;
   const fullName = row.player_name ?? row.web_name;
   const { spine, block } = dossierLayout(row.position_short);
@@ -228,7 +252,7 @@ function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
           Everything above it came from one cached read; the table costs a
           squad merge and two band queries, so it waits to be asked for. See
           the button, and `FplSelectionProvider` for the flag it sets. */}
-      <FplSeeReplacementsButton playerName={row.web_name} />
+      {showReplacements && <FplSeeReplacementsButton playerName={row.web_name} />}
     </Shell>
   );
 }
