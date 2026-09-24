@@ -51,10 +51,17 @@ interface Props {
   /** The same two colours the radar and the stat table already resolved. */
   cA: string;
   cB: string;
-  /** Passed straight to `Shareable`, matching the radar and the stat table. */
-  shareFilename: string;
-  shareTitle: string;
-  exportContext: ReactNode;
+  /** Passed straight to `Shareable`, matching the radar and the stat table.
+   *  Required unless `preview` is set. */
+  shareFilename?: string;
+  shareTitle?: string;
+  exportContext?: ReactNode;
+  /**
+   * Render as a static preview (the signed-out /fantasy carousel): no share
+   * button, no collapsed detail, and a neutral heading — that page is kept
+   * free of the game's brand name, which this band otherwise carries.
+   */
+  preview?: boolean;
 }
 
 function pointsPerMillion(p: FplComparePlayer): number | null {
@@ -180,6 +187,7 @@ export async function CompareFplSection({
   shareFilename,
   shareTitle,
   exportContext,
+  preview = false,
 }: Props) {
   const pair = await getFplComparePair(lensIdA, lensIdB);
   if (!pair) return null;
@@ -194,70 +202,78 @@ export async function CompareFplSection({
   // The export captures what is on screen, so the collapsed "More FPL detail"
   // stays out of it — the PNG is the argument (form, fixtures, club), which is
   // what anyone sharing a head-to-head is sharing.
+  const band = (
+    <section
+      aria-labelledby="compare-fpl-heading"
+      className="overflow-hidden rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018]"
+    >
+      <div className="border-b border-white/[0.04] px-3 py-3 sm:px-4">
+        <h2
+          id="compare-fpl-heading"
+          className="font-mono text-[12px] font-semibold uppercase tracking-widest text-text-primary/70"
+        >
+          {preview ? "Head to head" : "Fantasy Premier League"}
+        </h2>
+        <p className="mt-1 text-[12px] leading-relaxed text-text-primary/45">
+          {preview
+            ? `Which of these two to own, after gameweek ${pair.event}.`
+            : `Which of these two to own — after gameweek ${pair.event}.`}
+          {crossPosition && (
+            <>
+              {" "}
+              They are registered in different positions ({
+                pair.a.position
+              } and {pair.b.position}), so the game scores them differently.
+            </>
+          )}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 px-2 py-3 sm:gap-3 sm:px-3">
+        <PlayerIdentity player={pair.a} colour={cA} align="left" />
+        <PlayerIdentity player={pair.b} colour={cB} align="right" />
+      </div>
+
+      <CompareFplBlockHeading title="Season so far" />
+      <div className="divide-y divide-white/[0.03]">
+        {rows.map((row) => (
+          <CompareFplRow
+            key={row.label}
+            row={row}
+            cA={cA}
+            cB={cB}
+            names={[pair.a.row.web_name, pair.b.row.web_name]}
+          />
+        ))}
+      </div>
+
+      <CompareFplForm pair={pair} cA={cA} cB={cB} />
+
+      <CompareFplFixtures
+        a={pair.a}
+        b={pair.b}
+        clubs={pair.clubs}
+        cA={cA}
+        cB={cB}
+        neutral={preview}
+      />
+
+      <CompareFplClub a={pair.a} b={pair.b} cA={cA} cB={cB} neutral={preview} />
+
+      {!preview && <CompareFplDetail a={pair.a} b={pair.b} cA={cA} cB={cB} />}
+    </section>
+  );
+
+  if (preview) return band;
+
   return (
     <Shareable
-      filename={shareFilename}
+      filename={shareFilename ?? "flickstat-compare-fpl"}
       shareTitle={shareTitle}
       bgColor="#0a0a0a"
       exportContext={exportContext}
     >
-      <section
-        aria-labelledby="compare-fpl-heading"
-        className="overflow-hidden rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018]"
-      >
-        <div className="border-b border-white/[0.04] px-3 py-3 sm:px-4">
-          <h2
-            id="compare-fpl-heading"
-            className="font-mono text-[12px] font-semibold uppercase tracking-widest text-text-primary/70"
-          >
-            Fantasy Premier League
-          </h2>
-          <p className="mt-1 text-[12px] leading-relaxed text-text-primary/45">
-            Which of these two to own — after gameweek {pair.event}.
-            {crossPosition && (
-              <>
-                {" "}
-                They are registered in different positions ({
-                  pair.a.position
-                }{" "}
-                and {pair.b.position}), so the game scores them differently.
-              </>
-            )}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 px-2 py-3 sm:gap-3 sm:px-3">
-          <PlayerIdentity player={pair.a} colour={cA} align="left" />
-          <PlayerIdentity player={pair.b} colour={cB} align="right" />
-        </div>
-
-        <CompareFplBlockHeading title="Season so far" />
-        <div className="divide-y divide-white/[0.03]">
-          {rows.map((row) => (
-            <CompareFplRow
-              key={row.label}
-              row={row}
-              cA={cA}
-              cB={cB}
-              names={[pair.a.row.web_name, pair.b.row.web_name]}
-            />
-          ))}
-        </div>
-
-        <CompareFplForm pair={pair} cA={cA} cB={cB} />
-
-        <CompareFplFixtures
-          a={pair.a}
-          b={pair.b}
-          clubs={pair.clubs}
-          cA={cA}
-          cB={cB}
-        />
-
-        <CompareFplClub a={pair.a} b={pair.b} cA={cA} cB={cB} />
-
-        <CompareFplDetail a={pair.a} b={pair.b} cA={cA} cB={cB} />
-      </section>
+      {band}
     </Shareable>
   );
 }

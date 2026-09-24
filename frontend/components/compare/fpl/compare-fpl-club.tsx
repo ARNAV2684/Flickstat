@@ -42,11 +42,14 @@ export function CompareFplClub({
   b,
   cA,
   cB,
+  neutral = false,
 }: {
   a: FplComparePlayer;
   b: FplComparePlayer;
   cA: string;
   cB: string;
+  /** Dash-free copy for the signed-out /fantasy preview. */
+  neutral?: boolean;
 }) {
   const ca = a.club;
   const cb = b.club;
@@ -112,11 +115,17 @@ export function CompareFplClub({
         title="The club"
         blurb={`${ca.name} and ${cb.name}${
           played ? ` after ${played} matches` : ""
-        } — the side each player's returns depend on.`}
+        }${neutral ? ": the side each player's returns depend on." : " — the side each player's returns depend on."}`}
       />
       <div className="divide-y divide-white/[0.03]">
         {rows.map((row) => (
-          <CompareFplRow key={row.label} row={row} cA={cA} cB={cB} names={[a.row.web_name, b.row.web_name]} />
+          <CompareFplRow
+            key={row.label}
+            row={row}
+            cA={cA}
+            cB={cB}
+            names={[a.row.web_name, b.row.web_name]}
+          />
         ))}
       </div>
     </>
