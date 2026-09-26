@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from "react";
 
+import { shareLink } from "@/lib/utils/share";
+
 interface ShareButtonProps {
   /** The player's profile URL path, e.g. "/player/erling-haaland" */
   playerSlug: string;
@@ -32,30 +34,18 @@ export function ShareButton({
           ? `${window.location.origin}/player/${playerSlug}`
           : `/player/${playerSlug}`;
 
-      const shareData = {
+      // The fallback chain lives in `lib/utils/share.ts` so this button and
+      // the card menu in `Shareable` cannot drift apart. The in-app-browser
+      // behaviour in particular is easy to get subtly wrong twice.
+      const outcome = await shareLink({
+        url,
         title: `${playerName} | FlickStat`,
         text: `Check out ${playerName}'s stats on FlickStat`,
-        url,
-      };
+      });
 
-      // Try native share first (mobile), fall back to clipboard
-      if (typeof navigator !== "undefined" && navigator.share) {
-        try {
-          await navigator.share(shareData);
-          return;
-        } catch {
-          // User cancelled or share failed — fall through to clipboard
-        }
-      }
-
-      // Clipboard fallback
-      try {
-        await navigator.clipboard.writeText(url);
+      if (outcome === "copied") {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
-      } catch {
-        // Last resort: prompt
-        window.prompt("Copy this link:", url);
       }
     },
     [playerSlug, playerName],

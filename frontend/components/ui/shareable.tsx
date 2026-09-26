@@ -38,11 +38,26 @@
  *     Falls back to plain PNG download on desktop or when canShare rejects.
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { toPng } from "html-to-image";
 
+import { Download, Share2, Link2 } from "lucide-react";
+
+import { cardUrl, shareLink } from "@/lib/utils/share";
+
 interface ShareableProps {
+  /**
+   * Makes this card ADDRESSABLE: it becomes the anchor for `?v=<id>`, so a
+   * link can point at this card rather than the top of the page, and the
+   * share button offers "Send link" as its primary action.
+   *
+   * Omit it and the button keeps its original single action (save the image),
+   * which is what every call site that has not been given an id yet relies on.
+   * Ids must be unique within a page and are part of shared URLs, so treat a
+   * rename as a broken link: "shotmap", "passmap", "momentum".
+   */
+  id?: string;
   /** File name base when downloaded (no extension). */
   filename: string;
   /**
@@ -82,6 +97,7 @@ interface ShareableProps {
 const MIN_CAPTURE_WIDTH = 420;
 
 export function Shareable({
+  id,
   filename,
   exportContext,
   shareTitle = "FlickStat",
@@ -90,9 +106,61 @@ export function Shareable({
   children,
 }: ShareableProps) {
   const captureRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  async function handleShare() {
+  // Dismiss the menu on an outside press or Escape. `pointerdown` rather than
+  // `click` so a tap that lands on the page behind the menu closes it without
+  // also activating whatever it landed on.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function onPointerDown(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  /**
+   * THE LINK PATH, AND WHY IT IS FIRST.
+   *
+   * A link is the thing that survives the trip. The PNG below is rendered by
+   * the reader's own browser, so it depends on their fonts and their support
+   * for modern colour functions, and it degrades differently on every device.
+   * A link arrives intact, unfurls as a server-rendered preview, and lands the
+   * recipient on this exact card. It is also alive: they can carry on into the
+   * rest of the page.
+   *
+   * `shareLink` is called with no `await` ahead of it, because iOS revokes the
+   * user-gesture privilege across an await boundary and then refuses the sheet.
+   */
+  async function handleSendLink() {
+    setMenuOpen(false);
+    const outcome = await shareLink({
+      url: cardUrl(id),
+      title: shareTitle,
+    });
+
+    // Only the clipboard branch needs feedback. The native sheet is its own
+    // confirmation, and a dismissed sheet was a decision, not a failure.
+    if (outcome === "copied") {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    }
+  }
+
+  async function handleSaveImage() {
     const source = captureRef.current;
     if (!source || busy) return;
     setBusy(true);
@@ -181,26 +249,103 @@ export function Shareable({
     }
   }
 
+  const buttonClasses =
+    "absolute bottom-3 right-3 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 border border-text-primary/10 hover:border-text-primary/20 flex items-center justify-center text-text-primary/65 hover:text-text-primary transition-colors backdrop-blur-sm disabled:opacity-40 disabled:cursor-wait";
+
+  // THE SCROLL MARGIN IS COMPUTED FROM THE HEADER'S OWN TOKENS rather than a
+  // measured height, because the sticky wrapper in `app/layout.tsx` holds the
+  // ticker and the header together and the ticker collapses to nothing when
+  // there are no fixtures. A margin tuned to today's empty ticker would tuck
+  // this card under the bar on the day one returns. Same expression, and same
+  // reasoning, as `replacements-section.tsx`.
+  const anchorClasses = id
+    ? " scroll-mt-[calc(var(--spacing-wc-ticker)+var(--spacing-header-desktop)+1rem)]"
+    : "";
+
   return (
     // h-fit: when this wrapper is a grid item (e.g. the player page's
     // `grid grid-cols-2 gap-6`), CSS grid defaults to stretching all
     // items to the tallest sibling's height. Without h-fit, a shorter
     // viz's wrapper gets stretched down, and the absolute-positioned
     // button ends up floating 100+px below the actual card.
-    <div ref={captureRef} className={`relative h-fit${className ? ` ${className}` : ""}`}>
+    <div
+      ref={captureRef}
+      id={id}
+      className={`relative h-fit${anchorClasses}${className ? ` ${className}` : ""}`}
+    >
       {children}
 
-      <button
-        type="button"
-        onClick={handleShare}
-        disabled={busy}
-        aria-label="Share as image"
-        data-shareable-share-button
-        data-cursor="wrap"
-        className="absolute bottom-3 right-3 z-20 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 border border-text-primary/10 hover:border-text-primary/20 flex items-center justify-center text-text-primary/65 hover:text-text-primary transition-colors backdrop-blur-sm disabled:opacity-40 disabled:cursor-wait"
-      >
-        {busy ? <Spinner /> : <ShareIcon />}
-      </button>
+      {id ? (
+        // An addressable card gets both actions. A TAP TARGET, NOT A
+        // LONG-PRESS: long-press collides with iOS text selection and its
+        // native context menu, and has no equivalent on a laptop at all.
+        <div ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            disabled={busy}
+            aria-label="Share this card"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            data-shareable-share-button
+            data-cursor="wrap"
+            className={buttonClasses}
+          >
+            {busy ? <Spinner /> : <ShareIcon />}
+          </button>
+
+          {menuOpen ? (
+            <div
+              role="menu"
+              // Anchored to the button and right-aligned so it cannot push
+              // past the card's edge on a 360px phone.
+              className="absolute bottom-13 right-3 z-30 w-44 overflow-hidden rounded-xl border border-text-primary/10 bg-black/85 backdrop-blur-sm"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleSendLink}
+                className="flex min-h-[44px] w-full items-center gap-2.5 px-4 text-left text-sm text-text-primary hover:bg-text-primary/10"
+              >
+                <Link2 size={15} strokeWidth={2} aria-hidden="true" />
+                Send link
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void handleSaveImage();
+                }}
+                className="flex min-h-[44px] w-full items-center gap-2.5 border-t border-text-primary/10 px-4 text-left text-sm text-text-primary/80 hover:bg-text-primary/10"
+              >
+                <Download size={15} strokeWidth={2} aria-hidden="true" />
+                Save image
+              </button>
+            </div>
+          ) : null}
+
+          {copied ? (
+            // The clipboard branch is the only one that needs telling. The
+            // native sheet speaks for itself.
+            <div className="absolute bottom-13 right-3 z-30 rounded-lg bg-black/85 px-3 py-2 text-xs text-text-primary backdrop-blur-sm">
+              Link copied
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleSaveImage}
+          disabled={busy}
+          aria-label="Share as image"
+          data-shareable-share-button
+          data-cursor="wrap"
+          className={buttonClasses}
+        >
+          {busy ? <Spinner /> : <ShareIcon />}
+        </button>
+      )}
     </div>
   );
 }
@@ -224,24 +369,14 @@ function Spinner() {
 }
 
 function ShareIcon() {
-  // Classic "upload/share" glyph — arrow out of a tray. Matches iOS share
-  // metaphor so the affordance is legible on mobile.
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-      <polyline points="16 6 12 2 8 6" />
-      <line x1="12" y1="2" x2="12" y2="15" />
-    </svg>
-  );
+  // THE TRAY-AND-ARROW GLYPH IS GONE ON PURPOSE. It is the iOS share
+  // metaphor, and on Android (and on every desktop) the same shape reads as
+  // upload or download, which is exactly what this button no longer does now
+  // that its first action is sending a link. The three connected nodes are
+  // the one share mark both platforms agree on, and nothing else in the UI
+  // uses it, so it cannot be confused with the download arrow that appears
+  // inside the menu.
+  return <Share2 size={15} strokeWidth={2} aria-hidden="true" />;
 }
 
 function downloadDataUrl(dataUrl: string, name: string) {
