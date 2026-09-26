@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAllPlayerSlugs, getPlayerBySlug, getPlayerSeasonStats, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
@@ -28,6 +29,7 @@ import {
 import { getPlayerRoleGrade } from "@/lib/queries/grades";
 import { Shareable } from "@/components/ui/shareable";
 import { BackLink } from "@/components/match/back-link";
+import { FplPanel } from "@/components/player/fpl/fpl-panel";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -359,6 +361,32 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             />
           )}
         </div>
+
+        {/* Fantasy Premier League — the one block on this page that is not
+            about the club, so it wears the league's palette rather than the
+            club colour every other panel here uses. Renders nothing at all for
+            a player who is not in FPL, which is most of this page's surface:
+            /player/[slug] serves the top five leagues.
+
+            OUTSIDE the big Promise.all above, inside its own Suspense, exactly
+            as the compare page treats its FPL band. The radar and the maps must
+            not wait on a lookup that will return null for a La Liga player.
+
+            It is handed the page's resolved season and never picks its own —
+            FPL's element row has no season column (it is the live bootstrap),
+            so the panel switches to completed-season totals when the switcher
+            moves rather than showing live prices under an old heading. */}
+        {scope && (
+          <Suspense fallback={null}>
+            <FplPanel
+              lensPlayerId={player.lens_player_id}
+              seasonStartYear={scope.seasonStartYear}
+              playerName={player.name}
+              teamName={player.team_name}
+              slug={slug}
+            />
+          </Suspense>
+        )}
 
         {/* Radar + Position — side by side on lg+, stacked on mobile. The
             radar alone left a wide empty column on desktop; the position card
