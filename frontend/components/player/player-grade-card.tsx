@@ -81,7 +81,7 @@ export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
         ))}
       </div>
 
-      <p className="text-[12px] text-text-primary/25 px-4 pb-4 leading-relaxed">
+      <p className="text-[12px] text-text-primary/25 px-4 pb-14 leading-relaxed">
         Each aspect is a weighted blend of per-90 percentiles against players
         in the same role — strikers against strikers, centre-backs against
         centre-backs. The overall weights those aspects by what the role is

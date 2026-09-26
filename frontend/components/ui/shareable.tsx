@@ -249,6 +249,11 @@ export function Shareable({
     }
   }
 
+  // INSIDE THE CARD'S BOTTOM-RIGHT CORNER. The wrapper hugs its child, so this
+  // sits within the card's own perimeter rather than floating in the gap below
+  // it. What it does NOT do is make room for itself: cards that run content to
+  // their bottom edge (the grade card's three-line explanation, the shot map's
+  // axis labels) need a `pb-*` of their own, which is why they carry one.
   const buttonClasses =
     "absolute bottom-3 right-3 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 border border-text-primary/10 hover:border-text-primary/20 flex items-center justify-center text-text-primary/65 hover:text-text-primary transition-colors backdrop-blur-sm disabled:opacity-40 disabled:cursor-wait";
 
@@ -299,7 +304,7 @@ export function Shareable({
               role="menu"
               // Anchored to the button and right-aligned so it cannot push
               // past the card's edge on a 360px phone.
-              className="absolute bottom-13 right-3 z-30 w-44 overflow-hidden rounded-xl border border-text-primary/10 bg-black/85 backdrop-blur-sm"
+              className="absolute bottom-14 right-3 z-30 w-44 overflow-hidden rounded-xl border border-text-primary/10 bg-black/85 backdrop-blur-sm"
             >
               <button
                 type="button"
@@ -328,7 +333,7 @@ export function Shareable({
           {copied ? (
             // The clipboard branch is the only one that needs telling. The
             // native sheet speaks for itself.
-            <div className="absolute bottom-13 right-3 z-30 rounded-lg bg-black/85 px-3 py-2 text-xs text-text-primary backdrop-blur-sm">
+            <div className="absolute bottom-14 right-3 z-30 whitespace-nowrap rounded-lg bg-black/85 px-3 py-2 text-xs text-text-primary backdrop-blur-sm">
               Link copied
             </div>
           ) : null}

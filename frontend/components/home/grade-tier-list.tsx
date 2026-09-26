@@ -64,7 +64,7 @@ export function GradeTierList({
         ))}
       </div>
 
-      <p className="text-[12px] text-text-primary/25 mt-2.5 px-0.5 leading-relaxed">
+      <p className="text-[12px] text-text-primary/25 mt-2.5 px-0.5 pb-12 leading-relaxed">
         Bands come from each player&apos;s overall grade. Names within a band
         aren&apos;t ranked — the gap between bands is meaningful, the gap inside
         one usually isn&apos;t.
