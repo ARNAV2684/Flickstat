@@ -91,7 +91,7 @@ export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
     );
   }
 
-  return <Dossier dossier={entry.dossier} />;
+  return <FplDossierBody dossier={entry.dossier} />;
 }
 
 /** The panel's box, shared by the two failure states and the real thing. */
@@ -112,7 +112,13 @@ function Shell({
   );
 }
 
-function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
+export function FplDossierBody({
+  dossier,
+  showReplacements = true,
+}: {
+  dossier: FplPlayerDossier;
+  showReplacements?: boolean;
+}) {
   const { row, player } = dossier;
   const fullName = row.player_name ?? row.web_name;
   const { spine, block } = dossierLayout(row.position_short);
@@ -213,7 +219,7 @@ function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
           Everything above it came from one cached read; the table costs a
           squad merge and two band queries, so it waits to be asked for. See
           the button, and `FplSelectionProvider` for the flag it sets. */}
-      <FplSeeReplacementsButton playerName={row.web_name} />
+      {showReplacements && <FplSeeReplacementsButton playerName={row.web_name} />}
     </Shell>
   );
 }
