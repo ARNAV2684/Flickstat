@@ -37,6 +37,7 @@ import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
 import { getMatchColours } from "@/lib/utils/match-colors";
 import { Shareable } from "@/components/ui/shareable";
+import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
 
 /** Short date helper for the Shareable export context, e.g. "Sun 19 Apr 2025". */
 function formatMatchDateShort(iso: string): string {
@@ -81,6 +82,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     openGraph: {
       title: `${scoreText} | FlickStat`,
       description,
+      images: [`/api/og/match/${slug}`],
+    },
+    // Without this Twitter renders a small square thumbnail beside the text
+    // instead of the card, which is the whole point of drawing one.
+    twitter: {
+      card: "summary_large_image",
+      images: [`/api/og/match/${slug}`],
     },
   };
 }
@@ -222,6 +230,8 @@ export default async function MatchPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen relative">
+      {/* Lands a shared `?v=` link on the card it was sent for. */}
+      <SharedCardArrival />
       {/* Dual-team ambient glow */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -288,6 +298,7 @@ export default async function MatchPage({ params }: PageProps) {
                     the rest (xG bar, heatmap, pass network, stat cards). */}
                 {shots.length > 0 && (
                   <Shareable
+                    id="shotmap"
                     filename={`flickstat-shotmap-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
                     shareTitle={`${match.home_team} vs ${match.away_team} — Shot Map`}
                     exportContext={matchExportContext}
@@ -339,6 +350,7 @@ export default async function MatchPage({ params }: PageProps) {
                 {/* Broadcast-style stat bars */}
                 {teamStats && (
                   <Shareable
+                    id="stats"
                     filename={`flickstat-match-stats-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
                     shareTitle={`${match.home_team} vs ${match.away_team} — Match Stats`}
                     exportContext={matchExportContext}
@@ -358,6 +370,7 @@ export default async function MatchPage({ params }: PageProps) {
                 {/* Flank attack breakdown */}
                 {flankStats && (
                   <Shareable
+                    id="final-third"
                     filename={`flickstat-final-third-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
                     shareTitle={`${match.home_team} vs ${match.away_team} — Final Third Entries`}
                     exportContext={matchExportContext}
@@ -377,6 +390,7 @@ export default async function MatchPage({ params }: PageProps) {
                 {/* Team heatmaps */}
                 {heatmap && (
                   <Shareable
+                    id="zone-dominance"
                     filename={`flickstat-zone-dominance-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
                     shareTitle={`${match.home_team} vs ${match.away_team} — Zone Dominance`}
                     exportContext={matchExportContext}
@@ -396,6 +410,7 @@ export default async function MatchPage({ params }: PageProps) {
                 {/* Pass networks */}
                 {passNetwork && (
                   <Shareable
+                    id="pass-network"
                     filename={`flickstat-pass-network-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
                     shareTitle={`${match.home_team} vs ${match.away_team} — Pass Networks`}
                     exportContext={matchExportContext}
@@ -415,6 +430,7 @@ export default async function MatchPage({ params }: PageProps) {
                 {/* Player comparison scatter */}
                 {playerStats.length > 0 && (
                   <Shareable
+                    id="player-comparison"
                     filename={`flickstat-player-comparison-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
                     shareTitle={`${match.home_team} vs ${match.away_team} — Player Comparison`}
                     exportContext={matchExportContext}

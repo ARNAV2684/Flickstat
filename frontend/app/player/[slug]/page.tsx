@@ -28,6 +28,7 @@ import {
 } from "@/components/player/player-grade-card";
 import { getPlayerRoleGrade } from "@/lib/queries/grades";
 import { Shareable } from "@/components/ui/shareable";
+import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
 import { BackLink } from "@/components/match/back-link";
 import { FplPanel } from "@/components/player/fpl/fpl-panel";
 
@@ -249,6 +250,8 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
 
   return (
     <div className="min-h-screen relative">
+      {/* Lands a shared `?v=` link on the card it was sent for. */}
+      <SharedCardArrival />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -342,6 +345,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
         <div className="mt-8">
           {roleGrade ? (
             <Shareable
+              id="grade"
               filename={`flickstat-grade-${slug}`}
               shareTitle={`${player.name} — Flickstat Grade`}
               exportContext={
@@ -401,6 +405,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               users understand why no radar is rendered. */}
           {radarData && (radarData.full || radarData.percentiles) ? (
             <Shareable
+              id="radar"
               filename={`flickstat-radar-${slug}`}
               shareTitle={`${player.name} — Player Radar`}
               bgColor="#0a0a0a"
@@ -503,6 +508,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               PNG. Context header on export shows player + team + position. */}
           {showShotMap && shots.length > 0 && (
             <Shareable
+              id="shotmap"
               filename={`flickstat-shotmap-${slug}`}
               shareTitle={`${player.name} — Shot Map`}
               // ShotMapFull card is #0a0a0a — match it so the PNG is uniform
@@ -532,6 +538,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               so the user's current filter state (All / Ball Progression /
               etc.) is captured in the shared image. */}
           <Shareable
+            id="heatmap"
             filename={`flickstat-heatmap-${slug}`}
             shareTitle={`${player.name} — Heatmap`}
             bgColor="#0a0a0a"
@@ -565,6 +572,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               same export-context shape as the shot map above. */}
           {passes.length > 0 && (
             <Shareable
+              id="passmap"
               filename={`flickstat-passmap-${slug}`}
               shareTitle={`${player.name} — Pass Map`}
               // PassMap card is #0a0a0a — match so exports don't show a
@@ -600,6 +608,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               and match filter state are captured in the shared image. */}
           {showDefensiveMap && defensiveActions.length > 0 && (
             <Shareable
+              id="defensive"
               filename={`flickstat-defensive-${slug}`}
               shareTitle={`${player.name} — Defensive Actions`}
               bgColor="#0a0a0a"

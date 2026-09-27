@@ -31,7 +31,7 @@ export function ShotMapDesktop(props: ShotMapModelInput & { playerName: string }
 
   return (
     <div
-      className="rounded-[var(--radius-card)] overflow-hidden relative"
+      className="rounded-[var(--radius-card)] overflow-hidden relative pb-12"
       style={{
         background: "rgba(var(--fs-ink-rgb),0.018)",
         border: "1px solid rgba(var(--fs-ink-rgb),0.05)",
