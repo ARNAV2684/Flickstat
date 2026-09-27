@@ -174,7 +174,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
-    openGraph: { title, description },
+    openGraph: {
+      title,
+      description,
+      images: [`/api/og/compare/${slugA}/${slugB}`],
+    },
+    twitter: {
+      card: "summary_large_image",
+      images: [`/api/og/compare/${slugA}/${slugB}`],
+    },
   };
 }
 

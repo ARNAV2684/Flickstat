@@ -30,6 +30,7 @@ import { FoulMatrix } from "@/components/team/foul-matrix";
 import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
 import { SeasonTrajectory } from "@/components/team/season-trajectory";
 import { Shareable } from "@/components/ui/shareable";
+import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -88,6 +89,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     openGraph: {
       title: `${team.name} — ${description} | FlickStat`,
       description: `Squad, formation, fixtures, and analytics for ${team.name}`,
+      images: [`/api/og/team/${slug}`],
+    },
+    twitter: {
+      card: "summary_large_image",
+      images: [`/api/og/team/${slug}`],
     },
   };
 }
@@ -155,6 +161,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
   return (
     <div className="min-h-screen relative">
+      {/* Lands a shared `?v=` link on the card it was sent for. */}
+      <SharedCardArrival />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -252,6 +260,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                 {/* Season trajectory — full-width, top of analytics */}
                 {trajectory.length > 0 && (
                   <Shareable
+                    id="season-trajectory"
                     filename={`flickstat-season-trajectory-${slug}`}
                     shareTitle={`${team.name} — Season Trajectory`}
                     bgColor="#0a0a0f"
@@ -271,6 +280,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   {/* 1. Pass network */}
                   {analytics && analytics.pass_network.players.length > 0 && (
                     <Shareable
+                      id="pass-network"
                       filename={`flickstat-pass-network-${slug}`}
                       shareTitle={`${team.name} — Pass Network`}
                       bgColor="#0a0a0f"
@@ -289,6 +299,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   {/* 2. Pressing zone heatmap */}
                   {analytics && analytics.pressing_zones.length > 0 && (
                     <Shareable
+                      id="pressing-zones"
                       filename={`flickstat-pressing-zones-${slug}`}
                       shareTitle={`${team.name} — Pressing Zones`}
                       bgColor="#0a0a0f"
@@ -310,6 +321,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   {/* 4. Goal timing */}
                   {analytics && analytics.goal_timing.length > 0 && (
                     <Shareable
+                      id="goal-timing"
                       filename={`flickstat-goal-timing-${slug}`}
                       shareTitle={`${team.name} — Goal Timing`}
                       bgColor="#0a0a0f"
@@ -327,6 +339,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   {/* 5. Chance creation heatmap */}
                   {analytics && analytics.chance_creation.length > 0 && (
                     <Shareable
+                      id="chance-creation"
                       filename={`flickstat-chance-creation-${slug}`}
                       shareTitle={`${team.name} — Chance Creation`}
                       bgColor="#0a0a0f"
@@ -347,6 +360,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   {/* 3. League pressing table */}
                   {analytics && analytics.press_height.length > 0 && (
                     <Shareable
+                      id="press-height"
                       filename={`flickstat-press-height-${slug}`}
                       shareTitle={`${team.name} — Press Height`}
                       bgColor="#0a0a0f"
@@ -364,6 +378,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   {/* 6. Foul character matrix */}
                   {analytics && analytics.foul_data.length > 0 && (
                     <Shareable
+                      id="foul-dna"
                       filename={`flickstat-foul-dna-${slug}`}
                       shareTitle={`${team.name} — Foul DNA`}
                       bgColor="#0a0a0f"

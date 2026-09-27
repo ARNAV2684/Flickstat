@@ -620,3 +620,36 @@ body.has-custom-cursor * {
     animation: none !important;
   }
 }
+
+/* Shared-link arrival ring.
+   `SharedCardArrival` adds this to the card named by `?v=` so the person who
+   opened someone else's link can see which card they were sent to. It is a
+   ring drawn OUTSIDE the box (outline, not border) so it cannot shift the
+   card's own layout by a pixel, which matters because several of these cards
+   are pitch maps whose geometry is meaningful. */
+.share-arrival-flash {
+  outline: 2px solid color-mix(in oklab, var(--color-accent, #ff4d4d) 70%, transparent);
+  outline-offset: 4px;
+  border-radius: 0.75rem;
+  animation: share-arrival-fade 1.6s ease-out forwards;
+}
+
+@keyframes share-arrival-fade {
+  0% {
+    outline-color: color-mix(in oklab, var(--color-accent, #ff4d4d) 90%, transparent);
+  }
+  60% {
+    outline-color: color-mix(in oklab, var(--color-accent, #ff4d4d) 70%, transparent);
+  }
+  100% {
+    outline-color: transparent;
+  }
+}
+
+/* Reduced motion keeps the ring (it carries the meaning) but drops the pulse:
+   it simply appears and is removed when the timer clears the class. */
+@media (prefers-reduced-motion: reduce) {
+  .share-arrival-flash {
+    animation: none;
+  }
+}
