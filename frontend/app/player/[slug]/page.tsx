@@ -209,11 +209,27 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
 
   const derivedStats = calculateDerivedStats(player, shots);
 
-  // Shot map visibility rules per position
+  // Shot map visibility rules per position.
+  //
+  // Forwards always. Midfielders and defenders need either the volume to make
+  // a map read as a pattern (10 shots) OR one goal — the goal clause is there
+  // because a centre-back's single header at a corner is the whole reason
+  // someone opens his shot map, and a volume bar alone hides exactly that.
+  //
+  // The two halves come from different providers, which is deliberate rather
+  // than sloppy: total_shots_event is WhoScored (the same source as every
+  // other counting stat on the page) while goals_us is Understat — the same
+  // source as the plotted dots, so "has a goal" can never be true of a map
+  // with no goal on it. Both are already scoped to the selected
+  // competition-season.
+  const shotVolume = eventStats?.total_shots_event ?? 0;
+  const hasScored = (player.goals_us ?? 0) >= 1;
+  const clearsLowBar = shotVolume >= 10 || hasScored;
+
   const showShotMap =
     positionCategory === "Forward" ||
-    (positionCategory === "Midfielder" && (eventStats?.total_shots_event ?? 0) >= 15) ||
-    (positionCategory === "Defender" && (eventStats?.total_shots_event ?? 0) >= 15);
+    (positionCategory === "Midfielder" && clearsLowBar) ||
+    (positionCategory === "Defender" && clearsLowBar);
   // Goalkeepers: never show shot map
 
   // Defensive actions map visibility rules per position
