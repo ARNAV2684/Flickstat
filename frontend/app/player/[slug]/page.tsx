@@ -12,7 +12,10 @@ import { KeyStatsStrip } from "@/components/player/key-stats-strip";
 import { ShotMapFull } from "@/components/player/shot-map-full";
 import { AdvancedStats } from "@/components/player/advanced-stats";
 import { TouchHeatmap } from "@/components/player/touch-heatmap";
-import { PassMap } from "@/components/player/pass-map";
+// Flow-first redesign (design 1a). The World Cup player page still renders
+// the original <PassMap> from ./pass-map — deliberately, until this lands
+// its mobile layout.
+import { PassMapFlow } from "@/components/player/pass-map-flow";
 import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
 import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
@@ -563,9 +566,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               id="passmap"
               filename={`flickstat-passmap-${slug}`}
               shareTitle={`${player.name} — Pass Map`}
-              // PassMap card is #0a0a0a — match so exports don't show a
-              // lighter frame around the dark card.
-              bgColor="#0a0a0a"
+              // PassMapFlow's card is a translucent white wash over the page
+              // bg (only the pitch itself is #0a0a0a), so the export needs
+              // the page colour underneath or the wash composites too dark.
               exportContext={
                 <>
                   <span>{player.name}</span>
@@ -580,7 +583,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 </>
               }
             >
-              <PassMap
+              <PassMapFlow
                 passes={passes}
                 playerName={player.name}
                 teamColour={player.colour_primary}
