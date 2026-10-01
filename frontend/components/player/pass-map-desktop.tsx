@@ -20,6 +20,7 @@ import {
 } from "./use-pass-map-model";
 import type { MatchSelection } from "./match-filter-strip";
 import { VenueIcon } from "./venue-icon";
+import { ScrollFade } from "@/components/ui/scroll-fade";
 
 /* ═══════════════════════════════════════════════════════════
    PASS MAP — desktop card (design 1a)
@@ -115,7 +116,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
 
       {/* ── Filter + match chips ── */}
       <div className="px-[18px] py-[11px] border-b border-white/[0.05] flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <div className="flex gap-1.5 max-w-full overflow-x-auto hide-scrollbar">
+        <ScrollFade className="flex gap-1.5 max-w-full overflow-x-auto hide-scrollbar">
           {m.chips.map((f) => {
             const on = m.filter === f.key;
             return (
@@ -140,18 +141,12 @@ export function PassMapDesktop(props: PassMapCardProps) {
               </button>
             );
           })}
-        </div>
+        </ScrollFade>
 
         {m.matchOptions.length > 1 && (
           <>
             <div className="w-px h-[22px] bg-white/[0.07]" />
-            <div
-              className="flex-1 basis-[260px] min-w-0 flex gap-[5px] overflow-x-auto hide-scrollbar pr-6"
-              style={{
-                maskImage: "linear-gradient(90deg,#000 calc(100% - 36px),transparent)",
-                WebkitMaskImage: "linear-gradient(90deg,#000 calc(100% - 36px),transparent)",
-              }}
-            >
+            <ScrollFade className="flex-1 basis-[260px] min-w-0 flex gap-[5px] overflow-x-auto hide-scrollbar pr-6">
               {[
                 {
                   key: "all" as MatchSelection,
@@ -218,7 +213,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
                   </button>
                 );
               })}
-            </div>
+            </ScrollFade>
           </>
         )}
       </div>

@@ -438,7 +438,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             </Shareable>
           ) : (
             <div className="lg:max-w-md lg:flex-1 lg:min-w-0">
-              <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+              <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
                 Player Radar
               </h2>
               <div
@@ -620,9 +620,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               <DefensiveActionsMap
                 actions={defensiveActions}
                 playerName={player.name}
-                teamColour={player.colour_primary}
                 teamName={player.team_name}
-                eventStats={eventStats}
                 teams={teams}
                 competitionLabel={vizLabel}
               />
