@@ -1,516 +1,224 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import type { DefensiveAction, DefensiveFilter, PlayerEventStats } from "@/types/player";
-import { formatMatchLabel } from "@/lib/utils/match-label";
-import { MatchFilterStrip, extractMatches, filterByMatch, type MatchSelection, type TeamBadge } from "./match-filter-strip";
+import { ScrollFade } from "@/components/ui/scroll-fade";
+import type { DefensiveAction } from "@/types/player";
+import type { TeamBadge } from "./match-filter-strip";
+import {
+  ActionDetail,
+  ActionSymbol,
+  DefensivePitch,
+  KeyRings,
+  MatchChips,
+  ThirdsBar,
+} from "./defensive-map-parts";
+import { LOST, WON, useDefensiveMapModel } from "./use-defensive-map-model";
 
-/* ─── Colour palette (muted, premium) ─── */
-const COL: Record<string, string> = {
-  Tackle: "#C2605A",
-  Interception: "#7A8ABF",
-  BallRecovery: "#5CA897",
-  Aerial: "#B89E5C",
-  Clearance: "#6A9EAF",
-};
+const ink = (a: number) => `rgba(var(--fs-ink-rgb),${a})`;
+const rule = `1px solid ${ink(0.05)}`;
 
-/* ─── Filter config ─── */
-const FILTERS: { key: DefensiveFilter; label: string }[] = [
-  { key: "all", label: "All actions" },
-  { key: "Tackle", label: "Tackles" },
-  { key: "Interception", label: "Interceptions" },
-  { key: "BallRecovery", label: "Recoveries" },
-  { key: "Aerial", label: "Aerials" },
-  { key: "Clearance", label: "Clearances" },
-];
-
-/* ─── SVG dimensions — full pitch, horizontal ─── */
-const VB_W = 360;
-const VB_H = 234;
-const PAD = 8;
-const PITCH_W = VB_W - PAD * 2;
-const PITCH_H = VB_H - PAD * 2;
-
-/** WhoScored x (0–100) → SVG x (left to right) */
-function toSvgX(wsX: number): number {
-  return PAD + (wsX / 100) * PITCH_W;
-}
-
-/** WhoScored y (0=right, 100=left) → SVG y (top to bottom, flipped) */
-function toSvgY(wsY: number): number {
-  return PAD + ((100 - wsY) / 100) * PITCH_H;
-}
-
-/* ─── Pill icon SVGs (10×10 viewBox) ─── */
-function PillIcon({ type }: { type: DefensiveFilter }) {
-  if (type === "all") {
-    return (
-      <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10">
-        <circle cx="5" cy="5" r="3" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1" />
-        <circle cx="5" cy="5" r="0.8" fill="rgba(255,255,255,0.4)" />
-      </svg>
-    );
-  }
-  const col = COL[type] ?? "#fff";
-  switch (type) {
-    case "Tackle":
-      return (
-        <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10">
-          <line x1="2.5" y1="2.5" x2="7.5" y2="7.5" stroke={col} strokeWidth="1.5" strokeLinecap="round" />
-          <line x1="7.5" y1="2.5" x2="2.5" y2="7.5" stroke={col} strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      );
-    case "Interception":
-      return (
-        <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10">
-          <polygon points="5,1.5 8.5,5 5,8.5 1.5,5" fill={col} fillOpacity="0.25" stroke={col} strokeWidth="1" />
-        </svg>
-      );
-    case "BallRecovery":
-      return (
-        <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" r="3.2" fill={col} fillOpacity="0.25" stroke={col} strokeWidth="1" />
-        </svg>
-      );
-    case "Aerial":
-      return (
-        <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10">
-          <polyline points="2,7 5,2.5 8,7" fill="none" stroke={col} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "Clearance":
-      return (
-        <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10">
-          <rect x="1.5" y="3.5" width="7" height="3" rx="1.5" fill={col} fillOpacity="0.25" stroke={col} strokeWidth="0.9" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
-
-/* ─── Shape renderers for pitch markers ─── */
-function TackleMarker({ cx, cy, won }: { cx: number; cy: number; won: boolean }) {
-  const s = won ? 4 : 3;
-  const sw = won ? 1.6 : 0.9;
-  const col = COL.Tackle;
-  return (
-    <g opacity={won ? 0.75 : 0.3}>
-      <line x1={cx - s} y1={cy - s} x2={cx + s} y2={cy + s} stroke={col} strokeWidth={sw} strokeLinecap="round" />
-      <line x1={cx + s} y1={cy - s} x2={cx - s} y2={cy + s} stroke={col} strokeWidth={sw} strokeLinecap="round" />
-    </g>
-  );
-}
-
-function InterceptionMarker({ cx, cy, won }: { cx: number; cy: number; won: boolean }) {
-  const s = won ? 4.5 : 3.5;
-  const col = COL.Interception;
-  const pts = `${cx},${cy - s} ${cx + s},${cy} ${cx},${cy + s} ${cx - s},${cy}`;
-  return (
-    <g opacity={won ? 0.75 : 0.3}>
-      <polygon points={pts} fill={won ? col : "none"} fillOpacity={won ? 0.25 : 0} stroke={col} strokeWidth={won ? 1.2 : 0.8} />
-    </g>
-  );
-}
-
-function RecoveryMarker({ cx, cy, won }: { cx: number; cy: number; won: boolean }) {
-  const r = won ? 3.8 : 3;
-  const col = COL.BallRecovery;
-  return (
-    <g opacity={won ? 0.7 : 0.3}>
-      <circle cx={cx} cy={cy} r={r} fill={won ? col : "none"} fillOpacity={won ? 0.22 : 0} stroke={col} strokeWidth={won ? 1.1 : 0.8} />
-    </g>
-  );
-}
-
-function AerialMarker({ cx, cy, won }: { cx: number; cy: number; won: boolean }) {
-  const s = won ? 4 : 3.2;
-  const h = won ? 5 : 4;
-  const col = COL.Aerial;
-  return (
-    <g opacity={won ? 0.7 : 0.28}>
-      <polyline
-        points={`${cx - s},${cy + h * 0.4} ${cx},${cy - h * 0.5} ${cx + s},${cy + h * 0.4}`}
-        fill="none" stroke={col} strokeWidth={won ? 1.5 : 0.9} strokeLinecap="round" strokeLinejoin="round"
-      />
-    </g>
-  );
-}
-
-function ClearanceMarker({ cx, cy, won }: { cx: number; cy: number; won: boolean }) {
-  const w = won ? 5.5 : 4;
-  const h = won ? 2.5 : 2;
-  const col = COL.Clearance;
-  return (
-    <g opacity={won ? 0.65 : 0.25}>
-      <rect x={cx - w} y={cy - h} width={w * 2} height={h * 2} rx={h} fill={won ? col : "none"} fillOpacity={won ? 0.2 : 0} stroke={col} strokeWidth={won ? 1.1 : 0.7} />
-    </g>
-  );
-}
-
-const MARKER: Record<string, React.FC<{ cx: number; cy: number; won: boolean }>> = {
-  Tackle: TackleMarker,
-  Interception: InterceptionMarker,
-  BallRecovery: RecoveryMarker,
-  Aerial: AerialMarker,
-  Clearance: ClearanceMarker,
-};
-
-function isWon(outcome: string): boolean {
-  return outcome === "Successful" || outcome === "successful";
-}
-
-/* ─── Zone classification (WhoScored coords 0-100, full pitch) ─── */
-function classifyDefZone(wsX: number, wsY: number): string {
-  // wsX 0=left (own goal), 100=right (opponent goal)
-  // wsY 0=right touchline, 100=left touchline (inverted)
-  if (wsX <= 17) return "Own Box";
-  if (wsX <= 33) return "Defensive Third";
-  if (wsX <= 67) return "Middle Third";
-  if (wsX <= 83) return "Attacking Third";
-  return "Opponent Box";
-}
-
-const EVENT_LABELS: Record<string, string> = {
-  Tackle: "Tackle",
-  Interception: "Interception",
-  BallRecovery: "Ball Recovery",
-  Aerial: "Aerial Duel",
-  Clearance: "Clearance",
-};
-
-/* ═══════════════════════════════════════════════════════════
-   MAIN COMPONENT
-   ═══════════════════════════════════════════════════════════ */
 interface DefensiveActionsMapProps {
   actions: DefensiveAction[];
   playerName: string;
-  teamColour: string | null;
   teamName: string | null;
-  eventStats: PlayerEventStats | null;
   teams?: TeamBadge[];
   /** No-match-selected subtitle (default EPL). WC passes "World Cup 2026". */
   competitionLabel?: string;
-  /** Hide the (H)/(A) venue tag — WC fixtures are neutral single-legs. */
+  /** Hide the home/away icon — WC fixtures are neutral single-legs. */
   neutralVenue?: boolean;
 }
 
-export function DefensiveActionsMap({
-  actions,
-  playerName,
-  teamColour,
-  teamName,
-  eventStats,
-  teams = [],
-  competitionLabel = "2025/26 · Premier League",
-  neutralVenue = false,
-}: DefensiveActionsMapProps) {
-  const [activeFilter, setActiveFilter] = useState<DefensiveFilter>("all");
-  const [selectedAction, setSelectedAction] = useState<DefensiveAction | null>(null);
-  const [matchSelection, setMatchSelection] = useState<MatchSelection>("all");
+/**
+ * Defensive actions — every tackle, interception, recovery, aerial and
+ * clearance on a full pitch, one symbol per action type, filled when won and
+ * outlined when lost.
+ *
+ * One card for both breakpoints: on lg+ the symbol key / detail sits in a
+ * right rail beside the pitch, below that it stacks under it. Counts are taken
+ * from the events themselves, so the tiles, rings and pitch always agree.
+ */
+export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
+  const model = useDefensiveMapModel(props);
+  const { meta, tiles, outcomes, setType, setOut, matchOptions, selected, list } = model;
 
-  const colour = teamColour || "#ffffff";
-
-  /* ─── Match filter options ─── */
-  const matchOptions = useMemo(() => extractMatches(actions, teamName, teams), [actions, teamName, teams]);
-
-  if (actions.length === 0) return null;
-
-  /* ─── Apply match filter first ─── */
-  const matchFiltered = filterByMatch(actions, matchSelection);
-
-  /* ─── Stats — from eventStats for season, from events for match filter ─── */
-  const stats = matchSelection === "all"
-    ? [
-        { label: "Tackles", value: eventStats?.total_tackles ?? 0 },
-        { label: "Intercept.", value: eventStats?.interceptions ?? 0 },
-        { label: "Recoveries", value: eventStats?.ball_recoveries ?? 0 },
-        { label: "Aerials", value: eventStats?.total_aerials ?? 0 },
-        { label: "Clearances", value: eventStats?.clearances ?? 0 },
-      ]
-    : [
-        { label: "Tackles", value: matchFiltered.filter((a) => a.event_type === "Tackle").length },
-        { label: "Intercept.", value: matchFiltered.filter((a) => a.event_type === "Interception").length },
-        { label: "Recoveries", value: matchFiltered.filter((a) => a.event_type === "BallRecovery").length },
-        { label: "Aerials", value: matchFiltered.filter((a) => a.event_type === "Aerial").length },
-        { label: "Clearances", value: matchFiltered.filter((a) => a.event_type === "Clearance").length },
-      ];
-
-  /* ─── Filter actions by type ─── */
-  const filtered = activeFilter === "all"
-    ? matchFiltered
-    : matchFiltered.filter((a) => a.event_type === activeFilter);
-
-  /* ─── Tap handler ─── */
-  function handleInteraction(
-    e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>,
-  ) {
-    const svg = e.currentTarget;
-    const rect = svg.getBoundingClientRect();
-
-    let clientX: number, clientY: number;
-    if ("touches" in e) {
-      if (e.touches.length === 0) return;
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
-    } else {
-      clientX = e.clientX;
-      clientY = e.clientY;
-    }
-
-    // Map screen → viewBox → WhoScored coords
-    const svgX = ((clientX - rect.left) / rect.width) * VB_W;
-    const svgY = ((clientY - rect.top) / rect.height) * VB_H;
-    const wsX = ((svgX - PAD) / PITCH_W) * 100;
-    const wsY = 100 - ((svgY - PAD) / PITCH_H) * 100;
-
-    let best: DefensiveAction | null = null;
-    let bestDist = Infinity;
-    for (const a of filtered) {
-      const dx = wsX - a.x;
-      const dy = wsY - a.y;
-      const d = dx * dx + dy * dy;
-      if (d < bestDist) {
-        bestDist = d;
-        best = a;
-      }
-    }
-
-    // Within ~6 units radius
-    if (best && bestDist < 36) {
-      setSelectedAction(best);
-    } else {
-      setSelectedAction(null);
-    }
-  }
-
-  /* ─── Pitch geometry ─── */
-  const L = "rgba(255,255,255,0.04)"; // pitch line colour
-  // Penalty areas
-  const boxW = PITCH_W * 0.18;
-  const boxH = PITCH_H * 0.62;
-  const boxY = PAD + (PITCH_H - boxH) / 2;
-  const sixW = PITCH_W * 0.06;
-  const sixH = PITCH_H * 0.28;
-  const sixY = PAD + (PITCH_H - sixH) / 2;
-  // Goal areas
-  const goalH = PITCH_H * 0.2;
-  const goalY = PAD + (PITCH_H - goalH) / 2;
-  // Centre
-  const midX = PAD + PITCH_W / 2;
-  const midY = PAD + PITCH_H / 2;
-  const circleR = PITCH_H * 0.15;
+  if (props.actions.length === 0) return null;
 
   return (
     <div>
-      <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
         Defensive Actions Map
       </h2>
+
       <div
-        // pb-12 reserves a 48px strip at the bottom for the Shareable share
-        // button (right) and the capture-only watermark (left) so they
-        // don't overlap the Successful/Unsuccessful outcome legend below.
-        className="rounded-[var(--radius-card)] border border-white/[0.06] p-4 pb-12"
-        style={{ background: "#0a0a0a" }}
+        // pb-12 reserves the bottom strip for Shareable's share button
+        // (right) and the capture-only watermark (left).
+        className="rounded-[var(--radius-card)] overflow-hidden relative pb-12"
+        style={{
+          background: ink(0.018),
+          border: `1px solid ${ink(0.04)}`,
+          boxShadow: `inset 0 1px 0 ${ink(0.05)}`,
+        }}
       >
         {/* ── Header ── */}
-        <div className="mb-3">
-          <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-          <p className="text-white/20 text-xs mt-0.5">
-            {matchSelection !== "all" && (() => {
-              const m = matchOptions.find((mo) => mo.key === matchSelection);
-              return m ? `vs ${m.opponent}${neutralVenue ? "" : ` (${m.venue})`} · ${m.dateLabel}` : null;
-            })() || competitionLabel}
-          </p>
+        <div className="px-[18px] pt-[18px] pb-3.5 flex flex-col gap-[5px]" style={{ borderBottom: rule }}>
+          <span className="text-[18px] font-extrabold leading-tight truncate" style={{ color: ink(0.92) }}>
+            {props.playerName}
+          </span>
+          <span className="text-[11px] leading-none truncate" style={{ color: ink(0.35) }}>
+            {meta}
+          </span>
         </div>
 
-        {/* ── Stats row ── */}
-        <div className="flex gap-4 mb-3">
-          {stats.map((s) => (
-            <div key={s.label} className="flex flex-col">
-              <span className="text-[#e8e8e8] text-lg font-bold tabular-nums font-mono leading-tight">
-                {s.value}
-              </span>
-              <span className="text-white/22 text-[7px] uppercase tracking-wide mt-0.5">
-                {s.label}
-              </span>
-            </div>
-          ))}
+        {/* ── Type tiles: count + win rate; pick one to isolate it ── */}
+        {/* The divider lives on this wrapper, not the scroller: the scroller's
+            edge fade is a mask, and on the same element it would fade the
+            ends of the rule too. */}
+        <div style={{ borderBottom: rule }}>
+        <ScrollFade className="px-[18px] py-3 grid grid-flow-col auto-cols-[112px] gap-2 overflow-x-auto hide-scrollbar lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-[repeat(auto-fit,minmax(128px,1fr))]">
+          {tiles.map((t) => {
+            const dim = model.type !== "all" && !t.on;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setType(t.id)}
+                className="flex flex-col gap-2 px-3 py-2.5 rounded-[10px] text-left cursor-pointer transition-all duration-300 hover:border-[rgba(var(--fs-ink-rgb),0.15)]"
+                style={{
+                  background: t.on ? ink(0.07) : ink(0.015),
+                  border: `1px solid ${t.on ? (t.col ? `${t.col}80` : ink(0.22)) : ink(0.05)}`,
+                  boxShadow: t.on && t.col ? `0 0 20px ${t.col}22` : "none",
+                  opacity: dim ? 0.55 : 1,
+                }}
+              >
+                <div className="flex items-center gap-[7px] min-w-0">
+                  <ActionSymbol
+                    path={t.path}
+                    rot={t.rot}
+                    size={14}
+                    fill={t.col ?? ink(0.8)}
+                    stroke="rgba(0,0,0,0.4)"
+                    strokeWidth={0.8}
+                  />
+                  <span
+                    className="font-mono text-[8.5px] tracking-[0.07em] uppercase whitespace-nowrap truncate"
+                    style={{ color: t.on ? ink(0.75) : ink(0.4) }}
+                  >
+                    {t.label}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span
+                    className="font-mono font-black text-[22px] leading-none tabular-nums"
+                    style={{ color: t.on ? ink(1) : ink(0.85) }}
+                  >
+                    {t.n}
+                  </span>
+                  <span className="font-mono text-[9.5px]" style={{ color: ink(0.35) }}>
+                    {t.rate}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </ScrollFade>
         </div>
 
-        {/* ── Pitch container — glassmorphism ── */}
-        <div
-          className="relative w-full overflow-hidden rounded-lg"
-          style={{
-            aspectRatio: `${VB_W} / ${VB_H}`,
-            background: "rgba(255,255,255,0.018)",
-            border: "1px solid rgba(255,255,255,0.045)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03), 0 0 30px rgba(0,0,0,0.3)",
-          }}
-        >
-          {/* Glass sheen */}
+        {/* ── Outcome switch + fixtures ── */}
+        <div className="px-[18px] py-3 flex flex-wrap lg:flex-nowrap items-center gap-2" style={{ borderBottom: rule }}>
           <div
-            className="absolute top-0 left-0 w-1/2 h-1/2 pointer-events-none z-10"
+            className="shrink-0 flex p-1 rounded-xl"
             style={{
-              background: "linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%)",
-              borderRadius: "8px 0 0 0",
+              background: "rgba(0,0,0,0.35)",
+              border: `1px solid ${ink(0.08)}`,
+              boxShadow: `inset 0 1px 0 ${ink(0.04)}`,
             }}
-          />
-
-          <svg
-            viewBox={`0 0 ${VB_W} ${VB_H}`}
-            preserveAspectRatio="none"
-            className="absolute inset-0 w-full h-full"
-            onClick={handleInteraction}
-            onTouchStart={handleInteraction}
           >
-            <defs>
-              <linearGradient id="defGlassTint" x1="0" y1="0" x2="1" y2="0.5">
-                <stop offset="0%" stopColor={colour} stopOpacity="0.02" />
-                <stop offset="100%" stopColor={colour} stopOpacity="0.004" />
-              </linearGradient>
-            </defs>
-
-            {/* Glass tint */}
-            <rect x="0" y="0" width={VB_W} height={VB_H} fill="url(#defGlassTint)" />
-
-            {/* ═══ PITCH MARKINGS ═══ */}
-            {/* Outline */}
-            <rect x={PAD} y={PAD} width={PITCH_W} height={PITCH_H} rx="3" fill="none" stroke={L} strokeWidth="0.6" />
-            {/* Half-way line */}
-            <line x1={midX} y1={PAD} x2={midX} y2={PAD + PITCH_H} stroke={L} strokeWidth="0.5" />
-            {/* Centre circle */}
-            <circle cx={midX} cy={midY} r={circleR} fill="none" stroke={L} strokeWidth="0.5" />
-            <circle cx={midX} cy={midY} r="1" fill="rgba(255,255,255,0.03)" />
-
-            {/* Left penalty area */}
-            <rect x={PAD} y={boxY} width={boxW} height={boxH} fill="none" stroke={L} strokeWidth="0.5" />
-            <rect x={PAD} y={sixY} width={sixW} height={sixH} fill="none" stroke={L} strokeWidth="0.4" />
-            {/* Left goal */}
-            <rect x={PAD - 8} y={goalY} width={8} height={goalH} rx="1" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="0.5" />
-
-            {/* Right penalty area */}
-            <rect x={PAD + PITCH_W - boxW} y={boxY} width={boxW} height={boxH} fill="none" stroke={L} strokeWidth="0.5" />
-            <rect x={PAD + PITCH_W - sixW} y={sixY} width={sixW} height={sixH} fill="none" stroke={L} strokeWidth="0.4" />
-            {/* Right goal */}
-            <rect x={PAD + PITCH_W} y={goalY} width={8} height={goalH} rx="1" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="0.4" />
-
-            {/* ═══ ACTION MARKERS ═══ */}
-            {filtered.map((a, i) => {
-              const Marker = MARKER[a.event_type];
-              if (!Marker) return null;
-              return (
-                <Marker
-                  key={i}
-                  cx={toSvgX(a.x)}
-                  cy={toSvgY(a.y)}
-                  won={isWon(a.outcome)}
-                />
-              );
-            })}
-          </svg>
-        </div>
-
-        {/* ── Direction indicator ── */}
-        <div className="flex items-center justify-end mt-2 gap-1.5 text-white/35 text-[11px]">
-          <span>Attack</span>
-          <div className="flex items-center gap-0.5">
-            <div className="w-8 h-[1.5px] bg-white/30" />
-            <div
-              className="w-0 h-0"
-              style={{
-                borderTop: "4px solid transparent",
-                borderBottom: "4px solid transparent",
-                borderLeft: "6px solid rgba(255,255,255,0.30)",
-              }}
-            />
+            {outcomes.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => setOut(o.id)}
+                className="flex items-center gap-[7px] px-3.5 py-2 rounded-[9px] cursor-pointer transition-all duration-300"
+                style={{
+                  background: o.on ? ink(0.1) : "transparent",
+                  border: `1px solid ${o.on ? ink(0.14) : "transparent"}`,
+                  boxShadow: o.on ? `0 2px 10px rgba(0,0,0,0.35), inset 0 1px 0 ${ink(0.08)}` : "none",
+                }}
+              >
+                {o.id === "won" && <span className="w-[9px] h-[9px] rounded-full" style={{ background: WON }} />}
+                {o.id === "lost" && (
+                  <span className="w-[9px] h-[9px] rounded-full box-border" style={{ border: `1.5px solid ${LOST}` }} />
+                )}
+                <span className="text-[12px] font-bold leading-none" style={{ color: o.on ? ink(1) : ink(0.45) }}>
+                  {o.label}
+                </span>
+                <span
+                  className="font-mono font-extrabold text-[11px] leading-none tabular-nums"
+                  style={{ color: o.on ? ink(0.75) : ink(0.3) }}
+                >
+                  {o.n}
+                </span>
+              </button>
+            ))}
           </div>
+
+          {matchOptions.length > 1 && (
+            <>
+              <div className="hidden lg:block flex-1 min-w-0" />
+              <ScrollFade className="basis-full lg:basis-auto lg:shrink min-w-0 flex gap-[5px] overflow-x-auto hide-scrollbar">
+                <MatchChips model={model} />
+              </ScrollFade>
+            </>
+          )}
         </div>
 
-        {/* ── Info bar (on tap) ── */}
-        {selectedAction && (
-          <div className="mt-2 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
-            <div className="flex items-center gap-2 mb-1.5">
-              <PillIcon type={selectedAction.event_type as DefensiveFilter} />
-              <p className="text-white/80 text-[13px] font-medium">
-                {EVENT_LABELS[selectedAction.event_type] ?? selectedAction.event_type} · {selectedAction.minute}&apos;
-                <span className="text-white/35 font-normal ml-1.5">
-                  {formatMatchLabel(selectedAction.home_team, selectedAction.away_team, selectedAction.match_date, teamName)}
-                </span>
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-              <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Outcome</span>
-                <span className={`text-xs font-medium ${isWon(selectedAction.outcome) ? "text-emerald-400/70" : "text-red-400/60"}`}>
-                  {isWon(selectedAction.outcome) ? "Won" : "Lost"}
-                </span>
+        {/* ── Pitch + rail ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="p-3 pb-2.5 lg:pl-3.5 lg:pr-2.5 lg:py-3.5 flex flex-col gap-2.5 min-w-0">
+            <DefensivePitch model={model} />
+
+            <div className="flex items-center gap-3.5 px-1 flex-wrap text-[10.5px] font-medium leading-none">
+              <div className="flex items-center gap-1.5">
+                <ActionSymbol path="M0,-7L7,0L0,7L-7,0Z" rot="" size={12} fill={ink(0.8)} />
+                <span style={{ color: ink(0.5) }}>Filled = won</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Zone</span>
-                <span className="text-white/60 text-xs font-medium">
-                  {classifyDefZone(selectedAction.x, selectedAction.y)}
-                </span>
+              <div className="flex items-center gap-1.5">
+                <ActionSymbol path="M0,-6L6,0L0,6L-6,0Z" rot="" size={12} fill="none" stroke={ink(0.7)} strokeWidth={1.6} />
+                <span style={{ color: ink(0.5) }}>Outline = lost</span>
               </div>
+              <span className="lg:hidden" style={{ color: ink(0.35) }}>
+                Tap a symbol for details
+              </span>
+              <span className="hidden lg:inline" style={{ color: ink(0.35) }}>
+                Shape = action type · click any symbol for details
+              </span>
+              <div className="flex-1" />
+              <span className="font-mono text-[12px] tracking-[0.12em] uppercase" style={{ color: ink(0.25) }}>
+                Attack ▸
+              </span>
             </div>
+
+            {list.length === 0 && (
+              <span className="px-1 text-[12px]" style={{ color: ink(0.35) }}>
+                No actions in this selection
+              </span>
+            )}
           </div>
-        )}
 
-        {/* ── Filter pills ── */}
-        <div className="flex gap-1.5 mt-2 overflow-x-auto hide-scrollbar pb-0.5 flex-wrap">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => { setActiveFilter(f.key); setSelectedAction(null); }}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-semibold border transition-all tracking-wide ${
-                activeFilter === f.key
-                  ? "bg-white/[0.05] border-white/[0.10] text-white/65"
-                  : "bg-transparent border-white/[0.06] text-white/30"
-              }`}
-            >
-              <PillIcon type={f.key} />
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        {/* ── Match filter ── */}
-        <MatchFilterStrip
-          matches={matchOptions}
-          selected={matchSelection}
-          neutralVenue={neutralVenue}
-          onChange={(next) => { setMatchSelection(next); setSelectedAction(null); }}
-        />
-
-        {/* ── Outcome legend — mirrors the pitch marker styling ── */}
-        <div className="flex items-center gap-5 mt-3 px-0.5 text-[10px] tracking-wide">
-          <div className="flex items-center gap-1.5">
-            <svg className="w-3 h-3" viewBox="0 0 10 10">
-              <circle
-                cx="5"
-                cy="5"
-                r="3.5"
-                fill="rgba(255,255,255,0.28)"
-                stroke="rgba(255,255,255,0.85)"
-                strokeWidth="1.2"
-                opacity="0.9"
-              />
-            </svg>
-            <span className="text-white/65">Successful</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <svg className="w-3 h-3" viewBox="0 0 10 10">
-              <circle
-                cx="5"
-                cy="5"
-                r="3"
-                fill="none"
-                stroke="rgba(255,255,255,0.38)"
-                strokeWidth="0.9"
-                opacity="0.55"
-              />
-            </svg>
-            <span className="text-white/35">Unsuccessful</span>
+          <div
+            className="px-4 py-3.5 flex flex-col gap-3.5 min-w-0 border-t lg:border-t-0 lg:border-l"
+            style={{ borderColor: ink(0.05) }}
+          >
+            {selected ? (
+              <ActionDetail model={model} action={selected} />
+            ) : (
+              <>
+                <span className="font-mono text-[9.5px] tracking-[0.2em] uppercase" style={{ color: ink(0.3) }}>
+                  Symbol key · win rate
+                </span>
+                <KeyRings model={model} />
+                <ThirdsBar model={model} />
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -293,6 +293,50 @@ body.has-custom-cursor * {
   border-radius: inherit;
 }
 
+/* Scroll-edge depth for horizontal filter rows — see components/ui/scroll-fade.tsx.
+   Each edge fades only while there is more content hidden past it: the
+   component toggles data-fade-l / data-fade-r from the scroll position, and the
+   two widths are registered so the fade eases in and out rather than snapping.
+   A mask, not an overlay, so it fades to whatever is behind the row in either
+   theme. The half-way 35% stop gives a soft shoulder rather than a hard ramp. */
+@property --sf-l {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: false;
+}
+@property --sf-r {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: false;
+}
+.scroll-fade {
+  --sf-size: 24px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    rgb(0 0 0 / 0.35) calc(var(--sf-l) * 0.45),
+    #000 var(--sf-l),
+    #000 calc(100% - var(--sf-r)),
+    rgb(0 0 0 / 0.35) calc(100% - var(--sf-r) * 0.45),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    rgb(0 0 0 / 0.35) calc(var(--sf-l) * 0.45),
+    #000 var(--sf-l),
+    #000 calc(100% - var(--sf-r)),
+    rgb(0 0 0 / 0.35) calc(100% - var(--sf-r) * 0.45),
+    transparent 100%
+  );
+  transition: --sf-l 220ms ease, --sf-r 220ms ease;
+}
+.scroll-fade[data-fade-l] { --sf-l: var(--sf-size); }
+.scroll-fade[data-fade-r] { --sf-r: var(--sf-size); }
+@media (prefers-reduced-motion: reduce) {
+  .scroll-fade { transition: none; }
+}
+
 /* Synchronized text illumination effect */
 @property --glow-angle {
   syntax: '<angle>';
