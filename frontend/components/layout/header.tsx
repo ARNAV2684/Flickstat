@@ -3,10 +3,6 @@ import Image from "next/image";
 import { Suspense } from "react";
 import { DesktopNavLinks } from "./desktop-nav-links";
 import { AccountNav, AccountNavFallback } from "./account-nav";
-import { ThemeToggle } from "./theme-toggle";
-
-const TOGGLE_CLASSNAME =
-  "flex items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors text-text-secondary [&_svg]:h-[18px] [&_svg]:w-[18px]";
 
 export function Header() {
   // No longer self-sticky — the parent wrapper in app/layout.tsx (ticker +
@@ -27,16 +23,12 @@ export function Header() {
       {/* Right cluster: nav (desktop) / search (mobile) + account */}
       <div className="flex items-center gap-1.5 md:gap-3">
         {/* Desktop nav — hidden on mobile, shown md+ (Search is its last
-            link), then the theme toggle. Contact moved to the footer. */}
+            link). Contact moved to the footer. */}
         <nav className="hidden md:flex items-center gap-1">
           <DesktopNavLinks />
         </nav>
-        <div className="hidden md:block">
-          <ThemeToggle className={TOGGLE_CLASSNAME} />
-        </div>
 
-        {/* Mobile search icon — hidden on md+ (desktop nav has search).
-            The theme toggle sits right beside it. */}
+        {/* Mobile search icon — hidden on md+ (desktop nav has search). */}
         <Link
           href="/search"
           data-cursor="wrap"
@@ -58,9 +50,6 @@ export function Header() {
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
         </Link>
-        <div className="md:hidden">
-          <ThemeToggle className={TOGGLE_CLASSNAME} />
-        </div>
 
         {/* Auth state — avatar when signed in, "Sign in" otherwise */}
         <Suspense fallback={<AccountNavFallback />}>

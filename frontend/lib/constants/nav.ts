@@ -12,10 +12,6 @@
  * identical — it just puts them next to each other, where a difference is a
  * deliberate line you can read rather than something nobody noticed:
  *
- *   World Cup is desktop-only. The phone bar has four slots and the World Cup
- *   is not a daily destination for a club-football user; on desktop there is
- *   room, and the section still needs a way in.
- *
  *   Search sits second on mobile (thumb reach) and last on desktop (where it
  *   is the conventional trailing item).
  *
@@ -31,13 +27,12 @@ const HOME: NavItem = { label: "Home", href: "/" };
 const SEARCH: NavItem = { label: "Search", href: "/search" };
 const MATCHES: NavItem = { label: "Matches", href: "/matches" };
 const FANTASY: NavItem = { label: "Fantasy", href: "/fantasy" };
-const WORLD_CUP: NavItem = { label: "World Cup", href: "/worldcup" };
 
 /** Bottom bar, mobile only. Four slots — adding a fifth crowds the thumb. */
 export const MOBILE_NAV: NavItem[] = [HOME, SEARCH, MATCHES, FANTASY];
 
 /** Header links, desktop only. */
-export const DESKTOP_NAV: NavItem[] = [HOME, MATCHES, FANTASY, WORLD_CUP, SEARCH];
+export const DESKTOP_NAV: NavItem[] = [HOME, MATCHES, FANTASY, SEARCH];
 
 /**
  * Whether a nav item should read as the current page.
