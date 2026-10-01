@@ -176,10 +176,10 @@ export function ShotMapDesktop(props: ShotMapModelInput & { playerName: string }
         )}
       </div>
 
-      <div
+      {/* <div
         className="h-0.5"
         style={{ background: `linear-gradient(90deg,transparent,${accent}59,transparent)` }}
-      />
+      /> */}
     </div>
   );
 }

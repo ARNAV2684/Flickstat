@@ -19,6 +19,7 @@ import {
   type ZoneOutcome,
 } from "./use-pass-map-model";
 import type { MatchSelection } from "./match-filter-strip";
+import { VenueIcon } from "./venue-icon";
 
 /* ═══════════════════════════════════════════════════════════
    PASS MAP — desktop card (design 1a)
@@ -158,15 +159,16 @@ export function PassMapDesktop(props: PassMapCardProps) {
                   sub: String(m.matchOptions.length),
                   badge: null as string | null,
                   initial: "",
+                  venue: null as "H" | "A" | null,
                 },
                 ...m.matchOptions.map((o) => ({
                   key: o.key as MatchSelection,
-                  label: props.neutralVenue
-                    ? o.opponentShort
-                    : `${o.opponentShort} (${o.venue})`,
+                  label: o.opponentShort,
                   sub: o.dateLabel,
                   badge: o.badgeUrl,
                   initial: o.opponent.charAt(0),
+                  // Neutral fixtures (World Cup) have no home side to mark.
+                  venue: props.neutralVenue ? null : o.venue,
                 })),
               ].map((o) => {
                 const on = m.matchSel === o.key;
@@ -185,18 +187,18 @@ export function PassMapDesktop(props: PassMapCardProps) {
                       <img
                         src={o.badge}
                         alt=""
-                        width={13}
-                        height={13}
+                        width={20}
+                        height={20}
                         // crossOrigin so html-to-image can serialize these
                         // badges into the shared PNG — without it the canvas
                         // is tainted and every crest drops out of the export.
                         crossOrigin="anonymous"
-                        className="w-[13px] h-[13px] object-contain shrink-0"
+                        className="w-5 h-5 object-contain shrink-0"
                       />
                     ) : o.initial ? (
                       // Letter fallback for an opponent with no crest. "All
                       // matches" has neither, so it gets no circle at all.
-                      <span className="w-3 h-3 rounded-full shrink-0 bg-white/[0.15] flex items-center justify-center text-[7px] text-white/40">
+                      <span className="w-5 h-5 rounded-full shrink-0 bg-white/[0.15] flex items-center justify-center text-[7px] text-white/40">
                         {o.initial}
                       </span>
                     ) : null}
@@ -206,6 +208,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
                     >
                       {o.label}
                     </span>
+                    {o.venue && <VenueIcon venue={o.venue} on={on} size={16} />}
                     <span
                       className="font-mono text-[9px] whitespace-nowrap"
                       style={{ color: on ? KEY_COL : "rgba(255,255,255,0.3)" }}

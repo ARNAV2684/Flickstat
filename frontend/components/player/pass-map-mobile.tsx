@@ -16,6 +16,7 @@ import {
 } from "./pass-map-geometry";
 import { usePassMapModel, type PassMapCardProps } from "./use-pass-map-model";
 import type { MatchSelection } from "./match-filter-strip";
+import { VenueIcon } from "./venue-icon";
 
 /* ═══════════════════════════════════════════════════════════
    PASS MAP — mobile card (design 1c)
@@ -167,15 +168,16 @@ export function PassMapMobile(props: PassMapCardProps) {
               sub: String(m.matchOptions.length),
               badge: null as string | null,
               initial: "",
+              venue: null as "H" | "A" | null,
             },
             ...m.matchOptions.map((o) => ({
               key: o.key as MatchSelection,
-              label: props.neutralVenue
-                ? o.opponentShort
-                : `${o.opponentShort} (${o.venue})`,
+              label: o.opponentShort,
               sub: o.dateLabel,
               badge: o.badgeUrl,
               initial: o.opponent.charAt(0),
+              // Neutral fixtures (World Cup) have no home side to mark.
+              venue: props.neutralVenue ? null : o.venue,
             })),
           ].map((o) => {
             const on = m.matchSel === o.key;
@@ -195,8 +197,8 @@ export function PassMapMobile(props: PassMapCardProps) {
                   <img
                     src={o.badge}
                     alt=""
-                    width={12}
-                    height={12}
+                    width={20}
+                    height={20}
                     // crossOrigin so html-to-image can serialize these badges
                     // into the shared PNG — without it the canvas is tainted
                     // and every crest drops out of the export.
@@ -216,6 +218,7 @@ export function PassMapMobile(props: PassMapCardProps) {
                 >
                   {o.label}
                 </span>
+                {o.venue && <VenueIcon venue={o.venue} on={on} size={16} />}
                 <span
                   className="font-mono text-[9.5px] whitespace-nowrap"
                   style={{ color: on ? KEY_COL : "rgba(255,255,255,0.3)" }}
@@ -502,12 +505,12 @@ export function PassMapMobile(props: PassMapCardProps) {
       )}
 
       {/* Accent hairline — team colour, closes the card */}
-      <div
+      {/* <div
         className="h-0.5"
         style={{
           background: `linear-gradient(90deg,transparent,${withAlpha(accent, 0.7)},transparent)`,
         }}
-      />
+      /> */}
     </div>
   );
 }
