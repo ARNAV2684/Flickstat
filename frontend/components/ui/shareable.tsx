@@ -436,6 +436,13 @@ function buildCaptureClone(
   // cleanly without this step.
   inlineCanvasesIntoClone(source, clone);
 
+  // A pinch-zoomed viz exports at 1×: the share image is the whole pitch,
+  // not wherever the user happened to be looking. See ui/pinch-zoom.tsx.
+  clone.querySelectorAll<HTMLElement>("[data-pinch-zoom-content]").forEach((el) => {
+    el.style.transform = "";
+    el.style.setProperty("--pz-scale", "1");
+  });
+
   // Drop the share button — it's UI chrome, not part of the export. The
   // watermark below takes its bottom-right spot visually.
   clone

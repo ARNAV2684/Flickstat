@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { HeatmapFilter } from "@/types/player";
+import { PinchZoom } from "@/components/ui/pinch-zoom";
 import { ScrollFade } from "@/components/ui/scroll-fade";
 import { useIsDesktop } from "@/components/ui/use-media-query";
 import { paintTouches } from "./touch-heatmap";
@@ -29,17 +30,24 @@ import {
    One component for both widths, unlike the pass and shot maps. Those
    rotate or rebuild their pitch per device; 1b keeps the same horizontal
    pitch everywhere and only re-flows around it (header stacks, the rail
-   drops below the pitch, a zone's touches group by match). All of that is
-   CSS at `lg`, the same seam as the other cards, so the right layout is
-   painted in the first frame of this cached page.
+   drops below the pitch, a zone's touch list gives way to a tap-a-dot card
+   and timeline). All of that is CSS at `lg`, the same seam as the other
+   cards, so the right layout is painted in the first frame of this cached
+   page.
 
    The one JS media query (useIsDesktop) sizes and dims the touch dots. That
    is safe here: dots only exist once a zone is open, which is always after
    hydration, so there is no first-paint guess to get wrong.
+
+   The pitch pinch-zooms (ui/pinch-zoom.tsx) on every width.
    ═══════════════════════════════════════════════════════════ */
 
 const ink = (a: number) => `rgba(var(--fs-ink-rgb),${a})`;
 const rule = `1px solid ${ink(0.05)}`;
+
+/** Undo PinchZoom's scale on one element, so it keeps its on-screen size.
+ *  Pair it with a transformOrigin at the point it is anchored by. */
+const UNZOOM: CSSProperties = { transform: "scale(calc(1 / var(--pz-scale, 1)))" };
 
 /* ─── Heat canvas ───
  * Drawn at 2× the viewBox. The painter's adaptive stamp radii are tuned for
@@ -262,7 +270,10 @@ function Pitch({
   const z = m.zSel;
 
   return (
-    <div
+    // Opening another zone or match puts the pitch back to 1× — the zoom was
+    // for what you were looking at, and that just changed.
+    <PinchZoom
+      resetKey={`${m.zone}|${m.matchSel}`}
       className="relative overflow-hidden rounded-[10px]"
       style={{ aspectRatio: `${VB_W} / ${VB_H}`, background: "#173a26", border: "1px solid rgba(255,255,255,0.07)" }}
     >
@@ -321,7 +332,9 @@ function Pitch({
           );
         })}
 
-        {/* Touch dots — only inside the open zone */}
+        {/* Touch dots — only inside the open zone. Each one counter-scales
+            against the pinch zoom, so zooming spreads a cluster apart instead
+            of just inflating it; the hit area keeps its finger size too. */}
         {z &&
           z.pts.map((t) => {
             const on = m.selected?.id === t.id;
@@ -331,7 +344,7 @@ function Pitch({
             return (
               <g
                 key={t.id}
-                style={{ cursor: "pointer" }}
+                style={{ cursor: "pointer", ...UNZOOM, transformBox: "fill-box", transformOrigin: "center" }}
                 onClick={() => (isDesktop ? m.setSel(t.id) : m.pickTouchMobile(t))}
               >
                 {/* Invisible hit area — a 3.6-unit dot is far too small to hit,
@@ -369,6 +382,8 @@ function Pitch({
                     left: `${((x + 10) / VB_W) * 100}%`,
                     top: `${((y + 8) / VB_H) * 100}%`,
                     opacity: z && !on ? 0.2 : 0.35 + 0.6 * c.rel,
+                    ...UNZOOM,
+                    transformOrigin: "0 0",
                   }}
                 >
                   {Math.round(c.share * 100)}%
@@ -382,6 +397,8 @@ function Pitch({
                     top: `${((y + CELL_H - 32) / VB_H) * 100}%`,
                     background: "rgba(12,12,18,0.9)",
                     border: "1px solid rgba(255,255,255,0.14)",
+                    ...UNZOOM,
+                    transformOrigin: "50% 0",
                   }}
                 >
                   {c.n} {c.n === 1 ? "touch" : "touches"} ›
@@ -391,7 +408,7 @@ function Pitch({
           );
         })}
       </div>
-    </div>
+    </PinchZoom>
   );
 }
 
@@ -409,7 +426,7 @@ function Legend({ m }: { m: HeatmapModel }) {
       <span className="hidden lg:block w-px h-3" style={{ background: ink(0.1) }} />
       {/* On a phone the hint wraps to its own line under the legend. */}
       <span className="order-last basis-full lg:order-none lg:basis-auto text-[10.5px] font-medium leading-[1.3]" style={{ color: ink(0.5) }}>
-        <span className="lg:hidden">{open ? "Tap a dot, or open a match below" : "Tap a zone to see its touches"}</span>
+        <span className="lg:hidden">{open ? "Tap a dot to see that touch" : "Tap a zone to see its touches"}</span>
         <span className="hidden lg:inline">
           {open ? "Click a dot or a row to open that touch" : "Hover a zone · click to list its touches"}
         </span>
@@ -493,10 +510,10 @@ function ZonePanel({ m }: { m: HeatmapModel }) {
         </span>
       )}
 
-      {/* Phone: grouped by match. Desktop: one flat list. Both are mounted and
-          the seam is CSS, as everywhere else on this page. */}
+      {/* Phone: tap a dot, then walk a timeline. Desktop: one flat list. Both
+          are mounted and the seam is CSS, as everywhere else on this page. */}
       <div className="lg:hidden">
-        <ZoneByMatch m={m} />
+        <ZoneTimeline m={m} />
       </div>
       <div className="hidden lg:flex flex-col gap-3 min-w-0">
         <ZoneList m={m} />
@@ -518,10 +535,129 @@ function DetailRows({ rows }: { rows: { k: string; v: string }[] }) {
   );
 }
 
-/* Desktop zone rail — category mix, the open touch, then every touch. */
+type Detail = NonNullable<ReturnType<HeatmapModel["detail"]>>;
+
+/** The phone rail's card before a touch is picked: the same frame and rows as
+ *  TouchCard, values dashed out, so the rail holds its height and picking a
+ *  touch fills the card in instead of pushing the page down. */
+const EMPTY_ROWS = ["Action", "Outcome", "Zone", "Match"].map((k) => ({ k, v: "—" }));
+
+/** The open touch — title, minute, match, then its detail rows. `det: null`
+ *  is the placeholder. */
+function TouchCard({ det }: { det: Detail | null }) {
+  return (
+    <div
+      className="rounded-[10px] p-3 flex flex-col gap-2.5"
+      style={{ border: `1px ${det ? "solid" : "dashed"} ${ink(0.1)}`, background: det ? ink(0.035) : "transparent" }}
+    >
+      <div className="flex items-center gap-2">
+        <span
+          className="w-[9px] h-[9px] rounded-full"
+          style={det ? { background: det.col } : { border: `1.5px solid ${ink(0.25)}` }}
+        />
+        <span className="text-[13.5px] font-extrabold leading-none" style={{ color: ink(det ? 0.92 : 0.6) }}>
+          {det ? det.title : "Tap any touch on the pitch"}
+        </span>
+        <span className="flex-1" />
+        <span className="font-mono font-black text-[13px]" style={{ color: ink(det ? 0.85 : 0.25) }}>
+          {det ? det.min : "—"}
+        </span>
+      </div>
+      <div className="flex items-center gap-[7px] min-h-4">
+        {det?.badge && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={det.badge} alt="" width={16} height={16} crossOrigin="anonymous" className="w-4 h-4 object-contain shrink-0" />
+        )}
+        <span className="text-[11px] leading-none" style={{ color: ink(det ? 0.55 : 0.4) }}>
+          {det ? det.match : "…or step through this zone with ‹ ›"}
+        </span>
+      </div>
+      <div className="pt-[9px]" style={{ borderTop: rule }}>
+        <DetailRows rows={det ? det.rows : EMPTY_ROWS} />
+      </div>
+    </div>
+  );
+}
+
+/* "Same match" timeline — every touch in `pool` from the open touch's match,
+ * laid on 0′–90′ (the defensive map's strip). The chevrons at either end walk
+ * all of `pool`, newest match first, and cross into the next match when this
+ * one runs out, so one tap — or none, › starts at the first touch — reads the
+ * whole zone. `compact` is the desktop rail's smaller buttons. */
+function SameMatchStrip({ m, pool, compact = false }: { m: HeatmapModel; pool: Touch[]; compact?: boolean }) {
+  const nav = m.navIn(pool);
+  const pts = m.openM ? pool.filter((t) => t.mk === m.openM) : [];
+  const cols = compact ? "28px minmax(0,1fr) 28px" : "44px minmax(0,1fr) 44px";
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2.5">
+        <span className="min-w-0 truncate font-mono text-[9.5px] tracking-[0.2em] uppercase" style={{ color: ink(0.3) }}>
+          Same match{m.openMatch ? ` · vs ${m.openMatch.opponentShort}` : ""}
+        </span>
+        <span className="flex-none font-mono text-[10px]" style={{ color: ink(0.45) }}>{nav.pos}</span>
+      </div>
+
+      <div className="grid items-center gap-1.5" style={{ gridTemplateColumns: cols }}>
+        <NavButton dir={-1} onClick={() => nav.go(-1)} tall={!compact} />
+        <div
+          className={`relative rounded-lg ${compact ? "h-[34px]" : "h-10"}`}
+          style={{ background: ink(0.025), border: `1px solid ${ink(0.05)}` }}
+        >
+          <div className="absolute left-1/2 top-1.5 bottom-1.5 w-px" style={{ background: ink(0.08) }} />
+          {pts.map((t) => {
+            const on = t.id === m.selected?.id;
+            const col = CAT_COLOUR[t.cat];
+            // Hollow for a failed touch, as the defensive map draws a lost duel.
+            const failed = t.raw.outcome === "Unsuccessful";
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-label={`${m.rowLabel(t)} ${t.raw.minute}'`}
+                onClick={() => m.setSel(t.id)}
+                className="absolute top-1/2 w-6 h-6 -mt-3 -ml-3 flex items-center justify-center rounded-full transition-all duration-300"
+                style={{
+                  left: `${3 + (Math.min(t.raw.minute, 90) / 90) * 94}%`,
+                  background: on ? `${col}33` : "transparent",
+                  boxShadow: on ? `0 0 0 1px ${col}80` : undefined,
+                  opacity: on ? 1 : 0.75,
+                  zIndex: on ? 1 : undefined,
+                }}
+              >
+                <span
+                  className="rounded-full"
+                  style={{
+                    width: on ? 10 : 8,
+                    height: on ? 10 : 8,
+                    background: failed ? "transparent" : col,
+                    border: failed ? `1.5px solid ${col}` : undefined,
+                  }}
+                />
+              </button>
+            );
+          })}
+        </div>
+        <NavButton dir={1} onClick={() => nav.go(1)} tall={!compact} />
+      </div>
+
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: cols }}>
+        <span />
+        <div className="flex justify-between font-mono text-[9px]" style={{ color: ink(0.3) }}>
+          <span>0&apos;</span>
+          <span>HT</span>
+          <span>90&apos;</span>
+        </div>
+        <span />
+      </div>
+    </div>
+  );
+}
+
+/* Desktop zone rail — category mix, the open touch over its match timeline,
+ * then every touch. */
 function ZoneList({ m }: { m: HeatmapModel }) {
   const det = m.detail(m.selected);
-  const nav = m.navIn(m.zoneRows);
   return (
     <>
       {!det && (
@@ -537,32 +673,10 @@ function ZoneList({ m }: { m: HeatmapModel }) {
       )}
 
       {det && (
-        <div
-          className="rounded-[10px] p-3 flex flex-col gap-2.5"
-          style={{ border: `1px solid ${ink(0.1)}`, background: ink(0.035) }}
-        >
-          <div className="flex items-center gap-2">
-            <span className="w-[9px] h-[9px] rounded-full" style={{ background: det.col }} />
-            <span className="text-[13.5px] font-extrabold leading-none" style={{ color: ink(0.92) }}>{det.title}</span>
-            <span className="flex-1" />
-            <span className="font-mono font-black text-[13px]" style={{ color: ink(0.85) }}>{det.min}</span>
-          </div>
-          <div className="flex items-center gap-[7px]">
-            {det.badge && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={det.badge} alt="" width={16} height={16} crossOrigin="anonymous" className="w-4 h-4 object-contain shrink-0" />
-            )}
-            <span className="text-[11px] leading-none" style={{ color: ink(0.55) }}>{det.match}</span>
-          </div>
-          <div className="pt-[9px]" style={{ borderTop: rule }}>
-            <DetailRows rows={det.rows} />
-          </div>
-          <div className="flex items-center justify-between gap-2 pt-2" style={{ borderTop: rule }}>
-            <NavButton dir={-1} onClick={() => nav.go(-1)} />
-            <span className="font-mono text-[10px]" style={{ color: ink(0.45) }}>{nav.pos}</span>
-            <NavButton dir={1} onClick={() => nav.go(1)} />
-          </div>
-        </div>
+        <>
+          <TouchCard det={det} />
+          <SameMatchStrip m={m} pool={m.zoneRows} compact />
+        </>
       )}
 
       <div
@@ -598,16 +712,16 @@ function ZoneList({ m }: { m: HeatmapModel }) {
   );
 }
 
-/* Phone zone rail — action chips, then the zone's touches grouped by match,
- * each group expanding to its touches, each touch expanding to its detail. */
-function ZoneByMatch({ m }: { m: HeatmapModel }) {
-  const nav = m.navIn(m.flat);
+/* Phone zone rail — action chips, then the touch card over its match
+ * timeline. Both are always there: before a dot is tapped the card is a
+ * dashed placeholder and the timeline is empty, its › ready to start the walk.
+ * This replaced a list grouped by match, which grew a row per fixture all
+ * season. */
+function ZoneTimeline({ m }: { m: HeatmapModel }) {
   const acts: [Touch["cat"] | null, number][] = [
     [null, m.zoneRows.length],
     ...m.mix,
   ];
-  const maxG = Math.max(1, ...m.groups.map((g) => g.pts.length));
-  const nTouch = m.actPool.length;
 
   return (
     <div className="flex flex-col gap-3 min-w-0">
@@ -632,102 +746,13 @@ function ZoneByMatch({ m }: { m: HeatmapModel }) {
         })}
       </ScrollFade>
 
-      <div className="flex items-baseline justify-between gap-2.5">
-        <span className="flex-none font-mono text-[9.5px] tracking-[2px] uppercase whitespace-nowrap" style={{ color: ink(0.3) }}>
-          By match
-        </span>
-        <span className="text-[10.5px] leading-none whitespace-nowrap" style={{ color: ink(0.35) }}>
-          {nTouch} {nTouch === 1 ? "touch" : "touches"} · {m.groups.length} {m.groups.length === 1 ? "match" : "matches"}
-        </span>
-      </div>
-
-      <div className="flex flex-col" style={{ borderTop: rule }}>
-        {m.groups.map(({ m: o, pts }) => {
-          const open = m.openM === o.key;
-          return (
-            <div key={o.key} className="flex flex-col" style={{ borderBottom: rule }}>
-              <button
-                type="button"
-                onClick={() => m.toggleGroup(o.key)}
-                className="grid items-center gap-2.5 min-h-[52px] px-1 text-left"
-                style={{ gridTemplateColumns: "20px minmax(0,1fr) 64px 22px 14px" }}
-              >
-                {o.badgeUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={o.badgeUrl} alt="" width={20} height={20} crossOrigin="anonymous" className="w-5 h-5 object-contain" />
-                ) : (
-                  <span className="w-5 h-5 rounded-full" style={{ background: ink(0.1) }} />
-                )}
-                <span className="flex flex-col gap-1 min-w-0">
-                  <span className="text-[12.5px] font-semibold leading-[1.1] truncate" style={{ color: open ? ink(1) : ink(0.82) }}>
-                    vs {o.opponentShort}
-                    {m.neutralVenue ? "" : ` (${o.venue})`}
-                  </span>
-                  <span className="font-mono text-[9px]" style={{ color: ink(0.3) }}>{o.dateLabel}</span>
-                </span>
-                <span className="block h-[3px] rounded-full" style={{ background: ink(0.05) }}>
-                  <span className="block h-full rounded-full" style={{ width: `${Math.round((pts.length / maxG) * 100)}%`, background: ink(0.45) }} />
-                </span>
-                <span className="font-mono font-extrabold text-[12px] text-right" style={{ color: ink(0.85) }}>{pts.length}</span>
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke={ink(0.45)}
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{ transition: "transform 250ms ease", transform: `rotate(${open ? 90 : 0}deg)` }}
-                >
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
-              </button>
-
-              {open && (
-                <div className="flex flex-col gap-0.5 pb-2.5 pl-6">
-                  {pts.map((t) => {
-                    const on = m.selected?.id === t.id;
-                    const det = on ? m.detail(t) : null;
-                    return (
-                      <div key={t.id}>
-                        <button
-                          type="button"
-                          onClick={() => m.setSel(on ? null : t.id)}
-                          className="w-full flex items-center gap-2.5 min-h-[44px] px-2 rounded-lg text-left"
-                          style={{ background: on ? ink(0.07) : "transparent" }}
-                        >
-                          <span className="w-[30px] font-mono font-extrabold text-[11px]" style={{ color: ink(0.7) }}>{t.raw.minute}&apos;</span>
-                          <span className="w-[7px] h-[7px] rounded-full flex-none" style={{ background: CAT_COLOUR[t.cat] }} />
-                          <span className="flex-1 min-w-0 text-[12px] font-semibold leading-[1.2] truncate" style={{ color: ink(0.82) }}>
-                            {m.rowLabel(t)}
-                          </span>
-                        </button>
-                        {det && (
-                          <div
-                            className="mt-0.5 mb-1.5 rounded-[10px] p-3 flex flex-col gap-2.5"
-                            style={{ border: `1px solid ${ink(0.1)}`, background: ink(0.035) }}
-                          >
-                            <DetailRows rows={det.rows} />
-                            <div
-                              className="grid items-center gap-2 pt-2"
-                              style={{ gridTemplateColumns: "44px minmax(0,1fr) 44px", borderTop: rule }}
-                            >
-                              <NavButton dir={-1} onClick={() => nav.go(-1)} tall />
-                              <span className="text-center font-mono text-[10px]" style={{ color: ink(0.45) }}>{nav.pos}</span>
-                              <NavButton dir={1} onClick={() => nav.go(1)} tall />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {/* An empty zone already says so in ZonePanel. */}
+      {m.actPool.length > 0 && (
+        <>
+          <TouchCard det={m.detail(m.selected)} />
+          <SameMatchStrip m={m} pool={m.actPool} />
+        </>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { HeatmapFilter, TouchEvent } from "@/types/player";
-import { extractMatches, type MatchOption, type MatchSelection, type TeamBadge } from "./match-filter-strip";
+import { extractMatches, type MatchSelection, type TeamBadge } from "./match-filter-strip";
 import { classifyZone, computeStats, eventToFilter, isLikelyCornerKick } from "./touch-heatmap";
 
 /* ═══════════════════════════════════════════════════════════
@@ -120,8 +120,6 @@ export function useHeatmapModel({
   const [sel, setSel] = useState<number | null>(null);
   /** Mobile only: the action chip inside an open zone. */
   const [act, setAct] = useState<Category | null>(null);
-  /** Mobile only: which match group is expanded in the zone list. */
-  const [openM, setOpenM] = useState<string | null>(null);
 
   /* ─── Source ─── */
   const safe = useMemo(
@@ -252,28 +250,23 @@ export function useHeatmapModel({
     return (Object.entries(c) as [Category, number][]).sort((a, b) => b[1] - a[1]);
   }, [zoneRows]);
 
-  /* ─── Mobile: zone touches grouped by match ───
-   * `act` and `openM` survive a filter change (see pickFilter), so they can
-   * name something the new filter has emptied — an action chip with no touches
-   * left in this zone, or a match group that no longer exists. Rather than
-   * reset them, ignore them while they don't apply: switching back to a
-   * filter where they do brings them straight back. */
+  /* ─── Mobile: the zone's touches under the action chip ───
+   * `act` survives a filter change (see pickFilter), so it can name a chip
+   * the new filter has emptied in this zone. Rather than reset it, ignore it
+   * while it doesn't apply: switching back to a filter where it does brings
+   * it straight back.
+   *
+   * actPool keeps zoneRows' order — newest match first, then by minute — and
+   * is the order the timeline's chevrons walk, across match boundaries. */
   const actEff = act !== null && zoneRows.some((t) => t.cat === act) ? act : null;
   const actPool = useMemo(
     () => (actEff ? zoneRows.filter((t) => t.cat === actEff) : zoneRows),
     [zoneRows, actEff],
   );
-  const groups = useMemo(() => {
-    const out: { m: MatchOption; pts: Touch[] }[] = [];
-    for (const m of matchOptions) {
-      const pts = actPool.filter((t) => t.mk === m.key);
-      if (pts.length) out.push({ m, pts });
-    }
-    return out;
-  }, [matchOptions, actPool]);
-  /** The prev/next order on mobile: group by group, as the list reads. */
-  const flat = useMemo(() => groups.flatMap((g) => g.pts), [groups]);
-  const openMEff = openM !== null && groups.some((g) => g.m.key === openM) ? openM : null;
+  /** The open touch's match: the timeline under its card, and on a phone's
+   *  pitch every other match's dots dim. */
+  const openM = selected?.mk ?? null;
+  const openMatch = openM ? matchByKey.get(openM) ?? null : null;
 
   /* ─── Touch detail ─── */
   const detail = (t: Touch | null) => {
@@ -306,11 +299,10 @@ export function useHeatmapModel({
     const n = list.length;
     return {
       pos: i >= 0 ? `${i + 1} of ${n}` : "",
+      /** With nothing open, › starts at the first touch and ‹ at the last. */
       go: (d: number) => {
         if (!n) return;
-        const next = list[(Math.max(i, 0) + d + n) % n];
-        setSel(next.id);
-        setOpenM(next.mk);
+        setSel(list[i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n].id);
       },
     };
   };
@@ -328,14 +320,13 @@ export function useHeatmapModel({
     setSel(null);
     setHoverZone(null);
     setAct(null);
-    setOpenM(null);
   };
   /* A filter change narrows WHAT is counted, not WHERE you are looking, so it
-   * leaves the open zone, the picked touch, the action chip and the open match
-   * group alone. Each re-derives against the new filter: `zSel` re-reads its
-   * cell, `selected` is looked up in the new zone rows (null if the filter hid
-   * it, back again if you undo the filter), and actEff / openMEff above drop
-   * out while they don't apply. Only the hover goes — the pointer is on a chip,
+   * leaves the open zone, the picked touch and the action chip alone. Each
+   * re-derives against the new filter: `zSel` re-reads its cell, `selected` is
+   * looked up in the new zone rows (null if the filter hid it, back again if
+   * you undo the filter), and actEff above drops out while it doesn't apply.
+   * Only the hover goes — the pointer is on a chip,
    * not the pitch. The heat canvas does repaint, because it IS the filter's
    * output; nothing else about the card resets. */
   const pickFilter = (k: HeatmapFilter) => {
@@ -355,20 +346,14 @@ export function useHeatmapModel({
     setZone(null);
     resetDrill();
   };
-  /** Mobile: pick a dot → open its match group too, and drop an action chip
-   *  that would hide it. */
+  /** Mobile: tap a dot to open it, tap it again to go back to the blank
+   *  state. Drops an action chip that would hide it. */
   const pickTouchMobile = (t: Touch) => {
-    setSel(t.id);
-    setOpenM(t.mk);
+    setSel(sel === t.id ? null : t.id);
     if (actEff && actEff !== t.cat) setAct(null);
   };
   const pickAct = (c: Category | null) => {
     setAct(c);
-    setSel(null);
-    setOpenM(null);
-  };
-  const toggleGroup = (mk: string) => {
-    setOpenM(openMEff === mk ? null : mk);
     setSel(null);
   };
 
@@ -384,9 +369,8 @@ export function useHeatmapModel({
     zoneRows,
     selected,
     mix,
-    groups,
-    flat,
     actPool,
+    openMatch,
     // state
     filter,
     matchSel,
@@ -394,7 +378,7 @@ export function useHeatmapModel({
     hoverZone,
     sel,
     act: actEff,
-    openM: openMEff,
+    openM,
     neutralVenue,
     meta,
     // helpers
@@ -410,7 +394,6 @@ export function useHeatmapModel({
     backToZones,
     pickTouchMobile,
     pickAct,
-    toggleGroup,
   };
 }
 
