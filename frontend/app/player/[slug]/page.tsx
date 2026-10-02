@@ -11,7 +11,9 @@ import { SeasonStatsTable } from "@/components/player/season-stats-table";
 import { KeyStatsStrip } from "@/components/player/key-stats-strip";
 import { ShotMapFull } from "@/components/player/shot-map-full";
 import { AdvancedStats } from "@/components/player/advanced-stats";
-import { TouchHeatmap } from "@/components/player/touch-heatmap";
+// Zone-grid heatmap (design 1b). The World Cup player page still renders the
+// original <TouchHeatmap> — deliberately, as with the pass map.
+import { HeatmapZones } from "@/components/player/heatmap-zones";
 // Flow-first redesign (design 1a). The World Cup player page still renders
 // the original <PassMap> from ./pass-map — deliberately, until this lands
 // its mobile layout.
@@ -532,7 +534,8 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             id="heatmap"
             filename={`flickstat-heatmap-${slug}`}
             shareTitle={`${player.name} — Heatmap`}
-            bgColor="#0a0a0a"
+            // HeatmapZones' card is a translucent wash over the page bg, so the
+            // export needs the page colour (Shareable's default) underneath.
             exportContext={
               <>
                 <span>{player.name}</span>
@@ -547,11 +550,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               </>
             }
           >
-            <TouchHeatmap
-              initialCells={heatmapCells}
+            <HeatmapZones
               touchEvents={touchEvents}
               playerName={player.name}
-              lensPlayerId={player.lens_player_id}
               isGoalkeeper={positionCategory === "Goalkeeper"}
               teamName={player.team_name}
               teams={teams}

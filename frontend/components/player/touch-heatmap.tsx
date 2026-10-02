@@ -56,7 +56,7 @@ const FILTER_STAT_LABEL: Record<HeatmapFilter, string> = {
  * numbers stay internally consistent. Header subtitle calls this out
  * explicitly with "excl. corners".
  */
-function isLikelyCornerKick(t: { x: number; y: number }): boolean {
+export function isLikelyCornerKick(t: { x: number; y: number }): boolean {
   const NEAR_CORNER = 3;
   return (
     (t.x <= NEAR_CORNER || t.x >= 100 - NEAR_CORNER) &&
@@ -65,7 +65,7 @@ function isLikelyCornerKick(t: { x: number; y: number }): boolean {
 }
 
 /* ─── Event type → filter category mapping ─── */
-function eventToFilter(eventType: string): HeatmapFilter {
+export function eventToFilter(eventType: string): HeatmapFilter {
   switch (eventType) {
     case "Pass":
       return "pass";
@@ -91,12 +91,12 @@ function eventToFilter(eventType: string): HeatmapFilter {
 }
 
 /* ─── Zone classification from WS coords (0-100) ─── */
-interface ZoneInfo {
+export interface ZoneInfo {
   full: string;
   abbr: string;
 }
 
-function classifyZone(x: number, y: number): ZoneInfo {
+export function classifyZone(x: number, y: number): ZoneInfo {
   // x: 0 = own goal, 100 = opponent goal
   // WS y-axis: 0 = right side of pitch, 100 = left side (inverted)
   const flippedY = 100 - y;
@@ -202,9 +202,29 @@ function adaptiveSampleParams(touchCount: number): {
 }
 
 /* ─── Paint heatmap: per-touch rendering with stamp + additive blending ─── */
-function paintTouches(
+
+/**
+ * Knobs for a canvas laid out differently from this component's own. Every
+ * field is optional and defaults to exactly what TouchHeatmap has always
+ * drawn, so this card's output is unchanged; the zone-grid heatmap
+ * (heatmap-zones.tsx) passes its own pitch rect, scale and colour ramp.
+ */
+export interface PaintOptions {
+  /** Pitch rectangle inside the canvas, in canvas pixels. Default: the
+   *  680×440 viewBox's pitch at (20,15), scaled to the canvas. */
+  pitch?: { x: number; y: number; w: number; h: number };
+  /** Multiplier on the stamp and blur radii. The adaptive radii below are
+   *  tuned for this component's ~790px-wide pitch; a canvas that draws the
+   *  pitch at a different pixel width scales them so the heat reads the same. */
+  scale?: number;
+  /** Density 0..1 → RGBA. Default: HEAT_STOPS. */
+  colour?: (t: number) => [number, number, number, number];
+}
+
+export function paintTouches(
   canvas: HTMLCanvasElement,
   touches: TouchEvent[],
+  opts: PaintOptions = {},
 ) {
   const W = canvas.width;
   const H = canvas.height;
@@ -215,10 +235,12 @@ function paintTouches(
   if (touches.length === 0) return;
 
   // Pitch boundary padding — match SVG viewBox (680×440) pitch rect at (20,15)
-  const padX = W * (20 / 680);
-  const padY = H * (15 / 440);
-  const pitchW = W - padX * 2;
-  const pitchH = H - padY * 2;
+  const padX = opts.pitch?.x ?? W * (20 / 680);
+  const padY = opts.pitch?.y ?? H * (15 / 440);
+  const pitchW = opts.pitch?.w ?? W - padX * 2;
+  const pitchH = opts.pitch?.h ?? H - padY * 2;
+  const scale = opts.scale ?? 1;
+  const colourOf = opts.colour ?? heatColour;
 
   // Safety cap for pathologically large touch sets (EPL full-season DMs etc.)
   // Visually indistinguishable since every touch in such sets is already in
@@ -236,8 +258,9 @@ function paintTouches(
   // Stamp radius + blur scale with touch count — see adaptiveSampleParams
   // doc for rationale. Sparse single-match views get wider stamps so the
   // blend pass produces continuous heat zones instead of isolated dots.
-  const { stampRadius: STAMP_RADIUS, blurRadius: BLUR_RADIUS } =
-    adaptiveSampleParams(toDraw.length);
+  const adaptive = adaptiveSampleParams(toDraw.length);
+  const STAMP_RADIUS = Math.round(adaptive.stampRadius * scale);
+  const BLUR_RADIUS = adaptive.blurRadius * scale;
   const STAMP_SIZE = STAMP_RADIUS * 2;
   const STAMP_INTENSITY = 0.15;
 
@@ -321,7 +344,7 @@ function paintTouches(
       continue;
     }
     const t = Math.min(alpha / normaliser, 1);
-    const [r, g, b, a] = heatColour(t);
+    const [r, g, b, a] = colourOf(t);
     d[i] = r;
     d[i + 1] = g;
     d[i + 2] = b;
@@ -339,7 +362,7 @@ function paintTouches(
 }
 
 /* ─── Compute header stats ─── */
-function computeStats(
+export function computeStats(
   touches: TouchEvent[],
   filter: HeatmapFilter,
   isGoalkeeper: boolean,
