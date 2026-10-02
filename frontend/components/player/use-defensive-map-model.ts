@@ -21,6 +21,14 @@ export interface ActionSpec {
   /** Symbol path in a −8…8 box, so every shape shares one transform. */
   path: string;
   rot: string;
+  /**
+   * Can this action be lost? Only tackles and aerial duels are contested.
+   * WhoScored records every interception, clearance and ball recovery as
+   * Successful — checked October 2026 across five players' seasons: 398 of
+   * them, not one lost — so a win rate for those reads 100% forever and
+   * says nothing. The key shows a win-rate ring only where this is true.
+   */
+  contested: boolean;
 }
 
 export const ACTION_TYPES: ActionType[] = ["Tackle", "Interception", "BallRecovery", "Aerial", "Clearance"];
@@ -33,6 +41,7 @@ export const ACTION: Record<ActionType, ActionSpec> = {
     desc: "Won the ball from a dribbler",
     path: "M-1.8,-7H1.8V-1.8H7V1.8H1.8V7H-1.8V1.8H-7V-1.8H-1.8Z",
     rot: "rotate(45)",
+    contested: true,
   },
   Interception: {
     label: "Interceptions",
@@ -41,6 +50,7 @@ export const ACTION: Record<ActionType, ActionSpec> = {
     desc: "Cut out an opponent pass",
     path: "M0,-7L7,0L0,7L-7,0Z",
     rot: "",
+    contested: false,
   },
   BallRecovery: {
     label: "Recoveries",
@@ -49,6 +59,7 @@ export const ACTION: Record<ActionType, ActionSpec> = {
     desc: "Picked up a loose ball",
     path: "M-6,0a6,6 0 1,0 12,0a6,6 0 1,0 -12,0Z",
     rot: "",
+    contested: false,
   },
   Aerial: {
     label: "Aerials",
@@ -57,6 +68,7 @@ export const ACTION: Record<ActionType, ActionSpec> = {
     desc: "Contested header",
     path: "M0,-7L7,5.5L-7,5.5Z",
     rot: "",
+    contested: true,
   },
   Clearance: {
     label: "Clearances",
@@ -65,6 +77,7 @@ export const ACTION: Record<ActionType, ActionSpec> = {
     desc: "Played the ball out of danger",
     path: "M-6.5,-2.6H0.5V-7L7,0L0.5,7V2.6H-6.5Z",
     rot: "",
+    contested: false,
   },
 };
 

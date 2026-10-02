@@ -178,57 +178,97 @@ export function DefensivePitch({ model }: { model: DefensiveMapModel }) {
   );
 }
 
-/* ─── Symbol key as rings: win % per action type ─── */
+/* ─── Symbol key: win-rate rings for contested actions, counts for the rest ───
+ * Only tackles and aerials can be lost (ACTION[k].contested). Interceptions,
+ * clearances and recoveries are always recorded as won, so a ring for them
+ * would read 100% forever; they get a plain count tile instead. All five stay
+ * in the key — it is the only place the pitch's symbols are explained — and
+ * all five still filter the pitch on click. */
 const RING_C = 2 * Math.PI * 16;
 
 export function KeyRings({ model }: { model: DefensiveMapModel }) {
   const { rings, setType } = model;
+  const contested = rings.filter((k) => k.contested);
+  const uncontested = rings.filter((k) => !k.contested);
 
   return (
-    <div className="grid grid-cols-2 gap-1.5">
-      {rings.map((k) => (
-        <button
-          key={k.id}
-          type="button"
-          onClick={() => setType(k.on ? "all" : k.id)}
-          className="flex flex-col items-center gap-2 pt-3 pb-2.5 px-2 rounded-[10px] cursor-pointer transition-all duration-300 hover:bg-[rgba(var(--fs-ink-rgb),0.03)]"
-          style={{
-            background: k.on ? ink(0.05) : "transparent",
-            border: `1px solid ${k.on ? `${k.col}60` : ink(0.04)}`,
-          }}
-        >
-          <div className="relative w-16 h-16">
-            <svg width={64} height={64} viewBox="0 0 40 40" className="-rotate-90">
-              <circle cx={20} cy={20} r={16} fill="none" stroke={ink(0.06)} strokeWidth={3.2} />
-              <circle
-                cx={20}
-                cy={20}
-                r={16}
-                fill="none"
-                stroke={k.col}
-                strokeWidth={3.2}
-                strokeLinecap="round"
-                strokeDasharray={`${(k.frac * RING_C).toFixed(1)} ${RING_C.toFixed(1)}`}
-                style={{ transition: "stroke-dasharray 600ms ease" }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="font-mono font-black text-[14px]" style={{ color: ink(0.95) }}>
-                {k.pct}
+    <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
+        {contested.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            onClick={() => setType(k.on ? "all" : k.id)}
+            className="flex flex-col items-center gap-2 pt-3 pb-2.5 px-2 rounded-[10px] cursor-pointer transition-all duration-300 hover:bg-[rgba(var(--fs-ink-rgb),0.03)]"
+            style={{
+              background: k.on ? ink(0.05) : "transparent",
+              border: `1px solid ${k.on ? `${k.col}60` : ink(0.04)}`,
+            }}
+          >
+            <div className="relative w-16 h-16">
+              <svg width={64} height={64} viewBox="0 0 40 40" className="-rotate-90">
+                <circle cx={20} cy={20} r={16} fill="none" stroke={ink(0.06)} strokeWidth={3.2} />
+                <circle
+                  cx={20}
+                  cy={20}
+                  r={16}
+                  fill="none"
+                  stroke={k.col}
+                  strokeWidth={3.2}
+                  strokeLinecap="round"
+                  strokeDasharray={`${(k.frac * RING_C).toFixed(1)} ${RING_C.toFixed(1)}`}
+                  style={{ transition: "stroke-dasharray 600ms ease" }}
+                />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="font-mono font-black text-[14px]" style={{ color: ink(0.95) }}>
+                  {k.pct}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <ActionSymbol path={k.path} rot={k.rot} fill={k.col} size={10} />
+              <span className="text-[11.5px] font-semibold leading-none" style={{ color: ink(0.85) }}>
+                {k.label}
               </span>
             </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <ActionSymbol path={k.path} rot={k.rot} fill={k.col} size={10} />
-            <span className="text-[11.5px] font-semibold leading-none" style={{ color: ink(0.85) }}>
-              {k.label}
+            <span className="font-mono text-[9.5px]" style={{ color: ink(0.4) }}>
+              {k.n ? `${k.won}/${k.n} won` : "none"}
             </span>
-          </div>
-          <span className="font-mono text-[9.5px]" style={{ color: ink(0.4) }}>
-            {k.n ? `${k.won}/${k.n} won` : "none"}
-          </span>
-        </button>
-      ))}
+          </button>
+        ))}
+      </div>
+
+      {/* Three tiles across on a phone; in the 300px desktop rail three tiles
+            truncate the names, so they become full-width rows there. */}
+        <div className="grid grid-cols-3 lg:grid-cols-1 gap-1.5">
+        {uncontested.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            onClick={() => setType(k.on ? "all" : k.id)}
+            className="flex flex-col items-center gap-1.5 pt-2.5 pb-2 px-1.5 lg:flex-row lg:justify-between lg:gap-2 lg:px-3 lg:py-2 rounded-[10px] min-w-0 cursor-pointer transition-all duration-300 hover:bg-[rgba(var(--fs-ink-rgb),0.03)]"
+            style={{
+              background: k.on ? ink(0.05) : "transparent",
+              border: `1px solid ${k.on ? `${k.col}60` : ink(0.04)}`,
+            }}
+          >
+            <span className="font-mono font-black text-[16px] lg:text-[14px] leading-none tabular-nums lg:order-last" style={{ color: ink(0.95) }}>
+              {k.n}
+            </span>
+            <span className="flex items-center gap-1 max-w-full min-w-0">
+              <ActionSymbol path={k.path} rot={k.rot} fill={k.col} size={10} />
+              <span className="text-[11px] font-semibold leading-none truncate" style={{ color: ink(0.85) }}>
+                {k.label}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <span className="text-[10px] leading-snug" style={{ color: ink(0.35) }}>
+        Interceptions, clearances and recoveries always count as won, so they show a count, not a win rate.
+      </span>
     </div>
   );
 }
