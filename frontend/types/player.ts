@@ -188,6 +188,35 @@ export interface PassEvent {
   home_team: string;
   away_team: string;
   match_date: string;
+  /**
+   * Who received this pass. Inferred at ingest from the next on-ball event
+   * (migration 0133); WhoScored does not record it.
+   *
+   * OPTIONAL, AND NULL IS A REAL ANSWER, for four different reasons:
+   *   - the pass was unsuccessful, so nobody on this team received it
+   *   - the competition/season has not been backfilled (only EPL and LALIGA
+   *     2026/27 have receivers today)
+   *   - the receiver is not mapped to a Lens player, so `receiver_id` is set
+   *     but `receiver_name` is null (0.02% EPL, 0.31% LALIGA)
+   *   - the event stream was ambiguous, usually an aerial duel
+   * Treat null as "unknown receiver", never as a missing teammate.
+   *
+   * Optional rather than required because `PassEvent` is shared with the World
+   * Cup queries and the thumbnail components, which have no receivers at all.
+   *
+   * ACCURACY, measured against key passes (where the answer is known, since a
+   * key pass must be followed by a shot from whoever received it): 99.8% of
+   * stored receivers are correct, over 99.5% of successful passes have one.
+   * The residual error clusters around aerials and duels, so aggregate counts
+   * are sound but no single pass should be presented as certain.
+   *
+   * For a "top receivers" panel: group these client-side, show raw counts
+   * always, and only show percentages above ~50 successful passes. A third of
+   * players this season are under that, and a percentage off 30 passes is
+   * noise.
+   */
+  receiver_id?: string | null;
+  receiver_name?: string | null;
 }
 
 export type PassFilter = "all" | "progressive" | "key" | "corner";

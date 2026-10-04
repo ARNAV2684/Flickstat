@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { FplPlayerDossier } from "@/lib/queries/fpl-team";
+import type { FplCandidate } from "@/lib/queries/fpl-team";
 import {
   meanDifficulty,
   netMovement,
@@ -74,6 +74,30 @@ import { FplTrendLine } from "../replacements/trend-line";
  * the plan before adding one back.
  */
 
+/**
+ * Everything the registry below actually READS.
+ *
+ * WHY THIS IS NOT `FplPlayerDossier`, WHICH IS WHAT IT USED TO BE. That type
+ * requires `player: FplSquadPlayer` — captaincy, the armband multiplier, bench
+ * position, live gameweek points — none of which exists on a page with no
+ * manager. The FPL panel on /player/[slug] is exactly that page, and it needs
+ * this registry: four positions' worth of scoring asymmetries, each metric with
+ * its label, its spelled-out tooltip and its precision.
+ *
+ * The narrowing is safe because it is not a narrowing of behaviour: EVERY
+ * reader in this file goes through `d.row`, and not one touches `d.player` or
+ * `d.event`. `FplPlayerDossier` satisfies this structurally, so the dossier
+ * passes itself unchanged and the panel passes `{ row }`.
+ *
+ * KEEP IT THIS SMALL. The moment a metric needs the squad row, it belongs in
+ * the dossier's own rendering rather than in a registry two surfaces share —
+ * otherwise this interface grows back into the type it was extracted from and
+ * the panel breaks with it.
+ */
+export interface FplMetricSource {
+  row: FplCandidate;
+}
+
 export interface DossierMetric {
   key: string;
   /** Short. The left-hand micro-label. */
@@ -84,9 +108,9 @@ export interface DossierMetric {
    */
   title: string;
   /** What the row READS. Null renders as a dash — see `DASH`. */
-  value: (d: FplPlayerDossier) => number | null;
+  value: (d: FplMetricSource) => number | null;
   /** What the row LOOKS LIKE. Defaults to `value` at `dp` decimal places. */
-  render?: (d: FplPlayerDossier) => ReactNode;
+  render?: (d: FplMetricSource) => ReactNode;
   /** Decimal places for the default render. Ignored when `render` is given. */
   dp?: number;
   /**
@@ -126,7 +150,7 @@ export interface DossierSection {
 /** Default row contents when a metric declares no `render`. */
 export function defaultMetricCell(
   metric: DossierMetric,
-  dossier: FplPlayerDossier,
+  dossier: FplMetricSource,
 ): ReactNode {
   return num(metric.value(dossier), metric.dp ?? 0);
 }
@@ -700,6 +724,19 @@ const FORWARD: DossierSection = {
       label: "Def. actions",
       title: "Defensive actions — FPL's defensive contribution category",
       value: (d) => d.row.defensive_contribution,
+    },
+    {
+      // THE RATE IS ALL A FORWARD GETS, and the hit count is deliberately not
+      // here. No forward in the game has ever cleared the 12-action bar — 0 of
+      // 302 matches on record, the best single match being 8 — so a "cleared it
+      // in N" figure would read 0 on every striker page in the game. The rate at
+      // least separates a pressing forward from a static one.
+      key: "defensive_contribution_per_90",
+      label: "Def. / 90",
+      title:
+        "Defensive actions per full match — the only defensive figure that separates one forward from another",
+      value: (d) => perNinety(d.row.defensive_contribution, d.row.minutes),
+      dp: 1,
     },
   ],
 };
