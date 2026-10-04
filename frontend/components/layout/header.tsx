@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
 import { DesktopNavLinks } from "./desktop-nav-links";
+import { DesktopSearchPill } from "./desktop-search-pill";
 import { AccountNav, AccountNavFallback } from "./account-nav";
 
 export function Header() {
@@ -22,10 +23,11 @@ export function Header() {
 
       {/* Right cluster: nav (desktop) / search (mobile) + account */}
       <div className="flex items-center gap-1.5 md:gap-3">
-        {/* Desktop nav — hidden on mobile, shown md+ (Search is its last
-            link). Contact moved to the footer. */}
+        {/* Desktop nav — hidden on mobile, shown md+, followed by the
+            search pill (Ctrl+K / ⌘K). Contact moved to the footer. */}
         <nav className="hidden md:flex items-center gap-1">
           <DesktopNavLinks />
+          <DesktopSearchPill />
         </nav>
 
         {/* Mobile search icon — hidden on md+ (desktop nav has search). */}

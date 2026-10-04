@@ -12,8 +12,9 @@
  * identical — it just puts them next to each other, where a difference is a
  * deliberate line you can read rather than something nobody noticed:
  *
- *   Search sits second on mobile (thumb reach) and last on desktop (where it
- *   is the conventional trailing item).
+ *   Search sits second on mobile (thumb reach). On desktop it is not a text
+ *   link at all but the search pill in the header (desktop-search-pill.tsx),
+ *   which also owns the Ctrl+K / ⌘K shortcut.
  *
  * Icons stay in bottom-nav.tsx: only that surface draws them, and inlining
  * SVG here would make this file about rendering rather than about structure.
@@ -32,7 +33,7 @@ const FANTASY: NavItem = { label: "Fantasy", href: "/fantasy" };
 export const MOBILE_NAV: NavItem[] = [HOME, SEARCH, MATCHES, FANTASY];
 
 /** Header links, desktop only. */
-export const DESKTOP_NAV: NavItem[] = [HOME, MATCHES, FANTASY, SEARCH];
+export const DESKTOP_NAV: NavItem[] = [HOME, MATCHES, FANTASY];
 
 /**
  * Whether a nav item should read as the current page.
