@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import type { FplPlayerDossier } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 import { useFplSelection } from "../replacements/selection-context";
-import { DOSSIER_STATUS_COPY, useDossierEntry } from "./dossier-context";
+import { useFplDossier } from "./dossier-context";
 import { FplDossierSection } from "./dossier-section";
 import { FplDossierSignals } from "./dossier-signals";
 import { FplDossierSlots } from "./dossier-slots";
@@ -47,12 +48,16 @@ import { FplSeeReplacementsButton } from "./see-replacements-button";
  */
 export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
   const { selectedElementId } = useFplSelection();
-  // THE REQUEST EFFECT AND THE CACHE READ MOVED TO `useDossierEntry`, shared
-  // with the mobile sheet. Nothing about the sequence changed — see that hook
-  // for why `null` here still has to mean "waiting" rather than "nothing".
-  const entry = useDossierEntry(selectedElementId, gameweek);
+  const { get, request } = useFplDossier();
+
+  useEffect(() => {
+    if (selectedElementId === null) return;
+    request(selectedElementId, gameweek);
+  }, [selectedElementId, gameweek, request]);
 
   if (selectedElementId === null) return null;
+
+  const entry = get(selectedElementId, gameweek);
 
   // Null = never asked, which on the first render after a click is exactly the
   // same situation as "asked, waiting". See the docblock.
@@ -64,14 +69,23 @@ export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
   // page around this column; repeating them here would say it twice.
   if (entry.status === "none") return null;
 
-  if (entry.status !== "ok") {
+  if (entry.status === "unknown_player") {
     return (
       <Shell>
-        {/* The words live beside the statuses they describe, so this panel and
-            the mobile sheet cannot end up apologising differently for the same
-            failure. */}
         <p className="px-4 py-3.5 text-[13px] leading-relaxed text-text-primary/50">
-          {DOSSIER_STATUS_COPY[entry.status]}
+          We don&apos;t hold a profile for this player yet — FPL added him more
+          recently than our last import. His stats will appear once he is in.
+        </p>
+      </Shell>
+    );
+  }
+
+  if (entry.status === "unavailable") {
+    return (
+      <Shell>
+        <p className="px-4 py-3.5 text-[13px] leading-relaxed text-text-primary/50">
+          We couldn&apos;t read his stats just now — the squad behind them
+          didn&apos;t come back. Choose him again in a moment.
         </p>
       </Shell>
     );
@@ -80,21 +94,7 @@ export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
   return <Dossier dossier={entry.dossier} />;
 }
 
-/**
- * The panel's box, shared by the two failure states and the real thing.
- *
- * `@container`, AND EVERY GRID INSIDE SIZES AGAINST IT RATHER THAN THE
- * VIEWPORT. This column takes the whole page minus the pitch, and the pitch's
- * width is decided by viewport HEIGHT — so this panel gets WIDER as the window
- * gets SHORTER at a fixed width, and a viewport breakpoint choosing the column
- * count cannot see that at all. The pitch next door declares `@container` for
- * the same reason and its cards size in `cqw` off it.
- *
- * The ladder is 1 → 2 → 3 → 5 across for the spine and 2 → 3 → 4 → 6 for the
- * slot cards, so the panel gets SHORTER as it gets wider. That is the point:
- * it sits beside a pitch roughly 800px tall, and every row it sheds is a row
- * of dead space on the other side of the page.
- */
+/** The panel's box, shared by the two failure states and the real thing. */
 function Shell({
   children,
   label = "About the player",
@@ -105,38 +105,14 @@ function Shell({
   return (
     <section
       aria-label={label}
-      className="@container mb-4 overflow-hidden rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]"
+      className="mb-4 overflow-hidden rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]"
     >
       {children}
     </section>
   );
 }
 
-/**
- * The dossier itself, without the panel's data plumbing — exported so the
- * signed-out /fantasy carousel can preview it with real data.
- *
- * `showReplacements` defaults to true, which is exactly the panel's behaviour.
- * The preview turns it off because `FplSeeReplacementsButton` reads the team
- * page's selection context, which does not exist anywhere else and would throw.
- */
-export function FplDossierBody({
-  dossier,
-  showReplacements = true,
-}: {
-  dossier: FplPlayerDossier;
-  showReplacements?: boolean;
-}) {
-  return <Dossier dossier={dossier} showReplacements={showReplacements} />;
-}
-
-function Dossier({
-  dossier,
-  showReplacements = true,
-}: {
-  dossier: FplPlayerDossier;
-  showReplacements?: boolean;
-}) {
+function Dossier({ dossier }: { dossier: FplPlayerDossier }) {
   const { row, player } = dossier;
   const fullName = row.player_name ?? row.web_name;
   const { spine, block } = dossierLayout(row.position_short);
@@ -193,38 +169,23 @@ function Dossier({
       {/* ── The spine ──
           TWO COLUMNS, AND THAT IS THE WHOLE REASON THE SECTIONS STOPPED BEING
           COLLAPSIBLE. Five blocks of four-to-five rows is twenty-five rows
-          stacked; paired up it is thirteen, which fits without folding.
+          stacked; paired up it is thirteen, which fits without folding. The
+          breakpoint is on the VIEWPORT rather than the container because this
+          column is `max-w-[560px]` beside the pitch at `lg` and full width
+          below it — a container query would be more correct and would also be
+          the only one in the area, so the plain breakpoint stays until
+          something else needs one.
 
-          THE BREAKPOINTS ARE THE PANEL'S WIDTH, NOT THE VIEWPORT'S — see the
-          `@container` note on `Shell`. A spine row is a mono micro-label and a
-          tabular figure: "Mins / start" against "2,340" needs about 172px
-          before the cell's own 32px of padding, so a second column needs ~408px
-          of panel and a third needs ~640px. 420 and 680 are those numbers with
-          a little air.
-
-          ONE COLUMN ON A PHONE IS THE CORRECT ANSWER, not a fallback. The
-          panel is full width there, which is 358px on a 390px handset —
-          genuinely too narrow for two, and forcing them just wraps the longest
-          labels.
-
-          FIVE ACROSS IS THE TOP OF THE LADDER, and it is the shape the
-          wireframe drew: the spine is exactly five sections, so past ~1040px
-          they all sit in ONE row and the whole spine costs a single section's
-          height. That is most of what filling the track buys back.
-
-          `Next five` spans two while there is an odd one out, which fills the
-          last row at both two and three columns — 2+2+1(spanning) and
-          3+1+1(spanning) — and stops spanning at five, where there is no
-          remainder to fill. It is also the section that most wants width: the
-          fixture pills need about 164px unbroken to draw five opponents
-          without wrapping mid-run. */}
-      <div className="grid grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[1040px]:grid-cols-5">
+          `Next five` spans both columns as the odd one out: it is last, and
+          the fixture pills want about 164px of unbroken width to draw five
+          opponents without wrapping mid-run. */}
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2">
         {spine.map((section, i) => (
           <div
             key={section.key}
             className={
               i === spine.length - 1 && spine.length % 2 === 1
-                ? "@[420px]:col-span-2 @[1040px]:col-span-1"
+                ? "min-[380px]:col-span-2"
                 : "min-w-0"
             }
           >
@@ -252,7 +213,7 @@ function Dossier({
           Everything above it came from one cached read; the table costs a
           squad merge and two band queries, so it waits to be asked for. See
           the button, and `FplSelectionProvider` for the flag it sets. */}
-      {showReplacements && <FplSeeReplacementsButton playerName={row.web_name} />}
+      <FplSeeReplacementsButton playerName={row.web_name} />
     </Shell>
   );
 }
@@ -296,14 +257,14 @@ function FplDossierSkeleton() {
         </div>
 
         {/* The spine: two columns, three rows, the last one spanning. */}
-        <div className="grid grid-cols-1 gap-x-4 gap-y-3 px-4 pb-3 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[1040px]:grid-cols-5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 px-4 pb-3 min-[380px]:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="border-t border-text-primary/[0.06] pt-3">
               <div className="h-[10px] w-[45%] rounded bg-text-primary/[0.05]" />
               <div className="mt-2.5 h-[84px] rounded bg-text-primary/[0.02]" />
             </div>
           ))}
-          <div className="border-t border-text-primary/[0.06] pt-3 @[420px]:col-span-2 @[1040px]:col-span-1">
+          <div className="border-t border-text-primary/[0.06] pt-3 min-[380px]:col-span-2">
             <div className="h-[10px] w-[22%] rounded bg-text-primary/[0.05]" />
             <div className="mt-2.5 h-[44px] rounded bg-text-primary/[0.02]" />
           </div>
@@ -313,7 +274,7 @@ function FplDossierSkeleton() {
             range the registry actually produces. */}
         <div className="border-t border-text-primary/[0.06] px-4 pb-4 pt-3">
           <div className="h-[10px] w-[34%] rounded bg-text-primary/[0.05]" />
-          <div className="mt-3 grid grid-cols-2 gap-1.5 @[420px]:grid-cols-3 @[680px]:grid-cols-4 @[1040px]:grid-cols-6">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 min-[380px]:grid-cols-3">
             {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               <div key={i} className="h-[52px] rounded-[10px] bg-text-primary/[0.02]" />
             ))}
