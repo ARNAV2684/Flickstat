@@ -126,7 +126,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
 
           {defensive.length > 0 && (
             <Shareable filename={`${fileBase}-defensive`} shareTitle={`${name} — World Cup Defensive Actions`} exportContext={context}>
-              <DefensiveActionsMap actions={defensive} playerName={name} teamColour={colour} teamName={teamName} eventStats={eventStats} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
+              <DefensiveActionsMap actions={defensive} playerName={name} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
             </Shareable>
           )}
         </>

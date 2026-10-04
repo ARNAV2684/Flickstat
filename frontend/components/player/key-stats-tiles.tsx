@@ -54,6 +54,13 @@ function axisTicks(bottom: number, top: number): number[] {
 function LastFiveChart({ data, colour }: { data: LastFive; colour: string }) {
   const W = 190;
   const H = 56;
+  /**
+   * Opponent badge edge, in px. Two bits of chart geometry below are derived
+   * from it rather than hardcoded — the badge row's height, and the
+   * horizontal inset of the data line — so resizing a badge can't leave the
+   * line pointing at the wrong opponent or the row clipping its own badges.
+   */
+  const BADGE = 20;
 
   const hi = Math.max(...data.values);
   const lo = Math.min(...data.values);
@@ -102,44 +109,66 @@ function LastFiveChart({ data, colour }: { data: LastFive; colour: string }) {
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col gap-2.5">
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            preserveAspectRatio="none"
-            className="w-full h-[56px] overflow-visible"
-            role="img"
-            aria-label={`Last five matches: ${data.values.map((v, i) => `${data.codes[i]} ${fmt(v)}`).join(", ")}`}
-          >
-            {ticks.map((t) => {
-              const y = (H - ((t - bottom) / span) * H).toFixed(1);
-              return (
-                <line
-                  key={t}
-                  x1={0}
-                  x2={W}
-                  y1={y}
-                  y2={y}
-                  stroke="rgba(var(--fs-ink-rgb),0.07)"
-                  strokeWidth={1}
+          {/* Two layers, because the gridlines and the data line answer to
+              different things. The gridlines belong to the y-axis labels, so
+              they run the full column width and stay flush with them. The
+              data line belongs to the badges below, which sit in a
+              justify-between row — that puts the first and last badge CENTRE
+              half a badge in from each edge, while a polyline vertex sits
+              hard on x=0 and x=W. Drawn in one svg the line's two ends miss
+              their own badges by BADGE/2. */}
+          <div className="relative h-[56px]">
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full"
+              aria-hidden="true"
+            >
+              {ticks.map((t) => {
+                const y = (H - ((t - bottom) / span) * H).toFixed(1);
+                return (
+                  <line
+                    key={t}
+                    x1={0}
+                    x2={W}
+                    y1={y}
+                    y2={y}
+                    stroke="rgba(var(--fs-ink-rgb),0.07)"
+                    strokeWidth={1}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                );
+              })}
+            </svg>
+
+            {/* The inset has to be px on a wrapper, not viewBox units:
+                preserveAspectRatio="none" stretches a viewBox unit by
+                columnWidth/W, which isn't known at render time. */}
+            <div className="absolute inset-0" style={{ paddingInline: BADGE / 2 }}>
+              <svg
+                viewBox={`0 0 ${W} ${H}`}
+                preserveAspectRatio="none"
+                className="w-full h-full overflow-visible"
+                role="img"
+                aria-label={`Last five matches: ${data.values.map((v, i) => `${data.codes[i]} ${fmt(v)}`).join(", ")}`}
+              >
+                <polyline
+                  points={points}
+                  fill="none"
+                  stroke={colour}
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={0.85}
                   vectorEffect="non-scaling-stroke"
                 />
-              );
-            })}
-
-            <polyline
-              points={points}
-              fill="none"
-              stroke={colour}
-              strokeWidth={1.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={0.85}
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
+              </svg>
+            </div>
+          </div>
 
           <div
-            className="flex justify-between items-center font-mono text-[10px] h-[18px]"
-            style={{ color: "rgba(var(--fs-ink-rgb),0.3)" }}
+            className="flex justify-between items-center font-mono text-[10px]"
+            style={{ color: "rgba(var(--fs-ink-rgb),0.3)", height: BADGE }}
           >
             {data.codes.map((code, i) => {
               const badge = data.badges[i];
@@ -150,8 +179,8 @@ function LastFiveChart({ data, colour }: { data: LastFive; colour: string }) {
                   src={badge}
                   alt={label}
                   title={label}
-                  width={18}
-                  height={18}
+                  width={BADGE}
+                  height={BADGE}
                   className="object-contain shrink-0"
                 />
               ) : (

@@ -1,5 +1,6 @@
 "use client";
 
+import { ScrollFade } from "@/components/ui/scroll-fade";
 import {
   ClearMatch,
   FilterPills,
@@ -146,9 +147,9 @@ export function ShotMapMobile(props: ShotMapModelInput & { playerName: string })
       </div>
 
       {/* ── Filters ── */}
-      <div className="px-3.5 pb-3 flex gap-1.5 overflow-x-auto hide-scrollbar">
+      <ScrollFade className="px-3.5 pb-3 flex gap-1.5 overflow-x-auto hide-scrollbar">
         <FilterPills model={model} />
-      </div>
+      </ScrollFade>
 
       {/* ── Fixtures ── */}
       {matchOptions.length > 1 && (
@@ -163,9 +164,9 @@ export function ShotMapMobile(props: ShotMapModelInput & { playerName: string })
             <div className="flex-1" />
             {selectedMatch && <ClearMatch model={model} />}
           </div>
-          <div className="px-3.5 flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+          <ScrollFade className="px-3.5 flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
             <MatchChips model={model} />
-          </div>
+          </ScrollFade>
         </div>
       )}
 

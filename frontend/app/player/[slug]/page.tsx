@@ -12,8 +12,13 @@ import { SeasonStatsTable } from "@/components/player/season-stats-table";
 import { KeyStatsStrip } from "@/components/player/key-stats-strip";
 import { ShotMapFull } from "@/components/player/shot-map-full";
 import { AdvancedStats } from "@/components/player/advanced-stats";
-import { TouchHeatmap } from "@/components/player/touch-heatmap";
-import { PassMap } from "@/components/player/pass-map";
+// Zone-grid heatmap (design 1b). The World Cup player page still renders the
+// original <TouchHeatmap> — deliberately, as with the pass map.
+import { HeatmapZones } from "@/components/player/heatmap-zones";
+// Flow-first redesign (design 1a). The World Cup player page still renders
+// the original <PassMap> from ./pass-map — deliberately, until this lands
+// its mobile layout.
+import { PassMapFlow } from "@/components/player/pass-map-flow";
 import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
 import { GkSaveMap } from "@/components/player/gk-save-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
@@ -211,11 +216,27 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
 
   const derivedStats = calculateDerivedStats(player, shots);
 
-  // Shot map visibility rules per position
+  // Shot map visibility rules per position.
+  //
+  // Forwards always. Midfielders and defenders need either the volume to make
+  // a map read as a pattern (10 shots) OR one goal — the goal clause is there
+  // because a centre-back's single header at a corner is the whole reason
+  // someone opens his shot map, and a volume bar alone hides exactly that.
+  //
+  // The two halves come from different providers, which is deliberate rather
+  // than sloppy: total_shots_event is WhoScored (the same source as every
+  // other counting stat on the page) while goals_us is Understat — the same
+  // source as the plotted dots, so "has a goal" can never be true of a map
+  // with no goal on it. Both are already scoped to the selected
+  // competition-season.
+  const shotVolume = eventStats?.total_shots_event ?? 0;
+  const hasScored = (player.goals_us ?? 0) >= 1;
+  const clearsLowBar = shotVolume >= 10 || hasScored;
+
   const showShotMap =
     positionCategory === "Forward" ||
-    (positionCategory === "Midfielder" && (eventStats?.total_shots_event ?? 0) >= 15) ||
-    (positionCategory === "Defender" && (eventStats?.total_shots_event ?? 0) >= 15);
+    (positionCategory === "Midfielder" && clearsLowBar) ||
+    (positionCategory === "Defender" && clearsLowBar);
   // Goalkeepers: never show shot map
 
   // Defensive actions map visibility rules per position
@@ -447,7 +468,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             </Shareable>
           ) : (
             <div className="lg:max-w-md lg:flex-1 lg:min-w-0">
-              <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+              <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
                 Player Radar
               </h2>
               <div
@@ -541,7 +562,8 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             id="heatmap"
             filename={`flickstat-heatmap-${slug}`}
             shareTitle={`${player.name} — Heatmap`}
-            bgColor="#0a0a0a"
+            // HeatmapZones' card is a translucent wash over the page bg, so the
+            // export needs the page colour (Shareable's default) underneath.
             exportContext={
               <>
                 <span>{player.name}</span>
@@ -556,11 +578,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               </>
             }
           >
-            <TouchHeatmap
-              initialCells={heatmapCells}
+            <HeatmapZones
               touchEvents={touchEvents}
               playerName={player.name}
-              lensPlayerId={player.lens_player_id}
               isGoalkeeper={positionCategory === "Goalkeeper"}
               teamName={player.team_name}
               teams={teams}
@@ -575,9 +595,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               id="passmap"
               filename={`flickstat-passmap-${slug}`}
               shareTitle={`${player.name} — Pass Map`}
-              // PassMap card is #0a0a0a — match so exports don't show a
-              // lighter frame around the dark card.
-              bgColor="#0a0a0a"
+              // PassMapFlow's card is a translucent white wash over the page
+              // bg (only the pitch itself is #0a0a0a), so the export needs
+              // the page colour underneath or the wash composites too dark.
               exportContext={
                 <>
                   <span>{player.name}</span>
@@ -592,7 +612,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 </>
               }
             >
-              <PassMap
+              <PassMapFlow
                 passes={passes}
                 playerName={player.name}
                 teamColour={player.colour_primary}
@@ -629,9 +649,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               <DefensiveActionsMap
                 actions={defensiveActions}
                 playerName={player.name}
-                teamColour={player.colour_primary}
                 teamName={player.team_name}
-                eventStats={eventStats}
                 teams={teams}
                 competitionLabel={vizLabel}
               />

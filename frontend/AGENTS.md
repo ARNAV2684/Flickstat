@@ -23,3 +23,17 @@ The one standing exception is `<canvas>` drawing (e.g.
 `components/kokonutui/beams-background.tsx`), which can't read CSS custom
 properties — that code takes hex literals as props but comments that they
 must be kept in sync with the `globals.css` values.
+
+## Match filter chips — icon sizes
+
+In the match filter chips (the per-fixture tags under the pass map, shot map
+and similar viz cards), sizes are fixed, on desktop and mobile alike:
+
+- **Team badge (opponent crest): 20×20.** `w-5 h-5` plus `width={20}
+  height={20}` on the `<img>`. A badge-less opponent's letter fallback is the
+  same 20×20 circle; the "All matches" chip has no badge and no circle.
+- **Home / away icon: 16×16.** Render it with
+  `components/player/venue-icon.tsx` (`<VenueIcon venue={…} on={…} size={16} />`),
+  which draws `public/icons/home.svg` / `public/icons/away.svg`. Use it instead
+  of a "(H)" / "(A)" text suffix, and omit it when `neutralVenue` is set
+  (World Cup fixtures have no home side).

@@ -2,6 +2,7 @@
 
 import type { Shot } from "@/types/feed";
 import type { MatchOption } from "./match-filter-strip";
+import { VenueIcon } from "./venue-icon";
 
 /** Brand coral — the switch is a control, not data, so it stays brand-coloured
  *  rather than taking the team accent the shot dots use. */
@@ -442,19 +443,21 @@ export function MatchChips({ model }: { model: ShotMapModel }) {
               transition: "all 250ms ease",
             }}
           >
+            {/* Crest 20×20, venue icon 16×16 — house sizes for filter chips
+                (frontend/AGENTS.md). */}
             {m.badgeUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={m.badgeUrl}
                 alt=""
-                width={14}
-                height={14}
+                width={20}
+                height={20}
                 crossOrigin="anonymous"
-                className="object-contain shrink-0"
+                className="w-5 h-5 object-contain shrink-0"
               />
             ) : (
               <span
-                className="w-3.5 h-3.5 rounded-full shrink-0"
+                className="w-5 h-5 rounded-full shrink-0"
                 style={{ background: "rgba(var(--fs-ink-rgb),0.1)" }}
               />
             )}
@@ -463,8 +466,9 @@ export function MatchChips({ model }: { model: ShotMapModel }) {
               style={{ color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.6)" }}
             >
               {m.opponentShort}
-              {!neutralVenue && ` (${m.venue})`}
             </span>
+            {/* Neutral fixtures (World Cup) have no home side to mark. */}
+            {!neutralVenue && <VenueIcon venue={m.venue} on={on} size={16} />}
           </button>
         );
       })}

@@ -467,7 +467,7 @@ export default async function ComparePage({ params }: PageProps) {
             </div>
           ) : (
             <div>
-              <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-3">
+              <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
                 Comparison Radar
               </h2>
               <div className="rounded-[var(--radius-card)] border border-amber-500/15 bg-amber-500/[0.03] p-4 flex items-start gap-3">
