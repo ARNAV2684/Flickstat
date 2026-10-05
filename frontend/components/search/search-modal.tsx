@@ -216,7 +216,7 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
         </h2>
 
         {/* Input */}
-        <div className="flex items-center gap-3 px-5 h-16 shrink-0 border-b border-text-primary/[0.08]">
+        <div className="flex items-center gap-3 px-5 h-15 shrink-0 border-b border-text-primary/[0.08]">
           <svg
             width="20"
             height="20"
@@ -255,13 +255,13 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
               aria-label="Searching"
             />
           )}
-          <kbd className="shrink-0 rounded-md border border-text-primary/[0.12] bg-text-primary/[0.06] px-1.5 py-1 font-mono text-[11px] leading-none text-text-secondary">
+          {/* <kbd className="shrink-0 rounded-md border border-text-primary/[0.12] bg-text-primary/[0.06] px-1.5 py-1 font-mono text-[11px] leading-none text-text-secondary">
             Esc
-          </kbd>
+          </kbd> */}
         </div>
 
         {/* Filter chips */}
-        <div className="flex items-center gap-2 px-5 py-3 shrink-0 border-b border-text-primary/[0.08]">
+        <div className="flex items-center gap-2 px-5 py-2 shrink-0 border-b border-text-primary/[0.08]">
           {TABS.map((t) => {
             const selected = t.id === tab;
             return (
@@ -273,7 +273,7 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
                   inputRef.current?.focus();
                 }}
                 aria-pressed={selected}
-                className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors ${
+                className={`px-4 py-1.5 rounded-full text-[12px] font-semibold transition-colors ${
                   selected
                     ? "bg-text-primary text-bg-primary"
                     : "bg-text-primary/[0.06] text-text-secondary hover:bg-text-primary/[0.1] hover:text-text-primary"
@@ -350,11 +350,11 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Keyboard hints */}
-        <div className="flex items-center gap-4 px-5 h-10 shrink-0 border-t border-text-primary/[0.08] text-[12px] text-text-muted">
+        {/* <div className="flex items-center gap-4 px-5 h-10 shrink-0 border-t border-text-primary/[0.08] text-[12px] text-text-muted">
           <Hint keys={["↑", "↓"]} label="navigate" />
           <Hint keys={["↵"]} label="open" />
           <Hint keys={["Esc"]} label="close" />
-        </div>
+        </div> */}
       </div>
     </div>,
     document.body,
