@@ -15,7 +15,7 @@
 --
 -- One row per (user, kind, item): picking something again bumps searched_at
 -- rather than adding a duplicate, and the trigger below keeps only the newest
--- RECENT_MAX (6, matching the modal) per user.
+-- RECENT_MAX (7, matching the modal) per user.
 
 create table if not exists public.search_recents (
   user_id      uuid        not null references auth.users(id) on delete cascade,
@@ -32,12 +32,12 @@ create table if not exists public.search_recents (
 );
 
 comment on table public.search_recents is
-  'Recent desktop-search picks per signed-in user (newest 6 kept). item is a render snapshot of the search row, not a reference.';
+  'Recent desktop-search picks per signed-in user (newest 7 kept). item is a render snapshot of the search row, not a reference.';
 
 create index if not exists search_recents_user_recent_idx
   on public.search_recents (user_id, searched_at desc);
 
--- Keep the newest 6 per user. Runs as the invoker, so the delete goes through
+-- Keep the newest 7 per user. Runs as the invoker, so the delete goes through
 -- the self-delete policy below and can only ever touch the caller's rows.
 create or replace function public.trim_search_recents()
 returns trigger
@@ -52,7 +52,7 @@ begin
       from public.search_recents k
       where k.user_id = new.user_id
       order by k.searched_at desc
-      limit 6
+      limit 7
     );
   return null;
 end;
