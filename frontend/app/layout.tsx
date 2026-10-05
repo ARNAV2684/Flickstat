@@ -10,7 +10,7 @@ import { SiteTicker } from "@/components/layout/site-ticker";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
-import { CustomCursor } from "@/components/ui/custom-cursor";
+// import { CustomCursor } from "@/components/ui/custom-cursor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { cn } from "@/lib/utils";
@@ -145,7 +145,7 @@ export default function RootLayout({
           <BottomNav />
           <PwaInstallBanner />
         </ThemeProvider>
-        <CustomCursor />
+        {/* <CustomCursor /> */}
         <Analytics />
         <SpeedInsights />
         {/* Service worker registration — production only.
