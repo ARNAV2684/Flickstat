@@ -10,12 +10,24 @@ import {
   teamRowItem,
   type SearchRowItem,
 } from "./search-result-row";
+import {
+  RECENT_MAX,
+  clearRecent as clearStoredRecent,
+  getRecentOwner,
+  loadRecent,
+  saveRecent,
+} from "./recent-searches";
 
 /**
  * Desktop search palette, opened from the header pill or Ctrl+K / ⌘K.
  *
  * Mounted only while open, so every open starts from an empty query and the
- * localStorage read below never runs on the server.
+ * recents read below never runs on the server.
+ *
+ * Empty query shows "Recent" (this user's own picks — localStorage when
+ * signed out, the search_recents table when signed in; see
+ * recent-searches.ts) above "Suggested" (the curated list from
+ * lib/constants/search-suggestions.ts, minus anything already in Recent).
  *
  * FIXED HEIGHT ON PURPOSE: the panel is sized in rem per breakpoint (capped by
  * the viewport) and the list scrolls inside it, so the box does not jump as
@@ -28,8 +40,6 @@ import {
 
 const MIN_CHARS = 3;
 const DEBOUNCE_MS = 250;
-const RECENT_KEY = "fs-search-recent";
-const RECENT_MAX = 6;
 
 type Tab = "all" | "team" | "player";
 const TABS: { id: Tab; label: string }[] = [
@@ -44,25 +54,30 @@ interface Results {
   teams: SearchRowItem[];
 }
 
-function readRecent(): SearchRowItem[] {
-  try {
-    const raw = localStorage.getItem(RECENT_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+type Section = "recent" | "suggested" | "team" | "player";
+const SECTION_LABEL: Record<Section, string> = {
+  recent: "Recent",
+  suggested: "Suggested",
+  team: "Teams",
+  player: "Players",
+};
+
+interface Entry {
+  item: SearchRowItem;
+  section: Section;
 }
 
-function writeRecent(items: SearchRowItem[]) {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(items));
-  } catch {
-    // Private mode / blocked storage — recents are a convenience only.
-  }
-}
+const sameItem = (a: SearchRowItem, b: SearchRowItem) =>
+  a.kind === b.kind && a.id === b.id;
 
-export function SearchModal({ onClose }: { onClose: () => void }) {
+export function SearchModal({
+  onClose,
+  suggestions,
+}: {
+  onClose: () => void;
+  /** Curated empty-state rows, resolved and cached on the server. */
+  suggestions: SearchRowItem[];
+}) {
   const router = useRouter();
   const labelId = useId();
   const listId = useId();
@@ -79,19 +94,35 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
     players: [],
     teams: [],
   });
-  const [recent, setRecent] = useState<SearchRowItem[]>(readRecent);
+  const [recent, setRecent] = useState<SearchRowItem[]>([]);
+  // Who owns the recents (user id, or null for localStorage). Resolved once
+  // per open; saves await it so a pick made before it settles still lands in
+  // the right store.
+  const [owner] = useState(getRecentOwner);
   const [active, setActive] = useState({ key: "", index: 0 });
 
   const trimmed = query.trim();
   const searching = trimmed.length >= MIN_CHARS;
   const loading = searching && results.query !== trimmed;
 
-  const source = searching ? [...results.teams, ...results.players] : recent;
-  const items = tab === "all" ? source : source.filter((i) => i.kind === tab);
+  const source: Entry[] = searching
+    ? [
+        ...results.teams.map((item) => ({ item, section: "team" as const })),
+        ...results.players.map((item) => ({ item, section: "player" as const })),
+      ]
+    : [
+        ...recent.map((item) => ({ item, section: "recent" as const })),
+        ...suggestions
+          .filter((s) => !recent.some((r) => sameItem(r, s)))
+          .map((item) => ({ item, section: "suggested" as const })),
+      ];
+  const entries =
+    tab === "all" ? source : source.filter((e) => e.item.kind === tab);
+  const items = entries.map((e) => e.item);
 
   // The highlight resets to the top whenever the list it points into changes,
   // without an effect: an index saved against an older list key is ignored.
-  const listKey = `${tab}|${searching ? results.query : "recent"}|${items.length}`;
+  const listKey = `${tab}|${searching ? results.query : "idle"}|${items.length}`;
   const activeIndex =
     active.key === listKey ? Math.min(active.index, items.length - 1) : 0;
   const setActiveIndex = (index: number) => setActive({ key: listKey, index });
@@ -112,6 +143,17 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
       if (trigger?.isConnected) trigger.focus();
     };
   }, []);
+
+  // Load this user's recents from whichever store they live in.
+  useEffect(() => {
+    let live = true;
+    owner.then(loadRecent).then((items) => {
+      if (live) setRecent(items);
+    });
+    return () => {
+      live = false;
+    };
+  }, [owner]);
 
   // Keep the keyboard highlight in view.
   useEffect(() => {
@@ -143,18 +185,19 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
   }
 
   function select(item: SearchRowItem) {
-    const next = [
-      item,
-      ...recent.filter((r) => !(r.kind === item.kind && r.id === item.id)),
-    ].slice(0, RECENT_MAX);
+    const next = [item, ...recent.filter((r) => !sameItem(r, item))].slice(
+      0,
+      RECENT_MAX,
+    );
     setRecent(next);
-    writeRecent(next);
+    // Fire and forget: the modal unmounts on navigation, the write finishes.
+    void owner.then((id) => saveRecent(id, item, next));
     onClose();
   }
 
   function clearRecent() {
     setRecent([]);
-    writeRecent([]);
+    void owner.then(clearStoredRecent);
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -194,7 +237,9 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const sectionLabel = searching ? null : recent.length > 0 ? "Recent" : null;
+  // Search results only need Teams/Players headers on the mixed "All" tab;
+  // the idle list always labels Recent vs Suggested.
+  const showHeaders = !searching || tab === "all";
 
   return createPortal(
     <div
@@ -293,34 +338,29 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
           aria-label="Results"
           className="flex-1 min-h-0 overflow-y-auto py-2"
         >
-          {sectionLabel && (
-            <div className="flex items-center justify-between px-5 pt-1 pb-2">
-              <p className="text-[13px] font-semibold text-text-primary">
-                {sectionLabel}
-              </p>
-              <button
-                type="button"
-                onClick={clearRecent}
-                tabIndex={-1}
-                className="text-[12px] text-text-muted hover:text-text-primary transition-colors"
-              >
-                Clear
-              </button>
-            </div>
-          )}
-
-          {items.map((item, i) => {
-            const prev = items[i - 1];
+          {entries.map(({ item, section }, i) => {
             const showHeader =
-              searching && tab === "all" && prev?.kind !== item.kind;
+              showHeaders && entries[i - 1]?.section !== section;
             return (
-              <div key={`${item.kind}-${item.id}`}>
+              <div key={`${section}-${item.kind}-${item.id}`}>
                 {showHeader && (
-                  <p
-                    className={`px-5 pb-2 text-[13px] font-semibold text-text-primary ${i > 0 ? "pt-4" : "pt-1"}`}
+                  <div
+                    className={`flex items-center justify-between px-5 pb-2 ${i > 0 ? "pt-4" : "pt-1"}`}
                   >
-                    {item.kind === "team" ? "Teams" : "Players"}
-                  </p>
+                    <p className="text-[13px] font-semibold text-text-primary">
+                      {SECTION_LABEL[section]}
+                    </p>
+                    {section === "recent" && (
+                      <button
+                        type="button"
+                        onClick={clearRecent}
+                        tabIndex={-1}
+                        className="text-[12px] text-text-muted hover:text-text-primary transition-colors"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 )}
                 <div id={`${listId}-${i}`} data-index={i}>
                   <SearchResultRow

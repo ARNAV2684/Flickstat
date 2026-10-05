@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { SearchModal } from "@/components/search/search-modal";
+import type { SearchRowItem } from "@/components/search/search-result-row";
 
 const noopSubscribe = () => () => {};
 const isApplePlatform = () =>
@@ -12,8 +13,15 @@ const isApplePlatform = () =>
  * Desktop header search: a pill that reads as a search field, with a keycap
  * hint for the Ctrl+K / ⌘K shortcut. Both open the search modal in place
  * rather than navigating to /search, which stays the mobile route.
+ *
+ * `suggestions` is the modal's curated empty state, resolved on the server
+ * (see components/layout/desktop-search.tsx).
  */
-export function DesktopSearchPill() {
+export function DesktopSearchPill({
+  suggestions,
+}: {
+  suggestions: SearchRowItem[];
+}) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const isActive = pathname.startsWith("/search");
@@ -77,7 +85,12 @@ export function DesktopSearchPill() {
           {isMac ? "⌘K" : "Ctrl K"}
         </kbd>
       </button>
-      {open && <SearchModal onClose={() => setOpen(false)} />}
+      {open && (
+        <SearchModal
+          onClose={() => setOpen(false)}
+          suggestions={suggestions}
+        />
+      )}
     </>
   );
 }

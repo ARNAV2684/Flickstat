@@ -77,7 +77,7 @@ export function SearchResultRow({
       role="option"
       aria-selected={active}
       tabIndex={-1}
-      className={`group flex items-center gap-4 px-5 py-2.5 transition-colors ${
+      className={`group flex items-center gap-4 px-5 py-2 transition-colors ${
         active ? "bg-text-primary/[0.06]" : "hover:bg-text-primary/[0.04]"
       }`}
     >

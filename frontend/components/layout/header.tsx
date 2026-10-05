@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
 import { DesktopNavLinks } from "./desktop-nav-links";
-import { DesktopSearchPill } from "./desktop-search-pill";
+import { DesktopSearch } from "./desktop-search";
 import { AccountNav, AccountNavFallback } from "./account-nav";
 
 export function Header() {
@@ -27,7 +27,7 @@ export function Header() {
             search pill (Ctrl+K / ⌘K). Contact moved to the footer. */}
         <nav className="hidden md:flex items-center gap-1">
           <DesktopNavLinks />
-          <DesktopSearchPill />
+          <DesktopSearch />
         </nav>
 
         {/* Mobile search icon — hidden on md+ (desktop nav has search). */}
