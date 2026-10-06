@@ -71,7 +71,12 @@ export function PassMapDesktop(props: PassMapCardProps) {
       ? `Flow · ${m.layer.length} passes in 24 zones · click a zone`
       : m.mode === "zone"
         ? `${m.zoneRows.length} passes from this zone · click one`
-        : `${m.layer.length} passes · click one`;
+        : // Zones on, none open, and the layer is at or under RAW_LAYER_MAX:
+          // the model drew each pass instead of the flow arrows. Say so, or the
+          // card just looks different from match to match under the same toggle.
+          m.layer.length === 0
+          ? "No passes in this view"
+          : `${m.layer.length} ${m.layer.length === 1 ? "pass" : "passes"} · too few for flow, showing each`;
 
   const selPrompt =
     m.mode === "flow"
@@ -106,7 +111,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
               <span className="font-mono font-black text-[19px] leading-none text-white/[0.88] tabular-nums">
                 {h.v}
               </span>
-              <span className="font-mono text-[8.5px] tracking-[1.2px] uppercase text-white/30">
+              <span className="font-mono text-[10px] tracking-[1.2px] uppercase text-white/30">
                 {h.k}
               </span>
             </div>
@@ -369,7 +374,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
               </button>
             )}
 
-            <span className="font-mono text-[8.5px] tracking-[1.2px] uppercase text-white/25 whitespace-nowrap">
+            <span className="font-mono text-[12px] tracking-[1.2px] uppercase text-white/25 whitespace-nowrap">
               Attack ▸
             </span>
           </div>

@@ -469,6 +469,12 @@ export function MatchChips({ model }: { model: ShotMapModel }) {
             </span>
             {/* Neutral fixtures (World Cup) have no home side to mark. */}
             {!neutralVenue && <VenueIcon venue={m.venue} on={on} size={16} />}
+            <span
+              className="font-mono text-[9px] whitespace-nowrap"
+              style={{ color: on ? accent : "rgba(var(--fs-ink-rgb),0.3)" }}
+            >
+              {m.dateLabel}
+            </span>
           </button>
         );
       })}
