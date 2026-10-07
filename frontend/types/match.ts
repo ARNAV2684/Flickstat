@@ -51,7 +51,8 @@ export interface MatchKeyEvent {
   side: "home" | "away";
   minute: number;
   second: number;
-  card_type: "Yellow" | "Red" | null;
+  /** WhoScored's value, passed through: a second booking is "SecondYellow". */
+  card_type: "Yellow" | "SecondYellow" | "Red" | null;
   player_name: string;
   player_slug: string | null;
   /** True when cross-provider detection identifies an own goal */
