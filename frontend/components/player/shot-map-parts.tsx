@@ -512,14 +512,23 @@ export function ClearMatch({ model }: { model: ShotMapModel }) {
  * samples flatten to equal circles so the legend never claims a scale the
  * map isn't using.
  */
-export function XgSizeKey({ model }: { model: ShotMapModel }) {
+export function XgSizeKey({
+  model,
+  labelClassName = "",
+}: {
+  /** Only the size toggle — the match shot map passes its own state here. */
+  model: Pick<ShotMapModel, "uniformSize" | "setUniformSize">;
+  /** Extra classes for the text label, e.g. to make it screen-reader-only
+   *  where the key has to share a narrow row. */
+  labelClassName?: string;
+}) {
   const { uniformSize, setUniformSize } = model;
   const samples = uniformSize ? [10, 10, 10] : [6, 10, 15];
 
   return (
     <div className="flex items-center gap-2">
       <span
-        className="font-mono text-[10px] uppercase tracking-[0.12em] whitespace-nowrap"
+        className={`font-mono text-[10px] uppercase tracking-[0.12em] whitespace-nowrap ${labelClassName}`}
         style={{ color: "rgba(var(--fs-ink-rgb),0.25)" }}
       >
         {uniformSize ? "Uniform dots" : "Dot size = xG"}
