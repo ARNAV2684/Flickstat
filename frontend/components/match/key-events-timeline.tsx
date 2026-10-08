@@ -74,7 +74,7 @@ function EventIcon({ event }: { event: MatchKeyEvent }) {
     return (
       <div className="w-[22px] h-[22px] rounded-full bg-text-primary/[0.08] flex items-center justify-center shrink-0">
         <GoalIcon
-          size={15}
+          size={16}
           label={event.is_own_goal ? "Own goal" : "Goal"}
           className={event.is_own_goal ? "text-red-400/85" : "text-text-primary/80"}
         />
@@ -82,7 +82,11 @@ function EventIcon({ event }: { event: MatchKeyEvent }) {
     );
   }
   if (event.event_type === "Card") {
-    return <CardIcon cardType={event.card_type} />;
+    return (
+      <div className="flex h-[22px] items-center shrink-0">
+        <CardIcon cardType={event.card_type} />
+      </div>
+    );
   }
   // Substitution — no icon; arrows shown inline via EventContent
   return null;
@@ -99,7 +103,7 @@ function EventContent({
 }) {
   if (event.event_type === "Goal") {
     return (
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex h-[22px] min-w-0 flex flex-col justify-center items-center gap-1">
         <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />
         {event.is_own_goal && (
           <span className="shrink-0 text-[10px] font-mono font-bold text-red-400/85">(OG)</span>
@@ -108,7 +112,11 @@ function EventContent({
     );
   }
   if (event.event_type === "Card") {
-    return <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />;
+    return (
+      <div className="flex h-[22px] min-w-0 items-center">
+        <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />
+      </div>
+    );
   }
   // Substitution: ON player (green) and OFF player (red), one per line.
   // Arrow sits in a fixed-width box so the player-name column lines up
@@ -132,8 +140,9 @@ function EventContent({
   ) : null;
 
   return (
-    <div className={`flex min-w-0 max-w-full flex-col gap-0.5 ${side === "home" ? "items-end" : "items-start"}`}>
-      <div className="flex min-w-0 max-w-full items-center gap-1">
+    // First line sits in the same 22px lane as the centre dot so ▲ lines up with it.
+    <div className={`flex min-w-0 max-w-full flex-col ${side === "home" ? "items-end" : "items-start"}`}>
+      <div className="flex h-[22px] min-w-0 max-w-full items-center gap-1">
         {side === "home" ? (
           <>
             {onPlayer}
@@ -147,7 +156,7 @@ function EventContent({
         )}
       </div>
       {offPlayer && (
-        <div className="flex min-w-0 max-w-full items-center gap-1">
+        <div className="flex h-[20px] min-w-0 max-w-full items-center gap-1">
           {side === "home" ? (
             <>
               {offPlayer}
@@ -222,7 +231,7 @@ export function KeyEventsTimeline({
     return (
       <div
         key={key}
-        className="flex items-start gap-0 min-h-[36px] rounded-md transition-colors duration-200 hover:bg-text-primary/[0.03]"
+        className="flex items-start gap-0 min-h-[36px] py-1 rounded-md transition-colors duration-200"
       >
         {/* Home side (left of timeline) — anchored to the centre line */}
         <div className="flex-1 min-w-0 flex items-start justify-end gap-2 pr-2 sm:pr-3">
@@ -236,14 +245,18 @@ export function KeyEventsTimeline({
 
         {/* Center minute marker */}
         <div className="w-[52px] shrink-0 flex flex-col items-center relative">
-          <div
-            className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
-            style={{
-              borderColor: `${teamColour}80`,
-              background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
-            }}
-          />
-          <span className="font-mono text-[12px] leading-none font-semibold text-text-primary/50 mt-1 whitespace-nowrap">
+          {/* 22px lane shared with the icons and each event's first line, so
+              the dot sits on their centre line whatever the event type. */}
+          <div className="flex h-[22px] items-center">
+            <div
+              className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
+              style={{
+                borderColor: `${teamColour}80`,
+                background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
+              }}
+            />
+          </div>
+          <span className="font-mono text-[12px] leading-none font-semibold text-text-primary/50 whitespace-nowrap">
             {minuteLabel}
           </span>
         </div>
@@ -267,7 +280,7 @@ export function KeyEventsTimeline({
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
       <div className="relative mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+        <p className="font-mono text-[12px] font-bold uppercase tracking-[2px] text-text-primary/35">
           Key Events
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
