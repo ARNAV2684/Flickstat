@@ -200,6 +200,11 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             standing={standings.find(
               (s) => s.lens_team_id === team.lens_team_id,
             )}
+            // Both already fetched above for the standings and fixtures tabs,
+            // so the header's position rail, form strip and clean-sheet count
+            // cost no extra query.
+            standings={standings}
+            matches={matches}
             seasonLabel={seasonLabel}
             competitionName={competitionName}
           />
