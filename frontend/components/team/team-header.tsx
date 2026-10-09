@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 
 import type { MatchWithTeams, StandingsRow, TeamProfile } from "@/types/team";
-import { ScrollFade } from "@/components/ui/scroll-fade";
 import { VenueIcon } from "@/components/player/venue-icon";
 import {
   cleanSheets,
@@ -82,7 +81,7 @@ export function TeamHeader({
 
   return (
     <div
-      className="relative rounded-[var(--radius-card)] overflow-hidden p-5 pb-5"
+      className="relative rounded-[var(--radius-card)] overflow-hidden p-4 sm:p-5"
       style={{
         border: `1px solid ${colour}28`,
         boxShadow: `inset 0 1px 0 rgba(var(--fs-ink-rgb),0.06), 0 4px 32px ${colour}20, 0 0 60px ${colour}10`,
@@ -176,11 +175,11 @@ export function TeamHeader({
           Key numbers
         </p>
 
-        <ScrollFade className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mt-2 grid grid-cols-3 gap-1.5 sm:flex sm:gap-1.5">
           {stats.map((s) => (
             <div
               key={s.label}
-              className="relative shrink-0 min-w-[88px] sm:flex-1 sm:min-w-0 rounded-xl px-2.5 pt-3.5 pb-3 text-center overflow-hidden"
+              className="relative min-w-0 sm:flex-1 rounded-xl px-2 sm:px-2.5 pt-3.5 pb-3 text-center overflow-hidden"
               style={
                 s.accent
                   ? {
@@ -210,7 +209,7 @@ export function TeamHeader({
               </span>
             </div>
           ))}
-        </ScrollFade>
+        </div>
 
         {/* Where that sits, and recent form. The player header answers
             "compared to what" with a percentile band; a league club already
@@ -229,7 +228,7 @@ export function TeamHeader({
                 League position
               </p>
 
-              <div className="flex items-baseline gap-2 mt-1.5">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1.5">
                 <span
                   className="font-mono font-black text-[30px] leading-none tabular-nums"
                   style={{ color: colour, textShadow: `0 0 14px ${colour}55` }}
@@ -237,7 +236,7 @@ export function TeamHeader({
                   {ordinal(pos.position)}
                 </span>
                 <span className="text-white/45 text-[12px] font-semibold">of {pos.fieldSize}</span>
-                <span className="text-white/35 text-[12px] font-mono ml-auto tabular-nums">
+                <span className="w-full sm:w-auto sm:ml-auto text-white/35 text-[12px] font-mono tabular-nums">
                   {record}
                 </span>
               </div>
@@ -283,12 +282,12 @@ export function TeamHeader({
                 Last {form.length}
               </p>
 
-              <ScrollFade className="flex gap-1.5 mt-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex gap-1.5 mt-2.5">
                 {form.map((m) => (
                   <Link
                     key={m.lensMatchId}
                     href={`/match/${m.lensMatchId}`}
-                    className="shrink-0 w-[58px] rounded-lg px-1.5 pt-2 pb-1.5 text-center transition-colors hover:bg-white/[0.06]"
+                    className="flex-1 min-w-0 sm:flex-none sm:w-[58px] rounded-lg px-1 sm:px-1.5 pt-2 pb-1.5 text-center transition-colors hover:bg-white/[0.06]"
                     style={{
                       background: "rgba(var(--fs-ink-rgb),0.03)",
                       border: "1px solid rgba(var(--fs-ink-rgb),0.06)",
@@ -334,7 +333,7 @@ export function TeamHeader({
                     />
                   </Link>
                 ))}
-              </ScrollFade>
+              </div>
             </div>
           )}
         </div>
