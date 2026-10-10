@@ -71,6 +71,51 @@ low-opacity gradient washes (`${colour}0c`).
   fallback (`WC_THEME.neutralAccent`).
 - **Graceful degradation:** NULLs are genuine (no photo / colour / exact DOB / form).
 
+## League hub switcher (`/` and `/leagues/[competition]`)
+
+One control picks the league for the whole hub. Don't add per-section league
+filters back; there used to be six, and they were the problem. Full design and
+history: **`HUB_LEAGUE_SWITCHER_PLAN.md`**.
+
+- **The state lives at the ROOT** (`lib/home/hub-chrome.tsx`, mounted in
+  `app/layout.tsx`), not in the page. `cacheComponents` is on, so Next 16
+  *hides* pages in `<Activity>` instead of unmounting them, and each league is
+  its own route, so state held in the page goes stale per league instance.
+- **The route is still the source of truth.** Each hub page registers its league
+  with the root via `<HubRoute>` (`lib/home/hub-route.tsx`) from a layout
+  effect. `/` can't be read from the URL because it renders the user's
+  favourite. Components inside a hub page read `useHubScope()`: `league` is the
+  optimistic selection (use it for theme/chrome), `routeLeague` is the league of
+  the data on screen (use it for anything that labels numbers, like
+  `LeagueBadge`).
+- **Every switch goes through `setLeague`**, which owns the race guards. League
+  options are real `<Link>`s whose `onNavigate` calls `e.preventDefault()` then
+  `setLeague`, so they keep hrefs for new tabs and crawlers. Never let a Link
+  navigate between leagues on its own.
+- **The surfaces:** desktop has `LeagueSwitcher` under the navbar, which docks
+  into `HeaderLeagueChip` via shared Motion `layoutId`s. Phones have
+  `MobileLeaguePill` (Safari-style hide/show). Both breakpoints get
+  `HeaderLeagueAccent`, a 2px league line under the header, and a
+  `LeagueBadge` in every section header. The chip and pill pass
+  `{ keepPosition: true }`, which restores the reader to the same
+  `data-hub-section` on the new league's page.
+- **DOM queries about "the page" go through the registered `rootEl`, never
+  `document`.** Hidden Activity instances stay in the DOM with identical markup.
+- **League-switch loader** (`components/layout/league-switch-loader.tsx`):
+  the Lottie animation `public/league-switch-loader.json`, played with
+  `@lottiefiles/dotlottie-react`, on `bg-graphite/80` with a 3px backdrop
+  blur. It shows while `isSwitching` on a hub route, for at least 600ms. The
+  player's ~1.2MB WASM comes from the jsDelivr CDN, so the player is preloaded
+  (paused and invisible) once the hub is idle rather than mounted on demand. It sits
+  below the header on desktop and covers everything except the pill on phones
+  (`data-hub-loader="on"` on `<html>` lifts the pill). It locks scroll with
+  `overflow: hidden` on `<html>`, which still lets the keep-position restore
+  scroll programmatically. Don't swap it for a `position: fixed` body lock;
+  that breaks the restore. `graphite` (#434343) is a theme token in
+  `globals.css`.
+- New hub section? Wrap its boundary in `<HubSection id="...">` in
+  `home-content.tsx`, with the same id on every league's page.
+
 ## Bot protection (there is a firewall in front of this app)
 
 `www.flickstat.com` sits behind Vercel Bot Protection set to **Challenge**, plus a
