@@ -61,6 +61,12 @@
   --color-accent: #FF4F38;
   --color-accent-muted: #FF4F3844;
 
+  /* Graphite #434343 — a fixed neutral grey, the same in both themes.
+     bg-graphite, text-graphite, border-graphite, bg-graphite/80, … First use:
+     the league-switch loader overlay on the hubs
+     (components/layout/league-switch-loader.tsx). */
+  --color-graphite: #030303;
+
   /* Text — themed, values in :root / .dark below */
   --color-text-primary: var(--fs-text-primary);
   --color-text-secondary: var(--fs-text-secondary);
@@ -655,6 +661,15 @@ body.has-custom-cursor * {
    aside rather than stacking under it. */
 [data-pwa-banner="open"] .hub-pill {
   display: none;
+}
+
+/* While the league-switch loader is up it covers the whole phone screen,
+   header and bottom nav included (z-55) -- everything except the league pill,
+   which is lifted above it so the control the reader just used stays in
+   view. Unlayered, so it beats the pill's own `z-40` utility. Desktop never
+   shows the pill, so this only ever matters below `md`. */
+[data-hub-loader="on"] .hub-pill {
+  z-index: 56;
 }
 
 @layer base {
