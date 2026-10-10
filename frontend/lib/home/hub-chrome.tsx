@@ -100,7 +100,39 @@ interface HubRegistry {
   unregister: (instance: string) => void;
 }
 
+/**
+ * Whether the hub's league switcher has scrolled under the sticky header and
+ * handed over to the header chip (desktop only; always false on phones).
+ *
+ * Its own context, apart from the league state, because it flips on a scroll
+ * boundary: the header chip and the switcher re-render, the page's sections
+ * (which read the league state) do not.
+ */
+export interface HubDock {
+  docked: boolean;
+  /**
+   * Whether this change should morph. False for a reading taken on mount or
+   * reveal -- a refresh that restores the scroll position mid-page would
+   * otherwise fly the switcher into the header for no reason the reader
+   * caused.
+   */
+  animate: boolean;
+  /**
+   * Focus was inside whichever side just unmounted, so the side that mounts
+   * takes it. Keeps a keyboard user from being dropped to <body> when the
+   * control they were on turns into the other one.
+   */
+  focusHandoff: boolean;
+}
+
+type SetDock = (
+  docked: boolean,
+  opts: { animate: boolean; focusHandoff?: boolean },
+) => void;
+
 const HubChromeContext = createContext<HubChrome | null>(null);
+const HubDockContext = createContext<HubDock | null>(null);
+const HubSetDockContext = createContext<SetDock | null>(null);
 /**
  * Split from the state context on purpose: these two callbacks never change,
  * and the page's registration effect depends on them. Reading them from the
@@ -131,6 +163,28 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
   const registry = useMemo(
     () => ({ register, unregister }),
     [register, unregister],
+  );
+
+  /**
+   * Set by the visible page's switcher (components/home/league-switcher.tsx),
+   * read by it and by the header chip. Deliberately NOT reset when a hub page
+   * hides: a league switch from the docked chip hides one page and reveals
+   * another at the same scroll position, and resetting in between would blink
+   * the chip out and back. The revealed page's switcher re-measures before
+   * paint, and the chip gates on a hub page being registered, so a stale value
+   * is never visible.
+   */
+  const [dock, setDockState] = useState<HubDock>({
+    docked: false,
+    animate: false,
+    focusHandoff: false,
+  });
+  const setDock = useCallback<SetDock>(
+    (docked, { animate, focusHandoff = false }) =>
+      setDockState((cur) =>
+        cur.docked === docked ? cur : { docked, animate, focusHandoff },
+      ),
+    [],
   );
 
   /** The league the visible hub page is showing -- the committed truth. */
@@ -309,9 +363,13 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <HubRegistryContext.Provider value={registry}>
-      <HubChromeContext.Provider value={value}>
-        {children}
-      </HubChromeContext.Provider>
+      <HubSetDockContext.Provider value={setDock}>
+        <HubDockContext.Provider value={dock}>
+          <HubChromeContext.Provider value={value}>
+            {children}
+          </HubChromeContext.Provider>
+        </HubDockContext.Provider>
+      </HubSetDockContext.Provider>
     </HubRegistryContext.Provider>
   );
 }
@@ -325,3 +383,28 @@ export function useHubChrome(): HubChrome | null {
 export function useHubRegistry(): HubRegistry | null {
   return useContext(HubRegistryContext);
 }
+
+/** The switcher's dock state, or null outside the provider. */
+export function useHubDock(): HubDock | null {
+  return useContext(HubDockContext);
+}
+
+/** Stable setter for the dock state, or null outside the provider. */
+export function useSetHubDock(): SetDock | null {
+  return useContext(HubSetDockContext);
+}
+
+/**
+ * The breakpoint the switcher and the chip exist at. Tailwind's `md`
+ * (48rem); keep in step with the `md:` classes on both. Not the shared
+ * DESKTOP_QUERY in components/ui/use-media-query.ts, which is `lg`.
+ */
+export const HUB_DOCK_QUERY = "(min-width: 48rem)";
+
+/** Spring for the dock morph -- shared so both sides of it move alike. */
+export const HUB_DOCK_SPRING = {
+  type: "spring",
+  stiffness: 520,
+  damping: 42,
+} as const;
+export const HUB_DOCK_INSTANT = { duration: 0 } as const;

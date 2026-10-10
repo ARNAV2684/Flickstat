@@ -18,8 +18,51 @@
  * and it renders correctly in the server HTML, before any JS runs.
  */
 
+import { createContext, useContext, useState } from "react";
 import { useHubScope } from "@/lib/home/hub-route";
 import { cn } from "@/lib/utils";
+
+const BandLiftContext = createContext<((lifted: boolean) => void) | null>(null);
+
+/**
+ * The switcher + hero band. `isolate`, so the glow's and crest's -z-10 stay
+ * behind the wordmark instead of escaping to whichever ancestor forms a
+ * stacking context.
+ *
+ * That same isolation traps the switcher beneath the sticky header (z-50):
+ * no z-index on the switcher can climb out of the band. Which matters for
+ * exactly one moment -- undocking, when the switcher grows back out of the
+ * header chip and its first frames overlap the header. Painted under the
+ * header, the chip would simply vanish and a box would emerge from below the
+ * header's edge. So the band lifts itself to z-51 for the length of that
+ * animation (the switcher calls `useBandLift()` from its layout-animation
+ * callbacks) and drops back afterwards. `<main>` forms no stacking context,
+ * so 51 really is above the header's 50.
+ */
+export function HubBand({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [lifted, setLifted] = useState(false);
+  return (
+    <BandLiftContext.Provider value={setLifted}>
+      <div
+        className={cn("relative isolate", className)}
+        style={lifted ? { zIndex: 51 } : undefined}
+      >
+        {children}
+      </div>
+    </BandLiftContext.Provider>
+  );
+}
+
+/** Lift the enclosing HubBand above the sticky header, or null outside one. */
+export function useBandLift() {
+  return useContext(BandLiftContext);
+}
 
 /**
  * The element that carries `.league-<slug>` for the hub page, so every

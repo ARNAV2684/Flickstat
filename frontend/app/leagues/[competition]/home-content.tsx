@@ -53,7 +53,12 @@ import { getTrendingRail } from "@/lib/queries/media";
 import { HubRoute } from "@/lib/home/hub-route";
 import { isLeagueId } from "@/lib/constants/leagues";
 import { LeagueSwitcher } from "@/components/home/league-switcher";
-import { HubThemeScope, HubGlow, HubCrest } from "@/components/home/hub-backdrop";
+import {
+  HubBand,
+  HubThemeScope,
+  HubGlow,
+  HubCrest,
+} from "@/components/home/hub-backdrop";
 import { HubRouteGate, HubPendingVeil } from "@/components/home/hub-route-gate";
 import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
@@ -162,13 +167,16 @@ export function HomeContent({
             under the navbar — so it lives out here, not inside the hero. Both
             ambient layers crossfade per league (components/home/hub-backdrop.tsx);
             neither touches the wordmark or tagline text, because league colour
-            stays chrome, never content (frontend/CLAUDE.md). */}
-        <div className="relative isolate mb-5 md:mb-8">
+            stays chrome, never content (frontend/CLAUDE.md). HubBand is a
+            client component only so it can lift itself above the sticky
+            header while the switcher undocks — see its comment. */}
+        <HubBand className="mb-5 md:mb-8">
           {initialLeague && <HubGlow className="h-50 md:h-72" />}
 
           {/* Desktop only — phones get the floating pill (Phase 4 of
               HUB_LEAGUE_SWITCHER_PLAN.md) and keep the per-section filters
-              until then. */}
+              until then. Docks into the header chip as it scrolls under the
+              navbar. */}
           <LeagueSwitcher />
 
           {/* `min-h-50` + the flex centering matters: this div's natural
@@ -204,7 +212,7 @@ export function HomeContent({
               </Suspense>
             </HubRouteGate>
           </div>
-        </div>
+        </HubBand>
 
         {/* ── League scope ──
             The six "comparative within a closed set" sections (Top Performers,
