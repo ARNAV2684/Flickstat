@@ -125,8 +125,12 @@ export function SeasonTrajectory({
 
   const last = points[points.length - 1];
 
+  /* pb-9 plus the last panel's own 14px margin clears the ~48px strip
+     Shareable needs along the bottom: the share button sits inside this
+     card's bottom-right corner, and the export draws a watermark on the
+     left. Same reservation as press-height-table, sized for the margin. */
   return (
-    <div className="@container rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden">
+    <div className="@container rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden pb-9">
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">

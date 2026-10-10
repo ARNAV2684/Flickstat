@@ -328,6 +328,14 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             }
             analyticsTab={
               <div className="space-y-6">
+                {/* ONE COLUMN, FULL WIDTH, AT EVERY SIZE. These cards used to
+                    sit two to a row on large screens, and because no two of
+                    them are the same height the shorter one left a void beside
+                    the taller: 393px, 488px and 503px of empty card on a 1440
+                    desktop. Each card now takes the whole width and splits its
+                    own chart and list side by side instead, through the
+                    container queries it already carries, so the width is spent
+                    inside the card rather than left blank next to it. */}
                 {/* Season trajectory — full-width, top of analytics */}
                 {trajectory.length > 0 && (
                   <Shareable
@@ -351,8 +359,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   </Shareable>
                 )}
 
-                {/* Pass network + Pressing zone (side-by-side on lg+) */}
-                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 1. Pass network */}
                   {analytics && analytics.pass_network.players.length > 0 && (
                     <Shareable
@@ -391,10 +397,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       />
                     </Shareable>
                   )}
-                </div>
 
-                {/* Goal timing + Chance creation (side-by-side on lg+) */}
-                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 4. Goal timing */}
                   {goalTimeline.length > 0 && (
                     <Shareable
@@ -432,10 +435,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       />
                     </Shareable>
                   )}
-                </div>
 
-                {/* Pressing + foul DNA (side-by-side on lg+) */}
-                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 3. Pressing: intensity against height */}
                   {pressingBoard.length > 0 && (
                     <Shareable
@@ -471,7 +471,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       />
                     </Shareable>
                   )}
-                </div>
               </div>
             }
             mediaTab={

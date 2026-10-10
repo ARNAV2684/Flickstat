@@ -87,8 +87,12 @@ export function TeamPressingZones({
 
   const tip = hover ?? zone;
 
+  /* pb-12 keeps a 48px strip clear along the bottom. Shareable's share
+     button sits inside this card's own bottom-right corner, and the export
+     draws a watermark bottom-left; without the strip the button lands on
+     the last row. Same reservation as press-height-table and foul-matrix. */
   return (
-    <div className="@container rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden">
+    <div className="@container rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden pb-12">
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">

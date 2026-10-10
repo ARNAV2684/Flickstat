@@ -84,8 +84,12 @@ export function TeamGoalTiming({
   const showAgainst = view !== "for";
   const extent = bandExtent(band);
 
+  /* pb-9 plus the last panel's own 14px margin clears the ~48px strip
+     Shareable needs along the bottom: the share button sits inside this
+     card's bottom-right corner, and the export draws a watermark on the
+     left. Same reservation as press-height-table, sized for the margin. */
   return (
-    <div className="@container rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden">
+    <div className="@container rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden pb-9">
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
@@ -154,183 +158,191 @@ export function TeamGoalTiming({
         </span>
       </div>
 
-      {/* Bars: scored above the line, conceded below */}
-      <div className="grid grid-cols-7 gap-1 px-[10px] pb-1.5 @min-[560px]:px-[14px]">
-        {all.map((b) => {
-          const on = band === b.index;
-          return (
-            <button
-              key={b.index}
-              type="button"
-              onClick={() => setBand(b.index)}
-              aria-pressed={on}
-              className={`flex flex-col rounded-lg px-1 py-2 transition-colors ${
-                on ? "bg-white/[0.045]" : "hover:bg-white/[0.03]"
-              }`}
-            >
-              {showFor && (
-                <span className="flex h-[128px] flex-col items-center justify-end gap-1.5">
-                  <span
-                    className="font-mono text-[12px] font-extrabold leading-none"
-                    style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
-                  >
-                    {b.scored}
-                  </span>
-                  <span
-                    className="w-full max-w-[64px] rounded-t-[5px] transition-all duration-300"
-                    style={{
-                      height: `${b.scored * unit}px`,
-                      background: on ? teamColour : `${teamColour}52`,
-                    }}
-                  />
-                </span>
-              )}
-
-              <span className="h-px bg-white/[0.12]" />
-
-              {showAgainst && (
-                <span className="flex h-[58px] flex-col items-center gap-1.5">
-                  <span
-                    className="w-full max-w-[64px] rounded-b-[5px] transition-all duration-300"
-                    style={{
-                      height: `${b.conceded * unit}px`,
-                      background: on ? AGAINST : `${AGAINST}52`,
-                    }}
-                  />
-                  <span
-                    className="font-mono text-[12px] font-extrabold leading-none"
-                    style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
-                  >
-                    {b.conceded}
-                  </span>
-                </span>
-              )}
-
-              <span
-                className={`mt-2 text-center font-mono text-[9.5px] ${
-                  on ? "text-white" : "text-white/40"
+      {/* SIDE BY SIDE ONCE THE CARD IS WIDE ENOUGH. The chart is the shape of the season and the list is the goals behind whichever window is selected, so side by side the list reads as detail rather than as a second chart. A CONTAINER
+          query, not a viewport one: what matters is the room this card has,
+          not how wide the window is. */}
+      <div className="@min-[880px]:flex @min-[880px]:items-start">
+        <div className="min-w-0 @min-[880px]:w-[56%] @min-[880px]:shrink-0">
+        {/* Bars: scored above the line, conceded below */}
+        <div className="grid grid-cols-7 gap-1 px-[10px] pb-1.5 @min-[560px]:px-[14px]">
+          {all.map((b) => {
+            const on = band === b.index;
+            return (
+              <button
+                key={b.index}
+                type="button"
+                onClick={() => setBand(b.index)}
+                aria-pressed={on}
+                className={`flex flex-col rounded-lg px-1 py-2 transition-colors ${
+                  on ? "bg-white/[0.045]" : "hover:bg-white/[0.03]"
                 }`}
               >
-                {b.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                {showFor && (
+                  <span className="flex h-[128px] flex-col items-center justify-end gap-1.5">
+                    <span
+                      className="font-mono text-[12px] font-extrabold leading-none"
+                      style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
+                    >
+                      {b.scored}
+                    </span>
+                    <span
+                      className="w-full max-w-[64px] rounded-t-[5px] transition-all duration-300"
+                      style={{
+                        height: `${b.scored * unit}px`,
+                        background: on ? teamColour : `${teamColour}52`,
+                      }}
+                    />
+                  </span>
+                )}
 
-      {/* Every goal on one timeline */}
-      <div className="flex flex-col gap-1.5 px-[14px] pb-1 pt-1.5 @min-[560px]:px-[18px]">
-        <div className="relative h-[30px]">
-          <span className="absolute inset-x-0 top-[14px] h-px bg-white/[0.1]" />
-          <span
-            className="absolute inset-y-0 rounded transition-all duration-300"
-            style={{
-              left: `${extent.left}%`,
-              width: `${extent.width}%`,
-              background: "rgba(255,255,255,0.05)",
-            }}
-          />
-          <span
-            className="absolute inset-y-0 w-px bg-white/[0.18]"
-            style={{ left: `${HALF_TIME_PERCENT}%` }}
-          />
+                <span className="h-px bg-white/[0.12]" />
 
-          {visible.map((g, i) => (
-            <button
-              key={`${g.match_slug}-${g.minute}-${i}`}
-              type="button"
-              onPointerEnter={(e) => {
-                if (e.pointerType === "mouse") setHover(g);
-              }}
-              onPointerLeave={(e) => {
-                if (e.pointerType === "mouse") setHover(null);
-              }}
-              onClick={() => {
-                setHover((h) => (h === g ? null : g));
-                setBand(bandOf(g));
-              }}
-              aria-label={`${minuteLabel(g)} ${g.scorer ?? "Unknown"}`}
-              className="absolute h-3 w-[5px] -translate-x-1/2 rounded-[2px] transition-opacity duration-300"
+                {showAgainst && (
+                  <span className="flex h-[58px] flex-col items-center gap-1.5">
+                    <span
+                      className="w-full max-w-[64px] rounded-b-[5px] transition-all duration-300"
+                      style={{
+                        height: `${b.conceded * unit}px`,
+                        background: on ? AGAINST : `${AGAINST}52`,
+                      }}
+                    />
+                    <span
+                      className="font-mono text-[12px] font-extrabold leading-none"
+                      style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
+                    >
+                      {b.conceded}
+                    </span>
+                  </span>
+                )}
+
+                <span
+                  className={`mt-2 text-center font-mono text-[9.5px] ${
+                    on ? "text-white" : "text-white/40"
+                  }`}
+                >
+                  {b.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Every goal on one timeline */}
+        <div className="flex flex-col gap-1.5 px-[14px] pb-1 pt-1.5 @min-[560px]:px-[18px]">
+          <div className="relative h-[30px]">
+            <span className="absolute inset-x-0 top-[14px] h-px bg-white/[0.1]" />
+            <span
+              className="absolute inset-y-0 rounded transition-all duration-300"
               style={{
-                left: `${timelinePercent(g)}%`,
-                top: g.is_for ? 2 : 16,
-                background: g.is_for ? teamColour : AGAINST,
-                opacity: bandOf(g) === band ? 1 : 0.3,
+                left: `${extent.left}%`,
+                width: `${extent.width}%`,
+                background: "rgba(255,255,255,0.05)",
               }}
             />
-          ))}
-
-          {hover && (
             <span
-              className="pointer-events-none absolute bottom-[34px] z-10 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-white/[0.1] bg-[rgba(12,12,18,0.95)] px-2.5 py-1.5"
-              style={{ left: `${clampTip(timelinePercent(hover))}%` }}
-            >
-              <span className="font-mono text-[10.5px] font-extrabold text-white">
-                {minuteLabel(hover)}
-              </span>
-              <span className="text-[11px] font-semibold text-white/80">
-                {hover.scorer ?? "Unknown"}
-                {hover.is_own_goal ? " (OG)" : ""}
-              </span>
-            </span>
-          )}
-        </div>
+              className="absolute inset-y-0 w-px bg-white/[0.18]"
+              style={{ left: `${HALF_TIME_PERCENT}%` }}
+            />
 
-        <div className="flex justify-between font-mono text-[9px] text-white/30">
-          <span>0&apos;</span>
-          <span>HT</span>
-          <span>90&apos;+</span>
-        </div>
-      </div>
-
-      {/* The goals in the selected window */}
-      <div className="m-[14px] mt-2.5 flex flex-col gap-3 rounded-[10px] border border-white/[0.05] bg-white/[0.02] p-3.5 @min-[560px]:m-[18px] @min-[560px]:mt-2.5">
-        <div className="flex flex-wrap items-baseline gap-2.5">
-          <span className="text-[15px] font-extrabold leading-none text-white">
-            {all[band].label} min
-          </span>
-          <span className="font-mono text-[10.5px] text-white/45">
-            {all[band].scored} scored · {all[band].conceded} conceded
-          </span>
-          <span className="flex-1" />
-          {note && (
-            <span className="text-[11px] font-medium leading-tight text-white/45">
-              {note}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-0.5">
-          {listed.length === 0 && (
-            <span className="p-1.5 text-[12px] leading-snug text-white/40">
-              No goals in this window.
-            </span>
-          )}
-
-          {listed.map((g, i) => (
-            <Link
-              key={`${g.match_slug}-${g.minute}-${i}`}
-              href={`/match/${g.match_slug}`}
-              className="grid grid-cols-[46px_10px_minmax(0,1fr)] items-center gap-2.5 rounded-md px-1.5 py-2 transition-colors hover:bg-white/[0.04]"
-            >
-              <span className="font-mono text-[12px] font-extrabold text-white">
-                {minuteLabel(g)}
-              </span>
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: g.is_for ? teamColour : AGAINST }}
+            {visible.map((g, i) => (
+              <button
+                key={`${g.match_slug}-${g.minute}-${i}`}
+                type="button"
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setHover(g);
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === "mouse") setHover(null);
+                }}
+                onClick={() => {
+                  setHover((h) => (h === g ? null : g));
+                  setBand(bandOf(g));
+                }}
+                aria-label={`${minuteLabel(g)} ${g.scorer ?? "Unknown"}`}
+                className="absolute h-3 w-[5px] -translate-x-1/2 rounded-[2px] transition-opacity duration-300"
+                style={{
+                  left: `${timelinePercent(g)}%`,
+                  top: g.is_for ? 2 : 16,
+                  background: g.is_for ? teamColour : AGAINST,
+                  opacity: bandOf(g) === band ? 1 : 0.3,
+                }}
               />
-              <span className="flex min-w-0 items-baseline gap-2">
-                <span className="whitespace-nowrap text-[12.5px] font-semibold leading-tight text-white/90">
-                  {g.scorer ?? "Unknown"}
-                  {g.is_own_goal && <span className="text-white/40"> (OG)</span>}
+            ))}
+
+            {hover && (
+              <span
+                className="pointer-events-none absolute bottom-[34px] z-10 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-white/[0.1] bg-[rgba(12,12,18,0.95)] px-2.5 py-1.5"
+                style={{ left: `${clampTip(timelinePercent(hover))}%` }}
+              >
+                <span className="font-mono text-[10.5px] font-extrabold text-white">
+                  {minuteLabel(hover)}
                 </span>
-                <span className="truncate text-[11.5px] leading-tight text-white/45">
-                  {g.is_home ? "v" : "away to"} {g.opponent}
+                <span className="text-[11px] font-semibold text-white/80">
+                  {hover.scorer ?? "Unknown"}
+                  {hover.is_own_goal ? " (OG)" : ""}
                 </span>
               </span>
-            </Link>
-          ))}
+            )}
+          </div>
+
+          <div className="flex justify-between font-mono text-[9px] text-white/30">
+            <span>0&apos;</span>
+            <span>HT</span>
+            <span>90&apos;+</span>
+          </div>
+        </div>
+        </div>
+        <div className="min-w-0 flex-1">
+        {/* The goals in the selected window */}
+        <div className="m-[14px] mt-2.5 flex flex-col gap-3 rounded-[10px] border border-white/[0.05] bg-white/[0.02] p-3.5 @min-[560px]:m-[18px] @min-[560px]:mt-2.5">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <span className="text-[15px] font-extrabold leading-none text-white">
+              {all[band].label} min
+            </span>
+            <span className="font-mono text-[10.5px] text-white/45">
+              {all[band].scored} scored · {all[band].conceded} conceded
+            </span>
+            <span className="flex-1" />
+            {note && (
+              <span className="text-[11px] font-medium leading-tight text-white/45">
+                {note}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-0.5">
+            {listed.length === 0 && (
+              <span className="p-1.5 text-[12px] leading-snug text-white/40">
+                No goals in this window.
+              </span>
+            )}
+
+            {listed.map((g, i) => (
+              <Link
+                key={`${g.match_slug}-${g.minute}-${i}`}
+                href={`/match/${g.match_slug}`}
+                className="grid grid-cols-[46px_10px_minmax(0,1fr)] items-center gap-2.5 rounded-md px-1.5 py-2 transition-colors hover:bg-white/[0.04]"
+              >
+                <span className="font-mono text-[12px] font-extrabold text-white">
+                  {minuteLabel(g)}
+                </span>
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: g.is_for ? teamColour : AGAINST }}
+                />
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="whitespace-nowrap text-[12.5px] font-semibold leading-tight text-white/90">
+                    {g.scorer ?? "Unknown"}
+                    {g.is_own_goal && <span className="text-white/40"> (OG)</span>}
+                  </span>
+                  <span className="truncate text-[11.5px] leading-tight text-white/45">
+                    {g.is_home ? "v" : "away to"} {g.opponent}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
         </div>
       </div>
     </div>
