@@ -349,3 +349,29 @@ export interface PressingBoardRow {
   height_rank: number | null;
   matches: number;
 }
+
+/**
+ * One club on the league foul board.
+ *
+ * Counts only fouls the club COMMITTED. WhoScored writes two rows per foul,
+ * one for the offender and one for the player fouled; the offender is the
+ * `Unsuccessful` row, established from cards rather than from the naming.
+ * See migration 0142.
+ */
+export interface FoulBoardRow {
+  lens_team_id: string;
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  is_focus: boolean;
+  fouls: number;
+  matches: number;
+  fouls_per_match: number;
+  /** Metres from own goal, on a standard 105 m pitch. */
+  foul_height: number;
+  /** 1 = commits the most fouls per match. */
+  fouls_rank: number;
+  /** 1 = fouls highest up the pitch. */
+  height_rank: number;
+}

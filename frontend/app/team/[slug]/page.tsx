@@ -16,6 +16,7 @@ import {
   getTeamGoalTimeline,
   getTeamChanceCreation,
   getLeaguePressingBoard,
+  getLeagueFoulBoard,
   getLeagueRace,
   getTeamSeasons,
   resolveTeamScope,
@@ -34,7 +35,7 @@ import { TeamChanceCreation } from "@/components/team/team-chance-creation";
 import { PassNetwork } from "@/components/team/pass-network";
 import { TeamGoalTiming } from "@/components/team/team-goal-timing";
 import { TeamPressingBoard } from "@/components/team/team-pressing-board";
-import { FoulMatrix } from "@/components/team/foul-matrix";
+import { TeamFoulBoard } from "@/components/team/team-foul-board";
 import { TeamPressingZones } from "@/components/team/team-pressing-zones";
 import { SeasonTrajectory } from "@/components/team/season-trajectory";
 import { Shareable } from "@/components/ui/shareable";
@@ -169,6 +170,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     goalTimeline,
     chances,
     pressingBoard,
+    foulBoard,
   ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
@@ -205,6 +207,10 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // PPDA plus press height for every club in the division. The two measure
     // different things and disagree often (migration 0141).
     scope ? getLeaguePressingBoard(team.lens_team_id, scope) : Promise.resolve([]),
+    // Fouls COMMITTED per match against where on the pitch they happen. The
+    // old materialised view counted both rows WhoScored writes per foul, so
+    // every total was double and every height near halfway (migration 0142).
+    scope ? getLeagueFoulBoard(team.lens_team_id, scope) : Promise.resolve([]),
   ]);
 
   /* The next few fixtures, shaped by the same model the fixtures tab uses so
@@ -428,7 +434,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   )}
                 </div>
 
-                {/* Pressing table + Foul matrix (side-by-side on lg+) */}
+                {/* Pressing + foul DNA (side-by-side on lg+) */}
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 3. Pressing: intensity against height */}
                   {pressingBoard.length > 0 && (
@@ -448,8 +454,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     </Shareable>
                   )}
 
-                  {/* 6. Foul character matrix */}
-                  {analytics && analytics.foul_data.length > 0 && (
+                  {/* 6. Foul DNA: how often, and how high */}
+                  {foulBoard.length > 0 && (
                     <Shareable
                       id="foul-dna"
                       filename={`flickstat-foul-dna-${slug}`}
@@ -457,9 +463,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <FoulMatrix
-                        data={analytics.foul_data}
-                        currentTeamName={team.name}
+                      <TeamFoulBoard
+                        rows={foulBoard}
                         teamColour={teamColour}
                         seasonLabel={seasonLabel}
                         competitionName={competitionName}

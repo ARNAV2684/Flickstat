@@ -16,6 +16,7 @@ import type {
   TimelineGoal,
   ChanceCreation,
   PressingBoardRow,
+  FoulBoardRow,
   TeamSeason,
   TeamFixtureDetail,
 } from "@/types/team";
@@ -521,6 +522,42 @@ export async function getLeaguePressingBoard(
     () => _getLeaguePressingBoardCached(lensTeamId, scope),
     [],
     "getLeaguePressingBoard",
+  );
+}
+
+/**
+ * Fouls committed per match and how high up the pitch, for every club.
+ *
+ * Counts the offender's row only. mv_team_foul_data counts both rows of each
+ * foul, so its totals are double and its avg_x mixes two mirrored frames; the
+ * view is left alone because the World Cup pages read it (migration 0142).
+ */
+async function _getLeagueFoulBoardCached(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<FoulBoardRow[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("team");
+
+  const { data, error } = await supabase.rpc("get_league_foul_board", {
+    p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getLeagueFoulBoard RPC failed: ${error.message}`);
+  return (data as FoulBoardRow[]) ?? [];
+}
+
+export async function getLeagueFoulBoard(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<FoulBoardRow[]> {
+  return safeFallback(
+    () => _getLeagueFoulBoardCached(lensTeamId, scope),
+    [],
+    "getLeagueFoulBoard",
   );
 }
 
