@@ -35,8 +35,10 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useParams } from "next/navigation";
 import {
   DEFAULT_LEAGUE,
   LEAGUE_CRESTS,
@@ -48,6 +50,7 @@ import {
   useHubChrome,
   useHubRegistry,
   type LeagueMeta,
+  type SetLeagueOptions,
 } from "@/lib/home/hub-chrome";
 
 /**
@@ -97,6 +100,7 @@ export function HubRoute({
   const routeLeague = league ?? DEFAULT_LEAGUE;
   const registry = useHubRegistry();
   const instance = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const leagues = useMemo(
     () =>
@@ -108,7 +112,11 @@ export function HubRoute({
 
   useLayoutEffect(() => {
     if (!registry) return;
-    registry.register(instance, { league: routeLeague, leagues });
+    registry.register(instance, {
+      league: routeLeague,
+      leagues,
+      rootEl: rootRef.current,
+    });
     return () => registry.unregister(instance);
   }, [registry, instance, routeLeague, leagues]);
 
@@ -118,9 +126,49 @@ export function HubRoute({
   );
 
   return (
+    <HubRouteContext.Provider value={value}>
+      {/* `display: contents` — no box, so it changes no layout, but it is a
+          real element to scope this page instance's DOM queries to (see
+          HubRegistration.rootEl). */}
+      <div ref={rootRef} className="contents">
+        {children}
+      </div>
+    </HubRouteContext.Provider>
+  );
+}
+
+/**
+ * The hub scope for the route's loading screen (app/leagues/[competition]/
+ * loading.tsx), which renders the same themed hero as the page so a switch
+ * that has to wait for the server doesn't flash an unthemed wordmark in the
+ * gap.
+ *
+ * There is no page instance yet, so nothing to register and no server
+ * answer to fall back on. The league is the one being switched TO -- the
+ * root's optimistic selection -- or, on a cold load straight into the loading
+ * state, the slug in the URL. The registry is the root's last-known list,
+ * which outlives the page that registered it for exactly this.
+ */
+export function HubLoadingScope({ children }: { children: React.ReactNode }) {
+  const chrome = useHubChrome();
+  const params = useParams<{ competition?: string }>();
+  const fromUrl =
+    params?.competition && isLeagueId(params.competition)
+      ? params.competition
+      : undefined;
+  const routeLeague = chrome?.selected ?? fromUrl ?? DEFAULT_LEAGUE;
+  const leagues = chrome?.leagues ?? NO_LEAGUES;
+
+  const value = useMemo(
+    () => ({ routeLeague, leagues }),
+    [routeLeague, leagues],
+  );
+  return (
     <HubRouteContext.Provider value={value}>{children}</HubRouteContext.Provider>
   );
 }
+
+const NO_LEAGUES: LeagueMeta[] = [];
 
 export interface HubScope {
   /** The league that reads as active -- optimistic, changes on the click. */
@@ -135,7 +183,7 @@ export interface HubScope {
   /** True while a switch away from this page is in flight -- the page is
    *  still showing `routeLeague`'s data under `league`'s colours. */
   isPending: boolean;
-  setLeague: (id: LeagueId) => void;
+  setLeague: (id: LeagueId, opts?: SetLeagueOptions) => void;
   /** Every league the switcher can offer, in competitions.display_order. */
   leagues: LeagueMeta[];
   /** Undefined only when no <HubRoute> is mounted -- see useHubScope. */
