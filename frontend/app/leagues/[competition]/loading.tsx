@@ -10,7 +10,7 @@ import {
  * Route-level loading UI for the competition hub.
  *
  * This is the file that fixes the league-switch delay. `setLeague` in
- * lib/home/league-scope.tsx does a `router.push("/leagues/<id>")`, and without
+ * lib/home/hub-chrome.tsx does a `router.push("/leagues/<id>")`, and without
  * a loading.tsx Next has nothing to show during a client-side navigation, so
  * the OLD league's page sits frozen on screen until the new RSC payload lands
  * — the page looks stuck on the league you just left. With this file the

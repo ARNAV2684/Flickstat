@@ -50,7 +50,7 @@ import { GoldenBootRace } from "@/components/home/golden-boot-race";
 import { XgSplits } from "@/components/home/xg-splits";
 import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
-import { LeagueScopeProvider } from "@/lib/home/league-scope";
+import { HubRoute } from "@/lib/home/hub-route";
 import { isLeagueId, LEAGUE_CRESTS } from "@/lib/constants/leagues";
 import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
@@ -113,9 +113,10 @@ export function HomeContent({
   competitions: Competition[];
 }) {
   const code = competition.code;
-  // The in-page league filter (lib/home/league-scope.tsx) is seeded from the
-  // route's own competition so it never opens mismatched — a slug the filter
-  // doesn't know about (e.g. Champions League) falls back to its own default.
+  // The page registers the route's own competition with the root league state
+  // (lib/home/hub-route.tsx) so the selection never opens mismatched — a slug
+  // the switcher doesn't know about (e.g. Champions League) falls back to its
+  // own default.
   const initialLeague = isLeagueId(competition.slug)
     ? competition.slug
     : undefined;
@@ -209,27 +210,28 @@ export function HomeContent({
           trending — deliberately ignore it and stay global/all-leagues.
           They're feeds and single items, not rankings within a closed set.
 
-          The provider is a client component and every section below is a
+          The selection itself lives at the ROOT (lib/home/hub-chrome.tsx),
+          not here: with cacheComponents on, each league route is its own
+          page instance that Next hides rather than unmounts on navigation,
+          so state held in the page would be duplicated per league and go
+          stale. <HubRoute> registers this page's league with the root and
+          supplies the server's answer for first paint.
+
+          <HubRoute> is a client component and every section below is a
           server component passed through it as `children`, so the sections
           still render on the server and stream — being inside a client
           boundary does not pull them to the client. */}
-      <LeagueScopeProvider
-        competitions={competitions}
-        initialLeague={initialLeague}
-      >
+      <HubRoute league={initialLeague} competitions={competitions}>
         <div className="space-y-8 md:space-y-10">
           {/* 1 ── Gameweek Leader Cards ──
-              The `key` on every league-scoped boundary below is load-bearing,
-              not decorative. `setLeague` navigates inside `startTransition`
-              (lib/home/league-scope.tsx) so React deliberately keeps the OLD
-              league's content on screen during the switch instead of showing
-              these Suspense fallbacks — that's what `isSwitching` is normally
-              for. Keying each boundary to the route's `code` forces React to
-              treat a league switch as fresh content rather than an update, so
-              it remounts and shows the skeleton again even mid-transition.
-              Each key is prefixed per section — they're siblings under the
-              same parent, and React requires keys to be unique only among
-              siblings, so seven boundaries all keyed to the same bare `code`
+              The `key` on each league-scoped boundary below is now
+              belt-and-braces rather than load-bearing. It was added when one
+              page instance served every league, to force a fresh skeleton on
+              a switch; under cacheComponents each league route is its own
+              instance, so `code` never changes within one. Harmless, kept so
+              a future single-instance hub doesn't silently regress. Each key
+              is prefixed per section — they're siblings under the same
+              parent, and seven boundaries keyed to the same bare `code`
               collided ("two children with the same key, EPL"). */}
           <Suspense key={`weekly-${code}`} fallback={<WeeklyPerformersSkeleton />}>
             <TopPerformersSection
@@ -311,7 +313,7 @@ export function HomeContent({
             <TrendingSection />
           </Suspense>
         </div>
-      </LeagueScopeProvider>
+      </HubRoute>
     </div>
   );
 }
