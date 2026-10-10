@@ -192,3 +192,48 @@ export interface TeamFixtureDetail {
   xg_away: number | null;
   goals: FixtureGoal[];
 }
+
+/** One point on a club's season line: after its nth game. */
+export interface RacePoint {
+  /** The club's OWN match count, not the competition matchday. */
+  game_no: number;
+  points: number;
+  position: number;
+}
+
+/** A club the trajectory chart draws a line for. */
+export interface RaceTeam {
+  lens_team_id: string;
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  is_focus: boolean;
+  position: number;
+  points: number;
+  games: number;
+  series: RacePoint[];
+}
+
+/**
+ * The top four as it ACTUALLY STOOD after one of this club's games.
+ *
+ * Computed over the whole division in SQL, not over the handful of clubs in
+ * `teams`: a club lying ninth today may well have been third in September,
+ * and a top four drawn from six lines would quietly omit it.
+ */
+export interface RaceSnapshot {
+  game_no: number;
+  top: {
+    name: string;
+    normalized_name: string;
+    is_focus: boolean;
+    position: number;
+    points: number;
+  }[];
+}
+
+export interface LeagueRace {
+  teams: RaceTeam[];
+  snapshots: RaceSnapshot[];
+}

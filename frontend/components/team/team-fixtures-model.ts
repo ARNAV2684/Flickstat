@@ -40,6 +40,51 @@ export interface FixtureRow {
 const norm = (s: string) => s.trim().toLowerCase();
 
 /**
+ * Club-type words, which the providers disagree about.
+ *
+ * The fixture list calls them "Getafe" and "Athletic Bilbao"; the standings
+ * RPC calls the same clubs "Getafe CF" and "Athletic Bilbao". Comparing the
+ * raw strings therefore misses, which is how the next-match line silently
+ * disappeared for half the fixtures. Stripping these and then allowing a
+ * prefix match closes it.
+ */
+/* Word boundaries are load-bearing: without them "ac" eats the middle of
+   Racing and "de" the middle of Santander. */
+const CLUB_WORDS = /\b(fc|afc|cf|cd|sd|ud|ca|ac|rcd|rc|club|de|balompie|balompié)\b/g;
+
+const bare = (s: string) =>
+  norm(s).replace(CLUB_WORDS, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * The standings row for a club named by a provider string.
+ *
+ * Exact first, then the stripped forms, then a prefix either way with at
+ * least four characters to match on, which is long enough that no two clubs
+ * in a division collide but short enough to join "Getafe" to "Getafe CF".
+ * Returns undefined rather than guessing when nothing is close.
+ */
+export function findStanding(
+  standings: StandingsRow[],
+  name: string,
+): StandingsRow | undefined {
+  const exact = standings.find((r) => norm(r.team_name) === norm(name));
+  if (exact) return exact;
+
+  const want = bare(name);
+  if (want.length < 3) return undefined;
+
+  const stripped = standings.find((r) => bare(r.team_name) === want);
+  if (stripped) return stripped;
+
+  return standings.find((r) => {
+    const have = bare(r.team_name);
+    const shorter = have.length < want.length ? have : want;
+    if (shorter.length < 4) return false;
+    return have.startsWith(want) || want.startsWith(have);
+  });
+}
+
+/**
  * Shape the raw fixtures into rows, oldest first.
  *
  * SIDE IS DECIDED BY NAME because MatchWithTeams carries team names, not ids.
@@ -201,9 +246,13 @@ export function nextMatchNote(
 ): string | null {
   if (standings.length === 0) return null;
 
-  const mine = new Set(myTeamNames.map(norm));
-  const me = standings.find((r) => mine.has(norm(r.team_name)));
-  const them = standings.find((r) => norm(r.team_name) === norm(opponentName));
+  const me =
+    standings.find((r) => myTeamNames.some((n) => norm(n) === norm(r.team_name))) ??
+    myTeamNames.reduce<StandingsRow | undefined>(
+      (found, n) => found ?? findStanding(standings, n),
+      undefined,
+    );
+  const them = findStanding(standings, opponentName);
   if (!me || !them) return null;
 
   const places = `${ordinal(me.position)} v ${ordinal(them.position)}`;

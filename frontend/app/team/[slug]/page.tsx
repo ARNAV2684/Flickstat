@@ -12,6 +12,7 @@ import {
   getTeamFormTable,
   getTeamAnalytics,
   getTeamPositionHistory,
+  getLeagueRace,
   getTeamSeasons,
   resolveTeamScope,
 } from "@/lib/queries/team";
@@ -23,6 +24,7 @@ import { getTrendingForTeam } from "@/lib/queries/media";
 import { FormationPitch } from "@/components/team/formation-pitch";
 import { SquadList } from "@/components/team/squad-list";
 import { TeamFixtures } from "@/components/team/team-fixtures";
+import { buildRows } from "@/components/team/team-fixtures-model";
 import { TeamStandings } from "@/components/team/team-standings";
 import { ChanceHeatmap } from "@/components/team/chance-heatmap";
 import { PassNetwork } from "@/components/team/pass-network";
@@ -158,6 +160,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     trajectory,
     fixtureDetails,
     formTable,
+    race,
   ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
@@ -176,7 +179,18 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // "standings" tag as the table itself, so the two can never show a
     // different set of matches, and measured at 4 ms (migration 0096).
     getTeamFormTable(scope?.competitionCode ?? "EPL"),
+    // This club's season line plus its nearest rivals, and the top four as it
+    // stood after each game. One call; the division-wide maths happens in SQL.
+    scope
+      ? getLeagueRace(team.lens_team_id, scope)
+      : Promise.resolve({ teams: [], snapshots: [] }),
   ]);
+
+  /* The next few fixtures, shaped by the same model the fixtures tab uses so
+     the two tabs can never disagree about which match is next. */
+  const upcomingFixtures = buildRows(matches, team.match_names ?? [team.name], [])
+    .filter((r) => !r.played)
+    .slice(0, 3);
 
   return (
     <div className="min-h-screen relative">
@@ -297,10 +311,15 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     exportContext={teamExportContext}
                   >
                     <SeasonTrajectory
-                      seasonLabel={seasonLabel}
                       points={trajectory}
+                      race={race}
+                      upcoming={upcomingFixtures}
+                      standings={standings}
                       teamName={team.name}
                       teamColour={teamColour}
+                      teamMatchNames={team.match_names ?? [team.name]}
+                      seasonLabel={seasonLabel}
+                      competitionName={competitionName}
                     />
                   </Shareable>
                 )}

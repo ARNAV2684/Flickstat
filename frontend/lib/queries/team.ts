@@ -11,6 +11,7 @@ import type {
   FormTableRow,
   XgTableRow,
   TeamTrajectoryPoint,
+  LeagueRace,
   TeamSeason,
   TeamFixtureDetail,
 } from "@/types/team";
@@ -329,6 +330,47 @@ async function _getTeamPositionHistoryCached(
 
   if (error) throw new Error(`getTeamPositionHistory RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+/**
+ * This club's season line against its nearest rivals, plus the top four as it
+ * stood after each of its games.
+ *
+ * Six clubs, not the division: every club's full series is ~58 KB of JSON by
+ * May, and the chart can only usefully draw a handful of lines. The top-four
+ * snapshots are computed over ALL clubs in SQL, so the mini table stays exact
+ * without paying for the rest.
+ */
+async function _getLeagueRaceCached(
+  lensTeamId: string,
+  scope: TeamScope,
+  limit: number,
+): Promise<LeagueRace> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("standings");
+
+  const { data, error } = await supabase.rpc("get_league_position_history", {
+    p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+    p_limit: limit,
+  });
+
+  if (error) throw new Error(`getLeagueRace RPC failed: ${error.message}`);
+  return (data as LeagueRace) ?? { teams: [], snapshots: [] };
+}
+
+export async function getLeagueRace(
+  lensTeamId: string,
+  scope: TeamScope,
+  limit = 6,
+): Promise<LeagueRace> {
+  return safeFallback(
+    () => _getLeagueRaceCached(lensTeamId, scope, limit),
+    { teams: [], snapshots: [] },
+    "getLeagueRace",
+  );
 }
 
 export async function getTeamPositionHistory(
