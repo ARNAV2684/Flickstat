@@ -12,6 +12,7 @@ import type {
   XgTableRow,
   TeamTrajectoryPoint,
   LeagueRace,
+  PressingZones,
   TeamSeason,
   TeamFixtureDetail,
 } from "@/types/team";
@@ -373,6 +374,43 @@ export async function getLeagueRace(
   );
 }
 
+/**
+ * Pressing zones, binned into the 9x6 grid the card draws, with the league
+ * average on every cell.
+ *
+ * Measured at 21 ms for a whole division. The league half is the same answer
+ * for all twenty clubs, but it rides along in this one call rather than being
+ * a second round trip, and every team page caches it with the rest of itself.
+ */
+async function _getTeamPressingZonesCached(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<PressingZones | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("team");
+
+  const { data, error } = await supabase.rpc("get_team_pressing_zones", {
+    p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getTeamPressingZones RPC failed: ${error.message}`);
+  return (data as PressingZones) ?? null;
+}
+
+export async function getTeamPressingZones(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<PressingZones | null> {
+  return safeFallback(
+    () => _getTeamPressingZonesCached(lensTeamId, scope),
+    null,
+    "getTeamPressingZones",
+  );
+}
+
 export async function getTeamPositionHistory(
   lensTeamId: string,
   scope: TeamScope,
@@ -402,7 +440,18 @@ async function _getTeamAnalyticsCached(
   });
 
   if (error) throw new Error(`getTeamAnalytics RPC failed: ${error.message}`);
-  return data ?? null;
+  if (!data) return null;
+
+  /* DROP THE RAW PRESSING POINTS ON THE WAY OUT.
+     The RPC returns every defensive action as its own {x, y, event_type}:
+     410 objects and 21.5 KB for Barcelona seven games in, which is half of
+     this whole blob, rising to about 115 KB by May. Nothing reads a single
+     action -- the pressing card bins them, and get_team_pressing_zones now
+     does that binning in SQL. Deleting the field here keeps it out of the
+     page payload without touching the RPC six other visuals depend on. */
+  const { pressing_zones: _raw, ...rest } = data as TeamAnalytics;
+  void _raw;
+  return rest as TeamAnalytics;
 }
 
 export async function getTeamAnalytics(

@@ -12,6 +12,7 @@ import {
   getTeamFormTable,
   getTeamAnalytics,
   getTeamPositionHistory,
+  getTeamPressingZones,
   getLeagueRace,
   getTeamSeasons,
   resolveTeamScope,
@@ -31,7 +32,7 @@ import { PassNetwork } from "@/components/team/pass-network";
 import { GoalTimingChart } from "@/components/team/goal-timing-chart";
 import { PressHeightTable } from "@/components/team/press-height-table";
 import { FoulMatrix } from "@/components/team/foul-matrix";
-import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
+import { TeamPressingZones } from "@/components/team/team-pressing-zones";
 import { SeasonTrajectory } from "@/components/team/season-trajectory";
 import { Shareable } from "@/components/ui/shareable";
 import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
@@ -161,6 +162,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     fixtureDetails,
     formTable,
     race,
+    pressing,
   ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
@@ -184,6 +186,9 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     scope
       ? getLeagueRace(team.lens_team_id, scope)
       : Promise.resolve({ teams: [], snapshots: [] }),
+    // The 9x6 pressing grid with the league average on every cell. Binned in
+    // SQL: the raw actions behind it are 21 KB today and 115 KB by May.
+    scope ? getTeamPressingZones(team.lens_team_id, scope) : Promise.resolve(null),
   ]);
 
   /* The next few fixtures, shaped by the same model the fixtures tab uses so
@@ -345,8 +350,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     </Shareable>
                   )}
 
-                  {/* 2. Pressing zone heatmap */}
-                  {analytics && analytics.pressing_zones.length > 0 && (
+                  {/* 2. Pressing zones */}
+                  {pressing && pressing.cells.length > 0 && (
                     <Shareable
                       id="pressing-zones"
                       filename={`flickstat-pressing-zones-${slug}`}
@@ -354,12 +359,13 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <PressingZoneHeatmap
-                        seasonLabel={seasonLabel}
-                        actions={analytics.pressing_zones}
+                      <TeamPressingZones
+                        data={pressing}
                         teamName={team.name}
                         teamColour={teamColour}
-                        pressRank={analytics.press_rank}
+                        pressRank={analytics?.press_rank ?? 0}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
                       />
                     </Shareable>
                   )}

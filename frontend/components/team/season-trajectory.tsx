@@ -72,7 +72,15 @@ export function SeasonTrajectory({
   competitionName,
 }: Props) {
   const [view, setView] = useState<ChartView>("race");
-  const [team, setTeam] = useState<string | null>(null);
+  /* HOVER AND PINNED ARE SEPARATE, and that is the whole fix for touch.
+     With one piece of state driven by both mouseenter and click, a tap fired
+     mouseenter (which browsers synthesise for touch), then the click saw the
+     club already lit and toggled it straight back off, so nothing ever stayed
+     highlighted on a phone. A tap now PINS a club until it is tapped again,
+     and hover is only a desktop preview on top of that. */
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [hoverTeam, setHoverTeam] = useState<string | null>(null);
+  const team = hoverTeam ?? pinned;
   const [sel, setSel] = useState<number | null>(null);
 
   const cards = useMemo(
@@ -93,6 +101,14 @@ export function SeasonTrajectory({
   }, [points, standings, teamMatchNames, upcoming]);
 
   const sentence = useMemo(() => headline(points), [points]);
+
+  const highlighted = useMemo(() => {
+    if (!team) return null;
+    const line = lines.find((l) => l.id === team);
+    if (!line) return null;
+    const club = race.teams.find((t) => t.lens_team_id === team);
+    return { name: line.name, last: line.last, points: club?.points ?? line.last };
+  }, [team, lines, race.teams]);
 
   // The top four as it stood after the selected game. An upcoming card has no
   // table of its own, so it shows the one the club goes into the match with.
@@ -164,7 +180,8 @@ export function SeasonTrajectory({
                   type="button"
                   onClick={() => {
                     setView(key);
-                    setTeam(null);
+                    setPinned(null);
+                    setHoverTeam(null);
                   }}
                   aria-pressed={on}
                   className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-[11px] font-semibold transition-colors ${
@@ -177,9 +194,23 @@ export function SeasonTrajectory({
             },
           )}
         </div>
-        <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
-          {view === "race" ? "Tap a club to follow it" : "Points after each game"}
-        </span>
+        {/* WHO IS LIT. The end labels are crests, so when a club is
+            highlighted this line says which one and where it stands. Without
+            it you can follow a line without knowing whose it is. */}
+        {highlighted ? (
+          <span className="ml-auto flex items-center gap-2 text-[11px]">
+            <span className="font-semibold text-white">{highlighted.name}</span>
+            <span className="font-mono text-[10px] text-white/45">
+              {view === "race"
+                ? `${ordinal(highlighted.last)} · ${highlighted.points} pts`
+                : `${highlighted.last} pts`}
+            </span>
+          </span>
+        ) : (
+          <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+            {view === "race" ? "Tap a club to follow it" : "Points after each game"}
+          </span>
+        )}
       </div>
 
       {/* Chart. Two heights, no measurement: see the note at the top. */}
@@ -193,7 +224,8 @@ export function SeasonTrajectory({
             selected={selected}
             onSelect={setSel}
             team={team}
-            onTeam={setTeam}
+            onPin={setPinned}
+            onHover={setHoverTeam}
             teamColour={teamColour}
             compact
           />
@@ -207,7 +239,8 @@ export function SeasonTrajectory({
             selected={selected}
             onSelect={setSel}
             team={team}
-            onTeam={setTeam}
+            onPin={setPinned}
+            onHover={setHoverTeam}
             teamColour={teamColour}
           />
         </div>
@@ -310,7 +343,8 @@ function Chart({
   selected,
   onSelect,
   team,
-  onTeam,
+  onPin,
+  onHover,
   teamColour,
   compact = false,
 }: {
@@ -321,7 +355,8 @@ function Chart({
   selected: number;
   onSelect: (n: number) => void;
   team: string | null;
-  onTeam: (id: string | null) => void;
+  onPin: (fn: (prev: string | null) => string | null) => void;
+  onHover: (id: string | null) => void;
   teamColour: string;
   compact?: boolean;
 }) {
@@ -463,9 +498,13 @@ function Chart({
               stroke="rgba(0,0,0,0)"
               strokeWidth={14}
               style={{ cursor: "pointer" }}
-              onMouseEnter={() => onTeam(s.id)}
-              onMouseLeave={() => onTeam(null)}
-              onClick={() => onTeam(lit ? null : s.id)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "mouse") onHover(s.id);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === "mouse") onHover(null);
+              }}
+              onClick={() => onPin((p) => (p === s.id ? null : s.id))}
             />
             <path
               d={path(s)}
@@ -510,11 +549,28 @@ function Chart({
           key={l.id}
           opacity={team !== null && team !== l.id && !l.isFocus ? 0.3 : 1}
           style={{ cursor: "pointer" }}
-          onMouseEnter={() => onTeam(l.id)}
-          onMouseLeave={() => onTeam(null)}
-          onClick={() => onTeam(team === l.id ? null : l.id)}
+          onPointerEnter={(e) => {
+            if (e.pointerType === "mouse") onHover(l.id);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") onHover(null);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPin((p) => (p === l.id ? null : l.id));
+          }}
         >
           <title>{l.name}</title>
+          {/* A finger is wider than a crest. This invisible square gives the
+              label a target about twice the crest's size without changing
+              how it looks. */}
+          <rect
+            x={l.x - CREST * 0.5}
+            y={l.y - CREST}
+            width={CREST * 2}
+            height={CREST * 2}
+            fill="rgba(0,0,0,0)"
+          />
           {/* A hairline back to the line end, because a de-collided crest no
               longer sits exactly where its line finishes. */}
           <line
@@ -556,15 +612,23 @@ function Chart({
         className="pointer-events-none"
       />
 
-      {/* One tap target per game */}
+      {/* One tap target per game.
+          CLAMPED TO THE PLOT, which is not a detail. These are drawn last, so
+          they sit on top of everything; unclamped, the final column reached
+          into the label gutter and swallowed every tap on a crest, which is
+          why following a rival did nothing at all. They stop at the plot edge
+          and the gutter belongs to the labels. */}
       {Array.from({ length: played }, (_, i) => i + 1).map((gameNo) => {
         const w = (PLOT_R - PAD_L) / Math.max(lastX - 1, 1);
+        const left = Math.max(0, x(gameNo) - w / 2);
+        const right = Math.min(PLOT_R, x(gameNo) + w / 2);
+        if (right <= left) return null;
         return (
           <rect
             key={gameNo}
-            x={x(gameNo) - w / 2}
+            x={left}
             y={0}
-            width={w}
+            width={right - left}
             height={height}
             fill="rgba(0,0,0,0)"
             style={{ cursor: "pointer" }}
@@ -748,11 +812,34 @@ function CardStrip({
                 </span>
               </button>
 
+              {/* THE WAY TO THE MATCH PAGE, and it has to look like one.
+                  This was a 9px grey caption under the card and nobody found
+                  it. Tapping the card still selects it for the chart, so the
+                  link is its own target: a bordered pill, lit in the club
+                  colour once that card is the selected one. */}
               <Link
                 href={c.href}
-                className="mt-1.5 block px-1 font-mono text-[9px] uppercase tracking-[0.12em] text-white/30 transition-colors hover:text-white/70"
+                style={
+                  on
+                    ? { borderColor: `${teamColour}66`, background: `${teamColour}1f` }
+                    : undefined
+                }
+                className={`mt-1.5 flex items-center justify-center gap-1.5 rounded-[7px] border py-[7px] font-mono text-[9.5px] uppercase tracking-[0.12em] transition-colors ${
+                  on
+                    ? "text-white"
+                    : "border-white/[0.08] bg-white/[0.03] text-white/55 hover:border-white/20 hover:text-white"
+                }`}
               >
                 {c.kind === "played" ? "Match story" : "Preview"}
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+                  <path
+                    d="M6 4l4 4-4 4"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </Link>
             </div>
           );

@@ -160,7 +160,14 @@ export interface TeamAnalytics {
     players: { player_id: string; name: string; short_name: string; avg_x: number; avg_y: number; passes: number }[];
     connections: { from_id: string; to_id: string; count: number }[];
   };
-  pressing_zones: { x: number; y: number; event_type: string }[];
+  /**
+   * EVERY defensive action as its own point. Dropped on the way out in
+   * lib/queries/team.ts, because nothing reads a single action: the pressing
+   * card bins them, and get_team_pressing_zones does that binning in SQL for
+   * a flat 8 KB instead of 21 KB today and 115 KB by May. The field stays on
+   * the type because the RPC still returns it; read `PressingZones` instead.
+   */
+  pressing_zones?: { x: number; y: number; event_type: string }[];
   press_rank: number;
 }
 
@@ -236,4 +243,29 @@ export interface RaceSnapshot {
 export interface LeagueRace {
   teams: RaceTeam[];
   snapshots: RaceSnapshot[];
+}
+
+/** One cell of the 9x6 pressing grid, with the league average beside it. */
+export interface PressingCell {
+  col: number;
+  row: number;
+  tackle: number;
+  interception: number;
+  recovery: number;
+  /** Per-club averages across the division, on the same filters. */
+  league_tackle: number;
+  league_interception: number;
+  league_recovery: number;
+}
+
+/**
+ * The pressing card's data, binned in SQL.
+ *
+ * `x_sum` is the sum of the TRUE x per action type, so press height is a real
+ * mean rather than a mean of cell centres.
+ */
+export interface PressingZones {
+  cells: PressingCell[];
+  x_sum: { tackle: number; interception: number; recovery: number };
+  league_teams: number;
 }
