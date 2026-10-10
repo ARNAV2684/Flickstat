@@ -12,6 +12,7 @@ import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
 import { HubChromeProvider } from "@/lib/home/hub-chrome";
 import { MobileLeaguePill } from "@/components/layout/mobile-league-pill";
+import { LeagueSwitchLoader } from "@/components/layout/league-switch-loader";
 // import { CustomCursor } from "@/components/ui/custom-cursor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -158,6 +159,10 @@ export default function RootLayout({
             <BottomNav />
             {/* Phones, league hubs only: the floating league switcher. */}
             <MobileLeaguePill />
+            {/* League hubs only: full-screen loader while a league switch is
+                in flight (below the header on desktop; everything but the
+                pill on phones). */}
+            <LeagueSwitchLoader />
             <PwaInstallBanner />
           </HubChromeProvider>
         </ThemeProvider>
