@@ -5,6 +5,7 @@ import { DesktopNavLinks } from "./desktop-nav-links";
 import { DesktopSearch } from "./desktop-search";
 import { AccountNav, AccountNavFallback } from "./account-nav";
 import { HeaderLeagueChip } from "./header-league-chip";
+import { HeaderLeagueAccent } from "./header-league-accent";
 
 export function Header() {
   // No longer self-sticky — the parent wrapper in app/layout.tsx (ticker +
@@ -64,6 +65,11 @@ export function Header() {
           <AccountNav />
         </Suspense>
       </div>
+
+      {/* League hubs only: a 2px line in the selected league's colours
+          along the bottom edge, so the league is named from anywhere on the
+          page. Renders nothing on every other route. */}
+      <HeaderLeagueAccent />
     </header>
   );
 }

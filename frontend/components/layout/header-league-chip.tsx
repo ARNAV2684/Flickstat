@@ -13,8 +13,8 @@
  * switcher pattern Linear and Vercel use.
  *
  * Mounted only when all of these hold:
- *   - a hub page is registered with the root (lib/home/hub-chrome.tsx), so a
- *     league exists to show;
+ *   - a hub page is registered with the root (lib/home/hub-chrome.tsx), or a
+ *     switch between two is in flight (the route's loading screen);
  *   - the pathname is a hub route -- guards the instant between a navigation
  *     away committing and that page's registration clearing;
  *   - the switcher is docked;
@@ -40,6 +40,7 @@ import {
   useHubDock,
   type HubDock,
   type LeagueMeta,
+  type SetLeagueOptions,
 } from "@/lib/home/hub-chrome";
 import { isLeagueId, type LeagueId } from "@/lib/constants/leagues";
 import { useMediaQuery } from "@/components/ui/use-media-query";
@@ -59,11 +60,16 @@ export function HeaderLeagueChip() {
   const isDesktop = useMediaQuery(HUB_DOCK_QUERY);
 
   const onHubRoute = pathname === "/" || pathname.startsWith("/leagues/");
-  if (!chrome?.routeLeague || !dock?.docked || !onHubRoute || isDesktop !== true) {
+  // A registered hub page, or a switch between two of them in flight -- which
+  // covers the route's loading screen, where no page is registered yet but
+  // the chip the reader just used must not blink out under their cursor.
+  const hubShowing = chrome?.routeLeague != null || chrome?.isSwitching === true;
+  if (!chrome || !hubShowing || !dock?.docked || !onHubRoute || isDesktop !== true) {
     return null;
   }
 
   const league = chrome.selected ?? chrome.routeLeague;
+  if (!league) return null;
   const meta = chrome.leagues.find((l) => l.id === league);
   if (!meta) return null;
 
@@ -91,7 +97,7 @@ function DockedChip({
   leagues: LeagueMeta[];
   league: LeagueId;
   isSwitching: boolean;
-  setLeague: (id: LeagueId) => void;
+  setLeague: (id: LeagueId, opts?: SetLeagueOptions) => void;
   dock: HubDock;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -173,7 +179,7 @@ function DockedChip({
             <DropdownMenu.Content
               align="start"
               sideOffset={8}
-              className="z-[60] min-w-60 rounded-xl border border-text-primary/8 bg-bg-card p-1 shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
+              className="z-60 min-w-60 rounded-xl border border-text-primary/8 bg-bg-card p-1 shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
             >
               <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/35">
                 League
@@ -181,7 +187,10 @@ function DockedChip({
               <DropdownMenu.RadioGroup
                 value={league}
                 onValueChange={(v) => {
-                  if (isLeagueId(v)) setLeague(v);
+                  // keepPosition: the chip is only on screen once the reader
+                  // has scrolled past the top, so land them on the same
+                  // section of the new league's page.
+                  if (isLeagueId(v)) setLeague(v, { keepPosition: true });
                 }}
               >
                 {leagues.map((l) => (
@@ -191,7 +200,7 @@ function DockedChip({
                     className={cn(
                       `league-${l.id}`,
                       "flex cursor-pointer select-none items-center gap-3 rounded-lg px-2.5 py-2 outline-none",
-                      "data-[highlighted]:bg-(--league-wash-lg) data-[state=checked]:bg-(--league-wash)",
+                      "data-highlighted:bg-(--league-wash-lg) data-[state=checked]:bg-(--league-wash)",
                     )}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- local SVG crest */}

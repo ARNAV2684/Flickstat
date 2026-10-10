@@ -18,7 +18,7 @@
  * and it renders correctly in the server HTML, before any JS runs.
  */
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useRef } from "react";
 import { useHubScope } from "@/lib/home/hub-route";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +38,14 @@ const BandLiftContext = createContext<((lifted: boolean) => void) | null>(null);
  * animation (the switcher calls `useBandLift()` from its layout-animation
  * callbacks) and drops back afterwards. `<main>` forms no stacking context,
  * so 51 really is above the header's 50.
+ *
+ * WRITTEN TO THE DOM, NOT HELD IN STATE. This was a `useState` setter handed
+ * down through context, and Motion calls those callbacks asynchronously --
+ * including for a page instance Next has rendered but not yet mounted (shared
+ * `layoutId`s pair across the preserved league pages). Setting state there is
+ * React's "update on a component that hasn't mounted yet" warning. A z-index
+ * on one element needs no re-render anyway; through a ref, a callback that
+ * arrives early or late finds no element and does nothing.
  */
 export function HubBand({
   className,
@@ -46,13 +54,14 @@ export function HubBand({
   className?: string;
   children: React.ReactNode;
 }) {
-  const [lifted, setLifted] = useState(false);
+  const bandRef = useRef<HTMLDivElement>(null);
+  const lift = useCallback((lifted: boolean) => {
+    const el = bandRef.current;
+    if (el) el.style.zIndex = lifted ? "51" : "";
+  }, []);
   return (
-    <BandLiftContext.Provider value={setLifted}>
-      <div
-        className={cn("relative isolate", className)}
-        style={lifted ? { zIndex: 51 } : undefined}
-      >
+    <BandLiftContext.Provider value={lift}>
+      <div ref={bandRef} className={cn("relative isolate", className)}>
         {children}
       </div>
     </BandLiftContext.Provider>
