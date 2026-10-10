@@ -10,6 +10,9 @@ import { SiteTicker } from "@/components/layout/site-ticker";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
+import { HubChromeProvider } from "@/lib/home/hub-chrome";
+import { MobileLeaguePill } from "@/components/layout/mobile-league-pill";
+import { LeagueSwitchLoader } from "@/components/layout/league-switch-loader";
 // import { CustomCursor } from "@/components/ui/custom-cursor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -124,26 +127,44 @@ export default function RootLayout({
             a theme via the header toggle it's persisted (localStorage) and
             wins over the system preference from then on. */}
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          {/* One shared sticky wrapper for the ticker+header pair, instead of
-              each sticking itself at a hardcoded offset (header was
-              `top: var(--spacing-wc-ticker)`, assuming the ticker always
-              renders at that fixed height). WcFixturesTicker returns null
-              once there are no more upcoming fixtures (true right now — the
-              tournament's over) — with the old hardcoded offset, the header
-              still stuck 40px down, leaving a dead gap the hero content
-              scrolled up through. A single sticky wrapper containing both in
-              normal flow has no such assumption: its height is just
-              "however tall its content is right now", 0 or 40px either way. */}
-          <div className="sticky top-0 z-50">
-            <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
-            <Header />
-          </div>
-          <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
-            {children}
-            <Footer />
-          </main>
-          <BottomNav />
-          <PwaInstallBanner />
+          {/* League hub state lives here, above every page, because pages
+              are hidden rather than unmounted on navigation and a league
+              switch is a navigation — see lib/home/hub-chrome.tsx. It wraps
+              the header and bottom chrome too: the docked league chip and
+              the mobile league pill will read from it. */}
+          <HubChromeProvider>
+            {/* One shared sticky wrapper for the ticker+header pair, instead of
+                each sticking itself at a hardcoded offset (header was
+                `top: var(--spacing-wc-ticker)`, assuming the ticker always
+                renders at that fixed height). WcFixturesTicker returns null
+                once there are no more upcoming fixtures (true right now — the
+                tournament's over) — with the old hardcoded offset, the header
+                still stuck 40px down, leaving a dead gap the hero content
+                scrolled up through. A single sticky wrapper containing both in
+                normal flow has no such assumption: its height is just
+                "however tall its content is right now", 0 or 40px either way.
+
+                `data-sticky-chrome` is read by the league hub switcher
+                (components/home/league-switcher.tsx), which docks into the
+                header when its top edge passes this wrapper's bottom — so it
+                measures the height here rather than assuming one. */}
+            <div className="sticky top-0 z-50" data-sticky-chrome="">
+              <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
+              <Header />
+            </div>
+            <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
+              {children}
+              <Footer />
+            </main>
+            <BottomNav />
+            {/* Phones, league hubs only: the floating league switcher. */}
+            <MobileLeaguePill />
+            {/* League hubs only: full-screen loader while a league switch is
+                in flight (below the header on desktop; everything but the
+                pill on phones). */}
+            <LeagueSwitchLoader />
+            <PwaInstallBanner />
+          </HubChromeProvider>
         </ThemeProvider>
         {/* <CustomCursor /> */}
         <Analytics />

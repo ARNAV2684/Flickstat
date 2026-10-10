@@ -13,7 +13,7 @@
  * seven sections that use these (Top Performers, Table, Grades, Season
  * Tiers, Golden Boot, xG Performance, Season Comparison) each already have
  * their own header markup — different font sizes, different sibling
- * elements (scope notes, filters, tabs). Two two-line primitives compose
+ * elements (scope notes, league badges, tabs). Two two-line primitives compose
  * into that existing markup; one opinionated header component would have
  * fought all seven layouts instead.
  */
@@ -39,5 +39,32 @@ export function LeagueRule({ className = "mb-3" }: { className?: string }) {
       aria-hidden="true"
       className={`h-px bg-gradient-to-r from-(--league-hairline) to-transparent ${className}`}
     />
+  );
+}
+
+/**
+ * The small scope caption beside a section's title -- the gameweek window,
+ * the season label, whatever that section wants to qualify itself with.
+ *
+ * Moved here from components/ui/league-filter.tsx when the per-section league
+ * filters were removed in favour of one hub switcher. It used to render
+ * "Sample data" for any league without a real ingest; only leagues with real
+ * data are offered now, so with nothing to say it renders nothing.
+ */
+export function ScopeNote({
+  liveLabel,
+  className = "",
+}: {
+  /** Caption for this section, e.g. a gameweek window. Nothing renders without it. */
+  liveLabel?: string | null;
+  className?: string;
+}) {
+  if (!liveLabel) return null;
+  return (
+    <p
+      className={`font-mono text-[12px] whitespace-nowrap text-text-primary/20 ${className}`}
+    >
+      {liveLabel}
+    </p>
   );
 }

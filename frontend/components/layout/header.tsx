@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { DesktopNavLinks } from "./desktop-nav-links";
 import { DesktopSearch } from "./desktop-search";
 import { AccountNav, AccountNavFallback } from "./account-nav";
+import { HeaderLeagueChip } from "./header-league-chip";
+import { HeaderLeagueAccent } from "./header-league-accent";
 
 export function Header() {
   // No longer self-sticky — the parent wrapper in app/layout.tsx (ticker +
@@ -11,15 +13,20 @@ export function Header() {
   // below whatever the ticker actually rendered (including nothing).
   return (
     <header className="relative z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
-      {/* Logo */}
-      <Link href="/" data-cursor="wrap" className="flex items-center">
-        {/* Theme-aware logo swap via pure CSS (no JS/hydration flash) — the
-            "S" is a light cream fill in the original artwork (fine on the
-            dark header) but disappears on the light header, so logo-light.png
-            recolors just that glyph to ink; the accent "F" stays identical. */}
-        <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority className="dark:block hidden" />
-        <Image src="/logo-light.png" alt="FlickStat" width={38} height={38} priority className="dark:hidden block" />
-      </Link>
+      {/* Logo + (on a league hub, once its switcher has scrolled under the
+          header) the docked league chip. The chip renders nothing anywhere
+          else, so this cluster is just the logo on every other page. */}
+      <div className="flex items-center gap-3">
+        <Link href="/" data-cursor="wrap" className="flex items-center">
+          {/* Theme-aware logo swap via pure CSS (no JS/hydration flash) — the
+              "S" is a light cream fill in the original artwork (fine on the
+              dark header) but disappears on the light header, so logo-light.png
+              recolors just that glyph to ink; the accent "F" stays identical. */}
+          <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority className="dark:block hidden" />
+          <Image src="/logo-light.png" alt="FlickStat" width={38} height={38} priority className="dark:hidden block" />
+        </Link>
+        <HeaderLeagueChip />
+      </div>
 
       {/* Right cluster: nav (desktop) / search (mobile) + account */}
       <div className="flex items-center gap-1.5 md:gap-3">
@@ -58,6 +65,11 @@ export function Header() {
           <AccountNav />
         </Suspense>
       </div>
+
+      {/* League hubs only: a 2px line in the selected league's colours
+          along the bottom edge, so the league is named from anywhere on the
+          page. Renders nothing on every other route. */}
+      <HeaderLeagueAccent />
     </header>
   );
 }

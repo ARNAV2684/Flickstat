@@ -168,7 +168,7 @@ function Header({ m, playerName }: { m: HeatmapModel; playerName: string }) {
             <span className="font-mono font-black text-[19px] leading-none tabular-nums" style={{ color: ink(0.88) }}>
               {h.v}
             </span>
-            <span className="font-mono text-[8.5px] tracking-[1.2px] uppercase" style={{ color: ink(0.3) }}>
+            <span className="font-mono text-[10px] tracking-[1.2px] uppercase" style={{ color: ink(0.3) }}>
               {h.k}
             </span>
           </div>
@@ -432,7 +432,7 @@ function Legend({ m }: { m: HeatmapModel }) {
         </span>
       </span>
       <div className="flex-1" />
-      <span className="flex-none font-mono text-[8.5px] tracking-[1.2px] uppercase whitespace-nowrap" style={{ color: ink(0.25) }}>
+      <span className="flex-none font-mono text-[12px] tracking-[1.2px] uppercase whitespace-nowrap" style={{ color: ink(0.25) }}>
         Attack ▸
       </span>
     </div>

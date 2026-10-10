@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { XgTableRow } from "@/types/team";
-import { LeagueFilter } from "@/components/ui/league-filter";
-import { useLeagueScope } from "@/lib/home/league-scope";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { LeagueTick } from "@/components/home/league-accent";
 
@@ -32,7 +31,8 @@ import { LeagueTick } from "@/components/home/league-accent";
  *
  * Comparative within a closed set — and doubly so, because the diverging bar is
  * normalised to the set's own largest |xG diff|. Merging leagues would corrupt
- * the scale, not just the ordering. Hence the league filter.
+ * the scale, not just the ordering. Hence one league at a time, named by the
+ * header badge.
  */
 
 const INITIAL = 8;
@@ -116,7 +116,6 @@ export function XgSplits({ xgTable }: Props) {
     key: "diff",
     dir: "desc",
   });
-  const { league, setLeague } = useLeagueScope();
 
   /* Mid-season the leagues are not all the same number of games in, and even
      within one league a postponement leaves a team a match short — so totals
@@ -161,22 +160,14 @@ export function XgSplits({ xgTable }: Props) {
 
   return (
     <div>
-      {/* Header — title + league filter. Wraps to two lines on narrow phones
-          rather than squeezing the filter rail. */}
+      {/* Header — title + league. Wraps to two lines on narrow phones rather
+          than squeezing the badge. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-1.5">
         <p className="flex items-center gap-2 font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
           <LeagueTick />
           xG Performance
         </p>
-        <LeagueFilter
-          variant="compact"
-          value={league}
-          onChange={(id) => {
-            setLeague(id);
-            setExpanded(false);
-          }}
-          label="Filter xG performance by league"
-        />
+        <LeagueBadge />
       </div>
 
       <p className="text-[12px] leading-[1.6] text-text-primary/45 mb-3 max-w-[68ch]">
