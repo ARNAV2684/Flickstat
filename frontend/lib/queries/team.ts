@@ -14,6 +14,7 @@ import type {
   LeagueRace,
   PressingZones,
   TimelineGoal,
+  ChanceCreation,
   TeamSeason,
   TeamFixtureDetail,
 } from "@/types/team";
@@ -446,6 +447,43 @@ export async function getTeamGoalTimeline(
     () => _getTeamGoalTimelineCached(lensTeamId, scope),
     [],
     "getTeamGoalTimeline",
+  );
+}
+
+/**
+ * Every chance this club created: where the key pass came from, who played
+ * it, and what the shot did.
+ *
+ * Replaces analytics.chance_creation, which carried only {x, y, event_type}
+ * and whose event_type was a distinction without a difference (is_key_pass
+ * and is_shot_assist are set on identical rows). See migration 0140.
+ */
+async function _getTeamChanceCreationCached(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<ChanceCreation | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("team");
+
+  const { data, error } = await supabase.rpc("get_team_chance_creation", {
+    p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getTeamChanceCreation RPC failed: ${error.message}`);
+  return (data as ChanceCreation) ?? null;
+}
+
+export async function getTeamChanceCreation(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<ChanceCreation | null> {
+  return safeFallback(
+    () => _getTeamChanceCreationCached(lensTeamId, scope),
+    null,
+    "getTeamChanceCreation",
   );
 }
 

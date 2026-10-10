@@ -290,3 +290,39 @@ export interface TimelineGoal {
   match_date: string;
   match_slug: string;
 }
+
+/**
+ * One chance this club created: a key pass, and what became of the shot.
+ *
+ * `c` and `m` index into ChanceCreation.creators and .matches. The strings
+ * are interned because they repeat on nearly every chance (see migration
+ * 0140); carried inline they roughly doubled the payload.
+ */
+export interface Chance {
+  /** WhoScored pitch coordinates of the PASS, 0 to 100 along each axis. */
+  x: number;
+  y: number;
+  minute: number;
+  /** Index into `creators`. Null when the passer is not a mapped player. */
+  c: number | null;
+  /** Index into `matches`. */
+  m: number;
+  /** Null for the ~0.6% of key passes with no shot found after them. */
+  outcome: "goal" | "on" | "off" | null;
+  /** Understat's situation: OpenPlay, FromCorner, SetPiece, DirectFreekick,
+   *  Penalty. Null for the ~2% that do not bridge to an Understat shot. */
+  situation: string | null;
+  xg: number | null;
+}
+
+export interface ChanceMatch {
+  opponent: string;
+  is_home: boolean;
+  match_slug: string;
+}
+
+export interface ChanceCreation {
+  matches: ChanceMatch[];
+  creators: string[];
+  chances: Chance[];
+}
