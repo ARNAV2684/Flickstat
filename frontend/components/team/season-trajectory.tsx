@@ -1,719 +1,857 @@
 "use client";
 
-import { useMemo, useState, useId } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import type { TeamTrajectoryPoint } from "@/types/team";
+
+import type {
+  LeagueRace,
+  StandingsRow,
+  TeamTrajectoryPoint,
+} from "@/types/team";
+import type { FixtureRow } from "./team-fixtures-model";
+import { matchSlug } from "./team-fixtures-model";
+import {
+  atThisRate,
+  buildCards,
+  chips,
+  headline,
+  ordinal,
+  pointsExtent,
+  positionExtent,
+  seasonLength,
+  series,
+  signed,
+  type Card,
+  type ChartView,
+  type Series,
+} from "./season-trajectory-model";
 
 interface Props {
   points: TeamTrajectoryPoint[];
+  race: LeagueRace;
+  /** The next few unplayed fixtures, already shaped by the fixtures model. */
+  upcoming: FixtureRow[];
+  standings: StandingsRow[];
   teamName: string;
-  teamColour: string | null;
-  /** Season this panel is showing, e.g. "2026/27". */
-  seasonLabel?: string;
+  teamColour: string;
+  teamMatchNames: string[];
+  seasonLabel: string;
+  competitionName: string;
 }
 
-type Mode = "position" | "points" | "goals";
+/**
+ * SEASON TRAJECTORY — the analytics tab's opening card.
+ *
+ * Built to the same rules as the fixtures and standings tabs:
+ *
+ * THE BREAKPOINT IS THE CARD, not the window, so it is a container query, and
+ * the chart is rendered TWICE at two viewBox heights rather than measured in
+ * JS. A phone needs a taller plot to keep six lines apart, and this page is
+ * prerendered and cached, so a measurement would paint the wrong one on the
+ * first frame. Two SVGs of six paths each is cheaper than that mistake.
+ *
+ * NO INVENTED NUMBERS. The design carried three dashed "pace" reference lines
+ * (title 86, top four 66, survival 40) and damped its projection by 0.9. Both
+ * are editorial constants we cannot derive: one completed season sits in the
+ * database and none at all for LaLiga. They are gone, and what remains is
+ * arithmetic the card can show its working for.
+ *
+ * NO CAPTIONS. Each match card in the design had a written line under it.
+ * There is no such column and no honest way to generate one.
+ */
+export function SeasonTrajectory({
+  points,
+  race,
+  upcoming,
+  standings,
+  teamName,
+  teamColour,
+  teamMatchNames,
+  seasonLabel,
+  competitionName,
+}: Props) {
+  const [view, setView] = useState<ChartView>("race");
+  /* HOVER AND PINNED ARE SEPARATE, and that is the whole fix for touch.
+     With one piece of state driven by both mouseenter and click, a tap fired
+     mouseenter (which browsers synthesise for touch), then the click saw the
+     club already lit and toggled it straight back off, so nothing ever stayed
+     highlighted on a phone. A tap now PINS a club until it is tapped again,
+     and hover is only a desktop preview on top of that. */
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [hoverTeam, setHoverTeam] = useState<string | null>(null);
+  const team = hoverTeam ?? pinned;
+  const [sel, setSel] = useState<number | null>(null);
 
-const MODES: { key: Mode; label: string; sub: string }[] = [
-  { key: "position", label: "Position", sub: "League rank after each match" },
-  { key: "points", label: "Points", sub: "Cumulative points pace" },
-  { key: "goals", label: "Goal diff", sub: "Cumulative GF − GA" },
-];
+  const cards = useMemo(
+    () => buildCards(points, upcoming, matchSlug),
+    [points, upcoming],
+  );
 
-const RESULT_COLORS = {
-  W: "#4ADE80", // Green
-  D: "#FBBF24", // Yellow
-  L: "#F87171", // Red
-};
+  const played = points.length;
+  const selected = sel ?? played;
+  const total = seasonLength(standings);
+  const rate = atThisRate(points, total);
 
-const VB_W = 820;
-const VB_H = 300;
-const PAD = { left: 44, right: 16, top: 18, bottom: 38 };
-const CHART_W = VB_W - PAD.left - PAD.right;
-const CHART_H = VB_H - PAD.top - PAD.bottom;
+  const lines = useMemo(() => series(race, view), [race, view]);
+  const tags = useMemo(() => {
+    const next = upcoming[0];
+    const opponent = next ? (next.isHome ? next.awayTeam : next.homeTeam) : null;
+    return chips(points, standings, teamMatchNames, opponent);
+  }, [points, standings, teamMatchNames, upcoming]);
 
-function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] ?? s[v] ?? s[0]);
-}
+  const sentence = useMemo(() => headline(points), [points]);
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
+  const highlighted = useMemo(() => {
+    if (!team) return null;
+    const line = lines.find((l) => l.id === team);
+    if (!line) return null;
+    const club = race.teams.find((t) => t.lens_team_id === team);
+    return { name: line.name, last: line.last, points: club?.points ?? line.last };
+  }, [team, lines, race.teams]);
 
-export function SeasonTrajectory({ points, teamName, teamColour, seasonLabel = "2025/26" }: Props) {
-  const colour = teamColour ?? "#DA291C";
-  const [mode, setMode] = useState<Mode>("position");
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const [focusIdx, setFocusIdx] = useState<number | null>(null);
-  const tableId = useId();
-
-  const activeIdx = focusIdx ?? hoverIdx;
-  const n = points.length;
-
-  const range = useMemo(() => {
-    if (n === 0) return { min: 0, max: 1 };
-    if (mode === "position") return { min: 1, max: 20 };
-    if (mode === "points") {
-      const max = points[n - 1].points;
-      return { min: 0, max: Math.max(max, 1) };
-    }
-    const gds = points.map((p) => p.gd);
-    const lo = Math.min(0, ...gds);
-    const hi = Math.max(0, ...gds);
-    return { min: lo, max: hi === lo ? lo + 1 : hi };
-  }, [points, mode, n]);
-
-  const x = (i: number): number =>
-    n <= 1 ? PAD.left + CHART_W / 2 : PAD.left + (i / (n - 1)) * CHART_W;
-
-  const y = (p: TeamTrajectoryPoint): number => {
-    if (mode === "position") {
-      return PAD.top + ((p.position - 1) / 19) * CHART_H;
-    }
-    const v = mode === "points" ? p.points : p.gd;
-    const span = range.max - range.min || 1;
-    return PAD.top + (1 - (v - range.min) / span) * CHART_H;
-  };
-
-  const linePath = useMemo(() => {
-    if (n === 0) return "";
-    return points
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(2)} ${y(p).toFixed(2)}`)
-      .join(" ");
-  }, [points, mode]);
-
-  /* A streak = 3+ consecutive wins. Render a wider, glowing stroke
-     over just those segments so they pop out when scanning the line. */
-  const streakPaths = useMemo(() => {
-    const segs: string[] = [];
-    let start = -1;
-    for (let i = 0; i <= n; i++) {
-      const win = i < n && points[i].result === "W";
-      if (win && start === -1) start = i;
-      if (!win && start !== -1) {
-        if (i - start >= 3) {
-          const seg = points
-            .slice(start, i)
-            .map((p, k) => `${k === 0 ? "M" : "L"} ${x(start + k).toFixed(2)} ${y(p).toFixed(2)}`)
-            .join(" ");
-          segs.push(seg);
-        }
-        start = -1;
-      }
-    }
-    return segs;
-  }, [points, mode]);
-
-  // Y-axis tick labels per mode
-  const yTicks: { value: number; label: string }[] = useMemo(() => {
-    if (mode === "position") {
-      return [1, 4, 10, 17, 20].map((v) => ({ value: v, label: ordinal(v) }));
-    }
-    if (mode === "points") {
-      const step = Math.max(1, Math.ceil(range.max / 4));
-      return [0, step, step * 2, step * 3, range.max].map((v) => ({
-        value: v,
-        label: String(v),
-      }));
-    }
-    const mid = Math.round((range.min + range.max) / 2);
-    return [range.max, mid, range.min].map((v) => ({
-      value: v,
-      label: v > 0 ? `+${v}` : String(v),
-    }));
-  }, [mode, range]);
-
-  // X-axis gameweek labels — show every ~5
-  const xTickIndices = useMemo(() => {
-    if (n === 0) return [];
-    if (n <= 6) return points.map((_, i) => i);
-    const step = Math.max(1, Math.floor(n / 6));
-    const ticks: number[] = [];
-    for (let i = 0; i < n; i += step) ticks.push(i);
-    if (ticks[ticks.length - 1] !== n - 1) ticks.push(n - 1);
-    return ticks;
-  }, [n, points]);
-
-  if (n === 0) {
+  // The top four as it stood after the selected game. An upcoming card has no
+  // table of its own, so it shows the one the club goes into the match with.
+  const snapshot = useMemo(() => {
+    const game = Math.min(selected, played);
     return (
-      <div className="bg-[#0a0a0f] rounded-2xl border border-white/[0.04] px-5 py-10 text-center">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-2">
-          Season Trajectory · {seasonLabel}
-        </p>
-        <p className="text-white/40 text-sm">No completed matches yet this season.</p>
-      </div>
+      race.snapshots.find((s) => s.game_no === game) ??
+      race.snapshots[race.snapshots.length - 1] ??
+      null
     );
-  }
+  }, [race.snapshots, selected, played]);
 
-  const first = points[0];
-  const last = points[n - 1];
-  const positionDelta = first.position - last.position; // positive = climbed
-  const peakPosition = Math.min(...points.map((p) => p.position));
-  const lowPosition = Math.max(...points.map((p) => p.position));
+  if (points.length === 0) return null;
 
-  const active = activeIdx !== null ? points[activeIdx] : null;
-  const activeX = active ? x(activeIdx!) : 0;
-  const activeY = active ? y(active) : 0;
+  const last = points[points.length - 1];
 
+  /* pb-9 plus the last panel's own 14px margin clears the ~48px strip
+     Shareable needs along the bottom: the share button sits inside this
+     card's bottom-right corner, and the export draws a watermark on the
+     left. Same reservation as press-height-table, sized for the margin. */
   return (
-    <div className="bg-[#0a0a0f] rounded-2xl border border-white/[0.04] overflow-hidden relative">
-      {/* Ambient glow — same idiom as goal-timing-chart */}
-      <div
-        className="absolute -top-[60px] -right-[40px] w-[220px] h-[220px] rounded-full pointer-events-none"
-        style={{ background: `radial-gradient(circle, ${colour}12 0%, transparent 70%)` }}
-      />
-      <div
-        className="absolute bottom-0 left-0 right-0 h-[2px] pointer-events-none"
-        style={{ background: `linear-gradient(90deg, transparent, ${colour}33, transparent)` }}
-      />
-
+    <div className="@container rounded-[var(--radius-card)] border border-white/[0.04] bg-white/[0.018] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden pb-9">
       {/* Header */}
-      <div className="relative z-[1] px-5 pt-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
-          Season Trajectory · {seasonLabel}
-        </p>
-        <div className="flex justify-between items-start gap-4 mb-3.5">
-          <div>
-            <h3 className="text-lg font-extrabold tracking-tight leading-tight">
-              {teamName.split(" ")[0]}&apos;s
-              <br />
-              Season Story
-            </h3>
-            <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
-              {MODES.find((m) => m.key === mode)?.sub} · {n} match{n === 1 ? "" : "es"} played
-            </p>
-          </div>
-          <div className="flex gap-3 pt-0.5 shrink-0">
-            <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]" style={{ color: colour }}>
-                {ordinal(last.position)}
-              </p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">
-                Now
-              </p>
-            </div>
-            <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px] text-white/75">
-                {positionDelta === 0
-                  ? "—"
-                  : positionDelta > 0
-                    ? `▲${positionDelta}`
-                    : `▼${Math.abs(positionDelta)}`}
-              </p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">
-                Since GW1
-              </p>
-            </div>
-            <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px] text-white/75">
-                {ordinal(peakPosition)}
-              </p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">
-                High
-              </p>
-            </div>
-            <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px] text-white/75">
-                {ordinal(lowPosition)}
-              </p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">
-                Low
-              </p>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+            Season story · {seasonLabel}
+          </span>
+          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+            {teamName}
+          </span>
+          <span className="text-[12px] text-white/40">
+            {competitionName} · {played}
+            {total ? ` of ${total}` : ""} played
+          </span>
         </div>
 
-        {/* Divider */}
-        <div
-          className="w-[45px] h-px mb-3"
-          style={{ background: `linear-gradient(90deg, ${colour}25, transparent)` }}
-        />
-
-        {/* Mode chips */}
-        <div
-          role="tablist"
-          aria-label="Trajectory metric"
-          className="flex gap-1.5 mb-3"
-        >
-          {MODES.map((m) => {
-            const active = m.key === mode;
-            return (
-              <button
-                key={m.key}
-                role="tab"
-                aria-selected={active}
-                onClick={() => setMode(m.key)}
-                className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors duration-200 border ${
-                  active
-                    ? "text-white"
-                    : "border-white/5 text-white/40 hover:text-white/65 hover:border-white/10"
-                }`}
-                style={
-                  active
-                    ? {
-                        borderColor: `${colour}55`,
-                        background: `${colour}14`,
-                        boxShadow: `0 0 14px ${colour}1f`,
-                      }
-                    : undefined
-                }
-              >
-                {m.label}
-              </button>
-            );
-          })}
+        <div className="flex gap-4 @min-[560px]:gap-5">
+          <Stat value={ordinal(last.position)} label="Now" colour={teamColour} />
+          <Stat value={String(last.points)} label="Points" />
+          {rate !== null && <Stat value={String(rate)} label="At this rate" />}
         </div>
       </div>
 
-      {/* Chart */}
-      <div className="relative px-2 sm:px-3 pb-2">
-        <svg
-          viewBox={`0 0 ${VB_W} ${VB_H}`}
-          preserveAspectRatio="none"
-          className="w-full h-auto block motion-safe:[--anim-duration:600ms] motion-reduce:[--anim-duration:0ms]"
-          role="img"
-          aria-label={`${teamName} ${mode} trajectory across ${n} matches this season`}
-        >
-          {/* Champions League / Relegation bands (position mode only) */}
-          {mode === "position" && (
-            <>
-              <rect
-                x={PAD.left}
-                y={PAD.top}
-                width={CHART_W}
-                height={(3.5 / 19) * CHART_H}
-                fill={colour}
-                opacity={0.05}
-              />
-              <text
-                x={PAD.left + 6}
-                y={PAD.top + 11}
-                fill={colour}
-                opacity={0.55}
-                fontSize="9"
-                fontFamily="ui-monospace, monospace"
-                fontWeight={700}
-                letterSpacing="1.5"
-              >
-                UCL
-              </text>
-              <rect
-                x={PAD.left}
-                y={PAD.top + (16.5 / 19) * CHART_H}
-                width={CHART_W}
-                height={(2.5 / 19) * CHART_H}
-                fill="#ef4444"
-                opacity={0.06}
-              />
-              <text
-                x={PAD.left + 6}
-                y={PAD.top + (16.5 / 19) * CHART_H + 11}
-                fill="#fca5a5"
-                opacity={0.55}
-                fontSize="9"
-                fontFamily="ui-monospace, monospace"
-                fontWeight={700}
-                letterSpacing="1.5"
-              >
-                REL
-              </text>
-            </>
-          )}
-
-          {/* Zero baseline for goal-diff mode */}
-          {mode === "goals" && range.min < 0 && range.max > 0 && (
-            <line
-              x1={PAD.left}
-              x2={VB_W - PAD.right}
-              y1={PAD.top + (range.max / (range.max - range.min)) * CHART_H}
-              y2={PAD.top + (range.max / (range.max - range.min)) * CHART_H}
-              stroke="white"
-              strokeOpacity={0.08}
-              strokeDasharray="2 4"
-            />
-          )}
-
-          {/* Y-axis ticks */}
-          {yTicks.map((t) => {
-            const yPos =
-              mode === "position"
-                ? PAD.top + ((t.value - 1) / 19) * CHART_H
-                : PAD.top +
-                  (1 - (t.value - range.min) / (range.max - range.min || 1)) * CHART_H;
-            return (
-              <g key={`yt-${t.value}`}>
-                <line
-                  x1={PAD.left}
-                  x2={VB_W - PAD.right}
-                  y1={yPos}
-                  y2={yPos}
-                  stroke="white"
-                  strokeOpacity={0.04}
-                />
-                <text
-                  x={PAD.left - 8}
-                  y={yPos + 3}
-                  fill="white"
-                  fillOpacity={0.35}
-                  fontSize="10"
-                  fontFamily="ui-monospace, monospace"
-                  fontWeight={600}
-                  textAnchor="end"
-                >
-                  {t.label}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Streak halo (sits under the main line) */}
-          {streakPaths.map((d, i) => (
-            <path
-              key={`streak-${i}`}
-              d={d}
-              fill="none"
-              stroke={colour}
-              strokeOpacity={0.22}
-              strokeWidth={10}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-
-          {/* Main line */}
-          <path
-            d={linePath}
-            fill="none"
-            stroke={colour}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-          />
-
-          {/* Dots — filled W, D, L outcomes in standard green, yellow, and red */}
-          {points.map((p, i) => {
-            const cx = x(i);
-            const cy = y(p);
-            const isActive = i === activeIdx;
-            const resColor =
-              p.result === "W"
-                ? RESULT_COLORS.W
-                : p.result === "L"
-                  ? RESULT_COLORS.L
-                  : RESULT_COLORS.D;
-
-            return (
-              <circle
-                key={i}
-                cx={cx}
-                cy={cy}
-                r={isActive ? 5 : 3.5}
-                fill={resColor}
-                stroke="#0a0a0f"
-                strokeWidth={1.5}
-                vectorEffect="non-scaling-stroke"
-              />
-            );
-          })}
-
-          {/* Active vertical guide */}
-          {active && (
-            <line
-              x1={activeX}
-              x2={activeX}
-              y1={PAD.top}
-              y2={VB_H - PAD.bottom}
-              stroke={colour}
-              strokeOpacity={0.4}
-              strokeDasharray="2 3"
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-
-          {/* X-axis gameweek labels */}
-          {xTickIndices.map((i) => (
-            <text
-              key={`xt-${i}`}
-              x={x(i)}
-              y={VB_H - PAD.bottom + 18}
-              fill="white"
-              fillOpacity={0.35}
-              fontSize="10"
-              fontFamily="ui-monospace, monospace"
-              fontWeight={600}
-              textAnchor="middle"
-            >
-              GW{points[i].gameweek}
-            </text>
-          ))}
-        </svg>
-
-        {/* Hit-area links — invisible 44px-wide touch targets that
-            navigate to the match page on click. Hover/focus still
-            drives the tooltip preview. */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          onMouseLeave={() => setHoverIdx(null)}
-        >
-          {points.map((p, i) => {
-            const leftPct = (x(i) / VB_W) * 100;
-            return (
-              <Link
-                key={i}
-                href={`/match/${p.match_slug}`}
-                aria-label={`Open match page: Gameweek ${p.gameweek}, ${
-                  p.is_home ? "home vs" : "away at"
-                } ${p.opponent}, ${
-                  p.result === "W" ? "won" : p.result === "L" ? "lost" : "drew"
-                } ${p.goals_for}-${p.goals_against}. Position after match: ${ordinal(p.position)}`}
-                onMouseEnter={() => setHoverIdx(i)}
-                onFocus={() => setFocusIdx(i)}
-                onBlur={() => setFocusIdx(null)}
-                className="pointer-events-auto absolute -translate-x-1/2 top-0 bottom-0 w-11 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-0 rounded-md cursor-pointer"
-                style={{
-                  left: `${leftPct}%`,
-                  // @ts-expect-error - CSS var for focus ring
-                  "--tw-ring-color": colour,
-                }}
-              />
-            );
-          })}
-        </div>
-
-        {/* Tooltip card */}
-        {active && (
-          <div
-            className="absolute pointer-events-none z-10 -translate-x-1/2 -translate-y-full"
-            style={{
-              // Clamp horizontal position so the tooltip never escapes the
-              // chart container. 116px ≈ half the tooltip's max width (220px)
-              // + 6px breathing room from the container's inner edge.
-              left: `clamp(116px, ${(activeX / VB_W) * 100}%, calc(100% - 116px))`,
-              top: `${(activeY / VB_H) * 100}%`,
-              marginTop: "-12px",
-            }}
-          >
-            <div
-              className="bg-black/95 backdrop-blur-sm rounded-lg px-3 py-2 min-w-[180px] max-w-[220px] shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
-              style={{ border: `1px solid ${colour}44` }}
-            >
-              <div className="flex items-center justify-between gap-3 mb-1.5">
-                <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/45">
-                  GW{active.gameweek} · {formatDate(active.match_date)}
-                </span>
-                <span
-                  className="font-mono text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded"
-                  style={{
-                    background:
-                      active.result === "W"
-                        ? "rgba(74, 222, 128, 0.18)"
-                        : active.result === "L"
-                          ? "rgba(248, 113, 113, 0.18)"
-                          : "rgba(251, 191, 36, 0.15)",
-                    color:
-                      active.result === "W"
-                        ? RESULT_COLORS.W
-                        : active.result === "L"
-                          ? RESULT_COLORS.L
-                          : RESULT_COLORS.D,
-                  }}
-                >
-                  {active.result}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 mb-1.5">
-                {active.opponent_badge && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={active.opponent_badge}
-                    alt=""
-                    width={16}
-                    height={16}
-                    className="rounded-sm shrink-0"
-                  />
-                )}
-                <span className="text-[12px] font-semibold text-white/90 leading-tight">
-                  {active.is_home ? "vs" : "@"} {active.opponent}
-                </span>
-                <span className="font-mono text-[12px] font-extrabold text-white ml-auto">
-                  {active.goals_for}–{active.goals_against}
-                </span>
-              </div>
-              <div className="flex items-center gap-3 pt-1 border-t border-white/[0.06]">
-                <span className="font-mono text-[10px] text-white/55">
-                  <span className="text-white/35">Pos</span>{" "}
-                  <span className="text-white font-bold">{ordinal(active.position)}</span>
-                </span>
-                <span className="font-mono text-[10px] text-white/55">
-                  <span className="text-white/35">Pts</span>{" "}
-                  <span className="text-white font-bold">{active.points}</span>
-                </span>
-                <span className="font-mono text-[10px] text-white/55">
-                  <span className="text-white/35">GD</span>{" "}
-                  <span className="text-white font-bold">
-                    {active.gd > 0 ? `+${active.gd}` : active.gd}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
+      {/* The sentence, and the facts behind it */}
+      <div className="flex flex-col gap-2 px-[14px] pt-4 @min-[560px]:px-[18px]">
+        {sentence && (
+          <p className="text-[20px] font-extrabold leading-[1.15] tracking-[-0.3px] text-white @min-[560px]:text-[26px]">
+            {sentence}
+          </p>
         )}
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map((t) => (
+            <span
+              key={t}
+              className="whitespace-nowrap rounded-full border border-white/[0.06] bg-white/[0.04] px-[9px] py-[5px] text-[11px] font-medium text-white/65"
+            >
+              {t}
+            </span>
+          ))}
+        </div>
       </div>
 
-      {/* Legend */}
-      <div className="relative z-[1] px-5 pb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <LegendDot label="Win" colour={RESULT_COLORS.W} />
-        <LegendDot label="Draw" colour={RESULT_COLORS.D} />
-        <LegendDot label="Loss" colour={RESULT_COLORS.L} />
-        {streakPaths.length > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span
-              className="inline-block w-5 h-[3px] rounded-full"
-              style={{ background: colour, boxShadow: `0 0 8px ${colour}` }}
-              aria-hidden
-            />
-            <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-white/55">
-              Win streak
+      {/* View toggle */}
+      <div className="flex flex-wrap items-center gap-2.5 px-[14px] pb-2 pt-3.5 @min-[560px]:px-[18px]">
+        <div className="flex rounded-full border border-white/[0.08] bg-black/35 p-[3px]">
+          {([["race", "Title race"], ["pace", "Points pace"]] as const).map(
+            ([key, label]) => {
+              const on = view === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setView(key);
+                    setPinned(null);
+                    setHoverTeam(null);
+                  }}
+                  aria-pressed={on}
+                  className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-[11px] font-semibold transition-colors ${
+                    on ? "bg-white/10 text-white" : "text-white/45 hover:text-white/70"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            },
+          )}
+        </div>
+        {/* WHO IS LIT. The end labels are crests, so when a club is
+            highlighted this line says which one and where it stands. Without
+            it you can follow a line without knowing whose it is. */}
+        {highlighted ? (
+          <span className="ml-auto flex items-center gap-2 text-[11px]">
+            <span className="font-semibold text-white">{highlighted.name}</span>
+            <span className="font-mono text-[10px] text-white/45">
+              {view === "race"
+                ? `${ordinal(highlighted.last)} · ${highlighted.points} pts`
+                : `${highlighted.last} pts`}
             </span>
+          </span>
+        ) : (
+          <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+            {view === "race" ? "Tap a club to follow it" : "Points after each game"}
           </span>
         )}
       </div>
 
-      {/* Accessible table fallback — same data, sortable by screen reader users. */}
-      <details className="relative z-[1] px-5 pb-5 group">
-        <summary className="cursor-pointer font-mono text-[10px] font-bold uppercase tracking-wider text-white/45 hover:text-white/70 transition-colors list-none flex items-center gap-1.5">
-          <svg
-            width="10"
-            height="10"
-            viewBox="0 0 10 10"
-            className="transition-transform group-open:rotate-90"
-            aria-hidden
-          >
-            <path d="M3 2L7 5L3 8" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          View as table
-        </summary>
-        <div className="mt-3 overflow-x-auto">
-          <table
-            id={tableId}
-            className="w-full text-[11px] border-collapse"
-            aria-label={`${teamName} season trajectory data`}
-          >
-            <thead>
-              <tr className="text-white/40 font-mono uppercase tracking-wider text-[9px]">
-                <th scope="col" className="text-left py-2 pr-3 font-semibold">GW</th>
-                <th scope="col" className="text-left py-2 pr-3 font-semibold">Date</th>
-                <th scope="col" className="text-left py-2 pr-3 font-semibold">Opponent</th>
-                <th scope="col" className="text-center py-2 pr-3 font-semibold">Result</th>
-                <th scope="col" className="text-right py-2 pr-3 font-semibold">Pts</th>
-                <th scope="col" className="text-right py-2 pr-3 font-semibold">GD</th>
-                <th scope="col" className="text-right py-2 font-semibold">Pos</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono">
-              {points.map((p) => (
-                <tr key={p.lens_match_id} className="border-t border-white/[0.04]">
-                  <td className="py-1.5 pr-3 text-white/55">{p.gameweek}</td>
-                  <td className="py-1.5 pr-3 text-white/55">{formatDate(p.match_date)}</td>
-                  <td className="py-1.5 pr-3 text-white/85">
-                    <span className="inline-flex items-center gap-1.5 align-middle">
-                      {p.opponent_badge ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={p.opponent_badge}
-                          alt=""
-                          width={14}
-                          height={14}
-                          className="rounded-sm shrink-0"
-                        />
-                      ) : (
-                        <span className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                      )}
-                      <Link
-                        href={`/team/${p.opponent_slug}`}
-                        className="hover:text-white focus:outline-none focus-visible:underline underline-offset-2 hover:underline transition-colors rounded-sm"
-                        style={{ textDecorationColor: `${colour}aa` }}
-                        aria-label={`Open ${p.opponent} team page`}
-                      >
-                        {p.opponent}
-                      </Link>
-                      {!p.is_home && (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.0"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="lucide lucide-plane-icon lucide-plane text-white/40 ml-0.5 inline shrink-0"
-                          aria-hidden="true"
-                        >
-                          <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-                        </svg>
-                      )}
-                    </span>
-                  </td>
-                  <td className="py-1.5 pr-3 text-center">
-                    <span
-                      className="inline-block min-w-[42px] px-1.5 py-0.5 rounded font-bold text-[10px]"
-                      style={{
-                        background:
-                          p.result === "W"
-                            ? "rgba(74, 222, 128, 0.14)"
-                            : p.result === "L"
-                              ? "rgba(248, 113, 113, 0.14)"
-                              : "rgba(251, 191, 36, 0.08)",
-                        color:
-                          p.result === "W"
-                            ? RESULT_COLORS.W
-                            : p.result === "L"
-                              ? RESULT_COLORS.L
-                              : RESULT_COLORS.D,
-                      }}
-                    >
-                      {p.result} {p.goals_for}-{p.goals_against}
-                    </span>
-                  </td>
-                  <td className="py-1.5 pr-3 text-right text-white/85">{p.points}</td>
-                  <td className="py-1.5 pr-3 text-right text-white/85">
-                    {p.gd > 0 ? `+${p.gd}` : p.gd}
-                  </td>
-                  <td className="py-1.5 text-right text-white font-bold">{ordinal(p.position)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Chart. Two heights, no measurement: see the note at the top. */}
+      <div className="px-[14px] pb-2 @min-[560px]:px-[18px]">
+        <div className="@min-[560px]:hidden">
+          <Chart
+            view={view}
+            lines={lines}
+            points={points}
+            played={played}
+            selected={selected}
+            onSelect={setSel}
+            team={team}
+            onPin={setPinned}
+            onHover={setHoverTeam}
+            teamColour={teamColour}
+            compact
+          />
         </div>
-      </details>
+        <div className="hidden @min-[560px]:block">
+          <Chart
+            view={view}
+            lines={lines}
+            points={points}
+            played={played}
+            selected={selected}
+            onSelect={setSel}
+            team={team}
+            onPin={setPinned}
+            onHover={setHoverTeam}
+            teamColour={teamColour}
+          />
+        </div>
+      </div>
+
+      <CardStrip
+        cards={cards}
+        selected={selected}
+        onSelect={setSel}
+        teamColour={teamColour}
+      />
+
+      {snapshot && snapshot.top.length > 0 && (
+        <div className="mx-[14px] mb-[14px] flex flex-wrap items-center gap-3 rounded-[10px] border border-white/[0.05] bg-white/[0.02] px-3.5 py-3 @min-[560px]:mx-[18px] @min-[560px]:mb-[18px]">
+          <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.15em] text-white/35">
+            {selected > played
+              ? "Top four going in"
+              : `Top four after game ${snapshot.game_no}`}
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {snapshot.top.map((t) => (
+              <Link
+                key={t.normalized_name}
+                href={`/team/${t.normalized_name.replace(/ /g, "-")}`}
+                className="flex items-center gap-[7px] rounded-[7px] px-2.5 py-1.5 transition-colors hover:brightness-125"
+                style={{
+                  background: t.is_focus ? `${teamColour}1f` : "rgba(0,0,0,0.25)",
+                }}
+              >
+                <span className="font-mono text-[10.5px] font-extrabold text-white/40">
+                  {ordinal(t.position)}
+                </span>
+                <span
+                  className="whitespace-nowrap text-[11.5px] font-semibold"
+                  style={{ color: t.is_focus ? teamColour : "rgba(255,255,255,0.75)" }}
+                >
+                  {t.name} · {t.points} pts
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function LegendDot({
+function Stat({
+  value,
   label,
   colour,
 }: {
+  value: string;
   label: string;
-  colour: string;
+  colour?: string;
 }) {
-  const size = 8;
   return (
-    <span className="flex items-center gap-1.5">
-      <svg width={size + 2} height={size + 2} viewBox={`0 0 ${size + 2} ${size + 2}`} aria-hidden>
-        <circle cx={(size + 2) / 2} cy={(size + 2) / 2} r={size / 2} fill={colour} />
-      </svg>
-      <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-white/55">
+    <div className="flex flex-col items-end gap-[5px]">
+      <span
+        className="font-mono text-[18px] font-black leading-none"
+        style={{ color: colour ?? "#fff" }}
+      >
+        {value}
+      </span>
+      <span className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
         {label}
       </span>
-    </span>
+    </div>
   );
 }
+
+/* ── Chart ────────────────────────────────────────────────────────────── */
+
+/**
+ * THE NARROW CHART HAS ITS OWN COORDINATE SPACE, and this is the whole point
+ * of it.
+ *
+ * A 720-wide viewBox scaled into a 330px card is a factor of 0.46, so a 10px
+ * label renders at four and a half pixels and the chart becomes decoration.
+ * Drawing the narrow one at 360 wide puts it at roughly 1:1 against the card,
+ * so the sizes below mean what they say on a phone. Crests, not names, for the
+ * end labels at both sizes: club names clipped against the card edge, and
+ * "Real" alone is two LaLiga clubs.
+ */
+const GEOM = {
+  wide:   { w: 720, h: 300, padL: 38, padR: 34, crest: 16, gap: 19, focusW: 3.2, lineW: 1.5, litW: 2.4, label: 10, dot: 4, dotOn: 6.5 },
+  narrow: { w: 360, h: 430, padL: 30, padR: 30, crest: 14, gap: 16, focusW: 2.6, lineW: 1.2, litW: 2,   label: 10, dot: 3.2, dotOn: 5.5 },
+} as const;
+const RESULT_COLOUR: Record<"W" | "D" | "L", string> = {
+  W: "#4CAF50",
+  D: "#FFC107",
+  L: "#F44336",
+};
+
+function Chart({
+  view,
+  lines,
+  points,
+  played,
+  selected,
+  onSelect,
+  team,
+  onPin,
+  onHover,
+  teamColour,
+  compact = false,
+}: {
+  view: ChartView;
+  lines: Series[];
+  points: TeamTrajectoryPoint[];
+  played: number;
+  selected: number;
+  onSelect: (n: number) => void;
+  team: string | null;
+  onPin: (fn: (prev: string | null) => string | null) => void;
+  onHover: (id: string | null) => void;
+  teamColour: string;
+  compact?: boolean;
+}) {
+  const dim = compact ? GEOM.narrow : GEOM.wide;
+  const height = dim.h;
+  const PAD_L = dim.padL;
+  const PLOT_R = dim.w - dim.padR;
+  const CREST = dim.crest;
+  const LABEL_GAP = dim.gap;
+  const top = 22;
+  const bottom = height - 30;
+
+  const race = view === "race";
+  /* BOTH VIEWS STOP AT THE LAST GAME PLAYED.
+     The pace view originally ran to game 38 so a dashed rate line had
+     somewhere to go. In September that is thirty games of empty chart with
+     every club squashed into the bottom sixth and their labels in a heap.
+     Where the rate finishes is a single number, and it is already in the
+     card header, so the chart draws only what has happened. */
+  /* POSTPONEMENTS: the axis spans the MOST games any drawn club has played,
+     not this club's count. A rival who has played a game in hand would
+     otherwise run off the right-hand edge of the chart. A club with a game
+     fewer simply has a shorter line, which is correct and is the honest way
+     to compare under a postponement: points after N games, not points on a
+     date when the clubs have played different numbers. */
+  const lastX = Math.max(
+    played,
+    2,
+    ...lines.map((s) => s.points[s.points.length - 1][0]),
+  );
+  const x = (game: number) =>
+    PAD_L + ((game - 1) / Math.max(lastX - 1, 1)) * (PLOT_R - PAD_L);
+
+  const extent = race ? positionExtent(lines) : pointsExtent(lines, null);
+  const y = race
+    ? (v: number) => top + ((v - 1) / Math.max(extent - 1, 1)) * (bottom - top)
+    : (v: number) => bottom - (v / extent) * (bottom - top);
+
+  const step = race ? 1 : Math.max(10, Math.ceil(extent / 5 / 10) * 10);
+  const gridValues = race
+    ? Array.from({ length: extent }, (_, i) => i + 1).filter(
+        (p) => extent <= 10 || p === 1 || p % 2 === 0,
+      )
+    : Array.from({ length: Math.floor(extent / step) + 1 }, (_, i) => i * step);
+
+  const path = (s: Series) =>
+    s.points
+      .map(([g, v], i) => `${i ? "L" : "M"}${x(g).toFixed(1)},${y(v).toFixed(1)}`)
+      .join(" ");
+
+  const focus = lines.find((s) => s.isFocus);
+  const markerGame = Math.min(selected, played);
+
+  /* Crests nudged apart so clubs level on points stay legible, each keeping a
+     hairline back to where its line actually ends. */
+  const endLabels = spread(
+    LABEL_GAP,
+    CREST,
+    lines.map((s) => {
+      const endGame = s.points[s.points.length - 1][0];
+      return {
+        id: s.id,
+        name: s.name,
+        badge: s.badge,
+        isFocus: s.isFocus,
+        lineX: x(endGame),
+        lineY: y(s.last),
+        x: x(endGame) + 9,
+        y: y(s.last),
+      };
+    }),
+    top,
+    bottom,
+  );
+
+  return (
+    <svg
+      viewBox={`0 0 ${dim.w} ${height}`}
+      className="block w-full"
+      style={{ aspectRatio: `${dim.w} / ${height}` }}
+      role="img"
+      aria-label={
+        race
+          ? "League position after each game, this club against its nearest rivals"
+          : "Points after each game"
+      }
+    >
+      {gridValues.map((v) => (
+        <g key={v}>
+          <line
+            x1={PAD_L}
+            y1={y(v)}
+            x2={PLOT_R}
+            y2={y(v)}
+            stroke="rgba(255,255,255,0.045)"
+          />
+          <text
+            x={PAD_L - 7}
+            y={y(v)}
+            textAnchor="end"
+            dominantBaseline="middle"
+            className="fill-white/30 font-mono"
+            fontSize={dim.label}
+          >
+            {race ? ordinal(v) : v}
+          </text>
+        </g>
+      ))}
+
+      {/* x labels: the club's own match count, never a matchday number */}
+      {Array.from({ length: lastX }, (_, i) => i + 1)
+        .filter(
+          (gameNo) =>
+            lastX <= 12 || gameNo === 1 || gameNo === lastX || gameNo % 5 === 0,
+        )
+        .map((gameNo) => (
+          <text
+            key={gameNo}
+            x={x(gameNo)}
+            y={height - 10}
+            textAnchor="middle"
+            className="font-mono"
+            fontSize={dim.label}
+            fill={gameNo === markerGame ? "#fff" : "rgba(255,255,255,0.35)"}
+          >
+            {gameNo}
+          </text>
+        ))}
+
+      {/* Lines. The focus club is drawn last so it sits on top. */}
+      {[...lines].sort((a, b) => Number(a.isFocus) - Number(b.isFocus)).map((s) => {
+        const lit = team === s.id;
+        const faded = team !== null && !lit && !s.isFocus;
+        return (
+          <g key={s.id}>
+            <path
+              d={path(s)}
+              fill="none"
+              stroke="rgba(0,0,0,0)"
+              strokeWidth={14}
+              style={{ cursor: "pointer" }}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "mouse") onHover(s.id);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === "mouse") onHover(null);
+              }}
+              onClick={() => onPin((p) => (p === s.id ? null : s.id))}
+            />
+            <path
+              d={path(s)}
+              fill="none"
+              stroke={s.isFocus ? teamColour : lit ? "#fff" : "rgba(255,255,255,1)"}
+              strokeWidth={s.isFocus ? dim.focusW : lit ? dim.litW : dim.lineW}
+              strokeOpacity={s.isFocus ? 1 : lit ? 0.9 : faded ? 0.08 : 0.22}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              className="pointer-events-none transition-[stroke-opacity] duration-300"
+            />
+          </g>
+        );
+      })}
+
+      {/* Result dots on this club's line */}
+      {focus &&
+        points.map((p) => {
+          const v = race ? p.position : p.points;
+          return (
+            <circle
+              key={p.lens_match_id}
+              cx={x(p.gameweek)}
+              cy={y(v)}
+              r={p.gameweek === markerGame ? dim.dotOn : dim.dot}
+              fill={RESULT_COLOUR[p.result]}
+              stroke="#121011"
+              strokeWidth={2}
+              className="pointer-events-none"
+            />
+          );
+        })}
+
+      {/* End labels: the crest and nothing else.
+          Two LaLiga clubs shorten to "Real" and three to "Deportivo", so an
+          abbreviation is ambiguous exactly where the chart is busiest, and
+          the full names clipped against the card edge. The crest is never
+          either. Tapping one follows that club's line; the table under the
+          chart names them. */}
+      {endLabels.map((l) => (
+        <g
+          key={l.id}
+          opacity={team !== null && team !== l.id && !l.isFocus ? 0.3 : 1}
+          style={{ cursor: "pointer" }}
+          onPointerEnter={(e) => {
+            if (e.pointerType === "mouse") onHover(l.id);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") onHover(null);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPin((p) => (p === l.id ? null : l.id));
+          }}
+        >
+          <title>{l.name}</title>
+          {/* A finger is wider than a crest. This invisible square gives the
+              label a target about twice the crest's size without changing
+              how it looks. */}
+          <rect
+            x={l.x - CREST * 0.5}
+            y={l.y - CREST}
+            width={CREST * 2}
+            height={CREST * 2}
+            fill="rgba(0,0,0,0)"
+          />
+          {/* A hairline back to the line end, because a de-collided crest no
+              longer sits exactly where its line finishes. */}
+          <line
+            x1={l.lineX}
+            y1={l.lineY}
+            x2={l.x - 3}
+            y2={l.y}
+            stroke={l.isFocus ? teamColour : "rgba(255,255,255,0.18)"}
+            strokeWidth={1}
+          />
+          {l.badge ? (
+            <image
+              href={l.badge}
+              x={l.x}
+              y={l.y - CREST / 2}
+              width={CREST}
+              height={CREST}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          ) : (
+            <circle
+              cx={l.x + CREST / 2}
+              cy={l.y}
+              r={CREST / 2.6}
+              fill={l.isFocus ? teamColour : "rgba(255,255,255,0.25)"}
+            />
+          )}
+        </g>
+      ))}
+
+      {/* Selected game */}
+      <line
+        x1={x(markerGame)}
+        y1={top - 8}
+        x2={x(markerGame)}
+        y2={bottom}
+        stroke="rgba(255,255,255,0.2)"
+        strokeDasharray="2 4"
+        className="pointer-events-none"
+      />
+
+      {/* One tap target per game.
+          CLAMPED TO THE PLOT, which is not a detail. These are drawn last, so
+          they sit on top of everything; unclamped, the final column reached
+          into the label gutter and swallowed every tap on a crest, which is
+          why following a rival did nothing at all. They stop at the plot edge
+          and the gutter belongs to the labels. */}
+      {Array.from({ length: played }, (_, i) => i + 1).map((gameNo) => {
+        const w = (PLOT_R - PAD_L) / Math.max(lastX - 1, 1);
+        const left = Math.max(0, x(gameNo) - w / 2);
+        const right = Math.min(PLOT_R, x(gameNo) + w / 2);
+        if (right <= left) return null;
+        return (
+          <rect
+            key={gameNo}
+            x={left}
+            y={0}
+            width={right - left}
+            height={height}
+            fill="rgba(0,0,0,0)"
+            style={{ cursor: "pointer" }}
+            onClick={() => onSelect(gameNo)}
+          >
+            <title>{`Game ${gameNo}`}</title>
+          </rect>
+        );
+      })}
+    </svg>
+  );
+}
+
+/**
+ * Push overlapping end labels apart, keeping their order.
+ *
+ * Six clubs three points apart in September put six crests in the same 20
+ * pixels. One pass down the sorted list enforcing a minimum gap, then one
+ * pass back up so the run does not spill past the bottom of the plot. Each
+ * label keeps a hairline back to where its line truly ends, so moving it
+ * never claims the club is somewhere it is not.
+ */
+function spread<T extends { y: number }>(
+  LABEL_GAP: number,
+  CREST: number,
+  labels: T[],
+  top: number,
+  bottom: number,
+): T[] {
+  const sorted = [...labels].sort((a, b) => a.y - b.y);
+
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i].y - sorted[i - 1].y;
+    if (gap < LABEL_GAP) sorted[i].y = sorted[i - 1].y + LABEL_GAP;
+  }
+
+  const overflow = sorted.length
+    ? sorted[sorted.length - 1].y - (bottom + CREST / 2)
+    : 0;
+  if (overflow > 0) {
+    for (const l of sorted) l.y -= overflow;
+    for (let i = sorted.length - 2; i >= 0; i--) {
+      const gap = sorted[i + 1].y - sorted[i].y;
+      if (gap < LABEL_GAP) sorted[i].y = sorted[i + 1].y - LABEL_GAP;
+    }
+  }
+
+  const ceiling = top - CREST / 2;
+  if (sorted.length && sorted[0].y < ceiling) {
+    const lift = ceiling - sorted[0].y;
+    for (const l of sorted) l.y += lift;
+  }
+
+  return sorted;
+}
+
+/* ── The card strip ───────────────────────────────────────────────────── */
+
+function CardStrip({
+  cards,
+  selected,
+  onSelect,
+  teamColour,
+}: {
+  cards: Card[];
+  selected: number;
+  onSelect: (n: number) => void;
+  teamColour: string;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const items = useRef(new Map<number, HTMLDivElement>());
+
+  // Keep the selected card in view when the chart is what moved the selection.
+  useEffect(() => {
+    const el = items.current.get(selected);
+    if (!el || !scroller.current) return;
+    const box = scroller.current.getBoundingClientRect();
+    const card = el.getBoundingClientRect();
+    if (card.left >= box.left && card.right <= box.right) return;
+    scroller.current.scrollTo({
+      left:
+        scroller.current.scrollLeft +
+        (card.left - box.left) -
+        (box.width - card.width) / 2,
+      behavior: "smooth",
+    });
+  }, [selected]);
+
+  return (
+    <div className="border-t border-white/[0.05]">
+      <div
+        ref={scroller}
+        className="flex gap-2 overflow-x-auto overflow-y-hidden px-[14px] py-3.5 [scrollbar-width:none] @min-[560px]:px-[18px] [&::-webkit-scrollbar]:hidden"
+      >
+        {cards.map((c) => {
+          const on = c.gameNo === selected;
+          return (
+            <div
+              key={c.key}
+              ref={(el) => {
+                if (el) items.current.set(c.gameNo, el);
+                else items.current.delete(c.gameNo);
+              }}
+              className="w-[128px] flex-none @min-[560px]:w-[142px]"
+            >
+              <button
+                type="button"
+                onClick={() => onSelect(c.gameNo)}
+                aria-pressed={on}
+                className={`flex w-full flex-col gap-2 overflow-hidden rounded-[10px] border px-3 pb-3 text-left transition-all ${
+                  c.kind === "upcoming" ? "border-dashed" : "border-solid"
+                } ${
+                  on
+                    ? "-translate-y-[2px] border-white/[0.22] bg-white/[0.06]"
+                    : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.16]"
+                }`}
+              >
+                <span
+                  className="-mx-3 h-[3px]"
+                  style={{
+                    background:
+                      c.kind === "played"
+                        ? RESULT_COLOUR[c.result]
+                        : "rgba(255,255,255,0.08)",
+                  }}
+                />
+
+                <span className="flex items-center justify-between pt-0.5">
+                  <span className="font-mono text-[9px] tracking-[0.1em] text-white/40">
+                    Game {c.gameNo}
+                  </span>
+                  <span className="font-mono text-[9px] text-white/30">
+                    {c.date.toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </span>
+                </span>
+
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {c.opponentBadge ? (
+                    <Image
+                      src={c.opponentBadge}
+                      alt=""
+                      width={16}
+                      height={16}
+                      className="h-4 w-4 shrink-0 object-contain"
+                    />
+                  ) : (
+                    <span className="h-4 w-4 shrink-0 rounded-full bg-white/10" />
+                  )}
+                  <span className="truncate text-[12px] font-semibold text-white/85">
+                    {c.opponent}
+                  </span>
+                </span>
+
+                {c.kind === "played" ? (
+                  <span className="font-mono text-[22px] font-black leading-none text-white">
+                    {c.score}
+                  </span>
+                ) : (
+                  <span className="font-mono text-[22px] font-black leading-none text-white/25">
+                    {c.kickoff ?? "vs"}
+                  </span>
+                )}
+
+                <span className="flex items-center gap-1.5 border-t border-white/[0.05] pt-2">
+                  <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/30">
+                    {c.kind === "played" ? (c.isHome ? "Home" : "Away") : "Upcoming"}
+                  </span>
+                  <span className="flex-1" />
+                  {c.kind === "played" && (
+                    <span
+                      className="font-mono text-[11px] font-extrabold"
+                      style={{ color: c.position === 1 ? teamColour : "#fff" }}
+                    >
+                      {ordinal(c.position)}
+                      {c.moved === "up" ? " ▲" : c.moved === "down" ? " ▼" : ""}
+                    </span>
+                  )}
+                </span>
+              </button>
+
+              {/* THE WAY TO THE MATCH PAGE, and it has to look like one.
+                  This was a 9px grey caption under the card and nobody found
+                  it. Tapping the card still selects it for the chart, so the
+                  link is its own target: a bordered pill, lit in the club
+                  colour once that card is the selected one. */}
+              <Link
+                href={c.href}
+                style={
+                  on
+                    ? { borderColor: `${teamColour}66`, background: `${teamColour}1f` }
+                    : undefined
+                }
+                className={`mt-1.5 flex items-center justify-center gap-1.5 rounded-[7px] border py-[7px] font-mono text-[9.5px] uppercase tracking-[0.12em] transition-colors ${
+                  on
+                    ? "text-white"
+                    : "border-white/[0.08] bg-white/[0.03] text-white/55 hover:border-white/20 hover:text-white"
+                }`}
+              >
+                {c.kind === "played" ? "Match story" : "Preview"}
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+                  <path
+                    d="M6 4l4 4-4 4"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* Kept for the goal-difference chip, which reads better signed. */
+export { signed };

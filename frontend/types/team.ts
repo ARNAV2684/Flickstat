@@ -160,6 +160,218 @@ export interface TeamAnalytics {
     players: { player_id: string; name: string; short_name: string; avg_x: number; avg_y: number; passes: number }[];
     connections: { from_id: string; to_id: string; count: number }[];
   };
-  pressing_zones: { x: number; y: number; event_type: string }[];
+  /**
+   * EVERY defensive action as its own point. Dropped on the way out in
+   * lib/queries/team.ts, because nothing reads a single action: the pressing
+   * card bins them, and get_team_pressing_zones does that binning in SQL for
+   * a flat 8 KB instead of 21 KB today and 115 KB by May. The field stays on
+   * the type because the RPC still returns it; read `PressingZones` instead.
+   */
+  pressing_zones?: { x: number; y: number; event_type: string }[];
   press_rank: number;
+}
+
+/** One goal in a fixture's expanded detail. */
+export interface FixtureGoal {
+  minute: number;
+  /** The side the goal COUNTS FOR, which for an own goal is not the scorer's
+   *  own side. Resolved in migration 0135, not here. */
+  side: "home" | "away";
+  /** Null when the scorer is not mapped to a Lens player. */
+  player_name: string | null;
+  is_own_goal: boolean;
+}
+
+/**
+ * What a played fixture expands to show: goalscorers plus the three tiles.
+ *
+ * Fetched for the WHOLE season in one call (get_team_fixture_details), not per
+ * match on tap. Possession is pass share, the same definition
+ * get_match_team_stats uses; it is not ball-time possession.
+ */
+export interface TeamFixtureDetail {
+  lens_match_id: string;
+  possession_home: number | null;
+  possession_away: number | null;
+  shots_home: number;
+  shots_away: number;
+  xg_home: number | null;
+  xg_away: number | null;
+  goals: FixtureGoal[];
+}
+
+/** One point on a club's season line: after its nth game. */
+export interface RacePoint {
+  /** The club's OWN match count, not the competition matchday. */
+  game_no: number;
+  points: number;
+  position: number;
+}
+
+/** A club the trajectory chart draws a line for. */
+export interface RaceTeam {
+  lens_team_id: string;
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  is_focus: boolean;
+  position: number;
+  points: number;
+  games: number;
+  series: RacePoint[];
+}
+
+/**
+ * The top four as it ACTUALLY STOOD after one of this club's games.
+ *
+ * Computed over the whole division in SQL, not over the handful of clubs in
+ * `teams`: a club lying ninth today may well have been third in September,
+ * and a top four drawn from six lines would quietly omit it.
+ */
+export interface RaceSnapshot {
+  game_no: number;
+  top: {
+    name: string;
+    normalized_name: string;
+    is_focus: boolean;
+    position: number;
+    points: number;
+  }[];
+}
+
+export interface LeagueRace {
+  teams: RaceTeam[];
+  snapshots: RaceSnapshot[];
+}
+
+/** One cell of the 9x6 pressing grid, with the league average beside it. */
+export interface PressingCell {
+  col: number;
+  row: number;
+  tackle: number;
+  interception: number;
+  recovery: number;
+  /** Per-club averages across the division, on the same filters. */
+  league_tackle: number;
+  league_interception: number;
+  league_recovery: number;
+}
+
+/**
+ * The pressing card's data, binned in SQL.
+ *
+ * `x_sum` is the sum of the TRUE x per action type, so press height is a real
+ * mean rather than a mean of cell centres.
+ */
+export interface PressingZones {
+  cells: PressingCell[];
+  x_sum: { tackle: number; interception: number; recovery: number };
+  league_teams: number;
+}
+
+/**
+ * One goal in a club's season, from the WhoScored event feed.
+ *
+ * `is_for` already accounts for own goals, which WhoScored files under the
+ * team of the player who scored them. See migration 0139.
+ */
+export interface TimelineGoal {
+  minute: number;
+  /** "FirstHalf" or "SecondHalf". Needed because minute alone cannot place a
+   *  stoppage-time goal in the right fifteen-minute window. */
+  period: string;
+  is_for: boolean;
+  is_own_goal: boolean;
+  /** Null when the scorer is not mapped to a Lens player. */
+  scorer: string | null;
+  opponent: string;
+  is_home: boolean;
+  match_date: string;
+  match_slug: string;
+}
+
+/**
+ * One chance this club created: a key pass, and what became of the shot.
+ *
+ * `c` and `m` index into ChanceCreation.creators and .matches. The strings
+ * are interned because they repeat on nearly every chance (see migration
+ * 0140); carried inline they roughly doubled the payload.
+ */
+export interface Chance {
+  /** WhoScored pitch coordinates of the PASS, 0 to 100 along each axis. */
+  x: number;
+  y: number;
+  minute: number;
+  /** Index into `creators`. Null when the passer is not a mapped player. */
+  c: number | null;
+  /** Index into `matches`. */
+  m: number;
+  /** Null for the ~0.6% of key passes with no shot found after them. */
+  outcome: "goal" | "on" | "off" | null;
+  /** Understat's situation: OpenPlay, FromCorner, SetPiece, DirectFreekick,
+   *  Penalty. Null for the ~2% that do not bridge to an Understat shot. */
+  situation: string | null;
+  xg: number | null;
+}
+
+export interface ChanceMatch {
+  opponent: string;
+  is_home: boolean;
+  match_slug: string;
+}
+
+export interface ChanceCreation {
+  matches: ChanceMatch[];
+  creators: string[];
+  chances: Chance[];
+}
+
+/**
+ * One club on the league pressing board.
+ *
+ * Two different questions, which is the point: `press_height` is WHERE a side
+ * defends, `ppda` is how hard they go once there. Across LaLiga this season
+ * the two rankings correlate at only 0.428. See migration 0141.
+ */
+export interface PressingBoardRow {
+  lens_team_id: string;
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  is_focus: boolean;
+  /** Opponent build-up passes per defensive action. LOWER is more intense. */
+  ppda: number;
+  ppda_rank: number;
+  /** Metres from own goal, on a standard 105 m pitch. Null if unavailable. */
+  press_height: number | null;
+  height_rank: number | null;
+  matches: number;
+}
+
+/**
+ * One club on the league foul board.
+ *
+ * Counts only fouls the club COMMITTED. WhoScored writes two rows per foul,
+ * one for the offender and one for the player fouled; the offender is the
+ * `Unsuccessful` row, established from cards rather than from the naming.
+ * See migration 0142.
+ */
+export interface FoulBoardRow {
+  lens_team_id: string;
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  is_focus: boolean;
+  fouls: number;
+  matches: number;
+  fouls_per_match: number;
+  /** Metres from own goal, on a standard 105 m pitch. */
+  foul_height: number;
+  /** 1 = commits the most fouls per match. */
+  fouls_rank: number;
+  /** 1 = fouls highest up the pitch. */
+  height_rank: number;
 }

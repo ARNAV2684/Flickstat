@@ -7,9 +7,17 @@ import {
   getTeamSquad,
   getTeamFormation,
   getTeamMatches,
+  getTeamFixtureDetails,
   getLeagueStandings,
+  getTeamFormTable,
   getTeamAnalytics,
   getTeamPositionHistory,
+  getTeamPressingZones,
+  getTeamGoalTimeline,
+  getTeamChanceCreation,
+  getLeaguePressingBoard,
+  getLeagueFoulBoard,
+  getLeagueRace,
   getTeamSeasons,
   resolveTeamScope,
 } from "@/lib/queries/team";
@@ -20,14 +28,15 @@ import { MediaGrid } from "@/components/team/media-grid";
 import { getTrendingForTeam } from "@/lib/queries/media";
 import { FormationPitch } from "@/components/team/formation-pitch";
 import { SquadList } from "@/components/team/squad-list";
-import { MatchList } from "@/components/team/match-list";
-import { StandingsTable } from "@/components/team/standings-table";
-import { ChanceHeatmap } from "@/components/team/chance-heatmap";
+import { TeamFixtures } from "@/components/team/team-fixtures";
+import { buildRows } from "@/components/team/team-fixtures-model";
+import { TeamStandings } from "@/components/team/team-standings";
+import { TeamChanceCreation } from "@/components/team/team-chance-creation";
 import { PassNetwork } from "@/components/team/pass-network";
-import { GoalTimingChart } from "@/components/team/goal-timing-chart";
-import { PressHeightTable } from "@/components/team/press-height-table";
-import { FoulMatrix } from "@/components/team/foul-matrix";
-import { PressingZoneHeatmap } from "@/components/team/pressing-zone-heatmap";
+import { TeamGoalTiming } from "@/components/team/team-goal-timing";
+import { TeamPressingBoard } from "@/components/team/team-pressing-board";
+import { TeamFoulBoard } from "@/components/team/team-foul-board";
+import { TeamPressingZones } from "@/components/team/team-pressing-zones";
 import { SeasonTrajectory } from "@/components/team/season-trajectory";
 import { Shareable } from "@/components/ui/shareable";
 import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
@@ -146,7 +155,23 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
   };
 
   // Fetch all data in parallel
-  const [squad, formation, matches, standings, analytics, media, trajectory] = await Promise.all([
+  const [
+    squad,
+    formation,
+    matches,
+    standings,
+    analytics,
+    media,
+    trajectory,
+    fixtureDetails,
+    formTable,
+    race,
+    pressing,
+    goalTimeline,
+    chances,
+    pressingBoard,
+    foulBoard,
+  ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
     scope ? getTeamMatches(team.lens_team_id, scope) : Promise.resolve([]),
@@ -157,7 +182,42 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     scope ? getTeamAnalytics(team.lens_team_id, scope) : Promise.resolve(null),
     getTrendingForTeam(team.lens_team_id),
     scope ? getTeamPositionHistory(team.lens_team_id, scope) : Promise.resolve([]),
+    // One call for the whole season's expandable detail (goals, possession,
+    // shots, xG), rather than three per match when a row is tapped.
+    scope ? getTeamFixtureDetails(team.lens_team_id, scope) : Promise.resolve([]),
+    // Last-five form for every club in the table. Cached under the same
+    // "standings" tag as the table itself, so the two can never show a
+    // different set of matches, and measured at 4 ms (migration 0096).
+    getTeamFormTable(scope?.competitionCode ?? "EPL"),
+    // This club's season line plus its nearest rivals, and the top four as it
+    // stood after each game. One call; the division-wide maths happens in SQL.
+    scope
+      ? getLeagueRace(team.lens_team_id, scope)
+      : Promise.resolve({ teams: [], snapshots: [] }),
+    // The 9x6 pressing grid with the league average on every cell. Binned in
+    // SQL: the raw actions behind it are 21 KB today and 115 KB by May.
+    scope ? getTeamPressingZones(team.lens_team_id, scope) : Promise.resolve(null),
+    // Every goal with its minute and scorer. The band totals in the analytics
+    // bundle cannot say who scored or against whom, and put own goals on the
+    // wrong side (migration 0139).
+    scope ? getTeamGoalTimeline(team.lens_team_id, scope) : Promise.resolve([]),
+    // Key passes with the shot each one created, plus open play vs set piece
+    // and xG bridged from Understat (migration 0140).
+    scope ? getTeamChanceCreation(team.lens_team_id, scope) : Promise.resolve(null),
+    // PPDA plus press height for every club in the division. The two measure
+    // different things and disagree often (migration 0141).
+    scope ? getLeaguePressingBoard(team.lens_team_id, scope) : Promise.resolve([]),
+    // Fouls COMMITTED per match against where on the pitch they happen. The
+    // old materialised view counted both rows WhoScored writes per foul, so
+    // every total was double and every height near halfway (migration 0142).
+    scope ? getLeagueFoulBoard(team.lens_team_id, scope) : Promise.resolve([]),
   ]);
+
+  /* The next few fixtures, shaped by the same model the fixtures tab uses so
+     the two tabs can never disagree about which match is next. */
+  const upcomingFixtures = buildRows(matches, team.match_names ?? [team.name], [])
+    .filter((r) => !r.played)
+    .slice(0, 3);
 
   return (
     <div className="min-h-screen relative">
@@ -200,6 +260,11 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             standing={standings.find(
               (s) => s.lens_team_id === team.lens_team_id,
             )}
+            // Both already fetched above for the standings and fixtures tabs,
+            // so the header's position rail, form strip and clean-sheet count
+            // cost no extra query.
+            standings={standings}
+            matches={matches}
             seasonLabel={seasonLabel}
             competitionName={competitionName}
           />
@@ -236,27 +301,41 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             }
             fixturesTab={
               <div className="space-y-6">
-                <MatchList
+                <TeamFixtures
                   matches={matches}
+                  details={fixtureDetails}
+                  standings={standings}
                   teamName={team.name}
-                  timelineLabel={`${competitionName} · ${seasonLabel} Timeline`}
                   teamMatchNames={team.match_names ?? [team.name]}
+                  seasonLabel={seasonLabel}
+                  competitionName={competitionName}
                 />
               </div>
             }
             standingsTab={
               <div className="space-y-6">
                 {standings.length > 0 && (
-                  <StandingsTable
-                    scopeLabel={`${competitionName} · ${seasonLabel}`}
+                  <TeamStandings
                     standings={standings}
-                    currentTeamId={team.lens_team_id}
+                    formTable={formTable}
+                    teamId={team.lens_team_id}
+                    teamName={team.name}
+                    seasonLabel={seasonLabel}
+                    competitionName={competitionName}
                   />
                 )}
               </div>
             }
             analyticsTab={
               <div className="space-y-6">
+                {/* ONE COLUMN, FULL WIDTH, AT EVERY SIZE. These cards used to
+                    sit two to a row on large screens, and because no two of
+                    them are the same height the shorter one left a void beside
+                    the taller: 393px, 488px and 503px of empty card on a 1440
+                    desktop. Each card now takes the whole width and splits its
+                    own chart and list side by side instead, through the
+                    container queries it already carries, so the width is spent
+                    inside the card rather than left blank next to it. */}
                 {/* Season trajectory — full-width, top of analytics */}
                 {trajectory.length > 0 && (
                   <Shareable
@@ -267,37 +346,40 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     exportContext={teamExportContext}
                   >
                     <SeasonTrajectory
-                      seasonLabel={seasonLabel}
                       points={trajectory}
+                      race={race}
+                      upcoming={upcomingFixtures}
+                      standings={standings}
                       teamName={team.name}
                       teamColour={teamColour}
+                      teamMatchNames={team.match_names ?? [team.name]}
+                      seasonLabel={seasonLabel}
+                      competitionName={competitionName}
                     />
                   </Shareable>
                 )}
 
-                {/* 1. Pass network — full-width: its ledger docks beside the pitch */}
-                {analytics && analytics.pass_network.players.length > 0 && (
-                  <Shareable
-                    id="pass-network"
-                    filename={`flickstat-pass-network-${slug}`}
-                    shareTitle={`${team.name} — Pass Network`}
-                    bgColor="#0a0a0f"
-                    exportContext={teamExportContext}
-                  >
-                    <PassNetwork
-                      competitionLabel={`${seasonLabel} · ${competitionName}`}
-                      players={analytics.pass_network.players}
-                      connections={analytics.pass_network.connections}
-                      teamName={team.name}
-                      teamColour={teamColour}
-                    />
-                  </Shareable>
-                )}
+                  {/* 1. Pass network */}
+                  {analytics && analytics.pass_network.players.length > 0 && (
+                    <Shareable
+                      id="pass-network"
+                      filename={`flickstat-pass-network-${slug}`}
+                      shareTitle={`${team.name} — Pass Network`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <PassNetwork
+                        competitionLabel={`${seasonLabel} · ${competitionName}`}
+                        players={analytics.pass_network.players}
+                        connections={analytics.pass_network.connections}
+                        teamName={team.name}
+                        teamColour={teamColour}
+                      />
+                    </Shareable>
+                  )}
 
-                {/* Pressing zone + Pressing table (side-by-side on lg+) */}
-                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
-                  {/* 2. Pressing zone heatmap */}
-                  {analytics && analytics.pressing_zones.length > 0 && (
+                  {/* 2. Pressing zones */}
+                  {pressing && pressing.cells.length > 0 && (
                     <Shareable
                       id="pressing-zones"
                       filename={`flickstat-pressing-zones-${slug}`}
@@ -305,39 +387,19 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <PressingZoneHeatmap
-                        seasonLabel={seasonLabel}
-                        actions={analytics.pressing_zones}
+                      <TeamPressingZones
+                        data={pressing}
                         teamName={team.name}
                         teamColour={teamColour}
-                        pressRank={analytics.press_rank}
+                        pressRank={analytics?.press_rank ?? 0}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
                       />
                     </Shareable>
                   )}
 
-                  {/* 3. League pressing table */}
-                  {analytics && analytics.press_height.length > 0 && (
-                    <Shareable
-                      id="press-height"
-                      filename={`flickstat-press-height-${slug}`}
-                      shareTitle={`${team.name} — Press Height`}
-                      bgColor="#0a0a0f"
-                      exportContext={teamExportContext}
-                    >
-                      <PressHeightTable
-                        rows={analytics.press_height}
-                        currentTeamName={team.name}
-                        teamColour={teamColour}
-                        competitionLabel={seasonLabel}
-                      />
-                    </Shareable>
-                  )}
-                </div>
-
-                {/* Goal timing + Chance creation (side-by-side on lg+) */}
-                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 4. Goal timing */}
-                  {analytics && analytics.goal_timing.length > 0 && (
+                  {goalTimeline.length > 0 && (
                     <Shareable
                       id="goal-timing"
                       filename={`flickstat-goal-timing-${slug}`}
@@ -345,17 +407,18 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <GoalTimingChart
-                        seasonLabel={seasonLabel}
-                        bands={analytics.goal_timing}
+                      <TeamGoalTiming
+                        goals={goalTimeline}
                         teamName={team.name}
                         teamColour={teamColour}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
                       />
                     </Shareable>
                   )}
 
-                  {/* 5. Chance creation heatmap */}
-                  {analytics && analytics.chance_creation.length > 0 && (
+                  {/* 5. Chance creation */}
+                  {chances && chances.chances.length > 0 && (
                     <Shareable
                       id="chance-creation"
                       filename={`flickstat-chance-creation-${slug}`}
@@ -363,20 +426,36 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <ChanceHeatmap
-                        seasonLabel={seasonLabel}
-                        chances={analytics.chance_creation}
+                      <TeamChanceCreation
+                        data={chances}
                         teamName={team.name}
                         teamColour={teamColour}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
                       />
                     </Shareable>
                   )}
-                </div>
 
-                {/* Foul matrix (half-width on lg+) */}
-                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
-                  {/* 6. Foul character matrix */}
-                  {analytics && analytics.foul_data.length > 0 && (
+                  {/* 3. Pressing: intensity against height */}
+                  {pressingBoard.length > 0 && (
+                    <Shareable
+                      id="press-height"
+                      filename={`flickstat-pressing-${slug}`}
+                      shareTitle={`${team.name} — Pressing`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <TeamPressingBoard
+                        rows={pressingBoard}
+                        teamColour={teamColour}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
+                      />
+                    </Shareable>
+                  )}
+
+                  {/* 6. Foul DNA: how often, and how high */}
+                  {foulBoard.length > 0 && (
                     <Shareable
                       id="foul-dna"
                       filename={`flickstat-foul-dna-${slug}`}
@@ -384,16 +463,14 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <FoulMatrix
-                        data={analytics.foul_data}
-                        currentTeamName={team.name}
+                      <TeamFoulBoard
+                        rows={foulBoard}
                         teamColour={teamColour}
                         seasonLabel={seasonLabel}
                         competitionName={competitionName}
                       />
                     </Shareable>
                   )}
-                </div>
               </div>
             }
             mediaTab={
