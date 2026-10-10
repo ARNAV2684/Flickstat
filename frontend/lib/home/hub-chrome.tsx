@@ -67,6 +67,8 @@ export interface LeagueMeta extends LeagueCrest {
   accent: string;
   /** True once the league has matches behind it (competitions.has_data). */
   live: boolean;
+  /** Display season, e.g. "2026/27" (competitions.current_season_label). */
+  season: string | null;
 }
 
 /** What a hub page tells the root about itself. */

@@ -65,6 +65,7 @@ function toLeagueMeta(c: Competition): LeagueMeta | null {
     short: c.short_label ?? c.code.slice(0, 3),
     accent: c.colour_primary ?? FALLBACK_ACCENT,
     live: c.has_data,
+    season: c.current_season_label,
     ...LEAGUE_CRESTS[c.slug],
   };
 }
@@ -122,7 +123,18 @@ export function HubRoute({
 }
 
 export interface HubScope {
+  /** The league that reads as active -- optimistic, changes on the click. */
   league: LeagueId;
+  /**
+   * The league this page's DATA belongs to. Differs from `league` only for the
+   * moment between clicking another league and that route committing. Use it
+   * for anything that labels the numbers (a section's league badge); use
+   * `league` for chrome and theme.
+   */
+  routeLeague: LeagueId;
+  /** True while a switch away from this page is in flight -- the page is
+   *  still showing `routeLeague`'s data under `league`'s colours. */
+  isPending: boolean;
   setLeague: (id: LeagueId) => void;
   /** Every league the switcher can offer, in competitions.display_order. */
   leagues: LeagueMeta[];
@@ -156,6 +168,8 @@ export function useHubScope(): HubScope {
   if (!route) {
     return {
       league: fallback,
+      routeLeague: fallback,
+      isPending: false,
       setLeague: setFallback,
       leagues: [],
       meta: () => undefined,
@@ -164,14 +178,21 @@ export function useHubScope(): HubScope {
   }
 
   const isVisiblePage = chrome !== null && chrome.routeLeague === route.routeLeague;
+  const league = isVisiblePage
+    ? (chrome.selected ?? route.routeLeague)
+    : route.routeLeague;
+  const isSwitching = isVisiblePage && chrome.isSwitching;
 
   return {
-    league: isVisiblePage
-      ? (chrome.selected ?? route.routeLeague)
-      : route.routeLeague,
+    league,
+    routeLeague: route.routeLeague,
+    // Gated on isSwitching, not just the mismatch: picking a league without
+    // data selects it without navigating, and that page is not "pending" --
+    // nothing is coming to replace it.
+    isPending: isSwitching && league !== route.routeLeague,
     setLeague: chrome?.setLeague ?? setFallback,
     leagues: route.leagues,
     meta: (id) => route.leagues.find((l) => l.id === id),
-    isSwitching: isVisiblePage && chrome.isSwitching,
+    isSwitching,
   };
 }

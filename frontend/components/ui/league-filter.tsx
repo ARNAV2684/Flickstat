@@ -1,6 +1,13 @@
 "use client";
 
 /**
+ * MOBILE ONLY NOW, AND ON ITS WAY OUT. Desktop switches league with the one
+ * switcher at the top of the hub (components/home/league-switcher.tsx); every
+ * section renders this `md:hidden` beside a <LeagueBadge>, only so phones keep
+ * a league control until the floating league pill lands. Phase 4 of
+ * HUB_LEAGUE_SWITCHER_PLAN.md deletes LeagueFilter and lib/home/league-scope.tsx
+ * together. `ScopeNote` below stays.
+ *
  * League filter — the single control used by every "comparative within a closed
  * set" section on the home page (Top Performers, Table, Form Guide, Golden Boot,
  * xG Performance, Season Scatter). One primitive, two presentations so it blends
