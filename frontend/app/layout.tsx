@@ -11,6 +11,7 @@ import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
 import { HubChromeProvider } from "@/lib/home/hub-chrome";
+import { MobileLeaguePill } from "@/components/layout/mobile-league-pill";
 // import { CustomCursor } from "@/components/ui/custom-cursor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -140,8 +141,13 @@ export default function RootLayout({
                 still stuck 40px down, leaving a dead gap the hero content
                 scrolled up through. A single sticky wrapper containing both in
                 normal flow has no such assumption: its height is just
-                "however tall its content is right now", 0 or 40px either way. */}
-            <div className="sticky top-0 z-50">
+                "however tall its content is right now", 0 or 40px either way.
+
+                `data-sticky-chrome` is read by the league hub switcher
+                (components/home/league-switcher.tsx), which docks into the
+                header when its top edge passes this wrapper's bottom — so it
+                measures the height here rather than assuming one. */}
+            <div className="sticky top-0 z-50" data-sticky-chrome="">
               <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
               <Header />
             </div>
@@ -150,6 +156,8 @@ export default function RootLayout({
               <Footer />
             </main>
             <BottomNav />
+            {/* Phones, league hubs only: the floating league switcher. */}
+            <MobileLeaguePill />
             <PwaInstallBanner />
           </HubChromeProvider>
         </ThemeProvider>
