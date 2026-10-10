@@ -115,6 +115,20 @@ export function PwaInstallBanner() {
     };
   }, []);
 
+  // Announce ourselves on <html> while open. The mobile league pill
+  // (components/layout/mobile-league-pill.tsx) floats in the same strip
+  // above the bottom nav and hides itself on this attribute rather than
+  // stacking under the banner. An attribute, not shared state, so the two
+  // components stay independent.
+  useEffect(() => {
+    if (!visible) return;
+    const root = document.documentElement;
+    root.dataset.pwaBanner = "open";
+    return () => {
+      delete root.dataset.pwaBanner;
+    };
+  }, [visible]);
+
   const handleDismiss = useCallback(() => {
     dismiss();
     setVisible(false);

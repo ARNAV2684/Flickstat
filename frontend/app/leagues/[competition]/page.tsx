@@ -82,8 +82,8 @@ export default async function CompetitionHub({ params }: PageProps) {
   // over the same cached list, so calling both would enter the same "use cache"
   // function twice concurrently for no extra information.
   //
-  // Handing the whole registry down to the in-page league filter is therefore
-  // free, and it means the filter's names, colours and "is it live yet" all
+  // Handing the whole registry down to the hub league switcher is therefore
+  // free, and it means the switcher's names, colours and "is it live yet" all
   // read from the database instead of a hardcoded copy.
   const competitions = await getCompetitions();
   const competition = competitions.find((c) => c.slug === slug) ?? null;

@@ -4,8 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { FormTableRow, MatchWithTeams } from "@/types/team";
 import type { MatchXgTotals } from "@/lib/queries/landing";
-import { LeagueFilter } from "@/components/ui/league-filter";
-import { useLeagueScope } from "@/lib/home/league-scope";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { KickoffStamp } from "@/components/ui/local-time";
 
 /**
@@ -30,12 +29,11 @@ import { KickoffStamp } from "@/components/ui/local-time";
  *  - Form dots come from get_team_form_table (most recent first), reversed
  *    to read oldest -> newest.
  *
- * League-filterable like the other home sections (`lib/home/league-scope`):
- * `upcoming`/`results` are always this route's own competition, fetched
- * server-side. Picking a different league with real data navigates there
- * (see league-scope.tsx); picking one without data yet swaps this panel for
- * an inert "not live yet" notice, same as the sample cards elsewhere on the
- * page — no placeholder fixtures are fabricated for it.
+ * League-scoped like the other hub sections: `upcoming`/`results` are always
+ * this route's own competition, fetched server-side and named by the
+ * <LeagueBadge> in the header. The hub's one league switcher picks the league
+ * by navigating to its route (lib/home/hub-chrome.tsx) — no placeholder
+ * fixtures are fabricated for a league without data.
  */
 
 function formatDate(iso: string): string {
@@ -482,9 +480,8 @@ function FixtureCard({
  * Sub-sections hide individually; the whole thing hides when the route's own
  * league has neither played matches nor scheduled ones. */
 interface Props {
-  /** This route's own competition — always real data, never swapped by the
-   *  in-page league filter (picking a different live league navigates away
-   *  instead; see lib/home/league-scope.tsx). */
+  /** This route's own competition — always real data. Switching league
+   *  navigates to that league's route instead (lib/home/hub-chrome.tsx). */
   upcoming: MatchWithTeams[];
   results: MatchWithTeams[];
   /** Last-5 form per team (get_team_form_table), joined by team name. */
@@ -504,11 +501,6 @@ export function FixturesSection({
   competitionName,
   seasonLabel,
 }: Props) {
-  const { league, setLeague } = useLeagueScope();
-
-  // Empty-state only applies while viewing this route's own (live) league —
-  // a placeholder league selection always has something to show (the notice
-  // below), regardless of whether this route's fixtures happen to be empty.
   if (results.length === 0 && upcoming.length === 0) return null;
 
   const label = `${competitionName}${seasonLabel ? ` · ${seasonLabel}` : ""}`;
@@ -551,12 +543,7 @@ export function FixturesSection({
               {range}
             </p>
           )}
-          <LeagueFilter
-            variant="compact"
-            value={league}
-            onChange={setLeague}
-            label="Filter fixtures by league"
-          />
+          <LeagueBadge />
         </div>
       </div>
 
