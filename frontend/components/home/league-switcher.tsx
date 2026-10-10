@@ -5,9 +5,8 @@
  * which league the whole page is about. It replaced six per-section filters
  * that all wrote the same state (HUB_LEAGUE_SWITCHER_PLAN.md).
  *
- * DESKTOP ONLY. Phones get a floating pill instead (Phase 4 of the plan);
- * until it lands they keep the old per-section filters, which render
- * md:hidden for exactly that reason.
+ * DESKTOP ONLY. Phones get the floating league pill instead
+ * (components/layout/mobile-league-pill.tsx), rendered from the root layout.
  *
  * LINKS, NOT BUTTONS. Each option is a real <Link href="/leagues/<slug>">, so
  * it can be middle-clicked, opened in a new tab and crawled -- the two hubs

@@ -4,9 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { StandingsRow, FormTableRow } from "@/types/team";
-import { LeagueFilter } from "@/components/ui/league-filter";
 import { LeagueBadge } from "@/components/home/league-badge";
-import { useLeagueScope } from "@/lib/home/league-scope";
 import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 /**
@@ -16,7 +14,8 @@ import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
  * Points, with team colour accents and a leader glow.
  *
  * Comparative within a closed set (one league's teams, ranked against each
- * other), so it carries a league filter. `standings` is the live Premier
+ * other), so it shows one league at a time, picked by the hub switcher and
+ * named by the header badge. `standings` is the live Premier
  * League table; the other four leagues render placeholder tables until their
  * ingest lands.
  *
@@ -62,7 +61,6 @@ interface Props {
 
 export function TitleRace({ standings, formTable = [] }: Props) {
   const [expanded, setExpanded] = useState(false);
-  const { league, setLeague } = useLeagueScope();
 
   const rows = standings;
   const form = formTable;
@@ -78,8 +76,8 @@ export function TitleRace({ standings, formTable = [] }: Props) {
 
   return (
     <div>
-      {/* Header — title + league filter. Wraps to two lines on narrow phones
-          rather than squeezing the filter rail. */}
+      {/* Header — title + league. Wraps to two lines on narrow phones rather
+          than squeezing the badge. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <LeagueTick />
@@ -87,17 +85,7 @@ export function TitleRace({ standings, formTable = [] }: Props) {
             Table
           </p>
         </div>
-        <LeagueFilter
-          variant="compact"
-          value={league}
-          onChange={(id) => {
-            setLeague(id);
-            setExpanded(false);
-          }}
-          label="Filter the table by league"
-          className="md:hidden"
-        />
-        <LeagueBadge className="hidden md:inline-flex" />
+        <LeagueBadge />
       </div>
       <LeagueRule />
 

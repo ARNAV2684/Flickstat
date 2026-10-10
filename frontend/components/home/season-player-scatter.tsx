@@ -2,15 +2,14 @@
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import type { SeasonScatterPlayer } from "@/types/player";
-import { LeagueFilter } from "@/components/ui/league-filter";
 import { LeagueBadge } from "@/components/home/league-badge";
-import { useLeagueScope } from "@/lib/home/league-scope";
+import { useHubScope } from "@/lib/home/hub-route";
 import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
 interface Props {
   /**
    * Every player in the competition the route is for, already scoped to it
-   * server-side. Switching the league filter navigates, so this arrives
+   * server-side. Switching league navigates, so this arrives
    * re-fetched rather than being filtered down here.
    */
   players: SeasonScatterPlayer[];
@@ -190,11 +189,17 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2025/26" }: Props)
   /* ── League scope ──
      The scatter plots a population against itself — axis domains, quadrant
      lines and the team rail all derive from whoever is in the set — so it's
-     comparative within a closed set and carries a league filter alongside its
-     existing axis/position/team controls. The filter navigates rather than
-     filtering in place, so `players` is already this league's population and
-     every downstream memo re-derives from it. */
-  const { league, setLeague } = useLeagueScope();
+     comparative within a closed set, scoped to the league the hub's switcher
+     picked. Switching navigates rather than filtering in place, so `players`
+     is already this league's population and every downstream memo re-derives
+     from it.
+
+     `routeLeague`, not the optimistic `league`: it is the league of the data
+     actually plotted, which is what the resets below are about. The
+     optimistic value changes on the click, while this page still holds the
+     old population — resetting then would wipe the reader's pins on a plot
+     they can still see. */
+  const { routeLeague: league } = useHubScope();
 
   /* ── Slider ceiling, from the data ──
      Was a fixed 2700' (thirty games). Two matchdays into 2026/27 the whole
@@ -577,8 +582,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2025/26" }: Props)
 
       {/* ── Header ── */}
       <div className="px-5 pt-5 relative z-[1]">
-        {/* Title + league. The league name lives in the badge (desktop) or
-            the filter (mobile, until the league pill lands) rather than the
+        {/* Title + league. The league name lives in the badge rather than the
             title, so the two can't drift out of sync. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3.5">
           <div className="flex items-center gap-2 min-w-0">
@@ -587,14 +591,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2025/26" }: Props)
               Season Player Comparison &middot; {seasonLabel}
             </p>
           </div>
-          <LeagueFilter
-            variant="compact"
-            value={league}
-            onChange={setLeague}
-            label="Filter the player comparison by league"
-            className="md:hidden"
-          />
-          <LeagueBadge className="hidden md:inline-flex" />
+          <LeagueBadge />
         </div>
         <LeagueRule className="mb-2.5" />
 

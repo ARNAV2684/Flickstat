@@ -96,7 +96,7 @@ import {
  * The stages were never a real dependency chain for the PAGE, only within
  * individual sections. The table doesn't need the featured match's pass
  * network. So each section now owns its own fetch and sits behind its own
- * `<Suspense>`: the shell, hero and league filter paint immediately, and every
+ * `<Suspense>`: the shell, hero and league switcher paint immediately, and every
  * section streams in as its own data lands. The page's time-to-first-paint
  * stops being the sum of everything and becomes zero; each section's is its
  * own chain, in parallel with the others.
@@ -117,7 +117,7 @@ export function HomeContent({
   competitions,
 }: {
   competition: Competition;
-  /** The whole registry, for the in-page league filter. */
+  /** The whole registry, for the hub league switcher. */
   competitions: Competition[];
 }) {
   const code = competition.code;
@@ -173,9 +173,9 @@ export function HomeContent({
         <HubBand className="mb-5 md:mb-8">
           {initialLeague && <HubGlow className="h-50 md:h-72" />}
 
-          {/* Desktop only — phones get the floating pill (Phase 4 of
-              HUB_LEAGUE_SWITCHER_PLAN.md) and keep the per-section filters
-              until then. Docks into the header chip as it scrolls under the
+          {/* Desktop only — phones get the floating league pill
+              (components/layout/mobile-league-pill.tsx, from the root
+              layout). Docks into the header chip as it scrolls under the
               navbar. */}
           <LeagueSwitcher />
 
@@ -217,8 +217,8 @@ export function HomeContent({
         {/* ── League scope ──
             The six "comparative within a closed set" sections (Top Performers,
             Matchweek, Table, Golden Boot, xG, Season Scatter) follow the one
-            switcher above. Each shows a <LeagueBadge> where its own filter used
-            to be (still rendered md:hidden until the mobile pill lands).
+            switcher (above on desktop, the floating pill on phones). Each shows
+            a <LeagueBadge> where its own league filter used to be.
 
             Featured match and trending deliberately ignore it and stay
             global/all-leagues — they're feeds and single items, not rankings
@@ -817,9 +817,9 @@ async function XgSection({ code }: { code: string }) {
 
    Wrapped in Shareable — the scatter has X/Y axis toggles + per-90 filter, and
    html-to-image captures whatever the user currently has selected. The
-   competition is no longer fixed (the scatter carries a league filter now), so
+   competition is no longer fixed (the hub switcher picks it), so
    the export context stays season-only — the captured image includes the
-   league filter itself, which shows the selected league.
+   <LeagueBadge> in its header, which names the league.
    ══════════════════════════════════════════════════════════════════════ */
 
 async function ScatterSection({
