@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import type { SeasonScatterPlayer } from "@/types/player";
 import { LeagueFilter } from "@/components/ui/league-filter";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
@@ -576,8 +577,9 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2025/26" }: Props)
 
       {/* ── Header ── */}
       <div className="px-5 pt-5 relative z-[1]">
-        {/* Title + league filter. The league name lives in the filter rather
-            than the title, so the two can't drift out of sync. */}
+        {/* Title + league. The league name lives in the badge (desktop) or
+            the filter (mobile, until the league pill lands) rather than the
+            title, so the two can't drift out of sync. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3.5">
           <div className="flex items-center gap-2 min-w-0">
             <LeagueTick />
@@ -590,7 +592,9 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2025/26" }: Props)
             value={league}
             onChange={setLeague}
             label="Filter the player comparison by league"
+            className="md:hidden"
           />
+          <LeagueBadge className="hidden md:inline-flex" />
         </div>
         <LeagueRule className="mb-2.5" />
 

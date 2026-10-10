@@ -628,6 +628,27 @@ body.has-custom-cursor * {
   );
 }
 
+/* League switcher in-flight bar (components/home/league-switcher.tsx). An
+   indeterminate sweep along the active card's bottom edge while the picked
+   league's page loads -- says "your click landed" on a card too big for the
+   old animate-pulse to read as anything but broken. Reduced motion gets a
+   static half-opacity bar instead: still a signal, no travel. */
+@keyframes hub-switch-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.hub-switch-progress {
+  animation: hub-switch-progress 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hub-switch-progress {
+    animation: none;
+    transform: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

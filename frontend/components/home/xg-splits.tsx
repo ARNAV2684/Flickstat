@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { XgTableRow } from "@/types/team";
 import { LeagueFilter } from "@/components/ui/league-filter";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { LeagueTick } from "@/components/home/league-accent";
@@ -176,7 +177,9 @@ export function XgSplits({ xgTable }: Props) {
             setExpanded(false);
           }}
           label="Filter xG performance by league"
+          className="md:hidden"
         />
+        <LeagueBadge className="hidden md:inline-flex" />
       </div>
 
       <p className="text-[12px] leading-[1.6] text-text-primary/45 mb-3 max-w-[68ch]">

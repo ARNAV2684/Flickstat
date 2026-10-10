@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { PlayerWithStats } from "@/types/player";
 import { LeagueFilter } from "@/components/ui/league-filter";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { LeagueTick } from "@/components/home/league-accent";
@@ -92,7 +93,9 @@ export function GoldenBootRace({ scorers }: Props) {
           value={league}
           onChange={setLeague}
           label="Filter the golden boot race by league"
+          className="md:hidden"
         />
+        <LeagueBadge className="hidden md:inline-flex" />
       </div>
 
       {/* Leader hero */}

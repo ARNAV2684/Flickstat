@@ -1,6 +1,7 @@
 "use client";
 
 import { LeagueFilter, ScopeNote } from "@/components/ui/league-filter";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
@@ -45,16 +46,21 @@ export function WeeklyPerformers({ liveSlot, gameweekLabel }: Props) {
           <LeagueTick />
           This Week&apos;s Top Performers
         </p>
-        <ScopeNote liveLabel={gameweekLabel} />
+        <div className="flex items-baseline gap-3">
+          <ScopeNote liveLabel={gameweekLabel} />
+          <LeagueBadge className="hidden md:inline-flex self-center" />
+        </div>
       </div>
       <LeagueRule />
 
-      {/* League filter - scrolls horizontally on mobile, matching the carousel */}
+      {/* League filter - mobile only until the league pill lands (Phase 4 of
+          HUB_LEAGUE_SWITCHER_PLAN.md); desktop uses the switcher at the top
+          of the page. Scrolls horizontally, matching the carousel. */}
       <LeagueFilter
         value={league}
         onChange={setLeague}
         label="Filter top performers by league"
-        className="mb-4"
+        className="mb-4 md:hidden"
         showLogo
       />
 

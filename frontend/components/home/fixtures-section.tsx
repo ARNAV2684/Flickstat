@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { FormTableRow, MatchWithTeams } from "@/types/team";
 import type { MatchXgTotals } from "@/lib/queries/landing";
 import { LeagueFilter } from "@/components/ui/league-filter";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { KickoffStamp } from "@/components/ui/local-time";
 
@@ -556,7 +557,9 @@ export function FixturesSection({
             value={league}
             onChange={setLeague}
             label="Filter fixtures by league"
+            className="md:hidden"
           />
+          <LeagueBadge className="hidden md:inline-flex" />
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { StandingsRow, FormTableRow } from "@/types/team";
 import { LeagueFilter } from "@/components/ui/league-filter";
+import { LeagueBadge } from "@/components/home/league-badge";
 import { useLeagueScope } from "@/lib/home/league-scope";
 import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
 
@@ -94,7 +95,9 @@ export function TitleRace({ standings, formTable = [] }: Props) {
             setExpanded(false);
           }}
           label="Filter the table by league"
+          className="md:hidden"
         />
+        <LeagueBadge className="hidden md:inline-flex" />
       </div>
       <LeagueRule />
 
