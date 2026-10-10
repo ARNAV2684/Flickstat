@@ -12,6 +12,7 @@ import type {
   XgTableRow,
   TeamTrajectoryPoint,
   TeamSeason,
+  TeamFixtureDetail,
 } from "@/types/team";
 
 /**
@@ -174,6 +175,44 @@ async function _getTeamMatchesCached(
 
   if (error) throw new Error(`getTeamMatches RPC failed: ${error.message}`);
   return data ?? [];
+}
+
+/**
+ * Every played fixture's expanded detail, for the whole season, in one call.
+ *
+ * The fixtures list opens goalscorers and three stat tiles when a result is
+ * tapped. Per-match functions for those already exist, but a season is up to
+ * 38 rows: fetching on tap is a hundred round trips and prefetching them
+ * individually is worse. One call, cached with the page, means the tap opens
+ * data already in memory. See migration 0135.
+ */
+async function _getTeamFixtureDetailsCached(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<TeamFixtureDetail[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("team");
+
+  const { data, error } = await supabase.rpc("get_team_fixture_details", {
+    p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getTeamFixtureDetails RPC failed: ${error.message}`);
+  return data ?? [];
+}
+
+export async function getTeamFixtureDetails(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<TeamFixtureDetail[]> {
+  return safeFallback(
+    () => _getTeamFixtureDetailsCached(lensTeamId, scope),
+    [],
+    "getTeamFixtureDetails",
+  );
 }
 
 export async function getTeamMatches(

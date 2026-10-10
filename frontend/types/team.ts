@@ -163,3 +163,32 @@ export interface TeamAnalytics {
   pressing_zones: { x: number; y: number; event_type: string }[];
   press_rank: number;
 }
+
+/** One goal in a fixture's expanded detail. */
+export interface FixtureGoal {
+  minute: number;
+  /** The side the goal COUNTS FOR, which for an own goal is not the scorer's
+   *  own side. Resolved in migration 0135, not here. */
+  side: "home" | "away";
+  /** Null when the scorer is not mapped to a Lens player. */
+  player_name: string | null;
+  is_own_goal: boolean;
+}
+
+/**
+ * What a played fixture expands to show: goalscorers plus the three tiles.
+ *
+ * Fetched for the WHOLE season in one call (get_team_fixture_details), not per
+ * match on tap. Possession is pass share, the same definition
+ * get_match_team_stats uses; it is not ball-time possession.
+ */
+export interface TeamFixtureDetail {
+  lens_match_id: string;
+  possession_home: number | null;
+  possession_away: number | null;
+  shots_home: number;
+  shots_away: number;
+  xg_home: number | null;
+  xg_away: number | null;
+  goals: FixtureGoal[];
+}

@@ -7,6 +7,7 @@ import {
   getTeamSquad,
   getTeamFormation,
   getTeamMatches,
+  getTeamFixtureDetails,
   getLeagueStandings,
   getTeamAnalytics,
   getTeamPositionHistory,
@@ -20,7 +21,7 @@ import { MediaGrid } from "@/components/team/media-grid";
 import { getTrendingForTeam } from "@/lib/queries/media";
 import { FormationPitch } from "@/components/team/formation-pitch";
 import { SquadList } from "@/components/team/squad-list";
-import { MatchList } from "@/components/team/match-list";
+import { TeamFixtures } from "@/components/team/team-fixtures";
 import { StandingsTable } from "@/components/team/standings-table";
 import { ChanceHeatmap } from "@/components/team/chance-heatmap";
 import { PassNetwork } from "@/components/team/pass-network";
@@ -146,7 +147,16 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
   };
 
   // Fetch all data in parallel
-  const [squad, formation, matches, standings, analytics, media, trajectory] = await Promise.all([
+  const [
+    squad,
+    formation,
+    matches,
+    standings,
+    analytics,
+    media,
+    trajectory,
+    fixtureDetails,
+  ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
     scope ? getTeamMatches(team.lens_team_id, scope) : Promise.resolve([]),
@@ -157,6 +167,9 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     scope ? getTeamAnalytics(team.lens_team_id, scope) : Promise.resolve(null),
     getTrendingForTeam(team.lens_team_id),
     scope ? getTeamPositionHistory(team.lens_team_id, scope) : Promise.resolve([]),
+    // One call for the whole season's expandable detail (goals, possession,
+    // shots, xG), rather than three per match when a row is tapped.
+    scope ? getTeamFixtureDetails(team.lens_team_id, scope) : Promise.resolve([]),
   ]);
 
   return (
@@ -241,11 +254,14 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             }
             fixturesTab={
               <div className="space-y-6">
-                <MatchList
+                <TeamFixtures
                   matches={matches}
+                  details={fixtureDetails}
+                  standings={standings}
                   teamName={team.name}
-                  timelineLabel={`${competitionName} · ${seasonLabel} Timeline`}
                   teamMatchNames={team.match_names ?? [team.name]}
+                  seasonLabel={seasonLabel}
+                  competitionName={competitionName}
                 />
               </div>
             }
