@@ -391,6 +391,20 @@ export function PassMapMobile(props: PassMapCardProps) {
                 </span>
               </div>
 
+              {m.selReceiver && (
+                <div className="flex items-baseline justify-between gap-3 px-0.5">
+                  <span className="font-mono text-[9px] tracking-[1px] uppercase text-white/30 whitespace-nowrap">
+                    Received by
+                  </span>
+                  <span
+                    className="min-w-0 truncate text-[13px] font-bold leading-none text-white/90"
+                    style={outfit}
+                  >
+                    {m.selReceiver}
+                  </span>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-x-[18px] gap-y-2.5">
                 {m.selRows.map((r) => (
                   <div key={r.k} className="flex items-baseline justify-between gap-2">

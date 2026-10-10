@@ -1,5 +1,9 @@
 import Link from "next/link";
 import type { MatchKeyEvent } from "@/types/match";
+import { GoalIcon } from "./icons/goal-icon";
+
+const YELLOW = "#FDD835";
+const RED = "#E53935";
 
 interface Props {
   events: MatchKeyEvent[];
@@ -21,35 +25,67 @@ function PlayerLink({
   slug: string | null;
   base: string;
 }) {
-  if (!slug) return <span className="text-text-primary/75 font-semibold text-[12px]">{name}</span>;
+  if (!slug)
+    return (
+      <span className="min-w-0 truncate text-text-primary/75 font-semibold text-[12px]">{name}</span>
+    );
   return (
+    // py/-my pads the tap target without moving the row.
     <Link
       href={`${base}${slug}`}
-      className="text-text-primary/75 font-semibold text-[12px] hover:text-text-primary/95 transition-colors"
+      className="min-w-0 truncate py-1.5 -my-1.5 rounded-sm text-text-primary/75 font-semibold text-[12px] hover:text-text-primary/95 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-text-primary/50"
     >
       {name}
     </Link>
   );
 }
 
+function CardShape({ colour, className = "" }: { colour: string; className?: string }) {
+  return (
+    <div
+      className={`w-[14px] h-[18px] rounded-[2px] shrink-0 ${className}`}
+      style={{ background: colour, boxShadow: `0 0 6px ${colour}45` }}
+    />
+  );
+}
+
+/** A yellow card with the red one laid over it, offset. */
+function SecondYellowIcon() {
+  return (
+    <div role="img" aria-label="Second yellow card" className="relative w-[19px] h-[21px] shrink-0">
+      <CardShape colour={YELLOW} className="absolute left-0 top-0" />
+      <CardShape colour={RED} className="absolute left-[5px] top-[3px]" />
+    </div>
+  );
+}
+
+function CardIcon({ cardType }: { cardType: MatchKeyEvent["card_type"] }) {
+  if (cardType === "SecondYellow") return <SecondYellowIcon />;
+  const isRed = cardType === "Red";
+  return (
+    <div role="img" aria-label={isRed ? "Red card" : "Yellow card"} className="shrink-0">
+      <CardShape colour={isRed ? RED : YELLOW} />
+    </div>
+  );
+}
+
 function EventIcon({ event }: { event: MatchKeyEvent }) {
   if (event.event_type === "Goal") {
     return (
-      <div className="w-[22px] h-[22px] rounded-full bg-text-primary/[0.08] flex items-center justify-center text-[11px] shrink-0">
-        ⚽
+      <div className="w-[22px] h-[22px] rounded-full bg-text-primary/[0.08] flex items-center justify-center shrink-0">
+        <GoalIcon
+          size={16}
+          label={event.is_own_goal ? "Own goal" : "Goal"}
+          className={event.is_own_goal ? "text-red-400/85" : "text-text-primary/80"}
+        />
       </div>
     );
   }
   if (event.event_type === "Card") {
-    const isRed = event.card_type === "Red";
     return (
-      <div
-        className="w-[14px] h-[18px] rounded-[2px] shrink-0"
-        style={{
-          background: isRed ? "#E53935" : "#FDD835",
-          boxShadow: isRed ? "0 0 6px #E5393550" : "0 0 6px #FDD83540",
-        }}
-      />
+      <div className="flex h-[22px] items-center shrink-0">
+        <CardIcon cardType={event.card_type} />
+      </div>
     );
   }
   // Substitution — no icon; arrows shown inline via EventContent
@@ -67,28 +103,32 @@ function EventContent({
 }) {
   if (event.event_type === "Goal") {
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex h-[22px] min-w-0 flex flex-col justify-center items-center gap-1">
         <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />
         {event.is_own_goal && (
-          <span className="text-[10px] font-mono font-bold text-red-400/85">(OG)</span>
+          <span className="shrink-0 text-[10px] font-mono font-bold text-red-400/85">(OG)</span>
         )}
       </div>
     );
   }
   if (event.event_type === "Card") {
-    return <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />;
+    return (
+      <div className="flex h-[22px] min-w-0 items-center">
+        <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />
+      </div>
+    );
   }
   // Substitution: ON player (green) and OFF player (red), one per line.
   // Arrow sits in a fixed-width box so the player-name column lines up
   // perfectly between the two stacked rows regardless of glyph metrics.
   // Mirror across the centre: home shows [name  ▲], away shows [▲  name].
   const onArrow = (
-    <span className="inline-block w-3 text-center text-[#4ADE80]/85 text-[10px] font-mono font-bold leading-none">
+    <span className="inline-block w-3 shrink-0 text-center text-[#4ADE80]/85 text-[10px] font-mono font-bold leading-none">
       ▲
     </span>
   );
   const offArrow = (
-    <span className="inline-block w-3 text-center text-[#F87171]/85 text-[10px] font-mono font-bold leading-none">
+    <span className="inline-block w-3 shrink-0 text-center text-[#F87171]/85 text-[10px] font-mono font-bold leading-none">
       ▼
     </span>
   );
@@ -100,8 +140,9 @@ function EventContent({
   ) : null;
 
   return (
-    <div className={`flex flex-col gap-0.5 ${side === "home" ? "items-end" : "items-start"}`}>
-      <div className="flex items-center gap-1">
+    // First line sits in the same 22px lane as the centre dot so ▲ lines up with it.
+    <div className={`flex min-w-0 max-w-full flex-col ${side === "home" ? "items-end" : "items-start"}`}>
+      <div className="flex h-[22px] min-w-0 max-w-full items-center gap-1">
         {side === "home" ? (
           <>
             {onPlayer}
@@ -115,7 +156,7 @@ function EventContent({
         )}
       </div>
       {offPlayer && (
-        <div className="flex items-center gap-1">
+        <div className="flex h-[20px] min-w-0 max-w-full items-center gap-1">
           {side === "home" ? (
             <>
               {offPlayer}
@@ -152,6 +193,31 @@ export function KeyEventsTimeline({
   const regular = filtered.filter((e) => e.phase !== "extra_time");
   const extra = filtered.filter((e) => e.phase === "extra_time");
 
+  // Header chips: one per event kind that actually happened. A second yellow is
+  // its own chip, not folded into yellows or reds.
+  const countWhere = (pred: (e: MatchKeyEvent) => boolean) => filtered.filter(pred).length;
+  const isCard = (type: MatchKeyEvent["card_type"]) => (e: MatchKeyEvent) =>
+    e.event_type === "Card" && e.card_type === type;
+  const summary = [
+    {
+      label: "Goals",
+      count: countWhere((e) => e.event_type === "Goal" && !e.is_own_goal),
+      icon: <GoalIcon size={14} className="text-text-primary/80" />,
+    },
+    {
+      label: "Own goals",
+      count: countWhere((e) => e.event_type === "Goal" && e.is_own_goal),
+      icon: <GoalIcon size={14} label="Own goal" className="text-red-400/85" />,
+    },
+    { label: "Yellow cards", count: countWhere(isCard("Yellow")), icon: <CardIcon cardType="Yellow" /> },
+    {
+      label: "Second yellow cards",
+      count: countWhere(isCard("SecondYellow")),
+      icon: <CardIcon cardType="SecondYellow" />,
+    },
+    { label: "Red cards", count: countWhere(isCard("Red")), icon: <CardIcon cardType="Red" /> },
+  ].filter((s) => s.count > 0);
+
   const renderRow = (event: MatchKeyEvent, key: number) => {
     const isHome = event.side === "home";
     const teamColour = isHome ? homeColour : awayColour;
@@ -163,7 +229,10 @@ export function KeyEventsTimeline({
           : `${event.minute}'`;
 
     return (
-      <div key={key} className="flex items-start gap-0 min-h-[32px]">
+      <div
+        key={key}
+        className="flex items-start gap-0 min-h-[36px] py-1 rounded-md transition-colors duration-200"
+      >
         {/* Home side (left of timeline) — anchored to the centre line */}
         <div className="flex-1 min-w-0 flex items-start justify-end gap-2 pr-2 sm:pr-3">
           {isHome && (
@@ -175,15 +244,19 @@ export function KeyEventsTimeline({
         </div>
 
         {/* Center minute marker */}
-        <div className="w-[40px] sm:w-[44px] shrink-0 flex flex-col items-center relative">
-          <div
-            className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
-            style={{
-              borderColor: `${teamColour}80`,
-              background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
-            }}
-          />
-          <span className="font-mono text-[9px] font-semibold text-text-primary/45 mt-0.5">
+        <div className="w-[52px] shrink-0 flex flex-col items-center relative">
+          {/* 22px lane shared with the icons and each event's first line, so
+              the dot sits on their centre line whatever the event type. */}
+          <div className="flex h-[22px] items-center">
+            <div
+              className="w-[7px] h-[7px] rounded-full border-2 relative z-10"
+              style={{
+                borderColor: `${teamColour}80`,
+                background: event.event_type === "Goal" ? `${teamColour}CC` : "#0a0a0f",
+              }}
+            />
+          </div>
+          <span className="font-mono text-[12px] leading-none font-semibold text-text-primary/50 whitespace-nowrap">
             {minuteLabel}
           </span>
         </div>
@@ -206,9 +279,26 @@ export function KeyEventsTimeline({
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-4 relative">
-        Key Events
-      </p>
+      <div className="relative mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="font-mono text-[12px] font-bold uppercase tracking-[2px] text-text-primary/35">
+          Key Events
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {summary.map(({ label, count, icon }) => (
+            <span
+              key={label}
+              title={label}
+              className="inline-flex items-center gap-1.5 rounded-full border border-text-primary/[0.05] bg-text-primary/[0.03] py-0.5 pl-1.5 pr-2"
+            >
+              <span aria-hidden className="flex h-[22px] items-center justify-center [&>div]:scale-[0.8]">{icon}</span>
+              <span className="font-mono text-[12px] font-semibold tabular-nums text-text-primary/60">
+                {count}
+              </span>
+              <span className="sr-only">{label}</span>
+            </span>
+          ))}
+        </div>
+      </div>
 
       <div className="relative">
         {/* Center line */}

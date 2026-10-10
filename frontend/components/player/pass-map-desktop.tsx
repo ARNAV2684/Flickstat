@@ -71,7 +71,12 @@ export function PassMapDesktop(props: PassMapCardProps) {
       ? `Flow · ${m.layer.length} passes in 24 zones · click a zone`
       : m.mode === "zone"
         ? `${m.zoneRows.length} passes from this zone · click one`
-        : `${m.layer.length} passes · click one`;
+        : // Zones on, none open, and the layer is at or under RAW_LAYER_MAX:
+          // the model drew each pass instead of the flow arrows. Say so, or the
+          // card just looks different from match to match under the same toggle.
+          m.layer.length === 0
+          ? "No passes in this view"
+          : `${m.layer.length} ${m.layer.length === 1 ? "pass" : "passes"} · too few for flow, showing each`;
 
   const selPrompt =
     m.mode === "flow"
@@ -106,7 +111,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
               <span className="font-mono font-black text-[19px] leading-none text-white/[0.88] tabular-nums">
                 {h.v}
               </span>
-              <span className="font-mono text-[8.5px] tracking-[1.2px] uppercase text-white/30">
+              <span className="font-mono text-[10px] tracking-[1.2px] uppercase text-white/30">
                 {h.k}
               </span>
             </div>
@@ -369,7 +374,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
               </button>
             )}
 
-            <span className="font-mono text-[8.5px] tracking-[1.2px] uppercase text-white/25 whitespace-nowrap">
+            <span className="font-mono text-[12px] tracking-[1.2px] uppercase text-white/25 whitespace-nowrap">
               Attack ▸
             </span>
           </div>
@@ -379,7 +384,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
         <div className="border-l border-white/[0.05] px-4 py-3.5 pb-14 flex flex-col gap-3.5">
           {/* Selection card */}
           <div
-            className="rounded-[10px] border px-[13px] py-3 flex flex-col gap-[9px] min-h-[170px]"
+            className="rounded-[10px] border px-[10px] py-3 flex flex-col gap-[9px] min-h-[170px]"
             style={{
               borderColor: m.selected
                 ? m.selected.keyP
@@ -444,13 +449,28 @@ export function PassMapDesktop(props: PassMapCardProps) {
                   </span>
                 </div>
 
+                {m.selReceiver && (
+                  <div className="flex items-baseline justify-between gap-3 px-0.5">
+                    <span className="font-mono text-[10px] tracking-[1px] uppercase text-white/[0.28] whitespace-nowrap">
+                      Received by
+                    </span>
+                    <span
+                      className="min-w-0 truncate text-[12px] font-bold leading-none text-white/90"
+                      style={outfit}
+                      title={m.selReceiver}
+                    >
+                      {m.selReceiver}
+                    </span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-x-3.5 gap-y-2">
                   {m.selRows.map((r) => (
                     <div key={r.k} className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono text-[8.5px] tracking-[1px] uppercase text-white/[0.28]">
+                      <span className="font-mono text-[9px] tracking-[1px] uppercase text-white/[0.28]">
                         {r.k}
                       </span>
-                      <span className="text-[11.5px] font-semibold leading-none" style={{ ...outfit, color: r.fg }}>
+                      <span className="text-[12px] font-semibold leading-none" style={{ ...outfit, color: r.fg }}>
                         {r.v}
                       </span>
                     </div>

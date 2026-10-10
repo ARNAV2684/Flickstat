@@ -283,6 +283,12 @@ export function usePassMapModel({
       ? "Pick a zone"
       : "Pick a pass";
 
+  /** Who received the selected pass (inferred at ingest, PR #231). Null is a
+   *  real answer — unsuccessful pass, a competition without receivers yet, an
+   *  unmapped player or an ambiguous duel — so both cards render nothing for
+   *  it rather than an "Unknown" on every pass. */
+  const selReceiver = selected?.raw.receiver_name ?? null;
+
   /** Rows for the detail panel — two columns, only what we actually store. */
   const selRows = selected
     ? [
@@ -369,6 +375,7 @@ export function usePassMapModel({
     selFixture,
     selTitle,
     selRows,
+    selReceiver,
     // actions
     setHoverZone,
     setSel,
