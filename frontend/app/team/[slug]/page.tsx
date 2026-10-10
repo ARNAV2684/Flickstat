@@ -13,6 +13,7 @@ import {
   getTeamAnalytics,
   getTeamPositionHistory,
   getTeamPressingZones,
+  getTeamGoalTimeline,
   getLeagueRace,
   getTeamSeasons,
   resolveTeamScope,
@@ -29,7 +30,7 @@ import { buildRows } from "@/components/team/team-fixtures-model";
 import { TeamStandings } from "@/components/team/team-standings";
 import { ChanceHeatmap } from "@/components/team/chance-heatmap";
 import { PassNetwork } from "@/components/team/pass-network";
-import { GoalTimingChart } from "@/components/team/goal-timing-chart";
+import { TeamGoalTiming } from "@/components/team/team-goal-timing";
 import { PressHeightTable } from "@/components/team/press-height-table";
 import { FoulMatrix } from "@/components/team/foul-matrix";
 import { TeamPressingZones } from "@/components/team/team-pressing-zones";
@@ -163,6 +164,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     formTable,
     race,
     pressing,
+    goalTimeline,
   ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
@@ -189,6 +191,10 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // The 9x6 pressing grid with the league average on every cell. Binned in
     // SQL: the raw actions behind it are 21 KB today and 115 KB by May.
     scope ? getTeamPressingZones(team.lens_team_id, scope) : Promise.resolve(null),
+    // Every goal with its minute and scorer. The band totals in the analytics
+    // bundle cannot say who scored or against whom, and put own goals on the
+    // wrong side (migration 0139).
+    scope ? getTeamGoalTimeline(team.lens_team_id, scope) : Promise.resolve([]),
   ]);
 
   /* The next few fixtures, shaped by the same model the fixtures tab uses so
@@ -374,7 +380,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                 {/* Goal timing + Chance creation (side-by-side on lg+) */}
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 4. Goal timing */}
-                  {analytics && analytics.goal_timing.length > 0 && (
+                  {goalTimeline.length > 0 && (
                     <Shareable
                       id="goal-timing"
                       filename={`flickstat-goal-timing-${slug}`}
@@ -382,11 +388,12 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <GoalTimingChart
-                        seasonLabel={seasonLabel}
-                        bands={analytics.goal_timing}
+                      <TeamGoalTiming
+                        goals={goalTimeline}
                         teamName={team.name}
                         teamColour={teamColour}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
                       />
                     </Shareable>
                   )}

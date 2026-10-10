@@ -13,6 +13,7 @@ import type {
   TeamTrajectoryPoint,
   LeagueRace,
   PressingZones,
+  TimelineGoal,
   TeamSeason,
   TeamFixtureDetail,
 } from "@/types/team";
@@ -408,6 +409,43 @@ export async function getTeamPressingZones(
     () => _getTeamPressingZonesCached(lensTeamId, scope),
     null,
     "getTeamPressingZones",
+  );
+}
+
+/**
+ * Every goal in this club's season: minute, scorer, opponent, match.
+ *
+ * About 38 goals seven games in and roughly 130 across a season, so a few KB.
+ * The band totals in get_team_analytics cannot answer the card's questions
+ * (who scored, against whom, when exactly), and own goals sit on the wrong
+ * side in that aggregate.
+ */
+async function _getTeamGoalTimelineCached(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<TimelineGoal[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("team");
+
+  const { data, error } = await supabase.rpc("get_team_goal_timeline", {
+    p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getTeamGoalTimeline RPC failed: ${error.message}`);
+  return (data as TimelineGoal[]) ?? [];
+}
+
+export async function getTeamGoalTimeline(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<TimelineGoal[]> {
+  return safeFallback(
+    () => _getTeamGoalTimelineCached(lensTeamId, scope),
+    [],
+    "getTeamGoalTimeline",
   );
 }
 

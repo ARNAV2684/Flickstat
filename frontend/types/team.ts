@@ -269,3 +269,24 @@ export interface PressingZones {
   x_sum: { tackle: number; interception: number; recovery: number };
   league_teams: number;
 }
+
+/**
+ * One goal in a club's season, from the WhoScored event feed.
+ *
+ * `is_for` already accounts for own goals, which WhoScored files under the
+ * team of the player who scored them. See migration 0139.
+ */
+export interface TimelineGoal {
+  minute: number;
+  /** "FirstHalf" or "SecondHalf". Needed because minute alone cannot place a
+   *  stoppage-time goal in the right fifteen-minute window. */
+  period: string;
+  is_for: boolean;
+  is_own_goal: boolean;
+  /** Null when the scorer is not mapped to a Lens player. */
+  scorer: string | null;
+  opponent: string;
+  is_home: boolean;
+  match_date: string;
+  match_slug: string;
+}
