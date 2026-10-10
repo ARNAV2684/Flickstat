@@ -1,3 +1,6 @@
+import { HubLoadingScope } from "@/lib/home/hub-route";
+import { HubThemeScope } from "@/components/home/hub-backdrop";
+import { HubHero } from "@/components/home/hub-hero";
 import {
   WeeklyPerformersSkeleton,
   FixturesSkeleton,
@@ -20,38 +23,44 @@ import {
  * They start streaming only once the server has begun rendering the new route;
  * this covers the gap before that.
  *
+ * THE HERO IS THE PAGE'S OWN (components/home/hub-hero.tsx), themed for the
+ * league being switched TO — HubLoadingScope reads the root's optimistic
+ * selection, or the URL's slug on a cold load. It used to be a plain wordmark
+ * with no glow, no crest and no switcher, so a switch that waited on the
+ * server went themed -> neutral -> themed. The switcher here is a `preview`:
+ * same cards, but it neither drives nor pairs with the docked header chip.
+ * No facts line — there are no numbers yet, and the page's facts fade in when
+ * they land.
+ *
  * DELIBERATELY SHORTER THAN THE PAGE.
  *
  * Only the sections above the fold get skeletons. Rendering all ten would
  * reserve ~4000px of pulsing grey for a transition that usually resolves in
  * well under a second, which reads as a broken page rather than a loading one
  * — and the page's own per-section boundaries take over the moment render
- * begins, so the lower sections are covered anyway.
+ * begins, so the lower sections are covered anyway. A keep-position switch
+ * from mid-page restores the reader's section once the page itself registers
+ * (lib/home/hub-chrome.tsx), so the short skeleton costs them nothing.
  */
 export default function CompetitionHubLoading() {
   return (
-    <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8">
-      {/* Hero is static page furniture — real text, not a grey bar. It is
-          identical on every league, so faking it would be a downgrade. */}
-      <div className="text-center mb-6 md:mb-10">
-        <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
-          <span className="text-accent">flick</span>
-          <span className="text-text-primary/90">stat</span>
-        </h1>
-        <p className="text-[12px] md:text-[13px] text-text-primary/30 font-medium">
-          Stats that hit different.
-        </p>
-      </div>
+    <HubLoadingScope>
+      <HubThemeScope
+        themed
+        className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 pb-5 md:pb-8"
+      >
+        <HubHero themed preview />
 
-      <div className="space-y-8 md:space-y-10">
-        <WeeklyPerformersSkeleton />
-        <FixturesSkeleton />
-        <TableSkeleton />
-        <div className="space-y-8">
-          <GoldenBootSkeleton />
-          <XgSplitsSkeleton />
+        <div className="space-y-8 md:space-y-10">
+          <WeeklyPerformersSkeleton />
+          <FixturesSkeleton />
+          <TableSkeleton />
+          <div className="space-y-8">
+            <GoldenBootSkeleton />
+            <XgSplitsSkeleton />
+          </div>
         </div>
-      </div>
-    </div>
+      </HubThemeScope>
+    </HubLoadingScope>
   );
 }

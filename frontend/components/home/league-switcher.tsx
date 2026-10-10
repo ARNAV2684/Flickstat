@@ -41,6 +41,7 @@ import {
   HUB_DOCK_QUERY,
   HUB_DOCK_SPRING,
   useHubDock,
+  useHubRegistry,
   useSetHubDock,
 } from "@/lib/home/hub-chrome";
 import { useBandLift } from "@/components/home/hub-backdrop";
@@ -51,10 +52,21 @@ import { cn } from "@/lib/utils";
  *  height (lib/constants/leagues.ts), because the badges are not square. */
 const CREST_W = 40;
 
-export function LeagueSwitcher() {
+export function LeagueSwitcher({
+  preview = false,
+}: {
+  /**
+   * The loading screen's copy (app/leagues/[competition]/loading.tsx): the
+   * same cards, so the hero doesn't change shape in the gap, but no dock
+   * observer and no shared layoutIds -- it is not the page, and must neither
+   * drive the header chip nor pair with it.
+   */
+  preview?: boolean;
+} = {}) {
   const { league, leagues, setLeague, isSwitching } = useHubScope();
   const dock = useHubDock();
   const setDock = useSetHubDock();
+  const registry = useHubRegistry();
   const lift = useBandLift();
   const isDesktop = useMediaQuery(HUB_DOCK_QUERY);
   const placeholderRef = useRef<HTMLDivElement>(null);
@@ -69,7 +81,7 @@ export function LeagueSwitcher() {
    * equivalent, the one use components/ui/use-media-query.ts allows; the
    * layout itself stays in CSS (`hidden md:flex`).
    */
-  const shared = isDesktop === true;
+  const shared = isDesktop === true && !preview;
   const docked = shared && (dock?.docked ?? false);
   const transition = dock?.animate ? HUB_DOCK_SPRING : HUB_DOCK_INSTANT;
 
@@ -88,7 +100,7 @@ export function LeagueSwitcher() {
    * its observers stop with it.
    */
   useLayoutEffect(() => {
-    if (!setDock) return;
+    if (!setDock || preview) return;
     if (isDesktop !== true) {
       // Phones never dock; `null` means the breakpoint isn't known yet.
       if (isDesktop === false) setDock(false, { animate: false });
@@ -99,7 +111,15 @@ export function LeagueSwitcher() {
     const chrome = document.querySelector<HTMLElement>("[data-sticky-chrome]");
     const chromeHeight = () => chrome?.offsetHeight ?? 0;
 
-    setDock(el.getBoundingClientRect().top < chromeHeight(), { animate: false });
+    // Skipped while a keep-position switch is about to restore the reader's
+    // section (lib/home/hub-chrome.tsx): this reading would be taken BEFORE
+    // that scroll, from a position the reader never sees. The observer's
+    // first callback, which lands after it, reports the real answer.
+    if (!registry?.hasPendingAnchor()) {
+      setDock(el.getBoundingClientRect().top < chromeHeight(), {
+        animate: false,
+      });
+    }
 
     let io: IntersectionObserver | null = null;
     const observe = () => {
@@ -135,7 +155,7 @@ export function LeagueSwitcher() {
       io?.disconnect();
       ro?.disconnect();
     };
-  }, [isDesktop, setDock]);
+  }, [isDesktop, setDock, preview, registry]);
 
   // Undocking with focus in the chip: give it to the active card instead.
   useLayoutEffect(() => {

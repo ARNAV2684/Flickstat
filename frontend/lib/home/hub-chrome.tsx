@@ -45,7 +45,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -76,6 +78,23 @@ export interface HubRegistration {
   league: LeagueId;
   /** Every league the switcher can offer, in competitions.display_order. */
   leagues: LeagueMeta[];
+  /**
+   * The page instance's root element. DOM queries about "the page" go through
+   * this, never through `document`: Activity keeps hidden page instances in
+   * the DOM with identical markup, and an unscoped querySelector finds
+   * whichever comes first -- often a hidden one.
+   */
+  rootEl: HTMLElement | null;
+}
+
+export interface SetLeagueOptions {
+  /**
+   * Land on the same section of the new league's page instead of wherever the
+   * scroll position happens to fall. Passed by the header chip and the mobile
+   * pill, which are reachable from anywhere on the page; the desktop switcher
+   * sits at the top and doesn't need it.
+   */
+  keepPosition?: boolean;
 }
 
 interface HubChrome {
@@ -83,7 +102,12 @@ interface HubChrome {
   routeLeague: LeagueId | null;
   /** The league that reads as active -- optimistic, set on the click frame. */
   selected: LeagueId | null;
-  /** The visible hub page's league list; empty when no hub page is visible. */
+  /**
+   * The league list from the most recent registration. NOT cleared when a hub
+   * page hides: a loading screen between two hub pages still needs to draw
+   * the switcher, and the registry is the same for every hub page anyway.
+   * Empty only before the first hub page has ever registered.
+   */
   leagues: LeagueMeta[];
   /**
    * True while a league switch is navigating and the new league's data has
@@ -92,12 +116,55 @@ interface HubChrome {
    * which is what made people double-click and hit the race below.
    */
   isSwitching: boolean;
-  setLeague: (id: LeagueId) => void;
+  setLeague: (id: LeagueId, opts?: SetLeagueOptions) => void;
 }
 
 interface HubRegistry {
   register: (instance: string, registration: HubRegistration) => void;
   unregister: (instance: string) => void;
+  /**
+   * True while a keep-position switch is waiting to restore its section.
+   * The switcher skips its on-mount dock reading then: it would measure the
+   * scroll position BEFORE the restore moves it, and dock or undock from a
+   * place the reader never sees.
+   */
+  hasPendingAnchor: () => boolean;
+}
+
+/** Where to put the reader back after a keep-position switch. */
+interface HubAnchor {
+  league: LeagueId;
+  /** The section they were reading, then every section after it, in page
+   *  order -- the new league's page may not render the first one (Grades
+   *  render nothing on an empty pool), so the next one down is the fallback. */
+  sections: string[];
+  /** Its top edge's distance below the sticky header, in px. */
+  offset: number;
+}
+
+function stickyChromeHeight(): number {
+  return (
+    document.querySelector<HTMLElement>("[data-sticky-chrome]")?.offsetHeight ?? 0
+  );
+}
+
+/**
+ * The section the reader is on: the first `data-hub-section` (in page order,
+ * inside this page instance only) whose bottom edge is still below the sticky
+ * header. Null when there is nothing to anchor to.
+ */
+function captureAnchor(league: LeagueId, root: HTMLElement): HubAnchor | null {
+  const chromeH = stickyChromeHeight();
+  const all = Array.from(
+    root.querySelectorAll<HTMLElement>("[data-hub-section]"),
+  ).filter((el) => el.offsetParent !== null);
+  const i = all.findIndex((el) => el.getBoundingClientRect().bottom > chromeH);
+  if (i === -1) return null;
+  return {
+    league,
+    sections: all.slice(i).map((el) => el.dataset.hubSection ?? ""),
+    offset: all[i].getBoundingClientRect().top - chromeH,
+  };
 }
 
 /**
@@ -149,21 +216,64 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
   const [registration, setRegistration] = useState<
     (HubRegistration & { instance: string }) | null
   >(null);
+  const [knownLeagues, setKnownLeagues] = useState<LeagueMeta[]>(NO_LEAGUES);
 
-  const register = useCallback(
-    (instance: string, r: HubRegistration) =>
-      setRegistration({ instance, ...r }),
-    [],
-  );
+  /**
+   * A keep-position switch in flight. A ref, not state: it is written in an
+   * event handler and read in a layout effect, never during render, and
+   * nothing should re-render because it changed.
+   */
+  const anchorRef = useRef<HubAnchor | null>(null);
+
+  const register = useCallback((instance: string, r: HubRegistration) => {
+    setRegistration({ instance, ...r });
+    setKnownLeagues(r.leagues);
+  }, []);
   const unregister = useCallback(
     (instance: string) =>
       setRegistration((cur) => (cur?.instance === instance ? null : cur)),
     [],
   );
+  const hasPendingAnchor = useCallback(() => anchorRef.current !== null, []);
   const registry = useMemo(
-    () => ({ register, unregister }),
-    [register, unregister],
+    () => ({ register, unregister, hasPendingAnchor }),
+    [register, unregister, hasPendingAnchor],
   );
+
+  /**
+   * Put the reader back on the section they were reading, once the league
+   * they switched to has registered its page.
+   *
+   * A layout effect, so it lands before the new page paints: the reader sees
+   * the La Liga xG table where the Premier League one was, never a frame of
+   * wherever the raw scroll position fell. Sections below that are still
+   * streaming in (skeleton -> real height) are left to the browser's native
+   * scroll anchoring (`overflow-anchor`), which Chromium and Firefox apply;
+   * Safari may still jump when a skeleton above the anchor resolves.
+   */
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    if (!anchor || !registration) return;
+    // A different league registering (the reader went Back, or a stale commit
+    // the race guard is about to correct) is not the one we are waiting for.
+    if (registration.league !== anchor.league) return;
+    anchorRef.current = null;
+
+    const root = registration.rootEl;
+    if (!root) return;
+    for (const id of anchor.sections) {
+      const el = root.querySelector<HTMLElement>(
+        `[data-hub-section="${id}"]`,
+      );
+      // Skips a section this league renders as nothing (`empty:hidden`).
+      if (!el || el.offsetParent === null) continue;
+      const top =
+        window.scrollY + el.getBoundingClientRect().top - stickyChromeHeight();
+      window.scrollTo({ top: top - anchor.offset, behavior: "instant" });
+      return;
+    }
+    // None of them exist on this page: leave the scroll position alone.
+  }, [registration]);
 
   /**
    * Set by the visible page's switcher (components/home/league-switcher.tsx),
@@ -171,8 +281,10 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
    * hides: a league switch from the docked chip hides one page and reveals
    * another at the same scroll position, and resetting in between would blink
    * the chip out and back. The revealed page's switcher re-measures before
-   * paint, and the chip gates on a hub page being registered, so a stale value
-   * is never visible.
+   * paint (or, after a keep-position switch, its observer reports once the
+   * section is restored), and the chip shows only on a hub route with a page
+   * registered or a switch in flight, so a stale value is never visible
+   * anywhere else.
    */
   const [dock, setDockState] = useState<HubDock>({
     docked: false,
@@ -189,7 +301,7 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
 
   /** The league the visible hub page is showing -- the committed truth. */
   const routeLeague = registration?.league ?? null;
-  const leagues = registration?.leagues ?? NO_LEAGUES;
+  const leagues = knownLeagues;
 
   /**
    * The pill that reads as active, and -- because it is set optimistically on
@@ -299,12 +411,11 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
   /**
    * Warm the other leagues' routes before anyone clicks one.
    *
-   * The pills are buttons calling router.push, not <Link>s, so Next had no
-   * reason to prefetch anything -- the whole hub was requested only once the
-   * click landed. router.prefetch buys what a <Link> would prefetch on its
-   * own, without giving up the button semantics the filter needs. With two
-   * live leagues this is one background request per session, and Next dedupes
-   * and caches it.
+   * Every switch goes through router.push, and the header chip's menu has no
+   * <Link> for Next to prefetch from -- without this, the other league's hub
+   * was requested only once the click landed. The desktop switcher's and the
+   * pill's Links prefetch on their own too; Next dedupes, so with two live
+   * leagues this is one background request per session.
    *
    * Live leagues only. A league with no data has no hub route to warm.
    */
@@ -317,7 +428,7 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
   }, [leagues, routeLeague, router]);
 
   const setLeague = useCallback(
-    (id: LeagueId) => {
+    (id: LeagueId, opts?: SetLeagueOptions) => {
       // Already showing it, or already on our way there. Re-pushing the same
       // URL would stack a duplicate history entry and make Back need two
       // presses.
@@ -347,13 +458,21 @@ export function HubChromeProvider({ children }: { children: React.ReactNode }) {
       // we're waiting on (see `requested` above).
       setRequested(id);
 
+      // Note which section the reader is on, so the new league's page can
+      // open on the same one (see the restore effect above). Replaces any
+      // earlier anchor: the latest switch is the one that will land.
+      anchorRef.current =
+        opts?.keepPosition && registration?.rootEl
+          ? captureAnchor(id, registration.rootEl)
+          : null;
+
       // Inside a transition so `isSwitching` stays true for the whole
       // navigation rather than just the click.
       startSwitch(() => {
         router.push(`/leagues/${id}`, { scroll: false });
       });
     },
-    [selected, routeLeague, leagues, isSwitching, router],
+    [selected, routeLeague, leagues, isSwitching, router, registration],
   );
 
   const value = useMemo<HubChrome>(

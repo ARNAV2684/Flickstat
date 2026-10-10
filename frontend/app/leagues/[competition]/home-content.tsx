@@ -52,13 +52,8 @@ import { TrendingRail } from "@/components/home/trending-rail";
 import { getTrendingRail } from "@/lib/queries/media";
 import { HubRoute } from "@/lib/home/hub-route";
 import { isLeagueId } from "@/lib/constants/leagues";
-import { LeagueSwitcher } from "@/components/home/league-switcher";
-import {
-  HubBand,
-  HubThemeScope,
-  HubGlow,
-  HubCrest,
-} from "@/components/home/hub-backdrop";
+import { HubHero } from "@/components/home/hub-hero";
+import { HubThemeScope } from "@/components/home/hub-backdrop";
 import { HubRouteGate, HubPendingVeil } from "@/components/home/hub-route-gate";
 import type { Competition } from "@/lib/queries/competitions";
 import { GradeLeaders } from "@/components/home/grade-leaders";
@@ -112,6 +107,33 @@ import {
  * function with `cacheLife("max")`, so the second call is a cache read, not a
  * second round trip.
  */
+
+/**
+ * One hub section's anchor for keep-position league switches (see
+ * `captureAnchor` in lib/home/hub-chrome.tsx). `id` must be the same on every
+ * league's page — it is how the La Liga xG table is found from the Premier
+ * League one.
+ *
+ * `empty:hidden`: several sections render nothing on an empty pool (Grades on
+ * a bare new season, the Table before a ball is kicked). Without it the empty
+ * wrapper would still take a slot in the parent's `space-y`, leaving a double
+ * gap where the section used to be. Comments don't count against `:empty`,
+ * so React's leftover Suspense markers don't defeat it.
+ */
+function HubSection({
+  id,
+  children,
+}: {
+  id: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section data-hub-section={id} className="empty:hidden">
+      {children}
+    </section>
+  );
+}
+
 export function HomeContent({
   competition,
   competitions,
@@ -160,59 +182,26 @@ export function HomeContent({
         themed={initialLeague !== undefined}
         className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 pb-5 md:pb-8"
       >
-        {/* ── Switcher + hero ──
-            One `isolate` band so the glow's -z-10 stays scoped to it rather
-            than escaping to whichever ancestor forms a stacking context. The
-            glow spans the switcher AND the hero — it is the light falling from
-            under the navbar — so it lives out here, not inside the hero. Both
-            ambient layers crossfade per league (components/home/hub-backdrop.tsx);
-            neither touches the wordmark or tagline text, because league colour
-            stays chrome, never content (frontend/CLAUDE.md). HubBand is a
-            client component only so it can lift itself above the sticky
-            header while the switcher undocks — see its comment. */}
-        <HubBand className="mb-5 md:mb-8">
-          {initialLeague && <HubGlow className="h-50 md:h-72" />}
+        {/* ── Switcher + hero ── shared with the loading screen so a slow
+            switch never flashes an unthemed hero (components/home/hub-hero.tsx).
 
-          {/* Desktop only — phones get the floating league pill
-              (components/layout/mobile-league-pill.tsx, from the root
-              layout). Docks into the header chip as it scrolls under the
-              navbar. */}
-          <LeagueSwitcher />
-
-          {/* `min-h-50` + the flex centering matters: this div's natural
-              height is just the wordmark + tagline (~60px), so without a floor
-              the crest — anchored from its own top edge, not centred — had
-              nowhere to render before `overflow-hidden` chopped it down to a
-              sliver. The floor has to match (or exceed) the crest's own top
-              offset + height, or overflow-hidden hard-clips it. `isolate` keeps
-              the crest's -z-10 behind the wordmark but above the glow. */}
-          <div className="relative isolate overflow-hidden min-h-50 flex flex-col items-center justify-center text-center">
-            {initialLeague && <HubCrest />}
-            <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
-              <span className="text-accent">flick</span>
-              <span className="text-text-primary/90">stat</span>
-            </h1>
-            <p className="text-[12px] md:text-[13px] text-text-primary/30 font-medium">
-              Stats that hit different.
-            </p>
-
-            {/* The band is ~200px of gradient and crest holding two static
-                lines, so the lower half was empty. This fills it the way the
-                World Cup hub does: one data-derived fact at a time, rotating.
-                Its own Suspense boundary with no fallback — the hero paints
-                immediately and the line appears when the numbers land, rather
-                than the wordmark waiting on three queries.
-
-                Gated: the facts are THIS route's league, so while a switch away
-                is pending they fade out instead of sitting under the next
-                league's colours. */}
+            The facts line fills the band's empty lower half the way the World
+            Cup hub does: one data-derived fact at a time, rotating. Its own
+            Suspense boundary with no fallback — the hero paints immediately
+            and the line appears when the numbers land, rather than the
+            wordmark waiting on three queries. Gated: the facts are THIS
+            route's league, so while a switch away is pending they fade out
+            instead of sitting under the next league's colours. */}
+        <HubHero
+          themed={initialLeague !== undefined}
+          facts={
             <HubRouteGate>
               <Suspense key={`herofacts-${code}`} fallback={null}>
                 <HeroFactsSection code={code} competitionName={competition.name} />
               </Suspense>
             </HubRouteGate>
-          </div>
-        </HubBand>
+          }
+        />
 
         {/* ── League scope ──
             The six "comparative within a closed set" sections (Top Performers,
@@ -229,59 +218,75 @@ export function HomeContent({
             the next one. */}
         <HubPendingVeil>
           <div className="space-y-8 md:space-y-10">
-            {/* 1 ── Gameweek Leader Cards ──
+            {/* Every boundary below sits in a <HubSection>: the anchor a
+                keep-position league switch restores the reader to (the header
+                chip and the mobile pill switch from mid-page, and the reader
+                should land on the same section of the new league's page —
+                lib/home/hub-chrome.tsx). The skeleton renders inside the same
+                wrapper, so the anchor exists before the data does.
+
+                1 ── Gameweek Leader Cards ──
                 The `key` on each league-scoped boundary below is now
                 belt-and-braces rather than load-bearing. It was added when one
                 page instance served every league, to force a fresh skeleton on
                 a switch; under cacheComponents each league route is its own
                 instance, so `code` never changes within one. Harmless, kept so
-                a future single-instance hub doesn't silently regress. Each key
-                is prefixed per section — they're siblings under the same
-                parent, and seven boundaries keyed to the same bare `code`
-                collided ("two children with the same key, EPL"). */}
-            <Suspense key={`weekly-${code}`} fallback={<WeeklyPerformersSkeleton />}>
-              <TopPerformersSection
-                code={code}
-                seasonYear={competition.current_season_year}
-              />
-            </Suspense>
+                a future single-instance hub doesn't silently regress. */}
+            <HubSection id="top-performers">
+              <Suspense key={`weekly-${code}`} fallback={<WeeklyPerformersSkeleton />}>
+                <TopPerformersSection
+                  code={code}
+                  seasonYear={competition.current_season_year}
+                />
+              </Suspense>
+            </HubSection>
 
             {/* 2+3 ── Results + what's next (one full-width Matchweek panel) ── */}
-            <Suspense key={`fixtures-${code}`} fallback={<FixturesSkeleton />}>
-              <MatchweekSection
-                code={code}
-                competitionName={competition.name}
-                seasonLabel={seasonLabel}
-              />
-            </Suspense>
+            <HubSection id="matchweek">
+              <Suspense key={`fixtures-${code}`} fallback={<FixturesSkeleton />}>
+                <MatchweekSection
+                  code={code}
+                  competitionName={competition.name}
+                  seasonLabel={seasonLabel}
+                />
+              </Suspense>
+            </HubSection>
 
             {/* 4 ── Table (standings + last-5 form, merged into one wide table) ── */}
-            <Suspense key={`table-${code}`} fallback={<TableSkeleton />}>
-              <TableSection code={code} />
-            </Suspense>
+            <HubSection id="table">
+              <Suspense key={`table-${code}`} fallback={<TableSkeleton />}>
+                <TableSection code={code} />
+              </Suspense>
+            </HubSection>
 
             {/* 5 ── Flickstat Grades: role leaderboard + season tiers ── */}
-            <Suspense key={`grades-${code}`} fallback={<GradesSkeleton />}>
-              <GradesSection
-                code={code}
-                season={gradeSeason}
-                scopeLabel={scopeLabel}
-                competitionName={competition.name}
-                seasonLabel={seasonLabel}
-              />
-            </Suspense>
+            <HubSection id="grades">
+              <Suspense key={`grades-${code}`} fallback={<GradesSkeleton />}>
+                <GradesSection
+                  code={code}
+                  season={gradeSeason}
+                  scopeLabel={scopeLabel}
+                  competitionName={competition.name}
+                  seasonLabel={seasonLabel}
+                />
+              </Suspense>
+            </HubSection>
 
             {/* 6+7 ── Golden Boot, then xG Performance — both full width now ──
                 Separate boundaries rather than one: they are two independent
                 queries, and pairing them would hold the finished one hostage to
                 the slower one for no reason. */}
             <div className="space-y-8">
-              <Suspense key={`goldenboot-${code}`} fallback={<GoldenBootSkeleton />}>
-                <GoldenBootSection code={code} />
-              </Suspense>
-              <Suspense key={`xg-${code}`} fallback={<XgSplitsSkeleton />}>
-                <XgSection code={code} />
-              </Suspense>
+              <HubSection id="golden-boot">
+                <Suspense key={`goldenboot-${code}`} fallback={<GoldenBootSkeleton />}>
+                  <GoldenBootSection code={code} />
+                </Suspense>
+              </HubSection>
+              <HubSection id="xg">
+                <Suspense key={`xg-${code}`} fallback={<XgSplitsSkeleton />}>
+                  <XgSection code={code} />
+                </Suspense>
+              </HubSection>
             </div>
 
             {/* 8 ── Season Player Comparison ──
@@ -290,34 +295,40 @@ export function HomeContent({
                 edge exactly where two data-dense panels meet — and the scatter
                 is the section that wants width most, since it plots ~350 dots
                 behind an axis picker and a team rail. */}
-            <Suspense
-              key={`scatter-${code}`}
-              fallback={<ScatterSkeleton />}
-            >
-              <ScatterSection code={code} seasonLabel={seasonLabel} />
-            </Suspense>
+            <HubSection id="scatter">
+              <Suspense
+                key={`scatter-${code}`}
+                fallback={<ScatterSkeleton />}
+              >
+                <ScatterSection code={code} seasonLabel={seasonLabel} />
+              </Suspense>
+            </HubSection>
 
             {/* 9 ── Featured Match In-Depth (constrained width on desktop) ── */}
-            <Suspense
-              fallback={
-                <div className="lg:max-w-3xl lg:mx-auto">
-                  <FeaturedMatchSkeleton />
-                </div>
-              }
-            >
-              <FeaturedMatchSection />
-            </Suspense>
+            <HubSection id="featured-match">
+              <Suspense
+                fallback={
+                  <div className="lg:max-w-3xl lg:mx-auto">
+                    <FeaturedMatchSkeleton />
+                  </div>
+                }
+              >
+                <FeaturedMatchSection />
+              </Suspense>
+            </HubSection>
 
             {/* 10 ── Trending This Week (closing rail) ── */}
-            <Suspense
-              fallback={
-                <div className="lg:max-w-3xl lg:mx-auto">
-                  <TrendingSkeleton />
-                </div>
-              }
-            >
-              <TrendingSection />
-            </Suspense>
+            <HubSection id="trending">
+              <Suspense
+                fallback={
+                  <div className="lg:max-w-3xl lg:mx-auto">
+                    <TrendingSkeleton />
+                  </div>
+                }
+              >
+                <TrendingSection />
+              </Suspense>
+            </HubSection>
           </div>
         </HubPendingVeil>
       </HubThemeScope>

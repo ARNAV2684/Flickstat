@@ -36,6 +36,7 @@ import {
   HUB_DOCK_QUERY,
   useHubChrome,
   type LeagueMeta,
+  type SetLeagueOptions,
 } from "@/lib/home/hub-chrome";
 import type { LeagueId } from "@/lib/constants/leagues";
 import { useMediaQuery } from "@/components/ui/use-media-query";
@@ -63,10 +64,14 @@ export function MobileLeaguePill() {
   const isDesktop = useMediaQuery(HUB_DOCK_QUERY);
 
   const onHubRoute = pathname === "/" || pathname.startsWith("/leagues/");
-  if (!chrome?.routeLeague || !onHubRoute || isDesktop === true) return null;
+  // A registered hub page, or a switch between two in flight -- the route's
+  // loading screen has no page registered, and the pill the reader just
+  // tapped must not vanish under their thumb.
+  const hubShowing = chrome?.routeLeague != null || chrome?.isSwitching === true;
+  if (!chrome || !hubShowing || !onHubRoute || isDesktop === true) return null;
 
   const league = chrome.selected ?? chrome.routeLeague;
-  if (!chrome.leagues.some((l) => l.id === league)) return null;
+  if (!league || !chrome.leagues.some((l) => l.id === league)) return null;
 
   return (
     <Pill
@@ -87,7 +92,7 @@ function Pill({
   league: LeagueId;
   leagues: LeagueMeta[];
   isSwitching: boolean;
-  setLeague: (id: LeagueId) => void;
+  setLeague: (id: LeagueId, opts?: SetLeagueOptions) => void;
 }) {
   const [shown, setShown] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -217,8 +222,10 @@ function Pill({
                         // Same hand-off as the desktop switcher: the Link
                         // keeps a real href for new tabs; the switch itself
                         // goes through setLeague's race guards.
+                        // keepPosition: reachable from anywhere on the page,
+                        // so land on the same section of the new league's.
                         e.preventDefault();
-                        setLeague(l.id);
+                        setLeague(l.id, { keepPosition: true });
                         setExpanded(false);
                       }}
                       className={cn(
