@@ -9,6 +9,7 @@ import {
   getTeamMatches,
   getTeamFixtureDetails,
   getLeagueStandings,
+  getTeamFormTable,
   getTeamAnalytics,
   getTeamPositionHistory,
   getTeamSeasons,
@@ -22,7 +23,7 @@ import { getTrendingForTeam } from "@/lib/queries/media";
 import { FormationPitch } from "@/components/team/formation-pitch";
 import { SquadList } from "@/components/team/squad-list";
 import { TeamFixtures } from "@/components/team/team-fixtures";
-import { StandingsTable } from "@/components/team/standings-table";
+import { TeamStandings } from "@/components/team/team-standings";
 import { ChanceHeatmap } from "@/components/team/chance-heatmap";
 import { PassNetwork } from "@/components/team/pass-network";
 import { GoalTimingChart } from "@/components/team/goal-timing-chart";
@@ -156,6 +157,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     media,
     trajectory,
     fixtureDetails,
+    formTable,
   ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
@@ -170,6 +172,10 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // One call for the whole season's expandable detail (goals, possession,
     // shots, xG), rather than three per match when a row is tapped.
     scope ? getTeamFixtureDetails(team.lens_team_id, scope) : Promise.resolve([]),
+    // Last-five form for every club in the table. Cached under the same
+    // "standings" tag as the table itself, so the two can never show a
+    // different set of matches, and measured at 4 ms (migration 0096).
+    getTeamFormTable(scope?.competitionCode ?? "EPL"),
   ]);
 
   return (
@@ -268,10 +274,13 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             standingsTab={
               <div className="space-y-6">
                 {standings.length > 0 && (
-                  <StandingsTable
-                    scopeLabel={`${competitionName} · ${seasonLabel}`}
+                  <TeamStandings
                     standings={standings}
-                    currentTeamId={team.lens_team_id}
+                    formTable={formTable}
+                    teamId={team.lens_team_id}
+                    teamName={team.name}
+                    seasonLabel={seasonLabel}
+                    competitionName={competitionName}
                   />
                 )}
               </div>
