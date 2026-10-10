@@ -15,6 +15,7 @@ import type {
   PressingZones,
   TimelineGoal,
   ChanceCreation,
+  PressingBoardRow,
   TeamSeason,
   TeamFixtureDetail,
 } from "@/types/team";
@@ -484,6 +485,42 @@ export async function getTeamChanceCreation(
     () => _getTeamChanceCreationCached(lensTeamId, scope),
     null,
     "getTeamChanceCreation",
+  );
+}
+
+/**
+ * Every club in the division on two pressing measures: PPDA and press height.
+ *
+ * Measured at 107 ms. PPDA is new to the club pages; the World Cup has had it
+ * since migration 0040, and this uses the same definition so the numbers mean
+ * the same thing in both places.
+ */
+async function _getLeaguePressingBoardCached(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<PressingBoardRow[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("team");
+
+  const { data, error } = await supabase.rpc("get_league_pressing_board", {
+    p_lens_team_id: lensTeamId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getLeaguePressingBoard RPC failed: ${error.message}`);
+  return (data as PressingBoardRow[]) ?? [];
+}
+
+export async function getLeaguePressingBoard(
+  lensTeamId: string,
+  scope: TeamScope,
+): Promise<PressingBoardRow[]> {
+  return safeFallback(
+    () => _getLeaguePressingBoardCached(lensTeamId, scope),
+    [],
+    "getLeaguePressingBoard",
   );
 }
 

@@ -326,3 +326,26 @@ export interface ChanceCreation {
   creators: string[];
   chances: Chance[];
 }
+
+/**
+ * One club on the league pressing board.
+ *
+ * Two different questions, which is the point: `press_height` is WHERE a side
+ * defends, `ppda` is how hard they go once there. Across LaLiga this season
+ * the two rankings correlate at only 0.428. See migration 0141.
+ */
+export interface PressingBoardRow {
+  lens_team_id: string;
+  name: string;
+  normalized_name: string;
+  badge_url: string | null;
+  colour_primary: string | null;
+  is_focus: boolean;
+  /** Opponent build-up passes per defensive action. LOWER is more intense. */
+  ppda: number;
+  ppda_rank: number;
+  /** Metres from own goal, on a standard 105 m pitch. Null if unavailable. */
+  press_height: number | null;
+  height_rank: number | null;
+  matches: number;
+}

@@ -15,6 +15,7 @@ import {
   getTeamPressingZones,
   getTeamGoalTimeline,
   getTeamChanceCreation,
+  getLeaguePressingBoard,
   getLeagueRace,
   getTeamSeasons,
   resolveTeamScope,
@@ -32,7 +33,7 @@ import { TeamStandings } from "@/components/team/team-standings";
 import { TeamChanceCreation } from "@/components/team/team-chance-creation";
 import { PassNetwork } from "@/components/team/pass-network";
 import { TeamGoalTiming } from "@/components/team/team-goal-timing";
-import { PressHeightTable } from "@/components/team/press-height-table";
+import { TeamPressingBoard } from "@/components/team/team-pressing-board";
 import { FoulMatrix } from "@/components/team/foul-matrix";
 import { TeamPressingZones } from "@/components/team/team-pressing-zones";
 import { SeasonTrajectory } from "@/components/team/season-trajectory";
@@ -167,6 +168,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     pressing,
     goalTimeline,
     chances,
+    pressingBoard,
   ] = await Promise.all([
     getTeamSquad(team.lens_team_id),
     getTeamFormation(team.lens_team_id),
@@ -200,6 +202,9 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // Key passes with the shot each one created, plus open play vs set piece
     // and xG bridged from Understat (migration 0140).
     scope ? getTeamChanceCreation(team.lens_team_id, scope) : Promise.resolve(null),
+    // PPDA plus press height for every club in the division. The two measure
+    // different things and disagree often (migration 0141).
+    scope ? getLeaguePressingBoard(team.lens_team_id, scope) : Promise.resolve([]),
   ]);
 
   /* The next few fixtures, shaped by the same model the fixtures tab uses so
@@ -425,20 +430,20 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
                 {/* Pressing table + Foul matrix (side-by-side on lg+) */}
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
-                  {/* 3. League pressing table */}
-                  {analytics && analytics.press_height.length > 0 && (
+                  {/* 3. Pressing: intensity against height */}
+                  {pressingBoard.length > 0 && (
                     <Shareable
                       id="press-height"
-                      filename={`flickstat-press-height-${slug}`}
-                      shareTitle={`${team.name} — Press Height`}
+                      filename={`flickstat-pressing-${slug}`}
+                      shareTitle={`${team.name} — Pressing`}
                       bgColor="#0a0a0f"
                       exportContext={teamExportContext}
                     >
-                      <PressHeightTable
-                        rows={analytics.press_height}
-                        currentTeamName={team.name}
+                      <TeamPressingBoard
+                        rows={pressingBoard}
                         teamColour={teamColour}
-                        competitionLabel={seasonLabel}
+                        seasonLabel={seasonLabel}
+                        competitionName={competitionName}
                       />
                     </Shareable>
                   )}
