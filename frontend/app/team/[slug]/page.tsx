@@ -275,27 +275,27 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   </Shareable>
                 )}
 
-                {/* Pass network + Pressing zone (side-by-side on lg+) */}
-                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
-                  {/* 1. Pass network */}
-                  {analytics && analytics.pass_network.players.length > 0 && (
-                    <Shareable
-                      id="pass-network"
-                      filename={`flickstat-pass-network-${slug}`}
-                      shareTitle={`${team.name} — Pass Network`}
-                      bgColor="#0a0a0f"
-                      exportContext={teamExportContext}
-                    >
-                      <PassNetwork
-                        competitionLabel={`${seasonLabel} · ${competitionName}`}
-                        players={analytics.pass_network.players}
-                        connections={analytics.pass_network.connections}
-                        teamName={team.name}
-                        teamColour={teamColour}
-                      />
-                    </Shareable>
-                  )}
+                {/* 1. Pass network — full-width: its ledger docks beside the pitch */}
+                {analytics && analytics.pass_network.players.length > 0 && (
+                  <Shareable
+                    id="pass-network"
+                    filename={`flickstat-pass-network-${slug}`}
+                    shareTitle={`${team.name} — Pass Network`}
+                    bgColor="#0a0a0f"
+                    exportContext={teamExportContext}
+                  >
+                    <PassNetwork
+                      competitionLabel={`${seasonLabel} · ${competitionName}`}
+                      players={analytics.pass_network.players}
+                      connections={analytics.pass_network.connections}
+                      teamName={team.name}
+                      teamColour={teamColour}
+                    />
+                  </Shareable>
+                )}
 
+                {/* Pressing zone + Pressing table (side-by-side on lg+) */}
+                <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
                   {/* 2. Pressing zone heatmap */}
                   {analytics && analytics.pressing_zones.length > 0 && (
                     <Shareable
@@ -311,6 +311,24 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                         teamName={team.name}
                         teamColour={teamColour}
                         pressRank={analytics.press_rank}
+                      />
+                    </Shareable>
+                  )}
+
+                  {/* 3. League pressing table */}
+                  {analytics && analytics.press_height.length > 0 && (
+                    <Shareable
+                      id="press-height"
+                      filename={`flickstat-press-height-${slug}`}
+                      shareTitle={`${team.name} — Press Height`}
+                      bgColor="#0a0a0f"
+                      exportContext={teamExportContext}
+                    >
+                      <PressHeightTable
+                        rows={analytics.press_height}
+                        currentTeamName={team.name}
+                        teamColour={teamColour}
+                        competitionLabel={seasonLabel}
                       />
                     </Shareable>
                   )}
@@ -355,26 +373,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   )}
                 </div>
 
-                {/* Pressing table + Foul matrix (side-by-side on lg+) */}
+                {/* Foul matrix (half-width on lg+) */}
                 <div className="lg:grid lg:grid-cols-2 lg:gap-6 space-y-6 lg:space-y-0">
-                  {/* 3. League pressing table */}
-                  {analytics && analytics.press_height.length > 0 && (
-                    <Shareable
-                      id="press-height"
-                      filename={`flickstat-press-height-${slug}`}
-                      shareTitle={`${team.name} — Press Height`}
-                      bgColor="#0a0a0f"
-                      exportContext={teamExportContext}
-                    >
-                      <PressHeightTable
-                        rows={analytics.press_height}
-                        currentTeamName={team.name}
-                        teamColour={teamColour}
-                        competitionLabel={seasonLabel}
-                      />
-                    </Shareable>
-                  )}
-
                   {/* 6. Foul character matrix */}
                   {analytics && analytics.foul_data.length > 0 && (
                     <Shareable
