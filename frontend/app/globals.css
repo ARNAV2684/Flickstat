@@ -649,6 +649,14 @@ body.has-custom-cursor * {
   }
 }
 
+/* The mobile league pill (components/layout/mobile-league-pill.tsx) and the
+   PWA install banner both float in the strip just above the bottom nav. The
+   banner sets data-pwa-banner on <html> while it is open; the pill steps
+   aside rather than stacking under it. */
+[data-pwa-banner="open"] .hub-pill {
+  display: none;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
