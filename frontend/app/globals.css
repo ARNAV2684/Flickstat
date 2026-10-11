@@ -339,6 +339,21 @@ body.has-custom-cursor * {
 }
 .scroll-fade[data-fade-l] { --sf-l: var(--sf-size); }
 .scroll-fade[data-fade-r] { --sf-r: var(--sf-size); }
+/* Vertical bleed. A horizontal scroller clips vertically too (overflow-x: auto
+   takes overflow-y off `visible`), and the mask above clips to the same box.
+   With the box exactly as tall as its chips, that clip edge sits ON their top
+   and bottom borders, and at a fractional device-pixel ratio (Windows at 125%
+   or 150%) it rounds inward and shaves the border off. 2px of padding, pulled
+   back out by a negative margin, moves the clip clear of the chips without
+   moving anything in the layout, and leaves room for a pressed chip's 1px sink.
+   In `components` so a caller's own padding utility still wins — which is why
+   a caller that pads a side also zeroes that side's margin (scroll-fade.tsx). */
+@layer components {
+  .scroll-fade {
+    padding-block: 2px;
+    margin-block: -2px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .scroll-fade { transition: none; }
 }

@@ -73,7 +73,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
             edge fade is a mask, and on the same element it would fade the
             ends of the rule too. */}
         <div style={{ borderBottom: rule }}>
-        <ScrollFade className="px-[18px] py-3 grid grid-flow-col auto-cols-[112px] gap-2 overflow-x-auto hide-scrollbar lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-[repeat(auto-fit,minmax(128px,1fr))]">
+        <ScrollFade className="px-[18px] py-3 my-0 grid grid-flow-col auto-cols-[112px] gap-2 overflow-x-auto hide-scrollbar lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-[repeat(auto-fit,minmax(128px,1fr))]">
           {tiles.map((t) => {
             const dim = model.type !== "all" && !t.on;
             return (

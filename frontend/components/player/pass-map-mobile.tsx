@@ -126,7 +126,7 @@ export function PassMapMobile(props: PassMapCardProps) {
       </div>
 
       {/* ── Filter chips ── */}
-      <ScrollFade className="flex gap-1.5 overflow-x-auto hide-scrollbar px-3.5 pb-2.5">
+      <ScrollFade className="flex gap-1.5 overflow-x-auto hide-scrollbar px-3.5 pb-2.5 mb-0">
         {m.chips.map((f) => {
           const on = m.filter === f.key;
           return (
@@ -156,7 +156,7 @@ export function PassMapMobile(props: PassMapCardProps) {
 
       {/* ── Match chips ── */}
       {m.matchOptions.length > 1 && (
-        <ScrollFade className="flex gap-[5px] overflow-x-auto hide-scrollbar px-3.5 pb-2.5">
+        <ScrollFade className="flex gap-[5px] overflow-x-auto hide-scrollbar px-3.5 pb-2.5 mb-0">
           {[
             {
               key: "all" as MatchSelection,
