@@ -148,14 +148,17 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
                 {o.id === "lost" && (
                   <span className="w-[9px] h-[9px] rounded-full box-border" style={{ border: `1.5px solid ${LOST}` }} />
                 )}
-                <span className="text-[12px] font-bold leading-none" style={{ color: o.on ? ink(1) : ink(0.45) }}>
-                  {o.label}
-                </span>
-                <span
-                  className="font-mono font-extrabold text-[11px] leading-none tabular-nums"
-                  style={{ color: o.on ? ink(0.75) : ink(0.3) }}
-                >
-                  {o.n}
+                {/* Baseline-aligned pair; the dot stays centred on the pill. */}
+                <span className="flex items-baseline gap-[7px]">
+                  <span className="text-[12px] font-bold leading-none" style={{ color: o.on ? ink(1) : ink(0.45) }}>
+                    {o.label}
+                  </span>
+                  <span
+                    className="font-mono font-extrabold text-[10px] leading-none tabular-nums"
+                    style={{ color: o.on ? ink(0.75) : ink(0.3) }}
+                  >
+                    {o.n}
+                  </span>
                 </span>
               </button>
             ))}

@@ -128,17 +128,20 @@ export function PassMapDesktop(props: PassMapCardProps) {
               <button
                 key={f.key}
                 onClick={() => m.pickFilter(f.key)}
-                className={`flex-none flex items-center gap-[7px] px-[11px] py-1.5 rounded-full border transition-all duration-300 ${LAYER_CHIP_PRESS}`}
+                className={`flex-none flex items-baseline gap-[7px] px-[11px] py-1.5 rounded-full border transition-all duration-300 ${LAYER_CHIP_PRESS}`}
                 style={layerChipStyle(on)}
               >
+                {/* Label and count share a baseline — centred boxes left the
+                    10px mono digits riding above the 12px label. The label's
+                    15px line keeps the pill the height it was. */}
                 <span
-                  className="text-[11px] font-semibold leading-none whitespace-nowrap"
+                  className="text-[12px] font-semibold leading-[15px] whitespace-nowrap"
                   style={{ ...outfit, color: on ? "#fff" : "rgba(255,255,255,0.4)" }}
                 >
                   {f.label}
                 </span>
                 <span
-                  className="font-mono text-[9.5px] font-extrabold"
+                  className="font-mono text-[10px] font-extrabold leading-none"
                   style={{ color: on ? KEY_COL : "rgba(255,255,255,0.25)" }}
                 >
                   {f.n}
@@ -203,14 +206,14 @@ export function PassMapDesktop(props: PassMapCardProps) {
                       </span>
                     ) : null}
                     <span
-                      className="text-[10.5px] font-semibold leading-none whitespace-nowrap"
+                      className="text-[12px] font-semibold leading-none whitespace-nowrap"
                       style={{ ...outfit, color: on ? "#fff" : "rgba(255,255,255,0.6)" }}
                     >
                       {o.label}
                     </span>
                     {o.venue && <VenueIcon venue={o.venue} on={on} size={16} />}
                     <span
-                      className="font-mono text-[9px] whitespace-nowrap"
+                      className="font-mono text-[10px] whitespace-nowrap"
                       style={{ color: on ? KEY_COL : "rgba(255,255,255,0.3)" }}
                     >
                       {o.sub}
