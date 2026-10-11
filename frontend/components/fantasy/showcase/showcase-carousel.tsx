@@ -166,7 +166,7 @@ export function ShowcaseCarousel({
               <div
                 inert
                 aria-hidden
-                className="relative h-[420px] overflow-hidden rounded-[16px] border border-text-primary/[0.06] bg-bg-primary p-3 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.6)] md:h-[460px]"
+                className="relative h-[420px] overflow-hidden rounded-[16px] border border-text-primary/[0.06] bg-bg-primary dark:bg-greys-900 p-3 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.6)] md:h-[460px]"
               >
                 {slide.preview}
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-bg-primary to-transparent" />

@@ -8,7 +8,7 @@ export function SeasonStatsTable({ stats }: { stats: SeasonStatWs[] | null }) {
       <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
         Season Stats
       </h2>
-      <div className="bg-bg-card rounded-[var(--radius-card)] border border-text-primary/[0.06] overflow-hidden">
+      <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] border border-text-primary/[0.06] overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-text-primary/[0.06] text-text-muted text-xs">

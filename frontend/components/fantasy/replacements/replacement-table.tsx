@@ -101,10 +101,10 @@ import {
  */
 
 /** Opaque, because the scrolling body passes underneath these. */
-const STICKY_CELL = "bg-bg-primary";
+const STICKY_CELL = "bg-bg-primary dark:bg-greys-900";
 
 /** The Compare column: pinned, and therefore opaque, only from `lg`. */
-const COMPARE_CELL = "lg:sticky lg:bg-bg-primary";
+const COMPARE_CELL = "lg:sticky lg:bg-bg-primary dark:lg:bg-greys-900";
 
 function SortArrow({ direction }: { direction: ReplacementSort["direction"] }) {
   return (

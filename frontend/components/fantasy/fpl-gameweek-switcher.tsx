@@ -190,7 +190,7 @@ export function FplGameweekSwitcher({
         <div
           role="menu"
           aria-label="Choose a gameweek"
-          className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-30 rounded-[14px] border border-text-primary/10 bg-bg-elevated p-2 shadow-lg"
+          className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-30 rounded-[14px] border border-text-primary/10 bg-bg-elevated dark:bg-greys-700 p-2 shadow-lg"
         >
           <div className="grid grid-cols-6 gap-1 sm:grid-cols-10">
             {weeks.map((gw) => {

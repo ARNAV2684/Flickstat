@@ -296,7 +296,7 @@ export function FplPlayerCard({
   const card = (
     <div
       // The one size everything else is derived from.
-      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 text-[clamp(7px,1.9cqw,12.5px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
+      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 text-[clamp(7px,1.9cqw,12.5px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
       style={club ? ({ "--fpl-club": club } as CSSProperties) : undefined}
     >
       {club && (

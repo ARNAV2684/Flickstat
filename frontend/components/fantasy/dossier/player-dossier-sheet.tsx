@@ -331,7 +331,7 @@ function SheetFooter({ dossier }: { dossier: FplPlayerDossier }) {
   const { row } = dossier;
 
   return (
-    <div className="shrink-0 border-t border-text-primary/[0.08] bg-bg-card px-4 pb-3 pt-3">
+    <div className="shrink-0 border-t border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 px-4 pb-3 pt-3">
       <FplSeeReplacementsButton playerName={row.web_name} variant="sheet" />
 
       {row.slug && (

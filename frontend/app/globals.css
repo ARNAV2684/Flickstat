@@ -489,17 +489,18 @@ body.has-custom-cursor * {
 
 .dark .native-select,
 .dark .native-select option {
-  background-color: #2E2B2C;
+  background-color: #474747; /* greys-700, = --fs-bg-elevated */
   color: #FFFFFF;
 }
 
 .dark {
   color-scheme: dark;
 
-  /* FlickStat theme — dark mode (original values, unchanged) */
-  --fs-bg-primary: #1A1819;
-  --fs-bg-card: #242122;
-  --fs-bg-elevated: #2e2b2c;
+  /* FlickStat theme — dark mode. The three surfaces sit on the greys scale
+     (was #1A1819 / #242122 / #2E2B2C); text values are the originals. */
+  --fs-bg-primary: var(--color-greys-900);
+  --fs-bg-card: var(--color-greys-800);
+  --fs-bg-elevated: var(--color-greys-700);
   --fs-text-primary: #FFFFFF;
   --fs-text-secondary: #A0A0B8;
   --fs-text-muted: #606078;
@@ -561,7 +562,7 @@ body.has-custom-cursor * {
 
    1. Dark-theme lifts. Several of these marks are near-black by design
       (LaLiga's wordmark #000, Bundesliga's #1F1F1F, Serie A's #1A1659,
-      the PL's #38003c) and vanish against --fs-bg-primary #1A1819. Each
+      the PL's #38003c) and vanish against --fs-bg-primary #1a1a1a. Each
       .dark override swaps in the palette's own lighter member — the PL's
       Electric Violet, Serie A's Energy Blue — never an invented hue. Same
       principle as lightenIfVisible() in lib/utils/match-colors.ts.
@@ -590,7 +591,7 @@ body.has-custom-cursor * {
   --league-contrast: #ffffff;
 }
 .dark .league-premier-league {
-  /* #38003c is all but invisible on #1A1819 — Electric Violet is the
+  /* #38003c is all but invisible on #1a1a1a — Electric Violet is the
      palette's own light member and keeps the purple identity. */
   --league-primary: #963cff;
   --league-ink: #ffffff;

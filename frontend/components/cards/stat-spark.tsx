@@ -9,7 +9,7 @@ export function StatSpark({ card }: { card: StatSparkCard }) {
 
   return (
     <Link href={`/player/${slug}`}>
-      <div className="bg-bg-card rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06] hover:border-text-primary/[0.12] transition-colors">
+      <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06] hover:border-text-primary/[0.12] transition-colors">
         <p className="text-text-muted text-xs uppercase tracking-wider mb-1">
           #{card.rank} in EPL
         </p>
@@ -24,7 +24,7 @@ export function StatSpark({ card }: { card: StatSparkCard }) {
               alt={card.player.name}
               width={32}
               height={32}
-              className="w-8 h-8 rounded-full object-cover bg-bg-elevated"
+              className="w-8 h-8 rounded-full object-cover bg-bg-elevated dark:bg-greys-700"
             />
           )}
           <div>

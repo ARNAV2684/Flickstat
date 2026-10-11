@@ -32,7 +32,7 @@ function CreatorCard({
       <div className="relative p-5">
         <div className="flex items-start gap-4">
           {/* Photo placeholder — replace src with real photos later */}
-          <div className="w-16 h-16 shrink-0 rounded-xl bg-bg-elevated border border-text-primary/[0.06] flex items-center justify-center overflow-hidden">
+          <div className="w-16 h-16 shrink-0 rounded-xl bg-bg-elevated dark:bg-greys-700 border border-text-primary/[0.06] flex items-center justify-center overflow-hidden">
             {/* TODO: Replace with <img> once profile photos are provided */}
             {/* text-xl + tracking-tight: chosen to fit 2-letter initials
                 (e.g. "MA", "AG", "VN") comfortably in the 64px box without

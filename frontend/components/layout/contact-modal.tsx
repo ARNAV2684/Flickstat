@@ -16,7 +16,7 @@ export function ContactButton({ className }: { className?: string }) {
         onClick={() => setOpen(true)}
         className={
           className ??
-          "inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
+          "inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-elevated dark:hover:bg-greys-700 transition-colors"
         }
       >
         Contact
@@ -51,7 +51,7 @@ function ContactModal({ onClose }: { onClose: () => void }) {
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
       <div
-        className="relative w-full max-w-md mx-auto bg-bg-card border border-text-primary/[0.08] rounded-[var(--radius-card)] max-h-[85dvh] overflow-y-auto"
+        className="relative w-full max-w-md mx-auto bg-bg-card dark:bg-greys-800 border border-text-primary/[0.08] rounded-[var(--radius-card)] max-h-[85dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 pt-5 pb-4 border-b border-text-primary/[0.06] flex items-start justify-between gap-3">
