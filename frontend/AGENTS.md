@@ -24,6 +24,42 @@ The one standing exception is `<canvas>` drawing (e.g.
 properties — that code takes hex literals as props but comments that they
 must be kept in sync with the `globals.css` values.
 
+## Greys
+
+The project has **one** grey scale, defined in `app/globals.css` as
+`--color-greys-*`:
+
+| Step | Hex | Step | Hex |
+|---|---|---|---|
+| `50` | `#fafafa` | `500` | `#727272` |
+| `100` | `#f5f5f5` | `600` | `#535353` |
+| `200` | `#e6e6e6` | `700` | `#474747` |
+| `300` | `#d3d3d3` | `800` | `#272727` |
+| `400` | `#a3a3a3` | `900` | `#1a1a1a` |
+| | | `950` | `#0b0b0b` |
+
+**Every grey must come from this scale, through its generated Tailwind
+classes** — `bg-greys-700`, `text-greys-400`, `border-greys-800`,
+`fill-greys-500`, with an opacity modifier where needed (`bg-greys-900/80`).
+Strictly:
+
+- **No hex or rgb grey literals** — not in an arbitrary class
+  (`bg-[#0a0a0a]`, `text-[#888]`), not in an inline `style`, not in a prop.
+- **No Tailwind built-in grey palettes** — `neutral-*`, `zinc-*`, `gray-*`,
+  `slate-*`, `stone-*`.
+- **No new grey tokens and no new steps.** If none of the eleven fits, pick the
+  nearest one; do not add a twelfth or reach for an in-between hex.
+
+Older code still carries hardcoded greys (`#0a0a0a`, `#0a0a0f`, `#141418`,
+`bg-neutral-900`, …). That is legacy awaiting migration, not a pattern to copy
+— do not reproduce it in new or edited code, and do not mass-migrate it unless
+asked.
+
+The one standing exception is the same as for league colours: code that cannot
+read a class or a CSS custom property (`<canvas>` drawing, the `app/api/og/*`
+image routes). There, use the hex of a step from the table above — never a grey
+that is not on the scale.
+
 ## Match filter chips — icon sizes
 
 In the match filter chips (the per-fixture tags under the pass map, shot map
