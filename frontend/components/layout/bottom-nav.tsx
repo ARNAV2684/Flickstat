@@ -51,7 +51,7 @@ export function BottomNav() {
               key={item.label}
               href={item.href}
               className={`flex flex-col items-center gap-1 transition-colors ${
-                isCurrentPage ? "text-accent" : "text-text-secondary hover:text-text-primary"
+                isCurrentPage ? "text-orange-500" : "text-text-secondary hover:text-text-primary"
               }`}
             >
               {ICONS[item.href]}

@@ -148,7 +148,7 @@ export function ShowcaseCarousel({
           >
             <div className="grid items-center gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8">
               <div className="text-center md:text-left">
-                <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-accent/80">
+                <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-orange-300 dark:text-orange-500/80">
                   {slide.eyebrow}
                 </p>
                 <h2 className="text-[22px] font-black leading-tight tracking-tight text-text-primary/90 md:text-[26px]">
@@ -200,7 +200,7 @@ export function ShowcaseCarousel({
               <span
                 aria-hidden
                 className={`block h-1.5 rounded-full transition-all motion-reduce:transition-none ${
-                  i === active ? "w-6 bg-accent" : "w-1.5 bg-text-primary/25"
+                  i === active ? "w-6 bg-orange-500" : "w-1.5 bg-text-primary/25"
                 }`}
               />
             </button>

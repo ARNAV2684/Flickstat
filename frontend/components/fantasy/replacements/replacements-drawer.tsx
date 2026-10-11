@@ -103,7 +103,7 @@ export function FplReplacementsDrawer({
             type="button"
             onClick={onClose}
             aria-label="Back to player"
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-primary/55 transition-colors duration-150 hover:bg-text-primary/[0.06] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-primary/55 transition-colors duration-150 hover:bg-text-primary/[0.06] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
           >
             <ChevronLeft aria-hidden="true" className="size-5" />
           </button>

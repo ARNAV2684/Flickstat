@@ -172,7 +172,7 @@ function Grabber({
       onClick={onToggle}
       aria-expanded={expanded}
       aria-label={expanded ? "Collapse to half screen" : "Expand to full screen"}
-      className="flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
     >
       <span
         aria-hidden="true"
@@ -337,7 +337,7 @@ function SheetFooter({ dossier }: { dossier: FplPlayerDossier }) {
       {row.slug && (
         <Link
           href={`/player/${row.slug}`}
-          className="mt-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[1px] text-text-primary/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="mt-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[1px] text-text-primary/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
         >
           Full profile <span aria-hidden="true">→</span>
         </Link>

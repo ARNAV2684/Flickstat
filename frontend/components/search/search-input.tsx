@@ -55,7 +55,7 @@ export function SearchInput() {
         defaultValue={initialQuery}
         onChange={handleChange}
         placeholder="Search players or clubs…"
-        className="w-full bg-bg-card dark:bg-greys-800 border border-text-primary/[0.08] rounded-[var(--radius-card)] pl-10 pr-4 py-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent/40 transition-colors"
+        className="w-full bg-bg-card dark:bg-greys-800 border border-text-primary/[0.08] rounded-[var(--radius-card)] pl-10 pr-4 py-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-orange-300 dark:focus:border-orange-500/40 transition-colors"
       />
     </div>
   );

@@ -355,7 +355,7 @@ function NextUpCard({
       />
 
       <div className="relative flex items-center justify-between gap-2.5 px-4 pt-4 md:px-[18px]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-accent opacity-85">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-orange-500 opacity-85">
           Next up
         </p>
         <span className="whitespace-nowrap font-mono text-[9.5px] uppercase tracking-[1.4px] text-text-primary/40">

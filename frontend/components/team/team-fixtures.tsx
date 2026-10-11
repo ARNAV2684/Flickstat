@@ -737,7 +737,7 @@ function FixtureDetail({ row }: { row: FixtureRow }) {
 
       <Link
         href={`/match/${matchSlug(row)}`}
-        className="self-start font-mono text-[10px] uppercase tracking-[0.12em] text-accent hover:underline"
+        className="self-start font-mono text-[10px] uppercase tracking-[0.12em] text-orange-500 hover:underline"
       >
         Full match story
       </Link>

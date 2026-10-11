@@ -73,7 +73,7 @@ const STEP_BASE =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border transition-colors";
 
 const STEP_ENABLED =
-  "border-text-primary/10 bg-text-primary/[0.03] text-text-primary/70 hover:border-text-primary/25 hover:bg-text-primary/[0.06] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "border-text-primary/10 bg-text-primary/[0.03] text-text-primary/70 hover:border-text-primary/25 hover:bg-text-primary/[0.06] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500";
 
 /* A dead end is shown, not hidden. Removing the arrow at GW1 would shift the
    label sideways on exactly one gameweek and make the bar look like it had
@@ -170,7 +170,7 @@ export function FplGameweekSwitcher({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="menu"
-          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 py-1.5 font-mono text-[15px] font-bold leading-none tracking-tight text-text-primary transition-colors hover:bg-text-primary/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 py-1.5 font-mono text-[15px] font-bold leading-none tracking-tight text-text-primary transition-colors hover:bg-text-primary/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
         >
           <span className="truncate">Gameweek {current}</span>
           <ChevronDown />
@@ -218,9 +218,9 @@ export function FplGameweekSwitcher({
                   role="menuitem"
                   onClick={() => setOpen(false)}
                   aria-current={isCurrent ? "true" : undefined}
-                  className={`flex h-8 items-center justify-center rounded-[8px] font-mono text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  className={`flex h-8 items-center justify-center rounded-[8px] font-mono text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
                     isCurrent
-                      ? "bg-accent text-[#1A1819]"
+                      ? "bg-orange-500 text-[#1A1819]"
                       : "text-text-primary/70 hover:bg-text-primary/[0.06] hover:text-text-primary"
                   }`}
                 >

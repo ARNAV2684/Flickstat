@@ -36,7 +36,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
             <Link href={`/team/${homeSlug}`} className="flex items-center gap-2 min-w-0 group">
               {homeBadge && <Image src={homeBadge} alt="" width={24} height={24} className="shrink-0" />}
               <span
-                className={`text-sm truncate group-hover:text-accent transition-colors ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+                className={`text-sm truncate group-hover:text-orange-500 transition-colors ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
               >
                 {match.home_team}
               </span>
@@ -70,7 +70,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
           {awaySlug ? (
             <Link href={`/team/${awaySlug}`} className="flex items-center gap-2 min-w-0 justify-end group">
               <span
-                className={`text-sm truncate group-hover:text-accent transition-colors ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+                className={`text-sm truncate group-hover:text-orange-500 transition-colors ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
               >
                 {match.away_team}
               </span>

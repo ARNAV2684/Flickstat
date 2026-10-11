@@ -160,7 +160,7 @@ export function FavouritesForm({
                   "flex aspect-square items-center justify-center rounded-lg border transition-colors",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
                   active
-                    ? "border-accent/60 bg-accent/10"
+                    ? "border-orange-300 dark:border-orange-500/60 bg-orange-50 dark:bg-orange-500/10"
                     : "border-text-primary/[0.06] hover:bg-text-primary/[0.03]",
                 ].join(" ")}
               >
@@ -195,7 +195,7 @@ export function FavouritesForm({
       <button
         type="submit"
         disabled={pending || !competitionId}
-        className="w-full rounded-lg bg-accent px-4 py-2.5 text-[14px] font-semibold text-white transition-opacity disabled:opacity-50"
+        className="w-full rounded-lg bg-orange-500 px-4 py-2.5 text-[14px] font-semibold text-white transition-opacity disabled:opacity-50"
       >
         {pending ? "Saving…" : "Continue"}
       </button>

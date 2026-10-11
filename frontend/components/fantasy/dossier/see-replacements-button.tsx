@@ -64,7 +64,7 @@ export function FplSeeReplacementsButton({
           ? `Replacements for ${playerName} are listed below`
           : `See transfer replacements for ${playerName}`
       }
-      className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none ${
+      className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
         variant === "sheet"
           ? "min-h-[48px] px-4 py-3 text-[14px]"
           : "px-4 py-2.5 text-[13px]"
@@ -73,7 +73,7 @@ export function FplSeeReplacementsButton({
           ? // Quieter once the table exists: it is no longer the thing to do
             // next, it is a way back to something already on the page.
             "border-text-primary/[0.08] text-text-primary/50 hover:border-text-primary/[0.14] hover:text-text-primary/80"
-          : "border-accent/30 bg-accent/[0.08] text-accent hover:bg-accent/[0.14]"
+          : "border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/[0.08] text-orange-500 hover:bg-orange-100 dark:hover:bg-orange-500/[0.14]"
       }`}
     >
       {replacementsRequested ? "Replacements below" : "See transfer replacements"}

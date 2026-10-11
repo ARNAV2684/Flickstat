@@ -117,7 +117,7 @@ function Side({
         {player?.slug ? (
           <Link
             href={`/player/${player.slug}`}
-            className="min-w-0 truncate rounded-[3px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="min-w-0 truncate rounded-[3px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
             title={player.player_name ?? name}
           >
             {label}
@@ -288,7 +288,7 @@ export function FplTransfersPanel({
         // shared and fifteen moves cost five rows at this width. See the note
         // on TRANSFER_CHIPS for why this reversed.
         <details open className="group">
-          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 py-2 text-[13px] text-text-primary/70 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 py-2 text-[13px] text-text-primary/70 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
             <span>
               <span className="font-semibold text-text-primary/85">
                 {chip.label}

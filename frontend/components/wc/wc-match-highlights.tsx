@@ -34,7 +34,7 @@ function HighlightCard({ clip }: { clip: WcMatchHighlight }) {
           />
         )}
         <span className="absolute inset-0 grid place-items-center">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-black/55 backdrop-blur-sm transition-colors group-hover:bg-accent/80">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-black/55 backdrop-blur-sm transition-colors group-hover:bg-orange-300 dark:group-hover:bg-orange-500/80">
             <svg viewBox="0 0 24 24" className="h-4 w-4 translate-x-[1px] fill-text-primary">
               <path d="M8 5v14l11-7z" />
             </svg>
@@ -43,7 +43,7 @@ function HighlightCard({ clip }: { clip: WcMatchHighlight }) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="font-mono text-[10px] uppercase tracking-[2px] text-accent/80">
+        <p className="font-mono text-[10px] uppercase tracking-[2px] text-orange-300 dark:text-orange-500/80">
           Watch on YouTube ▸
         </p>
         <p className="mt-1 line-clamp-2 text-[13px] font-medium text-text-primary/85 md:text-sm">

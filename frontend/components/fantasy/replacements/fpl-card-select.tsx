@@ -77,8 +77,8 @@ export function FplCardSelect({
       // than a link, and "the current item in a set" no longer describes it —
       // there is no set of pages to be current within.
       aria-pressed={isSelected}
-      className={`group block w-full cursor-pointer rounded-[0.55em] text-left transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none ${
-        isSelected ? "ring-2 ring-accent" : ""
+      className={`group block w-full cursor-pointer rounded-[0.55em] text-left transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+        isSelected ? "ring-2 ring-orange-500" : ""
       } ${isDimmed ? "opacity-55 hover:opacity-100" : ""}`}
     >
       {children}

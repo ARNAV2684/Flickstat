@@ -41,7 +41,7 @@ export function SeasonStatsTable({ stats }: { stats: SeasonStatWs[] | null }) {
                   <span
                     className={
                       s.rating && s.rating >= 7.5
-                        ? "text-accent font-medium"
+                        ? "text-orange-500 font-medium"
                         : s.rating && s.rating >= 7.0
                           ? "text-text-primary"
                           : "text-text-muted"

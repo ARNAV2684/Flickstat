@@ -52,7 +52,7 @@ export function HubHero({
       <div className="relative isolate overflow-hidden min-h-50 flex flex-col items-center justify-center text-center">
         {themed && <HubCrest />}
         <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
-          <span className="text-accent">flick</span>
+          <span className="text-orange-500">flick</span>
           <span className="text-text-primary/90">stat</span>
         </h1>
         <p className="text-[12px] md:text-[13px] text-text-primary/30 font-medium">

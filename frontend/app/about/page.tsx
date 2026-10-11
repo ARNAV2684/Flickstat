@@ -37,7 +37,7 @@ function CreatorCard({
             {/* text-xl + tracking-tight: chosen to fit 2-letter initials
                 (e.g. "MA", "AG", "VN") comfortably in the 64px box without
                 looking cramped at 24px+. */}
-            <span className="text-xl font-black tracking-tight text-accent/60">
+            <span className="text-xl font-black tracking-tight text-orange-300 dark:text-orange-500/60">
               {initial}
             </span>
           </div>
@@ -46,7 +46,7 @@ function CreatorCard({
             <h3 className="text-text-primary text-base font-bold tracking-tight">
               {name}
             </h3>
-            <p className="text-accent text-xs font-medium mt-0.5">{role}</p>
+            <p className="text-orange-500 text-xs font-medium mt-0.5">{role}</p>
             <p className="text-text-muted text-xs leading-relaxed mt-2">
               {bio}
             </p>
@@ -74,7 +74,7 @@ export default function AboutPage() {
         {/* Back */}
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-text-muted text-sm mb-6 hover:text-accent transition-colors"
+          className="inline-flex items-center gap-1 text-text-muted text-sm mb-6 hover:text-orange-500 transition-colors"
         >
           <svg
             width="16"
@@ -97,7 +97,7 @@ export default function AboutPage() {
         {/* Hero */}
         <div className="mb-10">
           <div className="flex items-center gap-1.5 mb-3">
-            <span className="text-accent font-black text-2xl tracking-tight">
+            <span className="text-orange-500 font-black text-2xl tracking-tight">
               flick
             </span>
             <span className="text-text-primary font-black text-2xl tracking-tight -ml-1.5">
@@ -200,7 +200,7 @@ export default function AboutPage() {
             </p>
             <a
               href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
-              className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-[var(--radius-badge)] bg-accent/10 text-accent text-sm font-medium hover:bg-accent/20 transition-colors"
+              className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-[var(--radius-badge)] bg-orange-50 dark:bg-orange-500/10 text-orange-500 text-sm font-medium hover:bg-orange-100 dark:hover:bg-orange-500/20 transition-colors"
             >
               <svg
                 width="16"
