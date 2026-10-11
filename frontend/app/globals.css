@@ -61,6 +61,23 @@
   --color-accent: #FF4F38;
   --color-accent-muted: #FF4F3844;
 
+  /* Orange — the project's one coral/orange scale, built around the accent
+     (500 is #FF4F38). Fixed values, the same in both themes. Consumed through
+     the generated classes: text-orange-300, bg-orange-900, border-orange-500/40, …
+     These REPLACE Tailwind's built-in orange palette of the same name.
+     See "Oranges" in frontend/AGENTS.md. */
+  --color-orange-50: #fff3f1;
+  --color-orange-100: #ffe3df;
+  --color-orange-200: #ffccc5;
+  --color-orange-300: #ffa89d;
+  --color-orange-400: #ff7664;
+  --color-orange-500: #ff4f38;
+  --color-orange-600: #ed2e15;
+  --color-orange-700: #c8230d;
+  --color-orange-800: #a5200f;
+  --color-orange-900: #882114;
+  --color-orange-950: #4b0c04;
+
   /* Graphite #434343 — a fixed neutral grey, the same in both themes.
      bg-graphite, text-graphite, border-graphite, bg-graphite/80, … First use:
      the league-switch loader overlay on the hubs
