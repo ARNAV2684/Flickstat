@@ -37,3 +37,9 @@ and similar viz cards), sizes are fixed, on desktop and mobile alike:
   which draws `public/icons/home.svg` / `public/icons/away.svg`. Use it instead
   of a "(H)" / "(A)" text suffix, and omit it when `neutralVenue` is set
   (World Cup fixtures have no home side).
+
+Text sizes are fixed too:
+
+- **Match chips: team name 12px, date 10px.** "All matches" counts as a name.
+- **Category chips** (All passes / All shots / Progressive …): **label 12px,
+  count 10px.**
