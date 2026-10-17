@@ -254,7 +254,7 @@ export function SearchModal({
         aria-modal="true"
         aria-labelledby={labelId}
         onKeyDown={onKeyDown}
-        className="flex flex-col w-[36rem] lg:w-[42rem] max-w-full h-[30rem] lg:h-[34rem] 2xl:h-[38rem] max-h-[calc(100dvh-14dvh)] overflow-hidden rounded-2xl border border-text-primary/[0.08] bg-bg-card shadow-2xl"
+        className="flex flex-col w-[36rem] lg:w-[42rem] max-w-full h-[30rem] lg:h-[34rem] 2xl:h-[38rem] max-h-[calc(100dvh-14dvh)] overflow-hidden rounded-2xl border border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 shadow-2xl"
       >
         <h2 id={labelId} className="sr-only">
           Search FlickStat

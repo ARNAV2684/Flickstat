@@ -163,7 +163,7 @@ export function ShotMapDesktop(props: ShotMapModelInput & { playerName: string }
         {matchOptions.length > 1 && (
           <>
             <div className="w-px h-[22px] shrink-0" style={{ background: "rgba(var(--fs-ink-rgb),0.07)" }} />
-            <ScrollFade className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+            <ScrollFade className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5 mb-0">
               <MatchChips model={model} />
             </ScrollFade>
             {selectedMatch && <ClearMatch model={model} />}

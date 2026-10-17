@@ -193,13 +193,16 @@ function Filters({ m }: { m: HeatmapModel }) {
               key={f.key}
               type="button"
               onClick={() => m.pickFilter(f.key as HeatmapFilter)}
-              className="shrink-0 flex items-center gap-[7px] px-[11px] py-1.5 rounded-full transition-all duration-300"
+              className="shrink-0 flex items-baseline gap-[7px] px-[11px] py-1.5 rounded-full transition-all duration-300"
               style={chip(on)}
             >
-              <span className="text-[11px] font-semibold leading-none whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.45) }}>
+              {/* Label and count share a baseline — centred boxes left the
+                  10px mono digits riding above the 12px label. The label's
+                  15px line keeps the pill the height it was. */}
+              <span className="text-[12px] font-semibold leading-[15px] whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.45) }}>
                 {f.label}
               </span>
-              <span className="font-mono text-[9.5px] font-extrabold" style={{ color: on ? ink(0.6) : ink(0.25) }}>
+              <span className="font-mono text-[10px] font-extrabold leading-none" style={{ color: on ? ink(0.6) : ink(0.25) }}>
                 {f.n}
               </span>
             </button>
@@ -217,7 +220,7 @@ function Filters({ m }: { m: HeatmapModel }) {
               className="shrink-0 flex items-center px-2.5 py-1.5 rounded-full transition-all duration-300"
               style={chip(m.matchSel === "all")}
             >
-              <span className="text-[10.5px] font-semibold leading-none whitespace-nowrap" style={{ color: m.matchSel === "all" ? ink(1) : ink(0.5) }}>
+              <span className="text-[12px] font-semibold leading-none whitespace-nowrap" style={{ color: m.matchSel === "all" ? ink(1) : ink(0.5) }}>
                 All matches
               </span>
             </button>
@@ -238,11 +241,11 @@ function Filters({ m }: { m: HeatmapModel }) {
                   ) : (
                     <span className="w-5 h-5 rounded-full shrink-0" style={{ background: ink(0.1) }} />
                   )}
-                  <span className="text-[10.5px] font-semibold leading-none whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
+                  <span className="text-[12px] font-semibold leading-none whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
                     {o.opponentShort}
                   </span>
                   {!m.neutralVenue && <VenueIcon venue={o.venue} on={on} size={16} />}
-                  <span className="font-mono text-[9px] whitespace-nowrap" style={{ color: ink(0.3) }}>
+                  <span className="font-mono text-[10px] whitespace-nowrap" style={{ color: ink(0.3) }}>
                     {o.dateLabel}
                   </span>
                 </button>
@@ -737,10 +740,13 @@ function ZoneTimeline({ m }: { m: HeatmapModel }) {
               style={chip(on)}
             >
               {cat && <span className="w-1.5 h-1.5 rounded-full" style={{ background: CAT_COLOUR[cat] }} />}
-              <span className="text-[11px] font-semibold leading-none whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
-                {cat ? CAT_LABEL[cat] : "All"}
+              {/* Baseline-aligned pair; the dot stays centred on the pill. */}
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-[12px] font-semibold leading-none whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
+                  {cat ? CAT_LABEL[cat] : "All"}
+                </span>
+                <span className="font-mono text-[10px] font-extrabold leading-none" style={{ color: on ? ink(0.6) : ink(0.25) }}>{n}</span>
               </span>
-              <span className="font-mono text-[9.5px] font-extrabold" style={{ color: on ? ink(0.6) : ink(0.25) }}>{n}</span>
             </button>
           );
         })}

@@ -468,7 +468,7 @@ function buildCaptureClone(
   watermark.className =
     "absolute bottom-5 left-5 flex items-center pointer-events-none select-none z-10";
   watermark.innerHTML =
-    '<span class="text-[#FF4F38] font-black tracking-tight text-[13px] leading-none">flick</span>' +
+    '<span class="text-orange-500 font-black tracking-tight text-[13px] leading-none">flick</span>' +
     '<span class="text-text-primary font-black tracking-tight text-[13px] leading-none -ml-[2px]">stat</span>' +
     '<span class="text-text-primary font-black tracking-tight text-[13px] leading-none">.com</span>';
   clone.appendChild(watermark);

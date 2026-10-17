@@ -169,7 +169,7 @@ export function PlayerSearchModal({
           so the panel itself respects the visible viewport when the
           on-screen keyboard is open on iOS. */}
       <div
-        className="relative w-full max-w-md mx-auto bg-bg-card border border-text-primary/[0.08] rounded-[var(--radius-card)] flex flex-col max-h-[75dvh] sm:max-h-[80dvh]"
+        className="relative w-full max-w-md mx-auto bg-bg-card dark:bg-greys-800 border border-text-primary/[0.08] rounded-[var(--radius-card)] flex flex-col max-h-[75dvh] sm:max-h-[80dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -237,7 +237,7 @@ export function PlayerSearchModal({
             groups.map((g) => (
               <div key={g.code}>
                 {showLeagueHeaders && (
-                  <p className="sticky top-0 z-10 bg-bg-card/95 backdrop-blur-sm px-4 py-1.5 text-[10px] font-mono uppercase tracking-[2px] text-text-primary/35 border-b border-text-primary/[0.05]">
+                  <p className="sticky top-0 z-10 bg-bg-card/95 dark:bg-greys-800/95 backdrop-blur-sm px-4 py-1.5 text-[10px] font-mono uppercase tracking-[2px] text-text-primary/35 border-b border-text-primary/[0.05]">
                     {g.name}
                     {g.code !== ownCompetitionCode && (
                       <span className="ml-1.5 normal-case tracking-normal text-text-primary/25">

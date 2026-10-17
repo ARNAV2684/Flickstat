@@ -743,7 +743,7 @@ export function AdvancedStats({
               )}
             </div>
 
-            <div className="bg-bg-card rounded-[var(--radius-card)] border border-text-primary/[0.06] divide-y divide-text-primary/[0.04]">
+            <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] border border-text-primary/[0.06] divide-y divide-text-primary/[0.04]">
               {section.rows.map((r) => {
                 const percentile = r.percentileKey
                   ? pctMap[r.percentileKey]

@@ -7,7 +7,7 @@ export function TeamSearchCard({ team }: { team: TeamSearchResult }) {
 
   return (
     <Link href={`/team/${slug}`}>
-      <div className="flex items-center gap-3 px-4 py-3 hover:bg-bg-elevated transition-colors rounded-[var(--radius-badge)]">
+      <div className="flex items-center gap-3 px-4 py-3 hover:bg-bg-elevated dark:hover:bg-greys-700 transition-colors rounded-[var(--radius-badge)]">
         {team.badge_url ? (
           <Image
             src={team.badge_url}

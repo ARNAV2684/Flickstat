@@ -181,7 +181,7 @@ function Dossier({
         {row.slug && (
           <Link
             href={`/player/${row.slug}`}
-            className="shrink-0 cursor-pointer font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/45 transition-colors duration-150 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+            className="shrink-0 cursor-pointer font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/45 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
           >
             Profile <span aria-hidden="true">→</span>
           </Link>

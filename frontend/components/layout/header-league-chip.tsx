@@ -179,7 +179,7 @@ function DockedChip({
             <DropdownMenu.Content
               align="start"
               sideOffset={8}
-              className="z-60 min-w-60 rounded-xl border border-text-primary/8 bg-bg-card p-1 shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
+              className="z-60 min-w-60 rounded-xl border border-text-primary/8 bg-bg-card dark:bg-greys-800 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
             >
               <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/35">
                 League

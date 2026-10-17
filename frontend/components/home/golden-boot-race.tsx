@@ -187,7 +187,7 @@ export function GoldenBootRace({ scorers }: Props) {
       </div>
 
       {/* Bottom accent */}
-      <div className="h-0.5 bg-gradient-to-r from-transparent via-accent/35 to-transparent" />
+      <div className="h-0.5 bg-gradient-to-r from-transparent via-orange-200 dark:via-orange-500/35 to-transparent" />
     </div>
   );
 }

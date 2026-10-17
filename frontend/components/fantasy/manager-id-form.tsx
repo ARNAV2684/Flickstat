@@ -109,7 +109,7 @@ export function ManagerIdForm({ current }: { current: number | null }) {
       <p id="manager_id_help" className="text-[13px] leading-relaxed text-text-primary/40">
         Open your team on the FPL site and look at the address:{" "}
         <span className="font-mono text-text-primary/60">
-          /entry/<span className="text-accent">1234567</span>/
+          /entry/<span className="text-orange-500">1234567</span>/
         </span>{" "}
         — that number. Pasting the whole link works too.
       </p>

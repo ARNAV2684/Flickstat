@@ -101,7 +101,7 @@ export function FplManagerBar({ squad }: { squad: FplSquad }) {
         <span className="text-[13px] text-text-primary/40">
           {entry.player_first_name} {entry.player_last_name}
         </span>
-        <span className="ml-auto flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-accent/70">
+        <span className="ml-auto flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-orange-400 dark:text-orange-500/70">
           {live && (
             // A pulsing dot is the one place animation earns its keep here: it
             // says the numbers below will change on their own, which is the
@@ -159,7 +159,7 @@ export function FplManagerBar({ squad }: { squad: FplSquad }) {
               into it would put the two out of step with no visible cause.
               Shown beside it, in the accent, as the thing still to come. */}
           {pending > 0 && (
-            <span className="ml-1.5 text-[12px] font-bold text-accent">+{pending}</span>
+            <span className="ml-1.5 text-[12px] font-bold text-orange-500">+{pending}</span>
           )}
         </Stat>
         <Stat label="Total" value={String(summary.totalPoints)} />

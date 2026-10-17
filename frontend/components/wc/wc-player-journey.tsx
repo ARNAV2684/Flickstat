@@ -11,7 +11,7 @@ export function WcJourney({ journey }: { journey: WcPlayerJourney[] }) {
 
   return (
     <section>
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-[#FF4F38] mb-3">
+      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-3">
         World Cup journey
       </h2>
 

@@ -93,7 +93,7 @@ function FantasyPitch() {
   return (
     <main className="mx-auto max-w-lg px-4 py-14 md:max-w-5xl md:px-8">
       <div className="text-center">
-        <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[2.5px] text-accent/80">
+        <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[2.5px] text-orange-300 dark:text-orange-500/80">
           Fantasy
         </p>
         <h1 className="mb-3 text-[28px] font-black tracking-tight text-text-primary/90 md:text-[40px]">

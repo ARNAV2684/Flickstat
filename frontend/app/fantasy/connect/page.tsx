@@ -57,7 +57,7 @@ async function ConnectContent() {
 
       <div className="mx-auto max-w-sm">
         <div className="mb-7">
-          <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-accent/70">
+          <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-orange-400 dark:text-orange-500/70">
             Fantasy
           </p>
           <h1 className="text-[24px] font-black tracking-tight text-text-primary/90">

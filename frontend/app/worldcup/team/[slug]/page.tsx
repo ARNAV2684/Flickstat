@@ -90,7 +90,7 @@ export default async function WcTeamPage({ params }: PageProps) {
 
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4">
         <div className="flex items-center justify-between mb-4">
-          <BackLink className="inline-flex items-center gap-1 text-text-muted text-sm hover:text-accent transition-colors" />
+          <BackLink className="inline-flex items-center gap-1 text-text-muted text-sm hover:text-orange-500 transition-colors" />
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/2026_FIFA_World_Cup.svg" alt="" className="h-8 w-auto opacity-80" />

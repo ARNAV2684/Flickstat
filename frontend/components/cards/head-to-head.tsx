@@ -10,7 +10,7 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
   const bWins = card.valueB > card.valueA;
 
   return (
-    <div className="bg-bg-card rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06]">
+    <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06]">
       <p className="text-text-muted text-xs uppercase tracking-wider mb-4 text-center">
         {card.stat} &middot; Head to Head
       </p>
@@ -26,7 +26,7 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
               alt={card.playerA.name}
               width={48}
               height={48}
-              className="w-12 h-12 rounded-full object-cover bg-bg-elevated"
+              className="w-12 h-12 rounded-full object-cover bg-bg-elevated dark:bg-greys-700"
             />
           )}
           <p className="text-text-primary text-xs font-medium text-center">
@@ -52,7 +52,7 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
               alt={card.playerB.name}
               width={48}
               height={48}
-              className="w-12 h-12 rounded-full object-cover bg-bg-elevated"
+              className="w-12 h-12 rounded-full object-cover bg-bg-elevated dark:bg-greys-700"
             />
           )}
           <p className="text-text-primary text-xs font-medium text-center">

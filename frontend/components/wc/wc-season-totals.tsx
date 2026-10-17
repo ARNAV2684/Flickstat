@@ -154,7 +154,7 @@ export function WcSeasonTotals({ totals }: { totals: WcSeasonTotals }) {
 
   return (
     <section className="overflow-visible">
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-[#FF4F38] mb-4">
+      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-4">
         Season totals
       </h2>
       <div className="space-y-5 overflow-visible">

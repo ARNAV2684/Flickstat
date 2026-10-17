@@ -8,7 +8,7 @@ export function DidYouKnow({ card }: { card: DidYouKnowCard }) {
 
   return (
     <Link href={`/player/${slug}`}>
-      <div className="bg-bg-card rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06] hover:border-text-primary/[0.12] transition-colors">
+      <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06] hover:border-text-primary/[0.12] transition-colors">
         <p className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-2">
           Did you know?
         </p>
@@ -22,7 +22,7 @@ export function DidYouKnow({ card }: { card: DidYouKnowCard }) {
               alt={card.player.name}
               width={24}
               height={24}
-              className="w-6 h-6 rounded-full object-cover bg-bg-elevated"
+              className="w-6 h-6 rounded-full object-cover bg-bg-elevated dark:bg-greys-700"
             />
           )}
           <p className="text-text-muted text-xs">

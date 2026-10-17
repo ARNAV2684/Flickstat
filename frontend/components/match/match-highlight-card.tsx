@@ -42,7 +42,7 @@ export function MatchHighlightCard({ media }: Props) {
 
       {/* Right: label + meta */}
       <div className="min-w-0 flex-1">
-        <p className="font-mono text-[10px] uppercase tracking-[2px] text-accent/80">
+        <p className="font-mono text-[10px] uppercase tracking-[2px] text-orange-300 dark:text-orange-500/80">
           Watch Highlights ▸
         </p>
         <p className="mt-1 line-clamp-2 text-[13px] font-medium text-text-primary/85 md:text-sm">

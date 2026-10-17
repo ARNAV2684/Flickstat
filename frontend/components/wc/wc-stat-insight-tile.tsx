@@ -184,7 +184,7 @@ function StatInsightTile({
         }`}
       >
         {/* Accent dot — signals "tap for more" */}
-        <div className="absolute top-2 right-2 w-[5px] h-[5px] rounded-full bg-[#FF4F38] opacity-60" />
+        <div className="absolute top-2 right-2 w-[5px] h-[5px] rounded-full bg-orange-500 opacity-60" />
 
         <div className="font-mono text-[18px] font-black text-text-primary leading-none tabular-nums">
           {value}

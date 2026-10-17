@@ -56,7 +56,7 @@ export function DesktopSearchPill({
         aria-keyshortcuts="Control+K Meta+K"
         className={`group ml-2 flex items-center gap-2 h-9 w-56 lg:w-64 pl-3 pr-1.5 rounded-full border transition-colors ${
           isActive
-            ? "border-accent/40 bg-accent/[0.06]"
+            ? "border-orange-300 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/[0.06]"
             : "border-text-primary/[0.12] bg-text-primary/[0.03] hover:border-text-primary/[0.22] hover:bg-text-primary/[0.05]"
         }`}
       >

@@ -126,24 +126,25 @@ export function PassMapMobile(props: PassMapCardProps) {
       </div>
 
       {/* ── Filter chips ── */}
-      <ScrollFade className="flex gap-1.5 overflow-x-auto hide-scrollbar px-3.5 pb-2.5">
+      <ScrollFade className="flex gap-1.5 overflow-x-auto hide-scrollbar px-3.5 pb-2.5 mb-0">
         {m.chips.map((f) => {
           const on = m.filter === f.key;
           return (
             <button
               key={f.key}
               onClick={() => m.pickFilter(f.key)}
-              className={`flex-none flex items-center gap-1.5 px-[13px] py-2.5 rounded-full border transition-all duration-300 ${LAYER_CHIP_PRESS}`}
+              className={`flex-none flex items-baseline gap-1.5 px-[13px] py-2.5 rounded-full border transition-all duration-300 ${LAYER_CHIP_PRESS}`}
               style={layerChipStyle(on)}
             >
+              {/* Label and count share a baseline — see pass-map-desktop. */}
               <span
-                className="text-[11.5px] font-semibold leading-none whitespace-nowrap"
+                className="text-[12px] font-semibold leading-[15px] whitespace-nowrap"
                 style={{ ...outfit, color: on ? "#fff" : "rgba(255,255,255,0.4)" }}
               >
                 {f.label}
               </span>
               <span
-                className="font-mono text-[10px] font-extrabold"
+                className="font-mono text-[10px] font-extrabold leading-none"
                 style={{ color: on ? KEY_COL : "rgba(255,255,255,0.25)" }}
               >
                 {f.n}
@@ -155,7 +156,7 @@ export function PassMapMobile(props: PassMapCardProps) {
 
       {/* ── Match chips ── */}
       {m.matchOptions.length > 1 && (
-        <ScrollFade className="flex gap-[5px] overflow-x-auto hide-scrollbar px-3.5 pb-2.5">
+        <ScrollFade className="flex gap-[5px] overflow-x-auto hide-scrollbar px-3.5 pb-2.5 mb-0">
           {[
             {
               key: "all" as MatchSelection,
@@ -208,14 +209,14 @@ export function PassMapMobile(props: PassMapCardProps) {
                   </span>
                 ) : null}
                 <span
-                  className="text-[11px] font-semibold leading-none whitespace-nowrap"
+                  className="text-[12px] font-semibold leading-none whitespace-nowrap"
                   style={{ ...outfit, color: on ? "#fff" : "rgba(255,255,255,0.6)" }}
                 >
                   {o.label}
                 </span>
                 {o.venue && <VenueIcon venue={o.venue} on={on} size={16} />}
                 <span
-                  className="font-mono text-[9.5px] whitespace-nowrap"
+                  className="font-mono text-[10px] whitespace-nowrap"
                   style={{ color: on ? KEY_COL : "rgba(255,255,255,0.3)" }}
                 >
                   {o.sub}

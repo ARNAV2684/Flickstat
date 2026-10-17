@@ -1,6 +1,7 @@
 "use client";
 
 import { findTeam, isSameTeam, type TeamBadge } from "@/lib/utils/team-badge";
+import { VenueIcon } from "./venue-icon";
 
 export type { TeamBadge };
 
@@ -137,7 +138,7 @@ export function MatchFilterStrip({
         {/* ALL pill */}
         <button
           onClick={() => onChange("all")}
-          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-semibold border transition-all ${
+          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-all ${
             selected === "all"
               ? "bg-text-primary/[0.07] border-text-primary/[0.14] text-text-primary/65"
               : "bg-transparent border-text-primary/[0.06] text-text-primary/25 hover:text-text-primary/40"
@@ -153,42 +154,42 @@ export function MatchFilterStrip({
             <button
               key={m.key}
               onClick={() => onChange(isActive ? "all" : m.key)}
-              className={`shrink-0 inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all ${
+              className={`shrink-0 inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full text-[12px] font-semibold border transition-all ${
                 isActive
                   ? "bg-text-primary/[0.07] border-text-primary/[0.14] text-text-primary/65"
                   : "bg-transparent border-text-primary/[0.06] text-text-primary/25 hover:text-text-primary/40"
               }`}
             >
-              {/* Team badge */}
+              {/* Team badge — crest 20×20, venue icon 16×16: house sizes for
+                  filter chips (frontend/AGENTS.md). */}
               {m.badgeUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={m.badgeUrl}
                   alt={m.opponent}
-                  width={18}
-                  height={18}
+                  width={20}
+                  height={20}
                   // crossOrigin so html-to-image can serialize the
                   // match-filter badges into the shared PNG. Supabase
                   // Storage URL sends CORS; without this attribute the
                   // canvas becomes tainted and badges vanish from the
                   // export for player shot map / pass map / defensive.
                   crossOrigin="anonymous"
-                  className="object-contain shrink-0"
+                  className="w-5 h-5 object-contain shrink-0"
                 />
               ) : (
-                <span className="w-[18px] h-[18px] rounded-full bg-text-primary/10 flex items-center justify-center text-[8px] text-text-primary/40 shrink-0">
+                <span className="w-5 h-5 rounded-full bg-text-primary/10 flex items-center justify-center text-[8px] text-text-primary/40 shrink-0">
                   {m.opponent.charAt(0)}
                 </span>
               )}
               {/* Opponent short name + date */}
               <span className="flex flex-col items-start leading-tight">
-                <span className="whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   {m.opponentShort}
-                  {!neutralVenue && (
-                    <span className="text-text-primary/20 font-normal ml-1">({m.venue})</span>
-                  )}
+                  {/* Neutral fixtures (World Cup) have no home side to mark. */}
+                  {!neutralVenue && <VenueIcon venue={m.venue} on={isActive} size={16} />}
                 </span>
-                <span className="text-[7px] text-text-primary/15 font-normal">{m.dateLabel}</span>
+                <span className="text-[10px] text-text-primary/15 font-normal">{m.dateLabel}</span>
               </span>
             </button>
           );

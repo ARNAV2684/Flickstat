@@ -368,17 +368,20 @@ export function OutcomeLegend({ model, chip }: { model: ShotMapModel; chip: bool
               className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{ background: l.fill, border: `1.5px solid ${l.stroke}` }}
             />
-            <span
-              className="font-mono text-[10px] uppercase tracking-[0.08em]"
-              style={{ color: on ? "rgba(var(--fs-ink-rgb),0.8)" : "rgba(var(--fs-ink-rgb),0.4)" }}
-            >
-              {l.label}
-            </span>
-            <span
-              className="font-mono font-extrabold text-[10px] tabular-nums"
-              style={{ color: "rgba(var(--fs-ink-rgb),0.55)" }}
-            >
-              {l.n}
+            {/* Baseline-aligned pair; the dot stays centred on the row. */}
+            <span className="flex items-baseline gap-1.5">
+              <span
+                className="font-mono text-[12px] uppercase tracking-[0.08em]"
+                style={{ color: on ? "rgba(var(--fs-ink-rgb),0.8)" : "rgba(var(--fs-ink-rgb),0.4)" }}
+              >
+                {l.label}
+              </span>
+              <span
+                className="font-mono font-extrabold text-[10px] tabular-nums"
+                style={{ color: "rgba(var(--fs-ink-rgb),0.55)" }}
+              >
+                {l.n}
+              </span>
             </span>
           </button>
         );
@@ -403,7 +406,7 @@ export function FilterPills({ model }: { model: ShotMapModel }) {
               setFilter(f);
               clearSelection();
             }}
-            className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.12em] px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap"
+            className="shrink-0 font-mono text-[12px] font-bold uppercase tracking-[0.12em] px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap"
             style={{
               color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.35)",
               background: on ? "rgba(var(--fs-ink-rgb),0.1)" : "transparent",
@@ -462,7 +465,7 @@ export function MatchChips({ model }: { model: ShotMapModel }) {
               />
             )}
             <span
-              className="text-[11px] font-semibold whitespace-nowrap"
+              className="text-[12px] font-semibold whitespace-nowrap"
               style={{ color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.6)" }}
             >
               {m.opponentShort}
@@ -470,7 +473,7 @@ export function MatchChips({ model }: { model: ShotMapModel }) {
             {/* Neutral fixtures (World Cup) have no home side to mark. */}
             {!neutralVenue && <VenueIcon venue={m.venue} on={on} size={16} />}
             <span
-              className="font-mono text-[9px] whitespace-nowrap"
+              className="font-mono text-[10px] whitespace-nowrap"
               style={{ color: on ? accent : "rgba(var(--fs-ink-rgb),0.3)" }}
             >
               {m.dateLabel}
@@ -496,7 +499,7 @@ export function ClearMatch({ model }: { model: ShotMapModel }) {
       className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full cursor-pointer"
       style={{ background: `${accent}1a`, border: `1px solid ${accent}4d` }}
     >
-      <span className="text-[11px] font-semibold whitespace-nowrap" style={{ color: "rgba(var(--fs-ink-rgb),0.95)" }}>
+      <span className="text-[12px] font-semibold whitespace-nowrap" style={{ color: "rgba(var(--fs-ink-rgb),0.95)" }}>
         Clear
       </span>
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round">

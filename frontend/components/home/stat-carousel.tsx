@@ -132,7 +132,7 @@ export function StatCarousel({ children }: Props) {
             <button
               onClick={handlePrev}
               disabled={!canScrollLeft}
-              className="hidden md:flex absolute -left-2 md:-left-7 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[4px] bg-[#FF4F38] items-center justify-center text-text-primary hover:bg-[#E0432F] transition-all duration-200 cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+              className="hidden md:flex absolute -left-2 md:-left-7 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[4px] bg-orange-500 items-center justify-center text-text-primary hover:bg-[#E0432F] transition-all duration-200 cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
               aria-label="Previous slide"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -142,7 +142,7 @@ export function StatCarousel({ children }: Props) {
             <button
               onClick={handleNext}
               disabled={!canScrollRight}
-              className="hidden md:flex absolute -right-2 md:-right-7 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[4px] bg-[#FF4F38] items-center justify-center text-text-primary hover:bg-[#E0432F] transition-all duration-200 cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+              className="hidden md:flex absolute -right-2 md:-right-7 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[4px] bg-orange-500 items-center justify-center text-text-primary hover:bg-[#E0432F] transition-all duration-200 cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
               aria-label="Next slide"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

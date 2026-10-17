@@ -34,7 +34,7 @@ export function ProfileAvatar({
         />
       ) : (
         <span
-          className="flex h-full w-full items-center justify-center bg-accent/15 font-semibold text-accent"
+          className="flex h-full w-full items-center justify-center bg-orange-100 dark:bg-orange-500/15 font-semibold text-orange-500"
           style={{ fontSize: Math.round(size * 0.42) }}
         >
           {initial}

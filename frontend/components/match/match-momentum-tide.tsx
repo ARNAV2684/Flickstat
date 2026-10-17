@@ -665,7 +665,7 @@ export function MatchMomentumTide({
       <div className="relative mt-4" style={{ perspective: "1400px", perspectiveOrigin: "50% 0%" }}>
         {/* Goal toast */}
         <div
-          className="mmt-toast pointer-events-none absolute left-1/2 top-2 z-10 flex items-center gap-2 whitespace-nowrap rounded-full border border-text-primary/10 bg-bg-elevated/95 px-3 py-2 shadow-xl"
+          className="mmt-toast pointer-events-none absolute left-1/2 top-2 z-10 flex items-center gap-2 whitespace-nowrap rounded-full border border-text-primary/10 bg-bg-elevated/95 dark:bg-greys-700/95 px-3 py-2 shadow-xl"
           style={{
             opacity: toast ? 1 : 0,
             transform: `translate(-50%, ${toast ? 0 : -12}px)`,
@@ -872,7 +872,7 @@ export function MatchMomentumTide({
             return (
               <div
                 key={`goal-${g.minute}-${g.who}-${i}`}
-                className="pointer-events-none absolute grid h-[26px] w-[26px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border bg-bg-primary"
+                className="pointer-events-none absolute grid h-[26px] w-[26px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border bg-bg-primary dark:bg-greys-900"
                 style={{
                   left: `${(rx(g.minute) / RW) * 100}%`,
                   top: g.side === "home" ? "17%" : "83%",
