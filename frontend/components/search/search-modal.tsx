@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { searchPlayers, searchTeams } from "@/lib/queries/search";
+import type { SearchResult, TeamSearchResult } from "@/lib/queries/search";
 import {
   SearchResultRow,
   playerRowItem,
@@ -170,10 +170,7 @@ export function SearchModal({
 
     timerRef.current = setTimeout(async () => {
       const seq = ++seqRef.current;
-      const [players, teams] = await Promise.all([
-        searchPlayers(q),
-        searchTeams(q),
-      ]);
+      const { players, teams } = await fetchSearch(q);
       // A slower, older request must not overwrite a newer one.
       if (seq !== seqRef.current) return;
       setResults({
@@ -423,4 +420,25 @@ function Hint({ keys, label }: { keys: string[]; label: string }) {
       {label}
     </span>
   );
+}
+
+/**
+ * Search through our own server, never Supabase from the browser: calling the
+ * RPCs from here meant shipping the database URL and key in this bundle. See
+ * app/api/search/route.ts. A failed request reads as no results, which is how
+ * the RPC errors were already treated.
+ */
+async function fetchSearch(
+  q: string,
+): Promise<{ players: SearchResult[]; teams: TeamSearchResult[] }> {
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+    if (!res.ok) return { players: [], teams: [] };
+    return (await res.json()) as {
+      players: SearchResult[];
+      teams: TeamSearchResult[];
+    };
+  } catch {
+    return { players: [], teams: [] };
+  }
 }

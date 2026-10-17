@@ -1,3 +1,9 @@
+// SERVER ONLY, ENFORCED. This client carries the Supabase URL and key, and any
+// "use client" file that imported it used to bundle both into the page's
+// JavaScript, where anyone could lift them and read the database directly,
+// skipping Vercel's bot protection. Importing this from client code now fails
+// the build. Browsers reach data through our own /api routes instead.
+import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

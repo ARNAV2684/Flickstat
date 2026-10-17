@@ -151,13 +151,13 @@ The Vercel firewall traffic log only retains **Live / Past Hour / Past Day**. Hi
 - **No country blocking** — §3.4.
 - **No rate limiting as the primary defence.** The scraper used many IPs making ~1 request each. Rate limiting catches the opposite shape (one IP, many requests) and would have done nothing.
 - **No Log-mode staging for Bot Protection.** Evidence was strong enough, and Challenge (unlike Deny) gives a misidentified human a way through.
-- **Door 2 was left open.** `NEXT_PUBLIC_SUPABASE_ANON_KEY` ships in the browser bundle by design, and every table has anon-read RLS, so the data is directly queryable via PostgREST (`db_max_rows = 10000`). Nobody is doing this today, so closing it was not worth the risk. If it ever needs closing: 24 of 25 importers of `lib/supabase/client.ts` are already server-side; only `app/matches/matches-client.tsx` would need moving before anon could lose table reads and server reads switch to the service-role key. **Do not attempt casually — leaking the service key into client code is far worse than the problem.**
+- ~~**Door 2 was left open.**~~ **Closed in October 2026, see §9.** The key no longer ships in the browser and the anon role lost read access to the raw and bulk tables. It was done without the service-role swap this note warned about: the server still reads with the anon key, which is now simply never sent to a browser.
 
 ---
 
 ## 7. Open items
 
-- [ ] **ASN rule for Tencent Cloud and OVH.** Observed at 2.3k and 1.0k requests/day from hosting networks. Stage with `--action log` first, confirm in the Traffic tab, then move to Challenge. Not yet done.
+- [ ] **ASN rule for Tencent Cloud and OVH.** Superseded by the fuller list in §9.3, rule C. Observed at 2.3k and 1.0k requests/day from hosting networks. Stage with `--action log` first, confirm in the Traffic tab, then move to Challenge. Not yet done.
 - [ ] **Confirm AI crawlers are not being challenged** — §4.
 - [ ] **Confirm social preview cards still render** — §3.6.
 - [ ] **Watch Vercel image-optimisation usage.** `/_next/image` was the single most-requested path (1.6k/day). Cached HTML is free; image transformations are metered, so bots inflate that line specifically. Vercel does not bill for blocked or challenged requests, so this should fall.
@@ -168,3 +168,113 @@ The Vercel firewall traffic log only retains **Live / Past Hour / Past Day**. Hi
 
 - **Supabase is on the Pro plan but Micro compute** — 60 connections, 256MB shared buffers, the same as free tier. Pro bought backups and no auto-pausing, not headroom. More headroom needs a compute add-on, not a plan change.
 - **The `anon` role has a 3-second `statement_timeout`** (`authenticated` and `authenticator` get 8s). The frontend reads as `anon`, so every page query has a 3s budget. Timing a query over the Supabase MCP runs it as `service_role`, which has **no** timeout — a query can look comfortable there and still fail in production.
+
+---
+
+## 9. October 2026: closing the database door, and making scraping expensive
+
+**Why.** On 2026-10-17 Vercel Analytics showed 36% of visitors on GNU/Linux
+(real desktop Linux is about 4%), 78% desktop, and one hour with a sudden spike of
+~28 "visitors". Those ran JavaScript, so they were headless browsers that passed
+the Challenge. Supabase logs for the same 24 hours showed ~15,000 page renders'
+worth of server queries against 172 counted page views, and one query touching
+2,615 different World Cup players in a day. Nobody was calling Supabase directly,
+but anyone could have: the URL and anon key were in the page's JavaScript and the
+anon role could read every table, including the 310 MB club event table.
+
+### 9.1 What is in the code (branch `azeem/scrape-hardening`)
+
+| Change | Where |
+|---|---|
+| **The Supabase key no longer reaches the browser.** Search, the matches calendar, recent searches and the five World Cup live widgets now go through our own routes and server actions. `lib/supabase/browser.ts` is deleted. | `app/api/search`, `app/api/matches`, `app/api/wc/live`, `app/api/wc/lineup`, `components/search/recent-searches-actions.ts` |
+| **It cannot come back by accident.** Every Supabase client module starts with `import "server-only"`, so importing one from a `"use client"` file fails the build. | `lib/supabase/*.ts`, `lib/queries/search.ts` |
+| **The anon role lost read access to the raw and bulk data** (98 readable tables and views down to 45) and lost every write grant. Eight read-only functions over raw data now run as owner, so the pages behind them still work. Dry-run tested under `set role anon` before applying. | `supabase/migrations/0143_lock_down_public_key.sql` |
+| **Scripted user agents are denied** at the edge: HeadlessChrome, PhantomJS, python-requests/urllib/httpx, aiohttp, Scrapy, Go-http-client, node-fetch, undici, axios, libwww-perl, Wget, curl, HTTrack. Requests carrying an `Authorization` header are exempt, which keeps the revalidate pipeline working whatever the rule order. | `frontend/vercel.json` |
+| **A trap link.** `/stats-export` is linked invisibly from the footer and disallowed in `robots.txt`. Only a script that follows every href and ignores robots.txt ever requests it. The route logs the hit and returns 404; the ban is rule A below. | `components/layout/footer.tsx`, `app/stats-export/route.ts`, `app/robots.ts` |
+| **Site-wide queries use the shared remote cache** (`"use cache: remote"`) instead of per-instance memory, so a crawler spinning up new server instances no longer refetches them on each one. | search suggestions, competitions, upcoming fixtures, WC groups, WC upcoming fixtures |
+
+The live widgets used to hold one Realtime socket per viewer. They now poll, but
+every live route sends a short `s-maxage`, so the CDN answers all viewers of a
+match from one database read every 2 to 5 seconds.
+
+**Gotcha for future work:** a new table is still readable by anon by default
+(pages expect that), but **a new raw or bulk table should be locked the way 0143
+locks them**, and nothing in a `"use client"` file may build a Supabase client.
+If a page goes empty after a new migration, check the grant before the query.
+
+### 9.2 What `vercel.json` cannot do
+
+Vercel only supports `deny` and `challenge` in `vercel.json`, matched on headers,
+cookies, host and query. **Rate limits, ASN conditions and timed (persistent)
+bans exist only in the dashboard.** Those are rules A to C below. Per Vercel's
+own guidance, create each with action **Log** first, watch the Traffic tab for a
+day, then switch to the real action.
+
+### 9.3 Dashboard rules to add (Firewall, then Configure)
+
+Order matters. Keep the existing `Allow authenticated revalidate pipeline`
+bypass **first**.
+
+**A. Scraper trap, timed ban** (persistent actions need the Pro plan)
+- If **Request Path** equals `/stats-export`
+- Then **Deny**, for **1 hour**
+
+**B. Page crawling rate limit.** A backstop, not the main defence: §6 notes the
+August scraper used many IPs at about one request each, which no rate limit
+catches.
+- If **Request Path** matches `^/(player|team|match|worldcup|compare)/`
+- AND header `next-router-prefetch` is **missing**
+- AND header `rsc` is **missing**
+- Then **Rate Limit**: fixed window, **60 s**, **60 requests**, keyed by **IP**,
+  then **Deny** (429), for **10 minutes**
+
+The two header conditions matter. Next.js prefetches every visible link, so a
+real reader on a list page can send dozens of prefetch requests a minute; those
+carry `next-router-prefetch` or `rsc` and must not count. Start in Log mode and
+check Googlebot does not trip it before enabling.
+
+**C. Hosting networks (ASN).** Same principle as §3.5: name providers, never
+"is a datacentre".
+- If **ASN** is any of `16276` (OVH), `24940` (Hetzner), `14061` (DigitalOcean),
+  `63949` (Linode/Akamai), `132203` and `45090` (Tencent Cloud), `45102`
+  (Alibaba), `51167` (Contabo), `20473` (Vultr), `12876` (Scaleway), `9009`
+  (M247), `60781` and `16265` (Leaseweb)
+- Then **Challenge**, not Deny: a real person on a VPN exit can still pass
+
+**Never add** Google (15169), Microsoft (8075), Amazon (16509, 14618) or Oracle
+(31898). Googlebot and Bingbot crawl from the first two, Slack's and Discord's
+link previews and Vercel's own image optimiser run on AWS, and our pipeline VM
+is on Oracle.
+
+### 9.4 Rotate the old key (dashboard, after this PR is live)
+
+Taking the key out of the bundle does not un-leak the copies already out there.
+Every key that shipped before this release keeps working until it is replaced.
+**Do this only after the PR is deployed**, and in this order, or the pipeline
+stops:
+
+1. Supabase, Project Settings, **API Keys**: create a new **publishable** key and
+   a new **secret** key.
+2. Vercel env: set `NEXT_PUBLIC_SUPABASE_ANON_KEY` to the new **publishable** key
+   and redeploy. (The variable name is historical; the value is now only read on
+   the server.)
+3. Replace the **service-role** key everywhere the backend uses it with the new
+   **secret** key: GitHub Actions secrets (`SUPABASE_KEY`), the Oracle pipeline
+   VM, the relay VM, and any edge function secrets.
+4. Only then, in API Keys, **disable the legacy JWT keys**. That kills every copy
+   of the old anon key, and the old service-role key with it, which is why step 3
+   comes first.
+
+### 9.5 How to check it worked
+
+- **Key gone:** in production, open DevTools and search all JS sources for
+  `supabase.co`. Zero hits. (Verified in the local build output before merge.)
+- **Edge rule:** `curl -A "python-requests/2.31" https://www.flickstat.com/`
+  returns **403**, not the 429 challenge page.
+- **Remote cache:** a day after deploy, `get_competitions` in the Supabase edge
+  logs should run a handful of times rather than ~2,300. If it has not dropped,
+  Vercel is not supplying a remote handler and the directive behaves like plain
+  `"use cache"`, which is no worse than before.
+- **Pages still render:** the dry run covered the functions, but open a club
+  player page, a team page, a UCL match and a WC lineup once after deploy.
+- **Social cards:** paste a link into WhatsApp (§3.6).

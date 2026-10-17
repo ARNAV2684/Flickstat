@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/browser";
+import { usePolledJson } from "@/lib/use-polled-json";
 import { wcMatchHref, WC_THEME } from "@/lib/constants/wc";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { matchResult } from "@/lib/utils/match-result";
@@ -176,65 +175,27 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
           status: "live",
         }
       : null;
-  const [snap, setSnap] = useState<LiveSnap | null>(seed);
-  // Snapshot of the predict queue's HEAD — lets the card notice queue[0]
-  // kicking off and promote it to the featured slot in realtime.
-  const [q0Snap, setQ0Snap] = useState<LiveSnap | null>(null);
-  // Goal events for the DISPLAYED match (scorer lines under the score).
-  const [goals, setGoals] = useState<LiveGoal[]>([]);
 
   const lensMatchId = featured?.lensMatchId ?? null;
   const q0Id = featured?.predictQueue[0]?.lensMatchId ?? null;
 
-  useEffect(() => {
-    if (!lensMatchId) return;
-    const supabase = createClient();
-    let cancelled = false;
-
-    const ids = [lensMatchId, ...(q0Id ? [q0Id] : [])];
-    supabase
-      .from("wc_live_snapshots")
-      .select(
-        "lens_wc_match_id, home_score, away_score, penalty_home, penalty_away, minute, period, status",
-      )
-      .in("lens_wc_match_id", ids)
-      .then(({ data }) => {
-        if (cancelled) return;
-        for (const row of data ?? []) {
-          if (row.lens_wc_match_id === lensMatchId) setSnap(row as LiveSnap);
-          else if (row.lens_wc_match_id === q0Id) setQ0Snap(row as LiveSnap);
-        }
-      });
-
-    let channel = supabase.channel(`wc-featured-${lensMatchId}`).on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "wc_live_snapshots",
-        filter: `lens_wc_match_id=eq.${lensMatchId}`,
-      },
-      (payload) => setSnap(payload.new as LiveSnap),
-    );
-    if (q0Id) {
-      channel = channel.on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "wc_live_snapshots",
-          filter: `lens_wc_match_id=eq.${q0Id}`,
-        },
-        (payload) => setQ0Snap(payload.new as LiveSnap),
-      );
-    }
-    channel.subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
-  }, [lensMatchId, q0Id]);
+  // Snapshots for the featured match and the queue head, polled through our
+  // own route rather than Supabase Realtime so the browser never holds a
+  // database key (app/api/wc/live/route.ts). Every 20s while either is live,
+  // every two minutes otherwise to notice a kickoff.
+  const snaps = usePolledJson<{ snap?: (LiveSnap & { lens_wc_match_id: string })[] }>(
+    lensMatchId
+      ? `/api/wc/live?match=${lensMatchId}${q0Id ? `&also=${q0Id}` : ""}&parts=snap`
+      : null,
+    (d) => (d?.snap?.some((r) => r.status === "live") ? 20_000 : 120_000),
+  );
+  // The server-rendered seed covers the moment before the first poll lands.
+  const snap: LiveSnap | null =
+    snaps?.snap?.find((r) => r.lens_wc_match_id === lensMatchId) ?? seed;
+  // The predict queue's HEAD, so the card notices queue[0] kicking off and
+  // promotes it to the featured slot.
+  const q0Snap: LiveSnap | null =
+    snaps?.snap?.find((r) => r.lens_wc_match_id === q0Id) ?? null;
 
   const q0 = featured?.predictQueue[0] ?? null;
   const q1 = featured?.predictQueue[1] ?? null;
@@ -252,38 +213,14 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
   // so one read covers both a live match and the last finished result. The
   // relay delete-then-inserts the whole set each poll (a VAR-disallowed goal
   // self-corrects), so any change → refetch the list rather than diff payloads.
-  useEffect(() => {
-    if (!dispId) return;
-    const supabase = createClient();
-    let cancelled = false;
-
-    const loadGoals = () =>
-      supabase
-        .from("wc_live_events")
-        .select("minute, added_time, is_home, player, goal_type")
-        .eq("lens_wc_match_id", dispId)
-        .eq("type", "goal")
-        .order("minute", { ascending: true })
-        .then(({ data }) => {
-          if (!cancelled && data) setGoals(data as LiveGoal[]);
-        });
-    setGoals([]); // never show the previous match's scorers while switching
-    loadGoals();
-
-    const channel = supabase
-      .channel(`wc-featured-goals-${dispId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wc_live_events", filter: `lens_wc_match_id=eq.${dispId}` },
-        () => loadGoals(),
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
-  }, [dispId]);
+  const dispLive = (dispId === q0Id ? q0Snap : snap)?.status === "live";
+  const goalsPoll = usePolledJson<{ goals?: LiveGoal[] }>(
+    dispId ? `/api/wc/live?match=${dispId}&parts=goals` : null,
+    () => (dispLive ? 20_000 : 300_000),
+  );
+  // The hook resets on a url change, so the previous match's scorers never
+  // show while switching.
+  const goals = goalsPoll?.goals ?? [];
 
   if (!featured) return null;
 

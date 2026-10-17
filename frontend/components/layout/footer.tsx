@@ -77,6 +77,22 @@ export function Footer() {
           </p>
         </div>
       </div>
+      {/* A TRAP FOR SCRAPERS, NOT A LINK FOR PEOPLE. Hidden, out of the tab
+          order, hidden from screen readers, marked nofollow, and disallowed in
+          robots.txt, so no person, search engine or well-behaved crawler ever
+          requests it. Anything that does is a script following every href on
+          the page, and the firewall blocks its IP for an hour (see
+          docs/BOT_PROTECTION.md). Never point a real link at this path. */}
+      <Link
+        href="/stats-export"
+        prefetch={false}
+        rel="nofollow"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="hidden"
+      >
+        Full stats export
+      </Link>
     </footer>
   );
 }

@@ -1,4 +1,10 @@
-import { createClient } from "@/lib/supabase/browser";
+import {
+  clearRecentAction,
+  loadRecentAction,
+  recentOwnerAction,
+  saveRecentAction,
+} from "./recent-searches-actions";
+import { RECENT_MAX, isRowItem } from "./recent-item";
 import type { SearchRowItem } from "./search-result-row";
 
 /**
@@ -9,36 +15,24 @@ import type { SearchRowItem } from "./search-result-row";
  *     user id and private to that user by RLS. Nothing about a signed-in
  *     user's picks is written to localStorage.
  *
+ * The signed-in store is reached through server actions
+ * (recent-searches-actions.ts), so this file never needs a Supabase client
+ * and the database key never reaches the browser.
+ *
  * A device's localStorage list is not merged into the account on sign-in;
  * it simply comes back if the user signs out again.
  */
 
-export const RECENT_MAX = 7;
+export { RECENT_MAX };
 const RECENT_KEY = "fs-search-recent";
 
-/** Signed-in user id, or null. Session read only — RLS does the real check. */
+/** Signed-in user id, or null. The server reads it from the session cookie. */
 export async function getRecentOwner(): Promise<string | null> {
   try {
-    const { data } = await createClient().auth.getSession();
-    return data.session?.user.id ?? null;
+    return await recentOwnerAction();
   } catch {
     return null;
   }
-}
-
-/** Snapshots are client-written; drop anything that would not render safely. */
-function isRowItem(v: unknown): v is SearchRowItem {
-  if (!v || typeof v !== "object") return false;
-  const r = v as Partial<SearchRowItem>;
-  return (
-    (r.kind === "player" || r.kind === "team") &&
-    typeof r.id === "string" &&
-    typeof r.name === "string" &&
-    typeof r.href === "string" &&
-    r.href.startsWith("/") &&
-    !r.href.startsWith("//") &&
-    Array.isArray(r.subtitle)
-  );
 }
 
 export async function loadRecent(
@@ -54,23 +48,16 @@ export async function loadRecent(
     }
   }
 
-  const { data, error } = await createClient()
-    .from("search_recents")
-    .select("item")
-    .eq("user_id", owner)
-    .order("searched_at", { ascending: false })
-    .limit(RECENT_MAX);
-  if (error) {
-    console.error("loadRecent error:", error);
+  try {
+    return await loadRecentAction();
+  } catch {
     return [];
   }
-  return (data ?? []).map((r) => r.item).filter(isRowItem);
 }
 
 /**
  * Persist a pick. `next` is the full list after it (what localStorage
- * stores); the table only needs the one row — the upsert bumps searched_at
- * and a trigger trims to the newest RECENT_MAX.
+ * stores); the table only needs the one row.
  */
 export async function saveRecent(
   owner: string | null,
@@ -86,19 +73,11 @@ export async function saveRecent(
     return;
   }
 
-  const { error } = await createClient()
-    .from("search_recents")
-    .upsert(
-      {
-        user_id: owner,
-        kind: item.kind,
-        item_id: item.id,
-        item,
-        searched_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,kind,item_id" },
-    );
-  if (error) console.error("saveRecent error:", error);
+  try {
+    await saveRecentAction(item);
+  } catch {
+    // Recents are a convenience; a failed write must not break navigation.
+  }
 }
 
 export async function clearRecent(owner: string | null): Promise<void> {
@@ -111,9 +90,9 @@ export async function clearRecent(owner: string | null): Promise<void> {
     return;
   }
 
-  const { error } = await createClient()
-    .from("search_recents")
-    .delete()
-    .eq("user_id", owner);
-  if (error) console.error("clearRecent error:", error);
+  try {
+    await clearRecentAction();
+  } catch {
+    // See saveRecent.
+  }
 }
