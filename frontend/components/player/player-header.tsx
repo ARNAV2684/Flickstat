@@ -7,6 +7,7 @@ import worldCupColors from "@/color";
 import wcGroups from "@/lib/constants/wc/groups.json";
 import { WcPlayerBadges } from "@/components/wc/wc-player-badges";
 import { displayAge, displayHeight } from "@/lib/utils/player-bio";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
 
 // Map of normalized nationality → team badge URL, built once from the WC
 // groups data. Keyed by both normalized_name and a normalized country_name so
@@ -146,7 +147,7 @@ export function PlayerHeader({
                   alt={player.name}
                   width={80}
                   height={80}
-                  className="w-20 h-20 rounded-full object-cover bg-white/[0.04] border-2 border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.15)]"
+                  className="w-20 h-20 rounded-full object-cover bg-white/[0.04] border-2 border-white/20 shadow-[0_0_20px_rgba(255,255,255,)]"
                 />
               ) : (
                 <div className="w-20 h-20 rounded-full bg-white/[0.04] border-2 border-white/20 flex items-center justify-center text-white/40 text-2xl shadow-[0_0_20px_rgba(255,255,255,0.15)]">
@@ -216,12 +217,24 @@ export function PlayerHeader({
     );
   }
 
+  const photo = player.cutout_url ?? player.photo_url;
+
+  // Club header — "floodlight portrait". The cutout used to sit in an 80px
+  // disc tinted 4% white, which did nothing for it: a blue kit on a blue card
+  // simply disappeared. Here the player gets a full-height column on a
+  // NEUTRAL backdrop — the card's team colour is kept out from directly
+  // behind him — so the kit is separated by brightness rather than hue. The
+  // team colour comes back only as a faint glow behind the silhouette.
+  //
+  // Lifted for the glow: a near-black primary (Newcastle) would otherwise
+  // glow black on a dark backdrop, which is no glow at all.
+  const glow = lightenIfVisible(colour);
   return (
     <div
-      className="relative rounded-[var(--radius-card)] overflow-hidden p-5 pb-5"
+      className="relative grid min-h-[156px] grid-cols-[124px_minmax(0,1fr)] overflow-hidden rounded-[var(--radius-card)] sm:grid-cols-[168px_minmax(0,1fr)]"
       style={{
         border: `1px solid ${colour}28`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 32px ${colour}20, 0 0 60px ${colour}10`,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 32px ${colour}20`,
       }}
     >
       {/* ─── Layer 1: Solid team-colour base ─── */}
@@ -230,31 +243,22 @@ export function PlayerHeader({
         style={{ background: colour }}
       />
 
-      {/* ─── Layer 2: Dark glass overlay ─── */}
+      {/* ─── Layer 2: Dark glass overlay ───
+          Darker at the left than it was (0.55, not 0.40): the floodlight now
+          does the lifting behind the player, so the card itself can sit back. */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background: `linear-gradient(110deg,
-            rgba(10,10,15,0.40) 0%,
-            rgba(10,10,15,0.72) 28%,
-            rgba(10,10,15,0.88) 55%,
-            rgba(10,10,15,0.93) 100%
+            rgba(10,10,15,0.55) 0%,
+            rgba(10,10,15,0.78) 28%,
+            rgba(10,10,15,0.90) 55%,
+            rgba(10,10,15,0.94) 100%
           )`,
         }}
       />
 
-      {/* ─── Layer 3: Frost sheen ─── */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: `
-            radial-gradient(ellipse 60% 80% at 18% 0%, rgba(255,255,255,0.10) 0%, transparent 55%),
-            linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.01) 30%, transparent 60%)
-          `,
-        }}
-      />
-
-      {/* ─── Layer 4: Subtle grain for frosted feel ─── */}
+      {/* ─── Layer 3: Subtle grain for frosted feel ─── */}
       <div
         className="absolute inset-0 pointer-events-none opacity-[0.04] mix-blend-overlay"
         style={{
@@ -262,7 +266,7 @@ export function PlayerHeader({
         }}
       />
 
-      {/* ─── Layer 5: Bottom team colour glow line ─── */}
+      {/* ─── Layer 4: Bottom team colour glow line ─── */}
       <div
         className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
         style={{
@@ -270,98 +274,140 @@ export function PlayerHeader({
         }}
       />
 
-      {/* ─── Content ─── */}
-      <div className="relative flex items-start gap-4">
-        {/* Player photo */}
-        <div className="relative shrink-0">
-          {player.cutout_url || player.photo_url ? (
-            <Image
-              src={player.cutout_url ?? player.photo_url!}
-              alt={player.name}
-              width={80}
-              height={80}
-              className="w-20 h-20 rounded-full object-cover bg-white/[0.04] border-2"
+      {/* ─── Portrait column ─── */}
+      <div className="relative overflow-hidden">
+        {/* Neutral backdrop. Covers the team-colour wash for the whole
+            column, so what sits directly behind the player is a desaturated
+            grey whatever the club. Deliberately not faded into the card: a
+            fade let the team colour back in down one side of the player. */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{ background: "linear-gradient(180deg, #303134 0%, #1f2022 55%, #151617 100%)" }}
+        />
+        {photo ? (
+          // A stage the height of the card at rest, pinned to the bottom. The
+          // glow and the cutout share it, so when a long name wraps and the
+          // card grows, the glow stays on the player instead of drifting up
+          // the taller column to light nothing.
+          <div className="absolute inset-x-0 bottom-0 h-[156px]">
+            {/* Team-colour glow behind the silhouette — soft and low, a hint
+                of the club rather than a wash. Centred a little above the
+                middle, where head and shoulders land. */}
+            <div
+              className="absolute inset-0 pointer-events-none"
               style={{
-                borderColor: `${colour}50`,
-                boxShadow: `0 0 20px ${colour}30`,
+                background: `radial-gradient(ellipse 66% 62% at 50% 44%, ${glow}66 0%, ${glow}2e 46%, ${glow}00 78%)`,
               }}
             />
-          ) : (
+            {/* Anchored to the bottom edge so the shoulders run off the card
+                rather than floating in the column. */}
             <div
-              className="w-20 h-20 rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-2xl"
+              className="absolute inset-x-0 bottom-0 top-2.5 sm:inset-x-2"
+              // The first shadow is the glow proper: it follows the cutout's
+              // alpha edge, so it hugs the silhouette rather than a box.
               style={{
-                borderColor: `${colour}50`,
-                boxShadow: `0 0 20px ${colour}30`,
+                filter: `drop-shadow(0 0 14px ${glow}4d) drop-shadow(0 8px 16px rgba(0,0,0,0.45))`,
               }}
             >
-              {player.name.charAt(0)}
+              <Image
+                src={photo}
+                alt={player.name}
+                fill
+                sizes="(min-width: 640px) 168px, 124px"
+                // The largest image above the fold on a phone.
+                loading="eager"
+                fetchPriority="high"
+                className="object-contain object-bottom"
+              />
             </div>
-          )}
-          {player.badge_url && (
-            <Image
-              src={player.badge_url}
-              alt={player.team_name ?? ""}
-              width={28}
-              height={28}
-              className="absolute -bottom-1 -right-1 w-7 h-7"
-            />
-          )}
-        </div>
+          </div>
+        ) : (
+          // No photo is normal, not an error. No glow either — there is
+          // nothing for it to sit behind.
+          <div className="absolute inset-0 flex items-center justify-center text-[56px] font-extrabold text-white/25">
+            {player.name.charAt(0)}
+          </div>
+        )}
+        {/* Seats the portrait into the card's bottom edge. */}
+        <div
+          className="absolute inset-x-0 bottom-0 h-7 pointer-events-none"
+          style={{ background: "linear-gradient(0deg, rgba(10,10,15,0.55), transparent)" }}
+        />
+      </div>
 
-        {/* Name + meta */}
-        <div className="flex-1 min-w-0">
-          <h1 className="text-[22px] font-bold text-white truncate leading-tight">
-            {player.name}
-          </h1>
-          <p className="text-white/60 text-sm mt-1">
+      {/* ─── Name + meta ─── */}
+      <div className="relative flex min-w-0 flex-col justify-center border-l border-white/[0.06] px-4 py-[18px] sm:px-6 sm:py-[22px]">
+        {/* Club eyebrow — crest and name, above the player's own. */}
+        {player.team_name && (
+          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-white/35 sm:mb-2 sm:gap-2 sm:text-[16px] sm:tracking-[2px]">
+            {player.badge_url && (
+              <Image
+                src={player.badge_url}
+                alt=""
+                width={24}
+                height={24}
+                className="h-[18px] w-[18px] shrink-0 object-contain sm:h-[24px] sm:w-[24px]"
+              />
+            )}
             {player.team_slug ? (
               <Link
                 href={`/team/${player.team_slug}`}
-                className="hover:text-white/85 transition-colors"
+                className="min-w-0 transition-colors hover:text-white/70"
               >
                 {player.team_name}
               </Link>
             ) : (
-              player.team_name
+              <span className="min-w-0">{player.team_name}</span>
             )}
-            {player.position ? ` · ${player.position}` : ""}
           </p>
+        )}
 
-          {/* Meta line — nationality, age, height, market value inline */}
-          <p className="text-[13px] text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            {player.nationality && <span>{player.nationality}</span>}
-            {displayAge(player) != null && (
-              <>
-                <span className="text-white/20">·</span>
-                <span>{displayAge(player)} yrs</span>
-              </>
-            )}
-            {displayHeight(player) && (
-              <>
-                <span className="text-white/20">·</span>
-                <span>{displayHeight(player)}</span>
-              </>
-            )}
-            {player.market_value_tm && (
-              <>
-                <span className="text-white/20">·</span>
-                <span
-                  className="font-semibold tabular-nums"
-                  style={{
-                    color: colour,
-                    textShadow: `0 0 12px ${colour}60`,
-                  }}
-                >
-                  {formatMarketValue(player.market_value_tm)}
-                </span>
-              </>
-            )}
-            </p>
-        </div>
+        {/* Phone sizes sit a step below desktop: the text column is only
+            ~200px wide beside the 124px portrait, and desktop sizes wrapped
+            the eyebrow, the name and the meta line all at once. */}
+        <h1 className="text-[24px] font-extrabold leading-[1.1] tracking-[-0.01em] text-white sm:text-[30px]">
+          {player.name}
+        </h1>
+        {player.position && (
+          <p className="mt-1 text-[14px] text-white/60 sm:mt-1.5">
+            {player.position}
+          </p>
+        )}
+
+        {/* Meta line — nationality, age, height, market value inline */}
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-white/45 sm:mt-2.5 sm:text-[16px]">
+          {player.nationality && <span>{player.nationality}</span>}
+          {displayAge(player) != null && (
+            <>
+              <span className="text-white/20">·</span>
+              <span>{displayAge(player)} yrs</span>
+            </>
+          )}
+          {displayHeight(player) && (
+            <>
+              <span className="text-white/20">·</span>
+              <span>{displayHeight(player)}</span>
+            </>
+          )}
+          {player.market_value_tm && (
+            <>
+              <span className="text-white/20">·</span>
+              {/* Mixed towards white so a dark club colour (Newcastle's
+                  near-black) still reads on the dark glass. */}
+              <span
+                className="font-bold tabular-nums"
+                style={{ color: `color-mix(in oklch, ${colour} 55%, white)` }}
+              >
+                {formatMarketValue(player.market_value_tm)}
+              </span>
+            </>
+          )}
+        </p>
+
+        <Suspense fallback={null}>
+          <WcPlayerBadges player={player} />
+        </Suspense>
       </div>
-      <Suspense fallback={null}>
-        <WcPlayerBadges player={player} />
-      </Suspense>
     </div>
   );
 }

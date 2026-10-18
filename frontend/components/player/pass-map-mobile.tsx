@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import {
-  FAIL_COL,
   KEY_COL,
   LAYER_CHIP_PRESS,
   layerChipStyle,
@@ -26,15 +25,15 @@ import { ScrollFade } from "@/components/ui/scroll-fade";
    attack runs up the screen.
 
    A single thin pass is too small to tap reliably, so the first tap picks a
-   ZONE and a sheet slides up listing its passes as 44px rows. Tap a row or a
-   stroke and the sheet switches to that pass's details with prev/next. The
-   sheet only covers the bottom of the player's own half, so whatever you
-   picked stays in view.
+   ZONE, which selects its earliest pass. The detail card sits BELOW the pitch
+   in normal flow (it used to be an overlay sheet, which covered the lower
+   zones — exactly the ones you had just tapped). Prev/next chevrons step
+   through the zone's passes in minute order; tapping a stroke jumps to it.
    ═══════════════════════════════════════════════════════════ */
 
 const outfit = { fontFamily: "var(--font-outfit)" };
 
-/** Phone tap target — every interactive row and button in the sheet. */
+/** Phone tap target — every interactive button in the detail card. */
 const TAP = 44;
 
 export function PassMapMobile(props: PassMapCardProps) {
@@ -59,20 +58,32 @@ export function PassMapMobile(props: PassMapCardProps) {
     [m.selected, proj, accent],
   );
 
-  const sheetOpen = m.inZone || m.selected !== null;
-  const listMode = m.inZone && m.selected === null;
+  const sheetOpen = m.selected !== null;
 
   const hint = m.inZone
-    ? "Tap a pass or a row below"
+    ? "Tap a pass or use the arrows"
     : m.few
       ? "Tap a pass"
       : "Tap a zone";
 
-  /* The design's sheet lives at the bottom of a 390×844 phone frame, where it
-   * is always on screen. Here the card is one section of a long page, so the
-   * card's bottom edge — and with it the sheet — can sit below the fold when
-   * you tap a zone high up the pitch. Nudge it into view on open; `nearest`
-   * means it does nothing at all when the sheet is already visible. */
+  /* Zone tap → open the zone on its earliest pass, so the detail card (and its
+   * chevrons) is the only thing there is to look at. Tapping the open zone
+   * again closes it, which pickZone already handles. */
+  const openZone = (i: number, n: number) => {
+    if (!n) return;
+    const first =
+      m.zone === i
+        ? null
+        : m.layer
+            .filter((p) => p.cell === i)
+            .sort((a, b) => a.raw.minute - b.raw.minute)[0];
+    m.pickZone(i, n);
+    if (first) m.setSel(first.id);
+  };
+
+  /* The card is one section of a long page, so the detail card — now below
+   * the pitch — can sit under the fold when you tap a zone. Nudge it into view
+   * on open; `nearest` means it does nothing at all when it's already visible. */
   const sheetRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -247,7 +258,7 @@ export function PassMapMobile(props: PassMapCardProps) {
               stroke={c.stroke}
               strokeWidth={c.sw}
               style={{ cursor: c.n ? "pointer" : "default", transition: "fill 250ms ease" }}
-              onClick={() => m.pickZone(c.i, c.n)}
+              onClick={() => openZone(c.i, c.n)}
             />
           ))}
 
@@ -274,7 +285,9 @@ export function PassMapMobile(props: PassMapCardProps) {
             <g
               key={p.id}
               style={{ cursor: "pointer" }}
-              onClick={() => m.setSel(m.sel === p.id ? null : p.id)}
+              // Inside a zone a re-tap keeps the pass selected: deselecting
+              // would close the card, and the zone has no list to fall back to.
+              onClick={() => m.setSel(m.sel === p.id && !m.inZone ? null : p.id)}
             >
               {/* 22 units ≈ a finger's width at phone scale */}
               <line
@@ -316,7 +329,9 @@ export function PassMapMobile(props: PassMapCardProps) {
           36px tall) and, in the exported PNG only, the watermark at
           bottom-5 left-5. Without it the button sits on top of "Attack ▴"
           and the watermark covers the hint. */}
-      <div className="flex items-center justify-between px-4 pt-2.5 pb-12">
+      <div
+        className={`flex items-center justify-between px-4 pt-2.5 ${sheetOpen ? "pb-2.5" : "pb-12"}`}
+      >
         <span className="font-mono text-[10px] tracking-[1.2px] uppercase text-white/40">
           {hint}
         </span>
@@ -325,25 +340,14 @@ export function PassMapMobile(props: PassMapCardProps) {
         </span>
       </div>
 
-      {/* ── Bottom sheet ──
-          pb-14 rather than the design's 20px: Shareable's share button
-          (bottom-3 right-3, 36px) floats over this card at z-20, and at 20px
-          it lands on the "Next" button / the last pass row. The extra strip
-          keeps share reachable with a pass open, and gives the export
-          watermark (bottom-5 left-5) somewhere empty to sit. */}
+      {/* ── Pass detail card ──
+          In flow, below the pitch — never over it. The wrapper's pb-14 keeps
+          Shareable's share button (bottom-3 right-3, 36px) off the chevron
+          row, and gives the export watermark (bottom-5 left-5) somewhere
+          empty to sit. */}
       {sheetOpen && (
-        <div
-          ref={sheetRef}
-          className="absolute left-0 right-0 bottom-0 flex flex-col gap-2.5 px-4 pt-2 pb-14"
-          style={{
-            borderRadius: "20px 20px 0 0",
-            background: "#242122",
-            borderTop: "1px solid rgba(255,255,255,0.09)",
-            boxShadow: "0 -18px 40px rgba(0,0,0,0.55)",
-          }}
-        >
-          {/* Grab handle */}
-          <div className="self-center w-[38px] h-1 rounded bg-white/[0.18]" />
+        <div ref={sheetRef} className="px-3.5 pb-14">
+          <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-greys-800 border border-white/[0.09]">
 
           {/* ── Pass detail ── */}
           {m.selected && (
@@ -366,10 +370,10 @@ export function PassMapMobile(props: PassMapCardProps) {
                 </div>
                 <div className="flex-1" />
                 <button
-                  onClick={() => m.setSel(null)}
+                  onClick={m.clearZone}
                   aria-label="Close pass details"
                   className="rounded-full flex items-center justify-center bg-black/30 shrink-0"
-                  style={{ width: TAP, height: TAP }}
+                  style={{ width: 24, height: 24 }}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round">
                     <path d="M18 6 6 18M6 6l12 12" />
@@ -422,95 +426,31 @@ export function PassMapMobile(props: PassMapCardProps) {
               <div className="flex items-center gap-2 pt-0.5">
                 <button
                   onClick={() => m.step(-1)}
-                  className="flex-1 rounded-xl flex items-center justify-center gap-1.5 bg-white/[0.04] border border-white/[0.07]"
+                  aria-label="Previous pass"
+                  className="flex-1 rounded-xl flex items-center justify-center bg-white/[0.04] border border-white/[0.07]"
                   style={{ height: TAP }}
                 >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m15 18-6-6 6-6" />
                   </svg>
-                  <span className="text-[12px] font-semibold leading-none text-white/70" style={outfit}>
-                    Prev
-                  </span>
                 </button>
-                <span className="font-mono text-[10.5px] text-white/40 min-w-[48px] text-center">
+                <span className="font-mono text-[12px] text-white/50 min-w-[56px] text-center">
                   {m.navIndex + 1} / {m.shown.length}
                 </span>
                 <button
                   onClick={() => m.step(1)}
-                  className="flex-1 rounded-xl flex items-center justify-center gap-1.5 bg-white/[0.04] border border-white/[0.07]"
+                  aria-label="Next pass"
+                  className="flex-1 rounded-xl flex items-center justify-center bg-white/[0.04] border border-white/[0.07]"
                   style={{ height: TAP }}
                 >
-                  <span className="text-[12px] font-semibold leading-none text-white/70" style={outfit}>
-                    Next
-                  </span>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m9 18 6-6-6-6" />
                   </svg>
                 </button>
               </div>
             </>
           )}
-
-          {/* ── Zone pass list ── */}
-          {listMode && m.zoneInfo && (
-            <>
-              <div className="flex items-center gap-2.5">
-                <div className="flex flex-col gap-[3px] min-w-0">
-                  <span
-                    className="text-[15px] font-extrabold leading-none text-white/[0.92] truncate"
-                    style={outfit}
-                  >
-                    From {m.zoneInfo.name}
-                  </span>
-                  <span className="font-mono text-[10px] text-white/40 truncate">
-                    {m.zoneInfo.summary}
-                  </span>
-                </div>
-                <div className="flex-1" />
-                <button
-                  onClick={m.clearZone}
-                  aria-label="Close zone"
-                  className="rounded-full flex items-center justify-center bg-black/30 shrink-0"
-                  style={{ width: TAP, height: TAP }}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round">
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="flex flex-col max-h-[228px] overflow-y-auto hide-scrollbar">
-                {m.zoneRows.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => m.setSel(p.id)}
-                    className="grid items-center gap-2.5 px-1.5 border-b border-white/[0.04] text-left"
-                    style={{
-                      gridTemplateColumns: "34px 1fr 42px 10px",
-                      minHeight: TAP,
-                    }}
-                  >
-                    <span className="font-mono text-[11px] text-white/40">
-                      {p.raw.minute}&apos;
-                    </span>
-                    <span
-                      className="text-[12.5px] font-semibold leading-[1.2] text-white/[0.78] truncate"
-                      style={outfit}
-                    >
-                      {p.to}
-                    </span>
-                    <span className="font-mono text-[11px] text-right text-white/40">
-                      {Math.round(p.dist)} m
-                    </span>
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ background: p.keyP ? KEY_COL : p.ok ? accent : FAIL_COL }}
-                    />
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          </div>
         </div>
       )}
 

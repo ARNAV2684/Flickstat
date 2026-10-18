@@ -42,12 +42,45 @@ export function WeeklyPerformersSkeleton() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] md:grid-rows-[repeat(3,minmax(0,1fr))] md:h-[540px]">
-        <BentoSlot className="h-[280px] md:h-auto md:col-start-1 md:row-start-1 md:row-span-3" big />
-        <BentoSlot className="h-[130px] md:h-auto md:col-start-2 md:col-span-2 md:row-start-1" />
-        <BentoSlot className="h-[130px] md:h-auto md:col-start-2 md:row-start-2" />
-        <BentoSlot className="h-[130px] md:h-auto md:col-start-3 md:row-start-2" />
-        <BentoSlot className="h-[130px] md:h-auto md:col-start-2 md:col-span-2 md:row-start-3" />
+      {/* Phones: one <TopperMostMobileCard> plus the carousel's controls
+          (components/home/toppermost-mobile.tsx), not the stacked bento. */}
+      <div className="md:hidden">
+        <SkeletonCard className="p-4 flex flex-col gap-3.5">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-3 w-12 opacity-60" />
+          </div>
+          <Skeleton className="w-full rounded-xl opacity-40" style={{ aspectRatio: "360 / 220" }} />
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-12 w-12 rounded-full" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-24 opacity-60" />
+            </div>
+          </div>
+          <Skeleton className="h-[72px] w-full rounded-xl opacity-50" />
+        </SkeletonCard>
+        <div className="mt-3 flex items-center gap-2">
+          <Skeleton className="h-11 w-11 rounded-full" />
+          <div className="flex flex-1 flex-col items-center gap-1.5">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-2.5 w-12 opacity-60" />
+          </div>
+          <Skeleton className="h-11 w-11 rounded-full" />
+        </div>
+        <div className="mt-1 flex h-11 items-center gap-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-[3px] flex-1 rounded-full" />
+          ))}
+        </div>
+      </div>
+
+      <div className="hidden md:grid md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] md:grid-rows-[repeat(3,minmax(0,1fr))] md:h-[540px] gap-3">
+        <BentoSlot className="md:col-start-1 md:row-start-1 md:row-span-3" big />
+        <BentoSlot className="md:col-start-2 md:col-span-2 md:row-start-1" />
+        <BentoSlot className="md:col-start-2 md:row-start-2" />
+        <BentoSlot className="md:col-start-3 md:row-start-2" />
+        <BentoSlot className="md:col-start-2 md:col-span-2 md:row-start-3" />
       </div>
     </section>
   );
