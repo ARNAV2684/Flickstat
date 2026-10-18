@@ -458,8 +458,11 @@ export async function getFeaturedMatchSlug(): Promise<string | null> {
 
 /* ══════════════════════════════════════════════════════════════════════
    Gameweek stat-card leaders
-   Each RPC returns the single top performer from the last `lookbackDays`
-   days (default 7) of completed fixtures.
+   Each RPC returns the single top performer from the latest gameweek of
+   completed fixtures: the last run of consecutive match days, capped at
+   Fri-Mon (migration 0144). `lookbackDays` is still accepted but no longer
+   affects the window; it used to be an 8-day lookback that bled into the
+   previous round.
    ══════════════════════════════════════════════════════════════════════ */
 
 async function _getGameweekTopShooterCached(
