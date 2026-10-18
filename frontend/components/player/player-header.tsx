@@ -339,14 +339,14 @@ export function PlayerHeader({
       <div className="relative flex min-w-0 flex-col justify-center border-l border-white/[0.06] px-4 py-[18px] sm:px-6 sm:py-[22px]">
         {/* Club eyebrow — crest and name, above the player's own. */}
         {player.team_name && (
-          <p className="mb-2 flex items-center gap-2 font-mono text-[20px] font-bold uppercase tracking-[2px] text-white/35">
+          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-white/35 sm:mb-2 sm:gap-2 sm:text-[16px] sm:tracking-[2px]">
             {player.badge_url && (
               <Image
                 src={player.badge_url}
                 alt=""
                 width={24}
                 height={24}
-                className="h-[24px] w-[24px] shrink-0 object-contain"
+                className="h-[18px] w-[18px] shrink-0 object-contain sm:h-[24px] sm:w-[24px]"
               />
             )}
             {player.team_slug ? (
@@ -362,15 +362,20 @@ export function PlayerHeader({
           </p>
         )}
 
-        <h1 className="text-[30px] font-extrabold leading-[1.1] tracking-[-0.01em] text-white">
+        {/* Phone sizes sit a step below desktop: the text column is only
+            ~200px wide beside the 124px portrait, and desktop sizes wrapped
+            the eyebrow, the name and the meta line all at once. */}
+        <h1 className="text-[24px] font-extrabold leading-[1.1] tracking-[-0.01em] text-white sm:text-[30px]">
           {player.name}
         </h1>
         {player.position && (
-          <p className="mt-1.5 text-[20px] text-white/60">{player.position}</p>
+          <p className="mt-1 text-[14px] text-white/60 sm:mt-1.5">
+            {player.position}
+          </p>
         )}
 
         {/* Meta line — nationality, age, height, market value inline */}
-        <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[16px] text-white/45">
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-white/45 sm:mt-2.5 sm:text-[16px]">
           {player.nationality && <span>{player.nationality}</span>}
           {displayAge(player) != null && (
             <>
