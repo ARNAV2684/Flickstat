@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/browser";
+import { usePolledJson } from "@/lib/use-polled-json";
 
 /**
  * Live ball view. Renders a pitch with the ball's recent trajectory (the
@@ -44,13 +44,10 @@ const sy = (y: number) => (y / 100) * PH;
 
 // How long the marker takes to glide to a freshly-received position.
 const TWEEN_MS = 850;
-// Safety-net poll: we *check* every POLL_MS, but only actually hit the DB when
-// realtime has been silent for STALE_MS — so when realtime is healthy (the
-// normal case) the fallback never queries and adds ~zero load. It only fires
-// when a realtime frame is genuinely missed, keeping the ball fresh with no
-// manual refresh.
+// How often the widget asks /api/wc/live for the ball. The route's CDN window
+// is 2s, so this is at most one database read per match per 2s however many
+// people are watching.
 const POLL_MS = 3000;
-const STALE_MS = 5000;
 
 const SITUATION_LABEL: Record<string, string> = {
   safe: "In play",
@@ -139,7 +136,6 @@ export function WcLiveBall({
   homeColour = "#f5c518",
   awayColour = "#38bdf8",
 }: WcLiveBallProps) {
-  const [ball, setBall] = useState<BallData | null>(null);
   // Reduced-motion preference, the running state of the carrier figure, and the
   // direction it faces (set from the ball's travel direction each tick).
   const [reduced, setReduced] = useState(false);
@@ -155,75 +151,17 @@ export function WcLiveBall({
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
 
-  // ── Data: initial fetch + Realtime + a visibility-aware safety-net poll ──
-  useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-    // Timestamp of the last position we received (realtime OR poll). The poll
-    // uses it to stay idle while realtime is flowing.
-    let lastUpdate = 0;
-
-    const fetchBall = () =>
-      supabase
-        .from("wc_live_ball")
-        .select("coordinates, side, situation, commentary, minute")
-        .eq("lens_wc_match_id", lensMatchId)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (!cancelled && data) {
-            setBall(data as BallData);
-            lastUpdate = Date.now();
-          }
-        });
-
-    fetchBall();
-
-    const channel = supabase
-      .channel(`wc-ball-${lensMatchId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wc_live_ball", filter: `lens_wc_match_id=eq.${lensMatchId}` },
-        (payload) => {
-          setBall(payload.new as BallData);
-          lastUpdate = Date.now();
-        },
-      )
-      .subscribe();
-
-    // Adaptive safety-net poll: only queries when realtime has gone quiet
-    // (>STALE_MS) and the tab is visible — so it stays idle during healthy
-    // realtime and only steps in to cover a missed frame. No manual refresh.
-    let pollId: ReturnType<typeof setInterval> | undefined;
-    const startPoll = () => {
-      stopPoll();
-      pollId = setInterval(() => {
-        if (document.visibilityState === "visible" && Date.now() - lastUpdate > STALE_MS) {
-          fetchBall();
-        }
-      }, POLL_MS);
-    };
-    const stopPoll = () => {
-      if (pollId) clearInterval(pollId);
-      pollId = undefined;
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        fetchBall();
-        startPoll();
-      } else {
-        stopPoll();
-      }
-    };
-    startPoll();
-    document.addEventListener("visibilitychange", onVisibility);
-
-    return () => {
-      cancelled = true;
-      stopPoll();
-      document.removeEventListener("visibilitychange", onVisibility);
-      supabase.removeChannel(channel);
-    };
-  }, [lensMatchId]);
+  // ── Data: polled through our own route ──
+  // This used to be Supabase Realtime plus a safety-net poll, which needed
+  // the database key in the browser. It is now a plain poll of
+  // app/api/wc/live/route.ts every POLL_MS while the tab is visible; the
+  // route's 2-second CDN window means every viewer of a match shares one
+  // database read.
+  const polled = usePolledJson<{ ball?: BallData | null }>(
+    `/api/wc/live?match=${lensMatchId}&parts=ball`,
+    POLL_MS,
+  );
+  const ball = polled?.ball ?? null;
 
   // ── Motion: glide the marker toward the newest position each tick ──
   const coords = ball?.coordinates ?? [];

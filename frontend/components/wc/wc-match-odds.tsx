@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/browser";
+import { useState } from "react";
+import { usePolledJson } from "@/lib/use-polled-json";
 
 /**
  * Match odds island (pre-match / in-play page). Two tiers, both from BSD:
@@ -99,42 +99,19 @@ export function WcMatchOdds({
   homeColour,
   awayColour,
 }: WcMatchOddsProps) {
-  const [detailed, setDetailed] = useState<Detailed | null>(null);
-  const [consensus, setConsensus] = useState<Consensus | null>(null);
   const [showMore, setShowMore] = useState(false);
 
-  useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-    const apply = (row: { odds_json?: unknown; odds_detailed_json?: unknown } | null | undefined) => {
-      if (cancelled || !row) return;
-      const d = row.odds_detailed_json as Detailed | null;
-      if (d?.markets) setDetailed(d);
-      const c = (row.odds_json as { odds?: Consensus } | null)?.odds;
-      if (c) setConsensus(c);
-    };
-
-    supabase
-      .from("wc_odds_snapshots")
-      .select("odds_json, odds_detailed_json")
-      .eq("lens_wc_match_id", lensMatchId)
-      .maybeSingle()
-      .then(({ data }) => apply(data));
-
-    const channel = supabase
-      .channel(`wc-odds-${lensMatchId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wc_odds_snapshots", filter: `lens_wc_match_id=eq.${lensMatchId}` },
-        (payload) => apply(payload.new as { odds_json?: unknown; odds_detailed_json?: unknown }),
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
-  }, [lensMatchId]);
+  // Polled through our own route rather than Supabase Realtime, so the
+  // browser never holds a database key (app/api/wc/live/route.ts). Odds move
+  // slowly enough that once a minute loses nothing.
+  const live = usePolledJson<{
+    odds?: { odds_json?: unknown; odds_detailed_json?: unknown } | null;
+  }>(`/api/wc/live?match=${lensMatchId}&parts=odds`, 60_000);
+  const row = live?.odds ?? null;
+  const d = (row?.odds_detailed_json ?? null) as Detailed | null;
+  const detailed = d?.markets ? d : null;
+  const consensus =
+    (row?.odds_json as { odds?: Consensus } | null | undefined)?.odds ?? null;
 
   const m = detailed?.markets;
 

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/browser";
+import { usePolledJson } from "@/lib/use-polled-json";
 import { lineupLines } from "@/lib/wc/lineup-layout";
 
 /**
@@ -144,61 +143,15 @@ export function WcPrematchLineups({
   homeColour: string;
   awayColour: string;
 }) {
-  const [data, setData] = useState<Lineups | null>(null);
-
-  useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    async function fetchLineup(eid: number) {
-      const { data: rows } = await supabase.rpc("get_wc_predict_lineup", { p_event_id: eid });
-      if (cancelled || !rows) return;
-      const home: LP[] = [];
-      const away: LP[] = [];
-      let homeFormation: string | null = null;
-      let awayFormation: string | null = null;
-      for (const r of rows as LineupRpcRow[]) {
-        if (!r.name) continue;
-        const p: LP = { id: r.player_id, name: r.name, pos: r.pos, jersey: r.jersey };
-        if (r.is_home) {
-          home.push(p);
-          homeFormation = r.formation;
-        } else {
-          away.push(p);
-          awayFormation = r.formation;
-        }
-      }
-      if (home.length > 0 || away.length > 0) {
-        setData({ home, away, homeFormation, awayFormation });
-      }
-    }
-
-    (async () => {
-      const { data: m } = await supabase
-        .from("wc_matches")
-        .select("bsd_event_id")
-        .eq("match_no", matchNo)
-        .maybeSingle<{ bsd_event_id: number | null }>();
-      const eid = m?.bsd_event_id ?? null;
-      if (eid == null || cancelled) return;
-      await fetchLineup(eid);
-      // Lineups land ~90 min pre-KO — refetch when rows appear/change.
-      channel = supabase
-        .channel(`wc-lineup-${eid}`)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "wc_raw_bsd_lineups", filter: `bsd_event_id=eq.${eid}` },
-          () => fetchLineup(eid),
-        )
-        .subscribe();
-    })();
-
-    return () => {
-      cancelled = true;
-      if (channel) supabase.removeChannel(channel);
-    };
-  }, [matchNo]);
+  // Polled through our own route rather than Supabase Realtime, so the
+  // browser never holds a database key (app/api/wc/lineup/route.ts). Lineups
+  // land about 90 minutes before kickoff: check every minute until they do,
+  // then every five in case of a late change.
+  const rows = usePolledJson<LineupRpcRow[]>(
+    `/api/wc/lineup?match_no=${matchNo}`,
+    (r) => (r && r.length > 0 ? 300_000 : 60_000),
+  );
+  const data = toLineups(rows);
 
   if (!data || (data.home.length === 0 && data.away.length === 0)) return null;
 
@@ -257,4 +210,27 @@ export function WcPrematchLineups({
       </div>
     </section>
   );
+}
+
+/** Split the RPC rows into the two sides, as fetchLineup used to. */
+function toLineups(rows: LineupRpcRow[] | null): Lineups | null {
+  if (!rows) return null;
+  const home: LP[] = [];
+  const away: LP[] = [];
+  let homeFormation: string | null = null;
+  let awayFormation: string | null = null;
+  for (const r of rows) {
+    if (!r.name) continue;
+    const p: LP = { id: r.player_id, name: r.name, pos: r.pos, jersey: r.jersey };
+    if (r.is_home) {
+      home.push(p);
+      homeFormation = r.formation;
+    } else {
+      away.push(p);
+      awayFormation = r.formation;
+    }
+  }
+  return home.length > 0 || away.length > 0
+    ? { home, away, homeFormation, awayFormation }
+    : null;
 }
