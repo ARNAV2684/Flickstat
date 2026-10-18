@@ -52,7 +52,7 @@ export default function FplPage() {
         // the fold. svh, not vh, so mobile browser chrome doesn't overshoot.
         // Underscores are Tailwind's escape for the spaces calc() requires
         // around its `-` operator; `calc(100svh-var(…))` is invalid CSS.
-        className="min-h-[calc(100svh_-_var(--spacing-header))] bg-bg-primary md:min-h-[calc(100svh_-_var(--spacing-header-desktop))] dark:bg-bg-primary"
+        className="min-h-[calc(100svh_-_var(--spacing-header))] bg-bg-primary md:min-h-[calc(100svh_-_var(--spacing-header-desktop))] dark:bg-greys-900"
       >
         <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-8 px-4 py-12 text-center md:gap-10 md:py-16">
           <h1 className="sr-only">{HEADLINE}</h1>

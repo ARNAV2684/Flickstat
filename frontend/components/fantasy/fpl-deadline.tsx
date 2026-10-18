@@ -99,7 +99,7 @@ export function FplDeadline({ deadline }: { deadline: string }) {
   // down from zero — the squad is one refresh away and the user should know.
   if (view && t === null) {
     return (
-      <p className="text-[13.5px] font-semibold text-accent">
+      <p className="text-[13.5px] font-semibold text-orange-500">
         The deadline has passed — refresh to see your team.
       </p>
     );

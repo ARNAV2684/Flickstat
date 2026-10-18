@@ -12,7 +12,7 @@ export function Header() {
   // header together) owns the sticky positioning, so this always sits right
   // below whatever the ticker actually rendered (including nothing).
   return (
-    <header className="relative z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 backdrop-blur-md border-b border-bg-elevated">
+    <header className="relative z-50 flex items-center justify-between h-[var(--spacing-header)] md:h-[var(--spacing-header-desktop)] px-4 md:px-8 bg-bg-primary/80 dark:bg-greys-900/80 backdrop-blur-md border-b border-bg-elevated">
       {/* Logo + (on a league hub, once its switcher has scrolled under the
           header) the docked league chip. The chip renders nothing anywhere
           else, so this cluster is just the logo on every other page. */}
@@ -41,7 +41,7 @@ export function Header() {
         <Link
           href="/search"
           data-cursor="wrap"
-          className="flex md:hidden items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated transition-colors"
+          className="flex md:hidden items-center justify-center w-9 h-9 rounded-full hover:bg-bg-elevated dark:hover:bg-greys-700 transition-colors"
           aria-label="Search players"
         >
           <svg

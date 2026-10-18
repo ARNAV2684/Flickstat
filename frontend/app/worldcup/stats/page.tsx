@@ -31,7 +31,7 @@ export default async function WorldCupStatsPage() {
       <div className="mb-6 flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-accent"
+          className="inline-flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-orange-500"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
             <path

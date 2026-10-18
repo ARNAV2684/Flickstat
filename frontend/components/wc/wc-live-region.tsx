@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/browser";
+import { usePolledJson } from "@/lib/use-polled-json";
 
 /**
  * Live match region (A3). Renders nothing until the relay writes a snapshot,
@@ -62,74 +61,19 @@ function num(s: Stats | null, key: string): number | null {
 }
 
 export function WcLiveRegion({ lensMatchId, homeName, awayName }: WcLiveRegionProps) {
-  const [snap, setSnap] = useState<LiveSnap | null>(null);
-  const [odds, setOdds] = useState<Odds | null>(null);
-  const [goals, setGoals] = useState<LiveGoal[]>([]);
-
-  useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-
-    // initial fetch
-    supabase
-      .from("wc_live_snapshots")
-      .select("*")
-      .eq("lens_wc_match_id", lensMatchId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled && data) setSnap(data as LiveSnap);
-      });
-    supabase
-      .from("wc_odds_snapshots")
-      .select("odds_json")
-      .eq("lens_wc_match_id", lensMatchId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled && data?.odds_json) setOdds(data.odds_json as Odds);
-      });
-
-    // Goal scorers (the live timeline is delete-then-inserted each poll, so
-    // re-fetch the whole goal list on any change rather than diffing payloads).
-    const loadGoals = () =>
-      supabase
-        .from("wc_live_events")
-        .select("minute, added_time, is_home, player, goal_type")
-        .eq("lens_wc_match_id", lensMatchId)
-        .eq("type", "goal")
-        .order("minute", { ascending: true })
-        .then(({ data }) => {
-          if (!cancelled && data) setGoals(data as LiveGoal[]);
-        });
-    loadGoals();
-
-    // realtime
-    const channel = supabase
-      .channel(`wc-live-${lensMatchId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wc_live_snapshots", filter: `lens_wc_match_id=eq.${lensMatchId}` },
-        (payload) => setSnap(payload.new as LiveSnap),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wc_odds_snapshots", filter: `lens_wc_match_id=eq.${lensMatchId}` },
-        (payload) => {
-          const next = (payload.new as { odds_json?: Odds }).odds_json;
-          if (next) setOdds(next);
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wc_live_events", filter: `lens_wc_match_id=eq.${lensMatchId}` },
-        () => loadGoals(),
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
-  }, [lensMatchId]);
+  // Polled through our own route rather than Supabase Realtime, so the
+  // browser never holds a database key (app/api/wc/live/route.ts). Every 15s
+  // while the match is live, once a minute otherwise to notice kickoff.
+  const live = usePolledJson<{
+    snap?: LiveSnap[];
+    odds?: { odds_json?: Odds | null } | null;
+    goals?: LiveGoal[];
+  }>(`/api/wc/live?match=${lensMatchId}&parts=snap,odds,goals`, (d) =>
+    d?.snap?.[0]?.status === "live" ? 15_000 : 60_000,
+  );
+  const snap = live?.snap?.[0] ?? null;
+  const odds = live?.odds?.odds_json ?? null;
+  const goals = live?.goals ?? [];
 
   // Nothing to show until the match is actually in play.
   if (!snap || snap.status === "notstarted") return null;

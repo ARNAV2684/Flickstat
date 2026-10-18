@@ -118,7 +118,7 @@ export function MediaGrid({ media, teamColour }: Props) {
               </span>
               {/* Shorts marker — 9:16 video shown letterboxed in 16:9 frame */}
               {m.aspect === "9:16" && (
-                <span className="absolute top-1.5 left-1.5 rounded bg-accent/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-black uppercase tracking-wider">
+                <span className="absolute top-1.5 left-1.5 rounded bg-orange-400 dark:bg-orange-500/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-black uppercase tracking-wider">
                   Short
                 </span>
               )}

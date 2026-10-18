@@ -287,7 +287,7 @@ export function TeamChanceCreation({
               </span>
               <Link
                 href={`/match/${data.matches[picked.m]?.match_slug ?? ""}`}
-                className="self-start font-mono text-[9.5px] uppercase tracking-[0.12em] text-accent hover:underline"
+                className="self-start font-mono text-[9.5px] uppercase tracking-[0.12em] text-orange-500 hover:underline"
               >
                 Match story
               </Link>

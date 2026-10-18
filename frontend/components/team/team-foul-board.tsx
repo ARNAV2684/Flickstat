@@ -268,7 +268,7 @@ export function TeamFoulBoard({
           {!shown.is_focus && (
             <Link
               href={`/team/${shown.normalized_name.replace(/ /g, "-")}`}
-              className="self-start font-mono text-[9.5px] uppercase tracking-[0.12em] text-accent hover:underline"
+              className="self-start font-mono text-[9.5px] uppercase tracking-[0.12em] text-orange-500 hover:underline"
             >
               Open {shown.name}
             </Link>

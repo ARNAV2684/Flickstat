@@ -30,7 +30,7 @@ export function FplRetryButton() {
       type="button"
       disabled={pending}
       onClick={() => startTransition(() => router.refresh())}
-      className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-text-primary px-5 py-2.5 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-60"
+      className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-text-primary px-5 py-2.5 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-wait disabled:opacity-60"
     >
       <RotateCw aria-hidden="true" className={`size-4 ${pending ? "animate-spin" : ""}`} />
       {pending ? "Retrying…" : "Try again"}

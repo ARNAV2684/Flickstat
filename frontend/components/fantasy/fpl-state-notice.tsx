@@ -43,7 +43,7 @@ export function FplStateNotice({
     <section className="mx-auto max-w-md px-4 py-10 text-center md:py-16">
       <p
         className={`mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[2.5px] ${
-          variant === "alert" ? "text-result-loss/80" : "text-accent/70"
+          variant === "alert" ? "text-result-loss/80" : "text-orange-400 dark:text-orange-500/70"
         }`}
       >
         {eyebrow}
@@ -62,7 +62,7 @@ export function FplStateNotice({
       {cta && (
         <Link
           href={cta.href}
-          className="mt-6 inline-block cursor-pointer rounded-lg bg-text-primary px-5 py-2.5 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="mt-6 inline-block cursor-pointer rounded-lg bg-text-primary px-5 py-2.5 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
         >
           {cta.label}
         </Link>

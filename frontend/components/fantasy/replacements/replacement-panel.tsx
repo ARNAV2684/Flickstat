@@ -91,7 +91,7 @@ export function FplReplacementPanel({
           {outgoing.slug && (
             <Link
               href={`/player/${outgoing.slug}`}
-              className="mt-1.5 inline-flex cursor-pointer items-center gap-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-text-primary/45 transition-colors duration-150 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+              className="mt-1.5 inline-flex cursor-pointer items-center gap-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-text-primary/45 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
             >
               View profile
               <span aria-hidden="true">→</span>

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(HeadlessChrome|PhantomJS|python-requests|python-urllib|python-httpx|aiohttp|Scrapy|Go-http-client|node-fetch|undici|axios|libwww-perl|Wget|curl|HTTrack).*"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "authorization"
+        }
+      ],
+      "mitigate": {
+        "action": "deny"
+      }
+    }
+  ]
+}

@@ -134,7 +134,7 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
 
   return (
     <section>
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-[#FF4F38] mb-3">
+      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-3">
         Club season form
       </h2>
 

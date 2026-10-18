@@ -163,7 +163,7 @@ export function FeatureCard({ card }: { card: BentoCardData }) {
   return (
     <CardShell colour={colour} className="min-h-[240px] md:min-h-0">
       <div className="flex items-center justify-between gap-2 px-4 pt-4">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-accent">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-orange-500">
           {VARIANT_CONFIG[variant].tag}
         </p>
       </div>

@@ -24,6 +24,82 @@ The one standing exception is `<canvas>` drawing (e.g.
 properties — that code takes hex literals as props but comments that they
 must be kept in sync with the `globals.css` values.
 
+## Greys
+
+The project has **one** grey scale, defined in `app/globals.css` as
+`--color-greys-*`:
+
+| Step | Hex | Step | Hex |
+|---|---|---|---|
+| `50` | `#fafafa` | `500` | `#727272` |
+| `100` | `#f5f5f5` | `600` | `#535353` |
+| `200` | `#e6e6e6` | `700` | `#474747` |
+| `300` | `#d3d3d3` | `800` | `#272727` |
+| `400` | `#a3a3a3` | `900` | `#1a1a1a` |
+| | | `950` | `#0b0b0b` |
+
+**Every grey must come from this scale, through its generated Tailwind
+classes** — `bg-greys-700`, `text-greys-400`, `border-greys-800`,
+`fill-greys-500`, with an opacity modifier where needed (`bg-greys-900/80`).
+Strictly:
+
+- **No hex or rgb grey literals** — not in an arbitrary class
+  (`bg-[#0a0a0a]`, `text-[#888]`), not in an inline `style`, not in a prop.
+- **No Tailwind built-in grey palettes** — `neutral-*`, `zinc-*`, `gray-*`,
+  `slate-*`, `stone-*`.
+- **No new grey tokens and no new steps.** If none of the eleven fits, pick the
+  nearest one; do not add a twelfth or reach for an in-between hex.
+
+Older code still carries hardcoded greys (`#0a0a0a`, `#0a0a0f`, `#141418`,
+`bg-neutral-900`, …). That is legacy awaiting migration, not a pattern to copy
+— do not reproduce it in new or edited code, and do not mass-migrate it unless
+asked.
+
+The one standing exception is the same as for league colours: code that cannot
+read a class or a CSS custom property (`<canvas>` drawing, the `app/api/og/*`
+image routes). There, use the hex of a step from the table above — never a grey
+that is not on the scale.
+
+## Oranges
+
+The project has **one** coral/orange scale, defined in `app/globals.css` as
+`--color-orange-*`. It is built around the brand accent: `orange-500` is
+`#ff4f38`, the same value as the `accent` token.
+
+| Step | Hex | Step | Hex |
+|---|---|---|---|
+| `50` | `#fff3f1` | `500` | `#ff4f38` |
+| `100` | `#ffe3df` | `600` | `#ed2e15` |
+| `200` | `#ffccc5` | `700` | `#c8230d` |
+| `300` | `#ffa89d` | `800` | `#a5200f` |
+| `400` | `#ff7664` | `900` | `#882114` |
+| | | `950` | `#4b0c04` |
+
+**Every coral or orange must come from this scale, through its generated
+Tailwind classes** — `text-orange-300`, `bg-orange-900`, `border-orange-500`,
+`fill-orange-400`, with an opacity modifier where needed (`bg-orange-500/10`).
+Strictly:
+
+- **No hex or rgb coral/orange literals** — not in an arbitrary class
+  (`bg-[#FF4F38]`, `text-[#E0432F]`), not in an inline `style`, not in a prop.
+- **No new orange tokens and no new steps.** If none of the eleven fits, pick
+  the nearest one.
+- **This scale replaces Tailwind's built-in `orange-*`.** The class names are
+  the same but the values are ours — `bg-orange-500` is `#ff4f38`, not
+  Tailwind's orange. Do not expect the stock palette.
+- **In new code, write `orange-500` rather than `accent`.** The existing
+  `text-accent` / `bg-accent` / `outline-accent` classes render the same
+  colour and still work; they are simply the older name for it.
+
+Older code still carries hardcoded corals and oranges (`#FF4F38`, `#E0432F`,
+`#F0584A`, `#FF7F50`, `rgba(255,79,56,…)`, …). That is legacy awaiting
+migration, not a pattern to copy — do not reproduce it in new or edited code,
+and do not mass-migrate it unless asked.
+
+The standing exception is the same as for greys and league colours: code that
+cannot read a class or a CSS custom property (`<canvas>` drawing, the
+`app/api/og/*` image routes) uses the hex of a step from the table above.
+
 ## Match filter chips — icon sizes
 
 In the match filter chips (the per-fixture tags under the pass map, shot map

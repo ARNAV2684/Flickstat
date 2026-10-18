@@ -44,7 +44,7 @@ export default function PrivacyPage() {
           why, and the choices you have. Questions? Email us at{" "}
           <a
             href="mailto:flickstat@gmail.com"
-            className="text-accent hover:underline"
+            className="text-orange-500 hover:underline"
           >
             flickstat@gmail.com
           </a>
@@ -82,7 +82,7 @@ export default function PrivacyPage() {
             href="https://adssettings.google.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent hover:underline"
+            className="text-orange-500 hover:underline"
           >
             Google Ads Settings
           </a>
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
             href="https://www.aboutads.info/choices"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent hover:underline"
+            className="text-orange-500 hover:underline"
           >
             aboutads.info
           </a>
@@ -106,7 +106,7 @@ export default function PrivacyPage() {
             href="https://policies.google.com/technologies/partner-sites"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent hover:underline"
+            className="text-orange-500 hover:underline"
           >
             policies.google.com/technologies/partner-sites
           </a>
@@ -137,7 +137,7 @@ export default function PrivacyPage() {
           entirely. Email{" "}
           <a
             href="mailto:flickstat@gmail.com"
-            className="text-accent hover:underline"
+            className="text-orange-500 hover:underline"
           >
             flickstat@gmail.com
           </a>{" "}

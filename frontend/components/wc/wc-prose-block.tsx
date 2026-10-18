@@ -82,7 +82,7 @@ export function WcProseBlock({
 
       <button
         onClick={() => setExpanded((v) => !v)}
-        className="group relative mt-2.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[1.5px] text-accent/75 transition-colors hover:text-accent"
+        className="group relative mt-2.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[1.5px] text-orange-400 dark:text-orange-500/75 transition-colors hover:text-orange-500 dark:hover:text-orange-500"
       >
         {expanded ? "Show less" : expandLabel}
         <svg

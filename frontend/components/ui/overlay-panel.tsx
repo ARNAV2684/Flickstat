@@ -737,7 +737,7 @@ export function OverlayPanel({
           zIndex: panelZ,
           ...(side === "bottom" ? { height } : { width }),
         }}
-        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-transform duration-220 ease-out motion-reduce:transition-none pb-[env(safe-area-inset-bottom)] ${
+        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-transform duration-220 ease-out motion-reduce:transition-none pb-[env(safe-area-inset-bottom)] ${
           entered ? opened : closed
         } ${className}`}
       >

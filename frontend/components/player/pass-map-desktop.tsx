@@ -362,11 +362,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
             {m.inZone && (
               <button
                 onClick={m.clearZone}
-                className="flex-none flex items-center gap-1.5 px-2.5 py-[5px] rounded-full"
-                style={{
-                  background: "rgba(255,79,56,0.1)",
-                  border: "1px solid rgba(255,79,56,0.3)",
-                }}
+                className="flex-none flex items-center gap-1.5 px-2.5 py-[5px] rounded-full border border-orange-500/30 bg-orange-500/10"
               >
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={KEY_COL} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                   <path d="m15 18-6-6 6-6" />
@@ -387,23 +383,22 @@ export function PassMapDesktop(props: PassMapCardProps) {
         <div className="border-l border-white/[0.05] px-4 py-3.5 pb-14 flex flex-col gap-3.5">
           {/* Selection card */}
           <div
-            className="rounded-[10px] border px-[10px] py-3 flex flex-col gap-[9px] min-h-[170px]"
-            style={{
-              borderColor: m.selected
+            className={`rounded-[10px] border px-[10px] py-3 flex flex-col gap-[9px] min-h-[170px] ${
+              m.selected
                 ? m.selected.keyP
-                  ? "rgba(255,79,56,0.3)"
+                  ? "border-orange-800 bg-orange-500/5"
                   : m.selected.ok
-                    ? withAlpha(accent, 0.28)
-                    : "rgba(255,255,255,0.08)"
-                : "rgba(255,255,255,0.05)",
-              background: m.selected
-                ? m.selected.keyP
-                  ? "rgba(255,79,56,0.05)"
-                  : m.selected.ok
-                    ? withAlpha(accent, 0.07)
-                    : "rgba(255,255,255,0.015)"
-                : "rgba(255,255,255,0.012)",
-            }}
+                    ? ""
+                    : "border-greys-600 bg-greys-700"
+                : "border-greys-600/70 bg-greys-700/70"
+            }`}
+            // A completed pass takes the team colour, which is only known at
+            // runtime — the one state a class cannot express.
+            style={
+              m.selected && !m.selected.keyP && m.selected.ok
+                ? { borderColor: withAlpha(accent, 0.28), background: withAlpha(accent, 0.07) }
+                : undefined
+            }
           >
             <div className="flex items-center gap-2">
               <span

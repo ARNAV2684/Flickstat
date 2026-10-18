@@ -101,10 +101,10 @@ import {
  */
 
 /** Opaque, because the scrolling body passes underneath these. */
-const STICKY_CELL = "bg-bg-primary";
+const STICKY_CELL = "bg-bg-primary dark:bg-greys-900";
 
 /** The Compare column: pinned, and therefore opaque, only from `lg`. */
-const COMPARE_CELL = "lg:sticky lg:bg-bg-primary";
+const COMPARE_CELL = "lg:sticky lg:bg-bg-primary dark:lg:bg-greys-900";
 
 function SortArrow({ direction }: { direction: ReplacementSort["direction"] }) {
   return (
@@ -160,7 +160,7 @@ function CompareCell({
     <Link
       href={`/compare/${outgoingSlug}/${candidateSlug}`}
       title={`Compare ${candidateName} against your current pick`}
-      className={`${base} cursor-pointer border-text-primary/15 text-text-primary/70 hover:border-accent/60 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+      className={`${base} cursor-pointer border-text-primary/15 text-text-primary/70 hover:border-orange-300 dark:hover:border-orange-500/60 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500`}
     >
       Compare
     </Link>
@@ -463,11 +463,11 @@ export function FplReplacementTable({
                       onClick={() => toggleSort(column)}
                       disabled={isLoading}
                       title={`${column.title} — click to sort`}
-                      className={`inline-flex w-full items-center rounded-[4px] text-[11px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait motion-reduce:transition-none ${
+                      className={`inline-flex w-full items-center rounded-[4px] text-[11px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-wait motion-reduce:transition-none ${
                         isLoading ? "" : "cursor-pointer"
                       } ${
                         column.align === "right" ? "justify-end" : "justify-start"
-                      } ${active ? "text-accent" : "text-text-primary/45"}`}
+                      } ${active ? "text-orange-500" : "text-text-primary/45"}`}
                     >
                       {column.label}
                       {active && <SortArrow direction={shownSort.direction} />}
@@ -494,7 +494,7 @@ export function FplReplacementTable({
                   className={`sticky left-0 z-10 px-3 py-2 text-left font-normal ${STICKY_CELL}`}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="rounded-[4px] bg-accent px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-[#1A1819]">
+                    <span className="rounded-[4px] bg-orange-500 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-[#1A1819]">
                       Now
                     </span>
                     <IdentityCell row={outgoingRow} />
@@ -570,7 +570,7 @@ export function FplReplacementTable({
           // only while nothing has failed, and this one is always right.
           onClick={() => void fetchPage(sort, rows.length)}
           disabled={isLoading}
-          className={`mt-2 w-full rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-text-primary/55 transition-colors duration-150 hover:border-text-primary/20 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait motion-reduce:transition-none ${
+          className={`mt-2 w-full rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-text-primary/55 transition-colors duration-150 hover:border-text-primary/20 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-wait motion-reduce:transition-none ${
             isLoading ? "" : "cursor-pointer"
           }`}
         >

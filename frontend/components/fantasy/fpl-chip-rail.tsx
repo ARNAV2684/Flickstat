@@ -108,7 +108,7 @@ export function FplChipRail({
           Chips
         </h2>
         {active && (
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-accent">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-orange-500">
             {active.label} active
           </span>
         )}

@@ -22,7 +22,7 @@ export async function WcPlayerBadges({ player }: { player: { lens_wc_player_id?:
         return (
           <div
             key={b.key}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#FF4F38]/20 bg-[#FF4F38]/10 px-3 py-1 text-xs font-bold tracking-wide text-[#FF4F38] shadow-[0_0_12px_rgba(255,79,56,0.15)] z-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-orange-100 dark:border-orange-500/20 bg-orange-50 dark:bg-orange-500/10 px-3 py-1 text-xs font-bold tracking-wide text-orange-500 shadow-[0_0_12px] shadow-orange-500/15 z-50"
           >
             <svg className="h-6 w-6 fill-current" viewBox="0 0 24 24">
               <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
@@ -30,7 +30,7 @@ export async function WcPlayerBadges({ player }: { player: { lens_wc_player_id?:
             <span className="uppercase font-mono text-[12px]">
               {tierFor(b.score)} {ASPECT_NOUN[b.key]}
             </span>
-            <span className="ml-1 rounded-full bg-accent px-1.5 py-0.5 text-[12px] font-black text-bg-primary">
+            <span className="ml-1 rounded-full bg-orange-500 px-1.5 py-0.5 text-[12px] font-black text-bg-primary">
               {b.score}
             </span>
           </div>
