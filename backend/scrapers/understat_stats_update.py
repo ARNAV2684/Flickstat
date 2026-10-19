@@ -37,6 +37,7 @@ from playwright.async_api import async_playwright
 
 from db.client import supabase
 from utils.logger import get_logger
+from utils.page_retry import goto_with_retry
 from config.settings import (
     COMPETITIONS,
     DEFAULT_SEASON_START_YEAR,
@@ -86,7 +87,9 @@ async def fetch_league_player_stats(league_cfg: dict) -> list[dict]:
         page    = await context.new_page()
 
         try:
-            await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            # Retried: a single 30 s timeout here failed the whole EPL run on
+            # 2026-10-18 (see utils/page_retry.py).
+            await goto_with_retry(page, url, logger=log)
             await asyncio.sleep(3)
 
             players_raw = await page.evaluate("""
