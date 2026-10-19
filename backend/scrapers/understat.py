@@ -43,6 +43,7 @@ from config.settings import (
 )
 from db.client import supabase
 from utils.logger import get_logger
+from utils.page_retry import goto_with_retry
 
 logger = get_logger("scrapers.understat")
 
@@ -62,7 +63,7 @@ async def scrape_player_profiles(page, competition_code: str,
     """
     league_url = us_league_url(competition_code, season_start_year)
     logger.info(f"Phase 1: Loading league page for player profiles: {league_url}")
-    await page.goto(league_url, wait_until="domcontentloaded", timeout=30000)
+    await goto_with_retry(page, league_url, logger=logger)
     await asyncio.sleep(3)
 
     players_raw = await page.evaluate("""
@@ -167,8 +168,8 @@ async def discover_and_store_matches(page, since_date: str | None = None,
 
     US_SEASON = str(season_start_year)
 
-    await page.goto(us_league_url(competition_code, season_start_year),
-                    wait_until="domcontentloaded", timeout=30000)
+    await goto_with_retry(page, us_league_url(competition_code, season_start_year),
+                          logger=logger)
     await asyncio.sleep(2)
 
     # Extract full match data (not just IDs)
