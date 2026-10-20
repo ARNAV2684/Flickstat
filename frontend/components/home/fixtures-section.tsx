@@ -484,7 +484,7 @@ interface Props {
    *  navigates to that league's route instead (lib/home/hub-chrome.tsx). */
   upcoming: MatchWithTeams[];
   results: MatchWithTeams[];
-  /** Last-5 form per team (get_team_form_table), joined by team name. */
+  /** Last-5 form per team (get_team_form_table), joined by lens_team_id. */
   formTable?: FormTableRow[];
   /** Per-match Understat xG totals keyed by lens_match_id. */
   xgByMatch?: Record<string, MatchXgTotals>;
@@ -505,14 +505,12 @@ export function FixturesSection({
 
   const label = `${competitionName}${seasonLabel ? ` · ${seasonLabel}` : ""}`;
 
-  // Form lookup by every plausible key shape the two tables might join on.
-  const formByName = new Map<string, string>();
-  for (const f of formTable) {
-    formByName.set(f.team_name.toLowerCase(), f.form);
-    formByName.set(f.normalized_name.toLowerCase(), f.form);
-  }
-  const formOf = (name: string): string | undefined =>
-    formByName.get(name.toLowerCase()) ?? formByName.get(name.toLowerCase().replace(/\s+/g, "-"));
+  // Joined on lens_team_id, never on name: fixtures carry WhoScored names
+  // ("Brighton") and the form table Transfermarkt ones ("Brighton & Hove
+  // Albion"), so a name join silently drops every club spelled differently.
+  const formById = new Map(formTable.map((f) => [f.lens_team_id, f.form]));
+  const formOf = (id: string | null): string | undefined =>
+    id ? formById.get(id) : undefined;
 
   const range = rangeLabel([
     ...results.map((r) => r.match_date),
@@ -575,10 +573,10 @@ export function FixturesSection({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {nextUp && (
-                <NextUpCard m={nextUp} homeForm={formOf(nextUp.home_team)} awayForm={formOf(nextUp.away_team)} />
+                <NextUpCard m={nextUp} homeForm={formOf(nextUp.home_lens_team_id)} awayForm={formOf(nextUp.away_lens_team_id)} />
               )}
               {rest.map((m, i) => (
-                <FixtureCard key={i} m={m} homeForm={formOf(m.home_team)} awayForm={formOf(m.away_team)} />
+                <FixtureCard key={i} m={m} homeForm={formOf(m.home_lens_team_id)} awayForm={formOf(m.away_lens_team_id)} />
               ))}
             </div>
           </>
