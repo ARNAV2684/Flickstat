@@ -141,10 +141,10 @@ function RowImage({ item }: { item: SearchRowItem }) {
         alt=""
         width={48}
         height={48}
-        className="w-12 h-12 rounded-full object-cover object-top bg-bg-elevated border border-text-primary/[0.08] shrink-0"
+        className="w-12 h-12 rounded-full object-cover object-top bg-bg-elevated dark:bg-greys-700 border border-text-primary/[0.08] shrink-0"
       />
     ) : (
-      <div className="w-12 h-12 rounded-full bg-bg-elevated shrink-0 flex items-center justify-center text-text-muted text-base font-medium">
+      <div className="w-12 h-12 rounded-full bg-bg-elevated dark:bg-greys-700 shrink-0 flex items-center justify-center text-text-muted text-base font-medium">
         {item.name.charAt(0)}
       </div>
     );

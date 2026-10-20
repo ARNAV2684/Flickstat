@@ -183,7 +183,7 @@ function Pill({
           className={cn(
             `league-${league}`,
             "pointer-events-auto relative flex h-11 items-center overflow-hidden p-0.5",
-            "border border-(--league-hairline) bg-bg-primary/85 backdrop-blur-md",
+            "border border-(--league-hairline) bg-bg-primary/85 dark:bg-greys-900/85 backdrop-blur-md",
             "shadow-[0_8px_24px_rgba(0,0,0,0.22)]",
             "transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-opacity",
             visible
@@ -234,7 +234,7 @@ function Pill({
                         "text-[13px] font-semibold transition-colors",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
                         active
-                          ? "bg-bg-primary/70 text-text-primary shadow-[inset_0_0_0_1px_var(--league-hairline)]"
+                          ? "bg-bg-primary/70 dark:bg-greys-900/70 text-text-primary shadow-[inset_0_0_0_1px_var(--league-hairline)]"
                           : "text-text-primary/55",
                       )}
                     >

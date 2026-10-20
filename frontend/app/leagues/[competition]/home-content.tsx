@@ -40,6 +40,11 @@ import {
   SquareCard,
   type BentoCardData,
 } from "@/components/home/weekly-performers-bento";
+import { TopperMostMobile } from "@/components/home/toppermost-mobile";
+import {
+  TopperMostMobileCard,
+  awardName,
+} from "@/components/home/toppermost-mobile-card";
 import { FixturesSection } from "@/components/home/fixtures-section";
 import { FeaturedMatch } from "@/components/home/featured-match";
 import { SeasonPlayerScatter } from "@/components/home/season-player-scatter";
@@ -491,11 +496,38 @@ async function TopPerformersSection({
     );
   }
 
-  return (
-    <WeeklyPerformers
-      gameweekLabel={gameweekLabel}
-      liveSlot={
-        gwShooter && gwCreator && gwDribbler && gwGoalkeeper && gwDefender ? (
+  /* ── Phone layout ──
+     One card at a time with chevrons (components/home/toppermost-mobile.tsx),
+     for whichever leaders exist: unlike the bento it has no fixed slots, so a
+     partial gameweek needs no fallback. */
+  const mobileCandidates: (BentoCardData | null)[] = [
+    gwShooter && { variant: "golden-boot", player: gwShooter, viz: { shots: gwShooterShots } },
+    gwCreator && { variant: "creative-king", player: gwCreator, viz: { keyPasses: gwKeyPasses } },
+    gwDribbler && { variant: "dribble-king", player: gwDribbler, viz: { takeOns: gwTakeOns } },
+    gwGoalkeeper && { variant: "save-king", player: gwGoalkeeper, viz: { saves: gwSaves } },
+    gwDefender && { variant: "defensive-workhorse", player: gwDefender, viz: { defensiveActions: gwDefensiveActions } },
+  ];
+  const mobileCards = mobileCandidates.filter((c): c is BentoCardData => c !== null);
+
+  const mobileSlot = mobileCards.length ? (
+    <TopperMostMobile
+      slides={mobileCards.map((card, i) => ({
+        key: card.variant,
+        label: awardName(card.variant),
+        node: (
+          <Link
+            href={`/player/${card.player.normalized_name?.replace(/ /g, "-") ?? ""}`}
+            className="block h-full rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+          >
+            <TopperMostMobileCard card={card} index={i} total={mobileCards.length} />
+          </Link>
+        ),
+      }))}
+    />
+  ) : null;
+
+  const desktopSlot =
+    gwShooter && gwCreator && gwDribbler && gwGoalkeeper && gwDefender ? (
           <BentoGrid
             feature={liveSlotCard("feature", {
               variant: "golden-boot",
@@ -578,6 +610,17 @@ async function TopPerformersSection({
               ),
             ].filter(Boolean) as React.ReactElement[]}
           </StatCarousel>
+        ) : null;
+
+  return (
+    <WeeklyPerformers
+      gameweekLabel={gameweekLabel}
+      liveSlot={
+        mobileSlot || desktopSlot ? (
+          <>
+            <div className="md:hidden">{mobileSlot}</div>
+            <div className="hidden md:block">{desktopSlot}</div>
+          </>
         ) : null
       }
     />

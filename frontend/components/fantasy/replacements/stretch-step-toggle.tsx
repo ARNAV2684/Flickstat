@@ -65,9 +65,9 @@ export function FplStretchStepToggle({
               // `aria-current` because one of these IS the page you are on.
               aria-current={isActive ? "true" : undefined}
               title={`Show players up to £${step.toFixed(1)}m above your budget`}
-              className={`${CELL} cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
+              className={`${CELL} cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 ${
                 isActive
-                  ? "bg-accent text-[#1A1819]"
+                  ? "bg-orange-500 text-[#1A1819]"
                   : "text-text-primary/55 hover:bg-text-primary/[0.05] hover:text-text-primary"
               }`}
             >

@@ -53,7 +53,7 @@ async function AccountContent() {
       {/* Hero */}
       <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.02] p-6">
         <div
-          className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-accent/[0.12] blur-3xl"
+          className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-orange-100 dark:bg-orange-500/[0.12] blur-3xl"
           aria-hidden
         />
         <div className="relative flex items-center gap-4">
@@ -78,7 +78,7 @@ async function AccountContent() {
 
         {hasPlayed && stats.rank && (
           <div className="relative mt-5 flex items-center gap-2">
-            <span className="rounded-full bg-accent/15 px-2.5 py-1 font-mono text-[12px] font-bold text-accent">
+            <span className="rounded-full bg-orange-100 dark:bg-orange-500/15 px-2.5 py-1 font-mono text-[12px] font-bold text-orange-500">
               #{stats.rank}
             </span>
             <span className="text-[13px] text-text-primary/55">

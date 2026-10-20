@@ -48,9 +48,9 @@ function DemoButton({
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-[44px] cursor-pointer rounded-[10px] border px-4 py-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none ${
+      className={`min-h-[44px] cursor-pointer rounded-[10px] border px-4 py-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
         tone === "accent"
-          ? "border-accent/30 bg-accent/[0.08] text-accent hover:bg-accent/[0.14]"
+          ? "border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/[0.08] text-orange-500 hover:bg-orange-100 dark:hover:bg-orange-500/[0.14]"
           : "border-text-primary/[0.08] text-text-primary/60 hover:border-text-primary/[0.16] hover:text-text-primary/90"
       }`}
     >
@@ -219,7 +219,7 @@ export function OverlayHarness() {
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="Back"
-            className="flex size-11 cursor-pointer items-center justify-center rounded-full text-text-primary/60 hover:bg-text-primary/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-full text-text-primary/60 hover:bg-text-primary/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
           >
             <span aria-hidden="true">←</span>
           </button>

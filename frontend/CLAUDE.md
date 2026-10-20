@@ -122,6 +122,11 @@ history: **`HUB_LEAGUE_SWITCHER_PLAN.md`**.
 custom bypass rule for `/api/revalidate`. None of that config lives in this repo,
 so nothing you read here will hint at it -- see **`docs/BOT_PROTECTION.md`**.
 
+**The Supabase key is server-only (October 2026).** No `"use client"` file may build a
+Supabase client (the build fails if one tries); browsers read through `/api/*` routes and
+server actions. The anon role can no longer read the raw and bulk tables, so a page that
+goes empty after a migration is usually a missing grant. See `docs/BOT_PROTECTION.md` §9.
+
 The three that will waste your time if you don't know:
 - **`curl` against production returns 429 / "Vercel Security Check". That is correct**,
   not an outage -- non-browser clients are challenged, and spoofing a User-Agent

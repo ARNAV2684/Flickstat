@@ -147,7 +147,7 @@ export function ShotMapMobile(props: ShotMapModelInput & { playerName: string })
       </div>
 
       {/* ── Filters ── */}
-      <ScrollFade className="px-3.5 pb-3 flex gap-1.5 overflow-x-auto hide-scrollbar">
+      <ScrollFade className="px-3.5 pb-3 mb-0 flex gap-1.5 overflow-x-auto hide-scrollbar">
         <FilterPills model={model} />
       </ScrollFade>
 
@@ -164,7 +164,7 @@ export function ShotMapMobile(props: ShotMapModelInput & { playerName: string })
             <div className="flex-1" />
             {selectedMatch && <ClearMatch model={model} />}
           </div>
-          <ScrollFade className="px-3.5 flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+          <ScrollFade className="px-3.5 flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5 mb-0">
             <MatchChips model={model} />
           </ScrollFade>
         </div>

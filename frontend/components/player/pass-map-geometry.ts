@@ -39,40 +39,20 @@ export const KEY_COL = "#FF4F38";
 export const FAIL_COL = "#8a8aa3";
 export const DEFAULT_ACCENT = "#5b9be6";
 
-/* ─── Pass-type chip depth ───
- * The layer chips (All passes / Progressive / Key passes / Corners) are
- * raised buttons rather than flat pills: a top-lit gradient, a 1px highlight
- * along the top edge, a darker lip along the bottom, and a soft drop shadow.
- * The active chip keeps its coral border and glow on top of the same relief.
+/* ─── Pass-type chip fill ───
+ * The layer chips (All passes / Progressive / Key passes / Corners) are flat
+ * pills — the same fill and border as the match chips beside them, coral
+ * border when active. They used to be raised buttons (gradient, inset
+ * highlight, drop shadow); the shadow read as a smudge under the row.
  * Shared by both cards so desktop and mobile can't drift apart.
  */
 export function layerChipStyle(on: boolean) {
   return on
-    ? {
-        background:
-          "linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.05) 100%)",
-        borderColor: KEY_COL,
-        boxShadow: [
-          "inset 0 1px 0 rgba(255,255,255,0.18)",
-          "inset 0 -1px 0 rgba(0,0,0,0.35)",
-          "0 2px 6px rgba(0,0,0,0.45)",
-          "0 0 20px rgba(255,79,56,0.16)",
-        ].join(", "),
-      }
-    : {
-        background:
-          "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.012) 100%)",
-        borderColor: "rgba(255,255,255,0.07)",
-        boxShadow: [
-          "inset 0 1px 0 rgba(255,255,255,0.07)",
-          "inset 0 -1px 0 rgba(0,0,0,0.35)",
-          "0 1px 2px rgba(0,0,0,0.5)",
-          "0 2px 6px rgba(0,0,0,0.25)",
-        ].join(", "),
-      };
+    ? { background: "rgba(255,255,255,0.08)", borderColor: KEY_COL }
+    : { background: "rgba(255,255,255,0.02)", borderColor: "rgba(255,255,255,0.05)" };
 }
 
-/** Pressed state: the chip sinks 1px as the shadow would suggest. */
+/** Pressed state: the chip sinks 1px. */
 export const LAYER_CHIP_PRESS = "active:translate-y-px";
 
 /** Minimum corners before the Corners chip appears — a coordinate heuristic

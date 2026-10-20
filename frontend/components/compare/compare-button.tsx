@@ -67,8 +67,8 @@ export function CompareButton({
         style={{ borderColor: `${colour}28` }}
       >
         <svg
-          width="16"
-          height="16"
+          width="24"
+          height="24"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -83,7 +83,7 @@ export function CompareButton({
           <path d="M16 21l4-4-4-4" />
           <path d="M20 17H4" />
         </svg>
-        <span className="text-[13px] font-semibold text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
+        <span className="text-[16px] font-semibold text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
           Compare Player
         </span>
       </button>

@@ -24,7 +24,12 @@ import type {
  */
 
 async function _getWcUpcomingFixturesCached(lim: number): Promise<WcFixtureRow[]> {
-  "use cache";
+  // REMOTE, not in-memory: this runs on nearly every page, and plain "use
+  // cache" lives in each server instance's memory, so every new instance
+  // refetched it. Supabase logs on 2026-10-17 showed queries like this one
+  // running thousands of times a day behind a "max" cache. The remote cache
+  // is shared by every instance.
+  "use cache: remote";
   cacheLife("max");
   cacheTag("wc", "wc-landing");
 

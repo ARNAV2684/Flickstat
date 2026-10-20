@@ -187,7 +187,12 @@ async function _getUpcomingFixturesCached(
   limit = 5,
   competitionCode = "EPL",
 ): Promise<MatchWithTeams[]> {
-  "use cache";
+  // REMOTE, not in-memory: this runs on nearly every page, and plain "use
+  // cache" lives in each server instance's memory, so every new instance
+  // refetched it. Supabase logs on 2026-10-17 showed queries like this one
+  // running thousands of times a day behind a "max" cache. The remote cache
+  // is shared by every instance.
+  "use cache: remote";
   cacheLife("max");
   cacheTag("landing");
 
@@ -453,8 +458,11 @@ export async function getFeaturedMatchSlug(): Promise<string | null> {
 
 /* ══════════════════════════════════════════════════════════════════════
    Gameweek stat-card leaders
-   Each RPC returns the single top performer from the last `lookbackDays`
-   days (default 7) of completed fixtures.
+   Each RPC returns the single top performer from the latest gameweek of
+   completed fixtures: the last run of consecutive match days, capped at
+   Fri-Mon (migration 0144). `lookbackDays` is still accepted but no longer
+   affects the window; it used to be an 8-day lookback that bled into the
+   previous round.
    ══════════════════════════════════════════════════════════════════════ */
 
 async function _getGameweekTopShooterCached(

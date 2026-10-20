@@ -39,7 +39,7 @@ function PlayerName({ player }: { player: FplSquadPlayer }) {
   return (
     <Link
       href={`/player/${player.slug}`}
-      className="cursor-pointer truncate font-semibold transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="cursor-pointer truncate font-semibold transition-colors hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
     >
       {player.web_name}
     </Link>

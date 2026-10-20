@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase/client";
 import type { MatchWithTeams } from "@/types/team";
 import type { Competition } from "@/lib/queries/competitions";
 import { LEAGUE_CRESTS, isLeagueId } from "@/lib/constants/leagues";
@@ -61,16 +60,17 @@ export function MatchesClient({
   const fetchMatches = useCallback(
     async (yr: number, mo: number, comp: string | null) => {
       setLoading(true);
-      const { data, error } = await supabase.rpc("get_matches_by_month", {
-        yr,
-        mo,
-        p_competition_code: comp,
-      });
-      if (error) {
+      // Through our own route, not Supabase from the browser: see
+      // app/api/matches/route.ts for why the key no longer ships here.
+      const qs = new URLSearchParams({ yr: String(yr), mo: String(mo) });
+      if (comp) qs.set("comp", comp);
+      try {
+        const res = await fetch(`/api/matches?${qs}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setMatches((await res.json()) as CalendarMatch[]);
+      } catch (error) {
         console.error("getMatchesByMonth error:", error);
         setMatches([]);
-      } else {
-        setMatches((data ?? []) as CalendarMatch[]);
       }
       setLoading(false);
     },

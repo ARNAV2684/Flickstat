@@ -474,7 +474,7 @@ export function MatchChips({ model }: { model: DefensiveMapModel }) {
         className="shrink-0 flex items-center px-2.5 py-1.5 rounded-full cursor-pointer transition-all duration-300"
         style={chip(matchSel === "all")}
       >
-        <span className="text-[11px] font-semibold whitespace-nowrap" style={{ color: matchSel === "all" ? ink(0.95) : ink(0.5) }}>
+        <span className="text-[12px] font-semibold whitespace-nowrap" style={{ color: matchSel === "all" ? ink(0.95) : ink(0.5) }}>
           All matches
         </span>
       </button>
@@ -495,11 +495,11 @@ export function MatchChips({ model }: { model: DefensiveMapModel }) {
             ) : (
               <span className="w-5 h-5 rounded-full shrink-0" style={{ background: ink(0.1) }} />
             )}
-            <span className="text-[11px] font-semibold whitespace-nowrap" style={{ color: on ? ink(0.95) : ink(0.6) }}>
+            <span className="text-[12px] font-semibold whitespace-nowrap" style={{ color: on ? ink(0.95) : ink(0.6) }}>
               {m.opponentShort}
             </span>
             {!neutralVenue && <VenueIcon venue={m.venue} on={on} size={16} />}
-            <span className="font-mono text-[9px] whitespace-nowrap" style={{ color: ink(0.3) }}>
+            <span className="font-mono text-[10px] whitespace-nowrap" style={{ color: ink(0.3) }}>
               {m.dateLabel}
             </span>
           </button>

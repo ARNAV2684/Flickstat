@@ -49,7 +49,7 @@ const LABEL = "font-mono text-[10px] uppercase tracking-[1px] text-text-primary/
 /* The pinned cell has to be opaque or the scrolling columns show through it.
    `bg-bg-primary` is the page colour token, so this follows the light/dark
    theme instead of hardcoding a hex. Dropped at md, where nothing sticks. */
-const STICKY_BG = "bg-bg-primary md:bg-transparent";
+const STICKY_BG = "bg-bg-primary dark:bg-greys-900 md:bg-transparent dark:md:bg-transparent";
 
 interface Props {
   standings: StandingsRow[];

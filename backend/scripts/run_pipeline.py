@@ -208,18 +208,28 @@ def _with_lookback(iso_date: str | None) -> str | None:
     return (d - timedelta(days=RESUME_LOOKBACK_DAYS)).isoformat()
 
 
-def get_ws_events_cutoff() -> str | None:
+def get_ws_events_cutoff(competition_code: str, season: int) -> str | None:
     """
-    Latest match date with REAL events in raw_whoscored_matches.
+    Latest match date with REAL events in raw_whoscored_matches, for THIS
+    league and season.
     Ignores future fixtures that may have been inserted with only
     placeholder (null) events.  Joins through raw_whoscored_events_players
     to find the most recent match that has at least one event with a
     non-null player_id_ws.
+
+    FILTERED BY LEAGUE AND SEASON, and served by rwep_resume_cutoff_idx
+    (migration 0145). Unfiltered, this sorted the whole event table to find
+    one row: on 2026-10-18 it took 9.1 s against PostgREST's 8 s limit, was
+    killed, and the run fell back to a full-season scrape. It also returned
+    whichever league had been scraped last, so a LaLiga run could set the
+    Premier League's resume point. With the index it is a 1 ms read.
     """
     try:
         # Find the latest match_id that has real events (player_id_ws IS NOT NULL)
         ev = (supabase.table("raw_whoscored_events_players")
               .select("match_id_ws")
+              .eq("competition_code", competition_code)
+              .eq("season_start_year", season)
               .not_.is_("player_id_ws", "null")
               .order("scraped_at", desc=True)
               .limit(1)
@@ -581,7 +591,7 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
 
     # Each step detects its own cutoff independently from its own source table.
     # This prevents one stale/future date from blocking all steps.
-    ws_events_since  = get_ws_events_cutoff()   # latest date in raw_whoscored_matches
+    ws_events_since  = get_ws_events_cutoff(competition_code, season)   # latest date with events, this league
     us_shots_since   = get_us_shots_cutoff()    # latest date shots were scraped for
     display_since    = get_latest_match_date()  # for display only (latest played match)
 

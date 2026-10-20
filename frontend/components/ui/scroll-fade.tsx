@@ -17,6 +17,12 @@ import { useEffect, useRef, useState, type HTMLAttributes } from "react";
  * change width (a filter change alters the counts inside them), so the edges
  * stay honest without the parent having to tell it anything.
  *
+ * The scroller bleeds 2px above and below its content (padding cancelled by a
+ * negative margin, also in globals.css) so its clip never lands on a chip's
+ * border. That costs nothing in layout — unless you give it vertical padding
+ * of your own, which replaces the bleed's padding on that side but not its
+ * margin. Pair `pb-*` with `mb-0`, `pt-*` with `mt-0`, `py-*` with `my-0`.
+ *
  * Server render and first paint show no fade; it appears after hydration.
  * That is the safe default — guessing "fade right" would dim the last chip of
  * a row that turns out to fit.

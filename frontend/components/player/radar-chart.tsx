@@ -226,7 +226,7 @@ export function RadarChart({
             <button
               key={p.key}
               onClick={() => setProfile(p.key)}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wide transition-all ${
+              className={`px-2.5 py-1 rounded-full text-[12px] font-mono font-semibold uppercase tracking-wide transition-all ${
                 profile === p.key
                   ? "text-white/80"
                   : "bg-white/[0.03] text-white/25 hover:text-white/40"

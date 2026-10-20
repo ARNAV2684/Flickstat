@@ -138,7 +138,7 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
             <span className="font-mono text-[18px] font-bold uppercase tracking-[2.5px]" style={{ color: WC_THEME.gold }}>
               Flickstat Grade
             </span>
-            <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-[#FF4F38]">
+            <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-orange-500">
               vs {POSITION_PLURAL[grades.position]} · WC 2026
             </span>
           </div>
@@ -160,7 +160,7 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
               </p>
               {standout && (
                 <div className="mt-3 flex items-center gap-2">
-                  <span className="font-mono text-[14px] uppercase tracking-[1.5px] text-[#FF4F38]">Standout</span>
+                  <span className="font-mono text-[14px] uppercase tracking-[1.5px] text-orange-500">Standout</span>
                   <span className="text-[14px] font-bold" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
                     {standout.label}
                   </span>

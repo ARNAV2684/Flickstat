@@ -34,7 +34,7 @@ export function BackLink({ className }: { className?: string }) {
       data-cursor="wrap"
       className={
         className ??
-        "inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-accent transition-colors"
+        "inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-orange-500 transition-colors"
       }
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">

@@ -95,7 +95,7 @@ export async function WcFixturesTicker() {
   // Not self-sticky — see components/layout/header.tsx: the shared wrapper
   // in app/layout.tsx owns stickiness for the ticker+header pair.
   return (
-    <div className="relative z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated bg-bg-primary">
+    <div className="relative z-[60] h-[var(--spacing-wc-ticker)] overflow-hidden border-b border-bg-elevated bg-bg-primary dark:bg-greys-900">
       {/* Subtle WC brand-colour wash over the warm base — themed with the
           rest of the chrome (this ticker is meant to read as part of the
           header stack, not a fixed dark bar). */}

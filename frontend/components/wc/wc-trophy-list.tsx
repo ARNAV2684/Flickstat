@@ -19,7 +19,7 @@ export function WcTrophyList({
 
   return (
     <section>
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-[#FF4F38] mb-3">
+      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-3">
         Honours
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

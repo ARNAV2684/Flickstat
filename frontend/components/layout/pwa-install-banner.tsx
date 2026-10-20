@@ -154,7 +154,7 @@ export function PwaInstallBanner() {
     <div className="fixed bottom-[calc(var(--spacing-bottom-nav)+8px)] md:bottom-4 left-3 right-3 md:left-auto md:right-4 md:max-w-sm z-[60] animate-fade-in">
       <div className="relative rounded-2xl border border-white/[0.08] bg-[#141418]/95 backdrop-blur-xl shadow-2xl shadow-black/40 overflow-hidden">
         {/* Accent top edge */}
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-accent/40 via-accent/60 to-accent/40" />
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-orange-300 dark:from-orange-500/40 via-orange-300 dark:via-orange-500/60 to-orange-300 dark:to-orange-500/40" />
 
         <div className="px-4 pt-4 pb-3.5">
           {/* Header row */}
@@ -223,7 +223,7 @@ function InstallButton({ onInstall }: { onInstall: () => void }) {
   return (
     <button
       onClick={onInstall}
-      className="w-full py-2.5 rounded-xl bg-accent/15 border border-accent/20 text-accent text-[12px] font-bold hover:bg-accent/25 transition-colors"
+      className="w-full py-2.5 rounded-xl bg-orange-100 dark:bg-orange-500/15 border border-orange-100 dark:border-orange-500/20 text-orange-500 text-[12px] font-bold hover:bg-orange-200 dark:hover:bg-orange-500/25 transition-colors"
     >
       Install App
     </button>
@@ -314,7 +314,7 @@ function ShareIcon() {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="text-accent/70"
+      className="text-orange-400 dark:text-orange-500/70"
     >
       <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
       <polyline points="16 6 12 2 8 6" />
@@ -330,7 +330,7 @@ function MoreIcon() {
       height="14"
       viewBox="0 0 24 24"
       fill="currentColor"
-      className="inline-block text-accent/70 align-middle"
+      className="inline-block text-orange-400 dark:text-orange-500/70 align-middle"
     >
       <circle cx="12" cy="5" r="2" />
       <circle cx="12" cy="12" r="2" />
@@ -350,7 +350,7 @@ function InstallIcon() {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="text-accent/70"
+      className="text-orange-400 dark:text-orange-500/70"
     >
       <path d="M12 5v14" />
       <path d="M19 12l-7 7-7-7" />

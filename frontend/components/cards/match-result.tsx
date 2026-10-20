@@ -22,7 +22,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
   const mSlug = matchSlug(match);
 
   return (
-    <div className="bg-bg-card rounded-[var(--radius-card)] p-4 border border-text-primary/[0.06]">
+    <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-4 border border-text-primary/[0.06]">
       <p className="text-text-muted text-[10px] uppercase tracking-wider mb-2">
         {new Date(match.match_date).toLocaleDateString("en-GB", {
           day: "numeric",
@@ -36,7 +36,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
             <Link href={`/team/${homeSlug}`} className="flex items-center gap-2 min-w-0 group">
               {homeBadge && <Image src={homeBadge} alt="" width={24} height={24} className="shrink-0" />}
               <span
-                className={`text-sm truncate group-hover:text-accent transition-colors ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+                className={`text-sm truncate group-hover:text-orange-500 transition-colors ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
               >
                 {match.home_team}
               </span>
@@ -54,7 +54,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
         {/* Score — links to match page */}
         <Link
           href={`/match/${mSlug}`}
-          className="flex items-center gap-1 px-3 py-1 rounded-[var(--radius-badge)] bg-bg-elevated hover:bg-text-primary/[0.06] transition-colors"
+          className="flex items-center gap-1 px-3 py-1 rounded-[var(--radius-badge)] bg-bg-elevated dark:bg-greys-700 hover:bg-text-primary/[0.06] dark:hover:bg-text-primary/[0.06] transition-colors"
         >
           <span className="text-base font-bold tabular-nums text-text-primary">
             {match.home_score}
@@ -70,7 +70,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
           {awaySlug ? (
             <Link href={`/team/${awaySlug}`} className="flex items-center gap-2 min-w-0 justify-end group">
               <span
-                className={`text-sm truncate group-hover:text-accent transition-colors ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+                className={`text-sm truncate group-hover:text-orange-500 transition-colors ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
               >
                 {match.away_team}
               </span>

@@ -16,7 +16,7 @@ export function ContactButton({ className }: { className?: string }) {
         onClick={() => setOpen(true)}
         className={
           className ??
-          "inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
+          "inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-elevated dark:hover:bg-greys-700 transition-colors"
         }
       >
         Contact
@@ -51,12 +51,12 @@ function ContactModal({ onClose }: { onClose: () => void }) {
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
       <div
-        className="relative w-full max-w-md mx-auto bg-bg-card border border-text-primary/[0.08] rounded-[var(--radius-card)] max-h-[85dvh] overflow-y-auto"
+        className="relative w-full max-w-md mx-auto bg-bg-card dark:bg-greys-800 border border-text-primary/[0.08] rounded-[var(--radius-card)] max-h-[85dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 pt-5 pb-4 border-b border-text-primary/[0.06] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-mono uppercase tracking-[2px] text-accent">
+            <p className="text-[10px] font-mono uppercase tracking-[2px] text-orange-500">
               // say hi
             </p>
             <p className="text-[18px] font-bold text-text-primary mt-1">
@@ -103,7 +103,7 @@ function ContactModal({ onClose }: { onClose: () => void }) {
             href="mailto:flickstat@gmail.com"
             className="flex items-center gap-2 px-4 py-3 rounded-[var(--radius-card)] bg-text-primary/[0.04] border border-text-primary/[0.06] hover:bg-text-primary/[0.06] transition-colors text-[14px] font-semibold text-text-primary"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-accent shrink-0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500 shrink-0">
               <path d="M4 4h16v16H4z" opacity="0" />
               <path d="M21 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2m18 0v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8m18 0-9 6-9-6" />
             </svg>

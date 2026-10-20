@@ -80,7 +80,7 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
         {indicator && (
           <div
             aria-hidden
-            className="absolute top-0 h-full rounded-lg bg-accent shadow-[0_0_14px_rgba(255,79,56,0.35)] transition-[transform,width] duration-300 ease-out"
+            className="absolute top-0 h-full rounded-lg bg-orange-500 shadow-[0_0_14px] shadow-orange-500/35 transition-[transform,width] duration-300 ease-out"
             style={{
               width: indicator.width,
               transform: `translateX(${indicator.left}px)`,

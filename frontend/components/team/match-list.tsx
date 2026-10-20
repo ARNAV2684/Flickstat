@@ -100,7 +100,7 @@ export function MatchList({ matches, teamName, teamMatchNames, timelineLabel }: 
                 
                 {/* Visual indicator for the "current" point in the season */}
                 {isFocus && (
-                  <div className="absolute -left-3 top-[10%] bottom-[10%] w-[3px] bg-accent/80 rounded-full shadow-[0_0_12px_rgba(var(--accent-rgb),0.5)] transition-all z-10" />
+                  <div className="absolute -left-3 top-[10%] bottom-[10%] w-[3px] bg-orange-300 dark:bg-orange-500/80 rounded-full shadow-[0_0_12px_rgba(var(--accent-rgb),0.5)] transition-all z-10" />
                 )}
               </div>
               

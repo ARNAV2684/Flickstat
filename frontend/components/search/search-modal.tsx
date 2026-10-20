@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { searchPlayers, searchTeams } from "@/lib/queries/search";
+import type { SearchResult, TeamSearchResult } from "@/lib/queries/search";
 import {
   SearchResultRow,
   playerRowItem,
@@ -170,10 +170,7 @@ export function SearchModal({
 
     timerRef.current = setTimeout(async () => {
       const seq = ++seqRef.current;
-      const [players, teams] = await Promise.all([
-        searchPlayers(q),
-        searchTeams(q),
-      ]);
+      const { players, teams } = await fetchSearch(q);
       // A slower, older request must not overwrite a newer one.
       if (seq !== seqRef.current) return;
       setResults({
@@ -254,7 +251,7 @@ export function SearchModal({
         aria-modal="true"
         aria-labelledby={labelId}
         onKeyDown={onKeyDown}
-        className="flex flex-col w-[36rem] lg:w-[42rem] max-w-full h-[30rem] lg:h-[34rem] 2xl:h-[38rem] max-h-[calc(100dvh-14dvh)] overflow-hidden rounded-2xl border border-text-primary/[0.08] bg-bg-card shadow-2xl"
+        className="flex flex-col w-[36rem] lg:w-[42rem] max-w-full h-[30rem] lg:h-[34rem] 2xl:h-[38rem] max-h-[calc(100dvh-14dvh)] overflow-hidden rounded-2xl border border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 shadow-2xl"
       >
         <h2 id={labelId} className="sr-only">
           Search FlickStat
@@ -423,4 +420,25 @@ function Hint({ keys, label }: { keys: string[]; label: string }) {
       {label}
     </span>
   );
+}
+
+/**
+ * Search through our own server, never Supabase from the browser: calling the
+ * RPCs from here meant shipping the database URL and key in this bundle. See
+ * app/api/search/route.ts. A failed request reads as no results, which is how
+ * the RPC errors were already treated.
+ */
+async function fetchSearch(
+  q: string,
+): Promise<{ players: SearchResult[]; teams: TeamSearchResult[] }> {
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+    if (!res.ok) return { players: [], teams: [] };
+    return (await res.json()) as {
+      players: SearchResult[];
+      teams: TeamSearchResult[];
+    };
+  } catch {
+    return { players: [], teams: [] };
+  }
 }
