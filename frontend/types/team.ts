@@ -87,6 +87,14 @@ export interface MatchWithTeams {
   away_badge: string | null;
   home_colour: string | null;
   away_colour: string | null;
+  /**
+   * The canonical club behind home_team / away_team. Join on these, not on the
+   * names: home_team is WhoScored's spelling ("Brighton"), while every
+   * teams-backed RPC speaks Transfermarkt ("Brighton & Hove Albion"). Null only
+   * when the club could not be resolved at all, which also leaves it badgeless.
+   */
+  home_lens_team_id: string | null;
+  away_lens_team_id: string | null;
 }
 
 export interface StandingsRow {
