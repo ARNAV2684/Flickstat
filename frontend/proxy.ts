@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isVerifiedOrNotACrawler } from "@/lib/bot-guard";
 import { redirectWithSession, updateSession } from "@/lib/supabase/middleware";
 
 /**
@@ -65,7 +66,31 @@ function cleanup() {
   }
 }
 
+function clientIp(request: NextRequest): string | null {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip")
+  );
+}
+
 export async function proxy(request: NextRequest) {
+  // A request claiming to be a search-engine crawler must come from that
+  // engine's network (lib/bot-guard.ts). vercel.json lets crawler user agents
+  // skip its accept-language check, so this is what stops a scraper from
+  // simply calling itself Googlebot. Runs first so a fake crawler never
+  // refreshes a session or counts against the rate limit.
+  if (
+    !(await isVerifiedOrNotACrawler(
+      request.headers.get("user-agent"),
+      clientIp(request),
+    ))
+  ) {
+    return new NextResponse("Forbidden", {
+      status: 403,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   // Rate-limit ONLY the write/abuse surface (/api/*). Page and auth
   // navigations must never be throttled — a 429 on /auth/callback would drop
   // the session cookie and sign the user out. See the limiter note above.
@@ -73,10 +98,7 @@ export async function proxy(request: NextRequest) {
     cleanup();
 
     // Get client IP — Vercel provides this via x-forwarded-for
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      request.headers.get("x-real-ip") ??
-      "unknown";
+    const ip = clientIp(request) ?? "unknown";
 
     const now = Date.now();
     const entry = ipHits.get(ip);
