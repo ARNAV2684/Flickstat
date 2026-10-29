@@ -5,7 +5,6 @@ import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { WcFixturesTicker } from "@/components/wc/wc-fixtures-ticker";
-import { LeaguesTicker } from "@/components/leagues/leagues-ticker";
 import { SiteTicker } from "@/components/layout/site-ticker";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
@@ -149,7 +148,7 @@ export default function RootLayout({
                 header when its top edge passes this wrapper's bottom — so it
                 measures the height here rather than assuming one. */}
             <div className="sticky top-0 z-50" data-sticky-chrome="">
-              <SiteTicker wc={<WcFixturesTicker />} leagues={<LeaguesTicker />} />
+              <SiteTicker wc={<WcFixturesTicker />} />
               <Header />
             </div>
             <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
