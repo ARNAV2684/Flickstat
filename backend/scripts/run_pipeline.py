@@ -567,6 +567,22 @@ async def run_pipeline(
 
 # ─── DAILY PIPELINE ──────────────────────────────────────────────────────────
 
+# THE UNDERSTAT STEPS DO NOT STOP THE RUN. Understat's server refused
+# connections from every network on 2026-11-03, and because any failed step
+# used to exit on the spot, the resolver never ran: 20 finished matches sat on
+# the site with no score, although WhoScored already had all 20 (the resolver
+# prefers WhoScored's score and only falls back to Understat's). One provider
+# being down should cost that provider's data, not the whole matchday.
+#
+# Nothing is lost by carrying on. The resolver links the Understat match
+# whenever it appears, and get_us_shots_cutoff() looks back RESUME_LOOKBACK_DAYS,
+# so the next run that reaches Understat catches up. The run still ends red,
+# the same rule as the cache refresh below: a step that did not do its job does
+# not get to report success. WhoScored steps stay fatal, because it is the
+# master source and everything after it depends on what it wrote.
+UNDERSTAT_STEPS = frozenset({3, 4})
+
+
 async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
                     season: int = DEFAULT_SEASON):
     """
@@ -607,6 +623,9 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     log.info("╚══════════════════════════════════════════════════════════╝")
 
     total_start = time.time()
+
+    # Steps that failed but did not stop the run. See UNDERSTAT_STEPS.
+    soft_failures: list[str] = []
 
     for step in range(1, 8):
         _banner(step, DAILY_STEP_NAMES)
@@ -662,13 +681,21 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
 
         except Exception as exc:
             log.error(f"  FAILED Daily Step {step} ({DAILY_STEP_NAMES[step]}) FAILED: {exc}")
+            if step in UNDERSTAT_STEPS:
+                log.error("  Continuing without Understat. Results still reach the site;")
+                log.error("  xG and shots catch up on the next run that reaches it.")
+                soft_failures.append(DAILY_STEP_NAMES[step])
+                continue
             log.error("  Fix the error above and re-run --daily")
             sys.exit(1)
 
     total = time.time() - total_start
     log.info("")
     log.info("╔══════════════════════════════════════════════════════════╗")
-    log.info("║               DAILY UPDATE COMPLETE OK                  ║")
+    if soft_failures:
+        log.info("║          DAILY UPDATE FINISHED WITH FAILED STEPS        ║")
+    else:
+        log.info("║               DAILY UPDATE COMPLETE OK                  ║")
     log.info(f"║  Total time: {total:.1f}s{' ' * (44 - len(f'{total:.1f}'))}║")
     log.info("╚══════════════════════════════════════════════════════════╝")
 
@@ -693,6 +720,9 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     if not caches_ok:
         log.error("")
         log.error("  Daily update finished with a FAILED cache refresh.")
+    for name in soft_failures:
+        log.error(f"  Daily update finished with a FAILED step: {name}")
+    if soft_failures or not caches_ok:
         sys.exit(1)
 
 
