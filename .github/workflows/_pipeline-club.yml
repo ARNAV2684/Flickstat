@@ -32,7 +32,15 @@ on:
 
 jobs:
   scrape:
-    runs-on: ubuntu-latest
+    # PINNED, NOT ubuntu-latest. GitHub moved ubuntu-latest to 26.04 around
+    # 2026-11-02 and every scrape died installing Chromium ("Playwright does
+    # not support chromium on ubuntu26.04-x64") before running a line of our
+    # code. This job also depends on the WARP apt repo and the Chrome that
+    # seleniumbase drives, so the OS should change on purpose, in a PR, not
+    # whenever GitHub moves a label. To upgrade: bump playwright in
+    # backend/requirements.txt to a release that supports the new image, then
+    # change this line and run one league by hand.
+    runs-on: ubuntu-24.04
     # EPL alone ran ~30m against a 60m cap. Each run now covers ONE league
     # rather than both, so the work per run went down, not up -- but WhoScored
     # rate-limit retries sleep 90s a time and a busy matchday still needs room.

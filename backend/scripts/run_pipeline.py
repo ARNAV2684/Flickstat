@@ -739,7 +739,13 @@ def _refresh_db_caches() -> bool:
     # the timer when the calling statement starts, so a SET LOCAL within it is
     # a no-op (verified — it still died at 1s while setting 120s internally).
     # Each rpc() is its own statement, so splitting gives each step a fresh
-    # 8s. The largest is ~1.3s.
+    # 8s. The largest was ~1.3s at the time.
+    #
+    # That stopped being enough: mv_player_radar counts every event row, so it
+    # grows through the season and alone reached 8.68s by 2026-11-04. Since
+    # migration 0150 service_role has its own 60s statement_timeout, so these
+    # calls no longer inherit authenticator's 8s. The split stays, because each
+    # step still gets its own budget and a failure names the step.
     #
     # Order is load-bearing: floors feed mv_player_radar's WHERE clause, and
     # mv_player_role_radar derives from mv_player_radar.
