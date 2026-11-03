@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { isVerifiedOrNotACrawler } from "@/lib/bot-guard";
+import { verifyCrawler } from "@/lib/bot-guard";
 import { redirectWithSession, updateSession } from "@/lib/supabase/middleware";
 
 /**
@@ -79,15 +79,22 @@ export async function proxy(request: NextRequest) {
   // skip its accept-language check, so this is what stops a scraper from
   // simply calling itself Googlebot. Runs first so a fake crawler never
   // refreshes a session or counts against the rate limit.
-  if (
-    !(await isVerifiedOrNotACrawler(
-      request.headers.get("user-agent"),
-      clientIp(request),
-    ))
-  ) {
+  const crawler = await verifyCrawler(
+    request.headers.get("user-agent"),
+    clientIp(request),
+  );
+  if (crawler === "deny") {
     return new NextResponse("Forbidden", {
       status: 403,
       headers: { "Cache-Control": "no-store" },
+    });
+  }
+  if (crawler === "unverified") {
+    // DNS errored, so we can't tell. A 503 makes a real crawler retry later
+    // without dropping pages, and gives a spoofer nothing.
+    return new NextResponse("Service Unavailable", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "120" },
     });
   }
 

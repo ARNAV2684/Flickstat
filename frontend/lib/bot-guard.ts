@@ -13,6 +13,10 @@ import { Resolver } from "node:dns/promises";
  * point back at the same IP. A scraper calling itself Googlebot fails the
  * reverse lookup and gets a 403.
  *
+ * Only list domains the engine alone can put hostnames on. googleusercontent.com
+ * is deliberately absent: every Google Compute Engine VM gets a PTR record under
+ * it, so anyone renting one would pass as Googlebot.
+ *
  * Social preview bots (WhatsApp, X, Slack…) and AI crawlers are also exempted
  * in vercel.json but are NOT verified here: they publish no reverse-DNS scheme,
  * and blocking them breaks link cards (docs/BOT_PROTECTION.md §3.6) and AI
@@ -25,7 +29,7 @@ const SEARCH_ENGINES: { pattern: RegExp; hostSuffixes: string[] }[] = [
   {
     pattern:
       /Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|AdsBot-Google|Mediapartners-Google|APIs-Google/,
-    hostSuffixes: [".googlebot.com", ".google.com", ".googleusercontent.com"],
+    hostSuffixes: [".googlebot.com", ".google.com"],
   },
   {
     pattern: /bingbot|BingPreview|msnbot|adidxbot/,
@@ -38,10 +42,19 @@ const SEARCH_ENGINES: { pattern: RegExp; hostSuffixes: string[] }[] = [
   },
 ];
 
+/**
+ * "allow": not a search-engine user agent, or verified as one.
+ * "deny": claims to be a search engine but the IP is not the engine's.
+ * "unverified": DNS errored (timeout, SERVFAIL), as opposed to answering "no
+ * such record". This must not let the request through: whoever controls an
+ * IP's reverse zone can make its lookups time out on purpose. proxy.ts answers
+ * with a 503, which crawlers retry later without dropping pages, so a real DNS
+ * outage still cannot take the site out of Google.
+ */
+export type CrawlerVerdict = "allow" | "deny" | "unverified";
+
 const VERIFIED_TTL_MS = 24 * 60 * 60_000;
-// A DNS outage must not get Googlebot banned, so a lookup that errors (rather
-// than answering "no such record") lets the request through — briefly.
-const UNKNOWN_TTL_MS = 5 * 60_000;
+const UNVERIFIED_TTL_MS = 60_000;
 const CLEANUP_INTERVAL = 10 * 60_000;
 
 const resolver = new Resolver({ timeout: 1_500, tries: 1 });
@@ -49,7 +62,10 @@ const resolver = new Resolver({ timeout: 1_500, tries: 1 });
 // Per-instance cache of in-flight and settled verdicts, keyed by engine + IP,
 // so a crawler pays for the DNS round trips once per IP per day, and
 // concurrent requests from one IP share a single lookup.
-const verdicts = new Map<string, { ok: Promise<boolean>; expiresAt: number }>();
+const verdicts = new Map<
+  string,
+  { verdict: Promise<CrawlerVerdict>; expiresAt: number }
+>();
 let lastCleanup = Date.now();
 
 function cleanup() {
@@ -71,7 +87,7 @@ async function lookUp(
   ip: string,
   hostSuffixes: string[],
   key: string,
-): Promise<boolean> {
+): Promise<CrawlerVerdict> {
   try {
     const hostnames = await resolver.reverse(ip);
     for (const hostname of hostnames) {
@@ -81,39 +97,39 @@ async function lookUp(
         isIP(ip) === 6
           ? await resolver.resolve6(host)
           : await resolver.resolve4(host);
-      if (addresses.includes(ip)) return true;
+      if (addresses.includes(ip)) return "allow";
     }
-    return false;
+    return "deny";
   } catch (error) {
-    if (isNegativeAnswer(error)) return false;
-    console.warn("[bot-guard] DNS lookup failed, letting through", ip, error);
+    if (isNegativeAnswer(error)) return "deny";
+    console.warn("[bot-guard] DNS lookup failed, answering 503", ip, error);
     verdicts.set(key, {
-      ok: Promise.resolve(true),
-      expiresAt: Date.now() + UNKNOWN_TTL_MS,
+      verdict: Promise.resolve("unverified"),
+      expiresAt: Date.now() + UNVERIFIED_TTL_MS,
     });
-    return true;
+    return "unverified";
   }
 }
 
 /**
- * Returns false only when the user agent claims to be a search-engine crawler
- * and the IP does not belong to that engine. Every other request is true.
+ * Verifies a request whose user agent claims to be a search-engine crawler.
+ * Every other request is "allow".
  */
-export async function isVerifiedOrNotACrawler(
+export async function verifyCrawler(
   userAgent: string | null,
   ip: string | null,
-): Promise<boolean> {
-  if (!userAgent) return true;
+): Promise<CrawlerVerdict> {
+  if (!userAgent) return "allow";
   const engine = SEARCH_ENGINES.find(({ pattern }) => pattern.test(userAgent));
-  if (!engine) return true;
-  if (!ip || !isIP(ip)) return false;
+  if (!engine) return "allow";
+  if (!ip || !isIP(ip)) return "deny";
 
   cleanup();
   const key = `${engine.hostSuffixes[0]}|${ip}`;
   const cached = verdicts.get(key);
-  if (cached && Date.now() <= cached.expiresAt) return cached.ok;
+  if (cached && Date.now() <= cached.expiresAt) return cached.verdict;
 
-  const ok = lookUp(ip, engine.hostSuffixes, key);
-  verdicts.set(key, { ok, expiresAt: Date.now() + VERIFIED_TTL_MS });
-  return ok;
+  const verdict = lookUp(ip, engine.hostSuffixes, key);
+  verdicts.set(key, { verdict, expiresAt: Date.now() + VERIFIED_TTL_MS });
+  return verdict;
 }
