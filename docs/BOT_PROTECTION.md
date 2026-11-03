@@ -308,12 +308,20 @@ the revalidate pipeline keeps working.
 - **Search engines**, by user agent, but only to reach `proxy.ts`. That is
   where they get verified. The check follows each engine's documented method:
   reverse-DNS the IP, require a hostname on the engine's own domain
-  (`googlebot.com`, `google.com`, `googleusercontent.com`, `search.msn.com`,
-  `applebot.apple.com`, `yandex.*`), then resolve that hostname forward and
-  require the same IP back. Each verdict is cached per IP per instance for 24
-  hours. If DNS **errors** (timeout or SERVFAIL, as opposed to "no record"),
-  the request is let through and the verdict is cached for only 5 minutes, so a
-  DNS outage can never take the site out of Google.
+  (`googlebot.com`, `google.com`, `search.msn.com`, `applebot.apple.com`,
+  `yandex.*`), then resolve that hostname forward and require the same IP
+  back. Each verdict is cached per IP per instance for 24 hours.
+  - **`googleusercontent.com` is deliberately not accepted.** Every Google
+    Compute Engine VM gets a reverse-DNS name under it, so accepting it would
+    let anyone with a cheap VM pass as Googlebot. None of the Google user
+    agents we match crawl from that domain.
+  - **If DNS errors** (timeout or SERVFAIL, as opposed to "no record"), the
+    request gets a **503 with `Retry-After: 120`**, cached for 1 minute. It is
+    not let through, because whoever controls an IP's reverse zone can make its
+    lookups time out on purpose. Crawlers treat a 503 as "retry later" and do
+    not drop pages over a short outage, so a DNS outage still cannot take the
+    site out of Google. A 503 that lasts for days would, so watch the
+    `[bot-guard] DNS lookup failed` warning in the logs.
 - **Social preview bots** (WhatsApp, X, Facebook/Meta, Slack, Discord,
   Telegram, LinkedIn, Reddit, Pinterest, Embedly) and **AI crawlers** (GPTBot,
   ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-User, Claude-SearchBot,
