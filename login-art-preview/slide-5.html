@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login art · Slide 5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Same tokens as slides 1–4 (globals.css values + the proposed cyan scale). */
+  :root {
+    --greys-50: #fafafa; --greys-100: #f5f5f5; --greys-200: #e6e6e6; --greys-300: #d3d3d3;
+    --greys-400: #a3a3a3; --greys-500: #727272; --greys-600: #535353; --greys-700: #474747;
+    --greys-800: #272727; --greys-900: #1a1a1a; --greys-950: #0b0b0b;
+
+    --orange-50: #fff3f1; --orange-100: #ffe3df; --orange-200: #ffccc5; --orange-300: #ffa89d;
+    --orange-400: #ff7664; --orange-500: #ff4f38; --orange-600: #ed2e15; --orange-700: #c8230d;
+    --orange-800: #a5200f; --orange-900: #882114; --orange-950: #4b0c04;
+
+    --cyan-50: #effdff; --cyan-100: #dcfbff; --cyan-200: #bbf7ff; --cyan-300: #8ef2ff;
+    --cyan-400: #5eedff; --cyan-500: #38e8ff; --cyan-600: #00c8e6; --cyan-700: #00a0ba;
+    --cyan-800: #058096; --cyan-900: #0b697b; --cyan-950: #004354;
+
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, "Cascadia Code", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 72px;
+    background: var(--greys-900);
+    color: var(--greys-50);
+    font-family: var(--font-sans);
+  }
+
+  /* ---- Preview chrome (not part of the design) ---- */
+  .page {
+    max-width: 1320px;
+    margin: 0 auto 32px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 40px;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .page h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .page p { margin: 0; max-width: 64ch; font-size: 14px; line-height: 1.5; color: var(--greys-400); }
+  .page p + p { margin-top: 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .controls button {
+    padding: 8px 14px;
+    border: 1px solid var(--greys-700);
+    border-radius: 10px;
+    background: var(--greys-800);
+    color: var(--greys-50);
+    font: 500 13px var(--font-sans);
+    cursor: pointer;
+  }
+  .controls button:hover { background: var(--greys-700); }
+  .controls input[type="range"] { width: 240px; accent-color: var(--orange-500); }
+  .controls output {
+    min-width: 52px;
+    text-align: right;
+    font: 500 12px var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--greys-400);
+  }
+  .stage {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 48px;
+    align-items: flex-start;
+  }
+  .frame-label {
+    margin: 0 0 12px;
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--greys-500);
+  }
+
+  /* ---- The art panel shell (shared with slides 1–4) ---- */
+  .art {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--greys-950);
+  }
+  .art .bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .art .copy { position: absolute; top: 0; left: 0; z-index: 2; }
+  .art .meta {
+    margin: 0 0 12px;
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--greys-50) 55%, transparent);
+  }
+  .art .headline {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--greys-50);
+    text-wrap: balance;
+  }
+  .art .foot {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    gap: 16px;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .stats { display: flex; gap: 28px; margin: 0; }
+  .stat dt {
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--greys-400);
+  }
+  .stat dd {
+    margin: 2px 0 0;
+    font: 600 24px var(--font-sans);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .progress { display: flex; gap: 4px; }
+  .progress span {
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--greys-50) 14%, transparent);
+  }
+  .progress i { display: block; width: 0; height: 100%; background: var(--orange-500); }
+  .progress span.done i { width: 100%; }
+
+  /* ---- Slide 5: head to head ----
+     Player A is orange, player B is cyan, everywhere on the slide. */
+  .a { color: var(--orange-300); }
+  .b { color: var(--cyan-300); }
+
+  /* The two names, facing off. */
+  .versus {
+    position: absolute;
+    top: 116px;
+    left: 32px;
+    right: 32px;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 12px;
+  }
+  .versus .side b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .versus .side small { display: block; margin-top: 2px; font: 500 12px var(--font-mono); color: var(--greys-400); }
+  .versus .side:last-child { text-align: right; }
+  .versus .vs { padding-bottom: 4px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--greys-500); }
+
+  .scene { position: absolute; z-index: 1; overflow: visible; }
+  .scene .axis { font: 500 12px var(--font-mono); fill: var(--greys-400); }
+  .scene .cap { font: 500 12px var(--font-mono); }
+  .poly { mix-blend-mode: screen; }
+
+  /* Stat bars, like the compare page's table: the leader bright, the other muted. */
+  .bars { position: absolute; left: 32px; right: 32px; top: 372px; z-index: 2; display: grid; gap: 4px; }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 30px 1fr 92px 1fr 30px;
+    align-items: center;
+    gap: 8px;
+    height: 16px;
+  }
+  .bar-row .v { font: 600 14px var(--font-sans); font-variant-numeric: tabular-nums; }
+  .bar-row .v:last-child { text-align: right; }
+  .bar-row .lab { text-align: center; font: 500 12px var(--font-mono); color: var(--greys-400); }
+  .track { position: relative; height: 4px; }
+  .track i { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+  .track.l i { right: 0; background: var(--orange-400); box-shadow: 0 0 10px color-mix(in srgb, var(--orange-500) 60%, transparent); }
+  .track.r i { left: 0; background: var(--cyan-400); box-shadow: 0 0 10px color-mix(in srgb, var(--cyan-500) 60%, transparent); }
+
+  /* Desktop: the left half of the 880px modal. */
+  .modal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 880px;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--greys-800);
+    box-shadow: 0 2px 4px var(--greys-950), 0 32px 80px -16px var(--greys-950), inset 0 0 0 1px var(--greys-700);
+  }
+  .modal .art { min-height: 540px; }
+  .modal .copy { padding: 32px; }
+  .modal .headline { max-width: 12ch; font-size: 38px; }
+  .modal .foot { left: 32px; right: 32px; bottom: 24px; }
+  .modal .progress { width: 120px; }
+  .modal .scene { left: 0; top: 170px; width: 100%; height: 194px; }
+
+  /* Phones: the 160px banner. A small overlaid radar on the right. */
+  .sheet {
+    position: relative;
+    width: 375px;
+    padding: 8px 8px 24px;
+    border-radius: 28px 28px 0 0;
+    background: var(--greys-800);
+    box-shadow: inset 0 1px 0 var(--greys-600), 0 32px 80px -16px var(--greys-950);
+  }
+  .sheet .art { height: 160px; border-radius: 22px; }
+  .sheet .copy { padding: 16px 20px; }
+  .sheet .meta, .sheet .stats, .sheet .versus, .sheet .bars { display: none; }
+  .sheet .headline { font-size: 22px; }
+  .sheet .foot { left: 20px; right: 20px; bottom: 12px; }
+  .sheet .progress { width: 96px; }
+  .sheet .scene { right: 26px; top: 48px; width: 112px; height: 104px; }
+  .mvs { position: absolute; top: 56px; left: 20px; z-index: 2; }
+  .mvs b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .mvs b .vs { font: 500 12px var(--font-mono); color: var(--greys-500); margin: 0 4px; }
+  .mvs small { display: block; margin-top: 2px; font: 500 12px var(--font-mono); color: var(--greys-400); }
+  .mvs .big {
+    display: inline-block;
+    margin-top: 6px;
+    font: 600 26px var(--font-sans);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .mvs .big + small { display: inline; margin-left: 6px; }
+
+  /* Mocked form halves, for context only. */
+  .form { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 40px; }
+  .form .glow {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 90% 70% at 0% 75%, color-mix(in srgb, var(--orange-500) 10%, transparent), transparent 70%);
+  }
+  .form > * { position: relative; }
+  .form img { width: 40px; height: 40px; }
+  .form h2 { margin: 20px 0 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
+  .form .desc { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: color-mix(in srgb, var(--greys-50) 55%, transparent); }
+  .btn {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-top: 32px;
+    padding: 12px 16px;
+    border: 1px solid var(--greys-700);
+    border-radius: 12px;
+    background: var(--greys-700);
+    color: var(--greys-50);
+    font: 500 14px var(--font-sans);
+    box-shadow: inset 0 1px 0 var(--greys-600);
+  }
+  .or { display: flex; gap: 12px; align-items: center; margin: 16px 0; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: color-mix(in srgb, var(--greys-50) 40%, transparent); }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--greys-50) 8%, transparent); }
+  .field label { display: block; margin-bottom: 6px; font-size: 13px; color: color-mix(in srgb, var(--greys-50) 55%, transparent); }
+  .field div { padding: 12px 16px; border: 1px solid var(--greys-950); border-radius: 12px; background: var(--greys-900); font-size: 15px; color: var(--greys-500); }
+  .cta {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--orange-800);
+    border-radius: 12px;
+    background: linear-gradient(var(--orange-500), var(--orange-600));
+    font: 600 15px var(--font-sans);
+    text-align: center;
+    box-shadow: inset 0 1px 0 var(--orange-400), 0 8px 24px -8px color-mix(in srgb, var(--orange-500) 70%, transparent);
+  }
+  .sheet .form { padding: 24px 16px 0; }
+  .sheet .form h2 { margin-top: 0; font-size: 26px; }
+  .sheet .btn { margin-top: 24px; }
+  .close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--greys-950) 50%, transparent);
+    backdrop-filter: blur(8px);
+    font-size: 18px;
+    color: var(--greys-50);
+  }
+</style>
+</head>
+<body>
+
+<!-- Chalk, glow and heat, in pixel-ish units. userSpaceOnUse so straight
+     lines (spokes, halfway lines) still get a filter region. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="chalk" filterUnits="userSpaceOnUse" x="-300" y="-300" width="600" height="600">
+    <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="4" result="warp" />
+    <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="wobbly" />
+    <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="11" result="grain" />
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.2 0 0 0 -1.05" result="holes" />
+    <feComposite in="wobbly" in2="holes" operator="in" />
+  </filter>
+  <filter id="glow" filterUnits="userSpaceOnUse" x="-300" y="-300" width="600" height="600">
+    <feGaussianBlur stdDeviation="3" />
+  </filter>
+  <filter id="heat" filterUnits="userSpaceOnUse" x="-300" y="-300" width="600" height="600">
+    <feGaussianBlur stdDeviation="5" />
+  </filter>
+</svg>
+
+<header class="page">
+  <div>
+    <h1>Login art · Slide 5 of 5</h1>
+    <p>Head to head, built from the /compare page's own graphics: the names face off, the radar web draws in chalk and both players' polygons grow over each other, the stat bars count up, then the radar steps aside for their two heatmaps.</p>
+    <p>Real data (read 6 Nov 2026): mv_player_radar percentiles on the compare page's midfielder axes, Understat counts from the same view, and get_player_heatmap touches, Premier League 2026-27.</p>
+  </div>
+  <div class="controls">
+    <button type="button" id="replay">Replay</button>
+    <button type="button" id="toggle">Pause</button>
+    <input type="range" id="scrub" min="0" max="7.2" step="0.01" value="0" aria-label="Timeline">
+    <output id="clock">0.00s</output>
+  </div>
+</header>
+
+<main class="stage">
+  <section>
+    <p class="frame-label">Desktop · 880px modal</p>
+    <div class="modal">
+      <div class="art" data-mode="desktop">
+        <svg class="bg" aria-hidden="true"></svg>
+        <div class="copy"><p class="meta"></p><p class="headline"></p></div>
+        <div class="versus"></div>
+        <svg class="scene" aria-hidden="true"></svg>
+        <div class="bars"></div>
+        <div class="foot">
+          <dl class="stats">
+            <div class="stat"><dt>Radar axes led</dt><dd data-stat="led"></dd></div>
+          </dl>
+          <div class="progress"><span class="done"><i></i></span><span class="done"><i></i></span><span class="done"><i></i></span><span class="done"><i></i></span><span><i></i></span></div>
+        </div>
+      </div>
+      <div class="form">
+        <div class="glow"></div>
+        <img src="../frontend/public/logo.png" alt="">
+        <h2>Join FlickStat</h2>
+        <p class="desc">Sign in or create a free account to follow your teams and make match predictions.</p>
+        <div class="btn">Continue with Google</div>
+        <div class="or">or</div>
+        <div class="field"><label>Your email</label><div>you@email.com</div></div>
+        <div class="cta">Continue with email</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="frame-label">Phone · 375px sheet</p>
+    <div class="sheet">
+      <div class="art" data-mode="mobile">
+        <svg class="bg" aria-hidden="true"></svg>
+        <div class="copy"><p class="meta"></p><p class="headline"></p></div>
+        <div class="mvs"></div>
+        <svg class="scene" aria-hidden="true"></svg>
+        <div class="foot">
+          <div class="progress"><span class="done"><i></i></span><span class="done"><i></i></span><span class="done"><i></i></span><span class="done"><i></i></span><span><i></i></span></div>
+        </div>
+      </div>
+      <div class="close">×</div>
+      <div class="form">
+        <h2>Join FlickStat</h2>
+        <div class="btn">Continue with Google</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ------------------------------------------------------------------ */
+/* Slide data. The refresh script rewrites this block, nothing else.   */
+/* ------------------------------------------------------------------ */
+const SLIDE = {
+  meta: "Head to head · Premier League",
+  headline: "Settle the debate.",
+  headlineShort: "Settle it.",
+  // Read 6 Nov 2026, EPL 2026-27. Everything here comes from one source
+  // (mv_player_radar + get_player_heatmap) so the radar and the bars can't
+  // disagree. Percentiles rank each player against the 63 midfielders.
+  a: { name: "Palmer", full: "Cole Palmer", club: "Chelsea", minutes: 705 },
+  b: { name: "Rogers", full: "Morgan Rogers", club: "Chelsea", minutes: 710 },
+  // The compare page's midfielder axes (lib/utils/radar-axes.ts), clockwise from the top.
+  radar: [
+    { label: "Goals",      a: 79, b: 97 },
+    { label: "npxG",       a: 90, b: 84 },
+    { label: "Assists",    a: 95, b: 52 },
+    { label: "xA",         a: 95, b: 85 },
+    { label: "Key Passes", a: 89, b: 73 },
+    { label: "xG Chain",   a: 95, b: 87 },
+    { label: "Take-Ons",   a: 97, b: 94 },
+    { label: "Shots",      a: 98, b: 82 },
+  ],
+  // Season counts, same view (per-90 × minutes).
+  bars: [
+    { label: "Goals",      a: 2,  b: 4 },
+    { label: "Assists",    a: 3,  b: 1 },
+    { label: "Shots",      a: 29, b: 21 },
+    { label: "Key passes", a: 17, b: 14 },
+  ],
+  // get_player_heatmap: [x, y, touches] on a 0–100 grid, attacking right,
+  // y = 0 on the right touchline. Cells with fewer than 2 touches dropped.
+  heat: {
+    a: [[25,10,5],[25,15,6],[25,20,2],[30,5,2],[30,10,6],[30,15,2],[30,20,2],[30,30,6],[30,35,2],[30,40,4],[30,45,3],[30,50,2],[30,90,4],[35,5,3],[35,10,4],[35,25,2],[35,30,2],[35,35,4],[35,65,2],[40,5,5],[40,20,3],[40,25,3],[40,30,2],[40,65,2],[40,70,3],[40,80,2],[40,85,2],[45,5,4],[45,30,2],[45,35,3],[45,40,2],[45,50,4],[45,55,3],[45,60,2],[45,70,2],[50,25,3],[50,35,2],[50,45,9],[50,50,14],[50,55,4],[50,85,2],[55,5,3],[55,10,2],[55,15,7],[55,20,4],[55,25,3],[55,30,3],[55,35,6],[55,40,3],[55,60,2],[55,65,2],[55,70,2],[55,80,2],[60,0,3],[60,5,7],[60,10,8],[60,15,2],[60,20,6],[60,25,3],[60,30,7],[60,35,5],[60,45,2],[60,55,3],[60,70,2],[60,75,2],[65,0,3],[65,5,8],[65,10,8],[65,15,4],[65,20,7],[65,25,5],[65,30,3],[65,35,5],[65,40,4],[65,45,8],[65,50,3],[65,55,2],[65,80,2],[65,90,3],[70,5,7],[70,10,8],[70,15,5],[70,20,5],[70,25,6],[70,30,2],[70,35,3],[70,40,8],[70,45,6],[70,50,6],[70,55,6],[70,60,2],[75,5,2],[75,10,4],[75,15,4],[75,20,3],[75,25,5],[75,30,2],[75,35,3],[75,40,2],[75,45,2],[75,70,3],[75,75,3],[80,5,2],[80,10,2],[80,15,2],[80,25,4],[80,30,4],[80,35,2],[80,50,3],[80,65,2],[85,5,3],[85,10,2],[85,15,2],[85,25,2],[85,30,4],[85,35,4],[85,45,4],[85,50,4],[85,55,2],[85,85,2],[90,5,3],[90,25,5],[90,55,2],[95,25,2],[95,45,2],[95,65,4],[95,80,2]],
+    b: [[0,70,2],[5,35,2],[5,60,3],[5,80,2],[5,85,2],[10,40,3],[10,85,2],[10,90,2],[15,80,4],[20,90,3],[25,45,2],[25,70,2],[25,80,4],[25,85,3],[25,90,2],[30,70,3],[30,75,3],[30,80,3],[30,85,6],[30,90,9],[35,25,2],[35,30,2],[35,70,3],[35,75,3],[35,80,4],[35,85,2],[35,90,6],[40,35,4],[40,65,4],[40,75,4],[40,80,3],[40,85,3],[40,90,5],[45,30,2],[45,55,2],[45,65,2],[45,70,4],[45,75,3],[45,80,3],[45,85,5],[45,90,3],[45,95,2],[50,75,4],[50,80,4],[50,85,2],[50,90,3],[50,95,2],[55,30,2],[55,45,2],[55,55,4],[55,60,3],[55,65,6],[55,70,2],[55,75,4],[55,80,5],[55,85,4],[55,90,7],[55,95,2],[60,30,2],[60,35,3],[60,45,4],[60,50,3],[60,55,2],[60,60,5],[60,65,7],[60,70,10],[60,75,3],[60,80,2],[60,85,4],[60,90,6],[60,95,4],[65,45,6],[65,55,2],[65,60,4],[65,65,8],[65,70,5],[65,75,3],[65,80,8],[65,85,13],[65,90,8],[65,95,3],[70,35,2],[70,45,2],[70,60,5],[70,65,6],[70,70,7],[70,75,6],[70,80,4],[70,85,5],[70,90,3],[70,95,4],[75,25,2],[75,30,2],[75,40,2],[75,55,2],[75,60,2],[75,65,3],[75,70,7],[75,80,3],[75,90,8],[75,95,2],[80,5,2],[80,20,2],[80,25,2],[80,45,2],[80,50,2],[80,70,2],[80,80,4],[80,85,3],[80,90,6],[85,5,4],[85,15,2],[85,25,4],[85,50,2],[85,55,2],[85,65,6],[85,75,4],[85,80,4],[85,85,7],[90,10,2],[90,30,2],[90,50,2],[90,55,2],[90,60,2],[90,65,5],[90,70,3],[90,75,3],[95,25,4],[95,70,3],[95,75,4],[95,85,4]],
+  },
+};
+
+const DURATION = 7.2;
+const SHOWN_UNTIL = 6.4;
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const prog = (t, s, e) => clamp((t - s) / (e - s));
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+const rad = (deg) => (deg * Math.PI) / 180;
+const polar = (r, deg) => [r * Math.cos(rad(deg)), r * Math.sin(rad(deg))];
+const N = SLIDE.radar.length;
+const angle = (i) => -90 + (i * 360) / N;
+
+// "Leads in": axes where each player's percentile is higher. Ties count for neither.
+const LED = SLIDE.radar.reduce((acc, r) => { if (r.a > r.b) acc.a++; else if (r.b > r.a) acc.b++; return acc; }, { a: 0, b: 0 });
+
+// Timeline (seconds).
+const T = {
+  names: [0.3, 0.8],
+  web: [0.4, 1.2],
+  polyA: [1.0, 1.9],
+  polyB: [1.7, 2.6],
+  bars: 2.3,
+  swap: [3.7, 4.2],      // radar out, heatmaps in
+  pitches: [3.9, 4.6],
+  heat: [4.3, 5.3],
+};
+
+const MODES = {
+  desktop: { headline: "headline", viewBox: "-220 -97 440 194", R: 72, labels: true, heatmaps: true },
+  mobile: { headline: "headlineShort", viewBox: "-56 -52 112 104", R: 44, labels: false, heatmaps: false },
+};
+
+function createArt(root) {
+  const key = root.dataset.mode;
+  const mode = MODES[key];
+  const id = (s) => `${key}-${s}`;
+  const { a: A, b: B } = SLIDE;
+  root.querySelector(".headline").textContent = SLIDE[mode.headline];
+  root.querySelector(".meta").textContent = SLIDE.meta;
+
+  /* Two floodlights, one per side, in each player's colour. */
+  const bg = root.querySelector(".bg");
+  bg.setAttribute("viewBox", "0 0 100 100");
+  bg.setAttribute("preserveAspectRatio", "none");
+  const bgDefs = el("defs", {}, bg);
+  [["fa", "0.15", "var(--orange-500)", 0.15], ["fb", "0.85", "var(--cyan-500)", 0.08]].forEach(([n, cx, c, o]) => {
+    const g = el("radialGradient", { id: id(n), cx, cy: "0.55", r: "0.55" }, bgDefs);
+    el("stop", { offset: "0", style: `stop-color:${c};stop-opacity:${o}` }, g);
+    el("stop", { offset: "1", style: `stop-color:${c};stop-opacity:0` }, g);
+    el("rect", { width: 100, height: 100, fill: `url(#${id(n)})` }, bg);
+  });
+
+  const svg = root.querySelector(".scene");
+  svg.setAttribute("viewBox", mode.viewBox);
+  const R = mode.R;
+  const sw = key === "desktop" ? 1.8 : 1.3;
+  const chalkPath = (parent, d, opacity) => el("path", {
+    d, fill: "none", "stroke-width": sw, "stroke-linecap": "round", "stroke-linejoin": "round",
+    pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1, filter: "url(#chalk)",
+    style: `stroke:var(--greys-50);stroke-opacity:${opacity}`,
+  }, parent);
+
+  /* ---- Act 1: the radar ---- */
+  const radarG = el("g", {}, svg);
+  const ring = (f) => SLIDE.radar.map((_, i) => polar(R * f, angle(i))).map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ") + " Z";
+  const webs = [0.25, 0.5, 0.75, 1].map((f) => chalkPath(radarG, ring(f), f === 1 ? 0.42 : 0.16));
+  const spokes = SLIDE.radar.map((_, i) => { const [x, y] = polar(R, angle(i)); return chalkPath(radarG, `M0 0 L${x} ${y}`, 0.22); });
+
+  const shape = (key2, scale) => SLIDE.radar.map((r, i) => polar(R * (r[key2] / 100) * scale, angle(i))).map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ") + " Z";
+  const polys = ["a", "b"].map((k) => {
+    const c = k === "a" ? "orange" : "cyan";
+    const g = el("g", { class: "poly", opacity: 0 }, radarG);
+    const fill = el("path", { style: `fill:var(--${c}-500);fill-opacity:${k === "a" ? 0.26 : 0.2}` }, g);
+    const glow = el("path", { fill: "none", "stroke-width": key === "desktop" ? 6 : 4, opacity: 0.5, filter: "url(#glow)", "stroke-linejoin": "round", style: `stroke:var(--${c}-400)` }, g);
+    const line = el("path", { fill: "none", "stroke-width": key === "desktop" ? 2 : 1.5, "stroke-linejoin": "round", style: `stroke:var(--${c}-300)` }, g);
+    return { k, g, fill, glow, line };
+  });
+
+  const axisLabels = mode.labels ? SLIDE.radar.map((r, i) => {
+    const a = angle(i);
+    const [x, y] = polar(R + 14, a);
+    const c = Math.cos(rad(a)), s = Math.sin(rad(a));
+    const t = el("text", { class: "axis", x, y: y + (s > 0.3 ? 10 : s < -0.3 ? -2 : 4), "text-anchor": c > 0.3 ? "start" : c < -0.3 ? "end" : "middle", opacity: 0 }, radarG);
+    t.textContent = r.label;
+    return t;
+  }) : [];
+
+  /* ---- Act 2: the heatmaps (desktop only) ---- */
+  let heat = null;
+  if (mode.heatmaps) {
+    const W = 180, H = 117, GAP = 16;
+    const heatG = el("g", { opacity: 0 }, svg);
+    const pitches = ["a", "b"].map((k, i) => {
+      const x0 = i === 0 ? -W - GAP / 2 : GAP / 2, y0 = -H / 2 - 6;
+      const g = el("g", { transform: `translate(${x0} ${y0})` }, heatG);
+      const c = k === "a" ? "orange" : "cyan";
+      // Heat stays inside the touchlines: blur first, then clip to the pitch.
+      const clip = el("clipPath", { id: id(`pitch-${k}`) }, el("defs", {}, g));
+      el("rect", { width: W, height: H }, clip);
+      const blobs = el("g", { filter: "url(#heat)" }, el("g", { "clip-path": `url(#${id(`pitch-${k}`)})` }, g));
+      const max = Math.max(...SLIDE.heat[k].map((d) => d[2]));
+      const cells = SLIDE.heat[k].map(([hx, hy, n]) => el("circle", {
+        cx: (hx / 100) * W, cy: (1 - hy / 100) * H, r: 5 + 5 * (n / max),
+        style: `fill:var(--${c}-500)`, "data-o": 0.12 + 0.6 * (n / max), opacity: 0,
+      }, blobs));
+      const lines = el("g", {}, g);
+      const bx = W * 0.157, by = H * 0.204; // penalty box, as fractions of 105 × 68
+      const marks = [
+        `M0 0 H${W} V${H} H0 Z`,
+        `M${W / 2} 0 V${H}`,
+        `M0 ${by} H${bx} V${H - by} H0`,
+        `M${W} ${by} H${W - bx} V${H - by} H${W}`,
+      ].map((d) => chalkPath(lines, d, 0.38));
+      const circle = el("circle", { cx: W / 2, cy: H / 2, r: H * 0.135, fill: "none", "stroke-width": sw, pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1, filter: "url(#chalk)", style: "stroke:var(--greys-50);stroke-opacity:0.38" }, lines);
+      marks.push(circle);
+      const cap = el("text", { class: "cap", x: i === 0 ? 0 : W, y: H + 18, "text-anchor": i === 0 ? "start" : "end", style: `fill:var(--${c}-300)` }, g);
+      cap.textContent = `${SLIDE[k].name} · touches`;
+      return { cells, marks };
+    });
+    heat = { heatG, pitches };
+  }
+
+  /* ---- Text ---- */
+  const versus = root.querySelector(".versus");
+  if (versus && getComputedStyle(versus).display !== "none") {
+    versus.innerHTML = `
+      <div class="side"><b class="a">${A.name}</b><small>${A.club} · ${A.minutes} min</small></div>
+      <span class="vs">vs</span>
+      <div class="side"><b class="b">${B.name}</b><small>${B.club} · ${B.minutes} min</small></div>`;
+  }
+  const barsBox = root.querySelector(".bars");
+  let barRows = [];
+  if (barsBox && getComputedStyle(barsBox).display !== "none") {
+    barsBox.innerHTML = SLIDE.bars.map((r) => `
+      <div class="bar-row">
+        <span class="v a">0</span><span class="track l"><i></i></span>
+        <span class="lab">${r.label}</span>
+        <span class="track r"><i></i></span><span class="v b">0</span>
+      </div>`).join("");
+    barRows = [...barsBox.children].map((row, i) => ({ row, r: SLIDE.bars[i], va: row.querySelector(".v.a"), vb: row.querySelector(".v.b"), ia: row.querySelector(".track.l i"), ib: row.querySelector(".track.r i") }));
+  }
+  const ledOut = root.querySelector('[data-stat="led"]');
+  const mvs = root.querySelector(".mvs");
+  let mBig = null;
+  if (mvs) {
+    mvs.innerHTML = `<b><span class="a">${A.name}</span><span class="vs">vs</span><span class="b">${B.name}</span></b><small>${A.club} · midfielders</small><span class="big"></span><small>radar axes led</small>`;
+    mBig = mvs.querySelector(".big");
+  }
+  const led = (p) => `<span class="a">${Math.round(LED.a * p)}</span> – <span class="b">${Math.round(LED.b * p)}</span>`;
+
+  const copy = root.querySelector(".copy");
+  const statsBox = root.querySelector(".stats");
+  const bar = root.querySelectorAll(".progress span")[4].querySelector("i");
+
+  return function render(t) {
+    const fade = t < 0.4 ? t / 0.4 : t > SHOWN_UNTIL ? 1 - prog(t, SHOWN_UNTIL, DURATION) : 1;
+    copy.style.opacity = fade;
+    svg.style.opacity = fade;
+    bar.style.width = `${prog(t, 0, SHOWN_UNTIL) * 100}%`;
+
+    const nIn = easeOut(prog(t, T.names[0], T.names[1]));
+    if (versus) {
+      versus.style.opacity = fade * nIn;
+      versus.children[0].style.transform = `translateX(${(1 - nIn) * -14}px)`;
+      versus.children[2].style.transform = `translateX(${(1 - nIn) * 14}px)`;
+    }
+
+    /* Radar: web, then A grows, then B grows over it. On desktop it steps
+       aside for the heatmaps; on the phone it stays. */
+    webs.forEach((w, i) => w.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, T.web[0] + i * 0.08, T.web[1] + i * 0.08))));
+    spokes.forEach((s, i) => s.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, T.web[0] + 0.2 + i * 0.03, T.web[1] + i * 0.03))));
+    axisLabels.forEach((l, i) => l.setAttribute("opacity", easeOut(prog(t, T.web[0] + 0.3 + i * 0.04, T.web[1] + 0.2 + i * 0.04))));
+    polys.forEach(({ k, g, fill, glow, line }) => {
+      const [s, e] = k === "a" ? T.polyA : T.polyB;
+      const p = easeOut(prog(t, s, e));
+      const d = shape(k, Math.max(p, 0.001));
+      fill.setAttribute("d", d); glow.setAttribute("d", d); line.setAttribute("d", d);
+      g.setAttribute("opacity", p > 0 ? 1 : 0);
+    });
+    const swap = mode.heatmaps ? easeInOut(prog(t, T.swap[0], T.swap[1])) : 0;
+    radarG.setAttribute("opacity", 1 - swap);
+    radarG.setAttribute("transform", `scale(${1 - 0.15 * swap})`);
+
+    if (heat) {
+      heat.heatG.setAttribute("opacity", swap);
+      heat.pitches.forEach(({ cells, marks }, pi) => {
+        marks.forEach((m, i) => m.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, T.pitches[0] + pi * 0.1 + i * 0.06, T.pitches[1] + pi * 0.1 + i * 0.06))));
+        // Touches bloom from the player's own goal forward.
+        cells.forEach((c) => {
+          const x = Number(c.getAttribute("cx")) / 180;
+          const s = T.heat[0] + pi * 0.12 + x * 0.6;
+          c.setAttribute("opacity", Number(c.dataset.o) * easeOut(prog(t, s, s + 0.4)));
+        });
+      });
+    }
+
+    /* Bars count up; the leader's side stays bright, the other dims. */
+    barRows.forEach(({ row, r, va, vb, ia, ib }, i) => {
+      const p = easeOut(prog(t, T.bars + i * 0.12, T.bars + 0.8 + i * 0.12));
+      const max = Math.max(r.a, r.b);
+      row.style.opacity = fade * easeOut(prog(t, T.bars + i * 0.12, T.bars + 0.3 + i * 0.12));
+      va.textContent = Math.round(r.a * p);
+      vb.textContent = Math.round(r.b * p);
+      ia.style.width = `${(r.a / max) * 100 * p}%`;
+      ib.style.width = `${(r.b / max) * 100 * p}%`;
+      const settled = prog(t, T.bars + 0.8 + i * 0.12, T.bars + 1.1 + i * 0.12);
+      const dimA = r.a < r.b ? 1 - 0.55 * settled : 1, dimB = r.b < r.a ? 1 - 0.55 * settled : 1;
+      va.style.opacity = dimA; ia.style.opacity = dimA;
+      vb.style.opacity = dimB; ib.style.opacity = dimB;
+    });
+
+    const ledP = easeOut(prog(t, T.polyB[1], T.polyB[1] + 0.8));
+    if (statsBox) { statsBox.style.opacity = fade * prog(t, T.polyB[1] - 0.2, T.polyB[1]); ledOut.innerHTML = led(ledP); }
+    if (mvs) { mvs.style.opacity = fade * nIn; mBig.innerHTML = led(ledP); }
+  };
+}
+
+/* ---- Clock ---- */
+const scrub = document.getElementById("scrub");
+const clock = document.getElementById("clock");
+const toggle = document.getElementById("toggle");
+let renders = [];
+let t = 0, playing = true, last = null;
+const draw = () => { renders.forEach((r) => r(t)); scrub.value = t; clock.textContent = `${t.toFixed(2)}s`; };
+
+function tick(now) {
+  if (last !== null && playing) t = (t + (now - last) / 1000) % DURATION;
+  last = now;
+  draw();
+  requestAnimationFrame(tick);
+}
+
+const fixed = new URLSearchParams(location.search).get("t");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (fixed !== null || reduced) {
+  t = fixed !== null ? Number(fixed) : 5.6;
+  playing = false;
+  toggle.textContent = "Play";
+}
+document.fonts.ready.then(() => {
+  renders = [...document.querySelectorAll(".art")].map(createArt);
+  requestAnimationFrame(tick);
+});
+
+document.getElementById("replay").onclick = () => { t = 0; playing = true; toggle.textContent = "Pause"; };
+toggle.onclick = () => { playing = !playing; toggle.textContent = playing ? "Pause" : "Play"; };
+scrub.oninput = () => { t = Number(scrub.value); playing = false; toggle.textContent = "Play"; };
+</script>
+</body>
+</html>
