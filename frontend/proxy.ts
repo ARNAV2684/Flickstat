@@ -74,6 +74,21 @@ function clientIp(request: NextRequest): string | null {
 }
 
 export async function proxy(request: NextRequest) {
+  // The World Cup area is switched off: every /worldcup URL shows the site's
+  // 404 page. A rewrite to a route that doesn't exist keeps the URL in the
+  // address bar and returns a real 404 status (a redirect would send a 3xx and
+  // land on a different URL). Runs first so nothing else spends work on it.
+  const wcPath = request.nextUrl.pathname;
+  if (wcPath === "/worldcup" || wcPath.startsWith("/worldcup/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/_wc-disabled";
+    url.search = "";
+    return NextResponse.rewrite(url, {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   // A request claiming to be a search-engine crawler must come from that
   // engine's network (lib/bot-guard.ts). vercel.json lets crawler user agents
   // skip its accept-language check, so this is what stops a scraper from

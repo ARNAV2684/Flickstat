@@ -87,10 +87,11 @@ export function LoginPrompt() {
         <Dialog.Content
           className={
             // Phones: a sheet from the bottom, art as a banner on top.
-            // md+: a centred two-panel card, art on the left.
+            // md+: a centred two-panel card, art bleeding to the left edge
+            // (overflow-y-auto clips it to the card's rounded corners).
             "fixed inset-x-0 bottom-0 z-[61] flex max-h-[94dvh] flex-col overflow-y-auto rounded-t-[28px] bg-bg-card p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-2xl outline-none " +
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-10 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 duration-200 " +
-            "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:grid md:w-[min(880px,calc(100vw-48px))] md:-translate-x-1/2 md:-translate-y-1/2 md:grid-cols-2 md:gap-3 md:rounded-[28px] md:p-3 md:data-[state=open]:slide-in-from-bottom-4 md:data-[state=open]:zoom-in-95"
+            "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:grid md:w-[min(880px,calc(100vw-48px))] md:-translate-x-1/2 md:-translate-y-1/2 md:grid-cols-2 md:rounded-[28px] md:p-0 md:data-[state=open]:slide-in-from-bottom-4 md:data-[state=open]:zoom-in-95"
           }
         >
           <ArtPanel />
@@ -110,7 +111,7 @@ export function LoginPrompt() {
 
 function ArtPanel() {
   return (
-    <div className="relative h-40 shrink-0 overflow-hidden rounded-[22px] bg-greys-950 md:h-auto md:min-h-[540px]">
+    <div className="relative h-40 shrink-0 overflow-hidden rounded-[22px] bg-greys-950 md:h-auto md:min-h-[540px] md:rounded-none">
       <LoginPromptArt className="absolute inset-0 h-full w-full" />
       <div className="relative flex h-full flex-col justify-between p-5 md:p-8">
         <p className="max-w-[16ch] text-[24px] font-semibold leading-[1.1] tracking-tight text-greys-50 md:text-[38px]">
@@ -130,7 +131,14 @@ function FormPanel({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signInWithMagicLink, initialState);
 
   return (
-    <div className="flex flex-col justify-center px-4 pb-4 pt-6 md:px-10 md:py-10">
+    <div className="relative isolate flex flex-col justify-center px-4 pb-4 pt-6 md:px-10 md:py-10">
+      {/* The art's floodlight spilling across the form, so the two halves read
+          as one lit space. Desktop only, where the panels sit side by side. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 hidden bg-radial-[ellipse_90%_70%_at_0%_75%] from-orange-500/5 to-transparent to-70% md:block dark:from-orange-500/10"
+      />
+
       <Image src="/logo.png" alt="" width={40} height={40} className="hidden dark:block" />
       <Image src="/logo-light.png" alt="" width={40} height={40} className="block dark:hidden" />
 
@@ -147,7 +155,8 @@ function FormPanel({ next }: { next: string }) {
         <input type="hidden" name="next" value={next} />
         <button
           type="submit"
-          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-text-primary/[0.1] bg-bg-card px-4 py-3 text-[14px] font-medium text-text-primary transition hover:bg-text-primary/[0.04]"
+          // Raised: a step lighter than the card, lit along the top edge.
+          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-greys-200 bg-bg-card px-4 py-3 text-[14px] font-medium text-text-primary shadow-[0_1px_2px] shadow-greys-200 transition hover:bg-greys-50 dark:border-greys-700 dark:bg-greys-700 dark:shadow-greys-950 dark:inset-shadow-[0_1px_0] dark:inset-shadow-greys-600 dark:hover:border-greys-600 dark:hover:bg-greys-600 dark:hover:inset-shadow-greys-500"
         >
           <GoogleMark />
           Continue with Google
@@ -177,12 +186,15 @@ function FormPanel({ next }: { next: string }) {
             required
             autoComplete="email"
             placeholder="you@email.com"
-            className="w-full rounded-xl border border-text-primary/[0.1] bg-bg-card px-4 py-3 text-[15px] text-text-primary placeholder:text-text-primary/35 transition focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15"
+            // Sunk: a step darker than the card, shaded along the top edge.
+            className="w-full rounded-xl border border-greys-200 bg-greys-100 px-4 py-3 text-[15px] text-text-primary inset-shadow-[0_1px_2px] inset-shadow-greys-300 placeholder:text-greys-400 transition focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15 dark:border-greys-950 dark:bg-greys-900 dark:inset-shadow-greys-950 dark:placeholder:text-greys-500"
           />
           <button
             type="submit"
             disabled={pending}
-            className="mt-4 w-full rounded-xl bg-orange-500 px-4 py-3 text-[15px] font-semibold text-greys-50 shadow-[0_8px_24px_-8px] shadow-orange-500/70 transition hover:bg-orange-600 disabled:opacity-60"
+            // Raised and lit: top highlight, a darker bottom edge, and it
+            // presses down a pixel.
+            className="mt-4 w-full rounded-xl border-b border-orange-800 bg-linear-to-b from-orange-500 to-orange-600 px-4 py-3 text-[15px] font-semibold text-greys-50 inset-shadow-[0_1px_0] inset-shadow-orange-400 shadow-[0_8px_24px_-8px] shadow-orange-500/70 transition hover:from-orange-600 hover:to-orange-700 active:translate-y-px disabled:opacity-60 disabled:active:translate-y-0"
           >
             {pending ? "Sending…" : "Continue with email"}
           </button>
