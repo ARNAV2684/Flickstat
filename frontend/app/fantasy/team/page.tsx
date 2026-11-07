@@ -259,7 +259,7 @@ async function Squad({
           `display:none`, so it is out of the accessibility tree too and there
           is no duplicate "Chips" landmark. */}
       <div className="mt-4 lg:hidden">
-        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
+        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} gameweek={squad.gameweek.id} />
       </div>
 
       {/* TWO FIFTHS TO THE SQUAD, THREE TO EVERYTHING ABOUT THE GAMEWEEK.
@@ -359,7 +359,7 @@ async function Squad({
       {/* The desktop position — unchanged, and the only one at `lg`. See the
           note on the mobile instance above the pitch. */}
       <div className="mt-4 hidden md:mt-6 lg:block">
-        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
+        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} gameweek={squad.gameweek.id} />
       </div>
 
       {/* The replacement table used to sit here, in a nested Suspense boundary
