@@ -58,6 +58,10 @@ import {
  *   live scoring   minutes/max  per-player points; `max` once `data_checked`
  *   our own RPCs   max          player rows, fixtures, chips — the nightly ingest
  *
+ * The gameweek list also supplies `nextDeadline`, as a raw ISO timestamp. The
+ * countdown built from it runs in the browser; nothing derived from the clock
+ * is ever stored in one of these caches.
+ *
  * Live scoring is the one keyed on the GAMEWEEK alone rather than the manager,
  * because `event/{gw}/live/` scores every element in the game — so one entry
  * serves every user on the site.
@@ -195,6 +199,17 @@ export interface FplSquadSummary {
   totalPoints: number;
   gameweekRank: number | null;
   overallRank: number | null;
+  /**
+   * Overall rank after the gameweek BEFORE the one being viewed — what the
+   * summary bar's movement chip compares `overallRank` against.
+   *
+   * Read from `history.current`, which lags during a live gameweek — but the
+   * row it reads is the previous one, which is settled, so the lag does not
+   * reach it. Null in GW1 and for a manager whose first gameweek this is:
+   * there is no earlier rank, and a chip claiming "no movement" would assert
+   * something we do not know.
+   */
+  previousOverallRank: number | null;
   /** In the bank. */
   bank: number;
   /** FPL's "team value" — INCLUDES the bank. */
@@ -241,6 +256,22 @@ export interface FplSquad {
    * re-derived in the component, which would need its own bootstrap read.
    */
   latestGameweekId: number;
+  /**
+   * The NEXT deadline the manager has to beat — the event FPL marks
+   * `is_next`, whichever gameweek is being viewed. Null once the season is
+   * over (no event is next), and the strip hides its countdown then.
+   *
+   * A TIMESTAMP, NEVER A COUNTDOWN. This object sits downstream of
+   * `_getEventsCached` (`cacheLife("minutes")`), and "2d 4h left" baked into
+   * any cache entry is wrong a second later. The ISO string is the fact that
+   * stays true; `FplDeadlineStrip` turns it into time-remaining in the browser,
+   * on the viewer's own clock and in their own timezone.
+   *
+   * NOT A SECOND REQUEST. The bootstrap events list is already in hand for the
+   * switcher and the current-gameweek rule — the next event is one `find`
+   * over the same array.
+   */
+  nextDeadline: { id: number; name: string; deadline: string } | null;
   entry: FplEntry;
   /** Outfield only, e.g. `"3-4-3"`. */
   formation: string;
@@ -737,6 +768,21 @@ async function assemble(
     picks.entry_history;
   const deltaTenths = valueDelta(history, gameweek.id);
 
+  // The newest settled row BEFORE the viewed gameweek, not `gameweek.id - 1`:
+  // a manager who joined in GW5 has no GW4 row, and their first comparison is
+  // simply absent rather than a lookup that silently misses.
+  const previousRow = (history.current ?? [])
+    .filter((r) => r.event < gameweek.id)
+    .reduce<FplEntryHistory["current"][number] | null>(
+      (best, r) => (best === null || r.event > best.event ? r : best),
+      null,
+    );
+
+  // `is_next` straight off the list already in hand. Not derived from the
+  // VIEWED gameweek — stepping back to GW3 does not move the deadline the
+  // manager is up against.
+  const nextEvent = allEvents.find((e) => e.is_next) ?? null;
+
   // POINTS AND RANKS COME FROM `entry`, NOT FROM `history`, AND THAT IS A FIX.
   //
   // The two are supposed to agree and do not while a gameweek is being played.
@@ -792,6 +838,13 @@ async function assemble(
     squad: {
       gameweek,
       latestGameweekId: latest.id,
+      nextDeadline: nextEvent
+        ? {
+            id: nextEvent.id,
+            name: nextEvent.name,
+            deadline: nextEvent.deadline_time,
+          }
+        : null,
       entry,
       formation,
       xi,
@@ -802,6 +855,7 @@ async function assemble(
         totalPoints: pick(entry.summary_overall_points, h.total_points),
         gameweekRank: pick(entry.summary_event_rank, h.rank),
         overallRank: pick(entry.summary_overall_rank, h.overall_rank),
+        previousOverallRank: previousRow?.overall_rank ?? null,
         bank: h.bank / 10,
         teamValue: h.value / 10,
         squadCost: (h.value - h.bank) / 10,
