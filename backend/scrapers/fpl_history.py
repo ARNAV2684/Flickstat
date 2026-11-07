@@ -27,8 +27,10 @@ KEYED ON `code`, NOT `id`. The `element` field inside history is the
 season-scoped id, so it is translated through raw_fpl_elements on the way in.
 history_past already carries `element_code` and is used directly.
 
-PK is (fpl_code, fixture_id), not (fpl_code, round). A double gameweek gives a
-player two fixtures in one round; keying on round would silently drop one.
+PK is (fpl_code, season_start_year, fixture_id), not (fpl_code, round). A
+double gameweek gives a player two fixtures in one round; keying on round would
+silently drop one. The season is there because FPL reuses fixture ids every
+season (migration 0150).
 
 Usage:
     python -m scrapers.fpl_history                # full sweep
@@ -106,10 +108,28 @@ def _read_all(table: str, columns: str) -> list[dict]:
         start += 1000
 
 
-def _history_row(h: dict, code: int) -> dict:
+def _current_season() -> int:
+    """The newest season in raw_fpl_events, which scrapers.fpl stamps nightly.
+
+    The same answer as SQL's fpl_current_season(), so the rows written here and
+    the get_fpl_* RPCs that filter on it always agree. element-summary only ever
+    serves the current season's history, so one value covers the whole sweep.
+    """
+    rows = (supabase.table("raw_fpl_events").select("season_start_year")
+            .order("season_start_year", desc=True).limit(1).execute().data)
+    if not rows:
+        raise RuntimeError(
+            "raw_fpl_events is empty — run scrapers.fpl first; this sweep takes "
+            "its season from there."
+        )
+    return rows[0]["season_start_year"]
+
+
+def _history_row(h: dict, code: int, season: int) -> dict:
     now = datetime.now(timezone.utc).isoformat()
     return {
         "fpl_code":                        code,
+        "season_start_year":               season,
         "fixture_id":                      h["fixture"],
         "fpl_element_id":                  h.get("element"),
         "round":                           h.get("round"),
@@ -197,8 +217,10 @@ def run(dry_run: bool = False, limit: int | None = None) -> dict:
     players.sort(key=lambda p: p["fpl_element_id"])
     if limit:
         players = players[:limit]
+    season = _current_season()
 
-    log.info(f"  {len(players)} players to sweep (~{len(players) * (_DELAY + 0.4) / 60:.1f} min)")
+    log.info(f"  {len(players)} players to sweep (~{len(players) * (_DELAY + 0.4) / 60:.1f} min)"
+             f" | season {season}/{(season + 1) % 100:02d}")
 
     hist_rows: list[dict] = []
     past_rows: list[dict] = []
@@ -216,7 +238,7 @@ def run(dry_run: bool = False, limit: int | None = None) -> dict:
             continue
 
         for h in data.get("history", []):
-            hist_rows.append(_history_row(h, p["fpl_code"]))
+            hist_rows.append(_history_row(h, p["fpl_code"], season))
         for h in data.get("history_past", []):
             past_rows.append(_past_row(h))
 
@@ -233,7 +255,8 @@ def run(dry_run: bool = False, limit: int | None = None) -> dict:
         log.info("DRY RUN — nothing written")
     else:
         if hist_rows:
-            _chunked_upsert("raw_fpl_element_history", hist_rows, "fpl_code,fixture_id")
+            _chunked_upsert("raw_fpl_element_history", hist_rows,
+                            "fpl_code,season_start_year,fixture_id")
         if past_rows:
             _chunked_upsert("raw_fpl_element_history_past", past_rows, "fpl_code,season_name")
         log.info("FPL history sweep complete")

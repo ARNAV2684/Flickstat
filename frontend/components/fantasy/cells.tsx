@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { InfoTip } from "./info-tip";
 
 /**
  * How a number looks anywhere in the fantasy area.
@@ -26,8 +27,13 @@ import type { ReactNode } from "react";
  * A player with no xG recorded and a player with 0.00 xG are not the same
  * claim, and a table that prints `0.00` for both is asserting something it does
  * not know.
+ *
+ * 50%, not the 25% it used to be. It is still the quietest thing in a row,
+ * which is the point — but a glyph under 3:1 is one a reader on a dim screen
+ * cannot tell from an empty cell, and "empty" is the misreading it exists to
+ * prevent.
  */
-export const DASH = <span className="text-text-primary/25">—</span>;
+export const DASH = <span className="text-text-primary/50">—</span>;
 
 /** A fixed-point number, or the dash when there is nothing to show. */
 export function num(value: number | null | undefined, dp = 0): ReactNode {
@@ -79,6 +85,17 @@ export function priceDelta(value: number | null | undefined): ReactNode {
  * the flex layout. `dd` gets an explicit `m-0`: browsers give it an inline
  * start margin, and relying on Tailwind's preflight to have zeroed it is a
  * dependency this row should not have.
+ *
+ * `title` IS NO LONGER A NATIVE TOOLTIP. It used to be set on the whole row,
+ * which made the meaning of every abbreviation in the column mouse-only. It
+ * now turns the LABEL into an `InfoTip` — a button that opens the same
+ * sentence on hover, keyboard focus or a tap, and describes itself to a screen
+ * reader. The label keeps its look; the dotted underline is the only sign it
+ * can be opened. A row with no `title` renders exactly as before.
+ *
+ * The label is 60% rather than the 35% it was: 35% is about 2:1 in either
+ * theme, and 60% is the lowest alpha that clears 4.5:1 on the light surface as
+ * well as the dark one.
  */
 export function StatRow({
   label,
@@ -88,26 +105,34 @@ export function StatRow({
 }: {
   label: string;
   children: ReactNode;
-  /** Spelled out, for the native tooltip. Say what it MEANS, not what it is. */
+  /** The label's explanation. Say what it MEANS, not what it is. */
   title?: string;
   /** Render as a `dt`/`dd` pair, for use inside a `<dl>`. */
   semantic?: boolean;
 }) {
   const labelClass =
-    "font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35";
+    "font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60";
   const valueClass =
     "font-mono text-[14px] font-semibold tabular-nums text-text-primary/85";
 
+  const term = title ? (
+    <InfoTip tip={title} className="uppercase">
+      {label}
+    </InfoTip>
+  ) : (
+    label
+  );
+
   return (
-    <div className="flex items-baseline justify-between gap-3 py-2" title={title}>
+    <div className="flex items-baseline justify-between gap-3 py-2">
       {semantic ? (
         <>
-          <dt className={labelClass}>{label}</dt>
+          <dt className={labelClass}>{term}</dt>
           <dd className={`m-0 ${valueClass}`}>{children}</dd>
         </>
       ) : (
         <>
-          <span className={labelClass}>{label}</span>
+          <span className={labelClass}>{term}</span>
           <span className={valueClass}>{children}</span>
         </>
       )}
