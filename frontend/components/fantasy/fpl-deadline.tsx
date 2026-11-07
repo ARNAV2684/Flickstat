@@ -51,31 +51,47 @@ function Cell({ value, label }: { value: string; label: string }) {
       <div className="font-mono text-[22px] font-black leading-none tabular-nums text-text-primary/90">
         {value}
       </div>
-      <div className="mt-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+      <div className="mt-1.5 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
         {label}
       </div>
     </div>
   );
 }
 
-interface View {
+export interface FplDeadlineView {
   /** Null once the deadline has passed. */
   t: Remaining | null;
+  /** Milliseconds left, for callers that grade urgency. 0 once passed. */
+  msLeft: number;
   absolute: string;
 }
 
-export function FplDeadline({ deadline }: { deadline: string }) {
+/**
+ * The ticking half of this component, for anything else that shows a deadline.
+ *
+ * Exported so `FplDeadlineStrip` counts down with exactly the same clock,
+ * format and pre-mount behaviour as the full countdown here — two
+ * implementations of "time until a deadline" on one page would drift by a
+ * second and disagree about when it passed. Returns null before mount, for
+ * both reasons in the docblock above.
+ */
+export function useFplDeadline(deadline: string): FplDeadlineView | null {
   const targetMs = new Date(deadline).getTime();
-  // null = pre-mount (SSR and first paint). Both values live in ONE state, set
+  // null = pre-mount (SSR and first paint). Every value lives in ONE state, set
   // from inside the rAF callback rather than the effect body — a bare
   // `setState` there is a cascading render and `react-hooks/set-state-in-effect`
   // rejects it.
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<FplDeadlineView | null>(null);
 
   useEffect(() => {
+    // An empty or unparseable deadline — the strip passes "" once the season
+    // has no next event, because a hook cannot be called conditionally. No
+    // timer at all, and the view stays null.
+    if (!Number.isFinite(targetMs)) return;
     const tick = () =>
       setView({
         t: remainingUntil(targetMs),
+        msLeft: Math.max(0, targetMs - Date.now()),
         absolute: new Date(targetMs).toLocaleString(undefined, {
           weekday: "short",
           day: "numeric",
@@ -93,13 +109,18 @@ export function FplDeadline({ deadline }: { deadline: string }) {
     };
   }, [targetMs]);
 
+  return view;
+}
+
+export function FplDeadline({ deadline }: { deadline: string }) {
+  const view = useFplDeadline(deadline);
   const t = view?.t;
 
   // The deadline passed while this page sat open. Say so rather than counting
   // down from zero — the squad is one refresh away and the user should know.
   if (view && t === null) {
     return (
-      <p className="text-[13.5px] font-semibold text-orange-500">
+      <p className="text-[14px] font-semibold text-orange-500">
         The deadline has passed — refresh to see your team.
       </p>
     );
@@ -114,7 +135,7 @@ export function FplDeadline({ deadline }: { deadline: string }) {
         <Cell value={t ? pad(t.secs) : "--"} label="Sec" />
       </div>
       {/* Reserved height even before it fills, so the card does not jump. */}
-      <p className="mt-3 h-[18px] font-mono text-[11.5px] font-bold uppercase tracking-[1.2px] text-text-primary/35">
+      <p className="mt-3 h-[18px] font-mono text-[12px] font-bold uppercase tracking-[1.2px] text-text-primary/55">
         {view?.absolute ?? ""}
       </p>
     </div>
