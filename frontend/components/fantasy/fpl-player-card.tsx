@@ -4,6 +4,7 @@ import type { FplSquadPlayer } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { FplFixturePill } from "./fpl-fixture-pill";
 import { FplPlayerPhoto } from "./fpl-player-photo";
+import { fplFlag, type FplFlagLevel } from "./fpl-squad-signals";
 
 /**
  * One player on the pitch: club-colour wash, photo, name, fixture strip.
@@ -73,13 +74,28 @@ function rgbTriple(hex: string | null): string | null {
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)).join(" ");
 }
 
-/** `a` (available) is the only status worth saying nothing about. */
-const STATUS_DOT: Record<string, { className: string; label: string }> = {
-  d: { className: "bg-result-draw", label: "Doubtful" },
-  i: { className: "bg-result-loss", label: "Injured" },
-  s: { className: "bg-result-loss", label: "Suspended" },
-  u: { className: "bg-text-primary/40", label: "Unavailable" },
+/* ── The flag badge ──
+   WHAT IS FLAGGED IS DECIDED IN `fpl-squad-signals.ts`, not here. The deadline
+   strip counts "N flagged in your XI" and the dossier suggests the first
+   flagged player off the same `fplFlag`; this badge used to keep its own list
+   (any status but `a`), which missed the player who is `a` with a 75% chance —
+   so the strip could count a player whose card showed nothing.
+
+   IT PRINTS THE CHANCE, NOT JUST A COLOUR. A dot said "something is wrong";
+   "75%" says how wrong, which is the thing a manager decides on. "Out" when FPL
+   gives a 0% chance or no chance at all.
+
+   FIXED PIXELS, LIKE THE ARMBAND, for the same reason: a badge sized off the
+   card's `cqw` root would fall below 12px at the pitch's floor. Dark ink on
+   both fills — they are theme-invariant, so the text on them has to be too,
+   and near-black clears 4.5:1 on the amber and the red where white does not. */
+const FLAG_FILL: Record<FplFlagLevel, string> = {
+  doubt: "bg-result-draw",
+  out: "bg-result-loss",
 };
+
+const FLAG_CLASS =
+  "absolute right-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full px-1.5 font-mono text-[12px] font-black leading-none tabular-nums text-greys-950 ring-1 ring-bg-card";
 
 /**
  * What this player has scored, as a solid band between the name and the
@@ -288,7 +304,7 @@ export function FplPlayerCard({
    */
   interaction?: "link" | "select";
 }) {
-  const status = STATUS_DOT[player.status];
+  const flag = fplFlag(player);
   const armband = armbandFor(player);
   const fullName = player.player_name ?? player.web_name;
   const club = rgbTriple(player.team_colour && lightenIfVisible(player.team_colour));
@@ -340,14 +356,20 @@ export function FplPlayerCard({
             </span>
           )}
 
-          {status && (
-            // Colour is not the only signal — the title carries FPL's own news
-            // string, which is the actually useful part ("Knock - 75% chance").
+          {flag && (
+            // The title carries FPL's own news string, which is the actually
+            // useful part ("Knock - 75% chance").
             <span
-              title={player.news || status.label}
-              aria-label={status.label}
-              className={`absolute right-[0.35em] top-[0.35em] z-10 h-[0.65em] w-[0.65em] rounded-full ring-1 ring-bg-card ${status.className}`}
-            />
+              title={player.news || flag.label}
+              aria-label={
+                flag.text.endsWith("%")
+                  ? `${flag.label}, ${flag.text} chance of playing`
+                  : flag.label
+              }
+              className={`${FLAG_CLASS} ${FLAG_FILL[flag.level]}`}
+            >
+              {flag.text}
+            </span>
           )}
 
         </div>
