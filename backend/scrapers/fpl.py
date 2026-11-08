@@ -117,6 +117,17 @@ def _ts(v):
     return v or None
 
 
+def _season_start_year(events: list[dict]) -> int:
+    """The season this bootstrap describes, as its start year (2026 = 2026/27).
+
+    GW1's deadline always falls in August of the start year. Event and fixture
+    rows carry it because FPL reuses both ids every season: without it the
+    2027/28 rows would overwrite 2026/27 in place (migration 0150).
+    """
+    gw1 = min(events, key=lambda e: e["id"])
+    return int(gw1["deadline_time"][:4])
+
+
 def _chunked_upsert(table: str, rows: list[dict], on_conflict: str) -> None:
     for i in range(0, len(rows), _CHUNK):
         supabase.table(table).upsert(
@@ -225,8 +236,9 @@ def _team_row(t: dict) -> dict:
     }
 
 
-def _event_row(ev: dict) -> dict:
+def _event_row(ev: dict, season: int) -> dict:
     return {
+        "season_start_year":   season,
         "event_id":            ev["id"],
         "name":                ev.get("name"),
         "deadline_time":       _ts(ev.get("deadline_time")),
@@ -332,8 +344,9 @@ def _game_daily_row(boot: dict, day: str, current: int | None,
     }
 
 
-def _fixture_row(f: dict, team_code_by_id: dict[int, int]) -> dict:
+def _fixture_row(f: dict, team_code_by_id: dict[int, int], season: int) -> dict:
     return {
+        "season_start_year": season,
         "fixture_id":        f["id"],
         "event_id":          f.get("event"),
         "team_h_id":         f.get("team_h"),
@@ -417,6 +430,7 @@ def run(dry_run: bool = False) -> dict:
     teams = boot["teams"]
     events = boot["events"]
     team_code_by_id = {t["id"]: t["code"] for t in teams}
+    season = _season_start_year(events)
 
     current = next((e["id"] for e in events if e.get("is_current")), None)
     nxt = next((e["id"] for e in events if e.get("is_next")), None)
@@ -431,6 +445,7 @@ def run(dry_run: bool = False) -> dict:
     log.info(
         f"  {len(elements)} players | {len(teams)} clubs | "
         f"{len(events)} gameweeks | {len(fixtures)} fixtures | current GW {current}"
+        f" | season {season}/{(season + 1) % 100:02d}"
     )
     log.info(f"  {boot.get('total_players'):,} FPL managers | series date {day}")
 
@@ -457,7 +472,8 @@ def run(dry_run: bool = False) -> dict:
         _chunked_upsert("fpl_status_changes", statuses, "id")
 
     _chunked_upsert("raw_fpl_teams", [_team_row(t) for t in teams], "fpl_team_code")
-    _chunked_upsert("raw_fpl_events", [_event_row(e) for e in events], "event_id")
+    _chunked_upsert("raw_fpl_events", [_event_row(e, season) for e in events],
+                    "season_start_year,event_id")
     _chunked_upsert(
         "raw_fpl_elements",
         [_element_row(e, team_code_by_id) for e in elements],
@@ -465,8 +481,8 @@ def run(dry_run: bool = False) -> dict:
     )
     _chunked_upsert(
         "raw_fpl_fixtures",
-        [_fixture_row(f, team_code_by_id) for f in fixtures],
-        "fixture_id",
+        [_fixture_row(f, team_code_by_id, season) for f in fixtures],
+        "season_start_year,fixture_id",
     )
 
     # Reference data. Small, near-static, but stored rather than hardcoded:

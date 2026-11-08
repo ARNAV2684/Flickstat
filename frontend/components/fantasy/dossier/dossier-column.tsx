@@ -2,7 +2,9 @@
 
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
+import type { FplDossierSuggestion } from "../fpl-squad-signals";
 import { useFplSelection } from "../replacements/selection-context";
+import { FplDossierSuggestions } from "./dossier-suggestions";
 import { FplPlayerDossierPanel } from "./player-dossier-panel";
 import { FplPlayerDossierSheet } from "./player-dossier-sheet";
 
@@ -39,6 +41,7 @@ export function FplDossierColumn({
   gameweekCompact,
   transfersFull,
   transfersCompact,
+  suggestions,
 }: {
   /**
    * `squad.gameweek.id` — the RESOLVED gameweek, not the raw `?gw=`. The
@@ -57,6 +60,11 @@ export function FplDossierColumn({
    */
   transfersFull: ReactNode;
   transfersCompact: ReactNode;
+  /**
+   * What to open first while nothing is selected — see `dossierSuggestions`.
+   * Worked out on the server; only ids and strings arrive here.
+   */
+  suggestions: FplDossierSuggestion[];
 }) {
   const { selectedElementId } = useFplSelection();
   const selected = selectedElementId !== null;
@@ -77,6 +85,9 @@ export function FplDossierColumn({
           mobile through Phase 2 so that phase could ship without a build in
           which tapping a player showed nothing at all. */}
       <div className="hidden lg:contents">
+        {/* Takes the dossier's place while nothing is selected, and steps
+            aside the moment something is. */}
+        <FplDossierSuggestions suggestions={suggestions} />
         <FplPlayerDossierPanel gameweek={gameweek} />
         {selected ? gameweekCompact : gameweekFull}
         {selected ? transfersCompact : transfersFull}

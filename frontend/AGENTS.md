@@ -123,3 +123,19 @@ Text sizes are fixed too:
 - **Match chips: team name 12px, date 10px.** "All matches" counts as a name.
 - **Category chips** (All passes / All shots / Progressive …): **label 12px,
   count 10px.**
+
+## Database access when the Supabase MCP is down
+
+If the Supabase MCP server is unavailable or its tools fail, query the database
+with `psql` from `C:\Users\SQY-User\Desktop\supabase-work` instead. The
+connection string is `DATABASE_URL` in that folder's `.env`.
+
+- **psql is not on PATH.** Call it by full path:
+  `"/c/Program Files/PostgreSQL/18/bin/psql.exe"`.
+- **The password contains an unescaped `@`**, so passing `DATABASE_URL` as-is
+  makes psql read part of the password as the host. URL-encode the password
+  (split on the *last* `@`) before connecting.
+- **Never print the connection string or password** in output, logs or replies.
+  Read `DATABASE_URL` into a shell variable and pass it straight to psql.
+- Prefer read-only queries; confirm with the user before any write, DDL or
+  destructive statement.

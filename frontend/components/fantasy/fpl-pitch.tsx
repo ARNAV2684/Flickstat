@@ -17,12 +17,30 @@ import type { ReactNode } from "react";
  * this size — but two pitches on the same site disagreeing about how wide a
  * penalty area is looks like a bug, so the stylisation is shared.
  *
- * COLOUR IS INK-ON-SURFACE, NOT FPL GREEN. Every line is
- * rgba(var(--fs-ink-rgb), x) so it inverts with the theme, and the only
- * saturation is a wash of --league-primary, which resolves to Premier League
- * purple inside a .league-premier-league scope and to the FlickStat accent
- * anywhere else. A saturated green rectangle would be the loudest element on
- * the site by some distance.
+ * THE TURF IS GREEN NOW — A DESATURATED ONE, AND THAT IS A REVERSAL. This
+ * used to be ink lines at 4–14% alpha over a 1.5–5.5% wash of
+ * --league-primary, on the argument that a saturated green rectangle would be
+ * the loudest thing on the site. True of saturated green; but the pitch it
+ * produced read as a black box with faint scratches on it, and the one object
+ * on this page that should be recognisable at a glance was not.
+ *
+ * So the box is filled with `--fpl-turf`: the house `--color-bg-pitch`
+ * (#1a472a) mixed down into the theme's own surface — into greys-900 in dark
+ * mode, so it is a deep, muted green rather than a lawn, and into white in
+ * light mode, so it is a pale sage that still lets near-white cards stand off
+ * it. The mix ratios are the whole of the "restraint"; no other colour on the
+ * pitch changed hue.
+ *
+ * LINES ARE STILL INK, AT ~0.22. rgba(var(--fs-ink-rgb), x) inverts with the
+ * theme — white chalk on the dark turf, a darker green-grey on the pale one —
+ * so one set of alphas works in both. The mow bands are ink at 3.5%, enough to
+ * read as mown grass rather than as a flat panel. The coral glow that used to
+ * sit at the goal end is gone: coral on this page means "active or
+ * important", and a gradient behind the goalkeeper is neither.
+ *
+ * CLUB-COLOUR CARDS SIT ON TOP OF THIS AND STILL READ, because each card has
+ * its own near-opaque `bg-bg-card` base under its club wash — the turf never
+ * shows through a card, only between them.
  *
  * The gradient/pattern ids are static and identical wherever this renders, so
  * two instances on one page resolve against the same defs rather than
@@ -57,7 +75,7 @@ const fH = PITCH_H - BOT - TOP;
    BAND_GAP and the pitch stays legible. */
 const BAND_GAP = 6;
 const BAND_Y = PITCH_H + BAND_GAP;
-const BAND_H = 122;
+const BAND_H = 136;
 const BAND_R = 12;
 const H = BAND_Y + BAND_H + 6;
 
@@ -80,9 +98,9 @@ const CORNER_R = 7;
 const BOARD_W = 118;
 const BOARD_H = 26;
 
-const LINE = "rgba(var(--fs-ink-rgb),0.11)";
-const ARC = "rgba(var(--fs-ink-rgb),0.14)";
-const FAINT = "rgba(var(--fs-ink-rgb),0.07)";
+const LINE = "rgba(var(--fs-ink-rgb),0.22)";
+const ARC = "rgba(var(--fs-ink-rgb),0.25)";
+const FAINT = "rgba(var(--fs-ink-rgb),0.2)";
 
 // Twelve divisions, six painted. Fewer and wider (six divisions was the first
 // try) reads as three stacked panels with hard edges cutting through the
@@ -106,8 +124,8 @@ function BrandBoard({ x }: { x: number }) {
         width={BOARD_W}
         height={BOARD_H}
         rx="4"
-        fill="rgba(var(--fs-ink-rgb),0.045)"
-        stroke="rgba(var(--fs-ink-rgb),0.09)"
+        fill="rgba(var(--fs-ink-rgb),0.06)"
+        stroke="rgba(var(--fs-ink-rgb),0.14)"
         strokeWidth="0.7"
       />
       <text
@@ -125,7 +143,7 @@ function BrandBoard({ x }: { x: number }) {
           letterSpacing: "2.2px",
         }}
       >
-        <tspan fill="rgba(var(--fs-ink-rgb),0.5)">FLICK</tspan>
+        <tspan fill="rgba(var(--fs-ink-rgb),0.7)">FLICK</tspan>
         <tspan fill="var(--color-accent)">STAT</tspan>
       </text>
     </g>
@@ -189,7 +207,12 @@ export function FplPitch({
       // pitch rather than with the viewport. The pitch is capped by height on
       // this page, so its width varies a lot between screens and a card sized
       // in px would be wrong at one end or the other.
-      className={`@container relative overflow-hidden rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015] [--fpl-bench:rgba(0,0,0,0.10)] dark:[--fpl-bench:rgba(0,0,0,0.32)] ${className}`}
+      //
+      // `--fpl-turf` is the field colour, set per theme here and painted as
+      // this box's background so the margins and the goal strip are grass too
+      // — a dark frame round a green field read as a picture of a pitch, not
+      // as one. See the docblock for the two mixes.
+      className={`@container relative overflow-hidden rounded-[14px] border border-text-primary/[0.08] bg-(--fpl-turf) [--fpl-turf:color-mix(in_oklab,var(--color-bg-pitch)_26%,white)] dark:[--fpl-turf:color-mix(in_oklab,var(--color-bg-pitch)_58%,var(--color-greys-900))] [--fpl-bench:rgba(0,0,0,0.10)] dark:[--fpl-bench:rgba(0,0,0,0.32)] ${className}`}
       style={{ aspectRatio: `${W} / ${H}` }}
     >
       <svg
@@ -201,24 +224,20 @@ export function FplPitch({
         aria-hidden="true"
       >
         <defs>
+          {/* Light falling on the field from the goal end, where the squad
+              starts — a lift of the turf, in ink so it works on both. var()
+              in a gradient stop has to go through style: as a presentation
+              attribute it is not substituted. */}
           <linearGradient id="fplPitchGrad" x1="0" y1="0" x2="0" y2="1">
-            {/* var() in a gradient stop has to go through style: as a
-                presentation attribute it is not substituted. */}
-            <stop offset="0%" style={{ stopColor: "var(--league-primary)", stopOpacity: 0.055 }} />
-            <stop offset="100%" style={{ stopColor: "var(--league-primary)", stopOpacity: 0.015 }} />
+            <stop offset="0%" style={{ stopColor: "rgb(var(--fs-ink-rgb))", stopOpacity: 0.045 }} />
+            <stop offset="100%" style={{ stopColor: "rgb(var(--fs-ink-rgb))", stopOpacity: 0 }} />
           </linearGradient>
-
-          {/* Pulls the eye to the goal end, which is where the squad starts. */}
-          <radialGradient id="fplGoalGlow" cx="50%" cy="0%" r="62%">
-            <stop offset="0%" style={{ stopColor: "var(--color-accent)", stopOpacity: 0.035 }} />
-            <stop offset="100%" style={{ stopColor: "var(--color-accent)", stopOpacity: 0 }} />
-          </radialGradient>
 
           <pattern id="fplNet" width="7" height="7" patternUnits="userSpaceOnUse">
             <path
               d="M 7 0 L 0 0 L 0 7"
               fill="none"
-              stroke="rgba(var(--fs-ink-rgb),0.11)"
+              stroke="rgba(var(--fs-ink-rgb),0.18)"
               strokeWidth="0.4"
             />
           </pattern>
@@ -231,10 +250,10 @@ export function FplPitch({
         </defs>
 
         <rect x={P} y={TOP} width={fW} height={fH + BOT} fill="url(#fplPitchGrad)" />
-        <rect x={P} y={TOP} width={fW} height={fH * 0.5} fill="url(#fplGoalGlow)" />
 
-        {/* Mow bands — barely there, but without them the surface reads as a
-            flat panel with lines drawn on it rather than as grass. */}
+        {/* Mow bands — quiet, but without them the surface reads as a flat
+            panel with lines drawn on it rather than as grass. 3.5% ink: the
+            1.1% they used to be was below what a screen shows at all. */}
         <g clipPath="url(#fplField)">
           {Array.from({ length: MOW_DIVISIONS / 2 }, (_, n) => (
             <rect
@@ -243,7 +262,7 @@ export function FplPitch({
               y={TOP + (fH / MOW_DIVISIONS) * n * 2}
               width={fW}
               height={fH / MOW_DIVISIONS}
-              fill="rgba(var(--fs-ink-rgb),0.011)"
+              fill="rgba(var(--fs-ink-rgb),0.035)"
             />
           ))}
         </g>
@@ -254,7 +273,7 @@ export function FplPitch({
             line itself already runs through it. */}
         <path
           d={`M ${GOAL_X} ${TOP} L ${GOAL_X} ${GOAL_Y} L ${GOAL_X + GOAL_W} ${GOAL_Y} L ${GOAL_X + GOAL_W} ${TOP}`}
-          stroke="rgba(var(--fs-ink-rgb),0.22)"
+          stroke="rgba(var(--fs-ink-rgb),0.4)"
           strokeWidth="1.6"
           strokeLinejoin="round"
           fill="none"
@@ -275,7 +294,7 @@ export function FplPitch({
           y1={PITCH_H - BOT}
           x2={W - P}
           y2={PITCH_H - BOT}
-          stroke="rgba(var(--fs-ink-rgb),0.11)"
+          stroke={LINE}
           strokeWidth="1"
         />
 
@@ -335,7 +354,7 @@ export function FplPitch({
             fill="none"
           />
         </g>
-        <circle cx={W / 2} cy={PITCH_H - BOT} r="1.8" fill="rgba(var(--fs-ink-rgb),0.15)" />
+        <circle cx={W / 2} cy={PITCH_H - BOT} r="1.8" fill={ARC} />
 
         {/* ── Bench band ──
             A RECESS, WHICH IS WHY THIS ONE FILL IS NOT INK-ON-SURFACE. Every
@@ -353,7 +372,7 @@ export function FplPitch({
           height={BAND_H}
           rx={BAND_R}
           fill="var(--fpl-bench)"
-          stroke="rgba(var(--fs-ink-rgb),0.06)"
+          stroke="rgba(var(--fs-ink-rgb),0.12)"
           strokeWidth="0.8"
         />
       </svg>
@@ -362,9 +381,20 @@ export function FplPitch({
           ends at PITCH_H/H of the height; see FIELD_BOTTOM_PCT. */}
       {children && <div className="absolute inset-0 z-10">{children}</div>}
 
-      {/* Substitutes, clipped to the band the SVG drew above. */}
+      {/* Substitutes, clipped to the band the SVG drew above.
+
+          THE "BENCH" HEADING IS OWNED HERE, NOT BY THE CALLER, because it sits
+          ON the band's top edge — half on the grass, half in the recess, like
+          a dugout sign — and only this component knows where that edge is.
+          It is a real heading rather than SVG text so it is in the document
+          outline: four cards under the eleven are otherwise unlabelled as a
+          group. The band grew 14 units to make room for it under the cards'
+          own order labels. */}
       {bench && (
         <div className="absolute z-10" style={BAND_BOX}>
+          <h3 className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-text-primary/[0.12] bg-(--fpl-turf) px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase leading-none tracking-[1.5px] text-text-primary/75">
+            Bench
+          </h3>
           {bench}
         </div>
       )}

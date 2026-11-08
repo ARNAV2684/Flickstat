@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login art · Slide 4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Same tokens as slides 1–3 (globals.css values + the proposed cyan scale). */
+  :root {
+    --greys-50: #fafafa; --greys-100: #f5f5f5; --greys-200: #e6e6e6; --greys-300: #d3d3d3;
+    --greys-400: #a3a3a3; --greys-500: #727272; --greys-600: #535353; --greys-700: #474747;
+    --greys-800: #272727; --greys-900: #1a1a1a; --greys-950: #0b0b0b;
+
+    --orange-50: #fff3f1; --orange-100: #ffe3df; --orange-200: #ffccc5; --orange-300: #ffa89d;
+    --orange-400: #ff7664; --orange-500: #ff4f38; --orange-600: #ed2e15; --orange-700: #c8230d;
+    --orange-800: #a5200f; --orange-900: #882114; --orange-950: #4b0c04;
+
+    --cyan-50: #effdff; --cyan-100: #dcfbff; --cyan-200: #bbf7ff; --cyan-300: #8ef2ff;
+    --cyan-400: #5eedff; --cyan-500: #38e8ff; --cyan-600: #00c8e6; --cyan-700: #00a0ba;
+    --cyan-800: #058096; --cyan-900: #0b697b; --cyan-950: #004354;
+
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, "Cascadia Code", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 72px;
+    background: var(--greys-900);
+    color: var(--greys-50);
+    font-family: var(--font-sans);
+  }
+
+  /* ---- Preview chrome (not part of the design) ---- */
+  .page {
+    max-width: 1320px;
+    margin: 0 auto 32px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 40px;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .page h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .page p { margin: 0; max-width: 64ch; font-size: 14px; line-height: 1.5; color: var(--greys-400); }
+  .page p + p { margin-top: 4px; }
+  .page .warn { color: var(--orange-300); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .controls button {
+    padding: 8px 14px;
+    border: 1px solid var(--greys-700);
+    border-radius: 10px;
+    background: var(--greys-800);
+    color: var(--greys-50);
+    font: 500 13px var(--font-sans);
+    cursor: pointer;
+  }
+  .controls button:hover { background: var(--greys-700); }
+  .controls input[type="range"] { width: 240px; accent-color: var(--orange-500); }
+  .controls output {
+    min-width: 52px;
+    text-align: right;
+    font: 500 12px var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--greys-400);
+  }
+  .stage {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 48px;
+    align-items: flex-start;
+  }
+  .frame-label {
+    margin: 0 0 12px;
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--greys-500);
+  }
+
+  /* ---- The art panel shell (shared with slides 1–3) ---- */
+  .art {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--greys-950);
+  }
+  .art .bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .art .copy { position: absolute; top: 0; left: 0; z-index: 2; }
+  .art .meta {
+    margin: 0 0 12px;
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--greys-50) 55%, transparent);
+  }
+  .art .headline {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--greys-50);
+    text-wrap: balance;
+  }
+  .art .foot {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    gap: 16px;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .stats { display: flex; gap: 28px; margin: 0; }
+  .stat dt {
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--greys-400);
+  }
+  .stat dd {
+    margin: 2px 0 0;
+    font: 600 24px var(--font-sans);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .progress { display: flex; gap: 4px; }
+  .progress span {
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--greys-50) 14%, transparent);
+  }
+  .progress i { display: block; width: 0; height: 100%; background: var(--orange-500); }
+  .progress span.done i { width: 100%; }
+
+  /* ---- Slide 4: shot map → goal frame ---- */
+  .scene { position: absolute; z-index: 1; overflow: visible; }
+
+  /* The shot's details, under the goal frame (desktop). */
+  .card {
+    position: absolute;
+    left: 32px;
+    right: 32px;
+    top: 330px;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 16px;
+    margin: 0;
+  }
+  .card dt {
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--greys-400);
+  }
+  .card dd {
+    margin: 3px 0 0;
+    font: 600 17px var(--font-sans);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .card dd.hit { color: var(--cyan-300); }
+
+  /* Desktop: the left half of the 880px modal. */
+  .modal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 880px;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--greys-800);
+    box-shadow: 0 2px 4px var(--greys-950), 0 32px 80px -16px var(--greys-950), inset 0 0 0 1px var(--greys-700);
+  }
+  .modal .art { min-height: 540px; }
+  .modal .copy { padding: 32px; }
+  .modal .headline { max-width: 12ch; font-size: 38px; }
+  .modal .foot { left: 32px; right: 32px; bottom: 24px; }
+  .modal .progress { width: 120px; }
+  .modal .scene { left: 0; top: 168px; width: 100%; height: 272px; }
+
+  /* Phones: the 160px banner. The scene on the right, the shot on the left. */
+  .sheet {
+    position: relative;
+    width: 375px;
+    padding: 8px 8px 24px;
+    border-radius: 28px 28px 0 0;
+    background: var(--greys-800);
+    box-shadow: inset 0 1px 0 var(--greys-600), 0 32px 80px -16px var(--greys-950);
+  }
+  .sheet .art { height: 160px; border-radius: 22px; }
+  .sheet .copy { padding: 16px 20px; }
+  .sheet .meta, .sheet .stats, .sheet .card { display: none; }
+  .sheet .headline { font-size: 22px; }
+  .sheet .foot { left: 20px; right: 20px; bottom: 12px; }
+  .sheet .progress { width: 96px; }
+  .sheet .scene { right: 14px; top: 58px; width: 150px; height: 93px; }
+  .mshot { position: absolute; top: 56px; left: 20px; z-index: 2; }
+  .mshot b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .mshot small { display: block; margin-top: 2px; font: 500 12px var(--font-mono); color: var(--greys-400); }
+  .mshot .big {
+    display: inline-block;
+    margin-top: 6px;
+    font: 600 26px var(--font-sans);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .mshot .big + small { display: inline; margin-left: 6px; }
+  .mshot .hit { color: var(--cyan-300); }
+
+  /* Mocked form halves, for context only. */
+  .form { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 40px; }
+  .form .glow {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 90% 70% at 0% 75%, color-mix(in srgb, var(--orange-500) 10%, transparent), transparent 70%);
+  }
+  .form > * { position: relative; }
+  .form img { width: 40px; height: 40px; }
+  .form h2 { margin: 20px 0 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
+  .form .desc { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: color-mix(in srgb, var(--greys-50) 55%, transparent); }
+  .btn {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-top: 32px;
+    padding: 12px 16px;
+    border: 1px solid var(--greys-700);
+    border-radius: 12px;
+    background: var(--greys-700);
+    color: var(--greys-50);
+    font: 500 14px var(--font-sans);
+    box-shadow: inset 0 1px 0 var(--greys-600);
+  }
+  .or { display: flex; gap: 12px; align-items: center; margin: 16px 0; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: color-mix(in srgb, var(--greys-50) 40%, transparent); }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--greys-50) 8%, transparent); }
+  .field label { display: block; margin-bottom: 6px; font-size: 13px; color: color-mix(in srgb, var(--greys-50) 55%, transparent); }
+  .field div { padding: 12px 16px; border: 1px solid var(--greys-950); border-radius: 12px; background: var(--greys-900); font-size: 15px; color: var(--greys-500); }
+  .cta {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--orange-800);
+    border-radius: 12px;
+    background: linear-gradient(var(--orange-500), var(--orange-600));
+    font: 600 15px var(--font-sans);
+    text-align: center;
+    box-shadow: inset 0 1px 0 var(--orange-400), 0 8px 24px -8px color-mix(in srgb, var(--orange-500) 70%, transparent);
+  }
+  .sheet .form { padding: 24px 16px 0; }
+  .sheet .form h2 { margin-top: 0; font-size: 26px; }
+  .sheet .btn { margin-top: 24px; }
+  .close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--greys-950) 50%, transparent);
+    backdrop-filter: blur(8px);
+    font-size: 18px;
+    color: var(--greys-50);
+  }
+</style>
+</head>
+<body>
+
+<!-- Chalk and glow, in scene units (10 per metre, ~1px on desktop).
+     userSpaceOnUse so straight lines still get a filter region. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="chalk" filterUnits="userSpaceOnUse" x="0" y="-200" width="700" height="600">
+    <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="4" result="warp" />
+    <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.6" xChannelSelector="R" yChannelSelector="G" result="wobbly" />
+    <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="11" result="grain" />
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.2 0 0 0 -1.05" result="holes" />
+    <feComposite in="wobbly" in2="holes" operator="in" />
+  </filter>
+  <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="-200" width="700" height="600">
+    <feGaussianBlur stdDeviation="4" />
+  </filter>
+</svg>
+
+<header class="page">
+  <div>
+    <h1>Login art · Slide 4 of 5</h1>
+    <p>Shot map → goal frame. Every Haaland shot this season lands on the chalk pitch, one gets picked out and struck, then the view cuts to the goal frame and its details fill in. Each loop features the next shot: a goal, then a save.</p>
+    <p>Real data from get_player_shots (read 5 Nov 2026): 30 shots, 9 goals, 7.04 xG, with minute, opponent, date, xG, result, body part and build-up for each.</p>
+    <p class="warn">Where the ball ends up in the goal frame is illustrative. The database has no goal-mouth placement for any shot.</p>
+  </div>
+  <div class="controls">
+    <button type="button" id="replay">Replay</button>
+    <button type="button" id="toggle">Pause</button>
+    <button type="button" id="next">Next shot</button>
+    <input type="range" id="scrub" min="0" max="7.2" step="0.01" value="0" aria-label="Timeline">
+    <output id="clock">0.00s</output>
+  </div>
+</header>
+
+<main class="stage">
+  <section>
+    <p class="frame-label">Desktop · 880px modal</p>
+    <div class="modal">
+      <div class="art" data-mode="desktop">
+        <svg class="bg" aria-hidden="true"></svg>
+        <div class="copy"><p class="meta"></p><p class="headline"></p></div>
+        <svg class="scene" aria-hidden="true"></svg>
+        <dl class="card"></dl>
+        <div class="foot">
+          <dl class="stats">
+            <div class="stat"><dt>Shots</dt><dd data-stat="shots">0</dd></div>
+            <div class="stat"><dt>Goals</dt><dd data-stat="goals">0</dd></div>
+            <div class="stat"><dt>xG</dt><dd data-stat="xg">0.00</dd></div>
+          </dl>
+          <div class="progress"><span class="done"><i></i></span><span class="done"><i></i></span><span class="done"><i></i></span><span><i></i></span><span></span></div>
+        </div>
+      </div>
+      <div class="form">
+        <div class="glow"></div>
+        <img src="../frontend/public/logo.png" alt="">
+        <h2>Join FlickStat</h2>
+        <p class="desc">Sign in or create a free account to follow your teams and make match predictions.</p>
+        <div class="btn">Continue with Google</div>
+        <div class="or">or</div>
+        <div class="field"><label>Your email</label><div>you@email.com</div></div>
+        <div class="cta">Continue with email</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="frame-label">Phone · 375px sheet</p>
+    <div class="sheet">
+      <div class="art" data-mode="mobile">
+        <svg class="bg" aria-hidden="true"></svg>
+        <div class="copy"><p class="meta"></p><p class="headline"></p></div>
+        <div class="mshot"></div>
+        <svg class="scene" aria-hidden="true"></svg>
+        <div class="foot">
+          <div class="progress"><span class="done"><i></i></span><span class="done"><i></i></span><span class="done"><i></i></span><span><i></i></span><span></span></div>
+        </div>
+      </div>
+      <div class="close">×</div>
+      <div class="form">
+        <h2>Join FlickStat</h2>
+        <div class="btn">Continue with Google</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ------------------------------------------------------------------ */
+/* Slide data. The refresh script rewrites this block, nothing else.   */
+/* ------------------------------------------------------------------ */
+const SLIDE = {
+  meta: "Erling Haaland · Premier League 2026-27",
+  headline: "Every shot, every detail.",
+  headlineShort: "Every shot.",
+  // get_player_shots('8260', 'EPL', 2026), read 5 Nov 2026, in match order.
+  // [x, y, xG, result]: Understat coordinates, 0–1 along and across the
+  // pitch toward the goal he attacks.
+  shots: [
+    [0.819, 0.481, 0.05, "blocked"], [0.889, 0.479, 0.03, "saved"], [0.914, 0.495, 0.11, "missed"],
+    [0.895, 0.611, 0.09, "missed"], [0.918, 0.462, 0.48, "saved"], [0.897, 0.459, 0.09, "blocked"],
+    [0.911, 0.582, 0.13, "missed"], [0.914, 0.450, 0.29, "goal"], [0.924, 0.568, 0.06, "missed"],
+    [0.937, 0.613, 0.12, "goal"], [0.869, 0.624, 0.10, "saved"], [0.932, 0.547, 0.37, "goal"],
+    [0.892, 0.591, 0.42, "saved"], [0.923, 0.454, 0.12, "missed"], [0.975, 0.433, 0.58, "goal"],
+    [0.910, 0.521, 0.38, "missed"], [0.971, 0.618, 0.06, "missed"], [0.872, 0.419, 0.49, "missed"],
+    [0.967, 0.468, 0.75, "goal"], [0.860, 0.336, 0.04, "blocked"], [0.895, 0.354, 0.26, "missed"],
+    [0.889, 0.419, 0.09, "goal"], [0.917, 0.644, 0.12, "blocked"], [0.916, 0.540, 0.34, "goal"],
+    [0.880, 0.394, 0.08, "blocked"], [0.906, 0.538, 0.65, "goal"], [0.876, 0.339, 0.12, "blocked"],
+    [0.951, 0.517, 0.53, "goal"], [0.923, 0.462, 0.04, "blocked"], [0.913, 0.460, 0.04, "saved"],
+  ],
+  // Season totals from the database. The per-shot xG above is rounded, so
+  // summing it drifts by a hundredth; the footer lands on these instead.
+  totals: { shots: 30, goals: 9, xg: 7.04 },
+  // One featured shot per loop. `shot` indexes into `shots`.
+  // `mouth` is ILLUSTRATIVE: no goal-mouth placement exists in the database.
+  // y runs 0–1 post to post as the shooter sees it, z 0–1 ground to bar.
+  featured: [
+    { shot: 21, minute: 64, opponent: "Liverpool", home: false, date: "11 Oct", body: "Left foot", from: "Rebound", mouth: { y: 0.8, z: 0.16 } },
+    { shot: 4, minute: 74, opponent: "Bournemouth", home: true, date: "23 Aug", body: "Right foot", from: "Pass", mouth: { y: 0.36, z: 0.55 } },
+  ],
+};
+
+const DURATION = 7.2;
+const SHOWN_UNTIL = 6.4;
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const prog = (t, s, e) => clamp((t - s) / (e - s));
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+/* Scene units: 10 per metre, goal at the top, same transform as the app's
+   shot map (lib/utils/shot-map-view.ts): across = (1 − y) × 68m,
+   down = (1 − x) × 105m from the goal line. */
+const toScene = ([x, y]) => [(1 - y) * 680, (1 - x) * 1050];
+const GOAL = { left: 303.4, right: 376.6 };
+// The goal frame, drawn big over the pitch: 7.32m × 2.44m at 4× scale.
+// Sits high enough that the details card fits under it on desktop.
+const FRAME = { cx: 340, top: -12, w: 292.8, h: 97.6 };
+const BALL_FROM = 70; // how far below the crossbar's ground line the ball enters
+FRAME.left = FRAME.cx - FRAME.w / 2;
+FRAME.bottom = FRAME.top + FRAME.h;
+
+// Timeline (seconds).
+const T = {
+  pitch: [0.05, 0.9],
+  shotsFrom: 0.5, shotStep: 0.05,
+  pick: [2.2, 2.5],
+  strike: [2.55, 3.05],
+  cut: [3.1, 3.5],
+  frame: [3.2, 3.8],
+  ball: [3.75, 4.2],
+  card: 4.2,
+};
+
+const MODES = {
+  desktop: { headline: "headline", viewBox: "130 -30 420 260" },
+  mobile: { headline: "headlineShort", viewBox: "140 -26 400 248" },
+};
+
+function createArt(root) {
+  const key = root.dataset.mode;
+  const mode = MODES[key];
+  const id = (s) => `${key}-${s}`;
+  root.querySelector(".headline").textContent = SLIDE[mode.headline];
+  root.querySelector(".meta").textContent = SLIDE.meta;
+
+  /* Floodlight and grain, as on slides 1–3. */
+  const bg = root.querySelector(".bg");
+  bg.setAttribute("viewBox", "0 0 100 100");
+  bg.setAttribute("preserveAspectRatio", "none");
+  const bgDefs = el("defs", {}, bg);
+  const flood = el("radialGradient", { id: id("flood"), cx: key === "desktop" ? "0.5" : "0.8", cy: key === "desktop" ? "0.45" : "0.6", r: "0.6" }, bgDefs);
+  el("stop", { offset: "0", style: "stop-color:var(--orange-500);stop-opacity:0.15" }, flood);
+  el("stop", { offset: "1", style: "stop-color:var(--orange-500);stop-opacity:0" }, flood);
+  el("rect", { width: 100, height: 100, fill: `url(#${id("flood")})` }, bg);
+
+  const svg = root.querySelector(".scene");
+  svg.setAttribute("viewBox", mode.viewBox);
+  const defs = el("defs", {}, svg);
+  const flare = el("radialGradient", { id: id("flare") }, defs);
+  el("stop", { offset: "0", style: "stop-color:var(--cyan-50);stop-opacity:1" }, flare);
+  el("stop", { offset: "0.35", style: "stop-color:var(--cyan-500);stop-opacity:0.6" }, flare);
+  el("stop", { offset: "1", style: "stop-color:var(--cyan-500);stop-opacity:0" }, flare);
+
+  const chalkLine = (parent, d, opacity = 0.42, width = 2.2) => el("path", {
+    d, fill: "none", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round",
+    pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1,
+    style: `stroke:var(--greys-50);stroke-opacity:${opacity}`,
+  }, parent);
+
+  /* ---- Act 1: the pitch and every shot ---- */
+  const pitch = el("g", {}, svg);
+  const lines = el("g", { filter: "url(#chalk)" }, pitch);
+  const marks = [
+    "M0 0 H680",                              // goal line
+    "M138.4 0 V165 H541.6 V0",                // penalty area
+    "M248.4 0 V55 H431.6 V0",                 // six-yard box
+    "M266.9 165 A91.5 91.5 0 0 0 413.1 165",  // the D
+    `M${GOAL.left} 0 V-20 H${GOAL.right} V0`, // goal
+  ].map((d) => chalkLine(lines, d));
+  const spot = el("circle", { cx: 340, cy: 110, r: 3.5, style: "fill:var(--greys-50);fill-opacity:0.5", opacity: 0 }, lines);
+
+  // Shots, sized by xG. Goals glow, saves are warm rings, the rest are faint.
+  const dots = SLIDE.shots.map(([x, y, xg, result], i) => {
+    const [cx, cy] = toScene([x, y]);
+    const r = 4 + Math.sqrt(xg) * 13;
+    const g = el("g", { transform: `translate(${cx} ${cy})`, opacity: 0 }, pitch);
+    if (result === "goal") {
+      el("circle", { r: r + 5, filter: "url(#glow)", style: "fill:var(--orange-400)", opacity: 0.6 }, g);
+      el("circle", { r, style: "fill:var(--orange-300)" }, g);
+    } else if (result === "saved") {
+      el("circle", { r, "stroke-width": 2, style: "fill:var(--orange-500);fill-opacity:0.18;stroke:var(--orange-300)" }, g);
+    } else {
+      el("circle", { r, "stroke-width": 1.6, style: `fill:none;stroke:var(--greys-50);stroke-opacity:${result === "blocked" ? 0.25 : 0.45}` }, g);
+    }
+    return { g, cx, cy, r, i };
+  });
+
+  // The pick: a cyan copy over the chosen dot, and a pulse ring.
+  const pickG = el("g", { opacity: 0 }, pitch);
+  const pickHalo = el("circle", { r: 16, filter: "url(#glow)", style: "fill:var(--cyan-500)", opacity: 0.7 }, pickG);
+  const pickDot = el("circle", { r: 7, style: "fill:var(--cyan-100)" }, pickG);
+  const pickRing = el("circle", { r: 10, "stroke-width": 2, style: "fill:none;stroke:var(--cyan-300)" }, pickG);
+
+  // The strike: shot spot → goal line.
+  const strikeG = el("g", { fill: "none", "stroke-linecap": "round", style: "stroke:var(--cyan-400)" }, pitch);
+  const strikeGlow = el("path", { "stroke-width": 7, opacity: 0.45, filter: "url(#glow)" }, strikeG);
+  const strike = el("path", { "stroke-width": 2.4 }, strikeG);
+  const ball1 = el("circle", { r: 5, style: "fill:var(--cyan-50)", opacity: 0 }, pitch);
+
+  /* ---- Act 2: the goal frame ---- */
+  const frameG = el("g", { opacity: 0 }, svg);
+  const frameLines = el("g", { filter: "url(#chalk)" }, frameG);
+  const { left: fl, top: ft, w: fw, h: fh, bottom: fb } = FRAME;
+  const netD = [];
+  for (let x = fl + 24; x < fl + fw - 4; x += 24) netD.push(`M${x} ${ft} V${fb}`);
+  for (let y = ft + 24; y < fb - 4; y += 24) netD.push(`M${fl} ${y} H${fl + fw}`);
+  const net = chalkLine(frameLines, netD.join(" "), 0.13, 1.4);
+  const ground = chalkLine(frameLines, `M${fl - 70} ${fb} H${fl + fw + 70}`, 0.3);
+  const posts = chalkLine(frameLines, `M${fl} ${fb} V${ft} H${fl + fw} V${fb}`, 0.75, 4);
+
+  const ripple = [0, 1].map(() => el("circle", { r: 0, "stroke-width": 2, filter: "url(#chalk)", style: "fill:none;stroke:var(--cyan-200)", opacity: 0 }, frameG));
+  const flareDot = el("circle", { r: 0, fill: `url(#${id("flare")})`, opacity: 0 }, frameG);
+  const parry = el("path", { "stroke-width": 3, "stroke-linecap": "round", filter: "url(#chalk)", style: "fill:none;stroke:var(--orange-300)", opacity: 0 }, frameG);
+  const ball2G = el("g", { opacity: 0 }, frameG);
+  el("circle", { r: 14, filter: "url(#glow)", style: "fill:var(--cyan-500)", opacity: 0.7 }, ball2G);
+  const ball2 = el("circle", { r: 7, style: "fill:var(--cyan-50)" }, ball2G);
+
+  /* ---- Text ---- */
+  const card = root.querySelector(".card");
+  const mshot = root.querySelector(".mshot");
+  const copy = root.querySelector(".copy");
+  const statsBox = root.querySelector(".stats");
+  const shotsOut = root.querySelector('[data-stat="shots"]');
+  const goalsOut = root.querySelector('[data-stat="goals"]');
+  const xgOut = root.querySelector('[data-stat="xg"]');
+  const bar = root.querySelectorAll(".progress span")[3].querySelector("i");
+
+  let built = -1, cells = null, mBig = null;
+  function buildText(f) {
+    const [, , xg, result] = SLIDE.shots[f.shot];
+    const res = result === "goal" ? "Goal" : result === "saved" ? "Saved" : result === "blocked" ? "Blocked" : "Missed";
+    const opp = `${f.home ? "vs" : "at"} ${f.opponent}`;
+    if (card) {
+      card.innerHTML = [
+        ["Minute", `${f.minute}'`], ["Opponent", opp], ["Date", f.date],
+        ["xG", "0.00"], ["Result", res], ["Body part", f.body],
+      ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+      cells = [...card.children];
+      cells[4].querySelector("dd").classList.toggle("hit", result === "goal");
+    }
+    if (mshot) {
+      mshot.innerHTML = `<b>${f.minute}' ${opp}</b><small>${f.body} · ${f.from}</small><span class="big">0.00</span><small>xG · <span class="${result === "goal" ? "hit" : ""}">${res}</span></small>`;
+      mBig = mshot.querySelector(".big");
+    }
+  }
+
+  // Running totals as the dots land, for the footer.
+  const running = SLIDE.shots.reduce((acc, s, i) => { const p = acc[i - 1] || { g: 0, xg: 0 }; acc.push({ g: p.g + (s[3] === "goal" ? 1 : 0), xg: p.xg + s[2] }); return acc; }, []);
+
+  return function render(t, loop) {
+    const f = SLIDE.featured[loop % SLIDE.featured.length];
+    if (built !== loop) { buildText(f); built = loop; }
+    const [sx, sy, sxg, result] = SLIDE.shots[f.shot];
+    const [px, py] = toScene([sx, sy]);
+    const isGoal = result === "goal";
+
+    const fade = t < 0.4 ? t / 0.4 : t > SHOWN_UNTIL ? 1 - prog(t, SHOWN_UNTIL, DURATION) : 1;
+    copy.style.opacity = fade;
+    svg.style.opacity = fade;
+    bar.style.width = `${prog(t, 0, SHOWN_UNTIL) * 100}%`;
+
+    /* Act 1 */
+    marks.forEach((m, i) => m.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, T.pitch[0] + i * 0.08, T.pitch[1] + i * 0.08))));
+    spot.setAttribute("opacity", prog(t, 0.6, 0.9));
+
+    const picked = prog(t, T.pick[0], T.pick[1]);
+    let landed = -1;
+    dots.forEach(({ g, i }) => {
+      const s = T.shotsFrom + i * T.shotStep;
+      const a = easeOut(prog(t, s, s + 0.3));
+      if (t >= s + 0.15) landed = i;
+      g.setAttribute("opacity", a * (i === f.shot ? 1 - picked : 1 - 0.65 * picked));
+      const [cx, cy] = toScene(SLIDE.shots[i]);
+      g.setAttribute("transform", `translate(${cx} ${cy}) scale(${0.4 + 0.6 * a})`);
+    });
+
+    if (statsBox) {
+      statsBox.style.opacity = fade;
+      const r = landed >= 0 ? running[landed] : { g: 0, xg: 0 };
+      shotsOut.textContent = landed + 1;
+      goalsOut.textContent = r.g;
+      xgOut.textContent = (r.xg * (SLIDE.totals.xg / running[running.length - 1].xg)).toFixed(2);
+    }
+
+    pickG.setAttribute("transform", `translate(${px} ${py})`);
+    const pulse = (t - T.pick[0]) % 0.9 / 0.9;
+    pickRing.setAttribute("r", 9 + 16 * pulse);
+    pickRing.setAttribute("opacity", t > T.pick[0] ? 1 - pulse : 0);
+
+    // Strike: draw the line, the ball rides its tip.
+    const gx = GOAL.left + f.mouth.y * (GOAL.right - GOAL.left);
+    const d = `M${px} ${py} L${gx} 0`;
+    strike.setAttribute("d", d);
+    strikeGlow.setAttribute("d", d);
+    const L = Math.hypot(gx - px, py);
+    const k = easeInOut(prog(t, T.strike[0], T.strike[1]));
+    [strike, strikeGlow].forEach((p) => { p.setAttribute("stroke-dasharray", `${L} ${L}`); p.setAttribute("stroke-dashoffset", L * (1 - k)); });
+    ball1.setAttribute("cx", lerp(px, gx, k));
+    ball1.setAttribute("cy", lerp(py, 0, k));
+    ball1.setAttribute("opacity", t > T.strike[0] && t < T.strike[1] ? 1 : 0);
+
+    /* The cut: the pitch steps back, the frame comes forward. */
+    const cut = easeInOut(prog(t, T.cut[0], T.cut[1]));
+    pitch.setAttribute("opacity", 1 - 0.85 * cut);
+    // The strike and the pick have done their job; don't let them cross the frame.
+    strikeG.setAttribute("opacity", 1 - cut);
+    pickG.setAttribute("opacity", picked * (1 - cut));
+    frameG.setAttribute("opacity", cut);
+    posts.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, T.frame[0], T.frame[1])));
+    ground.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, T.frame[0] + 0.1, T.frame[1] + 0.1)));
+    net.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, T.frame[0] + 0.15, T.frame[1] + 0.3)));
+
+    /* Act 2: the ball comes out of the screen to its spot in the frame. */
+    const tx = fl + f.mouth.y * fw, ty = fb - f.mouth.z * fh;
+    const b = easeOut(prog(t, T.ball[0], T.ball[1]));
+    const reach = isGoal ? 1 : 0.86; // a save stops short of the spot
+    ball2G.setAttribute("opacity", t >= T.ball[0] ? 1 : 0);
+    let bx = lerp(FRAME.cx, tx, b * reach), by = lerp(fb + BALL_FROM, ty, b * reach);
+    ball2.setAttribute("r", lerp(16, 6.5, b));
+    const after = prog(t, T.ball[1], T.ball[1] + 0.6);
+    if (!isGoal && after > 0) {
+      // Parried: the ball spins away from the hands.
+      bx += 60 * easeOut(after);
+      by -= 46 * easeOut(after) - 30 * after * after;
+      ball2G.setAttribute("opacity", 1 - after);
+    }
+    ball2G.setAttribute("transform", `translate(${bx} ${by})`);
+
+    flareDot.setAttribute("cx", tx); flareDot.setAttribute("cy", ty);
+    flareDot.setAttribute("r", isGoal ? 20 + 50 * easeOut(after) : 0);
+    flareDot.setAttribute("opacity", isGoal && after > 0 ? 0.9 * (1 - after) : 0);
+    ripple.forEach((c, i) => {
+      const q = prog(t, T.ball[1] + i * 0.15, T.ball[1] + 0.7 + i * 0.15);
+      c.setAttribute("cx", tx); c.setAttribute("cy", ty);
+      c.setAttribute("r", 8 + 34 * easeOut(q));
+      c.setAttribute("opacity", isGoal && q > 0 ? 1 - q : 0);
+    });
+    const sx2 = lerp(FRAME.cx, tx, reach), sy2 = lerp(fb + BALL_FROM, ty, reach);
+    parry.setAttribute("d", `M${sx2 - 16} ${sy2 - 12} Q${sx2 - 4} ${sy2 - 22} ${sx2 + 10} ${sy2 - 14} M${sx2 - 14} ${sy2 + 12} Q${sx2 - 2} ${sy2 + 20} ${sx2 + 10} ${sy2 + 12}`);
+    parry.setAttribute("opacity", !isGoal && t >= T.ball[1] ? 1 - 0.5 * after : 0);
+
+    /* Details: each cell in turn, the xG counting up. */
+    const xgNow = (sxg * easeOut(prog(t, T.card + 0.2, T.card + 0.8))).toFixed(2);
+    if (cells) {
+      cells.forEach((c, i) => {
+        const p = easeOut(prog(t, T.card + i * 0.1, T.card + 0.35 + i * 0.1));
+        c.style.opacity = p * fade;
+        c.style.transform = `translateY(${(1 - p) * 6}px)`;
+      });
+      cells[3].querySelector("dd").textContent = xgNow;
+    }
+    if (mshot) {
+      mshot.style.opacity = fade * easeOut(prog(t, T.pick[0], T.pick[1] + 0.2));
+      mBig.textContent = xgNow;
+    }
+  };
+}
+
+/* ---- Clock: `loop` counts cycles so each pass features the next shot. ---- */
+const scrub = document.getElementById("scrub");
+const clock = document.getElementById("clock");
+const toggle = document.getElementById("toggle");
+let renders = [];
+const params = new URLSearchParams(location.search);
+let t = 0, loop = Number(params.get("shot") ?? 0), playing = true, last = null;
+const draw = () => { renders.forEach((r) => r(t, loop)); scrub.value = t; clock.textContent = `${t.toFixed(2)}s`; };
+
+function tick(now) {
+  if (last !== null && playing) {
+    t += (now - last) / 1000;
+    if (t >= DURATION) { t -= DURATION; loop++; }
+  }
+  last = now;
+  draw();
+  requestAnimationFrame(tick);
+}
+
+const fixed = params.get("t");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (fixed !== null || reduced) {
+  t = fixed !== null ? Number(fixed) : 5.6;
+  playing = false;
+  toggle.textContent = "Play";
+}
+document.fonts.ready.then(() => {
+  renders = [...document.querySelectorAll(".art")].map(createArt);
+  requestAnimationFrame(tick);
+});
+
+document.getElementById("replay").onclick = () => { t = 0; playing = true; toggle.textContent = "Pause"; };
+document.getElementById("next").onclick = () => { loop++; t = 0; playing = true; toggle.textContent = "Pause"; };
+toggle.onclick = () => { playing = !playing; toggle.textContent = playing ? "Pause" : "Play"; };
+scrub.oninput = () => { t = Number(scrub.value); playing = false; toggle.textContent = "Play"; };
+</script>
+</body>
+</html>

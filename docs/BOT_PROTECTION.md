@@ -278,3 +278,89 @@ stops:
 - **Pages still render:** the dry run covered the functions, but open a club
   player page, a team page, a UCL match and a WC lineup once after deploy.
 - **Social cards:** paste a link into WhatsApp (§3.6).
+
+---
+
+## 10. October 2026: header checks and crawler verification
+
+A user agent is one line anyone can set, so the §9 denylist only catches
+scripts that don't bother. This layer checks what a real browser sends and
+verifies anything that claims to be a search engine.
+
+### 10.1 What runs where
+
+| Check | Where | Result |
+|---|---|---|
+| **No `user-agent` header, or an empty one** | `frontend/vercel.json`, first two rules | 403 at the edge |
+| **Scripted user agents.** The §9 list plus `Python/` (aiohttp's default), `okhttp`, `Apache-HttpClient`, `Java/`, `Ruby`, `Dalvik` | `frontend/vercel.json`, third rule | 403 at the edge |
+| **No `accept-language` header.** Every real browser sends it on every request; `requests`, `httpx`, Go and most headless setups do not. | `frontend/vercel.json`, fourth rule | 403 at the edge |
+| **Claims to be a search engine** (Googlebot and Google's other crawlers, Bingbot, Applebot, YandexBot) | `frontend/proxy.ts` → `lib/bot-guard.ts` | 403 unless the IP passes the two-way DNS check below |
+
+As in §9, every rule skips requests that carry an `Authorization` header, so
+the revalidate pipeline keeps working.
+
+### 10.2 Who is exempt from the `accept-language` rule, and why
+
+- **Paths:** `/_next/*`, `/api/og/*`, `/opengraph-image*`, and anything ending
+  in a static file extension (`robots.txt`, `sitemap.xml`, `ads.txt`,
+  `llms.txt`, `manifest.json`, `sw.js`, images). Preview bots fetch OG images
+  and crawlers fetch these files without sending the header.
+- **Search engines**, by user agent, but only to reach `proxy.ts`. That is
+  where they get verified. The check follows each engine's documented method:
+  reverse-DNS the IP, require a hostname on the engine's own domain
+  (`googlebot.com`, `google.com`, `search.msn.com`, `applebot.apple.com`,
+  `yandex.*`), then resolve that hostname forward and require the same IP
+  back. Each verdict is cached per IP per instance for 24 hours.
+  - **`googleusercontent.com` is deliberately not accepted.** Every Google
+    Compute Engine VM gets a reverse-DNS name under it, so accepting it would
+    let anyone with a cheap VM pass as Googlebot. None of the Google user
+    agents we match crawl from that domain.
+  - **If DNS errors** (timeout or SERVFAIL, as opposed to "no record"), the
+    request gets a **503 with `Retry-After: 120`**, cached for 1 minute. It is
+    not let through, because whoever controls an IP's reverse zone can make its
+    lookups time out on purpose. Crawlers treat a 503 as "retry later" and do
+    not drop pages over a short outage, so a DNS outage still cannot take the
+    site out of Google. A 503 that lasts for days would, so watch the
+    `[bot-guard] DNS lookup failed` warning in the logs.
+- **Social preview bots** (WhatsApp, X, Facebook/Meta, Slack, Discord,
+  Telegram, LinkedIn, Reddit, Pinterest, Embedly) and **AI crawlers** (GPTBot,
+  ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-User, Claude-SearchBot,
+  PerplexityBot, Perplexity-User) are exempt **on user agent alone**. They
+  publish no reverse-DNS scheme. Blocking them breaks link cards (§3.6) and AI
+  discovery (§4). Vercel's managed Bot Protection still sits in front of them.
+  This is a deliberate trade-off: a scraper can still get past the header check
+  by claiming to be `Twitterbot`.
+
+**DuckDuckBot is not exempt.** DuckDuckGo publishes an IP list, not a DNS
+scheme. If its pages drop out of DuckDuckGo, add an IP-list check to
+`lib/bot-guard.ts` rather than trusting the user agent.
+
+**The two lists must stay in sync.** The crawler user agents in the
+`accept-language` rule of `vercel.json` must match the `SEARCH_ENGINES`
+patterns in `lib/bot-guard.ts`, plus the social and AI bots. JSON has no
+comments, so the reminder lives in `bot-guard.ts`.
+
+### 10.3 Things that will bite you
+
+- **A new client that is not a browser** (a monitor, a webhook sender, a
+  partner script) gets a 403 unless it sends `Authorization` or
+  `accept-language`. Prefer `Authorization`.
+- **A new image route outside `/api/og/`** gets a 403 from preview bots that
+  send no `accept-language`. Add its path to the `src` exclusion in the fourth
+  `vercel.json` rule.
+- **`vercel.json` rules do not run under `next dev` or `next start`.** Only the
+  `proxy.ts` crawler check can be tested locally.
+
+### 10.4 How to check it worked (after deploy)
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -A "" https://www.flickstat.com/                    # 403: empty UA
+curl -s -o /dev/null -w "%{http_code}\n" -A "Mozilla/5.0 Chrome/130" https://www.flickstat.com/  # 403: no accept-language
+curl -s -o /dev/null -w "%{http_code}\n" -A "Googlebot/2.1" https://www.flickstat.com/          # 403: fails DNS check
+```
+
+Then:
+- In Search Console, run **URL Inspection → Test live URL** on a player page.
+  It must fetch successfully.
+- Paste a link into WhatsApp and confirm the card still renders (§3.6).
+- In Vercel's Traffic tab, confirm GPTBot and ClaudeBot are not under Denied.

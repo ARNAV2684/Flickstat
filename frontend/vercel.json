@@ -3,17 +3,73 @@
   "routes": [
     {
       "src": "/(.*)",
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent"
+        },
+        {
+          "type": "header",
+          "key": "authorization"
+        }
+      ],
+      "mitigate": {
+        "action": "deny"
+      }
+    },
+    {
+      "src": "/(.*)",
       "has": [
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(HeadlessChrome|PhantomJS|python-requests|python-urllib|python-httpx|aiohttp|Scrapy|Go-http-client|node-fetch|undici|axios|libwww-perl|Wget|curl|HTTrack).*"
+          "value": "^\\s*$"
         }
       ],
       "missing": [
         {
           "type": "header",
           "key": "authorization"
+        }
+      ],
+      "mitigate": {
+        "action": "deny"
+      }
+    },
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(HeadlessChrome|PhantomJS|python-requests|python-urllib|python-httpx|aiohttp|Python/|Scrapy|Go-http-client|node-fetch|undici|axios|okhttp|Apache-HttpClient|Java/|Ruby|Dalvik|libwww-perl|Wget|curl|HTTrack).*"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "authorization"
+        }
+      ],
+      "mitigate": {
+        "action": "deny"
+      }
+    },
+    {
+      "src": "/((?!_next/|api/og/|opengraph-image|.*\\.(?:txt|xml|json|js|png|jpe?g|gif|svg|ico|webp|webmanifest)$).*)",
+      "missing": [
+        {
+          "type": "header",
+          "key": "accept-language"
+        },
+        {
+          "type": "header",
+          "key": "authorization"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|AdsBot-Google|Mediapartners-Google|APIs-Google|bingbot|BingPreview|msnbot|adidxbot|Applebot|YandexBot|facebookexternalhit|meta-externalagent|Twitterbot|Slackbot|WhatsApp|LinkedInBot|Discordbot|TelegramBot|redditbot|Pinterestbot|Embedly|GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User).*"
         }
       ],
       "mitigate": {

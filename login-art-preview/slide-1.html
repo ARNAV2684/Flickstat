@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login art · Slide 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Values copied from frontend/app/globals.css. The cyan scale is the
+     proposed new --color-cyan-* scale, anchored at 500 = #38E8FF the same way
+     orange-500 anchors the brand scale. */
+  :root {
+    --greys-50: #fafafa; --greys-100: #f5f5f5; --greys-200: #e6e6e6; --greys-300: #d3d3d3;
+    --greys-400: #a3a3a3; --greys-500: #727272; --greys-600: #535353; --greys-700: #474747;
+    --greys-800: #272727; --greys-900: #1a1a1a; --greys-950: #0b0b0b;
+
+    --orange-50: #fff3f1; --orange-100: #ffe3df; --orange-200: #ffccc5; --orange-300: #ffa89d;
+    --orange-400: #ff7664; --orange-500: #ff4f38; --orange-600: #ed2e15; --orange-700: #c8230d;
+    --orange-800: #a5200f; --orange-900: #882114; --orange-950: #4b0c04;
+
+    --cyan-50: #effdff; --cyan-100: #dcfbff; --cyan-200: #bbf7ff; --cyan-300: #8ef2ff;
+    --cyan-400: #5eedff; --cyan-500: #38e8ff; --cyan-600: #00c8e6; --cyan-700: #00a0ba;
+    --cyan-800: #058096; --cyan-900: #0b697b; --cyan-950: #004354;
+
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, "Cascadia Code", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 72px;
+    background: var(--greys-900);
+    color: var(--greys-50);
+    font-family: var(--font-sans);
+  }
+
+  /* ---- Preview chrome (not part of the design) ---- */
+  .page {
+    max-width: 1320px;
+    margin: 0 auto 32px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 40px;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .page h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .page p { margin: 0; max-width: 64ch; font-size: 14px; line-height: 1.5; color: var(--greys-400); }
+  .page p + p { margin-top: 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .controls button {
+    padding: 8px 14px;
+    border: 1px solid var(--greys-700);
+    border-radius: 10px;
+    background: var(--greys-800);
+    color: var(--greys-50);
+    font: 500 13px var(--font-sans);
+    cursor: pointer;
+  }
+  .controls button:hover { background: var(--greys-700); }
+  .controls input[type="range"] { width: 240px; accent-color: var(--orange-500); }
+  .controls output {
+    min-width: 52px;
+    text-align: right;
+    font: 500 12px var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--greys-400);
+  }
+  .stage {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 48px;
+    align-items: flex-start;
+  }
+  .frame-label {
+    margin: 0 0 12px;
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--greys-500);
+  }
+
+  /* ---- The art panel (this is the design) ---- */
+  .art {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--greys-950);
+  }
+  .art .bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .art .pitch { position: absolute; display: block; }
+  .art .copy { position: absolute; top: 0; left: 0; z-index: 2; }
+  .art .meta {
+    margin: 0 0 12px;
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--greys-50) 55%, transparent);
+  }
+  .art .headline {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--greys-50);
+  }
+  .art .foot {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    gap: 16px;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .stats { display: flex; gap: 28px; margin: 0; }
+  .stat dt {
+    font: 500 12px var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--greys-400);
+  }
+  .stat dd {
+    margin: 2px 0 0;
+    font: 600 24px var(--font-sans);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.3s;
+  }
+  .stat dd.lit { color: var(--cyan-400); }
+  .progress { display: flex; gap: 4px; }
+  .progress span {
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--greys-50) 14%, transparent);
+  }
+  .progress i { display: block; width: 0; height: 100%; background: var(--orange-500); }
+
+  /* Desktop: the left half of the 880px modal. */
+  .modal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 880px;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--greys-800);
+    box-shadow: 0 2px 4px var(--greys-950), 0 32px 80px -16px var(--greys-950), inset 0 0 0 1px var(--greys-700);
+  }
+  .modal .art { min-height: 540px; }
+  .modal .pitch { left: 0; top: 176px; width: 100%; height: auto; }
+  .modal .copy { padding: 32px; }
+  .modal .headline { max-width: 12ch; font-size: 38px; }
+  .modal .foot { left: 32px; right: 32px; bottom: 24px; }
+  .modal .progress { width: 120px; }
+
+  /* Phones: the 160px banner at the top of the sheet. */
+  .sheet {
+    width: 375px;
+    padding: 8px 8px 24px;
+    border-radius: 28px 28px 0 0;
+    background: var(--greys-800);
+    box-shadow: inset 0 1px 0 var(--greys-600), 0 32px 80px -16px var(--greys-950);
+  }
+  .sheet .art { height: 160px; border-radius: 22px; }
+  .sheet .pitch { inset: 0; width: 100%; height: 100%; }
+  .sheet .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--greys-950) 85%, transparent), transparent 55%);
+  }
+  .sheet .copy { padding: 16px 20px; }
+  .sheet .meta, .sheet .stats { display: none; }
+  .sheet .headline { font-size: 22px; }
+  .sheet .foot { left: 20px; right: 20px; bottom: 12px; }
+  .sheet .progress { width: 96px; }
+
+  /* Mocked form halves, for context only. */
+  .form { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 40px; }
+  .form .glow {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 90% 70% at 0% 75%, color-mix(in srgb, var(--orange-500) 10%, transparent), transparent 70%);
+  }
+  .form > * { position: relative; }
+  .form img { width: 40px; height: 40px; }
+  .form h2 { margin: 20px 0 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
+  .form .desc { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: color-mix(in srgb, var(--greys-50) 55%, transparent); }
+  .btn {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-top: 32px;
+    padding: 12px 16px;
+    border: 1px solid var(--greys-700);
+    border-radius: 12px;
+    background: var(--greys-700);
+    color: var(--greys-50);
+    font: 500 14px var(--font-sans);
+    box-shadow: inset 0 1px 0 var(--greys-600);
+  }
+  .or { display: flex; gap: 12px; align-items: center; margin: 16px 0; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: color-mix(in srgb, var(--greys-50) 40%, transparent); }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--greys-50) 8%, transparent); }
+  .field label { display: block; margin-bottom: 6px; font-size: 13px; color: color-mix(in srgb, var(--greys-50) 55%, transparent); }
+  .field div { padding: 12px 16px; border: 1px solid var(--greys-950); border-radius: 12px; background: var(--greys-900); font-size: 15px; color: var(--greys-500); }
+  .cta {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--orange-800);
+    border-radius: 12px;
+    background: linear-gradient(var(--orange-500), var(--orange-600));
+    font: 600 15px var(--font-sans);
+    text-align: center;
+    box-shadow: inset 0 1px 0 var(--orange-400), 0 8px 24px -8px color-mix(in srgb, var(--orange-500) 70%, transparent);
+  }
+  .sheet .form { padding: 24px 16px 0; }
+  .sheet .form h2 { margin-top: 0; font-size: 26px; }
+  .sheet .btn { margin-top: 24px; }
+  .close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--greys-950) 50%, transparent);
+    backdrop-filter: blur(8px);
+    font-size: 18px;
+    color: var(--greys-50);
+  }
+  .sheet { position: relative; }
+  .sheet .close { top: 20px; right: 20px; }
+</style>
+</head>
+<body>
+
+<header class="page">
+  <div>
+    <h1>Login art · Slide 1 of 5</h1>
+    <p>Barcelona build-up, attacking left to right. Players appear defence to attack, then the move draws itself: Cubarsí → Pedri → Yamal → Raphinha.</p>
+    <p>XI and 4-3-3 from Barcelona's latest match in the database (31 Oct 2026 vs Alavés). The move and its xG are illustrative.</p>
+  </div>
+  <div class="controls">
+    <button type="button" id="replay">Replay</button>
+    <button type="button" id="toggle">Pause</button>
+    <input type="range" id="scrub" min="0" max="7.2" step="0.01" value="0" aria-label="Timeline">
+    <output id="clock">0.00s</output>
+  </div>
+</header>
+
+<main class="stage">
+  <section>
+    <p class="frame-label">Desktop · 880px modal</p>
+    <div class="modal">
+      <div class="art" data-mode="desktop">
+        <svg class="bg" aria-hidden="true"></svg>
+        <svg class="pitch" aria-hidden="true"></svg>
+        <div class="copy"><p class="meta"></p><p class="headline"></p></div>
+        <div class="foot">
+          <dl class="stats">
+            <div class="stat"><dt>Passes</dt><dd data-stat="passes">0</dd></div>
+            <div class="stat"><dt>xG</dt><dd data-stat="xg">0.00</dd></div>
+          </dl>
+          <div class="progress"><span><i></i></span><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
+      <div class="form">
+        <div class="glow"></div>
+        <img src="../frontend/public/logo.png" alt="">
+        <h2>Join FlickStat</h2>
+        <p class="desc">Sign in or create a free account to follow your teams and make match predictions.</p>
+        <div class="btn">Continue with Google</div>
+        <div class="or">or</div>
+        <div class="field"><label>Your email</label><div>you@email.com</div></div>
+        <div class="cta">Continue with email</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="frame-label">Phone · 375px sheet</p>
+    <div class="sheet">
+      <div class="art" data-mode="mobile">
+        <svg class="bg" aria-hidden="true"></svg>
+        <svg class="pitch" aria-hidden="true"></svg>
+        <div class="scrim"></div>
+        <div class="copy"><p class="meta"></p><p class="headline"></p></div>
+        <div class="foot">
+          <dl class="stats">
+            <div class="stat"><dt>Passes</dt><dd data-stat="passes">0</dd></div>
+            <div class="stat"><dt>xG</dt><dd data-stat="xg">0.00</dd></div>
+          </dl>
+          <div class="progress"><span><i></i></span><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
+      <div class="close">×</div>
+      <div class="form">
+        <h2>Join FlickStat</h2>
+        <div class="btn">Continue with Google</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ------------------------------------------------------------------ */
+/* Slide data. The refresh script rewrites this block, nothing else.   */
+/* Coordinates are a 1050 × 680 pitch (10 units per metre), attacking  */
+/* left to right; y grows downward, so the right flank is at the       */
+/* bottom.                                                             */
+/* ------------------------------------------------------------------ */
+const SLIDE = {
+  meta: "FC Barcelona · 4-3-3",
+  headline: "Every move, mapped.",
+  headlineShort: "Moves, mapped.",
+  // From get_team_latest_formation: 31 Oct 2026 vs Deportivo Alavés.
+  // The move itself is illustrative; the XI and shape are real.
+  players: [
+    { id: "garcia",   label: "García",   x: 70,  y: 340 },  // GK
+    { id: "farinas",  label: "Fariñas",  x: 330, y: 560 },  // DR
+    { id: "cubarsi",  label: "Cubarsí",  x: 250, y: 430 },  // DC
+    { id: "dejong",   label: "De Jong",  x: 255, y: 255 },  // DC
+    { id: "cancelo",  label: "Cancelo",  x: 340, y: 125 },  // DL
+    { id: "rodri",    label: "Rodri",    x: 420, y: 330 },  // MC
+    { id: "pedri",    label: "Pedri",    x: 520, y: 440 },  // MC
+    { id: "lopez",    label: "López",    x: 560, y: 240 },  // MC
+    { id: "yamal",    label: "Yamal",    x: 705, y: 532 },  // FWR
+    { id: "raphinha", label: "Raphinha", x: 790, y: 330 },  // FW
+    { id: "adeyemi",  label: "Adeyemi",  x: 720, y: 140 },  // FWL
+  ],
+  // Off-ball movement. `trail` draws a dotted line behind the player.
+  moves: [
+    { who: "pedri",    d: "M520 440 Q505 410 500 385",          s: 1.3,  e: 2.1 },
+    { who: "cancelo",  d: "M340 125 Q390 115 430 120",          s: 2.4,  e: 4.0 },
+    { who: "lopez",    d: "M560 240 Q620 250 690 290",          s: 2.5,  e: 4.2 },
+    { who: "rodri",    d: "M420 330 Q450 310 480 290",          s: 2.6,  e: 4.2 },
+    { who: "farinas",  d: "M330 560 Q480 600 650 570",          s: 2.3,  e: 3.9,  trail: "run" },
+    { who: "adeyemi",  d: "M720 140 Q830 160 880 250",          s: 2.6,  e: 4.1,  trail: "run" },
+    { who: "raphinha", d: "M790 330 Q860 335 900 372",          s: 3.0,  e: 4.15, trail: "run" },
+    { who: "yamal",    d: "M705 532 C790 560 880 545 955 515",  s: 3.35, e: 4.05, trail: "dribble" },
+  ],
+  passes: [
+    { from: "cubarsi", to: "pedri",    d: "M250 430 Q370 425 500 385", s: 1.7,  e: 2.25 },
+    { from: "pedri",   to: "yamal",    d: "M500 385 Q630 410 705 532", s: 2.6,  e: 3.25 },
+    { from: "yamal",   to: "raphinha", d: "M955 515 Q955 430 900 372", s: 4.15, e: 4.5 },
+  ],
+  shot: { d: "M900 372 L1046 322", s: 4.6, e: 4.82, xg: 0.38 },
+  // Who is on the ball, for labels and halos: [id, from, until].
+  focus: [["cubarsi", 1.4, 2.25], ["pedri", 2.0, 3.25], ["yamal", 2.9, 4.5], ["raphinha", 4.0, 99]],
+  // Players with no scripted move drift up with the play.
+  shift: { garcia: 0.5, dejong: 1 },
+};
+
+const DURATION = 7.2;    // full cycle
+const SHOWN_UNTIL = 6.4; // then an 0.8s fade (the crossfade into slide 2)
+
+/* ---- Timing helpers ---- */
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const prog = (t, s, e) => clamp((t - s) / (e - s));
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+
+/* ---- Geometry, measured once in a hidden SVG ---- */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+const measurer = el("svg", { width: 0, height: 0, style: "position:absolute;visibility:hidden" }, document.body);
+function geo(d) {
+  const p = el("path", { d }, measurer);
+  const L = p.getTotalLength();
+  const at = (q) => { const pt = p.getPointAtLength(clamp(q) * L); return [pt.x, pt.y]; };
+  const angle = (q) => {
+    const a = at(Math.max(0, q - 4 / L)), b = at(Math.max(q, 4 / L));
+    return (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+  };
+  return { d, L, at, angle };
+}
+SLIDE.moves.forEach((m) => (m.g = geo(m.d)));
+SLIDE.passes.forEach((p) => (p.g = geo(p.d)));
+SLIDE.shot.g = geo(SLIDE.shot.d);
+const byId = Object.fromEntries(SLIDE.players.map((p) => [p.id, p]));
+
+// Idle drift: every player sways on two slow sine waves with their own
+// phases, so the shape breathes instead of standing on its marks.
+const DRIFT = Object.fromEntries(SLIDE.players.map((p, i) => {
+  const r = (k) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+  return [p.id, { fx: 0.9 + r(1) * 0.9, fy: 0.8 + r(2) * 0.9, px: r(3) * 6.28, py: r(4) * 6.28, ax: 9 + r(5) * 8, ay: 7 + r(6) * 7 }];
+}));
+function drift(id, t) {
+  const d = DRIFT[id];
+  return [
+    d.ax * (0.65 * Math.sin(t * d.fx + d.px) + 0.35 * Math.sin(t * d.fx * 2.3 + d.py)),
+    d.ay * (0.65 * Math.sin(t * d.fy + d.py) + 0.35 * Math.sin(t * d.fy * 1.9 + d.px)),
+  ];
+}
+
+// Where a player stands, before drift: on a scripted path, or on his mark
+// pushed up the pitch as the move goes forward.
+function basePos(id, t) {
+  const p = byId[id];
+  const m = SLIDE.moves.find((m) => m.who === id);
+  if (m) return m.g.at(easeInOut(prog(t, m.s, m.e)));
+  const w = (SLIDE.shift[id] ?? 0) * easeInOut(prog(t, 1.6, 4.6));
+  return [p.x + 60 * w, p.y + 20 * w];
+}
+function posOf(id, t) {
+  const [x, y] = basePos(id, t), [dx, dy] = drift(id, t);
+  return [x + dx, y + dy];
+}
+
+// Where the ball is: at a player's feet, travelling a pass, or in the net.
+// In flight it blends from the passer's drift to the receiver's, so it
+// leaves one moving dot and lands on the other without a jump.
+const FEET = [14, 12];
+function ballAt(t) {
+  const { passes, shot } = SLIDE;
+  const feet = (id) => { const [x, y] = posOf(id, t); return [x + FEET[0], y + FEET[1]]; };
+  if (t < passes[0].s) return feet(passes[0].from);
+  for (let i = 0; i < passes.length; i++) {
+    const pa = passes[i];
+    if (t < pa.s) return feet(passes[i - 1].to);
+    if (t <= pa.e) {
+      const p = easeOut(prog(t, pa.s, pa.e));
+      const [x, y] = pa.g.at(p), a = drift(pa.from, t), b = drift(pa.to, t);
+      return [x + FEET[0] + a[0] * (1 - p) + b[0] * p, y + FEET[1] + a[1] * (1 - p) + b[1] * p];
+    }
+  }
+  const shooter = passes[passes.length - 1].to;
+  if (t < shot.s) return feet(shooter);
+  const q = easeOut(prog(t, shot.s, shot.e));
+  const [x, y] = shot.g.at(q), a = drift(shooter, t);
+  return [x + (FEET[0] + a[0]) * (1 - q), y + (FEET[1] + a[1]) * (1 - q)];
+}
+
+/* ---- Pitch markings (FIFA dimensions, 10 units per metre) ---- */
+const PITCH = [
+  ["rect", { x: 0, y: 0, width: 1050, height: 680 }],
+  ["line", { x1: 525, y1: 0, x2: 525, y2: 680 }],
+  ["circle", { cx: 525, cy: 340, r: 91.5 }],
+  ["rect", { x: 0, y: 138.4, width: 165, height: 403.2 }],
+  ["rect", { x: 885, y: 138.4, width: 165, height: 403.2 }],
+  ["rect", { x: 0, y: 248.4, width: 55, height: 183.2 }],
+  ["rect", { x: 995, y: 248.4, width: 55, height: 183.2 }],
+  ["path", { d: "M165 266.9 A91.5 91.5 0 0 1 165 413.1" }],
+  ["path", { d: "M885 266.9 A91.5 91.5 0 0 0 885 413.1" }],
+  ["rect", { x: -22, y: 303.4, width: 22, height: 73.2 }],
+  ["path", { d: "M0 10 A10 10 0 0 0 10 0" }],
+  ["path", { d: "M1040 0 A10 10 0 0 0 1050 10" }],
+  ["path", { d: "M0 670 A10 10 0 0 1 10 680" }],
+  ["path", { d: "M1040 680 A10 10 0 0 1 1050 670" }],
+];
+const SPOTS = [[525, 340], [110, 340], [940, 340]];
+const GOAL = { x: 1050, y: 303.4, w: 22, h: 73.2, mouth: [1050, 322] };
+
+/* ---- Build one art panel ---- */
+const MODES = {
+  // Pitch sits in the band between the headline and the footer.
+  // Both goals inside the frame, so the flare isn't clipped at the edge.
+  // `label` is the name size in pitch units, set so it renders at 12px.
+  desktop: { viewBox: "-40 -10 1150 700", par: "xMidYMid meet", headline: "headline", meta: true, label: 31.5 },
+  // Full length, cropped top and bottom; the formation is kept inside y 100–580.
+  mobile: { viewBox: "-40 95 1130 490", par: "xMidYMid slice", headline: "headlineShort", meta: false, label: 37 },
+};
+
+function createArt(root) {
+  const mode = MODES[root.dataset.mode];
+  const id = (s) => `${root.dataset.mode}-${s}`;
+
+  root.querySelector(".headline").textContent = SLIDE[mode.headline];
+  root.querySelector(".meta").textContent = SLIDE.meta;
+
+  /* Background: a floodlight wash and film grain, as in the current art. */
+  const bg = root.querySelector(".bg");
+  bg.setAttribute("viewBox", "0 0 100 100");
+  bg.setAttribute("preserveAspectRatio", "none");
+  const bgDefs = el("defs", {}, bg);
+  const flood = el("radialGradient", { id: id("flood"), cx: "0.7", cy: "0.6", r: "0.65" }, bgDefs);
+  el("stop", { offset: "0", style: "stop-color:var(--orange-500);stop-opacity:0.16" }, flood);
+  el("stop", { offset: "1", style: "stop-color:var(--orange-500);stop-opacity:0" }, flood);
+  const grain = el("filter", { id: id("grain") }, bgDefs);
+  el("feTurbulence", { type: "fractalNoise", baseFrequency: "0.9", numOctaves: "2", stitchTiles: "stitch" }, grain);
+  el("feColorMatrix", { values: "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.5 0" }, grain);
+  const floodRect = el("rect", { width: 100, height: 100, fill: `url(#${id("flood")})` }, bg);
+
+  /* Pitch */
+  const svg = root.querySelector(".pitch");
+  svg.setAttribute("viewBox", mode.viewBox);
+  svg.setAttribute("preserveAspectRatio", mode.par);
+  const defs = el("defs", {}, svg);
+
+  // Chalk: wobble the line, then eat holes in it with fine noise.
+  const chalk = el("filter", { id: id("chalk"), x: "-5%", y: "-5%", width: "110%", height: "110%" }, defs);
+  el("feTurbulence", { type: "fractalNoise", baseFrequency: "0.035", numOctaves: "2", seed: "4", result: "warp" }, chalk);
+  el("feDisplacementMap", { in: "SourceGraphic", in2: "warp", scale: "6", xChannelSelector: "R", yChannelSelector: "G", result: "wobbly" }, chalk);
+  el("feTurbulence", { type: "fractalNoise", baseFrequency: "0.3", numOctaves: "2", seed: "11", result: "grain" }, chalk);
+  el("feColorMatrix", { in: "grain", type: "matrix", values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.2 0 0 0 -1.05", result: "holes" }, chalk);
+  el("feComposite", { in: "wobbly", in2: "holes", operator: "in" }, chalk);
+
+  const blur = (name, sd) => { const f = el("filter", { id: id(name), x: "-100%", y: "-100%", width: "300%", height: "300%" }, defs); el("feGaussianBlur", { stdDeviation: sd }, f); };
+  blur("halo", 9);
+  blur("soft", 5);
+
+  const flare = el("radialGradient", { id: id("flare") }, defs);
+  el("stop", { offset: "0", style: "stop-color:var(--cyan-50);stop-opacity:1" }, flare);
+  el("stop", { offset: "0.3", style: "stop-color:var(--cyan-500);stop-opacity:0.7" }, flare);
+  el("stop", { offset: "1", style: "stop-color:var(--cyan-500);stop-opacity:0" }, flare);
+
+  const scene = el("g", {}, svg);
+
+  const lines = el("g", { filter: `url(#${id("chalk")})`, fill: "none", "stroke-width": "4.5", "stroke-linecap": "round", style: "stroke:var(--greys-50);stroke-opacity:0.42" }, scene);
+  const marks = PITCH.map(([tag, a]) => el(tag, { ...a, pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1 }, lines));
+  const spots = SPOTS.map(([cx, cy]) => el("circle", { cx, cy, r: 5, stroke: "none", style: "fill:var(--greys-50)" }, lines));
+
+  // The far goal sits outside the chalk group so it can light up.
+  const net = el("rect", { x: GOAL.x, y: GOAL.y, width: GOAL.w, height: GOAL.h, "stroke-width": 4.5, style: "fill:var(--cyan-500);fill-opacity:0;stroke:var(--greys-50);stroke-opacity:0.42" }, scene);
+  const flareDot = el("circle", { cx: GOAL.mouth[0], cy: GOAL.mouth[1], r: 0, fill: `url(#${id("flare")})`, opacity: 0 }, scene);
+
+  // Trails behind running players: one dot every few units.
+  const trails = SLIDE.moves.filter((m) => m.trail).map((m) => {
+    const step = m.trail === "dribble" ? 16 : 22;
+    const n = Math.floor(m.g.L / step);
+    const g = el("g", { style: m.trail === "dribble" ? "fill:var(--orange-300)" : "fill:var(--orange-200);fill-opacity:0.5" }, scene);
+    const dots = Array.from({ length: n }, (_, i) => { const [cx, cy] = m.g.at((i + 0.5) / n); return el("circle", { cx, cy, r: m.trail === "dribble" ? 3.8 : 3.2, opacity: 0 }, g); });
+    return { m, dots };
+  });
+
+  // Passes: a soft glow under a crisp line, with an arrowhead riding the tip.
+  const TRIM = 30;
+  const arrows = [...SLIDE.passes, SLIDE.shot].map((pa, i) => {
+    const isShot = i === SLIDE.passes.length;
+    const colour = isShot ? "var(--cyan-400)" : "var(--orange-400)";
+    const g = el("g", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", style: `stroke:${colour}` }, scene);
+    const glow = el("path", { d: pa.d, "stroke-width": 12, opacity: 0.45, filter: `url(#${id("soft")})`, "stroke-dasharray": `${pa.g.L} ${pa.g.L}`, "stroke-dashoffset": pa.g.L }, g);
+    const line = el("path", { d: pa.d, "stroke-width": 4.5, "stroke-dasharray": `${pa.g.L} ${pa.g.L}`, "stroke-dashoffset": pa.g.L }, g);
+    const head = el("path", { d: "M-16 -10 L0 0 L-16 10", "stroke-width": 4.5, opacity: 0 }, g);
+    return { pa, glow, line, head, trim: isShot ? 0 : TRIM };
+  });
+
+  // Players: a blurred halo under a crisp dot. Labels sit in their own layer.
+  const dotsLayer = el("g", {}, scene);
+  const players = SLIDE.players.map((p) => {
+    const g = el("g", { opacity: 0 }, dotsLayer);
+    const halo = el("circle", { r: 30, filter: `url(#${id("halo")})`, style: "fill:var(--orange-400)", opacity: 0.32 }, g);
+    el("circle", { r: 12, style: "fill:var(--orange-50)" }, g);
+    return { p, g, halo, delay: 0.35 + (p.x / 1050) * 0.85 };
+  });
+
+  const ball = el("g", { opacity: 0 }, scene);
+  el("circle", { r: 20, filter: `url(#${id("soft")})`, style: "fill:var(--cyan-500)", opacity: 0.8 }, ball);
+  el("circle", { r: 8, style: "fill:var(--cyan-100)" }, ball);
+
+  const labelsLayer = el("g", { "text-anchor": "middle", style: `font: 500 ${mode.label}px var(--font-mono); fill: var(--greys-50); paint-order: stroke; stroke: var(--greys-950); stroke-width: 9px; stroke-linejoin: round` }, scene);
+  const labels = SLIDE.focus.map(([who, from, until], i) => {
+    const t = el("text", { opacity: 0 }, labelsLayer);
+    t.textContent = byId[who].label;
+    return { who, from, until, last: i === SLIDE.focus.length - 1, t };
+  });
+
+  const copy = root.querySelector(".copy");
+  const foot = root.querySelector(".stats");
+  const passesOut = root.querySelector('[data-stat="passes"]');
+  const xgOut = root.querySelector('[data-stat="xg"]');
+  const bar = root.querySelector(".progress i");
+
+  /* ---- One frame ---- */
+  return function render(t) {
+    const fade = t < 0.4 ? t / 0.4 : t > SHOWN_UNTIL ? 1 - prog(t, SHOWN_UNTIL, DURATION) : 1;
+    scene.setAttribute("opacity", fade);
+    copy.style.opacity = fade;
+    foot.style.opacity = fade;
+    bar.style.width = `${prog(t, 0, SHOWN_UNTIL) * 100}%`;
+
+    marks.forEach((m, i) => m.setAttribute("stroke-dashoffset", 1 - easeOut(prog(t, 0.05 + i * 0.035, 0.75 + i * 0.035))));
+    spots.forEach((s) => s.setAttribute("opacity", prog(t, 0.6, 0.9)));
+
+    players.forEach(({ p, g, halo, delay }) => {
+      const a = easeOut(prog(t, delay, delay + 0.35));
+      const [x, y] = posOf(p.id, t);
+      g.setAttribute("opacity", a);
+      g.setAttribute("transform", `translate(${x} ${y}) scale(${0.5 + 0.5 * a})`);
+      const f = SLIDE.focus.find(([who, s, e]) => who === p.id && t >= s && t < e);
+      halo.setAttribute("opacity", f ? 0.32 + 0.58 * prog(t, f[1], f[1] + 0.25) : 0.32);
+    });
+
+    trails.forEach(({ m, dots }) => {
+      const reach = easeInOut(prog(t, m.s, m.e)) * dots.length;
+      dots.forEach((d, i) => d.setAttribute("opacity", i < reach ? 1 : 0));
+    });
+
+    arrows.forEach(({ pa, glow, line, head, trim }) => {
+      const p = easeOut(prog(t, pa.s, pa.e));
+      const q = Math.min(p, (pa.g.L - trim) / pa.g.L);
+      const off = pa.g.L * (1 - q);
+      glow.setAttribute("stroke-dashoffset", off);
+      line.setAttribute("stroke-dashoffset", off);
+      const [hx, hy] = pa.g.at(q);
+      head.setAttribute("opacity", t > pa.s ? 1 : 0);
+      head.setAttribute("transform", `translate(${hx} ${hy}) rotate(${pa.g.angle(q)})`);
+    });
+
+    const [bx, by] = ballAt(t);
+    const goalHit = prog(t, SLIDE.shot.e, SLIDE.shot.e + 1.0);
+    ball.setAttribute("opacity", prog(t, 1.5, 1.65) * (1 - prog(t, SLIDE.shot.e, SLIDE.shot.e + 0.4)));
+    ball.setAttribute("transform", `translate(${bx} ${by})`);
+
+    flareDot.setAttribute("r", 40 + 150 * easeOut(goalHit));
+    flareDot.setAttribute("opacity", t >= SLIDE.shot.e ? 0.9 * (1 - goalHit) : 0);
+    net.style.fillOpacity = t >= SLIDE.shot.e ? 0.45 * (1 - goalHit) : 0;
+    floodRect.setAttribute("opacity", 1 + 0.5 * (t >= SLIDE.shot.e ? 1 - goalHit : 0));
+
+    labels.forEach(({ who, from, until, last, t: txt }) => {
+      const [x, y] = posOf(who, t);
+      txt.setAttribute("x", x);
+      txt.setAttribute("y", y - 34);
+      const on = easeOut(prog(t, from, from + 0.3));
+      const dim = last ? 1 : 1 - 0.6 * prog(t, until, until + 0.4);
+      txt.setAttribute("opacity", on * dim);
+    });
+
+    passesOut.textContent = SLIDE.passes.filter((p) => t >= p.e).length;
+    const xg = SLIDE.shot.xg * easeOut(prog(t, SLIDE.shot.s, SLIDE.shot.s + 0.6));
+    xgOut.textContent = xg.toFixed(2);
+    xgOut.classList.toggle("lit", t >= SLIDE.shot.s);
+  };
+}
+
+/* ---- Clock ---- */
+const renders = [...document.querySelectorAll(".art")].map(createArt);
+const scrub = document.getElementById("scrub");
+const clock = document.getElementById("clock");
+const toggle = document.getElementById("toggle");
+
+let t = 0, playing = true, last = null;
+const draw = () => { renders.forEach((r) => r(t)); scrub.value = t; clock.textContent = `${t.toFixed(2)}s`; };
+
+function tick(now) {
+  if (last !== null && playing) t = (t + (now - last) / 1000) % DURATION;
+  last = now;
+  draw();
+  requestAnimationFrame(tick);
+}
+
+const fixed = new URLSearchParams(location.search).get("t");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (fixed !== null || reduced) {
+  // A frozen frame: for screenshots (?t=4.9), or the reduced-motion end state.
+  t = fixed !== null ? Number(fixed) : 5.6;
+  playing = false;
+  toggle.textContent = "Play";
+}
+document.fonts.ready.then(() => requestAnimationFrame(tick));
+
+document.getElementById("replay").onclick = () => { t = 0; playing = true; toggle.textContent = "Pause"; };
+toggle.onclick = () => { playing = !playing; toggle.textContent = playing ? "Pause" : "Play"; };
+scrub.oninput = () => { t = Number(scrub.value); playing = false; toggle.textContent = "Play"; };
+</script>
+</body>
+</html>
