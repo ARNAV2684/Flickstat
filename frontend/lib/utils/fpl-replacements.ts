@@ -58,14 +58,14 @@ export function parseStretchStep(raw: string | undefined): StretchStep {
 }
 
 /**
- * How many candidate rows one request asks for — the first page and every
- * "load more" after it.
+ * How many candidate rows the table shows at first, and how many more each
+ * "show more" click reveals.
  *
- * SHARED BECAUSE BOTH ENDS COUNT IN IT. The RPC pages on it, the action
- * defaults to it, and the button says "Load 20 more" — three numbers that have
- * to be the same number or the label lies about what the click does.
+ * A DISPLAY LIMIT, NOT A REQUEST SIZE. `/api/fantasy/player-replace` returns
+ * the whole band in one response; this only decides how much of it is drawn,
+ * so revealing the next batch is a re-render rather than a request.
  */
-export const REPLACEMENT_PAGE_SIZE = 20;
+export const REPLACEMENT_BATCH_SIZE = 25;
 
 /** Which of the two tables a request is asking about. */
 export type ReplacementBand = "affordable" | "stretch";
@@ -73,19 +73,19 @@ export type ReplacementBand = "affordable" | "stretch";
 export type ReplacementSortDirection = "asc" | "desc";
 
 /**
- * A sort, as the table holds it and as the action sends it.
+ * A sort, as the table holds it.
  *
- * `key` IS UNVALIDATED HERE ON PURPOSE. The closed set lives in two places
- * that can both enforce it — `REPLACEMENT_COLUMNS` builds the headers from it,
- * and the RPC's own whitelist falls back to the default for anything it does
- * not recognise. A third copy in this file would be the one that goes stale.
+ * `key` IS UNVALIDATED HERE ON PURPOSE. The closed set is
+ * `REPLACEMENT_COLUMNS`, which builds the headers and supplies the `value`
+ * accessor the table sorts with; a key it does not know falls back to the
+ * default. A second copy in this file would be the one that goes stale.
  */
 export interface ReplacementSort {
   key: string;
   direction: ReplacementSortDirection;
 }
 
-/** Total points, best first — the order the RPC ranks by when asked for none. */
+/** Total points, best first — the order the rows arrive in from the RPC. */
 export const DEFAULT_REPLACEMENT_SORT: ReplacementSort = {
   key: "total_points",
   direction: "desc",
