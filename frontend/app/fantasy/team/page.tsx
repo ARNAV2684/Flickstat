@@ -78,7 +78,7 @@ export const metadata: Metadata = {
  * other with a player already ringed and a replacement table already open —
  * a choice that manager never made. The selection is React state now, in
  * `FplSelectionProvider`, and reaches the server through the
- * `loadFplReplacements` action. `gw` and `st` stay because they describe the
+ * `/api/fantasy/player-replace` route. `gw` and `st` stay because they describe the
  * VIEW rather than the viewer and should survive a share.
  */
 interface SearchParams {
