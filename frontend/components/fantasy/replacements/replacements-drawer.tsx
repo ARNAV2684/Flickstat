@@ -3,8 +3,8 @@
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
-import type { FplReplacements } from "@/lib/queries/fpl-team";
-import type { FplTeamParams } from "@/lib/utils/fpl-replacements";
+import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
+import type { FplTeamParams, StretchStep } from "@/lib/utils/fpl-replacements";
 import { FplStretchStepToggle } from "./stretch-step-toggle";
 
 /**
@@ -46,18 +46,21 @@ export function FplReplacementsDrawer({
   open,
   onClose,
   replacements,
+  stretchStep,
   params,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   /**
-   * The loaded result, or null while the first page is still in flight or the
+   * The affordable band's result, or null while it is still in flight or the
    * read failed. The header degrades to just "Replacements" rather than
    * holding the drawer shut until it arrives — the skeleton underneath is
    * already saying that something is coming.
    */
-  replacements: FplReplacements | null;
+  replacements: FplAffordableReplacements | null;
+  /** The reach step the URL asks for, so the toggle follows a click at once. */
+  stretchStep: StretchStep;
   /** Carried through to the reach toggle's links, so `?gw=` survives a step. */
   params: FplTeamParams;
   children: ReactNode;
@@ -141,7 +144,7 @@ export function FplReplacementsDrawer({
           <div className="mt-2 pl-1">
             <FplStretchStepToggle
               params={params}
-              active={replacements.stretchStep}
+              active={stretchStep}
             />
           </div>
         )}

@@ -1,6 +1,5 @@
-import type { FplReplacementRequest } from "@/lib/actions/fpl-replacements";
-import type { FplCandidate, FplCandidatePage } from "@/lib/queries/fpl-team";
-import type { ReplacementBand } from "@/lib/utils/fpl-replacements";
+import type { ReactNode } from "react";
+import type { FplCandidate, FplCandidateBand } from "@/lib/queries/fpl-team";
 import { FplReplacementTable } from "./replacement-table";
 
 /**
@@ -16,6 +15,12 @@ import { FplReplacementTable } from "./replacement-table";
  * goalkeeper with nothing in the bank genuinely has nobody below him, and an
  * empty grid with headers reads as a failed request. The sentence says which
  * of the two it is.
+ *
+ * THE TWO BANDS ARRIVE SEPARATELY NOW — one request each — so this renders
+ * its own waiting and failed states rather than relying on the section's. The
+ * affordable band is drawn the moment it lands; the stretch band below it may
+ * still be on its way, or be the only thing refetching after a reach-toggle
+ * click.
  */
 
 const POSITION_PLURAL: Record<string, string> = {
@@ -26,15 +31,13 @@ const POSITION_PLURAL: Record<string, string> = {
 };
 
 /**
- * The band's price spread, from the SET rather than from the page.
+ * The band's price spread, from the WHOLE band.
  *
- * `priceMin`/`priceMax` are window aggregates the RPC computes over every
- * matching candidate (0124), which is the only way this sentence can be true:
- * the table below holds twenty rows, and taking the range off those would
- * rewrite the heading on every "load more" and on every re-sort.
+ * The response carries every candidate, so `priceMin`/`priceMax` describe the
+ * full set and do not move as the table reveals batches or re-sorts.
  */
-function priceRange(page: FplCandidatePage): string | null {
-  const { priceMin: lo, priceMax: hi } = page;
+function priceRange(band: FplCandidateBand): string | null {
+  const { priceMin: lo, priceMax: hi } = band;
   if (lo == null || hi == null) return null;
   return lo === hi
     ? `£${lo.toFixed(1)}m`
@@ -45,9 +48,9 @@ export function FplReplacementBand({
   heading,
   explanation,
   emptyMessage,
-  page,
   band,
-  request,
+  isStale = false,
+  failure = null,
   outgoingRow,
   outgoingSlug,
   positionShort,
@@ -58,11 +61,17 @@ export function FplReplacementBand({
   explanation: string;
   /** What to say when there is nothing here. */
   emptyMessage: string;
-  /** The first page of this band, and the totals describing the whole of it. */
-  page: FplCandidatePage;
-  /** Which band this is — passed on so the table can ask for more of it. */
-  band: ReplacementBand;
-  request: FplReplacementRequest;
+  /**
+   * Every candidate in the band, or null while the first response for it is
+   * still on its way. While a DIFFERENT band is loading in its place (a new
+   * reach step), the previous one is passed with `isStale` instead, so the
+   * table stays on screen rather than collapsing to a skeleton.
+   */
+  band: FplCandidateBand | null;
+  /** The rows on screen are not the ones asked for yet. */
+  isStale?: boolean;
+  /** Set when this band's request failed — said in place of the table. */
+  failure?: string | null;
   outgoingRow: FplCandidate | null;
   outgoingSlug: string | null;
   positionShort: string;
@@ -84,17 +93,56 @@ export function FplReplacementBand({
   showScrollHint?: boolean;
 }) {
   const noun = POSITION_PLURAL[positionShort] ?? "players";
-  const range = priceRange(page);
+  // A failure replaces whatever was on screen: rows from another reach step
+  // under this step's heading would be the wrong list, stated confidently.
+  const shown = failure ? null : band;
+  const total = shown?.total ?? 0;
+  const range = shown ? priceRange(shown) : null;
+
+  let body: ReactNode;
+  if (failure) {
+    body = (
+      <p className="rounded-[12px] border border-dashed border-text-primary/[0.09] px-4 py-6 text-center text-[13px] text-text-primary/45">
+        {failure}
+      </p>
+    );
+  } else if (shown === null) {
+    // Roughly a ten-row table, so the page does not jump when it lands.
+    body = (
+      <div
+        aria-hidden="true"
+        className="h-[320px] animate-pulse rounded-[12px] border border-text-primary/[0.06] bg-text-primary/[0.015] motion-reduce:animate-none"
+      />
+    );
+  } else if (shown.total === 0) {
+    body = (
+      <p className="rounded-[12px] border border-dashed border-text-primary/[0.09] px-4 py-6 text-center text-[13px] text-text-primary/45">
+        {emptyMessage}
+      </p>
+    );
+  } else {
+    body = (
+      <FplReplacementTable
+        rows={shown.rows}
+        outgoingRow={outgoingRow}
+        outgoingSlug={outgoingSlug}
+        caption={`${heading}. ${explanation}`}
+      />
+    );
+  }
 
   return (
-    <section className="mt-6">
+    <section
+      className="mt-6"
+      aria-busy={isStale || (shown === null && !failure)}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-[15px] font-semibold text-text-primary/90">
           {heading}
         </h3>
-        {page.total > 0 && (
+        {total > 0 && (
           <p className="font-mono text-[12px] tracking-[0.04em] text-text-primary/40">
-            {page.total} {noun}
+            {total} {noun}
             {range ? ` · ${range}` : ""}
           </p>
         )}
@@ -104,7 +152,7 @@ export function FplReplacementBand({
         {explanation}
       </p>
 
-      {showScrollHint && page.total > 0 && (
+      {showScrollHint && total > 0 && (
         <p
           aria-hidden="true"
           className="mt-2 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/35 lg:hidden"
@@ -114,21 +162,12 @@ export function FplReplacementBand({
         </p>
       )}
 
-      <div className="mt-3">
-        {page.total === 0 ? (
-          <p className="rounded-[12px] border border-dashed border-text-primary/[0.09] px-4 py-6 text-center text-[13px] text-text-primary/45">
-            {emptyMessage}
-          </p>
-        ) : (
-          <FplReplacementTable
-            page={page}
-            band={band}
-            request={request}
-            outgoingRow={outgoingRow}
-            outgoingSlug={outgoingSlug}
-            caption={`${heading}. ${explanation}`}
-          />
-        )}
+      <div
+        className={`mt-3 transition-opacity duration-150 motion-reduce:transition-none ${
+          isStale ? "opacity-60" : ""
+        }`}
+      >
+        {body}
       </div>
     </section>
   );

@@ -3,11 +3,13 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useIsDesktop } from "@/components/ui/use-media-query";
-import {
-  loadFplReplacements,
-  type FplReplacementsResult,
-} from "@/lib/actions/fpl-replacements";
 import { parseStretchStep } from "@/lib/utils/fpl-replacements";
+import {
+  fetchAffordable,
+  fetchStretch,
+  type AffordableResult,
+  type StretchResult,
+} from "./player-replace-api";
 import { FplReplacementPanel } from "./replacement-panel";
 import { FplReplacementsDrawer } from "./replacements-drawer";
 import { useFplSelection } from "./selection-context";
@@ -23,15 +25,18 @@ import { useFplSelection } from "./selection-context";
  * another manager's team with a player already chosen. See
  * `FplSelectionProvider` for the full argument.
  *
- * So the selection is state, and the server is reached through an action. The
- * separation the old Suspense boundary bought is preserved by construction:
+ * So the selection is state, and the server is reached through
+ * `/api/fantasy/player-replace` — one request per band, each answering with
+ * the WHOLE band (see `player-replace-api.ts`). The separation the old
+ * Suspense boundary bought is preserved by construction:
  * nothing on the server depends on the selection any more, so the pitch above
  * cannot re-suspend when it changes. It could not even if it wanted to.
  *
  * `gw` AND `st` ARE STILL READ FROM THE URL, and still belong there — both
  * describe the view rather than the viewer, so both should survive a share and
- * a refresh. They are inputs to the fetch here, which is why a reach-step click
- * refetches without the selection going anywhere.
+ * a refresh. They are inputs to the fetches here: a reach-step click fetches
+ * the one new rung of the stretch band, without the selection — or the
+ * affordable band — going anywhere.
  *
  * THE PREVIOUS TABLE STAYS ON SCREEN WHILE THE NEXT ONE LOADS. That is what
  * the old boundary did — no `key` on the selection, so React kept the rendered
@@ -84,7 +89,7 @@ export function FplReplacementsSection() {
   //
   // DERIVED FROM THE REQUEST ID RATHER THAN HELD AS A BOOLEAN, which is the
   // second use that count was built for. `replacementsRequested` must stay
-  // true after the drawer is dismissed — the rows stay in `loaded`, so
+  // true after the drawer is dismissed — the rows stay in the band caches, so
   // re-pressing the sheet's button should re-open a populated table rather
   // than refetch one. A plain `open` boolean cannot distinguish "dismissed"
   // from "asked again", because the second press does not change it. The id
@@ -99,67 +104,69 @@ export function FplReplacementsSection() {
     [replacementsRequestId],
   );
 
-  // The RAW params, not the clamped ones. `gw` is passed on exactly as the URL
-  // states it, so `?gw=99` resolves the same way here as it does for the pitch
-  // — junk is "no preference", which is how `?gw=banana` renders the current
+  // `gw` as the URL states it, so `?gw=99` resolves the same way here as it
+  // does for the pitch (clamped on the server). Junk is "no preference" —
+  // sent as no `gw` at all, which is how `?gw=banana` renders the current
   // gameweek rather than erroring.
-  const rawGameweek = searchParams.get("gw");
-  const rawStretch = searchParams.get("st") ?? undefined;
-  const step = parseStretchStep(rawStretch);
+  const gameweek = parseGameweek(searchParams.get("gw"));
+  const step = parseStretchStep(searchParams.get("st") ?? undefined);
+  // Carried so the reach toggle's links keep the gameweek. From the URL rather
+  // than from the squad, because the latter is the CLAMPED value and writing
+  // it back would silently rewrite `?gw=99` to `?gw=3` on the next click.
+  const params = { gw: gameweek, st: step };
 
-  // WHAT THE STORED RESULT IS *FOR*, so "are we waiting?" can be answered while
-  // rendering rather than after.
+  // ── Two caches, because there are two requests ──
   //
-  // A SEPARATE `isLoading` FLAG SET INSIDE THE EFFECT CANNOT ANSWER IT IN TIME,
-  // and that was a real bug rather than a tidiness point. Effects run after
-  // paint, so the first click rendered once with no result and the flag still
-  // false — which is the "render nothing" branch — and only painted the
-  // skeleton on the following pass. The click visibly did nothing for a frame.
-  // Comparing the key during render has no such gap: the moment the selection
-  // changes, the stored result no longer matches it and the section is already
-  // in its loading state on the very first render.
-  const requestKey = `${selectedElementId}|${rawGameweek ?? ""}|${rawStretch ?? ""}`;
+  // `band=affordable` does not depend on the reach step, so its key leaves `st`
+  // out: a reach-toggle click asks for ONE new rung and the table above it is
+  // not refetched. Each rung is its own entry, so going back to a rung already
+  // seen is a re-render rather than a request.
+  //
+  // KEYS ARE COMPARED DURING RENDER, so "are we waiting?" is answered on the
+  // first render after a change rather than an effect later. A separate
+  // `isLoading` flag set inside the effect was a real bug here once: effects
+  // run after paint, so the first click rendered once with nothing to show and
+  // the click visibly did nothing for a frame.
+  const affordableKey = `${selectedElementId}|${gameweek ?? ""}`;
+  const stretchKey = `${affordableKey}|${step}`;
 
-  const [loaded, setLoaded] = useState<{
-    key: string;
-    result: FplReplacementsResult;
-  } | null>(null);
+  const affordable = useBandCache<AffordableResult>(affordableKey);
+  const stretch = useBandCache<StretchResult>(stretchKey);
 
+  const affordableLoad = affordable.load;
   useEffect(() => {
     // THE GUARD THAT ACTUALLY SAVES THE REQUESTS. The one in the render below
     // only stops the skeleton appearing; without this one the fetch still
     // fires on every selection and the gate is decoration.
     if (selectedElementId === null || !replacementsRequested) return;
-
-    // A Server Action cannot be aborted, so staleness is handled on arrival
-    // instead: a fast second click must not be overwritten by the slow first
-    // response. The cleanup runs before the next effect, so at most one
-    // in-flight call can still write.
-    let cancelled = false;
-
-    loadFplReplacements({
-      elementId: selectedElementId,
-      gameweek: rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
-      stretchStep: rawStretch,
-    })
-      .then((result) => {
-        if (!cancelled) setLoaded({ key: requestKey, result });
-      })
-      .catch(() => {
-        // The action already turns a failed FPL read into `unavailable`; this
-        // catches the network under it — an action call that never landed.
-        if (!cancelled) setLoaded({ key: requestKey, result: { state: "unavailable" } });
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    return affordableLoad((signal) =>
+      fetchAffordable(selectedElementId, gameweek, signal),
+    );
+    // `replacementsRequestId` is a dependency so a second press retries a band
+    // that failed; a band already held is not refetched by it.
   }, [
     selectedElementId,
     replacementsRequested,
-    rawGameweek,
-    rawStretch,
-    requestKey,
+    replacementsRequestId,
+    gameweek,
+    affordableLoad,
+  ]);
+
+  const stretchLoad = stretch.load;
+  useEffect(() => {
+    if (selectedElementId === null || !replacementsRequested) return;
+    // In parallel with the affordable request on the first press, and on its
+    // own after a reach-toggle click.
+    return stretchLoad((signal) =>
+      fetchStretch(selectedElementId, gameweek, step, signal),
+    );
+  }, [
+    selectedElementId,
+    replacementsRequested,
+    replacementsRequestId,
+    gameweek,
+    step,
+    stretchLoad,
   ]);
 
   // ── The scroll ──
@@ -208,11 +215,14 @@ export function FplReplacementsSection() {
   // table; the effect guard above is what stops the fetch.
   if (selectedElementId === null || !replacementsRequested) return null;
 
-  // Deselecting does NOT clear `loaded`, which is why re-opening the same
-  // player is instant: the key still matches, so his table is on screen for the
-  // first render while the refetch confirms it behind him.
-  const isStale = loaded === null || loaded.key !== requestKey;
-  const result = loaded?.result ?? null;
+  // Deselecting does NOT clear the caches, which is why re-opening the same
+  // player is instant: his bands are still held under the same keys, so they
+  // are on screen for the first render and no request goes out at all.
+  const isStale = affordable.isStale;
+  const result: AffordableResult | null = affordable.failed
+    ? { state: "unavailable" }
+    : affordable.shown;
+  const okAffordable = result !== null && result.state === "ok" ? result.data : null;
 
   // ONE WRAPPER AROUND ALL FOUR OUTCOMES, so the scroll has a single target
   // whichever one is showing. Four `scrollIntoView` targets would be four
@@ -239,7 +249,9 @@ export function FplReplacementsSection() {
         </p>
       </section>
     );
-  } else if (result.state === "unavailable") {
+  } else if (okAffordable === null) {
+    // `unavailable`, or `signed_out` — which the route gate makes unreachable
+    // from this page, and which reads the same to someone who sees it.
     body = (
       <section
         // `lg:` chrome, for the same reason `FplReplacementPanel`'s is: this
@@ -257,26 +269,36 @@ export function FplReplacementsSection() {
       </section>
     );
   } else {
+    // The stretch band's own state. Its rows may be the previous rung's while
+    // the asked-for one loads — but only ANOTHER RUNG FOR THE SAME PLAYER AND
+    // GAMEWEEK. Another player's stretch rows under this player's heading
+    // would be the wrong list; a skeleton is honest about the wait. A failure,
+    // or an answer that is not a band, reads as "couldn't load this reach"
+    // under a table that DID load.
+    const stretchShown =
+      stretch.shownFor?.startsWith(`${affordableKey}|`) === true
+        ? stretch.shown
+        : null;
+    const stretchBand =
+      stretchShown !== null && stretchShown.state === "ok"
+        ? stretchShown.data.band
+        : null;
+    const stretchFailed =
+      stretch.failed ||
+      (stretch.current !== null && stretch.current.state !== "ok");
+
     body = (
-      <div aria-busy={isStale}>
-        <FplReplacementPanel
-          replacements={result.replacements}
-          request={{
-            elementId: selectedElementId,
-            gameweek:
-              rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
-            stretchStep: rawStretch,
-          }}
-          params={{
-            // Carried so the reach toggle's links keep the gameweek. Parsed
-            // from the raw param rather than from the squad, because the
-            // latter is the CLAMPED value and writing it back would silently
-            // rewrite `?gw=99` to `?gw=3` on the next click.
-            gw: rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
-            st: step,
-          }}
-        />
-      </div>
+      <FplReplacementPanel
+        affordable={okAffordable}
+        affordableIsStale={isStale}
+        stretch={{
+          band: stretchBand,
+          isStale: stretch.isStale,
+          failed: stretchFailed,
+        }}
+        stretchStep={step}
+        params={params}
+      />
     );
   }
 
@@ -307,15 +329,11 @@ export function FplReplacementsSection() {
       <FplReplacementsDrawer
         open={replacementsRequestId > 0 && closedFor !== replacementsRequestId}
         onClose={closeDrawer}
-        // Only the `ok` result has a budget and a reach step to put in the
-        // header; the other three outcomes get a plain title.
-        replacements={
-          result !== null && result.state === "ok" ? result.replacements : null
-        }
-        params={{
-          gw: rawGameweek === null ? null : Number.parseInt(rawGameweek, 10),
-          st: step,
-        }}
+        // Only the `ok` result has a budget to put in the header; the other
+        // three outcomes get a plain title.
+        replacements={okAffordable}
+        stretchStep={step}
+        params={params}
       >
         {/* THE ID LIVES ON WHICHEVER SURFACE IS REAL, so the sheet button's
             `aria-controls="replacements"` resolves to something on screen. It
@@ -344,6 +362,93 @@ export function FplReplacementsSection() {
       {body}
     </div>
   );
+}
+
+/** `?gw=` as a positive integer, or null for "the current gameweek". */
+function parseGameweek(raw: string | null): number | null {
+  if (raw === null) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * One band's answers, kept by key for the life of the page.
+ *
+ * WHAT IT HOLDS AND WHAT IT DOES NOT. Settled answers — `ok`, `none`,
+ * `unknown_player` — are kept, so revisiting a key is a re-render and no
+ * request. A FAILURE is not kept as an answer, only noted against its key: the
+ * next time the effect runs for that key (another press, or navigating away
+ * and back) it is asked again. The dossier's cache drops failures for the same
+ * reason.
+ *
+ * THE PREVIOUS ANSWER STAYS ON SCREEN WHILE THE NEXT ONE LOADS. `shown` falls
+ * back to the last key that resolved, flagged `isStale`, which reads as the
+ * table updating rather than the page reloading — and only the first load of a
+ * session gets a skeleton.
+ *
+ * THE CACHE IS STATE FOR RENDERING AND A REF FOR THE EFFECT. Render must not
+ * read a ref, and an effect that read the state would have to list it as a
+ * dependency and re-run on every answer that lands. Both are written together,
+ * and only from the fetch callback.
+ */
+function useBandCache<R extends { state: string }>(key: string) {
+  const [cache, setCache] = useState<ReadonlyMap<string, R>>(() => new Map());
+  const held = useRef(new Map<string, R>());
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [shownKey, setShownKey] = useState<string | null>(null);
+
+  const current = cache.get(key) ?? null;
+  // Adjusted during render — the documented way to follow a changing input —
+  // so the frame a key resolves is already the frame it becomes the fallback.
+  if (current !== null && shownKey !== key) setShownKey(key);
+
+  const failed = current === null && failedKey === key;
+  const shown =
+    current ??
+    (failed || shownKey === null ? null : (cache.get(shownKey) ?? null));
+
+  /**
+   * Start the request for `key` unless it is already held. Returns the
+   * effect's cleanup, which aborts it: a superseded request must neither land
+   * nor keep a connection open.
+   */
+  const load = useCallback(
+    (fetcher: (signal: AbortSignal) => Promise<R>) => {
+      if (held.current.has(key)) return undefined;
+
+      const controller = new AbortController();
+      fetcher(controller.signal)
+        .then((result) => {
+          if (result.state === "unavailable" || result.state === "signed_out") {
+            setFailedKey(key);
+            return;
+          }
+          held.current.set(key, result);
+          setCache(new Map(held.current));
+        })
+        .catch(() => {
+          // An abort is a superseded request, not a failure — nothing to say.
+          if (!controller.signal.aborted) setFailedKey(key);
+        });
+
+      return () => controller.abort();
+    },
+    [key],
+  );
+
+  return {
+    /** The answer for exactly this key, or null. */
+    current,
+    /** What to draw: this key's answer, else the last one that resolved. */
+    shown,
+    /** The key `shown` belongs to. */
+    shownFor: current !== null ? key : shown !== null ? shownKey : null,
+    /** `shown` is not this key's answer yet, and nothing has failed. */
+    isStale: current === null && !failed,
+    /** This key's request failed and has not been retried yet. */
+    failed,
+    load,
+  };
 }
 
 /** Reserves roughly a ten-row table so the page does not jump as it lands. */

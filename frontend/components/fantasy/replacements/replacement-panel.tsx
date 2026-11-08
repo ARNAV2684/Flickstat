@@ -1,9 +1,25 @@
 import Link from "next/link";
-import type { FplReplacementRequest } from "@/lib/actions/fpl-replacements";
-import type { FplReplacements } from "@/lib/queries/fpl-team";
-import type { FplTeamParams } from "@/lib/utils/fpl-replacements";
+import type {
+  FplAffordableReplacements,
+  FplCandidateBand,
+} from "@/lib/queries/fpl-team";
+import type { FplTeamParams, StretchStep } from "@/lib/utils/fpl-replacements";
 import { FplReplacementBand } from "./replacement-band";
 import { FplStretchStepToggle } from "./stretch-step-toggle";
+
+/**
+ * The stretch band as the section holds it: it arrives on its own request,
+ * one per reach step, so it has its own waiting and failed states.
+ */
+export interface FplStretchBandState {
+  /** The rows to draw — the asked-for step's, or the previous step's while
+   *  that one loads. Null before any step has arrived. */
+  band: FplCandidateBand | null;
+  /** `band` belongs to a different step than the one asked for. */
+  isStale: boolean;
+  /** The asked-for step's request failed. */
+  failed: boolean;
+}
 
 /**
  * Everything below the chip rail once a player is selected.
@@ -21,31 +37,37 @@ function money(value: number): string {
 }
 
 export function FplReplacementPanel({
-  replacements,
+  affordable: affordableResult,
+  affordableIsStale = false,
+  stretch,
+  stretchStep,
   params,
-  request,
 }: {
-  replacements: FplReplacements;
-  params: FplTeamParams;
+  /** `band=affordable` — the header numbers and every affordable candidate. */
+  affordable: FplAffordableReplacements;
+  /** Those rows belong to a previous selection or gameweek still being
+   *  replaced. */
+  affordableIsStale?: boolean;
+  stretch: FplStretchBandState;
   /**
-   * What the tables below need in order to ask for their own next page: which
-   * player, which gameweek, which reach step. Carried down rather than
-   * rebuilt, so a "load more" cannot end up asking about a slightly different
-   * list than the one it is adding to.
+   * The reach step the URL asks for — NOT the one on the stretch rows, which
+   * may still be the previous step's while the new one loads. The heading and
+   * the toggle follow the reader's click immediately; the rows catch up.
    */
-  request: FplReplacementRequest;
+  stretchStep: StretchStep;
+  params: FplTeamParams;
 }) {
   const {
     outgoing,
     outgoingRow,
     bank,
     budget,
-    stretchStep,
-    stretchCeiling,
-    affordable,
-    stretch,
+    band: affordable,
     budgetIsOptimistic,
-  } = replacements;
+  } = affordableResult;
+  // In tenths, for the same reason `replacementContext` counts in them:
+  // 5.6 + 0.3 must be 5.9, not 5.8999999.
+  const stretchCeiling = (Math.round(budget * 10) + Math.round(stretchStep * 10)) / 10;
 
   const fullName = outgoing.player_name ?? outgoing.web_name;
 
@@ -137,9 +159,8 @@ export function FplReplacementPanel({
         emptyMessage={`Nothing in the game costs ${money(
           budget,
         )} or less at this position — he is already at the bottom of the market.`}
-        page={affordable}
-        band="affordable"
-        request={request}
+        band={affordable}
+        isStale={affordableIsStale}
         outgoingRow={outgoingRow}
         outgoingSlug={outgoing.slug}
         positionShort={outgoing.position_short}
@@ -173,9 +194,15 @@ export function FplReplacementPanel({
         )}–${money(
           stretchCeiling,
         )} band. Try a wider reach above.`}
-        page={stretch}
-        band="stretch"
-        request={request}
+        band={stretch.band}
+        isStale={stretch.isStale}
+        failure={
+          stretch.failed
+            ? `We couldn't load the ${money(
+                stretchStep,
+              )} reach just now. Pick it again above in a moment.`
+            : null
+        }
         outgoingRow={outgoingRow}
         outgoingSlug={outgoing.slug}
         positionShort={outgoing.position_short}

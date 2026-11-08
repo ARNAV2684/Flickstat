@@ -28,8 +28,8 @@ import {
  *
  * THE COST, STATED PLAINLY: the replacement panel can no longer be a server
  * component, because the server no longer knows what is selected. It reaches
- * the server through `loadFplReplacements` instead. That is one action call per
- * selection against caches the page has already warmed — see that file.
+ * the server through `/api/fantasy/player-replace` instead: one request per
+ * band, against caches the page has already warmed — see that route.
  *
  * THE PROVIDER SITS ABOVE THE SQUAD'S SUSPENSE BOUNDARY, which is what keeps
  * the selection alive across a `gw` or `st` navigation. Mount it inside
