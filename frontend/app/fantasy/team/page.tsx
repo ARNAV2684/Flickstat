@@ -2,6 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
 import { FplDeadline } from "@/components/fantasy/fpl-deadline";
+import { FplDeadlineStrip } from "@/components/fantasy/fpl-deadline-strip";
+import { FplPitchLegend } from "@/components/fantasy/fpl-pitch-legend";
+import {
+  dossierSuggestions,
+  flaggedStarters,
+} from "@/components/fantasy/fpl-squad-signals";
 import { FplDossierColumn } from "@/components/fantasy/dossier/dossier-column";
 import { FplDossierProvider } from "@/components/fantasy/dossier/dossier-context";
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
@@ -237,9 +243,33 @@ async function Squad({
   // Only the (commented-out) squad notes read this.
   // const allPlayers = [...squad.xi, ...squad.bench];
 
+  // WORKED OUT HERE, ON THE SERVER, and handed to the client components as
+  // ids and strings — the squad itself never crosses into the bundle. One
+  // definition of "flagged" (fpl-squad-signals.ts) feeds the strip's count,
+  // the dossier's suggestions and the badge on every pitch card.
+  const flagged = flaggedStarters(squad.xi);
+  const suggestions = dossierSuggestions(squad.xi, squad.bench);
+  const activeChipLabel = squad.activeChip
+    ? (squad.chips.find((c) => c.name === squad.activeChip)?.label ??
+      squad.activeChip)
+    : null;
+  const chipsAvailable = squad.chips.filter(
+    (c) => c.status === "available",
+  ).length;
+
   return (
     <>
       <FplManagerBar squad={squad} />
+
+      {/* Directly under the numbers: the deadline is the one fact that decides
+          whether anything else on the page is still actionable. */}
+      <FplDeadlineStrip
+        nextDeadline={squad.nextDeadline}
+        bank={squad.summary.bank}
+        activeChipLabel={activeChipLabel}
+        chipsAvailable={chipsAvailable}
+        flagged={flagged}
+      />
 
       {/* THE CHIP RAIL IS PART OF THE HEADER ON A PHONE AND A FOOTER ON A
           DESKTOP, so it is rendered in both places with complementary
@@ -259,7 +289,7 @@ async function Squad({
           `display:none`, so it is out of the accessibility tree too and there
           is no duplicate "Chips" landmark. */}
       <div className="mt-4 lg:hidden">
-        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
+        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} gameweek={squad.gameweek.id} />
       </div>
 
       {/* TWO FIFTHS TO THE SQUAD, THREE TO EVERYTHING ABOUT THE GAMEWEEK.
@@ -317,6 +347,11 @@ async function Squad({
           <p className="mt-2 text-center font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/30">
             {squad.formation}
           </p>
+          {/* Directly under the fifteen cards whose fixture strips it
+              explains. Centred to match the formation line above it. */}
+          <div className="mt-3 flex justify-center">
+            <FplPitchLegend />
+          </div>
         </div>
 
         {/* THE COLUMN'S ORDER CHANGES ON A CLICK, which is why a client
@@ -345,6 +380,7 @@ async function Squad({
             transfersCompact={
               <FplTransfersPanel squad={squad} variant="compact" />
             }
+            suggestions={suggestions}
           />
 
           {/* All fifteen, not just the eleven — a flagged substitute is exactly
@@ -359,7 +395,7 @@ async function Squad({
       {/* The desktop position — unchanged, and the only one at `lg`. See the
           note on the mobile instance above the pitch. */}
       <div className="mt-4 hidden md:mt-6 lg:block">
-        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} />
+        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} gameweek={squad.gameweek.id} />
       </div>
 
       {/* The replacement table used to sit here, in a nested Suspense boundary
@@ -380,6 +416,8 @@ function SquadFallback() {
   return (
     <div className="animate-pulse">
       <div className="h-[152px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+      {/* The deadline strip's slot, so the pitch does not drop when it lands. */}
+      <div className="mt-3 h-[66px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
       {/* Tracks must match the real grid above, or the pitch jumps sideways
           the moment the squad resolves. */}
       <div
