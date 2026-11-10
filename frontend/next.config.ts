@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
      with, but they treat the symptom. */
   experimental: {
     staticGenerationRetryCount: 2,
+    /* Policy for `next upgrade --agent` and the upgrade reminders shown during
+       dev/build: only nudge when the installed version has a security advisory. */
+    agentUpgrade: "security",
   },
 
   /* Iframe-embedding policy. The portfolio sites (arnav.works and
