@@ -71,7 +71,7 @@ Colours **sampled from the logo PNGs** (they are raster files, so these were mea
 | Part | Sampled hex | Closest token |
 |---|---|---|
 | "f" (coral) | `#FF4D2D` | `--color-accent` `#FF4F38`. Slightly off; new logo work should use `#FF4F38` |
-| "s" on dark (cream) | `#F7EBDF` | No token. Used only in the logo |
+| "s" on dark (cream) | `#F7EBDF` | No token yet, but an official brand colour (see 3.3) |
 | "s" on light (ink) | `#17151A` | `--fs-text-primary` (light) `#17151A`, an exact match |
 | App icon background | `#202020` | `themeColor` in `app/layout.tsx`. Not in `globals.css` |
 
@@ -98,7 +98,14 @@ Glow and wash patterns used in the UI:
 |---|---|---|
 | `--color-graphite` | **`#030303`** | Same in both themes. Used under the league-switch loader overlay at 80% opacity |
 
-> ⚠️ The comment in `globals.css` (and the frontend `CLAUDE.md`) calls graphite `#434343`, but the value actually in the file is **`#030303`**. This doc uses the real value. Confirm with the team which one is intended before using it in brand work.
+> The comment in `globals.css` (and the frontend `CLAUDE.md`) calls graphite `#434343`, but the value in the file is **`#030303`**. Confirmed 11 Nov 2026: **`#030303` is the intended brand graphite**; the `#434343` comments are outdated.
+
+### 3.3 Cream (logo and marketing neutral)
+| Name | Hex | Notes |
+|---|---|---|
+| Cream | **`#F7EBDF`** | Official brand colour as of 11 Nov 2026. The logo's second colour on dark grounds, and the preferred "white" in marketing graphics. Not yet a token in `globals.css` |
+
+Cream is warmer than `#FFFFFF`, which keeps coral + cream visibly apart from LaLiga's red + white. On light grounds its counterpart is ink `#17151A`.
 
 ---
 
@@ -276,7 +283,8 @@ BRAND
 Electric Coral (accent) ........ #FF4F38
 Coral muted (27% alpha) ........ #FF4F3844
 Graphite ....................... #030303
-Logo cream "s" (sampled) ....... #F7EBDF
+Cream (logo + marketing) ....... #F7EBDF
+Ink (cream's light-mode pair) .. #17151A
 App icon background ............ #202020
 
 DARK THEME
@@ -316,3 +324,77 @@ What a new mark should keep or consider:
 4. **Stay neutral of league colours.** The UI re-skins itself in Premier League purple, LaLiga red, Serie A blue and so on, so the FlickStat mark must hold up next to all of them. LaLiga's `#FF4B44` is the closest clash.
 5. **Themes worth exploring:** the "flick" (a quick touch, a flick-on, a flick through stats), data points and shot dots, pitch geometry, the f + s monogram, and "hit different" energy.
 6. **Avoid:** gambling or betting cues, official league or FIFA marks, and cool tech-blue as a primary colour (the old cyan `#00E5FF` in `lib/constants/colors.ts` is a legacy value and is no longer the brand).
+
+---
+
+## 11. Marketing brief
+
+Decisions confirmed by the team on 11 Nov 2026. Items marked *proposed* are suggestions that still need sign-off.
+
+### 11.1 Audience
+| Segment | What they want from FlickStat | What to show them |
+|---|---|---|
+| **Group-chat fans** | A visual that wins the argument | One clear graphic, one punchy line, instantly readable on a phone |
+| **FPL / fantasy players** | An edge on this week's transfer or captain call | Form, xG, shot maps, player comparisons, timed to the gameweek deadline |
+| **Stats nerds / analysts** | Depth and honest method | Pass networks, PPDA, percentile radars, with the metric named and the source credited |
+
+Content creators are not a target segment for now.
+
+### 11.2 Channels
+| Channel | Formats | Logo use |
+|---|---|---|
+| **Website** | Header (38px slot), favicon, PWA icon, OG share images | Symbol in header; symbol on `#202020` tile for icons |
+| **X / Twitter** | 16:9 and 1:1 stat graphics, reply graphics | Circular avatar (symbol only, keep it inside the circle); watermark on every graphic |
+| **Instagram** | 4:5 posts, carousels, 9:16 stories and reel covers | Symbol avatar; watermark; wordmark on the last carousel slide |
+| **Short video** (Reels, Shorts, TikTok) | 9:16, under 30s | Short logo sting at the end; watermark kept clear of the platform UI zones (top 15%, bottom 25%) |
+
+Reddit is not a priority channel for now.
+
+### 11.3 Voice: witty but clean
+- Confident one-liners and light banter. The graphic makes the argument; the caption lands it.
+- Minimal emoji (none or one). No slang pile-ups, no all-caps hype, no clickbait ("You won't BELIEVE...").
+- Name the metric and never invent or round up a number.
+- No betting language: no odds, tips, "locks" or "bankers".
+- Write to one fan, as a fan. "We" is the three of us, not a company.
+
+| Do | Don't |
+|---|---|
+| "11 shots. 0.4 xG. That's not bad luck, that's bad shots." | "🚨🚨 HE'S FINISHED 😭😭 #EPL #Football #Stats" |
+| "Your midfield isn't tired. It's outnumbered. Here's the pass map." | "Our proprietary analytics platform reveals key insights." |
+
+### 11.4 Name
+- **In the logo and wordmark:** `flickstat`, all lowercase.
+- **In sentences:** `FlickStat`, one word, capital F and S. Never "Flick Stat", "Flickstat" or "FLICKSTAT".
+- **What "flick" means:** both readings, on purpose. A football flick (the quick touch, the flick-on, flair) and flicking through stats (fast, swipeable, mobile-first). Brand work should let both readings live and not explain either.
+
+### 11.5 Positioning against alternatives
+| They are | FlickStat is |
+|---|---|
+| **FBref / Understat:** deep but table-first, built for desktop | Visual-first and phone-first. Same depth, with a picture before the table |
+| **Opta / StatsBomb style:** professional, corporate, analyst-facing | Fan-facing and free, with a voice |
+| **Football X stat pages:** one-off graphics in one creator's house style | A whole site behind every graphic. Each visual links to a page the fan can explore |
+
+Live-score apps (FotMob, SofaScore) are not the comparison FlickStat is trying to win.
+
+Visually, that means avoiding: spreadsheet greys, corporate navy, dense multi-panel "dashboard" posts, and the pitch-green-plus-white look that most stat pages share.
+
+### 11.6 Imagery
+- **Lead with FlickStat's own data visuals.** They are the product and the differentiator.
+- **Player photos are in scope.** The team is responsible for rights on every photo used; keep a note of the source and licence per image. Editorial agency photos are generally not licensed for promotional use.
+- Treat photos the brand way: cut-out or duotone on the dark ground `#1A1819`, with coral as the only accent. The data visual stays the hero and the photo supports it.
+- Club crests, league logos and FIFA marks belong to their owners. Never place them inside or locked up with the FlickStat logo.
+
+### 11.7 Watermark and credit (*proposed*)
+There was no rule, so this is a starting spec:
+- **What:** symbol + `flickstat.com` in Geist Mono, lowercase.
+- **Where:** bottom-right corner, inset 4% of the graphic's shorter side. Move to bottom-left only if data sits there.
+- **Size:** symbol height about 4% of the graphic's shorter side, never under 24px.
+- **Colour:** cream `#F7EBDF` at 70% opacity on dark grounds, ink `#17151A` at 70% on light grounds. The coral part of the symbol stays coral at full opacity.
+- **Video:** keep it on screen throughout, outside the platform UI zones, and end on the full logo.
+- Never place the watermark over data points or faces.
+
+### 11.8 Open items
+- Social handles for X, Instagram and video channels (not recorded here yet).
+- Add cream `#F7EBDF` to `globals.css` as a token, and fix the outdated graphite comment.
+- Hashtag policy and posting cadence.
+- Logo: the current "fs" mark is felt to be **not distinctive** and to carry **no football or data feel**. Exploration covers three routes: an evolved fs monogram, a fresh symbol, and a wordmark-led option.
