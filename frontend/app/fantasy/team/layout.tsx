@@ -10,8 +10,8 @@ import type { ReactNode } from "react";
  * different rather than opting out of everything: there is no layout surgery
  * here and nothing else on the site is affected.
  *
- * WHY WIDER. A pitch is a fixed 400:600 portrait, and beside it sit a KPI strip
- * and a chip rail that are naturally horizontal. Squeezed into the 1152px
+ * WHY WIDER. A pitch is a fixed 400:734 portrait, and beside it sit a player
+ * rail and, at `xl`, a column of deadline and gameweek cards. Squeezed into the 1152px
  * `xl:max-w-6xl` container the pitch either shrinks until the player cards
  * cannot hold a name and three fixtures, or it eats the full column and pushes
  * everything else below the fold. Widening buys the room to put the squad and
@@ -35,17 +35,19 @@ import type { ReactNode } from "react";
  * then NOTHING BUT THE SQUAD, then the gameweek and transfers panels folded
  * into one collapsed disclosure. That much is built.
  *
- * STILL TO COME, AND NOT YET TRUE OF THIS ROUTE: selecting a player will open
- * a bottom sheet (Phase 3) whose primary action slides in a drawer of
- * replacements (Phase 5). Until those land, a tap below `lg` opens the dossier
- * panel stacked under the pitch, exactly as it did before this pass — see the
- * note in `dossier-column.tsx` for why that is held back a phase rather than
- * hidden now. Neither overlay will live in this subtree when it arrives; both
- * portal to `document.body` via `components/ui/overlay-panel.tsx`.
+ * Selecting a player below `lg` opens a bottom sheet; its primary action
+ * slides in the replacements drawer, and a head-to-head opens as a third layer
+ * over both. None of the three lives in this subtree — all portal to
+ * `document.body` via `components/ui/overlay-panel.tsx`.
  *
- * `lg` IS THE ONLY SEAM, and it is the same 1024px the pitch grid switches on.
- * If you are adding a breakpoint to this route, check first whether the thing
- * you are reaching for is really a third layout or just this one, unfinished.
+ * FROM `lg` UP IT IS THE "FANTASY FLOW" LAYOUT (docs/FANTASY_UI_UX.md §4–6):
+ * pitch and a sticky player rail side by side, a third column on the left at
+ * `xl` (1280px) for the deadline, chips, recap and transfers, and a
+ * replacements workspace that swaps in for all of it — one column below
+ * 1180px, two fixed-height panes above. Those are the route's seams: `lg` is
+ * the phone/desktop split, `xl` and 1180px only rearrange the desktop. If you
+ * are adding another, check first whether it is really a new layout or one of
+ * these, unfinished.
  *
  * `pb-*` clears the fixed bottom nav, which the root layout only pads for on
  * `<main>` — that padding still applies, so nothing extra is needed here.

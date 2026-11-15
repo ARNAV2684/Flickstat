@@ -14,6 +14,7 @@ import {
 } from "@/components/fantasy/fpl-pitch-notes";
 import { FplPlayerRail } from "@/components/fantasy/rail/fpl-player-rail";
 import { FplAffordableCacheProvider } from "@/components/fantasy/replacements/affordable-cache";
+import { FplMobileCompare } from "@/components/fantasy/compare/fpl-mobile-compare";
 import {
   dossierSuggestions,
   flaggedStarters,
@@ -59,9 +60,14 @@ import { getFplSquad } from "@/lib/queries/fpl-team";
  * cards becoming illegible on a short one. The 0.545 is 400/734 and MUST be
  * updated if the pitch's aspect ratio changes.
  *
- * Widening the page does not mean a bigger pitch — the room goes to the half
- * beside it, which holds the gameweek numbers and the transfers. That is the
- * argument for the wider container in layout.tsx.
+ * Widening the page does not mean a bigger pitch — the room goes to the player
+ * rail beside it and, at `xl`, the deadline/chips/recap column on its left.
+ * That is the argument for the wider container in layout.tsx.
+ *
+ * TWO VIEWS UNDER ONE HEADER (desktop). The team view — aside, pitch, rail —
+ * and the replacements workspace, swapped in place by `FplTeamViews`; both
+ * are rendered here on the server and handed over as nodes. The whole layout
+ * and flow are written up in docs/FANTASY_UI_UX.md §4–7.
  *
  * STREAMING: the shell paints immediately and everything that needs FPL is
  * inside one `<Suspense>`. It is one boundary rather than three because the
@@ -120,10 +126,9 @@ interface SearchParams {
  * tall — taller than the fold, and scrolling to the bench is the accepted
  * price of legible cards. On a tall monitor it opens up on its own.
  *
- * 720px CAPS IT, and that cap protects the DOSSIER rather than the pitch: this
- * column is subtracted from the page before the panel beside it gets anything,
- * and past ~720 the panel starts losing the container-query breakpoints that
- * keep it short. 0.545 is 400/734 and must track the pitch's aspect ratio.
+ * 720px CAPS IT, and that cap protects the PLAYER RAIL rather than the pitch:
+ * this column is subtracted from the page before the rail beside it gets
+ * anything, and the rail needs its 360px floor for the 2×2 stat groups. 0.545 is 400/734 and must track the pitch's aspect ratio.
  *
  * THE GRID TRACK USES THE SAME EXPRESSION, so the column is exactly as wide as
  * the pitch inside it and the dossier absorbs everything else. Giving the
@@ -396,7 +401,10 @@ async function Squad({
           <FplDossierColumn
             desktop={false}
             gameweek={squad.gameweek.id}
-            gameweekFull={<FplGameweekPanel squad={squad} />}
+            // The phone's "Gameweek & transfers" disclosure shows the same
+            // recap card as the desktop aside: the bar above it already
+            // carries the score, rank and value the full panel repeated.
+            gameweekFull={<FplGameweekPanel squad={squad} variant="recap" />}
             gameweekCompact={<FplGameweekPanel squad={squad} variant="compact" />}
             transfersFull={<FplTransfersPanel squad={squad} />}
             transfersCompact={
@@ -509,10 +517,11 @@ function SquadFallback() {
  * `?st=`, the section notices, and it refetches for the player still selected
  * while the old table stays on screen.
  *
- * The section renders after the boundary, which is where the table has always
- * appeared — at the end of the squad's own output, under the chip rail. It
- * renders nothing at all until something is selected, so the four non-pitch
- * states (no manager linked, not locked, unknown manager, unavailable) are
+ * The section is the PHONE's replacements drawer, and the compare layer beside
+ * it is the phone's head-to-head; both portal over the page and render nothing
+ * on a desktop (the workspace and the rail do that job there). Both render
+ * nothing at all until something is selected, so the four non-pitch states
+ * (no manager linked, not locked, unknown manager, unavailable) are
  * unaffected: nothing is selectable in any of them.
  *
  * ITS OWN `<Suspense fallback={null}>` is not for data — the section fetches
@@ -555,6 +564,10 @@ export default function FantasyTeamPage({
 
             <Suspense fallback={null}>
               <FplReplacementsSection />
+              {/* The phone's head-to-head layer, over the sheet or the
+                  drawer. Out here for the same reason as the section: a
+                  `?gw=` step must not unmount a layer the reader has open. */}
+              <FplMobileCompare />
             </Suspense>
           </div>
         </FplAffordableCacheProvider>
