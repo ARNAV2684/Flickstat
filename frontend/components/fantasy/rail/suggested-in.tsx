@@ -1,0 +1,173 @@
+"use client";
+
+import type { FplCandidate } from "@/lib/queries/fpl-team";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
+import {
+  formatNetTransfers,
+  netTransfers,
+  pickSuggestedIn,
+} from "@/lib/utils/fpl-suggest";
+import { fplFlag } from "../fpl-squad-signals";
+import { FplPlayerPhoto } from "../fpl-player-photo";
+
+/**
+ * "Suggested in" — up to five replacements the composite score puts forward.
+ *
+ * WHO MAKES THE LIST is decided entirely by `pickSuggestedIn` (net transfers,
+ * form, last three gameweeks' points, next three gameweeks' fixtures — see
+ * `lib/utils/fpl-suggest.ts`). This component only draws the answer and never
+ * shows the score: §10 rules out verdict numbers, so each pick carries its
+ * strongest input as a plain fact instead.
+ *
+ * NOBODY CLEARING THE BAR IS SAID IN WORDS. The closest options are shown
+ * under a heading that does not call them suggestions.
+ *
+ * NOT YET INTERACTIVE. Picking a candidate to compare head-to-head (with a
+ * preview of him on the pitch) is Phase 3; until then each pick is a list item
+ * whose full facts are in its accessible name and title.
+ */
+
+const PLURAL: Record<string, string> = {
+  GKP: "goalkeepers",
+  DEF: "defenders",
+  MID: "midfielders",
+  FWD: "forwards",
+};
+
+function Silhouette({ clubShort }: { clubShort: string }) {
+  return (
+    <span className="flex size-full items-center justify-center font-mono text-[11px] font-bold text-text-primary/80">
+      {clubShort}
+    </span>
+  );
+}
+
+export function FplSuggestedIn({
+  rows,
+  outgoingElementId,
+  position,
+}: {
+  /** The affordable band, the fifteen already removed. */
+  rows: FplCandidate[];
+  outgoingElementId: number;
+  position: string;
+}) {
+  const { picks, belowBar, leftOut } = pickSuggestedIn(rows, outgoingElementId);
+  const plural = PLURAL[position] ?? "players";
+
+  // Nothing scorable at all — the migration not applied yet, or a position
+  // with no qualified players under this budget. Say it, briefly.
+  if (picks.length === 0) {
+    return (
+      <p className="text-[12px] leading-relaxed text-text-primary/60">
+        No {plural} in budget have enough minutes this season to suggest yet.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {belowBar && (
+        <p className="text-[12px] leading-relaxed text-text-primary/60">
+          No {plural} in budget clear the bar this week — closest options:
+        </p>
+      )}
+
+      <ul className="grid grid-cols-5 gap-1 pt-1">
+        {picks.map(({ row, reason }) => {
+          const flag = fplFlag(row);
+          const net = netTransfers(row);
+          const colour = row.team_colour ? lightenIfVisible(row.team_colour) : null;
+          const label = [
+            `${row.web_name}, ${row.club_short}, £${row.price.toFixed(1)}m`,
+            reason,
+            flag ? `${flag.label} · ${flag.text}` : "",
+          ]
+            .filter(Boolean)
+            .join(". ");
+
+          return (
+            <li
+              key={row.fpl_element_id}
+              aria-label={label}
+              title={label}
+              className="flex min-w-0 flex-col items-center gap-1 rounded-[10px] px-0.5 pb-1 pt-1.5"
+            >
+              <span className="relative">
+                <span
+                  className={`block size-[52px] rounded-full p-[2px] ${
+                    belowBar ? "bg-text-primary/15" : "bg-orange-500"
+                  }`}
+                >
+                  <span
+                    className="relative block size-full overflow-hidden rounded-full border-2 border-bg-primary bg-text-primary/[0.06]"
+                    style={
+                      colour
+                        ? { background: `linear-gradient(180deg, ${colour}66, ${colour}22)` }
+                        : undefined
+                    }
+                  >
+                    {row.fpl_code > 0 || row.photo_url ? (
+                      <FplPlayerPhoto
+                        fplCode={row.fpl_code}
+                        ourPhotoUrl={row.photo_url}
+                        positionShort={row.position_short}
+                      />
+                    ) : (
+                      <Silhouette clubShort={row.club_short} />
+                    )}
+                  </span>
+                </span>
+
+                {flag && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -right-2 -top-1 rounded-full px-1 font-mono text-[11px] font-bold leading-[15px] text-greys-950 ring-2 ring-bg-primary ${
+                      flag.level === "out" ? "bg-result-loss" : "bg-result-draw"
+                    }`}
+                  >
+                    {flag.text}
+                  </span>
+                )}
+
+                {net > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-bg-elevated px-1.5 font-mono text-[11px] font-bold leading-[15px] text-text-primary/85 ring-2 ring-bg-primary"
+                  >
+                    {formatNetTransfers(net)}
+                  </span>
+                )}
+              </span>
+
+              <span className="mt-1.5 max-w-full truncate text-[12px] font-semibold text-text-primary/90">
+                {row.web_name}
+              </span>
+              <span className="font-mono text-[12px] tabular-nums text-text-primary/60">
+                £{row.price.toFixed(1)}m
+              </span>
+              <span className="max-w-full truncate text-[12px] leading-tight text-text-primary/60">
+                {reason}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {leftOut.length > 0 && (
+        <p className="flex items-start gap-2 border-t border-text-primary/[0.06] pt-2 text-[12px] leading-snug text-text-primary/70">
+          <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 rounded-full bg-result-loss" />
+          <span>
+            Left out:{" "}
+            {leftOut
+              .map((r) => {
+                const why = (r.news ?? "").split(/[,–-]/)[0].trim().toLowerCase();
+                return `${r.web_name} (${why ? `${why}, ` : ""}out)`;
+              })
+              .join(", ")}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}

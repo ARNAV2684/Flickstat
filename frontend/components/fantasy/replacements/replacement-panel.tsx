@@ -167,6 +167,8 @@ export function FplReplacementPanel({
         // The first table a phone meets, and the only one that needs telling
         // that it scrolls sideways. Twice would be nagging.
         showScrollHint
+        // Every buyable player, with the "Suggested in" picks ranked first.
+        suggestedGroups
       />
 
       {/* The control sits between the two bands, directly above the one it

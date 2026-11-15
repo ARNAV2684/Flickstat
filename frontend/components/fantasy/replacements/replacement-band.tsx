@@ -55,7 +55,15 @@ export function FplReplacementBand({
   outgoingSlug,
   positionShort,
   showScrollHint = false,
+  suggestedGroups = false,
 }: {
+  /**
+   * Divide the default "Suggested" order into its three groups — suggested
+   * in, everyone else who can be bought, ruled out or not allowed. Set on the
+   * affordable band only: every row in the stretch band needs more money, so
+   * "can be bought" would be the wrong word there.
+   */
+  suggestedGroups?: boolean;
   heading: string;
   /** Why this band exists, as a sentence. Shown under the heading. */
   explanation: string;
@@ -127,6 +135,11 @@ export function FplReplacementBand({
         outgoingRow={outgoingRow}
         outgoingSlug={outgoingSlug}
         caption={`${heading}. ${explanation}`}
+        groupLabels={
+          suggestedGroups
+            ? ["Suggested in", `All other ${noun}`, "Ruled out or not allowed"]
+            : undefined
+        }
       />
     );
   }

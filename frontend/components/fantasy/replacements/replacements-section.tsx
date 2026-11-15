@@ -4,8 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useIsDesktop } from "@/components/ui/use-media-query";
 import { parseStretchStep } from "@/lib/utils/fpl-replacements";
+import { useSharedAffordable } from "./affordable-cache";
 import {
-  fetchAffordable,
   fetchStretch,
   type AffordableResult,
   type StretchResult,
@@ -134,14 +134,18 @@ export function FplReplacementsSection() {
   const stretch = useBandCache<StretchResult>(stretchKey);
 
   const affordableLoad = affordable.load;
+  // THE AFFORDABLE BAND IS SHARED with the player rail, which asks for it the
+  // moment a player is selected (its "Suggested in" list). Same promise, so
+  // pressing for the full list costs no second request. See `affordable-cache`.
+  const sharedAffordable = useSharedAffordable();
   useEffect(() => {
     // THE GUARD THAT ACTUALLY SAVES THE REQUESTS. The one in the render below
     // only stops the skeleton appearing; without this one the fetch still
     // fires on every selection and the gate is decoration.
     if (selectedElementId === null || !replacementsRequested) return;
-    return affordableLoad((signal) =>
-      fetchAffordable(selectedElementId, gameweek, signal),
-    );
+    // The signal is unused on purpose: a shared request must not be aborted by
+    // one of its consumers. A superseded answer lands under its own key.
+    return affordableLoad(() => sharedAffordable(selectedElementId, gameweek));
     // `replacementsRequestId` is a dependency so a second press retries a band
     // that failed; a band already held is not refetched by it.
   }, [
@@ -150,6 +154,7 @@ export function FplReplacementsSection() {
     replacementsRequestId,
     gameweek,
     affordableLoad,
+    sharedAffordable,
   ]);
 
   const stretchLoad = stretch.load;
@@ -365,7 +370,7 @@ export function FplReplacementsSection() {
 }
 
 /** `?gw=` as a positive integer, or null for "the current gameweek". */
-function parseGameweek(raw: string | null): number | null {
+export function parseGameweek(raw: string | null): number | null {
   if (raw === null) return null;
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import {
@@ -9,6 +9,11 @@ import {
   REPLACEMENT_BATCH_SIZE,
   type ReplacementSort,
 } from "@/lib/utils/fpl-replacements";
+import {
+  compareSuggestedOrder,
+  suggestGroup,
+  type SuggestGroup,
+} from "@/lib/utils/fpl-suggest";
 import {
   COLUMN_GROUPS,
   REPLACEMENT_COLUMNS,
@@ -274,10 +279,32 @@ function compareValues(a: number | string, b: number | string): number {
  * tie-break makes the order total, so two renders of the same sort never
  * disagree about who is twenty-fifth — the batch boundary depends on that.
  */
+/**
+ * THE DEFAULT ORDER IS "SUGGESTED", NOT A COLUMN.
+ *
+ * Every player in the position who can replace him is listed — never only the
+ * top few — with the "Suggested in" picks (the composite in
+ * `lib/utils/fpl-suggest.ts`) ranked first, then everyone else who can be
+ * bought, then those ruled out or over the club limit. Clicking any column
+ * header re-sorts the whole list by that column and drops the grouping; the
+ * "Suggested" control restores it. The score itself is never shown.
+ */
+const SUGGESTED_SORT: ReplacementSort = { key: "suggested", direction: "desc" };
+
 function sortRows(
   rows: FplCandidate[],
   sort: ReplacementSort,
 ): FplCandidate[] {
+  if (sort.key === SUGGESTED_SORT.key) {
+    return [...rows].sort(
+      (a, b) =>
+        compareSuggestedOrder(a, b) ||
+        (b.total_points ?? 0) - (a.total_points ?? 0) ||
+        a.price - b.price ||
+        a.web_name.localeCompare(b.web_name),
+    );
+  }
+
   const column =
     COLUMNS_BY_KEY.get(sort.key) ?? COLUMNS_BY_KEY.get(DEFAULT_REPLACEMENT_SORT.key);
   const sign = sort.direction === "asc" ? 1 : -1;
@@ -311,6 +338,7 @@ export function FplReplacementTable({
   outgoingRow,
   outgoingSlug,
   caption,
+  groupLabels,
 }: {
   /** The WHOLE band, in the RPC's default order. Sorted and batched here. */
   rows: FplCandidate[];
@@ -319,8 +347,14 @@ export function FplReplacementTable({
   outgoingSlug: string | null;
   /** Describes the table for screen readers — the band's own heading. */
   caption: string;
+  /**
+   * Divider labels for the three "Suggested" groups (see `suggestGroup`).
+   * Omitted for the stretch band, which keeps the suggested ORDER but has no
+   * "can be bought" block to divide — every row there needs more money.
+   */
+  groupLabels?: readonly [string, string, string];
 }) {
-  const [sort, setSort] = useState<ReplacementSort>(DEFAULT_REPLACEMENT_SORT);
+  const [sort, setSort] = useState<ReplacementSort>(SUGGESTED_SORT);
   const [visible, setVisible] = useState(REPLACEMENT_BATCH_SIZE);
 
   // BACK TO THE DEFAULT ORDER AND THE FIRST BATCH WHEN THE ROWS CHANGE. New
@@ -334,9 +368,10 @@ export function FplReplacementTable({
   const [rowsSeen, setRowsSeen] = useState(rows);
   if (rows !== rowsSeen) {
     setRowsSeen(rows);
-    setSort(DEFAULT_REPLACEMENT_SORT);
+    setSort(SUGGESTED_SORT);
     setVisible(REPLACEMENT_BATCH_SIZE);
   }
+  const isSuggested = sort.key === SUGGESTED_SORT.key;
 
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
 
@@ -371,13 +406,44 @@ export function FplReplacementTable({
           announcement, so they get one. Polite, not assertive: this is
           confirmation, not an alert. */}
       <p className="sr-only" aria-live="polite">
-        {sortedColumn
-          ? `Sorted by ${sortedColumn.title}, ${
-              sort.direction === "desc" ? "highest" : "lowest"
-            } first.`
-          : ""}{" "}
+        {isSuggested
+          ? "Suggested players first, then everyone else in the position."
+          : sortedColumn
+            ? `Sorted by ${sortedColumn.title}, ${
+                sort.direction === "desc" ? "highest" : "lowest"
+              } first.`
+            : ""}{" "}
         {`Showing ${shownRows.length} of ${total}.`}
       </p>
+
+      {/* The way back to the default order once a column has been clicked.
+          A real control rather than a column: "suggested" has no value to
+          show, only an order. */}
+      <div className="mb-2 flex items-center gap-2">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+          Order
+        </span>
+        <button
+          type="button"
+          aria-pressed={isSuggested}
+          onClick={() => {
+            setSort(SUGGESTED_SORT);
+            setVisible(REPLACEMENT_BATCH_SIZE);
+          }}
+          className={`cursor-pointer rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+            isSuggested
+              ? "border-orange-500 bg-orange-500 text-greys-950"
+              : "border-text-primary/15 text-text-primary/60 hover:text-text-primary"
+          }`}
+        >
+          Suggested first
+        </button>
+        {!isSuggested && sortedColumn && (
+          <span className="text-[12px] text-text-primary/55">
+            or by {sortedColumn.title.toLowerCase()} — click a header to change
+          </span>
+        )}
+      </div>
 
       {/* THE ONLY HORIZONTAL SCROLLER ON THE PAGE. The body never scrolls
           sideways; this container does. */}
@@ -496,9 +562,36 @@ export function FplReplacementTable({
               </tr>
             )}
 
-            {shownRows.map((row) => (
+            {shownRows.map((row, i) => {
+              // A divider before the first row of each "Suggested" group, only
+              // while that order is on. Computed per drawn row, so a group that
+              // starts in the next batch gets its divider when it appears.
+              const group: SuggestGroup | null =
+                isSuggested && groupLabels ? suggestGroup(row) : null;
+              const previous =
+                group !== null && i > 0 ? suggestGroup(shownRows[i - 1]) : null;
+              const divider =
+                group !== null && (i === 0 || previous !== group)
+                  ? groupLabels![group]
+                  : null;
+              return (
+              <Fragment key={row.fpl_element_id}>
+              {divider && (
+                <tr>
+                  <th
+                    scope="rowgroup"
+                    colSpan={ORDERED_COLUMNS.length + 2}
+                    className={`px-3 pb-1.5 pt-3 text-left font-mono text-[11px] font-bold uppercase tracking-[1.5px] ${
+                      group === 0
+                        ? "text-orange-500"
+                        : "text-text-primary/55"
+                    }`}
+                  >
+                    <span className="sticky left-3">{divider}</span>
+                  </th>
+                </tr>
+              )}
               <tr
-                key={row.fpl_element_id}
                 /* Hover changes BACKGROUND ONLY — never size or weight. A row
                    that grows on hover in a table this dense moves the reader's
                    eye line and shifts every row below it. */
@@ -525,7 +618,9 @@ export function FplReplacementTable({
                   />
                 </td>
               </tr>
-            ))}
+              </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>

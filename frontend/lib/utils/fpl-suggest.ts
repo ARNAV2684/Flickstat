@@ -104,7 +104,9 @@ export function suggestScore(row: SuggestRow): number | null {
 }
 
 /** Out of the next round — the same rule as `fplFlag`'s "out". */
-function isRuledOut(row: Pick<SuggestRow, "status" | "chance_next">): boolean {
+export function isRuledOut(
+  row: Pick<SuggestRow, "status" | "chance_next">,
+): boolean {
   const { status, chance_next: chance } = row;
   if (chance === 0) return true;
   return chance === null && status !== "a" && status !== "d";
@@ -223,6 +225,33 @@ export function pickSuggestedIn<R extends SuggestRow>(
     .map((x) => x.row);
 
   return { picks: chosen, belowBar, leftOut };
+}
+
+/**
+ * Which block of the full replacement list a candidate belongs in, under the
+ * default "Suggested" order:
+ *
+ *   0  suggested in — clears the bar, buyable, not ruled out
+ *   1  everyone else who can be bought (doubtful players included)
+ *   2  ruled out, or over the three-per-club limit — shown, never hidden
+ *
+ * The list shows EVERY player in the position; this only decides the order
+ * and where the dividers go.
+ */
+export type SuggestGroup = 0 | 1 | 2;
+
+export function suggestGroup(row: SuggestRow): SuggestGroup {
+  if (row.isClubBlocked || isRuledOut(row)) return 2;
+  const score = suggestScore(row);
+  return score != null && score >= SUGGEST_THRESHOLD ? 0 : 1;
+}
+
+/**
+ * The full "Suggested" order: by group, then by score (unscorable last).
+ * Ties fall through to the caller's own tie-break.
+ */
+export function compareSuggestedOrder(a: SuggestRow, b: SuggestRow): number {
+  return suggestGroup(a) - suggestGroup(b) || compareBySuggest(a, b);
 }
 
 /** For the workspace's "Suggested" sort: higher first, unscorable last. */

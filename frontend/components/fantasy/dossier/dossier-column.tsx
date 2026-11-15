@@ -42,7 +42,14 @@ export function FplDossierColumn({
   transfersFull,
   transfersCompact,
   suggestions,
+  desktop = true,
 }: {
+  /**
+   * Render the old desktop column at `lg`+. The team page passes `false`: it
+   * has the player rail and the left aside instead. The mobile sheet and the
+   * mobile "Gameweek & transfers" disclosure render either way.
+   */
+  desktop?: boolean;
   /**
    * `squad.gameweek.id` — the RESOLVED gameweek, not the raw `?gw=`. The
    * dossier must describe the same week as the pitch beside it. See the
@@ -71,27 +78,24 @@ export function FplDossierColumn({
 
   return (
     <>
-      {/* ── At `lg` and above: exactly what this component has always done ──
-          `hidden lg:contents` rather than `hidden lg:block`. `display: contents`
-          removes this wrapper from the box tree entirely, so at `lg` the three
-          children are direct children of the column exactly as they were
-          before — which matters because the transfers panel carries its own
-          `mt-4` and a real block wrapper would change nothing visually today
-          but would quietly become a margin-collapsing boundary the first time
-          somebody adds a margin here.
+      {/* ── At `lg` and above: only when the rail is switched off ──
+          THE TEAM PAGE NO LONGER USES THIS BRANCH. From `lg` up it renders
+          `FplPlayerRail` beside the pitch and the gameweek/transfers/chips
+          cards in the left aside, and passes `desktop={false}`. The branch is
+          kept for any other caller that still wants the old column.
 
-          THE DOSSIER PANEL JOINED THIS WRAPPER IN PHASE 3, on the same commit
-          that mounted the sheet below. It was deliberately left visible on
-          mobile through Phase 2 so that phase could ship without a build in
-          which tapping a player showed nothing at all. */}
-      <div className="hidden lg:contents">
-        {/* Takes the dossier's place while nothing is selected, and steps
-            aside the moment something is. */}
-        <FplDossierSuggestions suggestions={suggestions} />
-        <FplPlayerDossierPanel gameweek={gameweek} />
-        {selected ? gameweekCompact : gameweekFull}
-        {selected ? transfersCompact : transfersFull}
-      </div>
+          `hidden lg:contents` rather than `hidden lg:block`: `display:
+          contents` removes this wrapper from the box tree, so the children sit
+          directly in the column and the transfers panel's own `mt-4` is not
+          trapped behind a margin-collapsing boundary. */}
+      {desktop && (
+        <div className="hidden lg:contents">
+          <FplDossierSuggestions suggestions={suggestions} />
+          <FplPlayerDossierPanel gameweek={gameweek} />
+          {selected ? gameweekCompact : gameweekFull}
+          {selected ? transfersCompact : transfersFull}
+        </div>
+      )}
 
       {/* ── Below `lg`: the same dossier as a bottom sheet ──
           NOT INSIDE THE `lg:hidden` DETAILS BELOW, AND NOT INSIDE THE WRAPPER
