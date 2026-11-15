@@ -1,5 +1,6 @@
 "use client";
 
+import { parseGameweek } from "@/lib/utils/fpl-replacements";
 import { ArrowLeft, ArrowRight, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -14,10 +15,9 @@ import { FplPlayerPhoto } from "../fpl-player-photo";
 import type { FplDossierSuggestion } from "../fpl-squad-signals";
 import { useAffordableBand } from "../replacements/affordable-cache";
 import type { AffordableResult } from "../replacements/player-replace-api";
-import { parseGameweek } from "../replacements/replacements-section";
 import { useFplSelection } from "../replacements/selection-context";
 import { FplRailStats } from "./rail-stats";
-import { FplSuggestedIn } from "./suggested-in";
+import { FplSuggestedInBox } from "./suggested-in";
 
 /**
  * The right-hand rail beside the pitch, from `lg` up.
@@ -495,42 +495,12 @@ function RailReplacements({
         </span>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-[12px] border border-text-primary/[0.08] bg-text-primary/[0.02] p-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/75">
-            Suggested in
-          </span>
-          {ok && (
-            <span className="font-mono text-[11px] tabular-nums text-text-primary/50">
-              budget £{ok.budget.toFixed(1)}m
-            </span>
-          )}
-        </div>
-
-        {band === null ? (
-          <div aria-busy="true" className="grid grid-cols-5 gap-1 pt-1">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex flex-col items-center gap-1.5 animate-pulse motion-reduce:animate-none">
-                <div className="size-[52px] rounded-full bg-text-primary/[0.06]" />
-                <div className="h-2.5 w-10 rounded bg-text-primary/[0.05]" />
-              </div>
-            ))}
-          </div>
-        ) : ok ? (
-          <FplSuggestedIn
-            rows={ok.band.rows}
-            outgoingElementId={elementId}
-            position={position}
-            onCompare={onCompare}
-          />
-        ) : (
-          <p className="text-[12px] text-text-primary/60">
-            {band.state === "unknown_player"
-              ? "We don’t hold a profile for this player yet, so there is nothing to compare him with."
-              : "We couldn’t load replacements just now. Choose him again in a moment."}
-          </p>
-        )}
-      </div>
+      <FplSuggestedInBox
+        band={band}
+        elementId={elementId}
+        position={position}
+        onCompare={onCompare}
+      />
 
       {/* THE WAY TO THE FULL LIST: the replacements workspace, in place of
           the team view. Focus comes back here when it closes. */}
