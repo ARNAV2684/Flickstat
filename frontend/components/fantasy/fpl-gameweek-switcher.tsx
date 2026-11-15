@@ -148,7 +148,11 @@ export function FplGameweekSwitcher({
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      // Marked handled, so the rail's comparison (which listens on window and
+      // skips handled keys) does not close on the same press.
+      e.preventDefault();
+      setOpen(false);
     }
 
     document.addEventListener("mousedown", onPointerDown);

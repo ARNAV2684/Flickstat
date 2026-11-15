@@ -62,11 +62,11 @@ import { fplFlag, type FplFlagLevel } from "./fpl-squad-signals";
    surface in light mode and a near-black one in dark, and the same alpha does
    not read the same on both — the dark card needs more to register at all.
    Same technique as the pitch's `--fpl-bench`. */
-const CLUB_WASH =
+export const CLUB_WASH =
   "[--fpl-club-a1:0.42] [--fpl-club-a2:0.15] dark:[--fpl-club-a1:0.60] dark:[--fpl-club-a2:0.22]";
 
 /** `#RRGGBB` → `"239 1 7"`, for `rgb(var(--x) / <alpha>)`. Null-safe. */
-function rgbTriple(hex: string | null): string | null {
+export function rgbTriple(hex: string | null): string | null {
   if (!hex) return null;
   const h = hex.replace(/^#/, "");
   const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;

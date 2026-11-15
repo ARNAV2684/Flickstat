@@ -1,15 +1,19 @@
 "use client";
 
-import { ArrowRight, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import type { FplPlayerDossier } from "@/lib/queries/fpl-team";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FplCandidate, FplPlayerDossier } from "@/lib/queries/fpl-team";
+import { compareSuggestedOrder, suggestGroup } from "@/lib/utils/fpl-suggest";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { DOSSIER_STATUS_COPY, useDossierEntry } from "../dossier/dossier-context";
+import { FplH2hCard } from "../compare/fpl-h2h-card";
 import { FplDossierSignals } from "../dossier/dossier-signals";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 import type { FplDossierSuggestion } from "../fpl-squad-signals";
 import { useAffordableBand } from "../replacements/affordable-cache";
+import type { AffordableResult } from "../replacements/player-replace-api";
 import { parseGameweek } from "../replacements/replacements-section";
 import { useFplSelection } from "../replacements/selection-context";
 import { FplRailStats } from "./rail-stats";
@@ -26,7 +30,8 @@ import { FplSuggestedIn } from "./suggested-in";
  *                      server — only ids and strings arrive here)
  *   selected           who he is, the facts worth knowing, four groups of
  *                      numbers, his next five, and "Suggested in"
- *   (Phase 3)          a head-to-head against one candidate
+ *   comparing          a head-to-head against one candidate, with him
+ *                      previewed in the selected slot on the pitch
  *
  * IT REPLACES THE DOSSIER COLUMN ON A DESKTOP, not the dossier cache. It reads
  * the same `useDossierEntry` the mobile sheet does, so the two surfaces never
@@ -207,6 +212,40 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
   const fullName = row.player_name ?? row.web_name;
   const colour = row.team_colour ? lightenIfVisible(row.team_colour) : null;
 
+  // THE BAND IS READ HERE, ONCE, because both bodies below need it: the
+  // replacements view for "Suggested in", the compare view for the baseline
+  // row, the budget and the list "Next candidate" walks. Same shared cache
+  // and key as the replacements section, so it is never a second request.
+  const searchParams = useSearchParams();
+  const urlGameweek = parseGameweek(searchParams.get("gw"));
+  const band = useAffordableBand(row.fpl_element_id, urlGameweek);
+  const ok = band !== null && band.state === "ok" ? band.data : null;
+
+  const { compare, setCompare } = useFplSelection();
+  // Set on the way back from a comparison — see `RailReplacements`.
+  const [returnFocus, setReturnFocus] = useState(false);
+
+  // KEEP THE COMPARED ROW HONEST WHEN THE BAND CHANGES UNDER IT. A gameweek
+  // switch brings a new band: swap in his row from it (fresh fixtures, fresh
+  // points) or, if he is no longer in it, close the comparison rather than
+  // describe him with another week's numbers.
+  useEffect(() => {
+    if (!ok || !compare) return;
+    const fresh = ok.band.rows.find(
+      (r) => r.fpl_element_id === compare.fpl_element_id,
+    );
+    if (!fresh) setCompare(null);
+    else if (fresh !== compare) setCompare(fresh);
+  }, [ok, compare, setCompare]);
+
+  const back = useCallback(() => {
+    setReturnFocus(true);
+    setCompare(null);
+  }, [setCompare]);
+  const headingFocused = useCallback(() => setReturnFocus(false), []);
+
+  const baseline = ok?.outgoingRow ?? null;
+
   return (
     <div className="animate-fade-in motion-reduce:animate-none">
       {/* ── Who ── */}
@@ -238,29 +277,158 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
         <CloseButton elementId={row.fpl_element_id} />
       </header>
 
-      {/* The facts chips draw their own `px-4`; nudged to the rail's 20px. */}
-      <div className="px-1">
-        <FplDossierSignals dossier={dossier} />
-      </div>
+      {compare && ok && baseline ? (
+        <RailCompare
+          outgoing={baseline}
+          candidate={compare}
+          budget={ok.budget}
+          rows={ok.band.rows}
+          ownerName={row.web_name}
+          onBack={back}
+          onPick={setCompare}
+        />
+      ) : (
+        <>
+          {/* The facts chips draw their own `px-4`; nudged to the rail's 20px. */}
+          <div className="px-1">
+            <FplDossierSignals dossier={dossier} />
+          </div>
 
-      <div className="px-5 pb-5 pt-1">
-        <FplRailStats dossier={dossier} />
-        {row.slug && (
-          <Link
-            href={`/player/${row.slug}`}
-            className="mt-3 inline-flex cursor-pointer font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
-          >
-            Full profile <span aria-hidden="true">&nbsp;→</span>
-          </Link>
-        )}
-      </div>
+          <div className="px-5 pb-5 pt-1">
+            <FplRailStats dossier={dossier} />
+            {row.slug && (
+              <Link
+                href={`/player/${row.slug}`}
+                className="mt-3 inline-flex cursor-pointer font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+              >
+                Full profile <span aria-hidden="true">&nbsp;→</span>
+              </Link>
+            )}
+          </div>
 
-      <RailReplacements
-        elementId={row.fpl_element_id}
-        name={row.web_name}
-        position={row.position_short}
-      />
+          <RailReplacements
+            elementId={row.fpl_element_id}
+            name={row.web_name}
+            position={row.position_short}
+            band={band}
+            onCompare={setCompare}
+            focusHeading={returnFocus}
+            onHeadingFocused={headingFocused}
+          />
+        </>
+      )}
     </div>
+  );
+}
+
+// ─── Compare: one candidate head-to-head ─────────────────────────────────────
+
+/**
+ * The rail's third state: back, the card, and a line saying what the pitch now
+ * shows. That line is a polite live region, so a screen reader hears the swap
+ * a sighted reader sees on the pitch.
+ *
+ * "NEXT CANDIDATE" WALKS THE FULL LIST, not just the five avatars: the band in
+ * its default "Suggested" order, minus anyone who cannot be bought (ruled out,
+ * or a fourth from one club). The same order the full table opens in, so the
+ * two never disagree about who comes next.
+ *
+ * ESCAPE GOES BACK. An open term note takes Escape first (its listener runs in
+ * the capture phase and stops it), so one press closes one thing.
+ */
+function RailCompare({
+  outgoing,
+  candidate,
+  budget,
+  rows,
+  ownerName,
+  onBack,
+  onPick,
+}: {
+  outgoing: FplCandidate;
+  candidate: FplCandidate;
+  budget: number;
+  rows: FplCandidate[];
+  ownerName: string;
+  onBack: () => void;
+  onPick: (candidate: FplCandidate) => void;
+}) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const walk = useMemo(
+    () =>
+      rows
+        .filter(
+          (r) =>
+            r.fpl_element_id !== outgoing.fpl_element_id &&
+            suggestGroup(r) !== 2,
+        )
+        .sort(compareSuggestedOrder),
+    [rows, outgoing.fpl_element_id],
+  );
+  const index = walk.findIndex(
+    (r) => r.fpl_element_id === candidate.fpl_element_id,
+  );
+  const next =
+    walk.length > 1 ? walk[(index + 1 + walk.length) % walk.length] : null;
+
+  // Focus the card when it opens and on every "Next", so a keyboard or screen
+  // reader user lands on what changed.
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, [candidate.fpl_element_id]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      onBack();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onBack]);
+
+  return (
+    <section
+      aria-label={`${ownerName} against ${candidate.web_name}`}
+      className="flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4 animate-fade-in motion-reduce:animate-none"
+    >
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-[8px] font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+      >
+        <ArrowLeft aria-hidden="true" className="size-3.5" />
+        Replacements
+        <kbd className="ml-1 rounded-[4px] border border-text-primary/15 px-1 font-mono text-[11px] font-bold normal-case tracking-normal text-text-primary/50">
+          Esc
+        </kbd>
+      </button>
+
+      <FplH2hCard
+        outgoing={outgoing}
+        candidate={candidate}
+        budget={budget}
+        headingRef={headingRef}
+        onNext={next ? () => onPick(next) : undefined}
+        position={
+          index >= 0 ? { index: index + 1, total: walk.length } : undefined
+        }
+      />
+
+      <p
+        aria-live="polite"
+        className="flex items-start gap-2 text-[12px] leading-snug text-text-primary/60"
+      >
+        <span
+          aria-hidden="true"
+          className="mt-[3px] size-2.5 shrink-0 rounded-[3px] border border-dashed border-result-win"
+        />
+        <span>
+          The pitch shows {candidate.web_name} in {ownerName}’s slot as a
+          preview. Nothing changes on FPL.
+        </span>
+      </p>
+    </section>
   );
 }
 
@@ -270,16 +438,35 @@ function RailReplacements({
   elementId,
   name,
   position,
+  band,
+  onCompare,
+  focusHeading,
+  onHeadingFocused,
 }: {
   elementId: number;
   name: string;
   position: string;
+  /** The affordable band, or null while it loads. Read by `RailPlayer`. */
+  band: AffordableResult | null;
+  onCompare: (candidate: FplCandidate) => void;
+  /**
+   * Coming back from a comparison: put focus on this section's heading, so a
+   * keyboard user is not dropped at the top of the document. The heading, not
+   * the avatar they came from — focusing an avatar previews him on the pitch,
+   * which would greet a mouse user with a preview they did not point at.
+   */
+  focusHeading: boolean;
+  onHeadingFocused: () => void;
 }) {
-  const searchParams = useSearchParams();
-  const gameweek = parseGameweek(searchParams.get("gw"));
-  const band = useAffordableBand(elementId, gameweek);
   const { replacementsRequested, requestReplacements } = useFplSelection();
   const plural = PLURAL[position] ?? "players";
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!focusHeading) return;
+    headingRef.current?.focus();
+    onHeadingFocused();
+  }, [focusHeading, onHeadingFocused]);
 
   const ok = band !== null && band.state === "ok" ? band.data : null;
 
@@ -289,7 +476,13 @@ function RailReplacements({
       className="flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[15px] font-bold text-text-primary">Replacements</h3>
+        <h3
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-[15px] font-bold text-text-primary focus:outline-none"
+        >
+          Replacements
+        </h3>
         <span className="text-[12px] text-text-primary/55">
           same position · {position}
         </span>
@@ -321,6 +514,7 @@ function RailReplacements({
             rows={ok.band.rows}
             outgoingElementId={elementId}
             position={position}
+            onCompare={onCompare}
           />
         ) : (
           <p className="text-[12px] text-text-primary/60">
