@@ -127,3 +127,10 @@ export function fplTeamHref(
   const qs = params.toString();
   return qs ? `/fantasy/team?${qs}` : "/fantasy/team";
 }
+
+/** `?gw=` as a positive integer, or null for "the current gameweek". */
+export function parseGameweek(raw: string | null): number | null {
+  if (raw === null) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}

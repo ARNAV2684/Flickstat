@@ -348,7 +348,7 @@ export function FplH2hCard({
           {compareHref ? (
             <Link
               href={compareHref}
-              className="flex cursor-pointer items-center justify-center rounded-[10px] border border-orange-200 bg-orange-50 px-3 py-2.5 text-[13px] font-semibold text-orange-500 transition-colors duration-150 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
+              className="flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border border-orange-200 bg-orange-50 px-3 py-2.5 text-[13px] font-semibold text-orange-500 transition-colors duration-150 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
             >
               See full comparison
             </Link>
@@ -356,7 +356,7 @@ export function FplH2hCard({
             <span
               aria-disabled="true"
               title="We don't hold a full profile for one of these two players, so there is no full comparison."
-              className="flex cursor-not-allowed items-center justify-center rounded-[10px] border border-text-primary/[0.08] px-3 py-2.5 text-[13px] font-semibold text-text-primary/40"
+              className="flex min-h-11 cursor-not-allowed items-center justify-center rounded-[10px] border border-text-primary/[0.08] px-3 py-2.5 text-[13px] font-semibold text-text-primary/40"
             >
               No full comparison
             </span>
@@ -370,7 +370,7 @@ export function FplH2hCard({
                 ? `Next candidate (${position.index} of ${position.total})`
                 : "Next candidate"
             }
-            className="flex cursor-pointer items-center justify-center gap-1 rounded-[10px] border border-text-primary/10 bg-text-primary/[0.03] px-3 py-2.5 text-[13px] font-semibold text-text-primary/80 transition-colors duration-150 hover:bg-text-primary/[0.08] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-[10px] border border-text-primary/10 bg-text-primary/[0.03] px-3 py-2.5 text-[13px] font-semibold text-text-primary/80 transition-colors duration-150 hover:bg-text-primary/[0.08] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
           >
             Next candidate
             <ChevronRight aria-hidden="true" className="size-4" />
@@ -388,7 +388,7 @@ export function FplH2hCard({
             href={FPL_TRANSFERS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[12px] font-semibold text-text-primary/60 underline decoration-text-primary/25 underline-offset-2 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+            className="inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-text-primary/60 underline lg:min-h-0 decoration-text-primary/25 underline-offset-2 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
           >
             Transfer in FPL
             <ArrowUpRight aria-hidden="true" className="size-3.5" />
