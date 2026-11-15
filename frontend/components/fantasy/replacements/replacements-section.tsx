@@ -58,26 +58,14 @@ import { useFplSelection } from "./selection-context";
  * `FplSelectionProvider`.
  *
  *
- * AND IT SCROLLS ITSELF INTO VIEW, WHICH THE BUTTON CANNOT DO.
+ * PHONES ONLY, SINCE THE WORKSPACE (Phase 4 of the revamp plan).
  *
- * The obvious implementation is `scrollIntoView` in the button's click
- * handler, and it cannot work: this section is not mounted when the button is
- * pressed — that is the entire point of the gate — so there is nothing to
- * scroll to yet. The sequence has to be
- *
- *   1. press  →  `requestReplacements()` bumps the request id
- *   2. this component re-renders, is no longer gated, and paints its SKELETON
- *      synchronously (it is stale-on-first-render by construction)
- *   3. an effect here, watching that id, scrolls to the wrapper
- *
- * STEP 2 IS WHAT MAKES STEP 3 LAND IN THE RIGHT PLACE. The skeleton reserves
- * roughly the height of the real table, so the scroll target is already its
- * final size. Scrolling to a zero-height element and then growing it under the
- * viewport is the failure mode this ordering avoids.
- *
- * IT WATCHES THE REQUEST ID, NOT THE BOOLEAN, so a second press scrolls again
- * — by then the table is open and somewhere above the fold, and "take me back
- * to it" is the only thing that press can usefully mean.
+ * From `lg` up the full list is the replacements workspace (`workspace/`),
+ * opened from the player rail in place of the team view. The inline table
+ * this used to render under the pitch — and the scroll-into-view that took
+ * the reader down to it — are gone. Below `lg` it is still the drawer, opened
+ * from the dossier sheet's button; Phase 5 replaces the drawer's body with the
+ * workspace's lens table.
  */
 export function FplReplacementsSection() {
   const { selectedElementId, replacementsRequested, replacementsRequestId } =
@@ -142,7 +130,7 @@ export function FplReplacementsSection() {
     // THE GUARD THAT ACTUALLY SAVES THE REQUESTS. The one in the render below
     // only stops the skeleton appearing; without this one the fetch still
     // fires on every selection and the gate is decoration.
-    if (selectedElementId === null || !replacementsRequested) return;
+    if (selectedElementId === null || !replacementsRequested || isDesktop !== false) return;
     // The signal is unused on purpose: a shared request must not be aborted by
     // one of its consumers. A superseded answer lands under its own key.
     return affordableLoad(() => sharedAffordable(selectedElementId, gameweek));
@@ -152,6 +140,7 @@ export function FplReplacementsSection() {
     selectedElementId,
     replacementsRequested,
     replacementsRequestId,
+    isDesktop,
     gameweek,
     affordableLoad,
     sharedAffordable,
@@ -159,7 +148,7 @@ export function FplReplacementsSection() {
 
   const stretchLoad = stretch.load;
   useEffect(() => {
-    if (selectedElementId === null || !replacementsRequested) return;
+    if (selectedElementId === null || !replacementsRequested || isDesktop !== false) return;
     // In parallel with the affordable request on the first press, and on its
     // own after a reach-toggle click.
     return stretchLoad((signal) =>
@@ -169,56 +158,27 @@ export function FplReplacementsSection() {
     selectedElementId,
     replacementsRequested,
     replacementsRequestId,
+    isDesktop,
     gameweek,
     step,
     stretchLoad,
   ]);
 
-  // ── The scroll ──
-  const scrollTargetRef = useRef<HTMLDivElement>(null);
-  // Which request we have already scrolled for. Guards against a re-run that
-  // did not come from a press — React's development double-invoke, or a
-  // dependency changing for an unrelated reason.
-  const scrolledFor = useRef(0);
-
-  useEffect(() => {
-    if (replacementsRequestId === 0) return;
-    if (scrolledFor.current === replacementsRequestId) return;
-
-    // NOT ON MOBILE, WHERE THE DRAWER IS THE ANSWER TO "TAKE ME TO IT". The
-    // table is not on the page below any more; it is in a panel over the top.
-    // Scrolling here would move the squad behind the drawer — invisible while
-    // it is open, and the page left in the wrong place once it is dismissed.
-    //
-    // THE REF IS STILL BUMPED, and that is not tidiness. Without it, a phone
-    // rotated past `lg` after a press would satisfy this guard for the first
-    // time and fire a scroll for a request the reader made minutes ago.
-    if (isDesktop !== true) {
-      scrolledFor.current = replacementsRequestId;
-      return;
-    }
-
-    const target = scrollTargetRef.current;
-    if (!target) return;
-    scrolledFor.current = replacementsRequestId;
-
-    // A smooth scroll IS motion, and a long one across a tall page is exactly
-    // the kind that causes trouble for people who have asked for less of it.
-    // `match-list.tsx` does the same scroll without this check; do not copy
-    // that one wholesale.
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")
-      .matches;
-
-    target.scrollIntoView({
-      behavior: reduced ? "auto" : "smooth",
-      block: "start",
-    });
-  }, [replacementsRequestId, isDesktop]);
-
-  // Nothing below the chip rail until it has been asked for. The render guard
-  // is what stops a skeleton flashing for a selection that never requested a
-  // table; the effect guard above is what stops the fetch.
-  if (selectedElementId === null || !replacementsRequested) return null;
+  // Nothing until it has been asked for, and NOTHING ON A DESKTOP AT ALL: from
+  // `lg` up the full list is the replacements workspace (`workspace/`), opened
+  // from the rail. The inline table that used to sit below the pitch, and the
+  // scroll that took the reader down to it, are gone. Phone-sized screens keep
+  // the drawer below until Phase 5 gives it the workspace's lenses.
+  //
+  // `isDesktop !== false`, so the not-yet-known first render draws nothing
+  // rather than guessing — nothing here renders before a tap anyway.
+  if (
+    selectedElementId === null ||
+    !replacementsRequested ||
+    isDesktop !== false
+  ) {
+    return null;
+  }
 
   // Deselecting does NOT clear the caches, which is why re-opening the same
   // player is instant: his bands are still held under the same keys, so they
@@ -329,43 +289,20 @@ export function FplReplacementsSection() {
   // apiece, and every table is a client component holding its own sort and
   // paging state: two copies would mean sorting the hidden one did nothing to
   // the visible one the moment a resize swapped them.
-  if (isDesktop === false) {
-    return (
-      <FplReplacementsDrawer
-        open={replacementsRequestId > 0 && closedFor !== replacementsRequestId}
-        onClose={closeDrawer}
-        // Only the `ok` result has a budget to put in the header; the other
-        // three outcomes get a plain title.
-        replacements={okAffordable}
-        stretchStep={step}
-        params={params}
-      >
-        {/* THE ID LIVES ON WHICHEVER SURFACE IS REAL, so the sheet button's
-            `aria-controls="replacements"` resolves to something on screen. It
-            used to sit on `FplReplacementPanel`'s own `<section>`; it moved out
-            here because that panel is now rendered into two different shells
-            and an id is a promise about one element. */}
-        <div id="replacements">{body}</div>
-      </FplReplacementsDrawer>
-    );
-  }
-
   return (
-    <div
-      ref={scrollTargetRef}
-      id="replacements"
-      // THE SCROLL MARGIN IS COMPUTED FROM THE HEADER'S OWN TOKENS, not from a
-      // measured 7rem, because the sticky wrapper's height is not constant:
-      // `app/layout.tsx` sticks the ticker and the header together, and the
-      // ticker collapses to zero when there are no fixtures to show. A margin
-      // tuned to today's empty ticker would tuck the table's heading under the
-      // bar the day one comes back. Budgeting for the ticker being PRESENT
-      // costs 40px of extra clearance when it is not, which nobody will
-      // notice; getting it the other way round hides the heading.
-      className="scroll-mt-[calc(var(--spacing-wc-ticker)+var(--spacing-header-desktop)+1rem)]"
+    <FplReplacementsDrawer
+      open={replacementsRequestId > 0 && closedFor !== replacementsRequestId}
+      onClose={closeDrawer}
+      // Only the `ok` result has a budget to put in the header; the other
+      // three outcomes get a plain title.
+      replacements={okAffordable}
+      stretchStep={step}
+      params={params}
     >
-      {body}
-    </div>
+      {/* THE ID LIVES ON THE DRAWER'S BODY, so the sheet button's
+          `aria-controls="replacements"` resolves to something on screen. */}
+      <div id="replacements">{body}</div>
+    </FplReplacementsDrawer>
   );
 }
 

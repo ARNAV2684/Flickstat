@@ -85,9 +85,9 @@ const METRICS: Metric[] = [
   },
   {
     key: "fdr",
-    // The candidate rows carry this gameweek and the next two — the same run
-    // the pitch card draws — so that is the window, and the label says so.
-    label: "Fixtures, next 3 · avg difficulty",
+    // Candidate rows carry the five gameweeks after the viewed one
+    // (`FIXTURE_RUN_LENGTH` in fpl-team.ts) — the table's "Next 5" run.
+    label: "Fixtures, next 5 · avg difficulty",
     value: (r) => meanDifficulty(r.fixtures),
     format: (v) => v.toFixed(1),
     lowerIsBetter: true,

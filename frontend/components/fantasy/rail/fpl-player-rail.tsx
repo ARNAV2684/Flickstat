@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FplCandidate, FplPlayerDossier } from "@/lib/queries/fpl-team";
-import { compareSuggestedOrder, suggestGroup } from "@/lib/utils/fpl-suggest";
+import { buyableInSuggestedOrder } from "@/lib/utils/fpl-suggest";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { DOSSIER_STATUS_COPY, useDossierEntry } from "../dossier/dossier-context";
 import { FplH2hCard } from "../compare/fpl-h2h-card";
@@ -229,13 +229,23 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
   // switch brings a new band: swap in his row from it (fresh fixtures, fresh
   // points) or, if he is no longer in it, close the comparison rather than
   // describe him with another week's numbers.
+  //
+  // CLEARED ONLY WHEN THE BAND CHANGED, never just because he is not in it:
+  // the workspace compares over-budget players from the stretch band, which
+  // this (affordable) band never holds, and this rail stays mounted behind
+  // the workspace. `lastOk` is the last band actually held — the loading gap
+  // in between (null) does not count as a change.
+  const lastOk = useRef(ok);
   useEffect(() => {
-    if (!ok || !compare) return;
+    if (!ok) return;
+    const bandChanged = lastOk.current !== null && lastOk.current !== ok;
+    lastOk.current = ok;
+    if (!compare) return;
     const fresh = ok.band.rows.find(
       (r) => r.fpl_element_id === compare.fpl_element_id,
     );
-    if (!fresh) setCompare(null);
-    else if (fresh !== compare) setCompare(fresh);
+    if (fresh && fresh !== compare) setCompare(fresh);
+    else if (!fresh && bandChanged) setCompare(null);
   }, [ok, compare, setCompare]);
 
   const back = useCallback(() => {
@@ -356,14 +366,7 @@ function RailCompare({
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const walk = useMemo(
-    () =>
-      rows
-        .filter(
-          (r) =>
-            r.fpl_element_id !== outgoing.fpl_element_id &&
-            suggestGroup(r) !== 2,
-        )
-        .sort(compareSuggestedOrder),
+    () => buyableInSuggestedOrder(rows, outgoing.fpl_element_id),
     [rows, outgoing.fpl_element_id],
   );
   const index = walk.findIndex(
@@ -378,14 +381,18 @@ function RailCompare({
     headingRef.current?.focus({ preventScroll: true });
   }, [candidate.fpl_element_id]);
 
+  // NOT WHILE THE WORKSPACE IS OPEN. The rail stays mounted (hidden) behind
+  // it, and the workspace owns Escape then — see `FplTeamViews`.
+  const { workspaceOpen } = useFplSelection();
   useEffect(() => {
+    if (workspaceOpen) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       onBack();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onBack]);
+  }, [onBack, workspaceOpen]);
 
   return (
     <section
@@ -458,7 +465,7 @@ function RailReplacements({
   focusHeading: boolean;
   onHeadingFocused: () => void;
 }) {
-  const { replacementsRequested, requestReplacements } = useFplSelection();
+  const { openWorkspace } = useFplSelection();
   const plural = PLURAL[position] ?? "players";
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -525,14 +532,11 @@ function RailReplacements({
         )}
       </div>
 
-      {/* THE WAY TO THE FULL LIST. Until the workspace lands (Phase 4) it
-          opens the replacement section below the page and scrolls to it, which
-          is what the dossier's old button did — same gate, same `aria-controls`. */}
+      {/* THE WAY TO THE FULL LIST: the replacements workspace, in place of
+          the team view. Focus comes back here when it closes. */}
       <button
         type="button"
-        onClick={requestReplacements}
-        aria-controls="replacements"
-        aria-expanded={replacementsRequested}
+        onClick={openWorkspace}
         className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-orange-200 bg-orange-50 px-4 py-3 text-left text-orange-500 transition-colors duration-150 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
       >
         <span className="flex min-w-0 flex-col gap-0.5">

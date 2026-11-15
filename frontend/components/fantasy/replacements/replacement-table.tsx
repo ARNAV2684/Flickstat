@@ -11,6 +11,7 @@ import {
 } from "@/lib/utils/fpl-replacements";
 import {
   compareSuggestedOrder,
+  overBudgetBy,
   suggestGroup,
   type SuggestGroup,
 } from "@/lib/utils/fpl-suggest";
@@ -130,13 +131,53 @@ function CompareCell({
   outgoingSlug,
   candidateSlug,
   candidateName,
+  row,
+  onCompare,
+  comparing,
 }: {
   outgoingSlug: string | null;
   candidateSlug: string | null;
   candidateName: string;
+  row: FplCandidate;
+  /** Set in the workspace: compare in place (head-to-head card), no link. */
+  onCompare?: (row: FplCandidate) => void;
+  comparing: boolean;
 }) {
   const base =
     "inline-flex h-7 items-center rounded-[7px] border px-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors motion-reduce:transition-none";
+
+  if (onCompare) {
+    // A FOURTH FROM ONE CLUB IS SHOWN BUT CANNOT BE ACTED ON (§10: shown, and
+    // marked). Disabled with the reason in its title, never removed — a row
+    // missing its action reads as a rendering fault.
+    if (row.isClubBlocked) {
+      return (
+        <button
+          type="button"
+          disabled
+          title={`You already have three ${row.club} players. He would be your 4th.`}
+          className={`${base} cursor-not-allowed border-text-primary/[0.06] text-text-primary/35`}
+        >
+          Blocked
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => onCompare(row)}
+        aria-pressed={comparing}
+        aria-label={`Compare ${candidateName} with your player`}
+        className={`${base} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
+          comparing
+            ? "border-orange-500 bg-orange-500 text-greys-950"
+            : "border-text-primary/15 text-text-primary/70 hover:border-orange-300 hover:text-text-primary dark:hover:border-orange-500/60"
+        }`}
+      >
+        {comparing ? "Comparing" : "Compare"}
+      </button>
+    );
+  }
 
   if (!outgoingSlug || !candidateSlug) {
     return (
@@ -166,7 +207,15 @@ function clubEdge(hex: string | null): string | undefined {
   return lightenIfVisible(hex);
 }
 
-function IdentityCell({ row }: { row: FplCandidate }) {
+function IdentityCell({
+  row,
+  budget,
+}: {
+  row: FplCandidate;
+  /** When set, a row priced above it says by how much. */
+  budget?: number;
+}) {
+  const over = budget === undefined ? 0 : overBudgetBy(row, budget);
   return (
     <div className="flex items-center gap-2">
       {/* CLUB COLOUR AS AN EDGE, NOT A ROW WASH. Fifteen washes worked on a
@@ -210,9 +259,14 @@ function IdentityCell({ row }: { row: FplCandidate }) {
           {row.isClubBlocked && (
             <span
               title={`You already have three players from ${row.club}. A fourth is not allowed.`}
-              className="ml-1 text-result-loss"
+              className="ml-1 text-red-700 dark:text-result-loss"
             >
-              · 3 max
+              · would be 4th
+            </span>
+          )}
+          {over > 0 && (
+            <span className="ml-1 normal-case tracking-normal text-text-primary/60">
+              · needs +£{over.toFixed(1)}m
             </span>
           )}
         </span>
@@ -242,6 +296,11 @@ function Cell({
 /** Every column, flattened into render order once instead of per row. */
 const ORDERED_COLUMNS: ReplacementColumn[] = COLUMN_GROUPS.flatMap((group) =>
   REPLACEMENT_COLUMNS.filter((c) => c.group === group.key),
+);
+
+/** Group key → its band label. */
+const GROUP_LABEL = new Map<string, string>(
+  COLUMN_GROUPS.map((g) => [g.key, g.label]),
 );
 
 /** Column lookup for the sort, built once. */
@@ -294,11 +353,12 @@ const SUGGESTED_SORT: ReplacementSort = { key: "suggested", direction: "desc" };
 function sortRows(
   rows: FplCandidate[],
   sort: ReplacementSort,
+  budget?: number,
 ): FplCandidate[] {
   if (sort.key === SUGGESTED_SORT.key) {
     return [...rows].sort(
       (a, b) =>
-        compareSuggestedOrder(a, b) ||
+        compareSuggestedOrder(a, b, budget) ||
         (b.total_points ?? 0) - (a.total_points ?? 0) ||
         a.price - b.price ||
         a.web_name.localeCompare(b.web_name),
@@ -339,6 +399,11 @@ export function FplReplacementTable({
   outgoingSlug,
   caption,
   groupLabels,
+  columnKeys = null,
+  budget,
+  onCompare,
+  comparingId = null,
+  resetKey,
 }: {
   /** The WHOLE band, in the RPC's default order. Sorted and batched here. */
   rows: FplCandidate[];
@@ -353,6 +418,28 @@ export function FplReplacementTable({
    * "can be bought" block to divide — every row there needs more money.
    */
   groupLabels?: readonly [string, string, string];
+  /**
+   * Column keys to show, in order — a workspace lens. Omitted (or null) for
+   * every column in the registry, grouped, as the drawer shows them.
+   */
+  columnKeys?: readonly string[] | null;
+  /**
+   * The manager's budget, when the rows include players above it (the
+   * workspace merges the stretch band in). Over-budget rows then fall into
+   * the last group and say by how much.
+   */
+  budget?: number;
+  /** Compare in place rather than linking to /compare. The workspace's. */
+  onCompare?: (row: FplCandidate) => void;
+  /** The row currently being compared, for its pressed state. */
+  comparingId?: number | null;
+  /**
+   * When this changes, the sort and paging go back to the default. Defaults
+   * to the rows themselves — right for a band, wrong for a list the reader is
+   * FILTERING, where every keystroke is a new array and resetting the sort on
+   * each one would undo the column they just clicked.
+   */
+  resetKey?: unknown;
 }) {
   const [sort, setSort] = useState<ReplacementSort>(SUGGESTED_SORT);
   const [visible, setVisible] = useState(REPLACEMENT_BATCH_SIZE);
@@ -365,15 +452,46 @@ export function FplReplacementTable({
   // Adjusted during render rather than in an effect, which is the documented
   // way to reset state on a prop change: the new list's first paint is
   // already its first batch. An effect would paint the old state over it once.
-  const [rowsSeen, setRowsSeen] = useState(rows);
-  if (rows !== rowsSeen) {
-    setRowsSeen(rows);
+  const reset = resetKey === undefined ? rows : resetKey;
+  const [resetSeen, setResetSeen] = useState<unknown>(reset);
+  if (reset !== resetSeen) {
+    setResetSeen(reset);
     setSort(SUGGESTED_SORT);
     setVisible(REPLACEMENT_BATCH_SIZE);
   }
   const isSuggested = sort.key === SUGGESTED_SORT.key;
 
-  const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
+  const sorted = useMemo(
+    () => sortRows(rows, sort, budget),
+    [rows, sort, budget],
+  );
+
+  // The lens's columns, or all of them. The group band above the headers is
+  // built from whatever is shown: consecutive columns of one group share a
+  // cell, so a lens never draws a band over columns it does not have.
+  const columns = useMemo(
+    () =>
+      columnKeys
+        ? columnKeys
+            .map((key) => COLUMNS_BY_KEY.get(key))
+            .filter((c): c is ReplacementColumn => c !== undefined)
+        : ORDERED_COLUMNS,
+    [columnKeys],
+  );
+  const bands = useMemo(() => {
+    const out: { key: string; label: string; span: number }[] = [];
+    for (const column of columns) {
+      const last = out[out.length - 1];
+      if (last && last.key === column.group) last.span += 1;
+      else
+        out.push({
+          key: column.group,
+          label: GROUP_LABEL.get(column.group) ?? column.group,
+          span: 1,
+        });
+    }
+    return out;
+  }, [columns]);
 
   function toggleSort(column: ReplacementColumn) {
     setSort((current) =>
@@ -458,15 +576,11 @@ export function FplReplacementTable({
                 header is noise. */}
             <tr aria-hidden="true">
               <th className={`sticky left-0 z-20 ${STICKY_CELL}`} />
-              {COLUMN_GROUPS.map((group) => {
-                const span = REPLACEMENT_COLUMNS.filter(
-                  (c) => c.group === group.key,
-                ).length;
-                if (span === 0) return null;
+              {bands.map((group, i) => {
                 return (
                   <th
-                    key={group.key}
-                    colSpan={span}
+                    key={`${group.key}-${i}`}
+                    colSpan={group.span}
                     className="border-b border-l border-text-primary/[0.06] px-2 pb-1 pt-2 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary/30"
                   >
                     {group.label}
@@ -484,7 +598,7 @@ export function FplReplacementTable({
                 Player
               </th>
 
-              {ORDERED_COLUMNS.map((column) => {
+              {columns.map((column) => {
                 const active = sort.key === column.key;
                 return (
                   <th
@@ -547,7 +661,7 @@ export function FplReplacementTable({
                     <IdentityCell row={outgoingRow} />
                   </div>
                 </th>
-                {ORDERED_COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <Cell key={column.key} column={column} row={outgoingRow} />
                 ))}
                 <td
@@ -567,9 +681,9 @@ export function FplReplacementTable({
               // while that order is on. Computed per drawn row, so a group that
               // starts in the next batch gets its divider when it appears.
               const group: SuggestGroup | null =
-                isSuggested && groupLabels ? suggestGroup(row) : null;
+                isSuggested && groupLabels ? suggestGroup(row, budget) : null;
               const previous =
-                group !== null && i > 0 ? suggestGroup(shownRows[i - 1]) : null;
+                group !== null && i > 0 ? suggestGroup(shownRows[i - 1], budget) : null;
               const divider =
                 group !== null && (i === 0 || previous !== group)
                   ? groupLabels![group]
@@ -580,7 +694,7 @@ export function FplReplacementTable({
                 <tr>
                   <th
                     scope="rowgroup"
-                    colSpan={ORDERED_COLUMNS.length + 2}
+                    colSpan={columns.length + 2}
                     className={`px-3 pb-1.5 pt-3 text-left font-mono text-[11px] font-bold uppercase tracking-[1.5px] ${
                       group === 0
                         ? "text-orange-500"
@@ -603,9 +717,9 @@ export function FplReplacementTable({
                   scope="row"
                   className={`sticky left-0 z-10 px-3 py-1.5 text-left font-normal ${STICKY_CELL}`}
                 >
-                  <IdentityCell row={row} />
+                  <IdentityCell row={row} budget={budget} />
                 </th>
-                {ORDERED_COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <Cell key={column.key} column={column} row={row} />
                 ))}
                 <td
@@ -615,6 +729,9 @@ export function FplReplacementTable({
                     outgoingSlug={outgoingSlug}
                     candidateSlug={row.slug}
                     candidateName={row.web_name}
+                    row={row}
+                    onCompare={onCompare}
+                    comparing={comparingId === row.fpl_element_id}
                   />
                 </td>
               </tr>

@@ -31,6 +31,8 @@ import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
 import { FplTransfersPanel } from "@/components/fantasy/fpl-transfers-panel";
 import { FplReplacementsSection } from "@/components/fantasy/replacements/replacements-section";
 import { FplSelectionProvider } from "@/components/fantasy/replacements/selection-context";
+import { FplTeamViews } from "@/components/fantasy/workspace/fpl-team-views";
+import { FplWorkspace } from "@/components/fantasy/workspace/fpl-workspace";
 import { getProfile } from "@/lib/auth/dal";
 import { getFplSquad } from "@/lib/queries/fpl-team";
 
@@ -297,7 +299,13 @@ async function Squad({
         <FplChipRail chips={squad.chips} activeChip={squad.activeChip} gameweek={squad.gameweek.id} />
       </div>
 
-      {/* THREE COLUMNS AT `xl`, TWO AT `lg`, ONE BELOW.
+      {/* THE TEAM VIEW OR THE REPLACEMENTS WORKSPACE. Both are rendered here,
+          on the server, and handed to a client switch — see `FplTeamViews`.
+          The header above them stays put in both. */}
+      <FplTeamViews
+        workspace={<FplWorkspace squad={squad} />}
+        team={
+      /* THREE COLUMNS AT `xl`, TWO AT `lg`, ONE BELOW.
 
             xl   aside 220px │ pitch PITCH_W │ rail minmax(360px, 1fr)
             lg   pitch PITCH_W │ rail — the aside's cards wrap below both
@@ -317,7 +325,7 @@ async function Squad({
           THE RAIL IS STICKY, offset by the same header tokens the replacements
           section's scroll margin uses, and scrolls inside itself when it is
           taller than the viewport — the pitch beside it stays put while the
-          reader works down the rail. */}
+          reader works down the rail. */
       <div
         className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(360px,1fr)]"
         // Through a custom property rather than inlined into the arbitrary
@@ -422,10 +430,13 @@ async function Squad({
           <FplTransfersPanel squad={squad} />
         </div>
       </div>
+        }
+      />
 
-      {/* The replacement table used to sit here, in a nested Suspense boundary
-          reading `?sel=`. It is now `<FplReplacementsSection>`, mounted by the
-          default export OUTSIDE this boundary — see the note down there. */}
+      {/* The replacement table used to sit here. On a desktop the full list
+          is now the workspace above; on a phone it is the drawer that
+          `<FplReplacementsSection>` opens, mounted by the default export
+          OUTSIDE this boundary — see the note down there. */}
     </>
   );
 }

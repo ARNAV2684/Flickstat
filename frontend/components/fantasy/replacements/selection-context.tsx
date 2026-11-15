@@ -5,8 +5,10 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 
@@ -98,6 +100,25 @@ interface FplSelection {
    */
   hover: FplCandidate | null;
   setHover: (candidate: FplCandidate | null) => void;
+  /**
+   * The desktop replacements workspace is showing in place of the team view.
+   *
+   * NOT RESET BY `toggle`, unlike everything above it. Picking another player
+   * on the workspace's mini pitch is how the reader moves the list to his
+   * position and budget; closing the workspace on that click would defeat it.
+   */
+  workspaceOpen: boolean;
+  /** Open it. Remembers focus and scroll, so closing can hand both back. */
+  openWorkspace: () => void;
+  closeWorkspace: () => void;
+  /** What had focus (the rail's CTA, normally) and where the page was
+   *  scrolled when the workspace opened. Read by `FplTeamViews` on close. */
+  workspaceReturnRef: RefObject<WorkspaceReturn | null>;
+}
+
+export interface WorkspaceReturn {
+  focus: HTMLElement | null;
+  scrollY: number;
 }
 
 const FplSelectionContext = createContext<FplSelection | null>(null);
@@ -112,6 +133,24 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
   const [replacementsRequestId, setReplacementsRequestId] = useState(0);
   const [compare, setCompare] = useState<FplCandidate | null>(null);
   const [hover, setHover] = useState<FplCandidate | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const workspaceReturnRef = useRef<WorkspaceReturn | null>(null);
+
+  const openWorkspace = useCallback(() => {
+    const active = document.activeElement;
+    workspaceReturnRef.current = {
+      focus: active instanceof HTMLElement ? active : null,
+      scrollY: window.scrollY,
+    };
+    // A hover preview belongs to the rail's avatars, which are about to be
+    // hidden — it would otherwise stick with nothing under the pointer.
+    setHover(null);
+    setWorkspaceOpen(true);
+  }, []);
+  const closeWorkspace = useCallback(() => {
+    setHover(null);
+    setWorkspaceOpen(false);
+  }, []);
 
   // Toggling lives here rather than at the call site because "clicking the
   // selected player clears the selection" is a property of the selection
@@ -158,6 +197,10 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
       setCompare,
       hover,
       setHover,
+      workspaceOpen,
+      openWorkspace,
+      closeWorkspace,
+      workspaceReturnRef,
     }),
     [
       selectedElementId,
@@ -166,6 +209,9 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
       requestReplacements,
       compare,
       hover,
+      workspaceOpen,
+      openWorkspace,
+      closeWorkspace,
     ],
   );
 
