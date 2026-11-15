@@ -8,6 +8,7 @@ import {
   pickSuggestedIn,
 } from "@/lib/utils/fpl-suggest";
 import { fplFlag } from "../fpl-squad-signals";
+import { useFplSelection } from "../replacements/selection-context";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 
 /**
@@ -22,9 +23,10 @@ import { FplPlayerPhoto } from "../fpl-player-photo";
  * NOBODY CLEARING THE BAR IS SAID IN WORDS. The closest options are shown
  * under a heading that does not call them suggestions.
  *
- * NOT YET INTERACTIVE. Picking a candidate to compare head-to-head (with a
- * preview of him on the pitch) is Phase 3; until then each pick is a list item
- * whose full facts are in its accessible name and title.
+ * EACH PICK IS A BUTTON. Pressing one opens the head-to-head in the rail
+ * (`onCompare`); pointing at or focusing one previews him on the pitch, in the
+ * selected player's slot, through the selection context's `hover`. Leaving the
+ * row clears the preview, so it never outlives the pointer.
  */
 
 const PLURAL: Record<string, string> = {
@@ -46,13 +48,17 @@ export function FplSuggestedIn({
   rows,
   outgoingElementId,
   position,
+  onCompare,
 }: {
   /** The affordable band, the fifteen already removed. */
   rows: FplCandidate[];
   outgoingElementId: number;
   position: string;
+  /** Open the head-to-head against this candidate. */
+  onCompare: (candidate: FplCandidate) => void;
 }) {
   const { picks, belowBar, leftOut } = pickSuggestedIn(rows, outgoingElementId);
+  const { setHover } = useFplSelection();
   const plural = PLURAL[position] ?? "players";
 
   // Nothing scorable at all — the migration not applied yet, or a position
@@ -73,7 +79,7 @@ export function FplSuggestedIn({
         </p>
       )}
 
-      <ul className="grid grid-cols-5 gap-1 pt-1">
+      <ul className="grid grid-cols-5 gap-1 pt-1" onMouseLeave={() => setHover(null)}>
         {picks.map(({ row, reason }) => {
           const flag = fplFlag(row);
           const net = netTransfers(row);
@@ -87,12 +93,21 @@ export function FplSuggestedIn({
             .join(". ");
 
           return (
-            <li
-              key={row.fpl_element_id}
-              aria-label={label}
-              title={label}
-              className="flex min-w-0 flex-col items-center gap-1 rounded-[10px] px-0.5 pb-1 pt-1.5"
-            >
+            <li key={row.fpl_element_id} className="min-w-0">
+              <button
+                type="button"
+                data-suggest-id={row.fpl_element_id}
+                onClick={() => {
+                  setHover(null);
+                  onCompare(row);
+                }}
+                onMouseEnter={() => setHover(row)}
+                onFocus={() => setHover(row)}
+                onBlur={() => setHover(null)}
+                aria-label={`Compare with ${label}`}
+                title={label}
+                className="group flex w-full min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[10px] px-0.5 pb-1 pt-1.5 transition-colors duration-150 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+              >
               <span className="relative">
                 <span
                   className={`block size-[52px] rounded-full p-[2px] ${
@@ -149,6 +164,7 @@ export function FplSuggestedIn({
               <span className="max-w-full truncate text-[12px] leading-tight text-text-primary/60">
                 {reason}
               </span>
+              </button>
             </li>
           );
         })}

@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { FplCandidate } from "@/lib/queries/fpl-team";
 
 /**
  * Which of your fifteen is selected — in React state, on purpose, and not in
@@ -77,6 +78,26 @@ interface FplSelection {
   replacementsRequestId: number;
   /** Ask for them. Fetches once; scrolls every time. */
   requestReplacements: () => void;
+  /**
+   * The candidate being compared head-to-head with the selected player, or
+   * null. Set from the rail's "Suggested in"; while set, the rail shows the
+   * comparison and the pitch shows him in the selected player's slot.
+   *
+   * THE ROW ITSELF, NOT AN ID. The pitch card that draws the preview has no
+   * band to look an id up in, and giving it one would mean every one of the
+   * fifteen cards subscribing to a fetch. The rail, which does hold the band,
+   * swaps in the fresh row when the band changes under it (a gameweek
+   * switch) and clears it if he is no longer there.
+   */
+  compare: FplCandidate | null;
+  setCompare: (candidate: FplCandidate | null) => void;
+  /**
+   * A candidate under the pointer or keyboard focus in "Suggested in" — a
+   * lighter, momentary preview on the pitch. Wins over `compare` while set,
+   * so running a finger along the avatars previews each in turn.
+   */
+  hover: FplCandidate | null;
+  setHover: (candidate: FplCandidate | null) => void;
 }
 
 const FplSelectionContext = createContext<FplSelection | null>(null);
@@ -89,6 +110,8 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
   // number itself is what the scroll effect watches. Keeping them as separate
   // state would let them disagree.
   const [replacementsRequestId, setReplacementsRequestId] = useState(0);
+  const [compare, setCompare] = useState<FplCandidate | null>(null);
+  const [hover, setHover] = useState<FplCandidate | null>(null);
 
   // Toggling lives here rather than at the call site because "clicking the
   // selected player clears the selection" is a property of the selection
@@ -112,6 +135,10 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
     // FPL_PLAYER_DOSSIER_PLAN.md, where keeping it sticky is logged as a
     // question worth revisiting once the flow has had some use.
     setReplacementsRequestId(0);
+    // A comparison is against ONE outgoing player. Carrying it onto the next
+    // selection would put A's candidate in B's slot on the pitch.
+    setCompare(null);
+    setHover(null);
   }, []);
 
   // Increments rather than setting true, so a second press is distinguishable
@@ -127,8 +154,19 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
       replacementsRequested: replacementsRequestId > 0,
       replacementsRequestId,
       requestReplacements,
+      compare,
+      setCompare,
+      hover,
+      setHover,
     }),
-    [selectedElementId, toggle, replacementsRequestId, requestReplacements],
+    [
+      selectedElementId,
+      toggle,
+      replacementsRequestId,
+      requestReplacements,
+      compare,
+      hover,
+    ],
   );
 
   return (
