@@ -29,13 +29,13 @@ export interface ClubOption {
 }
 
 const PILL =
-  "cursor-pointer rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
+  "min-h-11 cursor-pointer rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors lg:min-h-0 duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
 const PILL_ON = "border-orange-500 bg-orange-500 text-greys-950";
 const PILL_OFF =
   "border-text-primary/15 text-text-primary/65 hover:border-text-primary/30 hover:text-text-primary";
 
 const SEGMENT =
-  "flex-1 cursor-pointer px-3 py-1.5 text-center font-mono text-[12px] font-bold tracking-[0.06em] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
+  "min-h-11 flex-1 cursor-pointer lg:min-h-0 px-3 py-1.5 text-center font-mono text-[12px] font-bold tracking-[0.06em] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
 
 export function FplWorkspaceToolbar({
   query,
@@ -85,14 +85,14 @@ export function FplWorkspaceToolbar({
             onChange={(e) => onQuery(e.target.value)}
             placeholder={`Search ${positionPlural} or clubs`}
             autoComplete="off"
-            className="h-10 w-full rounded-[10px] border border-text-primary/10 bg-text-primary/[0.03] pl-9 pr-9 text-[14px] text-text-primary placeholder:text-text-primary/40 focus-visible:border-orange-500/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-orange-500/40 [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-[10px] lg:h-10 border border-text-primary/10 bg-text-primary/[0.03] pl-9 pr-9 text-[14px] text-text-primary placeholder:text-text-primary/40 focus-visible:border-orange-500/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-orange-500/40 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
               type="button"
               onClick={() => onQuery("")}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[7px] text-text-primary/50 hover:bg-text-primary/[0.06] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-orange-500"
+              className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 cursor-pointer lg:size-7 items-center justify-center rounded-[7px] text-text-primary/50 hover:bg-text-primary/[0.06] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-orange-500"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
@@ -113,7 +113,7 @@ export function FplWorkspaceToolbar({
             onChange={(e) =>
               onClub(e.target.value === "" ? null : Number(e.target.value))
             }
-            className="h-10 max-w-[220px] cursor-pointer rounded-[10px] border border-text-primary/10 bg-bg-primary px-3 text-[13px] text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:bg-greys-900"
+            className="h-11 max-w-[220px] cursor-pointer lg:h-10 rounded-[10px] border border-text-primary/10 bg-bg-primary px-3 text-[13px] text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:bg-greys-900"
           >
             <option value="">All clubs</option>
             {clubs.map((c) => (

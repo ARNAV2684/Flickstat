@@ -84,7 +84,7 @@ export function FplTeamViews({
           role="region"
           aria-label="Replacements workspace"
           tabIndex={-1}
-          className="scroll-mt-[calc(var(--spacing-wc-ticker)+var(--spacing-header-desktop)+1rem)] focus:outline-none"
+          className="scroll-mt-[calc(var(--spacing-wc-ticker)+var(--spacing-header-desktop)+1rem)] animate-fade-in focus:outline-none motion-reduce:animate-none"
         >
           {workspace}
         </div>

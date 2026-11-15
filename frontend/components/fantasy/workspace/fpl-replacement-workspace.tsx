@@ -7,11 +7,11 @@ import {
   fplTeamHref,
   parseStretchStep,
   type StretchStep,
+  parseGameweek,
 } from "@/lib/utils/fpl-replacements";
 import { overBudgetBy } from "@/lib/utils/fpl-suggest";
 import { useAffordableBand } from "../replacements/affordable-cache";
 import { FplReplacementTable } from "../replacements/replacement-table";
-import { parseGameweek } from "../replacements/replacements-section";
 import { useFplSelection } from "../replacements/selection-context";
 import { DEFAULT_LENS, lensFor, type LensKey } from "./lenses";
 import { useStretchBand } from "./use-stretch-band";
@@ -62,7 +62,17 @@ function matches(row: FplCandidate, needle: string): boolean {
   );
 }
 
-export function FplReplacementWorkspace() {
+export function FplReplacementWorkspace({
+  variant = "page",
+}: {
+  /**
+   * `page` — the desktop workspace, with its own heading and budget block.
+   * `drawer` — the phone's replacements drawer, whose pinned header already
+   * says who and what the budget is; repeating them would spend the first
+   * two hundred pixels of a phone screen on words already on it.
+   */
+  variant?: "page" | "drawer";
+} = {}) {
   const { selectedElementId, compare, setCompare } = useFplSelection();
   const searchParams = useSearchParams();
   const gameweek = parseGameweek(searchParams.get("gw"));
@@ -171,7 +181,10 @@ export function FplReplacementWorkspace() {
       className="flex min-w-0 flex-col gap-4"
     >
       {/* ── Who, and what he frees up ── */}
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <header
+        hidden={variant === "drawer"}
+        className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2"
+      >
         <div className="min-w-0">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
             Replacements
@@ -202,8 +215,11 @@ export function FplReplacementWorkspace() {
         </div>
       </header>
 
-      {/* The selling-price assumption, in words, only when it can be wrong —
-          same rule as the old panel (see replacement-panel.tsx). */}
+      {/* THE SELLING-PRICE ASSUMPTION, IN WORDS, ONLY WHEN IT CAN BE WRONG.
+          FPL pays out the purchase price plus half of any rise, and the
+          purchase price needs the manager's FPL login, so the budget assumes
+          today's price — exact unless he has risen. An unconditional
+          disclaimer on a usually-exact number trains people to ignore it. */}
       {budgetIsOptimistic && (
         <p className="rounded-[10px] border border-text-primary/[0.07] bg-text-primary/[0.02] px-3 py-2 text-[12.5px] leading-relaxed text-text-primary/60">
           This assumes he sells at {money(outgoing.price)}. He has risen since
