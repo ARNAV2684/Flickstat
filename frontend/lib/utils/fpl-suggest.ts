@@ -58,6 +58,7 @@ export interface SuggestRow {
   pct_form?: Pct;
   pct_points_last3?: Pct;
   pct_fixtures_next3?: Pct;
+  price: number;
 }
 
 type SignalKey = keyof typeof SUGGEST_WEIGHTS;
@@ -240,18 +241,75 @@ export function pickSuggestedIn<R extends SuggestRow>(
  */
 export type SuggestGroup = 0 | 1 | 2;
 
-export function suggestGroup(row: SuggestRow): SuggestGroup {
-  if (row.isClubBlocked || isRuledOut(row)) return 2;
+/**
+ * `budget`, when given, also sends anyone priced above it to group 2 — the
+ * workspace lists the stretch band in the same table as the affordable one,
+ * and a player you cannot afford is not "one who can be bought". Without it
+ * (the rail, the drawer's per-band tables) price plays no part.
+ */
+export function suggestGroup(row: SuggestRow, budget?: number): SuggestGroup {
+  if (whyNotBuyable(row, budget) !== null) return 2;
   const score = suggestScore(row);
   return score != null && score >= SUGGEST_THRESHOLD ? 0 : 1;
 }
 
 /**
- * The full "Suggested" order: by group, then by score (unscorable last).
- * Ties fall through to the caller's own tie-break.
+ * Why he cannot be bought as things stand, or null if he can. Also the order
+ * WITHIN group 2: out first (the most likely to be someone the reader came
+ * looking for), then over budget, then over the club limit.
  */
-export function compareSuggestedOrder(a: SuggestRow, b: SuggestRow): number {
-  return suggestGroup(a) - suggestGroup(b) || compareBySuggest(a, b);
+export function whyNotBuyable(
+  row: SuggestRow,
+  budget?: number,
+): "out" | "over_budget" | "club_limit" | null {
+  if (isRuledOut(row)) return "out";
+  if (budget !== undefined && overBudgetBy(row, budget) > 0) return "over_budget";
+  if (row.isClubBlocked) return "club_limit";
+  return null;
+}
+
+const NOT_BUYABLE_RANK = { out: 0, over_budget: 1, club_limit: 2 } as const;
+
+/** £m above `budget`, in tenths so 5.6 + 0.3 is 5.9. Zero or negative = fits. */
+export function overBudgetBy(row: { price: number }, budget: number): number {
+  return (Math.round(row.price * 10) - Math.round(budget * 10)) / 10;
+}
+
+/**
+ * The full "Suggested" order: by group, then (in group 2) by why, then by
+ * score (unscorable last). Ties fall through to the caller's own tie-break.
+ */
+export function compareSuggestedOrder(
+  a: SuggestRow,
+  b: SuggestRow,
+  budget?: number,
+): number {
+  const byGroup = suggestGroup(a, budget) - suggestGroup(b, budget);
+  if (byGroup !== 0) return byGroup;
+  const wa = whyNotBuyable(a, budget);
+  const wb = whyNotBuyable(b, budget);
+  if (wa !== null && wb !== null && wa !== wb) {
+    return NOT_BUYABLE_RANK[wa] - NOT_BUYABLE_RANK[wb];
+  }
+  return compareBySuggest(a, b);
+}
+
+/**
+ * The candidates "Next candidate" walks: everyone in the band who can be
+ * bought, in the default "Suggested" order. The rail and the workspace share
+ * it, so the two never disagree about who comes next.
+ */
+export function buyableInSuggestedOrder<R extends SuggestRow>(
+  rows: readonly R[],
+  outgoingElementId: number,
+  budget?: number,
+): R[] {
+  return rows
+    .filter(
+      (r) =>
+        r.fpl_element_id !== outgoingElementId && suggestGroup(r, budget) !== 2,
+    )
+    .sort((a, b) => compareSuggestedOrder(a, b, budget));
 }
 
 /** For the workspace's "Suggested" sort: higher first, unscorable last. */

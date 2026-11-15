@@ -940,7 +940,8 @@ export async function getFplSquad(
 const REPLACEMENT_POOL_LIMIT = 500;
 export interface FplCandidate extends FplCandidateRow {
   /**
-   * This gameweek and the next two, exactly as the pitch card draws them.
+   * The `FIXTURE_RUN_LENGTH` (five) gameweeks after the one being viewed,
+   * trimmed to gameweeks the season has — see `decorate`.
    *
    * The RPC returns a SINGLE next fixture (`next_opponent` and friends), which
    * is enough for a squad card sitting beside a pitch and not enough here: a
