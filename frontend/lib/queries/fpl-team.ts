@@ -21,11 +21,13 @@ import {
 import { DEFAULT_STRETCH, type StretchStep } from "@/lib/utils/fpl-replacements";
 import {
   getFplChips,
+  getFplDefconPoints,
   getFplFixtureTicker,
   getFplPlayersByElementIds,
   getFplReplacementCandidates,
   type FplCandidateRow,
   type FplChipDefinition,
+  type FplDefconPoints,
   type FplSquadPlayerRow,
 } from "./fpl";
 import { safeFallback } from "./safe-cache";
@@ -953,6 +955,17 @@ export interface FplCandidate extends FplCandidateRow {
    * never has to reach outside the row it is drawing.
    */
   isClubBlocked: boolean;
+  /**
+   * What he scored in the gameweek being VIEWED (live total plus projected
+   * bonus while it is in play), or null when there is no live scoring to read
+   * — before the first kickoff, or a live-feed outage. 0 means he played no
+   * part, which is a fact, not an absence.
+   *
+   * Joined from the cached per-gameweek live payload the pitch already reads,
+   * so it costs no request and is correct for the viewed gameweek — unlike
+   * `raw_fpl_elements.event_points`, which is FPL's CURRENT gameweek.
+   */
+  gw_points: number | null;
 }
 
 /**
@@ -1110,6 +1123,8 @@ interface FplReplacementContext {
   events: number[];
   /** The gameweek being VIEWED — the series stop there, not at today. */
   maxEvent: number;
+  /** The same gameweek as an event, for its live scoring (`gw_points`). */
+  gameweek: FplEvent;
   blockedClubCodes: number[];
 }
 
@@ -1183,18 +1198,24 @@ function replacementContext(
       (_, i) => squad.gameweek.id + 1 + i,
     ),
     maxEvent: squad.gameweek.id,
+    gameweek: squad.gameweek,
     blockedClubCodes,
   };
 }
 
-/** RPC rows + the fixture pills + the three-per-club flag. */
+/** RPC rows + the fixture pills + the three-per-club flag + GW points. */
 function decorate(
   rows: FplCandidateRow[],
   ctx: FplReplacementContext,
   ticker: Awaited<ReturnType<typeof getFplFixtureTicker>>,
+  live: FplLivePlayerPoints[],
 ): FplCandidate[] {
   const blocked = new Set(ctx.blockedClubCodes);
   const fixturesByClub = groupFixturesByClub(ticker);
+  // An empty list means no scoring to read (not started, or the feed is down),
+  // so every row gets null rather than a misleading 0.
+  const liveByElement =
+    live.length > 0 ? new Map(live.map((l) => [l.element, l])) : null;
 
   // THE WINDOW IS TRIMMED TO GAMEWEEKS THAT EXIST, and that is not fussiness:
   // a five-long run reaches past GW38 from GW34 onwards, and
@@ -1214,6 +1235,12 @@ function decorate(
     ...row,
     fixtures: fixturesForClub(fixturesByClub, row.fpl_team_code, events),
     isClubBlocked: blocked.has(row.fpl_team_code),
+    gw_points: liveByElement
+      ? (() => {
+          const l = liveByElement.get(row.fpl_element_id);
+          return l ? livePoints(l) : 0;
+        })()
+      : null,
   }));
 }
 
@@ -1236,7 +1263,7 @@ async function fetchPool(
 ): Promise<FplCandidate[]> {
   // In parallel with the ticker, which is twenty clubs regardless of how many
   // candidates come back and is already warm from the squad's own render.
-  const [page, ticker] = await Promise.all([
+  const [page, ticker, live] = await Promise.all([
     getFplReplacementCandidates({
       position: ctx.position,
       minPrice,
@@ -1250,9 +1277,11 @@ async function fetchPool(
       limit: REPLACEMENT_POOL_LIMIT,
     }),
     getFplFixtureTicker(ctx.events[0], ctx.events[ctx.events.length - 1]),
+    // The same cache entry the pitch's own render warmed.
+    getLivePoints(ctx.gameweek),
   ]);
 
-  return decorate(page.rows, ctx, ticker);
+  return decorate(page.rows, ctx, ticker, live);
 }
 
 /** The fifteen removed, and the totals taken off what is left. */
@@ -1286,7 +1315,7 @@ async function fetchBaseline(
   ctx: FplReplacementContext,
   elementId: number,
 ): Promise<FplCandidate | null> {
-  const [page, ticker] = await Promise.all([
+  const [page, ticker, live] = await Promise.all([
     getFplReplacementCandidates({
       position: ctx.position,
       elementIds: [elementId],
@@ -1296,9 +1325,10 @@ async function fetchBaseline(
       limit: 1,
     }),
     getFplFixtureTicker(ctx.events[0], ctx.events[ctx.events.length - 1]),
+    getLivePoints(ctx.gameweek),
   ]);
 
-  return decorate(page.rows, ctx, ticker)[0] ?? null;
+  return decorate(page.rows, ctx, ticker, live)[0] ?? null;
 }
 
 /**
@@ -1399,6 +1429,13 @@ export interface FplPlayerDossier {
    * GW7 ownership under a GW3 heading.
    */
   event: number;
+  /**
+   * Defensive-contribution POINTS this season up to `event`, or null for a
+   * goalkeeper (the category does not apply) or a player with no history yet.
+   * The row's `defensive_contribution` is the raw action count; this is what
+   * those actions scored.
+   */
+  defcon: FplDefconPoints | null;
 }
 
 /**
@@ -1433,8 +1470,14 @@ export async function getFplPlayerDossier(
   const ctx = replacementContext(squad, elementId);
   if (!ctx) return null;
 
-  const row = await fetchBaseline(ctx, elementId);
+  const [row, defcon] = await Promise.all([
+    fetchBaseline(ctx, elementId),
+    // Skipped outright for a keeper rather than asked and answered empty.
+    ctx.position === "GKP"
+      ? Promise.resolve(null)
+      : getFplDefconPoints(ctx.outgoing.fpl_code, ctx.maxEvent),
+  ]);
   if (!row) return null;
 
-  return { player: ctx.outgoing, row, event: ctx.maxEvent };
+  return { player: ctx.outgoing, row, event: ctx.maxEvent, defcon };
 }
