@@ -9,7 +9,7 @@ import { FplWorkspaceBack, FplWorkspaceCompare } from "./workspace-controls";
  * possible replacement on the right.
  *
  *   left   back · squad-as-of note · mini pitch · bench (folds) · head-to-head
- *   right  who and what he frees up · search, lens, club, stretch · the table
+ *   right  who and what he frees up · search, club, stretch · the table
  *
  * SERVER-RENDERED SHELL, CLIENT PANES. `FplTeamViews` receives this as a node,
  * so the squad behind the mini pitch is rendered here and never crosses into

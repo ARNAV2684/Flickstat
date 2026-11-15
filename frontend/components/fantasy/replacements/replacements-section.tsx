@@ -18,10 +18,10 @@ import { useFplSelection } from "./selection-context";
  * of the team view.
  *
  * THE DRAWER'S BODY IS THE WORKSPACE'S OWN RIGHT PANE (`variant="drawer"`):
- * search, lenses, club, stretch and one table. Before Phase 5 of the revamp
- * it held two thirty-column tables ("Can afford now" and "Needs £x more") and
- * this file fetched and cached both bands itself. Now there is one list, the
- * lenses cut it to at most seven columns, and the data comes from the same
+ * search, club, stretch and one table. Before Phase 5 of the revamp it held
+ * two thirty-column tables ("Can afford now" and "Needs £x more") and this
+ * file fetched and cached both bands itself. Now there is one list, with every
+ * column, and the data comes from the same
  * shared caches the desktop reads — the affordable band from
  * `affordable-cache` (often already loaded by the time the sheet's button is
  * pressed), the stretch band from the workspace's `useStretchBand`.

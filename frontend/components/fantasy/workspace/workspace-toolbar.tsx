@@ -4,11 +4,14 @@ import { Search, X } from "lucide-react";
 import { useId } from "react";
 import { STRETCH_STEPS, type StretchStep } from "@/lib/utils/fpl-replacements";
 import { FplTermTrigger, FplTermNote, useFplTermTips } from "../fpl-term-tip";
-import { LENSES, lensFor, type LensKey } from "./lenses";
 
 /**
  * The workspace's controls, in the order a reader narrows a list: who (search),
- * which numbers (lens), which club, and how far past the budget to reach.
+ * which club, and how far past the budget to reach.
+ *
+ * NO COLUMN PICKER. The table shows every metric in the registry, grouped,
+ * as it did before the workspace — the lenses that cut it to seven columns
+ * hid more than they helped, and are gone.
  *
  * PURE CONTROLS. Every value lives in `FplReplacementWorkspace`; this file
  * only draws them and reports changes, so the table and the counts can never
@@ -28,20 +31,12 @@ export interface ClubOption {
   affordable: number;
 }
 
-const PILL =
-  "min-h-11 cursor-pointer rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors lg:min-h-0 duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
-const PILL_ON = "border-orange-500 bg-orange-500 text-greys-950";
-const PILL_OFF =
-  "border-text-primary/15 text-text-primary/65 hover:border-text-primary/30 hover:text-text-primary";
-
 const SEGMENT =
   "min-h-11 flex-1 cursor-pointer lg:min-h-0 px-3 py-1.5 text-center font-mono text-[12px] font-bold tracking-[0.06em] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
 
 export function FplWorkspaceToolbar({
   query,
   onQuery,
-  lens,
-  onLens,
   club,
   onClub,
   clubs,
@@ -51,8 +46,6 @@ export function FplWorkspaceToolbar({
 }: {
   query: string;
   onQuery: (value: string) => void;
-  lens: LensKey;
-  onLens: (value: LensKey) => void;
   /** Club code, or null for every club. */
   club: number | null;
   onClub: (value: number | null) => void;
@@ -125,22 +118,7 @@ export function FplWorkspaceToolbar({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* ── Lens ── */}
-        <div role="group" aria-label="Columns to show" className="flex flex-wrap items-center gap-1.5">
-          {LENSES.map((l) => (
-            <button
-              key={l.key}
-              type="button"
-              aria-pressed={lens === l.key}
-              onClick={() => onLens(l.key)}
-              className={`${PILL} ${lens === l.key ? PILL_ON : PILL_OFF}`}
-            >
-              {l.label}
-            </button>
-          ))}
-        </div>
-
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
         {/* ── Reach ── */}
         <div className="flex items-center gap-2">
           <FplTermTrigger
@@ -182,7 +160,6 @@ export function FplWorkspaceToolbar({
         </div>
       </div>
 
-      <p className="text-[12px] text-text-primary/55">{lensFor(lens).description}</p>
       <FplTermNote tips={tips} />
     </div>
   );

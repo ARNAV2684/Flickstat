@@ -13,7 +13,6 @@ import { overBudgetBy } from "@/lib/utils/fpl-suggest";
 import { useAffordableBand } from "../replacements/affordable-cache";
 import { FplReplacementTable } from "../replacements/replacement-table";
 import { useFplSelection } from "../replacements/selection-context";
-import { DEFAULT_LENS, lensFor, type LensKey } from "./lenses";
 import { useStretchBand } from "./use-stretch-band";
 import {
   FplWorkspaceToolbar,
@@ -34,7 +33,7 @@ import {
  *
  * THE REACH IS STATE HERE, MIRRORED INTO `?st=` WITHOUT A NAVIGATION. A
  * `<Link>` to `?st=` re-runs the squad's server boundary, which would unmount
- * this pane and throw away the reader's search, lens and sort on every click.
+ * this pane and throw away the reader's search, club and sort on every click.
  * `history.replaceState` updates the URL (so a refresh or a share keeps it)
  * and Next keeps `useSearchParams` in step without a server round trip.
  * "Exact" has no URL form — `st` only knows the three rungs — so choosing it
@@ -81,7 +80,6 @@ export function FplReplacementWorkspace({
     parseStretchStep(searchParams.get("st") ?? undefined),
   );
   const [query, setQuery] = useState("");
-  const [lens, setLens] = useState<LensKey>(DEFAULT_LENS);
   const [club, setClub] = useState<number | null>(null);
   const needle = useDeferredValue(query.trim().toLowerCase());
 
@@ -231,8 +229,6 @@ export function FplReplacementWorkspace({
       <FplWorkspaceToolbar
         query={query}
         onQuery={setQuery}
-        lens={lens}
-        onLens={setLens}
         club={club}
         onClub={setClub}
         clubs={clubs}
@@ -300,12 +296,11 @@ export function FplReplacementWorkspace({
               `All other ${plural} in budget`,
               "Over budget, ruled out or not allowed",
             ]}
-            columnKeys={lensFor(lens).columns}
             budget={budget}
             onCompare={setCompare}
             comparingId={compare?.fpl_element_id ?? null}
             // Back to "Suggested" for a new player or gameweek — never for a
-            // keystroke, a lens or a club, which narrow the same list.
+            // keystroke or a club, which narrow the same list.
             resetKey={`${selectedElementId}|${gameweek ?? ""}`}
           />
         )}

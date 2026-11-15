@@ -228,7 +228,7 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
   // DERIVED COLUMNS — this one and the three below. Computed from fields the
   // row already carries, so there is no SQL key behind them: they sort in
   // memory only, which is every sort since the table started holding the
-  // whole band (see replacement-table.tsx). Added for the workspace's lenses.
+  // whole band (see replacement-table.tsx).
   {
     key: "net_transfers_event",
     label: "Net GW",

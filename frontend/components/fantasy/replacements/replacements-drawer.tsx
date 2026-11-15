@@ -10,10 +10,10 @@ import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
  * flow.
  *
  * ITS BODY IS THE DESKTOP WORKSPACE'S RIGHT PANE (`variant="drawer"`), since
- * Phase 5 of the revamp: search, lenses, club and stretch in one toolbar, and
- * one table where over-budget players sort into the last group. The lenses
- * are what answer the old complaint about this drawer — thirty columns on a
- * 390px screen — by showing at most seven at a time ("All" keeps the rest).
+ * Phase 5 of the revamp: search, club and stretch in one toolbar, and one
+ * table where over-budget players sort into the last group. The table shows
+ * every metric, grouped, and scrolls sideways inside its own container — the
+ * player pinned left, and a one-line hint above it saying the middle moves.
  *
  * WHAT THIS FILE OWNS IS CHROME:
  *
@@ -122,7 +122,7 @@ export function FplReplacementsDrawer({
 
         {/* NO REACH CONTROL UP HERE ANY MORE. The body is the workspace's
             right pane, whose toolbar carries the stretch control (with Exact)
-            beside search, lens and club — one place for every filter. */}
+            beside search and club — one place for every filter. */}
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4">

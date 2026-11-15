@@ -307,6 +307,25 @@ const GROUP_LABEL = new Map<string, string>(
 const COLUMNS_BY_KEY = new Map(REPLACEMENT_COLUMNS.map((c) => [c.key, c]));
 
 /**
+ * The group band above the headers: consecutive columns of one group share a
+ * cell. Built once — every column is always shown, so it never changes.
+ */
+const BANDS: { key: string; label: string; span: number }[] = (() => {
+  const out: { key: string; label: string; span: number }[] = [];
+  for (const column of ORDERED_COLUMNS) {
+    const last = out[out.length - 1];
+    if (last && last.key === column.group) last.span += 1;
+    else
+      out.push({
+        key: column.group,
+        label: GROUP_LABEL.get(column.group) ?? column.group,
+        span: 1,
+      });
+  }
+  return out;
+})();
+
+/**
  * A `value` as something comparable, or null.
  *
  * `numeric` columns arrive from PostgREST as strings often enough that
@@ -399,7 +418,6 @@ export function FplReplacementTable({
   outgoingSlug,
   caption,
   groupLabels,
-  columnKeys = null,
   budget,
   onCompare,
   comparingId = null,
@@ -418,11 +436,6 @@ export function FplReplacementTable({
    * "can be bought" block to divide — every row there needs more money.
    */
   groupLabels?: readonly [string, string, string];
-  /**
-   * Column keys to show, in order — a workspace lens. Omitted (or null) for
-   * every column in the registry, grouped, as the drawer shows them.
-   */
-  columnKeys?: readonly string[] | null;
   /**
    * The manager's budget, when the rows include players above it (the
    * workspace merges the stretch band in). Over-budget rows then fall into
@@ -466,32 +479,11 @@ export function FplReplacementTable({
     [rows, sort, budget],
   );
 
-  // The lens's columns, or all of them. The group band above the headers is
-  // built from whatever is shown: consecutive columns of one group share a
-  // cell, so a lens never draws a band over columns it does not have.
-  const columns = useMemo(
-    () =>
-      columnKeys
-        ? columnKeys
-            .map((key) => COLUMNS_BY_KEY.get(key))
-            .filter((c): c is ReplacementColumn => c !== undefined)
-        : ORDERED_COLUMNS,
-    [columnKeys],
-  );
-  const bands = useMemo(() => {
-    const out: { key: string; label: string; span: number }[] = [];
-    for (const column of columns) {
-      const last = out[out.length - 1];
-      if (last && last.key === column.group) last.span += 1;
-      else
-        out.push({
-          key: column.group,
-          label: GROUP_LABEL.get(column.group) ?? column.group,
-          span: 1,
-        });
-    }
-    return out;
-  }, [columns]);
+  // EVERY COLUMN, ALWAYS — the whole registry in group order, as the table
+  // drew it before the workspace's lenses cut it to seven. On a phone the
+  // middle scrolls sideways; the hint above the table says so.
+  const columns = ORDERED_COLUMNS;
+  const bands = BANDS;
 
   function toggleSort(column: ReplacementColumn) {
     setSort((current) =>
@@ -562,6 +554,21 @@ export function FplReplacementTable({
           </span>
         )}
       </div>
+
+      {/* SAY, ON PHONES ONLY, THAT THE TABLE SCROLLS SIDEWAYS. Thirty-odd
+          columns with the player pinned left: nothing on screen says the
+          middle moves, and a reader who does not discover it sees four
+          columns and concludes we show less than FPL does. Restored from the
+          pre-workspace band, where it was the mobile flow's highest risk. */}
+      {total > 0 && (
+        <p
+          aria-hidden="true"
+          className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/55 lg:hidden"
+        >
+          <span>Scroll the table sideways for every stat</span>
+          <span>&rarr;</span>
+        </p>
+      )}
 
       {/* THE ONLY HORIZONTAL SCROLLER ON THE PAGE. The body never scrolls
           sideways; this container does. */}
