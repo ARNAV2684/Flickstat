@@ -239,12 +239,33 @@ export function FplSquadBench({
   /** False (the default) leaves each card a link to the player's page. */
   selectable?: boolean;
 }) {
+  // SUB ORDER, NOT JUST POSITION (FANTASY_UI_UX.md §11). The order is the
+  // information this row carries: the first slot is always the reserve keeper,
+  // and the outfield three come on in this order. The position stays beside
+  // the ordinal because the cards themselves do not show it.
+  const ORDINAL = ["1st", "2nd", "3rd", "4th"];
+  // FPL always puts the reserve keeper first; guarded anyway so an odd payload
+  // cannot print "0th".
+  const offset = bench[0]?.position_short === "GKP" ? 1 : 0;
+  const ordinalFor = (i: number) => ORDINAL[i - offset] ?? "";
+  const subLabel = (p: FplSquadPlayer, i: number) =>
+    p.position_short === "GKP" && i === 0
+      ? "Sub GK"
+      : `${ordinalFor(i)} · ${p.position_short}`;
+
   return (
     <div className="flex h-full items-center justify-around gap-[1%] px-[2%]">
-      {bench.map((p) => (
+      {bench.map((p, i) => (
         <div key={p.fpl_element_id} className="flex w-[21%] flex-col items-center gap-[0.35em]">
-          <span className="font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/35">
-            {p.position_short}
+          <span
+            className="whitespace-nowrap font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/55"
+            title={
+              i === 0 && p.position_short === "GKP"
+                ? "Only replaces your goalkeeper"
+                : `Comes on ${ordinalFor(i)} if a starter plays no minutes`
+            }
+          >
+            {subLabel(p, i)}
           </span>
           <Card player={p} showPoints={showPoints} selectable={selectable} />
         </div>

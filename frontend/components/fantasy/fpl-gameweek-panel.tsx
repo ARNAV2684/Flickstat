@@ -58,8 +58,13 @@ export function FplGameweekPanel({
   /**
    * `"compact"` while a player is selected and the dossier has the column.
    * See the docblock — it is a collapse, not a different panel.
+   *
+   * `"recap"` is the desktop left aside's card. The summary bar above already
+   * shows the score and the score against the average at hero size, so the
+   * recap keeps only what the bar does not: the global average and highest,
+   * the bench, and the transfers.
    */
-  variant?: "full" | "compact";
+  variant?: "full" | "compact" | "recap";
 }) {
   const { summary, gameweek } = squad;
   const average = gameweek.average_entry_score;
@@ -68,6 +73,41 @@ export function FplGameweekPanel({
   // Only meaningful once there is an average to be above or below. Null before
   // a gameweek starts, and 0 is a real value there rather than a missing one.
   const vsAverage = average === null ? null : summary.gameweekPoints - average;
+
+  if (variant === "recap") {
+    return (
+      <section
+        aria-label={`${gameweek.name} recap`}
+        className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
+      >
+        <h2 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+          {gameweek.name} recap
+        </h2>
+        <div className="mt-1 *:border-t *:border-text-primary/[0.05] *:first:border-t-0">
+          <StatRow label="Average" title="Every FPL manager's average score this gameweek">
+            {average ?? "—"}
+          </StatRow>
+          <StatRow label="Highest" title="The best score in the world this gameweek">
+            {highest ?? "—"}
+          </StatRow>
+          <StatRow
+            label="On the bench"
+            title="Points scored by your substitutes. Only counted if you play Bench Boost."
+          >
+            {summary.pointsOnBench}
+          </StatRow>
+          <StatRow label="Transfers">
+            {summary.transfers}
+            {summary.transfersCost > 0 && (
+              <span className="ml-1.5 text-[12px] font-bold text-red-700 dark:text-result-loss">
+                −{summary.transfersCost} hit
+              </span>
+            )}
+          </StatRow>
+        </div>
+      </section>
+    );
+  }
 
   if (variant === "compact") {
     return (
