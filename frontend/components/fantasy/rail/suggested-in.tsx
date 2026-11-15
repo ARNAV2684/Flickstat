@@ -1,6 +1,7 @@
 "use client";
 
 import type { FplCandidate } from "@/lib/queries/fpl-team";
+import type { AffordableResult } from "../replacements/player-replace-api";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import {
   formatNetTransfers,
@@ -182,6 +183,69 @@ export function FplSuggestedIn({
               })
               .join(", ")}
           </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Suggested in" in its box: the heading, the budget, and the five avatars —
+ * or a skeleton while the affordable band is on its way, or the reason it
+ * cannot come. Shared by the desktop rail and the phone's dossier sheet, so
+ * the two surfaces cannot drift apart.
+ */
+export function FplSuggestedInBox({
+  band,
+  elementId,
+  position,
+  onCompare,
+}: {
+  /** The affordable band, or null while it loads. */
+  band: AffordableResult | null;
+  elementId: number;
+  position: string;
+  onCompare: (candidate: FplCandidate) => void;
+}) {
+  const ok = band !== null && band.state === "ok" ? band.data : null;
+
+  return (
+    <div className="flex flex-col gap-2 rounded-[12px] border border-text-primary/[0.08] bg-text-primary/[0.02] p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/75">
+          Suggested in
+        </span>
+        {ok && (
+          <span className="font-mono text-[12px] tabular-nums text-text-primary/55">
+            budget £{ok.budget.toFixed(1)}m
+          </span>
+        )}
+      </div>
+
+      {band === null ? (
+        <div aria-busy="true" className="grid grid-cols-5 gap-1 pt-1">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="flex animate-pulse flex-col items-center gap-1.5 motion-reduce:animate-none"
+            >
+              <div className="size-[52px] rounded-full bg-text-primary/[0.06]" />
+              <div className="h-2.5 w-10 rounded bg-text-primary/[0.05]" />
+            </div>
+          ))}
+        </div>
+      ) : ok ? (
+        <FplSuggestedIn
+          rows={ok.band.rows}
+          outgoingElementId={elementId}
+          position={position}
+          onCompare={onCompare}
+        />
+      ) : (
+        <p className="text-[12px] text-text-primary/60">
+          {band.state === "unknown_player"
+            ? "We don’t hold a profile for this player yet, so there is nothing to compare him with."
+            : "We couldn’t load replacements just now. Choose him again in a moment."}
         </p>
       )}
     </div>

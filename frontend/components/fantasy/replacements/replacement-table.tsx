@@ -156,7 +156,7 @@ function CompareCell({
           type="button"
           disabled
           title={`You already have three ${row.club} players. He would be your 4th.`}
-          className={`${base} cursor-not-allowed border-text-primary/[0.06] text-text-primary/35`}
+          className={`${base} cursor-not-allowed border-text-primary/[0.06] text-text-primary/35 max-lg:min-h-11 max-lg:px-3`}
         >
           Blocked
         </button>
@@ -168,7 +168,7 @@ function CompareCell({
         onClick={() => onCompare(row)}
         aria-pressed={comparing}
         aria-label={`Compare ${candidateName} with your player`}
-        className={`${base} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
+        className={`${base} cursor-pointer max-lg:min-h-11 max-lg:px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
           comparing
             ? "border-orange-500 bg-orange-500 text-greys-950"
             : "border-text-primary/15 text-text-primary/70 hover:border-orange-300 hover:text-text-primary dark:hover:border-orange-500/60"

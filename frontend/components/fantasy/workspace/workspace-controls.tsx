@@ -1,12 +1,9 @@
 "use client";
 
 import { ArrowLeft, ChevronDown, X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
-import { buyableInSuggestedOrder } from "@/lib/utils/fpl-suggest";
+import { useState, type ReactNode } from "react";
 import { FplH2hCard } from "../compare/fpl-h2h-card";
-import { useAffordableBand } from "../replacements/affordable-cache";
-import { parseGameweek } from "../replacements/replacements-section";
+import { useCompareWalk } from "../compare/use-compare-walk";
 import { useFplSelection } from "../replacements/selection-context";
 
 /**
@@ -183,21 +180,10 @@ export function FplWorkspaceBench({
  * the rail's walk, so the two never disagree.
  */
 export function FplWorkspaceCompare() {
-  const { selectedElementId, compare, setCompare } = useFplSelection();
-  const searchParams = useSearchParams();
-  const gameweek = parseGameweek(searchParams.get("gw"));
-  const band = useAffordableBand(selectedElementId, gameweek);
-  const ok = band !== null && band.state === "ok" ? band.data : null;
+  const { ok, compare, setCompare, outgoing, next, position } =
+    useCompareWalk();
 
-  const walk = useMemo(
-    () =>
-      ok && selectedElementId !== null
-        ? buyableInSuggestedOrder(ok.band.rows, selectedElementId)
-        : [],
-    [ok, selectedElementId],
-  );
-
-  if (!compare || !ok || !ok.outgoingRow) {
+  if (!compare || !ok || !outgoing) {
     return (
       <p className="rounded-[12px] border border-dashed border-text-primary/[0.12] px-3 py-4 text-center text-[12px] leading-relaxed text-text-primary/55">
         Press <span className="font-semibold text-text-primary/80">Compare</span>{" "}
@@ -205,14 +191,6 @@ export function FplWorkspaceCompare() {
       </p>
     );
   }
-
-  const index = walk.findIndex(
-    (r) => r.fpl_element_id === compare.fpl_element_id,
-  );
-  const next =
-    walk.length > 1 || (walk.length === 1 && index === -1)
-      ? walk[(index + 1 + walk.length) % walk.length]
-      : null;
 
   return (
     <div className="flex flex-col gap-2 animate-fade-in motion-reduce:animate-none">
@@ -230,11 +208,11 @@ export function FplWorkspaceCompare() {
         </button>
       </div>
       <FplH2hCard
-        outgoing={ok.outgoingRow}
+        outgoing={outgoing}
         candidate={compare}
         budget={ok.budget}
         onNext={next ? () => setCompare(next) : undefined}
-        position={index >= 0 ? { index: index + 1, total: walk.length } : undefined}
+        position={position}
       />
       <p aria-live="polite" className="text-[12px] text-text-primary/55">
         The mini pitch shows {compare.web_name} in your player’s place as a
