@@ -159,6 +159,34 @@ function Countdown({
   );
 }
 
+/**
+ * The countdown alone, boxed — the summary bar's right-hand slot at `lg`+.
+ *
+ * On a desktop the strip's other three facts moved: the bank and the flagged
+ * starters to the left aside's "Before the deadline" card, the chips to the
+ * aside's chip list. What is left is the one fact that decides whether the
+ * rest of the page is actionable, so it sits in the header where it is seen
+ * first. Same clock, same thresholds and same colours as the strip — this is
+ * the strip's own `Countdown`, not a second implementation of it.
+ */
+export function FplDeadlineBox({
+  nextDeadline,
+}: {
+  nextDeadline: { name: string; deadline: string } | null;
+}) {
+  const view = useFplDeadline(nextDeadline?.deadline ?? "");
+  if (!nextDeadline) return null;
+  const urgency = urgencyFor(view ? view.msLeft : null);
+  return (
+    <section
+      aria-label="Next deadline"
+      className={`rounded-[12px] border px-4 py-2.5 transition-colors duration-200 ease-out motion-reduce:transition-none ${BOX[urgency]}`}
+    >
+      <Countdown name={nextDeadline.name} view={view} urgency={urgency} />
+    </section>
+  );
+}
+
 export function FplDeadlineStrip({
   nextDeadline,
   bank,

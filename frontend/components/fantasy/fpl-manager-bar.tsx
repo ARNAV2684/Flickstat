@@ -171,7 +171,19 @@ function RankMove({
   );
 }
 
-export function FplManagerBar({ squad }: { squad: FplSquad }) {
+export function FplManagerBar({
+  squad,
+  deadline,
+}: {
+  squad: FplSquad;
+  /**
+   * The countdown box, shown at the bar's right from `lg` up. A slot rather
+   * than rendered here because it is a client component that ticks, and this
+   * bar is a server component that should stay one. Below `lg` the deadline
+   * strip under the bar carries it instead.
+   */
+  deadline?: React.ReactNode;
+}) {
   const { summary, entry, gameweek } = squad;
   const hit = summary.transfersCost > 0;
   // Matches are being played: somebody has taken the field and FPL has not
@@ -305,6 +317,12 @@ export function FplManagerBar({ squad }: { squad: FplSquad }) {
             <ValueDelta delta={summary.valueDelta} />
           </Stat>
         </div>
+
+        {/* The deadline, pushed to the far right where the eye ends the row.
+            Desktop only: below `lg` the deadline strip under this bar has it. */}
+        {deadline && (
+          <div className="hidden shrink-0 lg:block lg:self-center">{deadline}</div>
+        )}
       </div>
     </section>
   );

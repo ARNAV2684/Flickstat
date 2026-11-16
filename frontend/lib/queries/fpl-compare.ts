@@ -385,6 +385,7 @@ async function _getFplComparePairCached(
       ...row,
       fixtures: fixturesForClub(byClub, row.fpl_team_code, runEvents),
       isClubBlocked: false,
+      gw_points: null,
     } as FplCandidate,
     club: buildClubContext(row.fpl_team_code, bridge, xg, form, standings),
     history: historyFor(el.fpl_code),

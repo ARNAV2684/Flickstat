@@ -18,21 +18,16 @@ import {
   type FplPicksResponse,
   type FplTransfer,
 } from "@/lib/fpl";
-import {
-  DEFAULT_REPLACEMENT_SORT,
-  DEFAULT_STRETCH,
-  REPLACEMENT_PAGE_SIZE,
-  type ReplacementBand,
-  type ReplacementSort,
-  type StretchStep,
-} from "@/lib/utils/fpl-replacements";
+import { DEFAULT_STRETCH, type StretchStep } from "@/lib/utils/fpl-replacements";
 import {
   getFplChips,
+  getFplDefconPoints,
   getFplFixtureTicker,
   getFplPlayersByElementIds,
   getFplReplacementCandidates,
   type FplCandidateRow,
   type FplChipDefinition,
+  type FplDefconPoints,
   type FplSquadPlayerRow,
 } from "./fpl";
 import { safeFallback } from "./safe-cache";
@@ -899,24 +894,54 @@ export async function getFplSquad(
 // ─── Replacement finder ─────────────────────────────────────────────────────
 
 /**
- * Who a selected player could be transferred out for.
+ * Who a selected player could be transferred out for — served to the browser
+ * by `app/api/fantasy/player-replace/route.ts`, one request per BAND.
  *
- * A SECOND EXPORTED FUNCTION RATHER THAN A WIDER `getFplSquad`, and that is
- * the whole reason the pitch does not flicker when you select someone.
- * `getFplSquad` is what the pitch awaits; folding this into it would make the
- * squad wait on a table that is only rendered when a player is selected, and
- * would re-run three FPL calls every time the selection changed.
+ * SEPARATE FROM `getFplSquad`, and that is the whole reason the pitch does not
+ * flicker when you select someone. `getFplSquad` is what the pitch awaits;
+ * folding this into it would make the squad wait on a table that is only
+ * rendered when a player is selected.
  *
  * IT MAKES NO FPL CALL AT ALL. Everything it needs about the manager — bank,
  * the fifteen ids, their prices and club codes — is already in the assembled
- * `FplSquad` it is handed. What is left is one read of our own tables, which
- * is why this can sit behind `cacheLife("max")` while the squad around it
- * cannot: the candidate list for "GKP under £5.5m in GW3" is the same list for
- * every manager on the site.
+ * `FplSquad` it is handed. What is left is one read of our own tables per
+ * band, behind `cacheLife("max")`.
+ *
+ *
+ * THE WHOLE BAND, NOT A PAGE — AND THAT REVERSES 0124 ON THE CLIENT SIDE ONLY.
+ *
+ * 0124 paged the bands in SQL so the browser held twenty rows at a time, which
+ * forced every header click and every "load more" into a round trip. Now each
+ * band arrives complete (`REPLACEMENT_POOL_LIMIT` is a ceiling no position
+ * reaches), and the table sorts and reveals batches in memory. The RPC's
+ * paging parameters are still there for the other callers; this one just asks
+ * for a limit nothing hits.
+ *
+ * THE FIFTEEN ARE EXCLUDED HERE, IN JS, NOT IN THE RPC. Passed to SQL, the
+ * squad's ids are part of the `"use cache"` key, so every manager's band is its
+ * own entry. Left out, the key is (position, price window, gameweek) — the same
+ * entry for every manager selling a £6.5m midfielder with £0.3m in the bank.
+ * Filtering fifteen ids out of a hundred rows in memory is free by comparison.
+ *
+ * AND IT IS WHAT MAKES THE BASELINE FREE. The outgoing player is always at or
+ * under his own budget and always in his own position, so he is IN the
+ * unfiltered affordable result. He is picked out of it by id before the
+ * squad is removed — one RPC where there used to be a separate baseline call.
  */
+
+/**
+ * How many rows a band may ask the RPC for.
+ *
+ * A CEILING, NOT A PAGE SIZE. The largest position pool in the game is about
+ * 295 midfielders, so no band reaches this; it exists because the RPC pages on
+ * `rn <= offset + limit` and a null limit returns nothing. Also comfortably
+ * under PostgREST's default 1000-row cap, which would truncate silently.
+ */
+const REPLACEMENT_POOL_LIMIT = 500;
 export interface FplCandidate extends FplCandidateRow {
   /**
-   * This gameweek and the next two, exactly as the pitch card draws them.
+   * The `FIXTURE_RUN_LENGTH` (five) gameweeks after the one being viewed,
+   * trimmed to gameweeks the season has — see `decorate`.
    *
    * The RPC returns a SINGLE next fixture (`next_opponent` and friends), which
    * is enough for a squad card sitting beside a pitch and not enough here: a
@@ -931,28 +956,39 @@ export interface FplCandidate extends FplCandidateRow {
    * never has to reach outside the row it is drawing.
    */
   isClubBlocked: boolean;
+  /**
+   * What he scored in the gameweek being VIEWED (live total plus projected
+   * bonus while it is in play), or null when there is no live scoring to read
+   * — before the first kickoff, or a live-feed outage. 0 means he played no
+   * part, which is a fact, not an absence.
+   *
+   * Joined from the cached per-gameweek live payload the pitch already reads,
+   * so it costs no request and is correct for the viewed gameweek — unlike
+   * `raw_fpl_elements.event_points`, which is FPL's CURRENT gameweek.
+   */
+  gw_points: number | null;
 }
 
 /**
- * One band's worth of rows, and the shape of the band they came out of.
+ * Every candidate in one band, and the shape of the band.
  *
- * `total`, `priceMin` and `priceMax` describe every candidate that matched —
- * not the page. The band heading says "84 midfielders · £4.5m – £8.0m" above a
- * table showing twenty of them, and computing that from the twenty would make
- * it a different, wrong sentence on every "load more".
+ * `total`, `priceMin` and `priceMax` are computed from `rows`, which is now the
+ * WHOLE band rather than a page of it — so they are exact, and they do not move
+ * when the table re-sorts or reveals another batch.
+ *
+ * Rows arrive in the RPC's default order (total points, best first). Any other
+ * order is the table's job.
  */
-export interface FplCandidatePage {
+export interface FplCandidateBand {
   rows: FplCandidate[];
   total: number;
+  /** Cheapest and dearest in the band. Null when it is empty. */
   priceMin: number | null;
   priceMax: number | null;
-  /** The sort these rows are in, echoed back so the header can show it. */
-  sort: ReplacementSort;
-  /** Rows before these ones. 0 for a first page. */
-  offset: number;
 }
 
-export interface FplReplacements {
+/** `band=affordable` — the band, plus everything the panel header needs. */
+export interface FplAffordableReplacements {
   /** The squad row, for the header strip — carries captaincy, live points and
    *  the pick position that a candidate row knows nothing about. */
   outgoing: FplSquadPlayer;
@@ -964,32 +1000,17 @@ export interface FplReplacements {
    * series. `FplSquadPlayer` has none of those: it comes from
    * `get_fpl_players_by_element_ids`, which predates them.
    *
-   * So he is deliberately NOT excluded from his own candidate query, and is
-   * picked back out of the results here. He is always in them: the budget is
-   * his own price plus the bank, so he can always afford himself, and he is
-   * trivially in his own position. Null only if the ingest lost him between
-   * the squad read and this one.
+   * Picked out of the affordable result rather than fetched on its own: the
+   * budget is his own price plus the bank, so he can always afford himself.
+   * Null only if the ingest lost him between the squad read and this one.
    */
   outgoingRow: FplCandidate | null;
   /** In the bank, £m. */
   bank: number;
   /** `outgoing.price + bank`. An ESTIMATE — see `budgetIsOptimistic`. */
   budget: number;
-  /** The chosen rung of the ladder: 0.1, 0.2 or 0.5. */
-  stretchStep: StretchStep;
-  /** `budget + stretchStep`. */
-  stretchCeiling: number;
-  /**
-   * At or under `budget` — THE FIRST PAGE OF THEM, in the default sort.
-   *
-   * A page rather than the list, since 0124. `total` is what the heading
-   * counts and what tells the button whether there is more; the rows are the
-   * twenty the reader can actually see. Later pages, and every re-sort, come
-   * back through `getFplReplacementBand` on their own.
-   */
-  affordable: FplCandidatePage;
-  /** Above `budget`, at or under `stretchCeiling`. Usually a handful. */
-  stretch: FplCandidatePage;
+  /** At or under `budget`, the fifteen removed. */
+  band: FplCandidateBand;
   /**
    * Clubs that already have three of the squad, so a fourth would be illegal.
    * The outgoing player's own club is never in here: selling him frees a slot.
@@ -1010,6 +1031,24 @@ export interface FplReplacements {
    * states the assumption instead.
    */
   budgetIsOptimistic: boolean;
+}
+
+/**
+ * `band=stretch&st=…` — one rung of the reach ladder.
+ *
+ * ITS OWN REQUEST, PER RUNG. The affordable band does not change when the
+ * reader moves the reach toggle, so it is not re-sent; only this one is, and
+ * the client keeps each rung it has already seen.
+ */
+export interface FplStretchReplacements {
+  /** Echoed so the band copy cannot disagree with the request it answers. */
+  budget: number;
+  /** The rung asked for: 0.1, 0.2 or 0.5. */
+  stretchStep: StretchStep;
+  /** `budget + stretchStep`. */
+  stretchCeiling: number;
+  /** Above `budget`, at or under `stretchCeiling`, the fifteen removed. */
+  band: FplCandidateBand;
 }
 
 /** £m arithmetic in tenths, so 5.6 + 0.3 is 5.9 and not 5.899999999999999. */
@@ -1075,7 +1114,7 @@ interface FplReplacementContext {
   /** `budget + stretchStep`. */
   ceiling: number;
   stretchStep: StretchStep;
-  /** All FIFTEEN — see the note in `bandFilter`. */
+  /** All FIFTEEN, the outgoing player included — removed in JS by `toBand`. */
   excludeElementIds: number[];
   /**
    * The `FIXTURE_RUN_LENGTH` gameweeks AFTER the one being viewed: the pill
@@ -1085,17 +1124,21 @@ interface FplReplacementContext {
   events: number[];
   /** The gameweek being VIEWED — the series stop there, not at today. */
   maxEvent: number;
+  /** The same gameweek as an event, for its live scoring (`gw_points`). */
+  gameweek: FplEvent;
   blockedClubCodes: number[];
 }
 
 /**
- * `stretchStep` DEFAULTS, and that is for the dossier's benefit.
+ * `stretchStep` DEFAULTS, and that is for the benefit of the callers that never
+ * read the ceiling.
  *
- * Every replacement caller passes one explicitly. `getFplPlayerDossier` reads
- * nothing that depends on it — it wants the position, the event window and the
- * two rejections below, and never looks at `budget` or `ceiling`. Passing
- * `DEFAULT_STRETCH` from there would put a meaningless argument at a call site
- * and invite the next reader to wonder which rung the dossier is showing.
+ * Only `getFplStretchReplacements` passes one. `getFplPlayerDossier` and
+ * `getFplAffordableReplacements` read nothing that depends on it — they want
+ * the position, the budget, the event window and the two rejections below, and
+ * never look at `ceiling`. Passing `DEFAULT_STRETCH` from there would put a
+ * meaningless argument at a call site and invite the next reader to wonder
+ * which rung they are showing.
  */
 function replacementContext(
   squad: FplSquad,
@@ -1156,43 +1199,24 @@ function replacementContext(
       (_, i) => squad.gameweek.id + 1 + i,
     ),
     maxEvent: squad.gameweek.id,
+    gameweek: squad.gameweek,
     blockedClubCodes,
   };
 }
 
-/**
- * The price window each band asks the RPC for.
- *
- * THE FLOOR IS EXCLUSIVE AND THE CEILING IS INCLUSIVE, so the two bands tile:
- * a player at exactly the budget is affordable, and is therefore not also the
- * cheapest thing the stretch band offers. Under the old whole-list fetch this
- * was a `<=` in a loop over rows already in hand; under paging it is the
- * difference between eighty distinct candidates and eighty-one with one of
- * them listed twice.
- *
- * ALL FIFTEEN ARE EXCLUDED, THE OUTGOING PLAYER INCLUDED. He used to be left
- * in the query so his own row could be picked back out as the baseline, which
- * only worked while the result held every candidate: paged, he can sit on page
- * four, and he would meanwhile take up a slot in a page of suggestions and add
- * one to the count above it. He is fetched by id instead.
- */
-function bandFilter(
-  ctx: FplReplacementContext,
-  band: ReplacementBand,
-): { minPrice: number | null; maxPrice: number } {
-  return band === "affordable"
-    ? { minPrice: null, maxPrice: ctx.budget }
-    : { minPrice: ctx.budget, maxPrice: ctx.ceiling };
-}
-
-/** RPC rows + the fixture pills + the three-per-club flag. */
+/** RPC rows + the fixture pills + the three-per-club flag + GW points. */
 function decorate(
   rows: FplCandidateRow[],
   ctx: FplReplacementContext,
   ticker: Awaited<ReturnType<typeof getFplFixtureTicker>>,
+  live: FplLivePlayerPoints[],
 ): FplCandidate[] {
   const blocked = new Set(ctx.blockedClubCodes);
   const fixturesByClub = groupFixturesByClub(ticker);
+  // An empty list means no scoring to read (not started, or the feed is down),
+  // so every row gets null rather than a misleading 0.
+  const liveByElement =
+    live.length > 0 ? new Map(live.map((l) => [l.element, l])) : null;
 
   // THE WINDOW IS TRIMMED TO GAMEWEEKS THAT EXIST, and that is not fussiness:
   // a five-long run reaches past GW38 from GW34 onwards, and
@@ -1212,48 +1236,71 @@ function decorate(
     ...row,
     fixtures: fixturesForClub(fixturesByClub, row.fpl_team_code, events),
     isClubBlocked: blocked.has(row.fpl_team_code),
+    gw_points: liveByElement
+      ? (() => {
+          const l = liveByElement.get(row.fpl_element_id);
+          return l ? livePoints(l) : 0;
+        })()
+      : null,
   }));
 }
 
-async function fetchBand(
+/**
+ * Every candidate in a price window, decorated, with the squad STILL IN IT.
+ *
+ * THE FLOOR IS EXCLUSIVE AND THE CEILING IS INCLUSIVE, so the two bands tile:
+ * a player at exactly the budget is affordable, and is therefore not also the
+ * cheapest thing the stretch band offers.
+ *
+ * NO EXCLUSIONS ARE SENT, ON PURPOSE — see the note at the top of this
+ * section. Without them the cache key is the same for every manager asking
+ * about the same position, price window and gameweek. The caller removes the
+ * fifteen (and, for the affordable band, lifts the baseline out first).
+ */
+async function fetchPool(
   ctx: FplReplacementContext,
-  band: ReplacementBand,
-  sort: ReplacementSort,
-  offset: number,
-  limit: number,
-): Promise<FplCandidatePage> {
-  const { minPrice, maxPrice } = bandFilter(ctx, band);
-
+  minPrice: number | null,
+  maxPrice: number,
+): Promise<FplCandidate[]> {
   // In parallel with the ticker, which is twenty clubs regardless of how many
   // candidates come back and is already warm from the squad's own render.
-  const [page, ticker] = await Promise.all([
+  const [page, ticker, live] = await Promise.all([
     getFplReplacementCandidates({
       position: ctx.position,
       minPrice,
       maxPrice,
-      excludeElementIds: ctx.excludeElementIds,
       maxEvent: ctx.maxEvent,
-      // The window the `fixtures` sort key averages over — the same three
-      // gameweeks the pills draw, so ordering by the run matches what is on
-      // screen rather than being a second, invisible definition of it.
+      // The same window the pills draw. Only the RPC's `fixtures` sort key
+      // reads it, and nothing here sorts on that — but it is part of the cache
+      // key either way, and the identical window keeps every caller on it.
       eventFrom: ctx.events[0],
       eventTo: ctx.events[ctx.events.length - 1],
-      sort: sort.key,
-      direction: sort.direction,
-      limit,
-      offset,
+      limit: REPLACEMENT_POOL_LIMIT,
     }),
     getFplFixtureTicker(ctx.events[0], ctx.events[ctx.events.length - 1]),
+    // The same cache entry the pitch's own render warmed.
+    getLivePoints(ctx.gameweek),
   ]);
 
-  return {
-    rows: decorate(page.rows, ctx, ticker),
-    total: page.total,
-    priceMin: page.priceMin,
-    priceMax: page.priceMax,
-    sort,
-    offset,
-  };
+  return decorate(page.rows, ctx, ticker, live);
+}
+
+/** The fifteen removed, and the totals taken off what is left. */
+function toBand(
+  pool: FplCandidate[],
+  ctx: FplReplacementContext,
+): FplCandidateBand {
+  const squadIds = new Set(ctx.excludeElementIds);
+  const rows = pool.filter((r) => !squadIds.has(r.fpl_element_id));
+
+  let priceMin: number | null = null;
+  let priceMax: number | null = null;
+  for (const r of rows) {
+    if (priceMin === null || r.price < priceMin) priceMin = r.price;
+    if (priceMax === null || r.price > priceMax) priceMax = r.price;
+  }
+
+  return { rows, total: rows.length, priceMin, priceMax };
 }
 
 /**
@@ -1269,7 +1316,7 @@ async function fetchBaseline(
   ctx: FplReplacementContext,
   elementId: number,
 ): Promise<FplCandidate | null> {
-  const [page, ticker] = await Promise.all([
+  const [page, ticker, live] = await Promise.all([
     getFplReplacementCandidates({
       position: ctx.position,
       elementIds: [elementId],
@@ -1279,87 +1326,65 @@ async function fetchBaseline(
       limit: 1,
     }),
     getFplFixtureTicker(ctx.events[0], ctx.events[ctx.events.length - 1]),
+    getLivePoints(ctx.gameweek),
   ]);
 
-  return decorate(page.rows, ctx, ticker)[0] ?? null;
+  return decorate(page.rows, ctx, ticker, live)[0] ?? null;
 }
 
 /**
- * The first page of both bands, the baseline, and the budget they sit under.
+ * Every player the manager can afford for this one, the baseline, and the
+ * budget they sit under. `null` when the id is not one of the fifteen, or is a
+ * pick our ingest has never met — the route checks `isKnown` first so it can
+ * tell those apart.
  *
- * WHAT CHANGED IN 0124: this used to return every candidate in both bands and
- * leave the table to sort and slice them. It now returns twenty rows per band
- * in the default sort, with the totals beside them; the table asks
- * `getFplReplacementBand` for anything else. The rest — the budget, the
- * three-per-club rule, the optimistic-budget flag — is unmoved.
- *
- * IT STILL MAKES NO FPL CALL. Everything it needs about the manager is already
- * in the assembled `FplSquad` it is handed; what is left is reads of our own
- * tables, which is why these sit behind `cacheLife("max")` while the squad
- * around them cannot.
+ * ONE RPC. The baseline is lifted out of the same result the band comes from
+ * (see the note at the top of this section), so where this used to be three
+ * reads — baseline, first affordable page, first stretch page — it is one.
  */
-export async function getFplReplacements(
+export async function getFplAffordableReplacements(
   squad: FplSquad,
   elementId: number,
-  stretchStep: StretchStep = DEFAULT_STRETCH,
-): Promise<FplReplacements | null> {
-  const ctx = replacementContext(squad, elementId, stretchStep);
+): Promise<FplAffordableReplacements | null> {
+  // `stretchStep` omitted: nothing here reads the ceiling.
+  const ctx = replacementContext(squad, elementId);
   if (!ctx) return null;
 
-  const [outgoingRow, affordable, stretch] = await Promise.all([
-    fetchBaseline(ctx, elementId),
-    fetchBand(ctx, "affordable", DEFAULT_REPLACEMENT_SORT, 0, REPLACEMENT_PAGE_SIZE),
-    fetchBand(ctx, "stretch", DEFAULT_REPLACEMENT_SORT, 0, REPLACEMENT_PAGE_SIZE),
-  ]);
+  const pool = await fetchPool(ctx, null, ctx.budget);
+  const outgoingRow = pool.find((r) => r.fpl_element_id === elementId) ?? null;
 
   return {
     outgoing: ctx.outgoing,
     outgoingRow,
     bank: ctx.bank,
     budget: ctx.budget,
-    stretchStep: ctx.stretchStep,
-    stretchCeiling: ctx.ceiling,
-    affordable,
-    stretch,
+    band: toBand(pool, ctx),
     blockedClubCodes: ctx.blockedClubCodes,
     budgetIsOptimistic: (outgoingRow?.cost_change_start ?? 0) > 0,
   };
 }
 
 /**
- * One page of ONE band — the next twenty, or the first twenty in a new sort.
- *
- * Every "load more" click and every column header click lands here. The squad
- * is re-derived by the caller from the session rather than accepted from the
- * client (see the action), so the only things a request really chooses are
- * which band, which order, and how far in.
- *
- * `offset` IS CLAMPED AND `limit` IS CAPPED, because both arrive from a public
- * endpoint. A negative offset would make the RPC's `rn > $offset` window match
- * rows it has already served, and an unbounded limit would turn paging back
- * into the whole-list fetch this replaced.
+ * Every player one rung of the reach ladder brings into range: above the
+ * budget, at or under `budget + stretchStep`. `null` on the same terms as
+ * `getFplAffordableReplacements`.
  */
-export async function getFplReplacementBand(
+export async function getFplStretchReplacements(
   squad: FplSquad,
   elementId: number,
-  stretchStep: StretchStep,
-  band: ReplacementBand,
-  sort: ReplacementSort,
-  offset: number,
-  limit: number = REPLACEMENT_PAGE_SIZE,
-): Promise<FplCandidatePage | null> {
+  stretchStep: StretchStep = DEFAULT_STRETCH,
+): Promise<FplStretchReplacements | null> {
   const ctx = replacementContext(squad, elementId, stretchStep);
   if (!ctx) return null;
 
-  return fetchBand(
-    ctx,
-    band,
-    sort,
-    Number.isFinite(offset) ? Math.max(0, Math.trunc(offset)) : 0,
-    Number.isFinite(limit)
-      ? Math.min(REPLACEMENT_PAGE_SIZE, Math.max(1, Math.trunc(limit)))
-      : REPLACEMENT_PAGE_SIZE,
-  );
+  const pool = await fetchPool(ctx, ctx.budget, ctx.ceiling);
+
+  return {
+    budget: ctx.budget,
+    stretchStep: ctx.stretchStep,
+    stretchCeiling: ctx.ceiling,
+    band: toBand(pool, ctx),
+  };
 }
 
 // ─── The player dossier ─────────────────────────────────────────────────────
@@ -1371,11 +1396,11 @@ export async function getFplReplacementBand(
  * that answers "should he stay or should he go" BEFORE anyone asks for a list
  * of replacements. See FPL_PLAYER_DOSSIER_PLAN.md.
  *
- * IT IS DELIBERATELY A THIRD OF `getFplReplacements`. That function fetches the
- * baseline row AND both bands AND the totals describing them; this one fetches
- * the baseline row and stops. Most selections are someone poking at their own
- * squad rather than committing to a transfer, and those should not pay for two
- * band queries nobody reads. The bands are the button's job now.
+ * IT IS DELIBERATELY SMALLER THAN THE REPLACEMENT BANDS. Those fetch every
+ * candidate in a price window; this fetches the one row, by id, and stops.
+ * Most selections are someone poking at their own squad rather than committing
+ * to a transfer, and those should not pay for band queries nobody reads. The
+ * bands are the button's job (`/api/fantasy/player-replace`).
  */
 export interface FplPlayerDossier {
   /**
@@ -1405,12 +1430,19 @@ export interface FplPlayerDossier {
    * GW7 ownership under a GW3 heading.
    */
   event: number;
+  /**
+   * Defensive-contribution POINTS this season up to `event`, or null for a
+   * goalkeeper (the category does not apply) or a player with no history yet.
+   * The row's `defensive_contribution` is the raw action count; this is what
+   * those actions scored.
+   */
+  defcon: FplDefconPoints | null;
 }
 
 /**
  * Assemble the dossier for one of the fifteen. `null` if he is not one.
  *
- * NO FPL API CALL, like `getFplReplacements`. Everything about the manager is
+ * NO FPL API CALL, like the replacement bands. Everything about the manager is
  * already on the `FplSquad` it is handed; what is left is two reads of our own
  * tables, both behind `cacheLife("max")` + `cacheTag("fpl")` and both already
  * warmed by the pitch's own render. The fixture ticker in particular is the
@@ -1439,8 +1471,14 @@ export async function getFplPlayerDossier(
   const ctx = replacementContext(squad, elementId);
   if (!ctx) return null;
 
-  const row = await fetchBaseline(ctx, elementId);
+  const [row, defcon] = await Promise.all([
+    fetchBaseline(ctx, elementId),
+    // Skipped outright for a keeper rather than asked and answered empty.
+    ctx.position === "GKP"
+      ? Promise.resolve(null)
+      : getFplDefconPoints(ctx.outgoing.fpl_code, ctx.maxEvent),
+  ]);
   if (!row) return null;
 
-  return { player: ctx.outgoing, row, event: ctx.maxEvent };
+  return { player: ctx.outgoing, row, event: ctx.maxEvent, defcon };
 }

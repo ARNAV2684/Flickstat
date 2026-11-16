@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { useIsDesktop } from "@/components/ui/use-media-query";
@@ -8,12 +9,12 @@ import type { FplPlayerDossier } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 import { useFplSelection } from "../replacements/selection-context";
+import { parseGameweek } from "@/lib/utils/fpl-replacements";
+import { FplRailStats } from "../rail/rail-stats";
+import { FplSuggestedInBox } from "../rail/suggested-in";
+import { useAffordableBand } from "../replacements/affordable-cache";
 import { DOSSIER_STATUS_COPY, useDossierEntry } from "./dossier-context";
-import { FplDossierSection } from "./dossier-section";
 import { FplDossierSignals } from "./dossier-signals";
-import { FplDossierSlots } from "./dossier-slots";
-import { FplDossierWhere } from "./dossier-where";
-import { defaultMetricCell, dossierHeadline, dossierLayout } from "./metrics";
 import { FplSeeReplacementsButton } from "./see-replacements-button";
 
 /**
@@ -182,10 +183,30 @@ function Grabber({
   );
 }
 
-/** Everything we hold about him, in the order a phone should read it. */
+/**
+ * Everything worth knowing about him, in the order a phone should read it.
+ *
+ * THE DESKTOP RAIL'S CONTENT, SINCE PHASE 5 OF THE REVAMP: who he is, the
+ * facts chips, the four stat groups (Availability, Returns, Underlying,
+ * Market) with his next five, then "Suggested in". One component for the
+ * groups (`FplRailStats`) and one for the suggestions (`FplSuggestedInBox`),
+ * so a phone and a desktop describe one player the same way.
+ *
+ * The longer per-position dossier (the spine, the "where he plays" map, the
+ * set-piece slots) is still on his profile page, one tap away in the footer —
+ * the sheet answers "should I move him?", not "tell me everything".
+ *
+ * A "SUGGESTED IN" TAP OPENS THE HEAD-TO-HEAD as a layer over this sheet
+ * (`FplMobileCompare`); closing it lands back here.
+ */
 function SheetBody({ dossier }: { dossier: FplPlayerDossier }) {
   const { row } = dossier;
-  const { spine, block } = dossierLayout(row.position_short);
+  const searchParams = useSearchParams();
+  const band = useAffordableBand(
+    row.fpl_element_id,
+    parseGameweek(searchParams.get("gw")),
+  );
+  const { setCompare } = useFplSelection();
 
   return (
     <>
@@ -193,55 +214,21 @@ function SheetBody({ dossier }: { dossier: FplPlayerDossier }) {
 
       <FplDossierSignals dossier={dossier} />
 
-      {/* ── The trio ──
-          The three figures from the screenshots, and the only place on this
-          sheet where a number is bigger than its neighbours. They come from
-          the registry (`sheetHeadline`), so they are the same numbers the
-          spine states further down rather than a second calculation of them.
+      <div className="px-4 pb-4 pt-1">
+        <FplRailStats dossier={dossier} />
+      </div>
 
-          THREE ACROSS AT EVERY WIDTH. This sheet is never wider than a phone,
-          so there is no ladder to climb — the container queries that make the
-          desktop panel go two, three and five across are doing nothing in
-          here, and that is correct rather than wasteful. */}
-      <dl className="grid grid-cols-3 divide-x divide-text-primary/[0.06] border-y border-text-primary/[0.06]">
-        {dossierHeadline().map((metric) => (
-          <div key={metric.key} className="px-3 py-3 text-center" title={metric.title}>
-            <dt className="font-mono text-[10.5px] font-bold uppercase tracking-[1px] text-text-primary/35">
-              {metric.label}
-            </dt>
-            <dd className="mt-1.5 font-mono text-[19px] font-bold leading-none tabular-nums text-text-primary/90">
-              {metric.render
-                ? metric.render(dossier)
-                : defaultMetricCell(metric, dossier)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {/* ── The spine, one section per row ──
-          ONE COLUMN IS THE RIGHT ANSWER HERE, not a fallback — the same point
-          `player-dossier-panel.tsx` makes about a 390px handset, except that
-          here it is true at every width the sheet can ever have. The sections
-          are rendered by the same component the desktop panel uses, so a
-          metric added to the registry appears on both without anyone
-          remembering to add it twice. */}
-      {spine.map((section) => (
-        <FplDossierSection
-          key={section.key}
-          section={section}
-          dossier={dossier}
-        />
-      ))}
-
-      <FplDossierWhere zone={null} playerName={row.web_name} />
-
-      {block && (
-        <FplDossierSlots
-          section={block}
-          dossier={dossier}
+      <section
+        aria-label={`Suggested replacements for ${row.web_name}`}
+        className="border-t border-text-primary/[0.06] px-4 pb-5 pt-4"
+      >
+        <FplSuggestedInBox
+          band={band}
+          elementId={row.fpl_element_id}
           position={row.position_short}
+          onCompare={setCompare}
         />
-      )}
+      </section>
     </>
   );
 }

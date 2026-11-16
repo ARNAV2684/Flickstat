@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 import { clearFplManagerId, saveFplManagerId } from "@/lib/actions/fantasy";
 
 /**
@@ -140,6 +142,25 @@ export function ManagerIdForm({ current }: { current: number | null }) {
           Disconnect this team
         </button>
       )}
+
+      {/* Answers the two reasons someone stalls at this box: they don't know
+          where the number is, or they're not sure they should give it out. */}
+      <div className="mt-2 flex gap-2.5">
+        <ShieldCheck
+          aria-hidden
+          className="mt-0.5 h-4 w-4 shrink-0 text-text-primary/40"
+        />
+        <p className="text-[13px] leading-relaxed text-text-primary/45">
+          Your team ID is public: it&rsquo;s the number in your own FPL
+          address. We never ask for your FPL password.{" "}
+          <Link
+            href="/fantasy/fpl-team-id"
+            className="font-semibold text-text-primary/80 underline underline-offset-2 transition-colors hover:text-orange-500"
+          >
+            Where do I find my ID?
+          </Link>
+        </p>
+      </div>
     </form>
   );
 }

@@ -512,6 +512,7 @@ async function _getFplPlayerProfileCached(
       // A squad rule (three players per club) with no meaning on a page that
       // has no squad. False by construction, exactly as the compare band does.
       isClubBlocked: false,
+      gw_points: null,
     } as FplCandidate,
     event: lastFinished,
     history,

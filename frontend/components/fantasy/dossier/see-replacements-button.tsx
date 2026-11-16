@@ -59,29 +59,20 @@ export function FplSeeReplacementsButton({
       onClick={requestReplacements}
       aria-controls="replacements"
       aria-expanded={replacementsRequested}
-      aria-label={
-        replacementsRequested
-          ? `Replacements for ${playerName} are listed below`
-          : `See transfer replacements for ${playerName}`
-      }
+      aria-label={`See all replacement options for ${playerName}`}
       className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
         variant === "sheet"
           ? "min-h-[48px] px-4 py-3 text-[14px]"
           : "px-4 py-2.5 text-[13px]"
-      } ${
-        replacementsRequested
-          ? // Quieter once the table exists: it is no longer the thing to do
-            // next, it is a way back to something already on the page.
-            "border-text-primary/[0.08] text-text-primary/50 hover:border-text-primary/[0.14] hover:text-text-primary/80"
-          : "border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/[0.08] text-orange-500 hover:bg-orange-100 dark:hover:bg-orange-500/[0.14]"
-      }`}
+      } border-orange-200 bg-orange-50 text-orange-500 hover:bg-orange-100 dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]`}
     >
-      {replacementsRequested ? "Replacements below" : "See transfer replacements"}
-      {/* The arrow points at where the table appears, and on a phone that is
-          not "below" — the drawer comes in from the side (Phase 5). Until it
-          does, both surfaces scroll, so both point down. Revisit this glyph
-          with the drawer, not before. */}
-      <span aria-hidden="true">↓</span>
+      {/* ONE LABEL IN EVERY STATE NOW. "Replacements below" described the
+          table that used to open under the pitch; the list opens over the
+          page from the side (a drawer on a phone, the workspace on a
+          desktop), so the arrow points that way and a second press simply
+          opens it again. */}
+      See all replacement options
+      <span aria-hidden="true">→</span>
     </button>
   );
 
