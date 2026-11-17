@@ -25,7 +25,11 @@ import { FplDossierProvider } from "@/components/fantasy/dossier/dossier-context
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
 import { FplGameweekSwitcher } from "@/components/fantasy/fpl-gameweek-switcher";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
-import { FplPitch } from "@/components/fantasy/fpl-pitch";
+import {
+  FPL_PITCH_ASPECT,
+  FPL_PITCH_RATIO,
+  FplPitch,
+} from "@/components/fantasy/fpl-pitch";
 import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
 // import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
@@ -109,27 +113,27 @@ interface SearchParams {
  * The pitch's own width, as a CSS expression — used TWICE, and that is the
  * point.
  *
- * `(100dvh - 14rem) * 0.545` is the aspect ratio worked backwards: 0.545 is
- * W/H of the pitch box, so this is the width at which the whole thing — grass
- * plus bench band — fits the viewport without scrolling.
+ * `(100dvh - 14rem) * FPL_PITCH_RATIO` is the aspect ratio worked backwards:
+ * the ratio is W/H of the pitch box (~0.61, imported from the pitch so the two
+ * cannot drift), so this is the width at which the whole thing — grass plus
+ * bench band — fits the viewport without scrolling.
  *
- * 550px IS THE FLOOR AND IT IS ABOUT CARD SIZE. A five-man row fits five cards
- * at ~17.8% of the pitch each (see `rowGeometry`), and the name on each is
- * `clamp(7px, 1.9cqw, 12.5px)` sized off the PITCH — so pitch width is what
- * decides whether that card is 78px or 98px, and whether the name under the
- * photo is readable or a smudge. Below 550 a 3-5-2 stops being legible.
+ * 580px IS THE FLOOR AND IT IS ABOUT TYPE SIZE. From a 570px pitch up the
+ * cards' type is `clamp(12px, 2.1cqw, 14px)` — the house 12px floor — and 580
+ * is where `2.1cqw` itself reaches it, so names, fixture codes and bench labels
+ * are all ≥12px without the clamp doing the work. It was 550, where names came
+ * out at 10.45px. It cannot go much higher: at a 1280px viewport the aside
+ * (220), this, the rail's 360 floor, two gaps and the page padding leave 588.
  *
- * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the same height-fitted term as
- * before: `(100dvh - 14rem) * 0.545` is the width whose derived HEIGHT fills
- * what is left under the header, so growing through it never costs more
- * scrolling than the pitch already needs. It only exceeds the floor above
- * ~1230px of viewport height, so on a laptop the pitch is 550px and ~1009px
- * tall — taller than the fold, and scrolling to the bench is the accepted
- * price of legible cards. On a tall monitor it opens up on its own.
+ * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. The
+ * pitch is shorter than it was (400:655, down from 400:748 — the boards' strip
+ * went and the rows were refitted to the cards), so on a 900px-tall laptop it
+ * is 580 wide and ~950 tall, and it opens up past the floor from ~1170px of
+ * viewport height.
  *
  * 720px CAPS IT, and that cap protects the PLAYER RAIL rather than the pitch:
  * this column is subtracted from the page before the rail beside it gets
- * anything, and the rail needs its 360px floor for the 2×2 stat groups. 0.545 is 400/734 and must track the pitch's aspect ratio.
+ * anything.
  *
  * THE GRID TRACK USES THE SAME EXPRESSION, so the column is exactly as wide as
  * the pitch inside it and the dossier absorbs everything else. Giving the
@@ -155,7 +159,7 @@ interface SearchParams {
  * collapsed into one implicit column with the pitch full width and the panels
  * stacked below it.
  */
-const PITCH_W = "min(720px, max(550px, calc((100dvh - 14rem) * 0.545)))";
+const PITCH_W = `min(720px, max(580px, calc((100dvh - 14rem) * ${FPL_PITCH_RATIO.toFixed(4)})))`;
 
 /**
  * Below `lg` the tracks stack and the pitch is capped and centred like any
@@ -478,7 +482,7 @@ function SquadFallback() {
         <div className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
           <div
             className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
-            style={{ aspectRatio: "400 / 734" }}
+            style={{ aspectRatio: FPL_PITCH_ASPECT }}
           />
         </div>
         <div className={`hidden lg:block ${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>
