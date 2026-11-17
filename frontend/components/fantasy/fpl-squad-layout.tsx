@@ -36,20 +36,20 @@ import { FplCardSelect } from "./replacements/fpl-card-select";
 /**
  * Fractions of the field's height, goal line (0) to halfway (1).
  *
- * FITTED TO THE CARDS, AND TIED TO `PITCH_H` IN `fpl-pitch.tsx`. The field is
- * 483 viewBox units deep and a card is up to ~109 tall (0.27 of the 400-unit
- * width, at the 12px type floor with a points band). So the keeper's centre
- * sits 60 units under the goal line — his card starts just below it, leaving
- * the goal visible — the rows are 121 units apart, and the strikers' cards end
- * a few units above the halfway line. The keeper used to sit at 0.07 because a
- * 46-unit strip above the goal line held the top half of his card; that strip
- * is gone.
+ * THE MOCK'S ROWS, AND TIED TO `PITCH_H` IN `fpl-pitch.tsx`. In
+ * `docs/design/fantasy-sharp-mock.html` the rows stand at 12.6 / 31.6 / 50.6 /
+ * 69.6% of the 10:11 box; these are the same four lines as fractions of the
+ * field (3.4%–78.2% of the box). That is 83.6 viewBox units between rows for a
+ * card ~73 tall (17% wide, 16:9.4 photo, name and fixtures at the 12px floor),
+ * the keeper's card starting just under the goal line and the strikers' ending
+ * on the halfway line. The keeper used to sit at 0.07 because a 46-unit strip
+ * above the goal line held the top half of his card; that strip is gone.
  */
 const ROW_DEPTH: Record<string, number> = {
-  GKP: 0.124,
-  DEF: 0.375,
-  MID: 0.625,
-  FWD: 0.876,
+  GKP: 0.123,
+  DEF: 0.377,
+  MID: 0.631,
+  FWD: 0.885,
 };
 
 const ROW_ORDER = ["GKP", "DEF", "MID", "FWD"] as const;
@@ -62,8 +62,12 @@ function rowTop(position: string): number {
 
 /* ── Row geometry ── all values are % of the pitch BOX's width ── */
 
-/** The card size every row wants. Bigger only makes a lone striker a poster. */
-const MAX_CARD = 19;
+/**
+ * The card size every row wants — the mock's 17%. It was 19, and on a 10:11
+ * pitch a 19% card is too tall for the row gaps. A row of five fits at 17%
+ * as well (its `fit` is 17.8), so every row is now exactly the same size.
+ */
+const MAX_CARD = 17;
 /** The closest two neighbours may sit. Air, not margin. */
 const GUTTER = 1.2;
 /** Breathing room inside the touchline, so a card never sits on the paint. */
@@ -265,14 +269,23 @@ export function FplSquadBench({
       : `${ordinalFor(i)} · ${p.position_short}`;
 
   return (
-    <div className="flex h-full items-center justify-around gap-[1%] px-[2%]">
+    // 17.9% of the band is 17% of the pitch — the same width as a card on the
+    // grass, as in the mock, so the bench does not read as a different object.
+    //
+    // BOTTOM-ALIGNED, so the slack in the band sits above the cards — under
+    // the "Bench" sign that straddles the band's top edge (see `FplPitch`).
+    <div className="flex h-full items-end justify-around pb-[0.4%]">
       {bench.map((p, i) => (
-        <div key={p.fpl_element_id} className="flex w-[21%] flex-col items-center gap-[0.35em]">
+        <div key={p.fpl_element_id} className="relative w-[17.9%]">
           <span
+            // JUST INSIDE THE CARD'S TOP EDGE: a 10:11 pitch's bench band has
+            // no room for a row of labels above the cards, and a label riding
+            // higher (the mock's) runs into the "Bench" sign beside it.
+            //
             // 12px from a 570px pitch up — the house floor, which the
             // `cqw` size (7.7px at a 550px pitch) used to break. Below that the
             // pitch is a phone's and scales as before; see fpl-player-card.tsx.
-            className="whitespace-nowrap font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/55 @min-[570px]:text-[12px] @min-[570px]:tracking-[0.06em] @min-[570px]:text-text-primary/70"
+            className="absolute left-1/2 top-0 z-30 -translate-x-1/2 -translate-y-[15%] whitespace-nowrap rounded-full border border-text-primary/[0.12] bg-bg-elevated px-[0.6em] font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase leading-[1.45] tracking-[0.12em] text-text-primary/55 @min-[570px]:text-[12px] @min-[570px]:tracking-[0.06em] @min-[570px]:text-text-primary/70"
             title={
               i === 0 && p.position_short === "GKP"
                 ? "Only replaces your goalkeeper"

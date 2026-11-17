@@ -98,8 +98,16 @@ const FLAG_CLASS =
   "absolute right-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full px-1.5 font-mono text-[12px] font-black leading-none tabular-nums text-greys-950 ring-1 ring-bg-card";
 
 /**
- * What this player has scored, as a solid band between the name and the
- * fixtures.
+ * What this player has scored, as a badge on the photo's bottom-right corner.
+ *
+ * A BADGE NOW, NOT A BAND (November 2026). The pitch went to 10:11, after
+ * `docs/design/fantasy-sharp-mock.html`, and at that height a card has no room
+ * for a full-width row between the name and the fixtures — so the score moved
+ * onto the photo, where the mock puts it. Some of the reasoning below was
+ * written for the band and is kept because it still holds: the livery, the
+ * dash for "not yet", the multiplier. What no longer applies is the band's
+ * geometry — a badge takes no height, so pending and scored cards cannot be
+ * ragged whatever either renders.
  *
  * IN FPL'S OWN LIVERY — `--color-epl-green` under `--color-epl-purple`. This is
  * the only place on the card that uses those two, and that exclusivity is the
@@ -167,18 +175,16 @@ const FLAG_CLASS =
  * multiplier 0 and are floored at 1 — their points are real, they just are not
  * counted, and rendering a bench full of zeroes would say the wrong thing.
  */
-/* ── The band's geometry ──
-   SHARED BY BOTH STATES, AND THAT IS THE POINT. Every dimension that decides
-   the band's height lives here, so the scored band and the pending one cannot
-   drift apart. When they were separate, a player yet to kick off rendered no
-   band at all and his card came out shorter than his neighbours' — which on a
-   pitch of fifteen shows up as a ragged row, not as a missing score. Only
-   colour differs between the two; if you add padding or change the type size,
-   do it here or the raggedness comes straight back. */
-const BAND_BASE =
-  "flex w-full items-center justify-center py-[0.4em] font-mono text-[1em] font-black leading-none tabular-nums";
+/* ── The badge's geometry ──
+   SHARED BY BOTH STATES, so the scored badge and the pending one sit in the
+   same place at the same size. FIXED PIXELS, LIKE THE ARMBAND AND THE FLAG, for
+   their reason: sized off the card's `cqw` root it would fall under 12px on a
+   small pitch. On a narrow pitch (a phone's) the photo is only ~40px tall, so
+   the badge drops to 16px there or it would collide with the flag above it. */
+const BADGE_BASE =
+  "absolute bottom-[0.35em] right-[0.35em] z-10 inline-flex h-5 min-w-6 items-center justify-center rounded-[5px] px-1 font-mono text-[12px] font-black leading-none tabular-nums @max-[470px]:h-4 @max-[470px]:min-w-5 @max-[470px]:text-[11px]";
 
-function PointsBand({ player }: { player: FplSquadPlayer }) {
+function PointsBadge({ player }: { player: FplSquadPlayer }) {
   const live = player.live;
 
   // TWO DIFFERENT PENDINGS, ONE APPEARANCE. Either this player's match has not
@@ -190,14 +196,14 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
   // "he plays on Monday" when something looks wrong.
   if (!live || !player.hasKickedOff) {
     return (
-      <div
+      <span
         title={live ? "Match hasn't kicked off" : "No score from FPL yet"}
-        className={`${BAND_BASE} bg-text-primary/[0.05] text-text-primary/30`}
+        className={`${BADGE_BASE} bg-bg-card/90 text-text-primary/45 ring-1 ring-text-primary/[0.12]`}
       >
         {/* The em dash matches `fpl-fixture-pill`'s blank-gameweek cell — one
             "nothing here" glyph on one card. The tooltip carries which. */}
         —
-      </div>
+      </span>
     );
   }
 
@@ -212,12 +218,7 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
     .join(", ");
 
   return (
-    // FULL-BLEED, so the band is squared off against the card's own edges and
-    // needs no radius of its own — the card clips it (`overflow-hidden`), which
-    // is also what stops it poking out of the rounded corners. No wrapper and
-    // no horizontal padding: any inset here would leave a sliver of card either
-    // side and turn the rectangle back into a floating chip.
-    <div
+    <span
       title={
         !live.played
           ? "Yet to play"
@@ -232,15 +233,12 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
               .filter(Boolean)
               .join(" · ")
       }
-      className={`${BAND_BASE} bg-epl-green text-epl-purple ${
-        // `ring-inset`, because a band flush to the card edge has no room for
-        // an outward ring — it would be clipped on both sides and read as two
-        // stray marks rather than an outline.
-        projected ? "ring-1 ring-inset ring-orange-500" : ""
+      className={`${BADGE_BASE} bg-epl-green text-epl-purple ${
+        projected ? "ring-1 ring-orange-500" : ""
       }`}
     >
       {total}
-    </div>
+    </span>
   );
 }
 
@@ -312,7 +310,10 @@ export function FplPlayerCard({
   const card = (
     <div
       // The one size everything else is derived from.
-      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 text-[clamp(7px,1.9cqw,12.5px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
+      // From a 570px pitch up (the desktop team page) the floor is the house
+      // 12px: `1.9cqw` was 10.45px at the old 550px pitch. Below 570 the pitch
+      // is a phone's or a thumbnail's and keeps scaling down with it.
+      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 text-[clamp(7px,1.9cqw,12.5px)] @min-[570px]:text-[clamp(12px,2.1cqw,14px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
       style={club ? ({ "--fpl-club": club } as CSSProperties) : undefined}
     >
       {club && (
@@ -333,7 +334,7 @@ export function FplPlayerCard({
         <div
           // The grey only appears where there is no club colour to sit on —
           // over the wash it would mute the very thing it is there to show.
-          className={`relative flex aspect-5/4 w-full items-end justify-center overflow-hidden ${
+          className={`relative flex aspect-[16/9.4] w-full items-end justify-center overflow-hidden @max-[470px]:aspect-[16/11] ${
             club ? "" : "bg-text-primary/[0.05]"
           }`}
         >
@@ -372,13 +373,12 @@ export function FplPlayerCard({
             </span>
           )}
 
+          {showPoints && <PointsBadge player={player} />}
         </div>
 
         <div className="truncate px-[0.4em] py-[0.45em] text-center font-semibold leading-none text-text-primary/85">
           {player.web_name}
         </div>
-
-        {showPoints && <PointsBand player={player} />}
 
         <FplFixturePill fixtures={player.fixtures} />
       </div>

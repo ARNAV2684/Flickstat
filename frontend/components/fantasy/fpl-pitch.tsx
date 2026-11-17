@@ -64,29 +64,31 @@ import type { ReactNode } from "react";
    push the halfway line down into the bench. */
 const W = 400;
 /**
- * SHORTER THAN IT WAS (600), AND THE NUMBER IS THE CARDS', NOT THE PAINT'S.
+ * THE BOX IS 10:11 — 400 × 440, bench included — the proportions of
+ * `docs/design/fantasy-sharp-mock.html`, and every height below is that
+ * mock's split of it: grass from 3.4% to 78.2%, the bench band from 79.3% to
+ * 98.6%.
  *
- * The field is exactly as deep as four rows of cards need: half a card above
- * the keeper, three row gaps, half a card under the strikers. A card is about
- * 0.27 of the pitch's width tall at its largest — photo (0.8 of a 19%-wide
- * card) plus name, points band and fixture strip at the 12px floor — so a row
- * gap of 121 units leaves ~12 units of air at the desktop floor width. The
- * rows themselves are placed in `fpl-squad-layout.tsx`; change one and check
- * the other.
+ * IT ONLY FITS BECAUSE THE CARDS ARE THE MOCK'S SHAPE TOO. A card is 17% of
+ * the width with a 16:9.4 photo and its points as a badge on the photo, about
+ * 0.18 of the pitch's width tall; the old card (5:4 photo, points as a band)
+ * was 0.27 and needed a 400:655 box. Four rows sit 83.6 units apart (the
+ * mock's 19% of the box), placed in `fpl-squad-layout.tsx` — change the card,
+ * the rows or these numbers and check the other two.
  *
  * Shorter is what pays for wider: the page sizes the pitch's width off the
  * viewport's height (`PITCH_W`), so a squatter box is a wider one on the same
  * screen, and the cards' `cqw` type grows with it.
  */
-const PITCH_H = 503;
+const PITCH_H = 344;
 const P = 10; // touchline inset
 /**
- * The goal line. 20 units is the goal's depth and a few units of air — the
- * 46-unit strip that used to sit here held two advertising boards, and with
- * them gone the keeper's card starts just under the goal line instead of
- * covering the goal.
+ * The goal line, 3.4% of the box down. Enough for the goal's depth and a few
+ * units of air — the 46-unit strip that used to sit here held two advertising
+ * boards, and with them gone the keeper's card starts just under the goal line
+ * instead of covering the goal.
  */
-const TOP = 20;
+const TOP = 15;
 const BOT = 3; // halfway inset, so that line's stroke isn't sliced by the band
 const fW = W - P * 2;
 const fH = PITCH_H - BOT - TOP;
@@ -101,16 +103,17 @@ const fH = PITCH_H - BOT - TOP;
    that would go under it, and they are the only thing telling you this is a
    HALF pitch rather than a small whole one. So the band clears them by
    BAND_GAP and the pitch stays legible. */
-const BAND_GAP = 6;
+const BAND_GAP = 5;
 const BAND_Y = PITCH_H + BAND_GAP;
-// Holds a bench card (21% of the band) at the 12px type floor, its order label
-// above it, and the half of the "Bench" sign that hangs inside.
-const BAND_H = 140;
+// Holds a bench card (17% of the box, the pitch's card width) at the 12px
+// type floor. Its order label rides on the card's top edge rather than above
+// it, as in the mock — there is no room for a separate row.
+const BAND_H = 85;
 const BAND_R = 12;
 const H = BAND_Y + BAND_H + 6;
 
 const GOAL_W = fW * 0.28;
-const GOAL_D = 12;
+const GOAL_D = 8;
 const GOAL_X = W / 2 - GOAL_W / 2;
 const GOAL_Y = TOP - GOAL_D;
 
@@ -152,7 +155,7 @@ const MOW_DIVISIONS = 12;
 
 /** The box's shape, as a CSS `aspect-ratio` — for skeletons that reserve it. */
 export const FPL_PITCH_ASPECT = `${W} / ${H}`;
-/** Width over height (~0.61) — what the team page sizes the pitch's width by. */
+/** Width over height (10/11) — what the team page sizes the pitch's width by. */
 export const FPL_PITCH_RATIO = W / H;
 
 /**
@@ -324,11 +327,16 @@ export function FplPitch({
           a dugout sign — and only this component knows where that edge is.
           It is a real heading rather than SVG text so it is in the document
           outline: four cards under the eleven are otherwise unlabelled as a
-          group. The band grew 14 units to make room for it under the cards'
-          own order labels. */}
+          group.
+
+          SCREEN-READER-ONLY ON A PHONE-WIDTH PITCH (under 570px). On a 10:11
+          pitch the band is only as deep as a bench card, so the cards' own
+          order labels sit at its top edge too, and on a narrow pitch the sign
+          lands on top of them. It stays in the outline there; "Sub GK",
+          "1st · DEF" and the recessed band already say what the row is. */}
       {bench && (
         <div className="absolute z-10" style={BAND_BOX}>
-          <h3 className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-text-primary/[0.12] bg-(--fpl-turf) px-2.5 py-0.5 font-mono text-[12px] font-bold uppercase leading-none tracking-[1.5px] text-text-primary/75">
+          <h3 className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-text-primary/[0.12] bg-(--fpl-turf) px-2.5 py-0.5 font-mono text-[12px] font-bold uppercase leading-none tracking-[1.5px] text-text-primary/75 @max-[569px]:sr-only">
             Bench
           </h3>
           {bench}
