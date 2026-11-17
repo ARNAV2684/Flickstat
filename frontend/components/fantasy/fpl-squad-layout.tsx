@@ -33,12 +33,23 @@ import { FplCardSelect } from "./replacements/fpl-card-select";
  * band can change height without dragging the eleven down with it.
  */
 
-/** Fractions of the field's height, goal line (0) to halfway (1). */
+/**
+ * Fractions of the field's height, goal line (0) to halfway (1).
+ *
+ * FITTED TO THE CARDS, AND TIED TO `PITCH_H` IN `fpl-pitch.tsx`. The field is
+ * 483 viewBox units deep and a card is up to ~109 tall (0.27 of the 400-unit
+ * width, at the 12px type floor with a points band). So the keeper's centre
+ * sits 60 units under the goal line — his card starts just below it, leaving
+ * the goal visible — the rows are 121 units apart, and the strikers' cards end
+ * a few units above the halfway line. The keeper used to sit at 0.07 because a
+ * 46-unit strip above the goal line held the top half of his card; that strip
+ * is gone.
+ */
 const ROW_DEPTH: Record<string, number> = {
-  GKP: 0.07,
-  DEF: 0.31,
-  MID: 0.57,
-  FWD: 0.83,
+  GKP: 0.124,
+  DEF: 0.375,
+  MID: 0.625,
+  FWD: 0.876,
 };
 
 const ROW_ORDER = ["GKP", "DEF", "MID", "FWD"] as const;
@@ -258,7 +269,10 @@ export function FplSquadBench({
       {bench.map((p, i) => (
         <div key={p.fpl_element_id} className="flex w-[21%] flex-col items-center gap-[0.35em]">
           <span
-            className="whitespace-nowrap font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/55"
+            // 12px from a 570px pitch up — the house floor, which the
+            // `cqw` size (7.7px at a 550px pitch) used to break. Below that the
+            // pitch is a phone's and scales as before; see fpl-player-card.tsx.
+            className="whitespace-nowrap font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/55 @min-[570px]:text-[12px] @min-[570px]:tracking-[0.06em] @min-[570px]:text-text-primary/70"
             title={
               i === 0 && p.position_short === "GKP"
                 ? "Only replaces your goalkeeper"
