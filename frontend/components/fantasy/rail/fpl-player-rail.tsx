@@ -1,7 +1,7 @@
 "use client";
 
 import { parseGameweek } from "@/lib/utils/fpl-replacements";
-import { ArrowLeft, ArrowRight, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,8 +16,8 @@ import type { FplDossierSuggestion } from "../fpl-squad-signals";
 import { useAffordableBand } from "../replacements/affordable-cache";
 import type { AffordableResult } from "../replacements/player-replace-api";
 import { useFplSelection } from "../replacements/selection-context";
-import { FplRailStats } from "./rail-stats";
-import { FplSuggestedInBox } from "./suggested-in";
+import { FplRailNextFive, FplRailStatTiles, RAIL_HEADING } from "./rail-stats";
+import { FplSuggestedInBody } from "./suggested-in";
 
 /**
  * The right-hand rail beside the pitch, from `lg` up.
@@ -45,6 +45,13 @@ import { FplSuggestedInBox } from "./suggested-in";
  * the URL's, exactly as the replacements section reads it, so the two share a
  * cache key. Safe to read the URL here: the rail renders inside the squad's
  * Suspense boundary.
+ *
+ * IT FILLS WHATEVER HEIGHT IT IS GIVEN and scrolls inside itself past that.
+ * The page gives it the pitch's height (`FplMatchPitchHeight`), so the panel's
+ * bottom edge lines up with the bench's; the replacements footer sits on that
+ * edge, and a head-to-head taller than the pitch scrolls within the border.
+ * `@container` because the stat tiles pair up by the rail's width, not the
+ * viewport's.
  */
 
 const PLURAL: Record<string, string> = {
@@ -77,7 +84,7 @@ export function FplPlayerRail({
   return (
     <aside
       aria-label={selectedElementId === null ? "Player" : "Selected player"}
-      className="overflow-hidden rounded-[14px] border border-orange-500/25 bg-text-primary/[0.015]"
+      className="@container flex h-full flex-col overflow-y-auto overscroll-contain rounded-[14px] border border-text-primary/[0.1] bg-text-primary/[0.015]"
     >
       {selectedElementId === null ? (
         <RailEmpty suggestions={suggestions} bank={bank} />
@@ -100,7 +107,7 @@ function RailEmpty({
   const { toggle } = useFplSelection();
 
   return (
-    <div className="flex flex-col gap-5 px-5 pb-5 pt-6">
+    <div className="flex flex-1 flex-col gap-5 px-5 pb-5 pt-6">
       <div className="flex flex-col items-center gap-2.5 text-center">
         <span className="flex size-14 items-center justify-center rounded-full border-[1.5px] border-dashed border-orange-500/60 bg-orange-500/[0.06]">
           <UserRound aria-hidden="true" className="size-6 text-orange-500" strokeWidth={1.8} />
@@ -157,7 +164,7 @@ function RailEmpty({
         </div>
       )}
 
-      <p className="border-t border-text-primary/[0.06] pt-3 font-mono text-[12px] tabular-nums text-text-primary/60">
+      <p className="mt-auto border-t border-text-primary/[0.06] pt-3 font-mono text-[12px] tabular-nums text-text-primary/60">
         Bank £{bank.toFixed(1)}m
       </p>
     </div>
@@ -200,9 +207,9 @@ function CloseButton({ elementId }: { elementId: number }) {
       type="button"
       onClick={() => toggle(elementId)}
       aria-label="Close player"
-      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border border-text-primary/10 bg-text-primary/[0.03] text-text-primary/60 transition-colors duration-150 hover:bg-text-primary/[0.08] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+      className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-primary/70 transition-colors duration-150 hover:bg-text-primary/[0.08] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
     >
-      <X aria-hidden="true" className="size-4" />
+      <X aria-hidden="true" className="size-5" strokeWidth={2} />
     </button>
   );
 }
@@ -257,34 +264,34 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
   const baseline = ok?.outgoingRow ?? null;
 
   return (
-    <div className="animate-fade-in motion-reduce:animate-none">
-      {/* ── Who ── */}
-      <header
-        className="flex items-center gap-3 px-5 pb-3 pt-5"
-        style={
-          colour
-            ? { background: `linear-gradient(180deg, ${colour}14, transparent)` }
-            : undefined
-        }
-      >
-        <span className="relative size-12 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.05] text-[14px]">
-          <FplPlayerPhoto
-            fplCode={row.fpl_code}
-            ourPhotoUrl={row.photo_url}
-            positionShort={row.position_short}
-          />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[18px] font-bold leading-tight tracking-tight text-text-primary">
-            {fullName}
-          </h2>
-          <p className="mt-0.5 truncate font-mono text-[12px] tabular-nums text-text-primary/60">
-            {row.position_short} · {row.club_short} · £{row.price.toFixed(1)}m
-            {player.isCaptain && " · Captain"}
-            {player.isViceCaptain && " · Vice"}
-          </p>
+    <div className="flex flex-1 flex-col animate-fade-in motion-reduce:animate-none">
+      {/* ── Who, and the facts worth knowing ── */}
+      <header className="flex flex-col gap-4 px-5 pb-5 pt-5">
+        <div className="flex items-center gap-4">
+          <span
+            className="relative size-14 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.06] text-[15px]"
+            style={colour ? { background: `${colour}33` } : undefined}
+          >
+            <FplPlayerPhoto
+              fplCode={row.fpl_code}
+              ourPhotoUrl={row.photo_url}
+              positionShort={row.position_short}
+            />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[22px] font-bold leading-tight tracking-tight text-text-primary">
+              {fullName}
+            </h2>
+            <p className="mt-1 truncate font-mono text-[13px] tabular-nums text-text-primary/65">
+              {row.position_short} · {row.club_short} · £{row.price.toFixed(1)}m
+              {player.isCaptain && " · Captain"}
+              {player.isViceCaptain && " · Vice"}
+            </p>
+          </div>
+          <CloseButton elementId={row.fpl_element_id} />
         </div>
-        <CloseButton elementId={row.fpl_element_id} />
+
+        {!compare && <FplDossierSignals dossier={dossier} variant="pills" />}
       </header>
 
       {compare && ok && baseline ? (
@@ -299,27 +306,25 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
         />
       ) : (
         <>
-          {/* The facts chips draw their own `px-4`; nudged to the rail's 20px. */}
-          <div className="px-1">
-            <FplDossierSignals dossier={dossier} />
-          </div>
+          <section
+            aria-label="Season numbers"
+            className="border-t border-text-primary/[0.08] px-5 py-5"
+          >
+            <FplRailStatTiles dossier={dossier} />
+          </section>
 
-          <div className="px-5 pb-5 pt-1">
-            <FplRailStats dossier={dossier} />
-            {row.slug && (
-              <Link
-                href={`/player/${row.slug}`}
-                className="mt-3 inline-flex cursor-pointer font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
-              >
-                Full profile <span aria-hidden="true">&nbsp;→</span>
-              </Link>
-            )}
-          </div>
+          <section
+            aria-label="Next five fixtures"
+            className="border-t border-text-primary/[0.08] px-5 py-5"
+          >
+            <FplRailNextFive dossier={dossier} />
+          </section>
 
           <RailReplacements
             elementId={row.fpl_element_id}
             name={row.web_name}
             position={row.position_short}
+            slug={row.slug}
             band={band}
             onCompare={setCompare}
             focusHeading={returnFocus}
@@ -441,10 +446,17 @@ function RailCompare({
 
 // ─── Replacements: suggested in + the way to the full list ───────────────────
 
+/**
+ * Two blocks: "Suggested in" straight on the panel, then a footer — the full
+ * list's button and the profile link — pinned to the rail's bottom edge
+ * (`mt-auto`), so it lines up with the bottom of the bench beside it however
+ * much room the numbers above took.
+ */
 function RailReplacements({
   elementId,
   name,
   position,
+  slug,
   band,
   onCompare,
   focusHeading,
@@ -453,6 +465,8 @@ function RailReplacements({
   elementId: number;
   name: string;
   position: string;
+  /** His profile page, when we hold one. */
+  slug: string | null;
   /** The affordable band, or null while it loads. Read by `RailPlayer`. */
   band: AffordableResult | null;
   onCompare: (candidate: FplCandidate) => void;
@@ -478,52 +492,72 @@ function RailReplacements({
   const ok = band !== null && band.state === "ok" ? band.data : null;
 
   return (
-    <section
-      aria-label={`Replacements for ${name}`}
-      className="flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4"
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <h3
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-[15px] font-bold text-text-primary focus:outline-none"
-        >
-          Replacements
-        </h3>
-        <span className="text-[12px] text-text-primary/55">
-          same position · {position}
-        </span>
-      </div>
-
-      <FplSuggestedInBox
-        band={band}
-        elementId={elementId}
-        position={position}
-        onCompare={onCompare}
-      />
-
-      {/* THE WAY TO THE FULL LIST: the replacements workspace, in place of
-          the team view. Focus comes back here when it closes. */}
-      <button
-        type="button"
-        onClick={openWorkspace}
-        className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-orange-200 bg-orange-50 px-4 py-3 text-left text-orange-500 transition-colors duration-150 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
+    <>
+      <section
+        aria-label={`Suggested replacements for ${name}`}
+        className="flex flex-col gap-3 border-t border-text-primary/[0.08] px-5 pb-5 pt-5"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[14px] font-semibold">
-            See all replacement options for {name}
-          </span>
-          <span className="font-mono text-[12px] tabular-nums text-orange-700/80 dark:text-orange-300/80">
-            {ok ? `${ok.band.total} ${plural} in budget · ` : ""}
-            compare, sort and filter
-          </span>
-        </span>
-        <ArrowRight
-          aria-hidden="true"
-          className="size-5 shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none"
+        <div className="flex items-baseline justify-between gap-3">
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            className={`${RAIL_HEADING} focus:outline-none`}
+          >
+            Suggested in
+          </h3>
+          {ok && (
+            <span className="font-mono text-[14px] font-semibold tabular-nums text-text-primary/80">
+              budget £{ok.budget.toFixed(1)}m
+            </span>
+          )}
+        </div>
+
+        <FplSuggestedInBody
+          band={band}
+          elementId={elementId}
+          position={position}
+          onCompare={onCompare}
+          size="lg"
         />
-      </button>
-    </section>
+      </section>
+
+      <footer className="mt-auto flex flex-col items-start gap-3 border-t border-text-primary/[0.08] px-5 pb-5 pt-5">
+        {/* THE WAY TO THE FULL LIST: the replacements workspace, in place of
+            the team view. Focus comes back here when it closes. */}
+        <button
+          type="button"
+          onClick={openWorkspace}
+          aria-label={`See all replacement options for ${name}${
+            ok ? `, ${ok.band.total} ${plural} in budget` : ""
+          }`}
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-orange-500 px-4 py-3.5 text-left text-greys-950 transition-colors duration-150 hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+        >
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-[15px] font-bold">
+              See all replacement options
+            </span>
+            <span className="truncate text-[13px] text-greys-950/80">
+              {ok ? `${ok.band.total} ${plural} in budget · ` : ""}
+              compare, sort and filter
+            </span>
+          </span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-5 shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none"
+            strokeWidth={2.25}
+          />
+        </button>
+
+        {slug && (
+          <Link
+            href={`/player/${slug}`}
+            className="cursor-pointer text-[14px] font-semibold text-text-primary/75 underline decoration-text-primary/35 underline-offset-4 transition-colors duration-150 hover:text-orange-500 hover:decoration-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+          >
+            Full profile
+          </Link>
+        )}
+      </footer>
+    </>
   );
 }
 

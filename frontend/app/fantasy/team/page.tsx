@@ -13,6 +13,7 @@ import {
   FplSubsTip,
 } from "@/components/fantasy/fpl-pitch-notes";
 import { FplPlayerRail } from "@/components/fantasy/rail/fpl-player-rail";
+import { FplMatchPitchHeight } from "@/components/fantasy/rail/match-pitch-height";
 import { FplAffordableCacheProvider } from "@/components/fantasy/replacements/affordable-cache";
 import { FplMobileCompare } from "@/components/fantasy/compare/fpl-mobile-compare";
 import {
@@ -327,11 +328,14 @@ async function Squad({
           (`col-start` + `row-start-1`) rather than re-ordered, so the DOM
           never has to lie about what comes first.
 
-          THE RAIL IS STICKY, offset by the same header tokens the replacements
-          section's scroll margin uses, and scrolls inside itself when it is
-          taller than the viewport — the pitch beside it stays put while the
-          reader works down the rail. */
+          THE RAIL IS AS TALL AS THE PITCH — top level with the gameweek
+          switcher, bottom level with the bench — and scrolls inside itself
+          when a state needs more (a head-to-head). It used to be sticky and
+          capped at the viewport; the two columns now read as one object
+          instead. `FplMatchPitchHeight` measures it, from the `data-fpl-*`
+          marks on this grid, the pitch column and the pitch. */
       <div
+        data-fpl-team-grid
         className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(360px,1fr)]"
         // Through a custom property rather than inlined into the arbitrary
         // class: the expression carries commas and nested functions, and
@@ -339,7 +343,7 @@ async function Squad({
         // keeps `PITCH_W` the single definition, shared with the pitch itself.
         style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
       >
-        <div className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
+        <div data-fpl-pitch-col className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
           {/* "Why isn't my transfer here?" — answered above the squad, and
               only in the week it applies. */}
           <FplSquadAsOfNote
@@ -354,21 +358,24 @@ async function Squad({
             current={squad.gameweek.id}
             latest={squad.latestGameweekId}
           />
-          <FplPitch
-            bench={
-              <FplSquadBench
-                bench={squad.bench}
+          {/* The box the rail's height is measured against. */}
+          <div data-fpl-pitch>
+            <FplPitch
+              bench={
+                <FplSquadBench
+                  bench={squad.bench}
+                  showPoints={squad.summary.hasLivePoints}
+                  selectable
+                />
+              }
+            >
+              <FplSquadXI
+                xi={squad.xi}
                 showPoints={squad.summary.hasLivePoints}
                 selectable
               />
-            }
-          >
-            <FplSquadXI
-              xi={squad.xi}
-              showPoints={squad.summary.hasLivePoints}
-              selectable
-            />
-          </FplPitch>
+            </FplPitch>
+          </div>
           {/* Formation at reading contrast and size (§11: it was 11px at 30%),
               with the subs explanation the bench's new order labels point at. */}
           <p className="mt-2 text-center font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/60">
@@ -382,18 +389,17 @@ async function Squad({
           </div>
         </div>
 
-        <div
-          className={`${PANEL_WIDTH} lg:sticky lg:top-[calc(var(--spacing-wc-ticker)+var(--spacing-header-desktop)+1rem)] xl:col-start-3 xl:row-start-1`}
-        >
-          {/* Desktop: the player rail. The resolved gameweek, so the rail
-              describes the same week as the pitch even for `?gw=99`. */}
-          <div className="hidden lg:block lg:max-h-[calc(100dvh-var(--spacing-wc-ticker)-var(--spacing-header-desktop)-2rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-[14px]">
+        <div className={`${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>
+          {/* Desktop: the player rail, the pitch's height. The resolved
+              gameweek, so the rail describes the same week as the pitch even
+              for `?gw=99`. */}
+          <FplMatchPitchHeight className="hidden lg:block lg:h-[var(--fpl-rail-h)]">
             <FplPlayerRail
               gameweek={squad.gameweek.id}
               suggestions={suggestions}
               bank={squad.summary.bank}
             />
-          </div>
+          </FplMatchPitchHeight>
 
           {/* Mobile: the dossier bottom sheet and the "Gameweek & transfers"
               disclosure. `desktop={false}` — on a desktop the rail and the

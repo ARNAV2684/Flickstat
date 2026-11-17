@@ -50,6 +50,7 @@ export function FplSuggestedIn({
   outgoingElementId,
   position,
   onCompare,
+  size = "md",
 }: {
   /** The affordable band, the fifteen already removed. */
   rows: FplCandidate[];
@@ -57,7 +58,10 @@ export function FplSuggestedIn({
   position: string;
   /** Open the head-to-head against this candidate. */
   onCompare: (candidate: FplCandidate) => void;
+  /** `lg` is the desktop rail: bigger avatars and type. */
+  size?: "md" | "lg";
 }) {
+  const lg = size === "lg";
   const { picks, belowBar, leftOut } = pickSuggestedIn(rows, outgoingElementId);
   const { setHover } = useFplSelection();
   const plural = PLURAL[position] ?? "players";
@@ -111,7 +115,7 @@ export function FplSuggestedIn({
               >
               <span className="relative">
                 <span
-                  className={`block size-[52px] rounded-full p-[2px] ${
+                  className={`block ${lg ? "size-[60px]" : "size-[52px]"} rounded-full p-[2px] ${
                     belowBar ? "bg-text-primary/15" : "bg-orange-500"
                   }`}
                 >
@@ -156,13 +160,13 @@ export function FplSuggestedIn({
                 )}
               </span>
 
-              <span className="mt-1.5 max-w-full truncate text-[12px] font-semibold text-text-primary/90">
+              <span className={`mt-1.5 max-w-full truncate font-semibold text-text-primary/90 ${lg ? "text-[14px]" : "text-[12px]"}`}>
                 {row.web_name}
               </span>
-              <span className="font-mono text-[12px] tabular-nums text-text-primary/60">
+              <span className={`font-mono tabular-nums text-text-primary/60 ${lg ? "text-[13px]" : "text-[12px]"}`}>
                 £{row.price.toFixed(1)}m
               </span>
-              <span className="max-w-full truncate text-[12px] leading-tight text-text-primary/60">
+              <span className={`max-w-full truncate leading-tight text-text-primary/60 ${lg ? "text-[13px]" : "text-[12px]"}`}>
                 {reason}
               </span>
               </button>
@@ -222,32 +226,73 @@ export function FplSuggestedInBox({
         )}
       </div>
 
-      {band === null ? (
-        <div aria-busy="true" className="grid grid-cols-5 gap-1 pt-1">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="flex animate-pulse flex-col items-center gap-1.5 motion-reduce:animate-none"
-            >
-              <div className="size-[52px] rounded-full bg-text-primary/[0.06]" />
-              <div className="h-2.5 w-10 rounded bg-text-primary/[0.05]" />
-            </div>
-          ))}
-        </div>
-      ) : ok ? (
-        <FplSuggestedIn
-          rows={ok.band.rows}
-          outgoingElementId={elementId}
-          position={position}
-          onCompare={onCompare}
-        />
-      ) : (
-        <p className="text-[12px] text-text-primary/60">
-          {band.state === "unknown_player"
-            ? "We don’t hold a profile for this player yet, so there is nothing to compare him with."
-            : "We couldn’t load replacements just now. Choose him again in a moment."}
-        </p>
-      )}
+      <FplSuggestedInBody
+        band={band}
+        elementId={elementId}
+        position={position}
+        onCompare={onCompare}
+      />
     </div>
+  );
+}
+
+/**
+ * The five avatars, or a skeleton while the band loads, or why it cannot —
+ * without the box or the heading. The desktop rail draws its own heading row
+ * (so "Suggested in" can take focus on the way back from a comparison) and
+ * sits this straight on the panel; the box above wraps it for the phone.
+ */
+export function FplSuggestedInBody({
+  band,
+  elementId,
+  position,
+  onCompare,
+  size = "md",
+}: {
+  /** The affordable band, or null while it loads. */
+  band: AffordableResult | null;
+  elementId: number;
+  position: string;
+  onCompare: (candidate: FplCandidate) => void;
+  size?: "md" | "lg";
+}) {
+  const ok = band !== null && band.state === "ok" ? band.data : null;
+
+  if (band === null) {
+    return (
+      <div aria-busy="true" className="grid grid-cols-5 gap-1 pt-1">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className="flex animate-pulse flex-col items-center gap-1.5 motion-reduce:animate-none"
+          >
+            <div
+              className={`${size === "lg" ? "size-[60px]" : "size-[52px]"} rounded-full bg-text-primary/[0.06]`}
+            />
+            <div className="h-2.5 w-10 rounded bg-text-primary/[0.05]" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (ok) {
+    return (
+      <FplSuggestedIn
+        rows={ok.band.rows}
+        outgoingElementId={elementId}
+        position={position}
+        onCompare={onCompare}
+        size={size}
+      />
+    );
+  }
+
+  return (
+    <p className="text-[12px] text-text-primary/60">
+      {band.state === "unknown_player"
+        ? "We don’t hold a profile for this player yet, so there is nothing to compare him with."
+        : "We couldn’t load replacements just now. Choose him again in a moment."}
+    </p>
   );
 }
