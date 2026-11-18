@@ -181,6 +181,33 @@ comment on column public.club_shots.assisted_by_id_us is
   'Legacy raw Understat assister id, null for BSD rows. get_player_shots(uuid) still returns it; use assist_lens_player_id otherwise.';
 
 
+-- ─── The date a match was actually played ───────────────────────────────────
+-- matches.match_date is stale for rescheduled fixtures: on 18 Nov 2026 it
+-- disagreed with WhoScored on 118 matches (55 played this season), by up to
+-- 35 days (Levante v Athletic: 16 Sep stored, played 21 Oct). WhoScored's date
+-- agreed with Understat's on all 558 matches both cover. Shot readers that
+-- need a date used Understat's, which a BSD match does not have, so they take
+-- it from here instead: WhoScored's, else the canonical one. For every
+-- Understat match that is exactly the date they used before.
+create or replace view public.club_match_dates
+with (security_invoker = true)
+as
+select distinct on (m.lens_match_id)
+  m.lens_match_id,
+  coalesce(wm.match_date, m.match_date) as match_date
+from public.matches m
+left join public.match_external_ids mw
+  on mw.lens_match_id = m.lens_match_id and mw.provider = 'whoscored'
+left join public.raw_whoscored_matches wm
+  on wm.whoscored_match_id::text = mw.external_id
+order by m.lens_match_id, wm.match_date nulls last;
+
+revoke all on public.club_match_dates from anon, authenticated;
+
+comment on view public.club_match_dates is
+  'Play date per canonical match: WhoScored''s, else matches.match_date (stale for rescheduled fixtures). Read through SECURITY DEFINER functions only.';
+
+
 -- ─── Which finished matches still have no shots ─────────────────────────────
 -- Used by the pipeline's fallback step (plan 8.1): a finished canonical match
 -- in this competition and season, on or after p_since, with no row in
@@ -207,9 +234,10 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select m.lens_match_id, m.match_date, m.home_team, m.away_team,
+  select m.lens_match_id, d.match_date, m.home_team, m.away_team,
          m.home_score, m.away_score, ws.external_id, us.external_id
   from public.matches m
+  join public.club_match_dates d on d.lens_match_id = m.lens_match_id
   join public.competitions c
     on c.code = p_competition_code
    -- competition_id is the target key (0045); the text column is still
@@ -222,11 +250,11 @@ as $$
     on us.lens_match_id = m.lens_match_id and us.provider = 'understat'
   where m.season = p_season_start_year::text
     and m.home_score is not null
-    and (p_since is null or m.match_date >= p_since)
+    and (p_since is null or d.match_date >= p_since)
     and not exists (
       select 1 from public.club_shots s where s.lens_match_id = m.lens_match_id
     )
-  order by m.match_date, m.lens_match_id
+  order by d.match_date, m.lens_match_id
 $$;
 
 revoke all on function public.get_matches_missing_shots(text, integer, date)
