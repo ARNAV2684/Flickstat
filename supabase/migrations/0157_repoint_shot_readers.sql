@@ -653,9 +653,10 @@ $function$;
 
 
 -- ─── get_player_set_piece_shots ─────────────────────────────────────────────
--- Match date now comes from the canonical match (matches.match_date) rather
--- than raw_understat_matches, which a BSD shot has no row in. The two dates
--- can differ by a day for a late kick-off.
+-- Match date now comes from club_match_dates (WhoScored's date) rather than
+-- raw_understat_matches, which a BSD shot has no row in. The two agree on
+-- every match Understat covers. NOT matches.match_date: that is stale for
+-- rescheduled fixtures (see 0156).
 create or replace function public.get_player_set_piece_shots(player_lens_id uuid)
 returns table (x double precision, y double precision, xg double precision, result text, situation text, shot_type text, minute integer, match_date date)
 language sql
@@ -671,21 +672,22 @@ as $function$
     s.situation,
     s.shot_type,
     s.minute,
-    m.match_date
+    d.match_date
   FROM club_shots s
-  JOIN matches m ON m.lens_match_id = s.lens_match_id
+  JOIN club_match_dates d ON d.lens_match_id = s.lens_match_id
   WHERE s.lens_player_id = player_lens_id
     AND s.situation IS NOT NULL
     AND s.situation <> 'OpenPlay'
-  ORDER BY m.match_date DESC, s.minute ASC;
+  ORDER BY d.match_date DESC, s.minute ASC;
 $function$;
 
 
 -- ─── get_player_match_performance(uuid) and (text) ──────────────────────────
--- Only per_match_xg changes: xG per canonical match date instead of per
--- Understat match date (the join to the schedule was already by date). The
--- rest, including the hard-coded 'Premier League' / '2025' schedule filter,
--- is untouched; that filter is a separate, older problem.
+-- Only per_match_xg changes: xG per club_match_dates date (WhoScored's, equal
+-- to Understat's wherever Understat has the match) instead of per Understat
+-- match date. The join to the schedule was already by date. The rest,
+-- including the hard-coded 'Premier League' / '2025' schedule filter, is
+-- untouched; that filter is a separate, older problem.
 create or replace function public.get_player_match_performance(p_lens_player_id uuid)
 returns table (match_date date, opponent text, is_home boolean, did_play boolean, is_starter boolean, passes integer, accurate_passes integer, key_passes integer, shots integer, goals integer, tackles integer, interceptions integer, recoveries integer, clearances integer, successful_dribbles integer, aerials_won integer, fouls_committed integer, match_xg double precision)
 language sql
@@ -749,12 +751,12 @@ as $function$
   ),
   per_match_xg AS (
     SELECT
-      m.match_date,
+      d.match_date,
       SUM(s.xg) AS match_xg
     FROM club_shots s
-    JOIN matches m ON m.lens_match_id = s.lens_match_id
+    JOIN club_match_dates d ON d.lens_match_id = s.lens_match_id
     WHERE s.lens_player_id = p_lens_player_id
-    GROUP BY m.match_date
+    GROUP BY d.match_date
   )
   SELECT
     ts.match_date,
@@ -852,12 +854,12 @@ as $function$
   ),
   per_match_xg AS (
     SELECT
-      m.match_date,
+      d.match_date,
       SUM(s.xg) AS match_xg
     FROM club_shots s
-    JOIN matches m ON m.lens_match_id = s.lens_match_id
+    JOIN club_match_dates d ON d.lens_match_id = s.lens_match_id
     WHERE s.lens_player_id = p_lens_player_id::uuid
-    GROUP BY m.match_date
+    GROUP BY d.match_date
   )
   SELECT
     ts.match_date,
@@ -1054,8 +1056,9 @@ $function$;
 -- ─── get_month_top_scorers / get_month_overperformers ───────────────────────
 -- No caller in the repo. "The month" was the 30 days before the latest
 -- raw_understat_matches date, which froze it at Understat's outage. It is now
--- the 30 days before the latest canonical match that has shots, and dates
--- come from matches. Both stay unscoped by competition, as they were.
+-- the 30 days before the latest match that has shots, with dates from
+-- club_match_dates (equal to Understat's wherever Understat has the match).
+-- Both stay unscoped by competition, as they were.
 create or replace function public.get_month_top_scorers(lim integer default 10)
 returns table (lens_player_id uuid, name text, photo_url text, cutout_url text, position_cat text, team_name text, badge_url text, colour_primary text, colour_secondary text, month_goals integer, month_xg numeric)
 language sql
@@ -1064,8 +1067,8 @@ security definer
 set search_path = public, pg_temp
 as $function$
   WITH anchor AS (
-    SELECT ((SELECT MAX(m.match_date) FROM matches m
-             WHERE EXISTS (SELECT 1 FROM club_shots s WHERE s.lens_match_id = m.lens_match_id))
+    SELECT ((SELECT MAX(d.match_date) FROM club_match_dates d
+             WHERE EXISTS (SELECT 1 FROM club_shots s WHERE s.lens_match_id = d.lens_match_id))
             - INTERVAL '30 days')::date AS cutoff
   ),
   month_goals AS (
@@ -1074,8 +1077,8 @@ as $function$
       COUNT(*) FILTER (WHERE s.result = 'Goal')::int AS goals,
       COALESCE(SUM(s.xg), 0)::numeric                 AS xg_sum
     FROM club_shots s
-    JOIN matches m ON m.lens_match_id = s.lens_match_id
-    WHERE m.match_date >= (SELECT cutoff FROM anchor)
+    JOIN club_match_dates d ON d.lens_match_id = s.lens_match_id
+    WHERE d.match_date >= (SELECT cutoff FROM anchor)
       AND s.lens_player_id IS NOT NULL
     GROUP BY s.lens_player_id
     HAVING COUNT(*) FILTER (WHERE s.result = 'Goal') > 0
@@ -1107,8 +1110,8 @@ security definer
 set search_path = public, pg_temp
 as $function$
   WITH anchor AS (
-    SELECT ((SELECT MAX(m.match_date) FROM matches m
-             WHERE EXISTS (SELECT 1 FROM club_shots s WHERE s.lens_match_id = m.lens_match_id))
+    SELECT ((SELECT MAX(d.match_date) FROM club_match_dates d
+             WHERE EXISTS (SELECT 1 FROM club_shots s WHERE s.lens_match_id = d.lens_match_id))
             - INTERVAL '30 days')::date AS cutoff
   ),
   month_shots AS (
@@ -1117,8 +1120,8 @@ as $function$
       COUNT(*) FILTER (WHERE s.result = 'Goal')::int AS goals,
       COALESCE(SUM(s.xg), 0)::numeric                 AS xg_sum
     FROM club_shots s
-    JOIN matches m ON m.lens_match_id = s.lens_match_id
-    WHERE m.match_date >= (SELECT cutoff FROM anchor)
+    JOIN club_match_dates d ON d.lens_match_id = s.lens_match_id
+    WHERE d.match_date >= (SELECT cutoff FROM anchor)
       AND s.lens_player_id IS NOT NULL
     GROUP BY s.lens_player_id
     HAVING COALESCE(SUM(s.xg), 0) >= min_xg
