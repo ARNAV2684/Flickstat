@@ -169,7 +169,7 @@ export interface MatchPlayerStat {
   progressive_passes: number;
 }
 
-/** Understat shot for a match */
+/** A shot in a match: Understat's, or BSD's converted to Understat's shape */
 export interface MatchShot {
   player_id_us: string;
   side: "h" | "a";
@@ -184,6 +184,9 @@ export interface MatchShot {
   player_name?: string;
   player_photo_url?: string;
   /** True when this "goal" is an own goal — render distinctly, never as the
-   *  shooter's scored goal. Optional: only WC (BSD) shots set it. */
+   *  shooter's scored goal. Club shots set it from either provider; WC shots
+   *  from BSD. */
   is_own_goal?: boolean;
+  /** Which provider the shot (and its xG model) came from. Club shots only. */
+  source?: "understat" | "bsd";
 }

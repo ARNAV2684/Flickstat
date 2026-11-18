@@ -150,25 +150,30 @@ export async function getPlayerSeasonStats(
 }
 
 /**
- * Get all shots for a player (for the full shot map)
+ * Get all shots for a player (for the full shot map).
+ *
+ * Keyed on the canonical id, so it includes shots BSD supplied for matches
+ * Understat never delivered, and works for a player Understat has never
+ * listed. Own goals are left out by the function: they are not shots at the
+ * goal he attacks.
  */
-async function _getPlayerShotsCached(playerIdUs: string, scope: PlayerScope): Promise<Shot[]> {
+async function _getPlayerShotsCached(lensPlayerId: string, scope: PlayerScope): Promise<Shot[]> {
   "use cache";
   cacheLife("max");
   cacheTag("player");
 
   // .range() overrides PostgREST's default 1000-row cap on SETOF return.
   const { data, error } = await supabase
-    .rpc("get_player_shots", { p_player_id_us: playerIdUs, p_competition_code: scope.competitionCode, p_season_start_year: scope.seasonStartYear })
+    .rpc("get_player_shots", { p_lens_player_id: lensPlayerId, p_competition_code: scope.competitionCode, p_season_start_year: scope.seasonStartYear })
     .range(0, 9999);
 
   if (error) throw new Error(`getPlayerShots RPC failed: ${error.message}`);
   return data ?? [];
 }
 
-export async function getPlayerShots(playerIdUs: string, scope: PlayerScope): Promise<Shot[]> {
+export async function getPlayerShots(lensPlayerId: string, scope: PlayerScope): Promise<Shot[]> {
   return safeFallback(
-    () => _getPlayerShotsCached(playerIdUs, scope),
+    () => _getPlayerShotsCached(lensPlayerId, scope),
     [],
     "getPlayerShots",
   );

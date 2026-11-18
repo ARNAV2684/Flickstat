@@ -187,8 +187,8 @@ export default function AboutPage() {
           </h2>
           <div className="rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] p-5">
             <p className="text-text-secondary text-sm leading-relaxed">
-              We aggregate data from Transfermarkt, WhoScored, Understat, and
-              TheSportsDB through automated pipelines with multiple
+              We aggregate data from Transfermarkt, WhoScored, Understat, BSD
+              and TheSportsDB through automated pipelines with multiple
               validation layers. But football data is messy &mdash; name
               mismatches, late corrections, and source disagreements happen.
             </p>
