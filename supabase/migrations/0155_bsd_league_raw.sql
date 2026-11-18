@@ -17,10 +17,14 @@
 -- (0-100, distance from the attacked goal). Conversion to Understat's
 -- vocabulary happens only in the club_shots view (0156).
 --
--- TWO PLAYER ID SPACES. BSD gives every player a `bsd_player_id` (its own key,
--- used by lineups, incidents and squads) and a `bsd_api_id` (the upstream id,
--- which is what a shot carries). Shots join to players on bsd_api_id, so that
--- is this table's key; the resolver bridges bsd_api_id onto lens_player_id.
+-- ONE PLAYER ID, FOR LEAGUE DATA. On the World Cup, BSD's shots carried a
+-- different id from its lineups. The league endpoints do not: a shot's
+-- `player_id`, a lineup player's `id` and a squad player's `id` are the same
+-- number (checked 19 Nov 2026: 31 of 31 shooters in two matches found in the
+-- lineup, 20 of 20 lineup players in the squad). It is stored as bsd_api_id,
+-- the name the shot table shares with wc_raw_bsd_shots, and bsd_player_id
+-- keeps the same value in case BSD ever splits them again. The resolver
+-- bridges bsd_api_id onto lens_player_id.
 --
 -- RLS: enabled with no policies, and no grants to anon or authenticated.
 -- Service-role only, the same as the rest of the club raw layer. The frontend

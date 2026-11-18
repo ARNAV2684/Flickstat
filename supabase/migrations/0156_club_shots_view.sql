@@ -27,15 +27,23 @@
 --                BSD: 0-100, distance from the attacked goal.
 --                x = 1 - pos_x/100  (a penalty: Understat 0.885, BSD ~11.5)
 --
--- >>> THREE RULES BELOW DEPEND ON PHASE 0 (scripts/bsd_phase0_checks.py). <<<
--- Each is marked "PHASE 0". The values written are the World Cup page's
--- (frontend/lib/queries/wc/match-analysis.ts), which drew correct maps all
--- tournament, but that page never had to agree with Understat. Confirm them
--- against the report's `answers` block before applying:
---   y         answers.y_rule              (check 0.4)
---   side      answers.own_goal_side_bsd   (check 0.5, own goals only; the
---                                          Understat half is settled, below)
---   minute    answers.minute_rule         (stoppage time)
+-- SETTLED BY PHASE 0 (scripts/bsd_phase0_checks.py, run 19 Nov 2026), then
+-- re-checked shot by shot against Understat on 24 matches both cover (664
+-- shots) and against WhoScored on 10 matches only BSD covers:
+--   y        y = 1 - pos_y/100. Both run 0-100 but in opposite directions:
+--            Understat's y = 0 is the RIGHT touchline. The World Cup page's
+--            pos_y/100 mirrors every shot left to right (mean error 0.21
+--            against 0.003). Same in both halves, and for every outcome.
+--   x        1 - pos_x/100, as above (100% within 0.02).
+--   own goal BSD measures it from the goal of the team that BENEFITED and
+--            files it under that team. Understat files it under the scorer's
+--            team, from the scorer's end of the pitch (x 0.005-0.18, xG 0).
+--            So for goal_type = 'own' the side flips, both axes mirror back
+--            (x = pos_x/100, y = pos_y/100) and xG is 0. 18 of 18 own goals
+--            agree with Understat and WhoScored that way.
+--   minute   BSD's min, as is: a goal at 90+1' is 90 in both.
+--   blocked  pos is where the shot was taken; Understat agrees. The separate
+--            block point is not used.
 --
 --
 -- ACCESS. security_invoker, and no grants to anon or authenticated. The view
@@ -113,10 +121,17 @@ select
   s.bsd_api_id::text                   as provider_player_id,
   coalesce(bp.provider_player_name, rp.name) as provider_player_name,
   null::uuid                           as assist_lens_player_id,  -- BSD shot maps carry no assister
-  s.minute,                            -- PHASE 0: or s.minute + coalesce(s.added_time, 0)
-  (1 - s.pos_x / 100)::float8          as x,
-  (s.pos_y / 100)::float8              as y,      -- PHASE 0: or (1 - s.pos_y / 100)
-  s.xg::float8                         as xg,
+  s.minute,                            -- 90+1' is 90 in both; see the header
+  -- An own goal is turned round to its scorer's view, as Understat stores it
+  -- (both axes mirror, so 1 - (1 - v) = v). See the header.
+  case when s.goal_type = 'own' then s.pos_x / 100
+       else 1 - s.pos_x / 100 end::float8 as x,
+  case when s.goal_type = 'own' then s.pos_y / 100
+       else 1 - s.pos_y / 100 end::float8 as y,
+  -- Understat gives every own goal 0 xG (62 of 62, 19 Nov 2026), so an own
+  -- goal never adds to the xG of the team that put it in.
+  case when s.goal_type = 'own' then 0
+       else s.xg end::float8           as xg,
   case
     when s.shot_type = 'goal' and s.goal_type = 'own' then 'OwnGoal'
     when s.shot_type = 'goal'  then 'Goal'
@@ -145,10 +160,13 @@ select
   -- Understat puts an own goal on the side of the player who scored it, i.e.
   -- the team that CONCEDED (live DB, 18 Nov 2026: 56 of 57 own-goal matches
   -- reproduce the score that way), and get_match_key_events and
-  -- get_team_fixture_details rely on that. PHASE 0: if check 0.5 finds BSD's
-  -- is_home names the team that BENEFITED, flip it for goal_type = 'own'.
-  case when s.is_home then 'h' else 'a' end as side,
-  (s.goal_type = 'own')                as is_own_goal,
+  -- get_team_fixture_details rely on that. BSD's is_home names the team that
+  -- BENEFITED (18 of 18 own-goal matches), so own goals flip.
+  -- goal_type is null on every non-goal, hence the coalesce: without it the
+  -- comparison is null and every home shot would land on 'a'.
+  case when coalesce(s.goal_type = 'own', false) <> coalesce(s.is_home, false)
+       then 'h' else 'a' end           as side,
+  coalesce(s.goal_type = 'own', false) as is_own_goal,
   null::text                           as match_id_us,
   null::text                           as player_id_us,
   null::text                           as assisted_by_id_us
