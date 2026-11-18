@@ -950,6 +950,36 @@ at Villa, Chilwell at Palace, Harwood-Bellis) and youth callups — genuinely ab
 TM scraper, then this, before treating any unmatched player as a matching bug.** The
 resolver logs this note itself.
 
+## Shots: Understat first, BSD as the fallback (BUILT, Nov 2026)
+
+Understat went down behind a 200 "We will come back soon" page in early
+November 2026. Shots now come from Understat when it delivers them and from
+BSD (`sports.bzzoiro.com`) when it does not. Plan, Phase 0 answers and the
+decisions: `docs/BSD_SHOTS_FALLBACK_PLAN.md`.
+
+- **One read surface: the `club_shots` view (0156).** It returns Understat
+  shots plus BSD shots in Understat's shape, keyed on lens ids. BSD rows show
+  for a match only while it has no Understat shots, so Understat wins
+  whenever it turns up. Every shot reader goes through it (0157). Never read
+  `raw_understat_shots_players` directly in a new reader.
+- **Conversion lives only in that view**, and its header has the evidence.
+  y = `1 - pos_y/100` (BSD runs the other way: the World Cup page's
+  `pos_y/100` mirrors every shot). An own goal flips side, mirrors both axes
+  back and gets 0 xG. After any change, check that every BSD match's
+  scoreline still adds up from `club_shots`.
+- **Daily step 8** (`run_pipeline.daily_bsd_fallback`, after the match
+  resolver) fetches BSD for finished matches with no shots: at once when
+  Understat is down, after two days when it is up. `understat_reachable()`
+  treats the holding page as down. Off switch: `BSD_FALLBACK_ENABLED=false`.
+- **Raw tables** `raw_bsd_league_{matches,shots,players}`, not the UCL
+  `raw_bsd_*` archive. **Resolver** `resolver/resolver_bsd.py`: teams by
+  name among the season's 20 clubs, matches by team pair (date as a check),
+  players through the WhoScored lineup of the same match (team, shirt,
+  name). BSD's dates of birth are often wrong (day/month swaps, 1 January
+  placeholders), so they never veto a lineup link.
+- Manual backfill: `python -m scrapers.bsd_league --competition EPL --since
+  YYYY-MM-DD`, then `python -m resolver.resolver_bsd --competition EPL`.
+
 ## The revalidate call goes through a firewall
 
 `POST /api/revalidate` (step 7 of the pipeline) reaches a site behind Vercel Bot
