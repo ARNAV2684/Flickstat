@@ -6,9 +6,12 @@
 -- migration text cannot be trusted as the current definition. This reads the
 -- definitions from the database itself.
 --
--- Read-only. Run it in the Supabase SQL editor (project Lens_EU). It returns
--- ONE row with ONE text cell: copy the cell and save it as
--- docs/bsd_shots_fallback_dump.txt.
+-- Read-only. It returns ONE row with ONE text cell, saved as
+-- docs/bsd_shots_fallback_dump.txt (last run 18 Nov 2026 UTC: 19 functions,
+-- 0 views). Either paste it into the Supabase SQL editor (project Lens_EU), or,
+-- from a folder linked to the project with the Supabase CLI:
+--   npx supabase db query --remote --read-only --output-format json -f <this file>
+-- (the CLI turns a multi-line inline query into an empty one on Windows; use -f).
 --
 -- It finds readers by searching function source, rather than trusting the
 -- plan's list of 19, so a reader the plan missed shows up too.
