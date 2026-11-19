@@ -62,7 +62,7 @@ function QuestionGlyph() {
     <svg
       viewBox="0 0 16 16"
       aria-hidden="true"
-      className="h-3 w-3 shrink-0 opacity-70"
+      className="h-3 w-3 shrink-0 text-epl-violet"
     >
       <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
       <path
@@ -99,8 +99,8 @@ export function FplTermTrigger({
       onClick={() => tips.toggle(term)}
       aria-expanded={expanded}
       aria-controls={tips.noteId}
-      className={`inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] font-bold uppercase tracking-[1.5px] underline decoration-dotted decoration-text-primary/40 underline-offset-[3px] transition-colors duration-150 ease-out hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
-        expanded ? "text-orange-500" : "text-text-primary/70"
+      className={`inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] font-bold uppercase tracking-[1.5px] underline decoration-dotted decoration-epl-violet/50 underline-offset-[3px] transition-colors duration-150 ease-out hover:text-epl-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-epl-violet motion-reduce:transition-none ${
+        expanded ? "text-epl-violet" : "text-text-primary/70"
       } ${className}`}
     >
       {children ?? FPL_GLOSSARY[term].term}
@@ -124,9 +124,9 @@ export function FplTermNote({
   return (
     <div id={tips.noteId} role="note" aria-live="polite" className={className}>
       {entry && (
-        <div className="flex items-start gap-2.5 rounded-[10px] border border-text-primary/10 bg-bg-elevated px-3 py-2.5 animate-fade-in motion-reduce:animate-none">
+        <div className="flex items-start gap-2.5 rounded-[10px] border border-epl-violet/25 bg-epl-violet/[0.08] px-3 py-2.5 animate-fade-in motion-reduce:animate-none">
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-bold text-text-primary">
+            <p className="text-[13px] font-bold text-epl-violet">
               {entry.term}
               <span className="font-medium text-text-primary/55">
                 {" "}
@@ -141,7 +141,7 @@ export function FplTermNote({
             type="button"
             onClick={tips.close}
             aria-label="Close explanation"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-text-primary/[0.05] text-[14px] leading-none text-text-primary/60 transition-colors hover:bg-text-primary/10 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-epl-violet/10 text-[14px] leading-none text-epl-violet transition-colors hover:bg-epl-violet/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-epl-violet"
           >
             ×
           </button>
