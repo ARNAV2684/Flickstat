@@ -2,9 +2,13 @@
 
 import { parseGameweek } from "@/lib/utils/fpl-replacements";
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
   ChevronRight,
+  Flag,
+  TrendingDown,
   MousePointerClick,
   UserRound,
   X,
@@ -134,7 +138,7 @@ function RailEmpty({
   
         {suggestions.length > 0 && (
           <div className="flex flex-col gap-2">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+            <p className="font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
               Worth a look first
             </p>
             <ul className="flex flex-col gap-2">
@@ -148,16 +152,15 @@ function RailEmpty({
                       aria-label={`${s.name}. ${s.reason}: ${s.detail}`}
                       className="group flex w-full cursor-pointer items-center gap-3 rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:border-text-primary/20 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
                     >
-                      <span
-                        aria-hidden="true"
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-text-primary/[0.08] font-mono text-[11px] font-bold text-text-primary/85"
-                        style={colour ? { background: `${colour}55` } : undefined}
-                      >
-                        {s.clubShort}
-                      </span>
+                      <SuggestionAvatar suggestion={s} colour={colour} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold text-text-primary/90">
-                          {s.name}
+                        <span className="flex items-baseline gap-1.5">
+                          <span className="truncate text-[13px] font-semibold text-text-primary/90">
+                            {s.name}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/45">
+                            {s.clubShort}
+                          </span>
                         </span>
                         <span className={`block truncate text-[12px] ${REASON_TONE[s.reason]}`}>
                           {s.detail}
@@ -180,6 +183,71 @@ function RailEmpty({
         Bank £{bank.toFixed(1)}m
       </p>
     </div>
+  );
+}
+
+/**
+ * A "worth a look" row's face, with the reason stamped on it.
+ *
+ * A FACE, NOT A CLUB CODE IN A DISC. Three letters on a tinted circle said
+ * the club twice (the wash already does) and never said who. The photo
+ * answers "which one" before the name is read.
+ *
+ * CROPPED TO THE FACE SO IT DOES NOT ECHO THE PITCH. The cards on the left
+ * show head and shoulders on a rectangle; the same framing at 44px beside
+ * them reads as a sixteenth card. Scaled up from the top, it becomes a
+ * portrait instead: the round, face-only avatar the rest of this rail
+ * already uses ("Suggested in", the selected header).
+ *
+ * THE BADGE IS THE REASON, AS A GLYPH, in the colour the detail line below
+ * already uses for it. So the three rows can be scanned by why they are there
+ * without reading a word. Decorative: the button's label carries the reason.
+ */
+const REASON_BADGE: Record<
+  FplDossierSuggestion["reason"],
+  { Icon: typeof Flag; fill: string }
+> = {
+  Flagged: { Icon: Flag, fill: "bg-result-draw text-greys-950" },
+  Fixtures: { Icon: CalendarDays, fill: "bg-greys-600 text-greys-50" },
+  Selling: { Icon: TrendingDown, fill: "bg-result-loss text-greys-950" },
+  Form: { Icon: Activity, fill: "bg-result-loss text-greys-950" },
+};
+
+function SuggestionAvatar({
+  suggestion: s,
+  colour,
+}: {
+  suggestion: FplDossierSuggestion;
+  colour: string | null;
+}) {
+  const { Icon, fill } = REASON_BADGE[s.reason];
+  return (
+    <span aria-hidden="true" className="relative shrink-0">
+      <span
+        className="relative block size-11 overflow-hidden rounded-full bg-text-primary/[0.06] text-[13px] ring-1 ring-text-primary/[0.1]"
+        style={
+          colour
+            ? { background: `linear-gradient(180deg, ${colour}66, ${colour}1a)` }
+            : undefined
+        }
+      >
+        {/* The face crop. `fill` images size to this box, so scaling the box
+            from just above the head zooms in on the face; the circle above
+            clips the shoulders away. */}
+        <span className="absolute inset-0 origin-[50%_12%] scale-[1.45]">
+          <FplPlayerPhoto
+            fplCode={s.fplCode}
+            ourPhotoUrl={s.photoUrl}
+            positionShort={s.positionShort}
+          />
+        </span>
+      </span>
+      <span
+        className={`absolute -bottom-0.5 -right-1 flex size-[18px] items-center justify-center rounded-full ring-2 ring-bg-primary ${fill}`}
+      >
+        <Icon className="size-[11px]" strokeWidth={2.5} />
+      </span>
+    </span>
   );
 }
 
