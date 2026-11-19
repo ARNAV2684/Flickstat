@@ -979,6 +979,18 @@ decisions: `docs/BSD_SHOTS_FALLBACK_PLAN.md`.
   placeholders), so they never veto a lineup link.
 - Manual backfill: `python -m scrapers.bsd_league --competition EPL --since
   YYYY-MM-DD`, then `python -m resolver.resolver_bsd --competition EPL`.
+- **Player season totals: `mv_player_season_totals` (0159).** Every reader of
+  season goals, minutes, npxG, xA etc. (player stats, radar and Grades,
+  percentile floors, scatter, top scorers, over/underperformers) joins it on
+  `lens_player_id`, not `raw_understat_player_profiles` on an Understat id.
+  Before 2026/27 it holds Understat's own totals; from 2026/27 it is rebuilt
+  from WhoScored events/lineups and `club_shots` (validated against Understat:
+  goals 99.6% exact, npxG 98.2%, xA r=0.988). **xGChain and xGBuildup stay
+  Understat's own values** (frozen while it is down, Azeem's call); they
+  resume once daily step 3 reaches Understat again. Refreshed by
+  `refresh_percentile_floors()` (0161), which every pipeline version already
+  calls first. Our Understat shots never stored the assister, so xA comes
+  from WhoScored key pass -> shot -> `club_shots` xG.
 
 ## The revalidate call goes through a firewall
 
