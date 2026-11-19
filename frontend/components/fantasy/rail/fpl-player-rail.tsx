@@ -1,7 +1,14 @@
 "use client";
 
 import { parseGameweek } from "@/lib/utils/fpl-replacements";
-import { ArrowLeft, ArrowRight, ChevronRight, UserRound, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  MousePointerClick,
+  UserRound,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -25,7 +32,7 @@ import { FplSuggestedInBody } from "./suggested-in";
  * ONE COLUMN, THREE STATES, and the click on a pitch card is what moves it
  * between them:
  *
- *   nothing selected   "No player selected" + a few of your fifteen worth
+ *   nothing selected   "Pick a player" + a few of your fifteen worth
  *                      opening first (`dossierSuggestions`, decided on the
  *                      server — only ids and strings arrive here)
  *   selected           who he is, the facts worth knowing, four groups of
@@ -107,66 +114,133 @@ function RailEmpty({
   const { toggle } = useFplSelection();
 
   return (
-    <div className="flex flex-1 flex-col gap-5 px-5 pb-5 pt-6">
-      <div className="flex flex-col items-center gap-2.5 text-center">
-        <span className="flex size-14 items-center justify-center rounded-full border-[1.5px] border-dashed border-orange-500/60 bg-orange-500/[0.06]">
-          <UserRound aria-hidden="true" className="size-6 text-orange-500" strokeWidth={1.8} />
-        </span>
-        <h2 className="text-[17px] font-bold tracking-tight text-text-primary">
-          No player selected
-        </h2>
-        <p className="max-w-[300px] text-[13px] leading-relaxed text-text-primary/60">
-          Tap any player on the pitch or bench to see his numbers, his next
-          fixtures and who could replace him.
-        </p>
-      </div>
-
-      {suggestions.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
-            Worth a look first
+    <div className="flex flex-1 flex-col px-5 pb-5 pt-6 animate-fade-in motion-reduce:animate-none">
+      {/* CENTRED IN WHATEVER HEIGHT IS LEFT. The rail is stretched to the
+          pitch's height, so content stacked from the top left most of the panel
+          empty under it. `flex-1` + `justify-center` sits the prompt and the
+          suggestions in the middle as one group, with the bank pinned to the
+          bottom edge below them (its `mt-auto` is unchanged). */}
+      <div className="flex flex-1 flex-col justify-center gap-8 py-4">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <GhostCards />
+          <h2 className="mt-2 text-[19px] font-bold tracking-tight text-text-primary">
+            Pick a player
+          </h2>
+          <p className="max-w-[290px] text-[13px] leading-relaxed text-text-primary/60">
+            Tap anyone on the pitch or bench to see his numbers, his next
+            fixtures and who could replace him.
           </p>
-          <ul className="flex flex-col gap-2">
-            {suggestions.map((s) => {
-              const colour = s.teamColour ? lightenIfVisible(s.teamColour) : null;
-              return (
-                <li key={s.elementId}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(s.elementId)}
-                    aria-label={`${s.name}. ${s.reason}: ${s.detail}`}
-                    className="group flex w-full cursor-pointer items-center gap-3 rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:border-text-primary/20 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-text-primary/[0.08] font-mono text-[11px] font-bold text-text-primary/85"
-                      style={colour ? { background: `${colour}55` } : undefined}
-                    >
-                      {s.clubShort}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold text-text-primary/90">
-                        {s.name}
-                      </span>
-                      <span className={`block truncate text-[12px] ${REASON_TONE[s.reason]}`}>
-                        {s.detail}
-                      </span>
-                    </span>
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-text-primary/40 transition-transform duration-150 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none"
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
         </div>
-      )}
+  
+        {suggestions.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+              Worth a look first
+            </p>
+            <ul className="flex flex-col gap-2">
+              {suggestions.map((s) => {
+                const colour = s.teamColour ? lightenIfVisible(s.teamColour) : null;
+                return (
+                  <li key={s.elementId}>
+                    <button
+                      type="button"
+                      onClick={() => toggle(s.elementId)}
+                      aria-label={`${s.name}. ${s.reason}: ${s.detail}`}
+                      className="group flex w-full cursor-pointer items-center gap-3 rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:border-text-primary/20 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-text-primary/[0.08] font-mono text-[11px] font-bold text-text-primary/85"
+                        style={colour ? { background: `${colour}55` } : undefined}
+                      >
+                        {s.clubShort}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-text-primary/90">
+                          {s.name}
+                        </span>
+                        <span className={`block truncate text-[12px] ${REASON_TONE[s.reason]}`}>
+                          {s.detail}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-text-primary/40 transition-transform duration-150 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none"
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
 
       <p className="mt-auto border-t border-text-primary/[0.06] pt-3 font-mono text-[12px] tabular-nums text-text-primary/60">
         Bank £{bank.toFixed(1)}m
       </p>
+    </div>
+  );
+}
+
+/**
+ * The empty state's picture: three pitch cards, drawn in the cards' own
+ * language, with the front one waiting to be picked.
+ *
+ * A CARD, NOT A GENERIC "USER" ICON, because the instruction is "tap a card"
+ * and this is a small copy of one: club-wash top, photo slot, name bar and a
+ * three-cell fixture strip in the result tints `fpl-fixture-pill` uses. The
+ * reader recognises the thing to tap before they read a word.
+ *
+ * THE FRONT CARD WEARS THE SELECTION LOOK — dashed orange, like the preview
+ * slot on the pitch — and the pointer carries the panel's one piece of motion:
+ * a slow ping. Off under `prefers-reduced-motion`, where the still pointer says
+ * the same thing.
+ *
+ * Decorative throughout: the heading and copy beside it carry the meaning.
+ */
+function GhostCards() {
+  return (
+    <div aria-hidden="true" className="relative h-[118px] w-[150px]">
+      {/* Soft orange glow behind the stack, so it reads as lit, not pasted. */}
+      <div className="absolute inset-x-2 top-3 bottom-0 rounded-full bg-orange-500/[0.10] blur-2xl" />
+
+      {/* The two behind: tilted, quiet, and the same shape as the front one. */}
+      <GhostCard className="left-[14px] top-[16px] -rotate-[9deg] opacity-60" />
+      <GhostCard className="right-[14px] top-[16px] rotate-[9deg] opacity-60" />
+
+      {/* The one waiting to be picked. */}
+      <div className="absolute left-1/2 top-0 h-[100px] w-[74px] -translate-x-1/2 overflow-hidden rounded-[10px] border-[1.5px] border-dashed border-orange-500/70 bg-bg-card shadow-lg shadow-greys-950/30">
+        <div className="flex h-[52px] items-end justify-center bg-gradient-to-b from-orange-500/25 to-transparent">
+          <UserRound className="mb-1 size-7 text-orange-500/80" strokeWidth={1.6} />
+        </div>
+        <div className="mx-auto mt-2 h-[6px] w-[44px] rounded-full bg-text-primary/20" />
+        <div className="absolute inset-x-0 bottom-0 flex gap-px">
+          <span className="h-[14px] flex-1 bg-result-win/30" />
+          <span className="h-[14px] flex-1 bg-result-draw/30" />
+          <span className="h-[14px] flex-1 bg-result-loss/30" />
+        </div>
+      </div>
+
+      {/* The pointer: where the tap lands. */}
+      <span className="absolute bottom-[6px] right-[34px] flex size-7 items-center justify-center">
+        <span className="absolute inset-0 animate-ping rounded-full bg-orange-500/30 [animation-duration:2.2s] motion-reduce:hidden" />
+        <span className="relative flex size-7 items-center justify-center rounded-full bg-orange-500 text-greys-950 ring-[3px] ring-bg-card">
+          <MousePointerClick className="size-4" strokeWidth={2.2} />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function GhostCard({ className }: { className: string }) {
+  return (
+    <div
+      className={`absolute h-[86px] w-[62px] overflow-hidden rounded-[9px] border border-text-primary/[0.12] bg-text-primary/[0.04] ${className}`}
+    >
+      <div className="h-[44px] bg-gradient-to-b from-text-primary/[0.08] to-transparent" />
+      <div className="mx-auto mt-1.5 h-[5px] w-[34px] rounded-full bg-text-primary/[0.12]" />
+      <div className="absolute inset-x-0 bottom-0 h-[11px] bg-text-primary/[0.06]" />
     </div>
   );
 }
