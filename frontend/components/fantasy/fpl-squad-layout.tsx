@@ -258,15 +258,18 @@ export function FplSquadBench({
   // information this row carries: the first slot is always the reserve keeper,
   // and the outfield three come on in this order. The position stays beside
   // the ordinal because the cards themselves do not show it.
-  const ORDINAL = ["1st", "2nd", "3rd", "4th"];
-  // FPL always puts the reserve keeper first; guarded anyway so an odd payload
-  // cannot print "0th".
-  const offset = bench[0]?.position_short === "GKP" ? 1 : 0;
-  const ordinalFor = (i: number) => ORDINAL[i - offset] ?? "";
-  const subLabel = (p: FplSquadPlayer, i: number) =>
-    p.position_short === "GKP" && i === 0
-      ? "Sub GK"
-      : `${ordinalFor(i)} · ${p.position_short}`;
+  //
+  // COMMENTED OUT WITH THE PILL BELOW (November 2026) — these only fed it.
+  // Restore both together.
+  // const ORDINAL = ["1st", "2nd", "3rd", "4th"];
+  // // FPL always puts the reserve keeper first; guarded anyway so an odd payload
+  // // cannot print "0th".
+  // const offset = bench[0]?.position_short === "GKP" ? 1 : 0;
+  // const ordinalFor = (i: number) => ORDINAL[i - offset] ?? "";
+  // const subLabel = (p: FplSquadPlayer, i: number) =>
+  //   p.position_short === "GKP" && i === 0
+  //     ? "Sub GK"
+  //     : `${ordinalFor(i)} · ${p.position_short}`;
 
   return (
     // 17.9% of the band is 17% of the pitch — the same width as a card on the
@@ -275,8 +278,12 @@ export function FplSquadBench({
     // BOTTOM-ALIGNED, so the slack in the band sits above the cards — under
     // the "Bench" sign that straddles the band's top edge (see `FplPitch`).
     <div className="flex h-full items-end justify-around pb-[0.4%]">
-      {bench.map((p, i) => (
+      {bench.map((p) => (
         <div key={p.fpl_element_id} className="relative w-[17.9%]">
+          {/* The sub-order pill over the top of each bench card's photo,
+              commented out on request (November 2026). To restore it, put the
+              `i` back in the map's arguments and uncomment the helpers above.
+
           <span
             // JUST INSIDE THE CARD'S TOP EDGE: the pitch's bench band has
             // no room for a row of labels above the cards, and a label riding
@@ -294,6 +301,7 @@ export function FplSquadBench({
           >
             {subLabel(p, i)}
           </span>
+          */}
           <Card player={p} showPoints={showPoints} selectable={selectable} />
         </div>
       ))}

@@ -60,9 +60,9 @@ export function useFplTermTips(): FplTermTips {
 function QuestionGlyph() {
   return (
     <svg
-      viewBox="0 0 16 16"
+      viewBox="0 0 20 20"
       aria-hidden="true"
-      className="h-3 w-3 shrink-0 text-epl-violet"
+      className="h-5 w-5 shrink-0 text-epl-violet/50"
     >
       <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
       <path
