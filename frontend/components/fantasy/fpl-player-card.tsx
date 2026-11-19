@@ -98,16 +98,15 @@ const FLAG_CLASS =
   "absolute right-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full px-1.5 font-mono text-[12px] font-black leading-none tabular-nums text-greys-950 ring-1 ring-bg-card";
 
 /**
- * What this player has scored, as a badge on the photo's bottom-right corner.
+ * What this player has scored, as a full-width band between the name and the
+ * fixture strip.
  *
- * A BADGE NOW, NOT A BAND (November 2026). The pitch went to 10:11, after
- * `docs/design/fantasy-sharp-mock.html`, and at that height a card has no room
- * for a full-width row between the name and the fixtures — so the score moved
- * onto the photo, where the mock puts it. Some of the reasoning below was
- * written for the band and is kept because it still holds: the livery, the
- * dash for "not yet", the multiplier. What no longer applies is the band's
- * geometry — a badge takes no height, so pending and scored cards cannot be
- * ragged whatever either renders.
+ * A BAND AGAIN, NOT A BADGE (November 2026). For a while the score sat as a
+ * small badge on the photo's bottom-right corner, after the 10:11 pitch in
+ * `docs/design/fantasy-sharp-mock.html`. It was moved back to a band on
+ * request: a corner badge competed with the photo and read as decoration, and
+ * the score is the number a manager scans the pitch for. The reasoning below
+ * was written for the band and applies to it as-is.
  *
  * IN FPL'S OWN LIVERY — `--color-epl-green` under `--color-epl-purple`. This is
  * the only place on the card that uses those two, and that exclusivity is the
@@ -175,16 +174,24 @@ const FLAG_CLASS =
  * multiplier 0 and are floored at 1 — their points are real, they just are not
  * counted, and rendering a bench full of zeroes would say the wrong thing.
  */
-/* ── The badge's geometry ──
-   SHARED BY BOTH STATES, so the scored badge and the pending one sit in the
-   same place at the same size. FIXED PIXELS, LIKE THE ARMBAND AND THE FLAG, for
-   their reason: sized off the card's `cqw` root it would fall under 12px on a
-   small pitch. On a narrow pitch (a phone's) the photo is only ~40px tall, so
-   the badge drops to 16px there or it would collide with the flag above it. */
-const BADGE_BASE =
-  "absolute bottom-[0.35em] right-[0.35em] z-10 inline-flex h-5 min-w-6 items-center justify-center rounded-[5px] px-1 font-mono text-[12px] font-black leading-none tabular-nums @max-[470px]:h-4 @max-[470px]:min-w-5 @max-[470px]:text-[11px]";
+/* ── The band's geometry ──
+   SHARED BY BOTH STATES, so a scored card and a pending one are the same height
+   and a pitch row never goes ragged mid-gameweek. Edge to edge, matching the
+   fixture strip's full-bleed geometry directly below it. The TEXT is fixed
+   pixels, like the armband and the flag, for their reason: sized off the
+   card's `cqw` root it would fall under the house 12px floor on a small pitch.
+   A band has the card's whole width to sit in, so unlike the old corner badge
+   it never has to shrink below that.
 
-function PointsBadge({ player }: { player: FplSquadPlayer }) {
+   THE PITCH IS SIZED AROUND THIS BAND. `fpl-pitch.tsx` (PITCH_H, BAND_H) and
+   `fpl-squad-layout.tsx` (ROW_DEPTH) leave room for it, so a taller band needs
+   those changed too. On a narrow pitch (a phone's) the fixed 12px is already a
+   bigger share of the card, so the padding halves there to keep the card
+   inside its row gap. */
+const BAND_BASE =
+  "flex w-full items-center justify-center py-[0.3em] @max-[470px]:py-[0.15em] font-mono text-[12px] font-black leading-none tabular-nums";
+
+function PointsBand({ player }: { player: FplSquadPlayer }) {
   const live = player.live;
 
   // TWO DIFFERENT PENDINGS, ONE APPEARANCE. Either this player's match has not
@@ -198,7 +205,7 @@ function PointsBadge({ player }: { player: FplSquadPlayer }) {
     return (
       <span
         title={live ? "Match hasn't kicked off" : "No score from FPL yet"}
-        className={`${BADGE_BASE} bg-bg-card/90 text-text-primary/45 ring-1 ring-text-primary/[0.12]`}
+        className={`${BAND_BASE} bg-text-primary/[0.06] text-text-primary/45`}
       >
         {/* The em dash matches `fpl-fixture-pill`'s blank-gameweek cell — one
             "nothing here" glyph on one card. The tooltip carries which. */}
@@ -233,8 +240,10 @@ function PointsBadge({ player }: { player: FplSquadPlayer }) {
               .filter(Boolean)
               .join(" · ")
       }
-      className={`${BADGE_BASE} bg-epl-green text-epl-purple ${
-        projected ? "ring-1 ring-orange-500" : ""
+      // The projected ring is INSET: the card clips its overflow, so an outer
+      // ring on a full-bleed band would be cut off at both edges.
+      className={`${BAND_BASE} bg-epl-green text-epl-purple ${
+        projected ? "ring-1 ring-inset ring-orange-500" : ""
       }`}
     >
       {total}
@@ -373,12 +382,13 @@ export function FplPlayerCard({
             </span>
           )}
 
-          {showPoints && <PointsBadge player={player} />}
         </div>
 
         <div className="truncate px-[0.4em] py-[0.45em] text-center font-semibold leading-none text-text-primary/85">
           {player.web_name}
         </div>
+
+        {showPoints && <PointsBand player={player} />}
 
         <FplFixturePill fixtures={player.fixtures} />
       </div>

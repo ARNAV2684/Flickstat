@@ -64,23 +64,26 @@ import type { ReactNode } from "react";
    push the halfway line down into the bench. */
 const W = 400;
 /**
- * THE BOX IS 10:11 — 400 × 440, bench included — the proportions of
- * `docs/design/fantasy-sharp-mock.html`, and every height below is that
- * mock's split of it: grass from 3.4% to 78.2%, the bench band from 79.3% to
- * 98.6%.
+ * THE BOX IS 400 × 517, bench included — roughly 10:13. It was 10:11 (400 ×
+ * 440), the proportions of `docs/design/fantasy-sharp-mock.html`, until the
+ * card's points moved from a badge on the photo back to a full-width band
+ * (November 2026).
  *
- * IT ONLY FITS BECAUSE THE CARDS ARE THE MOCK'S SHAPE TOO. A card is 17% of
- * the width with a 16:9.4 photo and its points as a badge on the photo, about
- * 0.18 of the pitch's width tall; the old card (5:4 photo, points as a band)
- * was 0.27 and needed a 400:655 box. Four rows sit 83.6 units apart (the
- * mock's 19% of the box), placed in `fpl-squad-layout.tsx` — change the card,
- * the rows or these numbers and check the other two.
+ * THE BOX IS SIZED BY THE CARD. A card is 17% of the width (68 units) with a
+ * 16:9.4 photo, then its name, its points band and its fixture strip: about 87
+ * units tall on a desktop pitch, and up to ~94 on a phone-width one, where the
+ * photo goes to 16:11 and the fixed-px band takes a bigger share. That is 14
+ * units more than the badge card, and every number here grew by it: four rows
+ * 98 units apart (they were 83.6), placed in `fpl-squad-layout.tsx`, and a
+ * bench band 15 units deeper. Change the card, the rows or these numbers and
+ * check the other two.
  *
- * Shorter is what pays for wider: the page sizes the pitch's width off the
- * viewport's height (`PITCH_W`), so a squatter box is a wider one on the same
- * screen, and the cards' `cqw` type grows with it.
+ * Taller costs width on a short screen: the page sizes the pitch's width off
+ * the viewport's height (`PITCH_W`), so a taller box is a narrower one. On
+ * desktop that term sits under the page's 580px floor (kept for type size), so
+ * there the pitch keeps its width and grows taller instead.
  */
-const PITCH_H = 344;
+const PITCH_H = 406;
 const P = 10; // touchline inset
 /**
  * The goal line, 3.4% of the box down. Enough for the goal's depth and a few
@@ -106,9 +109,10 @@ const fH = PITCH_H - BOT - TOP;
 const BAND_GAP = 5;
 const BAND_Y = PITCH_H + BAND_GAP;
 // Holds a bench card (17% of the box, the pitch's card width) at the 12px
-// type floor. Its order label rides on the card's top edge rather than above
-// it, as in the mock — there is no room for a separate row.
-const BAND_H = 85;
+// type floor, points band included. Its order label rides on the card's top
+// edge rather than above it, as in the mock — there is no room for a separate
+// row.
+const BAND_H = 100;
 const BAND_R = 12;
 const H = BAND_Y + BAND_H + 6;
 
@@ -155,7 +159,7 @@ const MOW_DIVISIONS = 12;
 
 /** The box's shape, as a CSS `aspect-ratio` — for skeletons that reserve it. */
 export const FPL_PITCH_ASPECT = `${W} / ${H}`;
-/** Width over height (10/11) — what the team page sizes the pitch's width by. */
+/** Width over height (400/517) — what the team page sizes the pitch's width by. */
 export const FPL_PITCH_RATIO = W / H;
 
 /**
@@ -329,8 +333,8 @@ export function FplPitch({
           outline: four cards under the eleven are otherwise unlabelled as a
           group.
 
-          SCREEN-READER-ONLY ON A PHONE-WIDTH PITCH (under 570px). On a 10:11
-          pitch the band is only as deep as a bench card, so the cards' own
+          SCREEN-READER-ONLY ON A PHONE-WIDTH PITCH (under 570px). There the
+          band is only as deep as a bench card, so the cards' own
           order labels sit at its top edge too, and on a narrow pitch the sign
           lands on top of them. It stays in the outline there; "Sub GK",
           "1st · DEF" and the recessed band already say what the row is. */}

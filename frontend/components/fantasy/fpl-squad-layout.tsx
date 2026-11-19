@@ -36,20 +36,20 @@ import { FplCardSelect } from "./replacements/fpl-card-select";
 /**
  * Fractions of the field's height, goal line (0) to halfway (1).
  *
- * THE MOCK'S ROWS, AND TIED TO `PITCH_H` IN `fpl-pitch.tsx`. In
- * `docs/design/fantasy-sharp-mock.html` the rows stand at 12.6 / 31.6 / 50.6 /
- * 69.6% of the 10:11 box; these are the same four lines as fractions of the
- * field (3.4%–78.2% of the box). That is 83.6 viewBox units between rows for a
- * card ~73 tall (17% wide, 16:9.4 photo, name and fixtures at the 12px floor),
- * the keeper's card starting just under the goal line and the strikers' ending
- * on the halfway line. The keeper used to sit at 0.07 because a 46-unit strip
- * above the goal line held the top half of his card; that strip is gone.
+ * TIED TO `PITCH_H` IN `fpl-pitch.tsx`. The field runs from the goal line at
+ * y=15 to the bottom of the grass at y=406 (391 units). Rows are 98 units
+ * apart (0.2506 of that) for a card ~87 tall on desktop and up to ~94 on a
+ * phone (17% wide, 16:9.4 photo, then name, points band and fixtures). The
+ * keeper's card starts just under the goal line and the strikers' ends on the
+ * halfway line. These were 83.6 units apart, the mock's rows, until the points
+ * moved from a badge on the photo back to a band (November 2026) and the card
+ * grew by 14 units.
  */
 const ROW_DEPTH: Record<string, number> = {
-  GKP: 0.123,
-  DEF: 0.377,
-  MID: 0.631,
-  FWD: 0.885,
+  GKP: 0.125,
+  DEF: 0.376,
+  MID: 0.627,
+  FWD: 0.877,
 };
 
 const ROW_ORDER = ["GKP", "DEF", "MID", "FWD"] as const;
@@ -63,8 +63,8 @@ function rowTop(position: string): number {
 /* ── Row geometry ── all values are % of the pitch BOX's width ── */
 
 /**
- * The card size every row wants — the mock's 17%. It was 19, and on a 10:11
- * pitch a 19% card is too tall for the row gaps. A row of five fits at 17%
+ * The card size every row wants — the mock's 17%. It was 19, and a 19% card
+ * is too tall for the row gaps. A row of five fits at 17%
  * as well (its `fit` is 17.8), so every row is now exactly the same size.
  */
 const MAX_CARD = 17;
@@ -278,7 +278,7 @@ export function FplSquadBench({
       {bench.map((p, i) => (
         <div key={p.fpl_element_id} className="relative w-[17.9%]">
           <span
-            // JUST INSIDE THE CARD'S TOP EDGE: a 10:11 pitch's bench band has
+            // JUST INSIDE THE CARD'S TOP EDGE: the pitch's bench band has
             // no room for a row of labels above the cards, and a label riding
             // higher (the mock's) runs into the "Bench" sign beside it.
             //
