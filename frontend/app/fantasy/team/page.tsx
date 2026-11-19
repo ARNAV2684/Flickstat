@@ -114,7 +114,7 @@ interface SearchParams {
  * point.
  *
  * `(100dvh - 14rem) * FPL_PITCH_RATIO` is the aspect ratio worked backwards:
- * the ratio is W/H of the pitch box (10/11, imported from the pitch so the two
+ * the ratio is W/H of the pitch box (400/517, imported from the pitch so the two
  * cannot drift), so this is the width at which the whole thing — grass plus
  * bench band — fits the viewport without scrolling.
  *
@@ -124,9 +124,11 @@ interface SearchParams {
  * are all ≥12px without the clamp doing the work. It was 550, where names came
  * out at 10.45px.
  *
- * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. At
- * 10:11 that term is generous — ~614px on a 900px-tall laptop, where the pitch
- * then fills the space under the header exactly — so two caps hold it back:
+ * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. Since
+ * the box went to 400/517 (the card's points became a full-width band) that
+ * term is ~523px on a 900px-tall laptop, so the floor wins there and the pitch
+ * runs a little past the fold. It only rises above the floor on screens about
+ * 975px tall or more, and two caps hold it back once it does:
  *
  *   720px            protects the PLAYER RAIL: this column is subtracted from
  *                    the page before the rail beside it gets anything.
