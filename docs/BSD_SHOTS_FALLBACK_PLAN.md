@@ -1,6 +1,32 @@
 # Shots: Understat first, BSD as automatic fallback (2026/27)
 
-Implementation plan. Nothing in this document has been built yet.
+> **Status, 19 November 2026: built, applied and backfilled.** Branch
+> `azeem/bsd-shots-fallback`. Migrations 0155-0157 are applied to production;
+> all 41 matches Understat missed have BSD shots. What changed from this plan:
+>
+> - **Phase 0 answers** (section 4): BSD league ids EPL = 1, LALIGA = 3. The
+>   shooter is `player_id`, and it is the same id as a lineup or squad
+>   player's `id` (one id space, not two). **y must be mirrored**
+>   (`1 - pos_y/100`): the World Cup page's `pos_y/100` puts every shot on the
+>   wrong side. **BSD files an own goal under the team that benefited**, from
+>   that team's attacking end, so in the view an own goal flips side, mirrors
+>   both axes back and gets 0 xG, as Understat stores it. Minutes need no
+>   change (90+1' is 90 in both). xG differs by about 0.4-0.5 per team per
+>   match. The rules and their evidence are in the header of 0156.
+> - **D5**: a match also falls back when Understat is up but the match has
+>   had no shots for two days. Without that, a match Understat never
+>   publishes (Sevilla v Osasuna, 25 Oct) waits forever.
+> - **D7** not done: the run stays red while Understat is down, because daily
+>   step 3 (season xG/xA totals) still fails.
+> - **7.3**: players are linked through the WhoScored lineup of the same match
+>   (team, shirt number, name). BSD's dates of birth are often wrong, so they
+>   do not veto those links.
+> - **9.5**: `get_player_shots(uuid)` gained the fixture columns the player
+>   shot map needs, and leaves own goals out.
+>
+> The rest of this document is the plan as written on 15 November.
+
+Implementation plan.
 
 Written 15 November 2026 against branch `vedant/fpl-optimizations` at `56ffa39`.
 Facts marked **(live DB)** were read from the production database (`Lens_EU`)

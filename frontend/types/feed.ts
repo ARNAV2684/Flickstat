@@ -37,8 +37,10 @@ export interface Shot {
   away_team: string;
   match_date: string;
   /** True when this "goal" is an own goal — render distinctly, never count it
-   *  as a goal the player scored. Optional: only WC (BSD) shots set it. */
+   *  as a goal the player scored. Set on WC (BSD) shots and club shots. */
   is_own_goal?: boolean;
+  /** Which provider the shot (and its xG model) came from. Club shots only. */
+  source?: "understat" | "bsd";
 }
 
 export interface HeadToHeadCard {

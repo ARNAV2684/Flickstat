@@ -218,7 +218,7 @@ export default async function MatchPage({ params }: PageProps) {
   /* ── PLAYED MATCH: fetch stats data ── */
   const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
-    match.us_match_id ? getMatchShots(match.us_match_id) : Promise.resolve([]),
+    match.ws_match_id ? getMatchShots(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchTeamStats(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchFlankStats(match.ws_match_id) : Promise.resolve(null),

@@ -550,12 +550,26 @@ $function$;
 -- The canonical-id version. A BSD row has no Understat match or assister id:
 -- match_id_us and assisted_by_id_us are null for it, and player_id_us holds
 -- the BSD id (grouping key only, as frontend item 9.6 notes).
-create or replace function public.get_player_shots(
+--
+-- The player shot map moves to this version (frontend item 9.5), and it
+-- needs each shot's fixture for its match filter, so the old text version's
+-- home_team / away_team / match_date are added, with source and is_own_goal.
+-- The function had no caller (site or database), so changing its columns
+-- breaks nothing; that needs DROP + CREATE.
+--
+-- OWN GOALS ARE LEFT OUT. An own goal is not a shot the player took at the
+-- goal he attacks. Understat files it under him at his own end (x near 0),
+-- so on his shot map it counted as a shot and a miss, lowered his
+-- conversion, and was drawn off the half-pitch. The match shot map still
+-- shows it, marked as an own goal.
+drop function if exists public.get_player_shots(uuid, text, integer);
+
+create function public.get_player_shots(
   p_lens_player_id uuid,
   p_competition_code text default null::text,
   p_season_start_year integer default null::integer
 )
-returns table (understat_shot_id text, match_id_us text, player_id_us text, assisted_by_id_us text, minute integer, x double precision, y double precision, xg double precision, result text, situation text, shot_type text, last_action text, side text)
+returns table (understat_shot_id text, match_id_us text, player_id_us text, assisted_by_id_us text, minute integer, x double precision, y double precision, xg double precision, result text, situation text, shot_type text, last_action text, side text, home_team text, away_team text, match_date date, source text, is_own_goal boolean)
 language sql
 stable
 security definer
@@ -570,7 +584,8 @@ as $function$
   SELECT
     s.shot_id, s.match_id_us, s.provider_player_id, s.assisted_by_id_us,
     s.minute, s.x, s.y, s.xg, s.result, s.situation, s.shot_type,
-    coalesce(s.last_action, ''), s.side
+    coalesce(s.last_action, ''), s.side,
+    m.home_team, m.away_team, m.match_date, s.source, s.is_own_goal
   FROM club_shots s
   JOIN matches m ON m.lens_match_id = s.lens_match_id
   JOIN competitions c ON c.competition_id = m.competition_id
@@ -579,8 +594,11 @@ as $function$
   WHERE s.lens_player_id = p_lens_player_id
     AND c.code = sc.cc
     AND se.start_year = sc.yr
+    AND NOT s.is_own_goal
   ORDER BY s.minute;
 $function$;
+
+grant execute on function public.get_player_shots(uuid, text, integer) to anon, authenticated, service_role;
 
 
 -- ─── get_player_shots(text, ...) ────────────────────────────────────────────

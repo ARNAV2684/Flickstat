@@ -182,7 +182,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   // Position stays unfiltered — the compare route dropped its bucket guard
   // and allows any-to-any, so narrowing here would only hide valid pairs.
   const [shots, eventStats, heatmapCells, touchEvents, passes, defensiveActions, radarData, longBalls, appearanceStats, teams, compareCandidates] = await Promise.all([
-    player.player_id_us && scope ? getPlayerShots(player.player_id_us, scope) : Promise.resolve([]),
+    scope ? getPlayerShots(player.lens_player_id, scope) : Promise.resolve([]),
     scope ? getPlayerEventStats(player.lens_player_id, scope) : Promise.resolve(null),
     scope ? getPlayerHeatmap(player.lens_player_id, scope) : Promise.resolve([]),
     scope ? getPlayerTouchEvents(player.lens_player_id, scope) : Promise.resolve([]),
