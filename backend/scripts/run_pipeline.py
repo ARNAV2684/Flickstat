@@ -926,11 +926,14 @@ def _refresh_db_caches() -> bool:
     # Attacked numbers for the last 14 days of matches plus any match still
     # missing them. It reads club_shots, so it must come after the shot
     # scrapers (Understat and the BSD fallback); about 0.15s a match.
+    # "zone control" (migration 0166) does the same for the Zone Dominance
+    # card: nine zones per side, by half and game state, keepers excluded.
     steps = (
         ("percentile floors", "refresh_percentile_floors"),
         ("player radars",     "refresh_radar_caches"),
         ("team caches",       "refresh_team_caches"),
         ("attack routes",     "refresh_club_match_flanks"),
+        ("zone control",      "refresh_club_match_zones"),
     )
 
     try:

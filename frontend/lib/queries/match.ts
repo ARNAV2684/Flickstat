@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { MatchProfile, MatchHeaderData, MatchLineups, MatchAttackRoutes, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
+import type { MatchProfile, MatchHeaderData, MatchLineups, MatchAttackRoutes, MatchZoneControl, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
 
 /**
  * Get full match profile by URL slug (e.g. "liverpool-vs-bournemouth-2025-08-15")
@@ -70,6 +70,22 @@ async function _getMatchAttackRoutesCached(lensMatchId: string): Promise<MatchAt
 
 export async function getMatchAttackRoutes(lensMatchId: string): Promise<MatchAttackRoutes | null> {
   return safeFallback(() => _getMatchAttackRoutesCached(lensMatchId), null, "getMatchAttackRoutes");
+}
+
+/**
+ * Zone control: nine zones per side by half and game state (0166).
+ */
+async function _getMatchZoneControlCached(lensMatchId: string): Promise<MatchZoneControl | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_zone_control", { p_lens_match_id: lensMatchId });
+  if (error) throw new Error(`getMatchZoneControl RPC failed: ${error.message}`);
+  return (data as MatchZoneControl | null) ?? null;
+}
+
+export async function getMatchZoneControl(lensMatchId: string): Promise<MatchZoneControl | null> {
+  return safeFallback(() => _getMatchZoneControlCached(lensMatchId), null, "getMatchZoneControl");
 }
 
 /**

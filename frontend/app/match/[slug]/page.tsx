@@ -10,7 +10,7 @@ import {
   getMatchMomentumEvents,
   getMatchTeamStats,
   getMatchAttackRoutes,
-  getMatchHeatmap,
+  getMatchZoneControl,
   getMatchPassNetwork,
   getMatchPlayerStats,
 } from "@/lib/queries/match";
@@ -234,13 +234,13 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   /* ── PLAYED MATCH: fetch stats data ── */
-  const [keyEvents, shots, momentumEvents, teamStats, attackRoutes, heatmap, passNetwork, playerStats, highlight, header, lineups] = await Promise.all([
+  const [keyEvents, shots, momentumEvents, teamStats, attackRoutes, zoneControl, passNetwork, playerStats, highlight, header, lineups] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchShots(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchTeamStats(match.ws_match_id) : Promise.resolve(null),
     getMatchAttackRoutes(match.lens_match_id),
-    match.ws_match_id ? getMatchHeatmap(match.ws_match_id) : Promise.resolve(null),
+    getMatchZoneControl(match.lens_match_id),
     match.ws_match_id ? getMatchPassNetwork(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
     getMatchHighlight(match.lens_match_id),
@@ -399,7 +399,7 @@ export default async function MatchPage({ params }: PageProps) {
                 )}
 
                 {/* Zone dominance: who had the ball where */}
-                {heatmap?.home && heatmap?.away && (
+                {zoneControl && (
                   <Shareable
                     id="zone-dominance"
                     filename={`flickstat-zone-dominance-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
@@ -407,7 +407,7 @@ export default async function MatchPage({ params }: PageProps) {
                     exportContext={matchExportContext}
                   >
                     <MatchZoneDominance
-                      heatmap={heatmap}
+                      data={zoneControl}
                       home={sideInfo.home}
                       away={sideInfo.away}
                       score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}

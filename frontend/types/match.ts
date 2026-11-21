@@ -44,6 +44,34 @@ export interface MatchLineupPlayer {
   player_slug?: string | null;
 }
 
+/** One side's actions in one of nine zones, in its own direction of play
+ *  (third 0 = its own, lane 0 = its left), for one half and game state
+ *  (get_match_zone_control, 0166). Keepers are left out. */
+export interface ZoneCell {
+  third: 0 | 1 | 2;
+  lane: 0 | 1 | 2;
+  half: 1 | 2;
+  /** The side's own state at the time. */
+  state: "level" | "ahead" | "behind";
+  /** Passes, ball touches, take-ons and shots. */
+  on_ball: number;
+  /** Successful tackles, interceptions and ball recoveries. */
+  defensive: number;
+}
+
+export interface ZoneControlSide {
+  zones: ZoneCell[];
+  /** Share of final-third touches over the side's earlier matches; null before its first. */
+  season_tilt: number | null;
+  season_matches: number;
+}
+
+export interface MatchZoneControl {
+  home: ZoneControlSide;
+  away: ZoneControlSide;
+  goals: { minute: string; period: "FirstHalf" | "SecondHalf" | null; side: "home" | "away" }[];
+}
+
 /** One route into the final third: entries, and the open-play shots and xG
  *  of the attacks that came in that way (get_match_attack_routes, 0165). */
 export interface AttackRoute {
