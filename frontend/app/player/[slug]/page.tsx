@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getAllPlayerSlugs, getPlayerBySlug, getPlayerSeasonStats, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
+import { getAllPlayerSlugs, getPlayerBySlug, getPlayerSeasonStats, getPlayerShots, getPlayerEventStats, getPlayerHeatmap, getPlayerTouchEvents, getPlayerPasses, getPlayerDefensiveActions, getGoalkeeperEvents, getGoalkeeperShotsFaced, getPlayerRadar, getPlayerLongBallStats, getPlayerAppearanceStats, getTeamsForBadges, getPlayerSeasons, resolvePlayerScope } from "@/lib/queries/player";
 import { SeasonSwitcher } from "@/components/season-switcher";
 import { getCompareCandidatePool } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
@@ -21,6 +21,7 @@ import { HeatmapZones } from "@/components/player/heatmap-zones";
 import { PassMapFlow } from "@/components/player/pass-map-flow";
 import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
 import { GkSaveMap } from "@/components/player/gk-save-map";
+import { SaveMapFull } from "@/components/player/save-map-full";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { RadarChart } from "@/components/player/radar-chart";
@@ -206,10 +207,13 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
   // looked fine, which is why it survived: a thrown error inside a "use
   // cache" function is also never cached, so it re-threw every single load.
   // Every sibling fetch on the Promise.all above already guards this way.
-  const gkEvents =
+  const [gkEvents, shotsFaced] =
     positionCategory === "Goalkeeper" && scope
-      ? await getGoalkeeperEvents(player.lens_player_id, scope)
-      : [];
+      ? await Promise.all([
+          getGoalkeeperEvents(player.lens_player_id, scope),
+          getGoalkeeperShotsFaced(player.lens_player_id, scope),
+        ])
+      : [[], []];
 
   const gkSaves = gkEvents.filter((e) => e.event_type === "Save");
   const gkSweepers = gkEvents.filter((e) => e.event_type === "KeeperSweeper");
@@ -508,8 +512,30 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
         </div>
 
         {/* Goalkeeper report — 3 separate cards */}
-        {positionCategory === "Goalkeeper" && gkSaves.length > 0 && (
-          <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
+        {/* Save map: every on-target shot faced, with the shooter. Falls back
+            to the old goal-frame card while get_goalkeeper_shots_faced
+            (migration 0162) returns nothing, e.g. before it is applied. */}
+        {positionCategory === "Goalkeeper" && shotsFaced.length > 0 ? (
+          <Shareable
+            id="savemap"
+            filename={`flickstat-savemap-${slug}`}
+            shareTitle={`${player.name} — Save Map`}
+            // greys-950: the export canvas can't read the class.
+            bgColor="#0b0b0b"
+            exportContext={
+              <>
+                <span>{player.name}</span>
+                <span>·</span>
+                <span>{player.team_name}</span>
+              </>
+            }
+          >
+            <SaveMapFull shotsFaced={shotsFaced} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} competitionLabel={vizLabel} />
+          </Shareable>
+        ) : (
+          positionCategory === "Goalkeeper" && gkSaves.length > 0 && (
+            <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
+          )
         )}
         {positionCategory === "Goalkeeper" && eventStats && (
           <GkActionBreakdown eventStats={eventStats} />
