@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import type { MatchPlayerStat } from "@/types/match";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { useElementWidth } from "./use-element-width";
@@ -92,6 +93,43 @@ function initials(name: string): string {
 }
 
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+/**
+ * Player photo on a team-tinted disc (cutouts are transparent, so the tint
+ * shows through), with a team-coloured ring. Falls back to initials when there
+ * is no photo or it fails to load. Keyed by player at the call site so the
+ * failed-load state resets when the card switches player.
+ */
+function PlayerAvatar({ name, photo, colour }: { name: string; photo: string | null; colour: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!photo || failed) {
+    return (
+      <div
+        className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[12px] font-extrabold text-white"
+        style={{ background: colour }}
+      >
+        {initials(name)}
+      </div>
+    );
+  }
+  return (
+    <div
+      className="relative w-10 h-10 shrink-0 rounded-full overflow-hidden"
+      style={{ background: `${colour}33`, boxShadow: `inset 0 0 0 1.5px ${colour}` }}
+    >
+      <Image
+        src={photo}
+        alt={name}
+        fill
+        sizes="40px"
+        className="object-cover object-top"
+        unoptimized
+        crossOrigin="anonymous"
+        onError={() => setFailed(true)}
+      />
+    </div>
+  );
+}
 
 /* ══════════════════════════════════════════════════════════════════════ */
 
@@ -531,12 +569,12 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
                 {selected === null ? "Top on these two stats" : "Selected player"}
               </span>
               <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className="w-[34px] h-[34px] shrink-0 rounded-full flex items-center justify-center text-[11px] font-extrabold text-white"
-                  style={{ background: colourOf(cardPlayer) }}
-                >
-                  {initials(cardPlayer.name)}
-                </div>
+                <PlayerAvatar
+                  key={`${cardPlayer.side}-${cardPlayer.name}`}
+                  name={cardPlayer.name}
+                  photo={cardPlayer.photo_url ?? null}
+                  colour={colourOf(cardPlayer)}
+                />
                 <div className="flex flex-col gap-1 min-w-0">
                   <span className="text-[15px] font-extrabold leading-[1.1] text-text-primary truncate">
                     {cardPlayer.name}
