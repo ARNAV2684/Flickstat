@@ -4,6 +4,7 @@ import {
   getMatchBySlug,
   getAllMatchSlugs,
   getMatchKeyEvents,
+  getMatchLineups,
   getMatchShots,
   getMatchHeader,
   getMatchMomentumEvents,
@@ -30,7 +31,7 @@ import { MatchKeyEvents } from "@/components/match/match-key-events";
 import { ShotMap } from "@/components/match/shot-map";
 import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
-import { FormationDisplay } from "@/components/match/formation-display";
+import { MatchLineups } from "@/components/match/match-lineups";
 import { FlankAttack } from "@/components/match/flank-attack";
 import { MatchHeatmap } from "@/components/match/match-heatmap";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
@@ -131,6 +132,23 @@ export default async function MatchPage({ params }: PageProps) {
     { primary: match.away_colour, secondary: match.away_colour_secondary },
   );
 
+  // Names, crests and legible clash-resolved colours for the redesigned
+  // cards (Key Events, Lineups), which mix both teams on one canvas.
+  const sideInfo = {
+    home: {
+      name: displayTeamName(match.home_team),
+      short: shortTeamName(match.home_team),
+      badge: match.home_badge_url,
+      colour: lightenIfVisible(vizHomeColour),
+    },
+    away: {
+      name: displayTeamName(match.away_team),
+      short: shortTeamName(match.away_team),
+      badge: match.away_badge_url,
+      colour: lightenIfVisible(vizAwayColour),
+    },
+  };
+
   // JSON-LD structured data for search engines
   const scoreText = played
     ? `${match.home_team} ${match.home_score}-${match.away_score} ${match.away_team}`
@@ -216,7 +234,7 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   /* ── PLAYED MATCH: fetch stats data ── */
-  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight, header] = await Promise.all([
+  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight, header, lineups] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchShots(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
@@ -227,6 +245,7 @@ export default async function MatchPage({ params }: PageProps) {
     match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
     getMatchHighlight(match.lens_match_id),
     getMatchHeader(match.lens_match_id),
+    match.ws_match_id ? getMatchLineups(match.ws_match_id) : Promise.resolve(null),
   ]);
 
   return (
@@ -257,33 +276,21 @@ export default async function MatchPage({ params }: PageProps) {
                 {keyEvents.length > 0 && (
                   <MatchKeyEvents
                     events={keyEvents}
-                    home={{
-                      name: displayTeamName(match.home_team),
-                      short: shortTeamName(match.home_team),
-                      badge: match.home_badge_url,
-                      colour: lightenIfVisible(vizHomeColour),
-                    }}
-                    away={{
-                      name: displayTeamName(match.away_team),
-                      short: shortTeamName(match.away_team),
-                      badge: match.away_badge_url,
-                      colour: lightenIfVisible(vizAwayColour),
-                    }}
+                    home={sideInfo.home}
+                    away={sideInfo.away}
                     score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
                     matchweek={header?.matchweek ?? null}
                   />
                 )}
 
-                {/* Formation / Lineups (conditional — ~50 matches) */}
-                {match.lineups && match.lineups.length > 0 && (
-                  <FormationDisplay
-                    lineups={match.lineups}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
+                {/* Lineups: both XIs on one pitch, with goals, cards and subs */}
+                {lineups?.home && lineups?.away && (
+                  <MatchLineups
+                    lineups={lineups}
+                    home={sideInfo.home}
+                    away={sideInfo.away}
+                    score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                    matchweek={header?.matchweek ?? null}
                   />
                 )}
 

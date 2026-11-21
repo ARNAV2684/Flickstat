@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { MatchProfile, MatchHeaderData, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
+import type { MatchProfile, MatchHeaderData, MatchLineups, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
 
 /**
  * Get full match profile by URL slug (e.g. "liverpool-vs-bournemouth-2025-08-15")
@@ -38,6 +38,22 @@ async function _getMatchHeaderCached(lensMatchId: string): Promise<MatchHeaderDa
 
 export async function getMatchHeader(lensMatchId: string): Promise<MatchHeaderData | null> {
   return safeFallback(() => _getMatchHeaderCached(lensMatchId), null, "getMatchHeader");
+}
+
+/**
+ * Both squads with each player's goals, cards and substitution (0164).
+ */
+async function _getMatchLineupsCached(wsMatchId: string): Promise<MatchLineups | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_lineups", { p_ws_match_id: wsMatchId });
+  if (error) throw new Error(`getMatchLineups RPC failed: ${error.message}`);
+  return (data as MatchLineups | null) ?? null;
+}
+
+export async function getMatchLineups(wsMatchId: string): Promise<MatchLineups | null> {
+  return safeFallback(() => _getMatchLineupsCached(wsMatchId), null, "getMatchLineups");
 }
 
 /**

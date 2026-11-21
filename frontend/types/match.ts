@@ -44,6 +44,41 @@ export interface MatchLineupPlayer {
   player_slug?: string | null;
 }
 
+/** When something happened to a player, by half (get_match_lineups, 0164). */
+export interface LineupMoment {
+  minute: number;
+  period: "FirstHalf" | "SecondHalf" | null;
+}
+
+/** One squad member and what he did in the match. */
+export interface LineupPlayer {
+  player_id_ws: string;
+  name: string;
+  slug: string | null;
+  photo_url: string | null;
+  shirt: number | null;
+  /** WhoScored position code (GK, DC, AML, FW...) or "Sub" for the bench. */
+  position: string;
+  is_starter: boolean;
+  goals: LineupMoment[];
+  own_goals: LineupMoment[];
+  yellow: LineupMoment | null;
+  red: (LineupMoment & { second_yellow: boolean }) | null;
+  sub_off: (LineupMoment & { by: string | null }) | null;
+  sub_on: (LineupMoment & { for: string | null }) | null;
+}
+
+export interface LineupSide {
+  formation: string | null;
+  players: LineupPlayer[];
+}
+
+/** Both squads of a club match (get_match_lineups, 0164). */
+export interface MatchLineups {
+  home?: LineupSide;
+  away?: LineupSide;
+}
+
 /** One result in a team's form strip, oldest first. */
 export interface MatchHeaderFormItem {
   r: "W" | "D" | "L";
