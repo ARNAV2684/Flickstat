@@ -106,6 +106,12 @@ export interface MatchKeyEvent {
   secondary_slug: string | null;
   /** Match phase (WC knockouts): "regular" | "extra_time". Absent for EPL. */
   phase?: "regular" | "extra_time";
+  /** Club matches (0163): the half, which places stoppage time. */
+  period?: "FirstHalf" | "SecondHalf" | null;
+  /** Club matches (0163): the scorer's, booked player's or incoming sub's photo. */
+  photo_url?: string | null;
+  /** Club matches (0163): goals only, from club_shots. */
+  is_penalty?: boolean;
 }
 
 /** Flank attack zone data */

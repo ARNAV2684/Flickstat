@@ -26,7 +26,7 @@ import { MatchTabs } from "@/components/match/match-tabs";
 import { getMatchHighlight } from "@/lib/queries/media";
 import { MatchPreview } from "@/components/match/match-preview";
 import { XgBar } from "@/components/match/xg-bar";
-import { KeyEventsTimeline } from "@/components/match/key-events-timeline";
+import { MatchKeyEvents } from "@/components/match/match-key-events";
 import { ShotMap } from "@/components/match/shot-map";
 import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
@@ -35,7 +35,8 @@ import { FlankAttack } from "@/components/match/flank-attack";
 import { MatchHeatmap } from "@/components/match/match-heatmap";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
-import { getMatchColours } from "@/lib/utils/match-colors";
+import { getMatchColours, lightenIfVisible } from "@/lib/utils/match-colors";
+import { displayTeamName, shortTeamName } from "@/lib/utils/team-name";
 import { Shareable } from "@/components/ui/shareable";
 import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
 
@@ -254,12 +255,22 @@ export default async function MatchPage({ params }: PageProps) {
               <div className="space-y-6">
                 {/* Key events timeline */}
                 {keyEvents.length > 0 && (
-                  <KeyEventsTimeline
+                  <MatchKeyEvents
                     events={keyEvents}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
+                    home={{
+                      name: displayTeamName(match.home_team),
+                      short: shortTeamName(match.home_team),
+                      badge: match.home_badge_url,
+                      colour: lightenIfVisible(vizHomeColour),
+                    }}
+                    away={{
+                      name: displayTeamName(match.away_team),
+                      short: shortTeamName(match.away_team),
+                      badge: match.away_badge_url,
+                      colour: lightenIfVisible(vizAwayColour),
+                    }}
+                    score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                    matchweek={header?.matchweek ?? null}
                   />
                 )}
 

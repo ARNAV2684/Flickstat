@@ -4,27 +4,13 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { MatchHeaderGoal } from "@/types/match";
+import { minuteLabel as goalMinuteLabel, stripPosition } from "@/lib/utils/match-minute";
 
 /* The scorer rows and the game-state strip share one hover: pointing at a goal
    in either lights up the same goal in the other. Everything else in the
    header is server-rendered; this is the only part that needs state. */
 
 const ink = (a: number) => `rgba(var(--fs-ink-rgb),${a})`;
-
-/** Minute as the timeline writes it, with the half deciding stoppage time:
- *  first-half stoppage reaches 50' and the second half starts at 45', so the
- *  minute alone cannot tell 45+3' from 48'. */
-export function goalMinuteLabel(g: Pick<MatchHeaderGoal, "minute" | "period">): string {
-  if (g.period === "FirstHalf" && g.minute > 45) return `45+${g.minute - 45}'`;
-  if (g.minute > 90) return `90+${g.minute - 90}'`;
-  return `${g.minute}'`;
-}
-
-/** Where a goal sits on a 0' to 90' strip, half-time in the middle. */
-function stripPosition(g: MatchHeaderGoal): number {
-  const m = g.period === "FirstHalf" ? Math.min(g.minute, 45) : Math.min(Math.max(g.minute, 45), 90);
-  return Math.max(0, Math.min(90, m));
-}
 
 interface Props {
   goals: MatchHeaderGoal[];
