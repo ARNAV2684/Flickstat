@@ -1,7 +1,6 @@
 import {
   clearRecentAction,
   loadRecentAction,
-  recentOwnerAction,
   saveRecentAction,
 } from "./recent-searches-actions";
 import { RECENT_MAX, isRowItem } from "./recent-item";
@@ -26,33 +25,57 @@ import type { SearchRowItem } from "./search-result-row";
 export { RECENT_MAX };
 const RECENT_KEY = "fs-search-recent";
 
-/** Signed-in user id, or null. The server reads it from the session cookie. */
-export async function getRecentOwner(): Promise<string | null> {
-  try {
-    return await recentOwnerAction();
-  } catch {
-    return null;
-  }
+/** Who owns the recents (user id, or null for localStorage) and the list. */
+export interface RecentState {
+  owner: string | null;
+  items: SearchRowItem[];
 }
 
-export async function loadRecent(
-  owner: string | null,
-): Promise<SearchRowItem[]> {
-  if (!owner) {
-    try {
-      const raw = localStorage.getItem(RECENT_KEY);
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter(isRowItem) : [];
-    } catch {
-      return [];
-    }
-  }
-
+function readLocal(): SearchRowItem[] {
   try {
-    return await loadRecentAction();
+    const raw = localStorage.getItem(RECENT_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(isRowItem) : [];
   } catch {
     return [];
   }
+}
+
+/**
+ * One server round trip: the action checks the session and, when signed in,
+ * returns the rows with it. Signed out (or the action failed), the list comes
+ * from localStorage. Never rejects.
+ */
+export async function loadRecent(): Promise<RecentState> {
+  try {
+    const state = await loadRecentAction();
+    return state.owner ? state : { owner: null, items: readLocal() };
+  } catch {
+    return { owner: null, items: readLocal() };
+  }
+}
+
+/**
+ * A recents load started ahead of time (the header pill starts one on mount,
+ * so the palette opens with the list ready). `value` is filled in once it
+ * settles, which lets the palette render it on its first frame.
+ */
+export interface RecentCache {
+  promise: Promise<RecentState>;
+  value: RecentState | null;
+}
+
+export function prefetchRecent(): RecentCache {
+  const cache: RecentCache = { promise: loadRecent(), value: null };
+  void cache.promise.then((v) => {
+    cache.value = v;
+  });
+  return cache;
+}
+
+/** A cache that is already settled, for after a local pick or clear. */
+export function settledRecent(state: RecentState): RecentCache {
+  return { promise: Promise.resolve(state), value: state };
 }
 
 /**

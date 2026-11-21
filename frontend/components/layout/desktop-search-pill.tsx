@@ -3,6 +3,11 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { SearchModal } from "@/components/search/search-modal";
+import {
+  prefetchRecent,
+  settledRecent,
+  type RecentCache,
+} from "@/components/search/recent-searches";
 import type { SearchRowItem } from "@/components/search/search-result-row";
 
 const noopSubscribe = () => () => {};
@@ -16,6 +21,11 @@ const isApplePlatform = () =>
  *
  * `suggestions` is the modal's curated empty state, resolved on the server
  * (see components/layout/desktop-search.tsx).
+ *
+ * The visitor's recents are loaded here, once, when the pill mounts, rather
+ * than when the modal opens; the modal remounts on every open, and loading
+ * there meant a server round trip before Recent could appear. The modal
+ * reports picks and clears back, so later opens reuse this copy too.
  */
 export function DesktopSearchPill({
   suggestions,
@@ -23,6 +33,12 @@ export function DesktopSearchPill({
   suggestions: SearchRowItem[];
 }) {
   const [open, setOpen] = useState(false);
+  // Start the recents load as soon as the pill mounts. The initializer also
+  // runs during the server render, where there is no session to read and no
+  // localStorage, so it only starts the load in the browser (at hydration).
+  const [recentCache, setRecentCache] = useState<RecentCache | null>(() =>
+    typeof window === "undefined" ? null : prefetchRecent(),
+  );
   const pathname = usePathname();
   const isActive = pathname.startsWith("/search");
   // Server snapshot says "Ctrl"; the client one swaps to ⌘ on Apple
@@ -85,10 +101,12 @@ export function DesktopSearchPill({
           {isMac ? "⌘K" : "Ctrl K"}
         </kbd>
       </button>
-      {open && (
+      {open && recentCache && (
         <SearchModal
           onClose={() => setOpen(false)}
           suggestions={suggestions}
+          recentCache={recentCache}
+          onRecentChange={(state) => setRecentCache(settledRecent(state))}
         />
       )}
     </>

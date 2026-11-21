@@ -13,16 +13,18 @@ import {
 import {
   RECENT_MAX,
   clearRecent as clearStoredRecent,
-  getRecentOwner,
-  loadRecent,
   saveRecent,
+  type RecentCache,
+  type RecentState,
 } from "./recent-searches";
 
 /**
  * Desktop search palette, opened from the header pill or Ctrl+K / ⌘K.
  *
- * Mounted only while open, so every open starts from an empty query and the
- * recents read below never runs on the server.
+ * Mounted only while open, so every open starts from an empty query. The
+ * recents are NOT loaded here: the header pill starts that request when it
+ * mounts and hands the result in as `recentCache`, so the list is usually
+ * ready on the first frame instead of after a server round trip.
  *
  * Empty query shows "Recent" (this user's own picks — localStorage when
  * signed out, the search_recents table when signed in; see
@@ -73,10 +75,16 @@ const sameItem = (a: SearchRowItem, b: SearchRowItem) =>
 export function SearchModal({
   onClose,
   suggestions,
+  recentCache,
+  onRecentChange,
 }: {
   onClose: () => void;
   /** Curated empty-state rows, resolved and cached on the server. */
   suggestions: SearchRowItem[];
+  /** This visitor's recents, prefetched by the pill (see prefetchRecent). */
+  recentCache: RecentCache;
+  /** Called after a pick or clear, so the pill's copy stays current. */
+  onRecentChange: (state: RecentState) => void;
 }) {
   const router = useRouter();
   const labelId = useId();
@@ -94,11 +102,14 @@ export function SearchModal({
     players: [],
     teams: [],
   });
-  const [recent, setRecent] = useState<SearchRowItem[]>([]);
-  // Who owns the recents (user id, or null for localStorage). Resolved once
-  // per open; saves await it so a pick made before it settles still lands in
-  // the right store.
-  const [owner] = useState(getRecentOwner);
+  // Already settled (the usual case): render it on the first frame. Otherwise
+  // the effect below fills it in when the prefetch lands.
+  const [recent, setRecent] = useState<SearchRowItem[]>(
+    () => recentCache.value?.items ?? [],
+  );
+  // Who owns the recents (user id, or null for localStorage). Saves await it
+  // so a pick made before the prefetch settles still lands in the right store.
+  const owner = recentCache.promise.then((s) => s.owner);
   const [active, setActive] = useState({ key: "", index: 0 });
 
   const trimmed = query.trim();
@@ -144,16 +155,17 @@ export function SearchModal({
     };
   }, []);
 
-  // Load this user's recents from whichever store they live in.
+  // Prefetch still in flight when the palette opened: wait for it.
   useEffect(() => {
+    if (recentCache.value) return;
     let live = true;
-    owner.then(loadRecent).then((items) => {
-      if (live) setRecent(items);
+    void recentCache.promise.then((s) => {
+      if (live) setRecent(s.items);
     });
     return () => {
       live = false;
     };
-  }, [owner]);
+  }, [recentCache]);
 
   // Keep the keyboard highlight in view.
   useEffect(() => {
@@ -188,13 +200,19 @@ export function SearchModal({
     );
     setRecent(next);
     // Fire and forget: the modal unmounts on navigation, the write finishes.
-    void owner.then((id) => saveRecent(id, item, next));
+    void owner.then((id) => {
+      onRecentChange({ owner: id, items: next });
+      return saveRecent(id, item, next);
+    });
     onClose();
   }
 
   function clearRecent() {
     setRecent([]);
-    void owner.then(clearStoredRecent);
+    void owner.then((id) => {
+      onRecentChange({ owner: id, items: [] });
+      return clearStoredRecent(id);
+    });
   }
 
   function onKeyDown(e: React.KeyboardEvent) {

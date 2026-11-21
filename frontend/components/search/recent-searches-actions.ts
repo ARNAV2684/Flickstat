@@ -26,15 +26,17 @@ async function sessionUser() {
   return { supabase, userId: user?.id ?? null };
 }
 
-/** Signed-in user id, or null when the visitor is signed out. */
-export async function recentOwnerAction(): Promise<string | null> {
-  const { userId } = await sessionUser();
-  return userId;
-}
-
-export async function loadRecentAction(): Promise<SearchRowItem[]> {
+/**
+ * The visitor's recents in one round trip: who owns them (the signed-in user
+ * id, or null) and, when signed in, the rows themselves. A null owner tells
+ * the caller to read localStorage instead; `items` is then always empty.
+ */
+export async function loadRecentAction(): Promise<{
+  owner: string | null;
+  items: SearchRowItem[];
+}> {
   const { supabase, userId } = await sessionUser();
-  if (!userId) return [];
+  if (!userId) return { owner: null, items: [] };
 
   const { data, error } = await supabase
     .from("search_recents")
@@ -44,9 +46,12 @@ export async function loadRecentAction(): Promise<SearchRowItem[]> {
     .limit(RECENT_MAX);
   if (error) {
     console.error("loadRecent error:", error);
-    return [];
+    return { owner: userId, items: [] };
   }
-  return (data ?? []).map((r) => r.item).filter(isRowItem);
+  return {
+    owner: userId,
+    items: (data ?? []).map((r) => r.item).filter(isRowItem),
+  };
 }
 
 /**
