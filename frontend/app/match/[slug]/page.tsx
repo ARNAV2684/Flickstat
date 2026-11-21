@@ -26,7 +26,7 @@ import { MatchHighlightCard } from "@/components/match/match-highlight-card";
 import { MatchTabs } from "@/components/match/match-tabs";
 import { getMatchHighlight } from "@/lib/queries/media";
 import { MatchPreview } from "@/components/match/match-preview";
-import { XgBar } from "@/components/match/xg-bar";
+import { MatchExpectedGoals } from "@/components/match/match-expected-goals";
 import { MatchKeyEvents } from "@/components/match/match-key-events";
 import { ShotMap } from "@/components/match/shot-map";
 import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
@@ -346,16 +346,14 @@ export default async function MatchPage({ params }: PageProps) {
                   />
                 )}
 
-                {/* xG bar */}
+                {/* Expected goals: xG, goals against xG, chance quality */}
                 {shots.length > 0 && (
-                  <XgBar
+                  <MatchExpectedGoals
                     shots={shots}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeScore={match.home_score}
-                    awayScore={match.away_score}
-                    homeColour={vizHomeColour}
-                    awayColour={vizAwayColour}
+                    home={sideInfo.home}
+                    away={sideInfo.away}
+                    score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                    matchweek={header?.matchweek ?? null}
                   />
                 )}
               </div>
