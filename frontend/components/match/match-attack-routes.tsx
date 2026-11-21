@@ -213,7 +213,9 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
       </div>
 
       {/* ── Footnote ── */}
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-text-primary/[0.05] px-3.5 pb-3.5 pt-3 text-[12px] leading-[1.4] text-text-primary/40 @xl:px-[18px]">
+      {/* The right padding and minimum height keep a clear strip for the
+          Shareable button, which sits in the card's bottom-right corner. */}
+      <div className="flex min-h-[60px] flex-wrap content-center gap-x-4 gap-y-1.5 border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-[12px] leading-[1.4] text-text-primary/40 @xl:pl-[18px]">
         <span>Open play only. Set pieces and penalties are left out.</span>
         <span>Set pieces and penalties: {setPiece("home")} · {setPiece("away")}</span>
       </div>

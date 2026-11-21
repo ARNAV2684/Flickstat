@@ -33,7 +33,7 @@ import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
 import { MatchLineups } from "@/components/match/match-lineups";
 import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
-import { MatchHeatmap } from "@/components/match/match-heatmap";
+import { MatchZoneDominance } from "@/components/match/match-zone-dominance";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
 import { getMatchColours, lightenIfVisible } from "@/lib/utils/match-colors";
@@ -398,22 +398,20 @@ export default async function MatchPage({ params }: PageProps) {
                   </Shareable>
                 )}
 
-                {/* Team heatmaps */}
-                {heatmap && (
+                {/* Zone dominance: who had the ball where */}
+                {heatmap?.home && heatmap?.away && (
                   <Shareable
                     id="zone-dominance"
                     filename={`flickstat-zone-dominance-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
-                    shareTitle={`${match.home_team} vs ${match.away_team} — Zone Dominance`}
+                    shareTitle={`${match.home_team} vs ${match.away_team}: Zone Dominance`}
                     exportContext={matchExportContext}
                   >
-                    <MatchHeatmap
+                    <MatchZoneDominance
                       heatmap={heatmap}
-                      homeTeam={match.home_team}
-                      awayTeam={match.away_team}
-                      homeBadge={match.home_badge_url}
-                      awayBadge={match.away_badge_url}
-                      homeColour={homeColour}
-                      awayColour={awayColour}
+                      home={sideInfo.home}
+                      away={sideInfo.away}
+                      score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                      matchweek={header?.matchweek ?? null}
                     />
                   </Shareable>
                 )}
