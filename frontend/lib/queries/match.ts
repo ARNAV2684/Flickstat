@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { MatchProfile, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
+import type { MatchProfile, MatchHeaderData, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
 
 /**
  * Get full match profile by URL slug (e.g. "liverpool-vs-bournemouth-2025-08-15")
@@ -21,6 +21,23 @@ async function _getMatchBySlugCached(slug: string): Promise<MatchProfile | null>
 
 export async function getMatchBySlug(slug: string): Promise<MatchProfile | null> {
   return safeFallback(() => _getMatchBySlugCached(slug), null, "getMatchBySlug");
+}
+
+/**
+ * The match header's context: matchweek, kickoff, venue, half-time score,
+ * scorers with photos, positions and form at the time, the table after it.
+ */
+async function _getMatchHeaderCached(lensMatchId: string): Promise<MatchHeaderData | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_header", { p_lens_match_id: lensMatchId });
+  if (error) throw new Error(`getMatchHeader RPC failed: ${error.message}`);
+  return (data as MatchHeaderData | null) ?? null;
+}
+
+export async function getMatchHeader(lensMatchId: string): Promise<MatchHeaderData | null> {
+  return safeFallback(() => _getMatchHeaderCached(lensMatchId), null, "getMatchHeader");
 }
 
 /**

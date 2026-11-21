@@ -1,299 +1,288 @@
 import Link from "next/link";
 import Image from "next/image";
-import type { MatchProfile, MatchKeyEvent } from "@/types/match";
-import { displayTeamName } from "@/lib/utils/team-name";
+import type { MatchProfile, MatchHeaderData, MatchHeaderSide, MatchHeaderFormItem } from "@/types/match";
+import { displayTeamName, shortTeamName } from "@/lib/utils/team-name";
+import { getMatchColours, lightenIfVisible } from "@/lib/utils/match-colors";
+import { BackLink } from "@/components/match/back-link";
+import { MatchHeaderGoals, MatchHeaderShare } from "@/components/match/match-header-goals";
 
-/** Score block and the spacer under it share one width so the goal columns align with the score. */
-const SCORE_W = "w-[92px]";
+/* Match header (Claude Design, Nov 2026). One glass card:
+     top bar     back, competition, matchweek, date, kickoff, venue, status, share
+     teams       crest, name, league position, last five results, score
+     goals       each scorer with photo, linked to the game-state strip
+     game state  who led when, between the goals
+     impact      what the result did to the table
+   Below 560px wide (a container query, so it holds wherever the card sits)
+   names shorten, crests and score shrink, and the form chips drop their
+   letters. Data: get_match_header (migration 0162). */
 
-/** Format ISO date string to "Fri 15 Aug 2025" style */
-function formatMatchDate(iso: string): string {
-  const d = new Date(iso + "T12:00:00Z");
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ];
-  return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+const ink = (a: number) => `rgba(var(--fs-ink-rgb),${a})`;
+
+/** greys-500, for a club with no colour on record. A hex rather than the
+ *  class because the colours here go through lightenIfVisible and get alpha
+ *  suffixes appended, which a CSS variable cannot do. */
+const NEUTRAL_TEAM_HEX = "#727272";
+
+/** Kickoff shown in the league's own clock. */
+const LEAGUE_TZ: Record<string, string> = { EPL: "Europe/London", LALIGA: "Europe/Madrid" };
+
+function ordinal(n: number): string {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }
 
-/** Group goals by player so multi-goal scorers show as "Saka 23', 78'" */
-interface GoalLine {
-  player_name: string;
-  is_own_goal: boolean;
-  minutes: number[];
+function dateParts(match: MatchProfile, header: MatchHeaderData | null) {
+  const tz = LEAGUE_TZ[header?.competition.code ?? ""] ?? "UTC";
+  const at = header?.kickoff_utc ? new Date(header.kickoff_utc) : new Date(`${match.match_date}T12:00:00Z`);
+  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, ...o }).format(at);
+  return {
+    long: fmt({ weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(",", ""),
+    short: fmt({ weekday: "short", day: "numeric", month: "short" }).replace(",", ""),
+    time: header?.kickoff_utc ? fmt({ hour: "2-digit", minute: "2-digit", hour12: false }) : null,
+  };
 }
 
-function groupGoals(events: MatchKeyEvent[], side: "home" | "away"): GoalLine[] {
-  const byKey = new Map<string, GoalLine>();
-  for (const e of events) {
-    if (e.event_type !== "Goal" || e.side !== side) continue;
-    const key = `${e.player_name}::${e.is_own_goal ? "og" : "g"}`;
-    const existing = byKey.get(key);
-    if (existing) {
-      existing.minutes.push(e.minute);
-    } else {
-      byKey.set(key, {
-        player_name: e.player_name,
-        is_own_goal: e.is_own_goal,
-        minutes: [e.minute],
-      });
+/* ─── Table impact, worded from the table straight after the match ─── */
+interface Impact { side: "home" | "away"; badge: string; up: boolean | null; long: string; short: string }
+
+function impactFor(sideKey: "home" | "away", side: MatchHeaderSide, name: string, short: string, header: MatchHeaderData): Impact | null {
+  const pos = side.position_after;
+  if (!pos) return null;
+  const before = side.position_before;
+  const t = header.table;
+  const n = t.length;
+  const row = (p: number) => t.find((r) => r.position === p);
+  const me = row(pos);
+  if (!me) return null;
+  const moved = before == null ? 0 : before - pos; // > 0 climbed
+  const up = moved > 0 ? true : moved < 0 ? false : null;
+  const badge = `${up === true ? "▲" : up === false ? "▼" : "="} ${ordinal(pos)}`;
+  const pts = (k: number) => (k === 1 ? "1 point" : `${k} points`);
+
+  if (pos === 1) {
+    const second = row(2);
+    const gap = second ? me.points - second.points : 0;
+    const lead = !second ? "" : gap === 0 ? `, level on points with ${displayTeamName(second.name)}` : `, ${pts(gap)} clear of ${displayTeamName(second.name)}`;
+    return { side: sideKey, badge, up, long: `${name} ${before === 1 ? "stay" : "go"} top${lead}`, short: gap > 0 ? `${short} ${before === 1 ? "stay" : "go"} ${gap} pts clear` : `${short} ${before === 1 ? "stay" : "go"} top` };
+  }
+
+  const dropLine = n >= 18 ? row(n - 2) : undefined; // first relegation place
+  const safety = n >= 18 ? row(n - 3) : undefined;   // last safe place
+  const verb = up === true ? "climb to" : up === false ? "slip to" : "stay";
+  if (dropLine && pos >= dropLine.position && safety) {
+    const gap = safety.points - me.points;
+    return { side: sideKey, badge, up, long: `${name} ${up === false ? "drop into" : "remain in"} the relegation zone${gap > 0 ? `, ${pts(gap)} from safety` : ""}`, short: `${short} ${up === false ? "drop into" : "stay in"} the drop zone` };
+  }
+  let tail = "";
+  if (dropLine && pos >= n - 5) {
+    const gap = me.points - dropLine.points;
+    tail = `, ${pts(gap)} above the drop`;
+  } else {
+    const above = row(pos - 1);
+    if (above) {
+      const gap = above.points - me.points;
+      tail = gap === 0 ? `, level on points with ${displayTeamName(above.name)}` : `, ${pts(gap)} behind ${displayTeamName(above.name)}`;
     }
   }
-  return Array.from(byKey.values()).map((g) => ({
-    ...g,
-    minutes: g.minutes.sort((a, b) => a - b),
-  }));
+  const shortLine =
+    up === true ? `${short} up to ${ordinal(pos)}`
+    : up === false ? `${short} drop ${Math.abs(moved) === 1 ? "a place" : `${Math.abs(moved)} places`}`
+    : `${short} stay ${ordinal(pos)}`;
+  return { side: sideKey, badge, up, long: `${name} ${verb} ${ordinal(pos)}${tail}`, short: shortLine };
 }
 
-interface Props {
-  match: MatchProfile;
-  keyEvents?: MatchKeyEvent[];
-}
-
-export function MatchHeader({ match, keyEvents = [] }: Props) {
-  const homeColour = match.home_colour ?? "#2e2b2c";
-  const awayColour = match.away_colour ?? "#2e2b2c";
-  const played = match.home_score !== null && match.away_score !== null;
-  const homeName = displayTeamName(match.home_team);
-  const awayName = displayTeamName(match.away_team);
-
-  const homeGoals = groupGoals(keyEvents, "home");
-  const awayGoals = groupGoals(keyEvents, "away");
-  const hasGoals = homeGoals.length > 0 || awayGoals.length > 0;
-
+/* ─── Pieces ─── */
+function Crest({ url, name, colour }: { url: string | null; name: string; colour: string }) {
   return (
-    <div
-      className="relative rounded-[var(--radius-card)] overflow-hidden p-5 pb-5"
-      style={{
-        border: `1px solid rgba(var(--fs-ink-rgb),0.08)`,
-        boxShadow: `inset 0 1px 0 rgba(var(--fs-ink-rgb),0.06), 0 4px 32px ${homeColour}18, 0 0 60px ${awayColour}10`,
-      }}
-    >
-      {/* ─── Layer 1: Two-team colour base — home left, away right ─── */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: `linear-gradient(110deg, ${homeColour} 0%, ${homeColour} 35%, ${awayColour} 65%, ${awayColour} 100%)`,
-        }}
-      />
-
-      {/* ─── Layer 2: Dark glass overlay —
-           heavier in the centre to keep the score legible,
-           lighter on the team-colour sides so the colours show through ─── */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: `linear-gradient(110deg,
-            rgba(10,10,15,0.62) 0%,
-            rgba(10,10,15,0.78) 22%,
-            rgba(10,10,15,0.92) 50%,
-            rgba(10,10,15,0.78) 78%,
-            rgba(10,10,15,0.62) 100%
-          )`,
-        }}
-      />
-
-      {/* ─── Layer 3: Frost sheen — radial highlights on both top corners ─── */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: `
-            radial-gradient(ellipse 55% 75% at 18% 0%, rgba(var(--fs-ink-rgb),0.10) 0%, transparent 55%),
-            radial-gradient(ellipse 55% 75% at 82% 0%, rgba(var(--fs-ink-rgb),0.10) 0%, transparent 55%),
-            linear-gradient(180deg, rgba(var(--fs-ink-rgb),0.05) 0%, rgba(var(--fs-ink-rgb),0.01) 30%, transparent 60%)
-          `,
-        }}
-      />
-
-      {/* ─── Layer 4: Subtle grain ─── */}
-      <div
-        className="absolute inset-0 pointer-events-none opacity-[0.04] mix-blend-overlay"
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
-        }}
-      />
-
-      {/* ─── Layer 5: Bottom dual-colour glow line ─── */}
-      <div
-        className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
-        style={{
-          background: `linear-gradient(90deg, transparent 0%, ${homeColour}80 30%, ${awayColour}80 70%, transparent 100%)`,
-        }}
-      />
-
-      {/* ═══ CONTENT ═══ */}
-      <div className="relative">
-        {/* Competition + season */}
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/45 text-center mb-4">
-          {match.competition ?? "Premier League"} · {match.season ?? "2025/26"}
-        </p>
-
-        {/* Teams + score row */}
-        <div className="flex items-start justify-center gap-3">
-          {/* Home team */}
-          <div className="flex-1 flex flex-col items-center gap-2 min-w-0">
-            <Link href={`/team/${match.home_team_slug}`}>
-              {match.home_badge_url ? (
-                <Image
-                  src={match.home_badge_url}
-                  alt={homeName}
-                  width={56}
-                  height={56}
-                  className="w-[56px] h-[56px] object-contain hover:scale-105 transition-transform"
-                  style={{ filter: `drop-shadow(0 0 14px ${homeColour}55)` }}
-                />
-              ) : (
-                <div
-                  className="w-[56px] h-[56px] rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl font-bold"
-                  style={{
-                    borderColor: `${homeColour}50`,
-                    boxShadow: `0 0 20px ${homeColour}30`,
-                  }}
-                >
-                  {homeName.charAt(0)}
-                </div>
-              )}
-            </Link>
-            <Link
-              href={`/team/${match.home_team_slug}`}
-              className="text-[13px] font-extrabold tracking-tight text-center leading-tight line-clamp-2 hover:underline"
-              style={{ color: "#ffffff" }}
-            >
-              {homeName}
-            </Link>
-          </div>
-
-          {/* Score — fixed width so the goal columns below line up with it */}
-          <div className={`shrink-0 ${SCORE_W} flex justify-center pt-3`}>
-            {played ? (
-              <p className="flex items-center gap-2.5 font-mono font-black text-[34px] leading-none tabular-nums text-text-primary">
-                <span>{match.home_score}</span>
-                <span className="text-[20px] font-bold text-text-primary/30">–</span>
-                <span>{match.away_score}</span>
-              </p>
-            ) : (
-              <p className="font-mono font-bold text-[13px] text-text-primary/30 pt-3">vs</p>
-            )}
-          </div>
-
-          {/* Away team */}
-          <div className="flex-1 flex flex-col items-center gap-2 min-w-0">
-            <Link href={`/team/${match.away_team_slug}`}>
-              {match.away_badge_url ? (
-                <Image
-                  src={match.away_badge_url}
-                  alt={awayName}
-                  width={56}
-                  height={56}
-                  className="w-[56px] h-[56px] object-contain hover:scale-105 transition-transform"
-                  style={{ filter: `drop-shadow(0 0 14px ${awayColour}55)` }}
-                />
-              ) : (
-                <div
-                  className="w-[56px] h-[56px] rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl font-bold"
-                  style={{
-                    borderColor: `${awayColour}50`,
-                    boxShadow: `0 0 20px ${awayColour}30`,
-                  }}
-                >
-                  {awayName.charAt(0)}
-                </div>
-              )}
-            </Link>
-            <Link
-              href={`/team/${match.away_team_slug}`}
-              className="text-[13px] font-extrabold tracking-tight text-center leading-tight line-clamp-2 hover:underline"
-              style={{ color: "#ffffff" }}
-            >
-              {awayName}
-            </Link>
-          </div>
-        </div>
-
-        {/* Goals row — beneath scoreline, split by side; rows mirror across the score */}
-        {hasGoals && (
-          <div className="flex items-start justify-center gap-3 mt-4">
-            {/* Home goals — right-aligned, content mirrored so bullet sits nearest the score */}
-            <div className="flex-1 flex flex-col items-end gap-1.5 min-w-0">
-              {homeGoals.map((g, i) => (
-                <GoalLineRow key={`h-${i}`} goal={g} side="home" />
-              ))}
-            </div>
-
-            {/* Centre spacer. Only as wide as the score block from sm up: on a
-                phone the names need that width more than the columns need to
-                line up with the score. */}
-            <div className="shrink-0 w-2 sm:w-[92px]" />
-
-            {/* Away goals — left-aligned */}
-            <div className="flex-1 flex flex-col items-start gap-1.5 min-w-0">
-              {awayGoals.map((g, i) => (
-                <GoalLineRow key={`a-${i}`} goal={g} side="away" />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Date line */}
-        <p className="font-mono text-[10px] font-semibold text-text-primary/35 text-center mt-4 tracking-wide">
-          {formatMatchDate(match.match_date)}
-        </p>
-      </div>
+    <div className="flex h-11 w-11 items-center justify-center @xl:h-16 @xl:w-16">
+      {url ? (
+        <Image src={url} alt={name} width={64} height={64}
+          className="h-full w-full object-contain transition-transform hover:scale-105"
+          style={{ filter: `drop-shadow(0 6px 14px ${colour}55)` }} />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center rounded-full text-sm font-extrabold text-text-primary/80"
+          style={{ background: `${colour}55`, boxShadow: `0 0 0 1px ${ink(0.12)}` }}>
+          {name.slice(0, 3).toUpperCase()}
+        </span>
+      )}
     </div>
   );
 }
 
-function GoalLineRow({ goal, side }: { goal: GoalLine; side: "home" | "away" }) {
-  const minutes = goal.minutes.map((m) => `${m}'`).join(", ");
-  const dot = (
-    <span
-      className="inline-block w-[5px] h-[5px] rounded-full shrink-0 mt-[6px]"
-      style={{ background: "rgba(var(--fs-ink-rgb),0.55)" }}
-    />
-  );
-  // The name WRAPS rather than truncating. On a phone each goal column is only
-  // ~120px wide, and an ellipsis ate both the end of the name and the "(OG)"
-  // marker that followed it ("Matías Ditur…" for Dituro's own goal).
-  const name = (
-    <span
-      className={`min-w-0 text-[12px] font-semibold leading-tight text-text-primary/85 break-normal ${
-        side === "home" ? "text-right" : "text-left"
-      }`}
-    >
-      {goal.player_name}
-    </span>
-  );
-  // Own goals get their own chip, outside the name, so it can never be cut
-  // off — same red as the key-events timeline so the two read as one system.
-  const og = goal.is_own_goal ? (
-    <span className="shrink-0 font-mono text-[10px] font-bold leading-tight text-red-400/85 mt-px">
-      OG
-    </span>
-  ) : null;
-  const mins = (
-    <span className="shrink-0 font-mono text-[11px] font-bold leading-tight text-text-primary/55 tabular-nums mt-px">
-      {minutes}
-    </span>
-  );
-
-  // Mirror across the score line: home shows [minutes OG name •], away shows [• name OG minutes].
+function FormChip({ item, colour }: { item: MatchHeaderFormItem; colour: string }) {
+  const bg = item.r === "W" ? `color-mix(in srgb, ${colour} 85%, transparent)` : item.r === "D" ? ink(0.22) : "rgba(229,72,77,0.7)";
+  const title = `${item.r} ${item.score} ${item.is_home ? "v" : "at"} ${displayTeamName(item.opponent)}`;
   return (
-    <div className={`flex items-start gap-1.5 max-w-full ${side === "home" ? "justify-end" : "justify-start"}`}>
-      {side === "home" ? (
-        <>
-          {mins}
-          {og}
-          {name}
-          {dot}
-        </>
-      ) : (
-        <>
-          {dot}
-          {name}
-          {og}
-          {mins}
-        </>
+    <span title={title}
+      className="flex h-[7px] w-[7px] items-center justify-center rounded-[3px] font-mono text-[8px] font-bold leading-none text-white @xl:h-3.5 @xl:w-3.5"
+      style={{ background: bg }}>
+      <span className="hidden @xl:inline">{item.r}</span>
+    </span>
+  );
+}
+
+function TeamBlock({
+  name, short, slug, badge, colour, side, info, align,
+}: {
+  name: string; short: string; slug: string; badge: string | null; colour: string;
+  side: "home" | "away"; info: MatchHeaderSide | null; align: "start" | "end";
+}) {
+  const end = align === "end";
+  return (
+    <div className={`row-start-1 flex min-w-0 flex-col gap-2 @xl:gap-2.5 ${end ? "col-start-3 items-end text-right" : "col-start-1 items-start text-left"}`}>
+      <Link href={`/team/${slug}`} aria-label={name}><Crest url={badge} name={name} colour={colour} /></Link>
+      <Link href={`/team/${slug}`}
+        className="text-balance text-[15px] font-extrabold leading-[1.1] hover:text-text-primary @xl:text-[22px]"
+        style={{ color: side === "home" ? ink(1) : ink(0.85) }}>
+        <span className="@xl:hidden">{short}</span>
+        <span className="hidden @xl:inline">{name}</span>
+      </Link>
+      {info && (info.position_after || info.form.length > 0) && (
+        <div className={`flex items-center gap-1.5 ${end ? "flex-row-reverse" : ""}`}>
+          {info.position_after && (
+            <span className="font-mono text-[9.5px] tracking-[1px] text-text-primary/45">{ordinal(info.position_after)}</span>
+          )}
+          <div className={`flex gap-[3px] ${end ? "flex-row-reverse" : ""}`}>
+            {/* Oldest first, so the latest result sits nearest the score on both sides. */}
+            {info.form.map((f, i) => <FormChip key={i} item={f} colour={colour} />)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Header ─── */
+interface Props {
+  match: MatchProfile;
+  header: MatchHeaderData | null;
+}
+
+export function MatchHeader({ match, header }: Props) {
+  const played = match.home_score !== null && match.away_score !== null;
+  const homeName = displayTeamName(match.home_team);
+  const awayName = displayTeamName(match.away_team);
+  const homeShort = shortTeamName(match.home_team);
+  const awayShort = shortTeamName(match.away_team);
+
+  // Crest glows and form use each club's own colour, lifted so dark kits read
+  // on the dark card. The goal strip mixes both teams, so it uses the
+  // clash-resolved pair (two red teams would otherwise be one colour).
+  const homeColour = lightenIfVisible(match.home_colour ?? NEUTRAL_TEAM_HEX);
+  const awayColour = lightenIfVisible(match.away_colour ?? NEUTRAL_TEAM_HEX);
+  const { homeColor: clashHome, awayColor: clashAway } = getMatchColours(
+    { primary: match.home_colour, secondary: match.home_colour_secondary },
+    { primary: match.away_colour, secondary: match.away_colour_secondary },
+  );
+  const stripHome = lightenIfVisible(clashHome ?? NEUTRAL_TEAM_HEX);
+  const stripAway = lightenIfVisible(clashAway ?? NEUTRAL_TEAM_HEX);
+
+  const when = dateParts(match, header);
+  const comp = header?.competition;
+  const mw = header?.matchweek;
+  const metaLong = [when.long, when.time, header?.venue].filter(Boolean).join(" · ");
+  const metaShort = [when.short, header?.venue].filter(Boolean).join(" · ");
+
+  const homeWon = played && match.home_score! > match.away_score!;
+  const awayWon = played && match.away_score! > match.home_score!;
+  const impacts = played && header
+    ? [impactFor("home", header.home, homeName, homeShort, header), impactFor("away", header.away, awayName, awayShort, header)].filter(
+        (x): x is Impact => x !== null,
+      )
+    : [];
+
+  return (
+    <div className="@container relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] shadow-[inset_0_1px_0_rgba(var(--fs-ink-rgb),0.05)]">
+      {/* Ambient club colour, home from the left, away from the right */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[220px]"
+        style={{
+          background: `radial-gradient(60% 100% at 18% 0%, ${homeColour}1f, transparent 70%), radial-gradient(60% 100% at 82% 0%, ${awayColour}14, transparent 70%)`,
+        }} />
+
+      {/* ── Top bar ── */}
+      <div className="relative flex items-center justify-between gap-3 border-b border-text-primary/[0.05] px-3.5 py-3 @xl:px-[18px] @xl:py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <BackLink variant="icon" />
+          {comp?.badge_url && (
+            <Image src={comp.badge_url} alt={comp.name} width={18} height={18} className="h-[18px] w-[18px] shrink-0 object-contain" />
+          )}
+          <div className="flex min-w-0 flex-col gap-[3px]">
+            <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[2px] text-text-primary/55">
+              {comp?.name ?? match.competition ?? "League"}
+              {mw != null && (
+                <>
+                  {" · "}
+                  <span className="@xl:hidden">MW {mw}</span>
+                  <span className="hidden @xl:inline">Matchweek {mw}</span>
+                </>
+              )}
+            </span>
+            <span className="truncate text-[11px] leading-tight text-text-primary/35">
+              <span className="@xl:hidden">{metaShort}</span>
+              <span className="hidden @xl:inline">{metaLong}</span>
+            </span>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-text-primary/[0.08] bg-text-primary/[0.06] px-2.5 py-[5px] font-mono text-[9.5px] tracking-[1.2px] text-text-primary/80">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: played ? ink(0.45) : "var(--color-accent)" }} />
+            {played ? "FULL TIME" : when.time ? `KICK-OFF ${when.time}` : "UPCOMING"}
+          </span>
+          <MatchHeaderShare title={played ? `${homeName} ${match.home_score}-${match.away_score} ${awayName}` : `${homeName} v ${awayName}`} />
+        </div>
+      </div>
+
+      {/* ── Teams and score ── */}
+      <div className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2.5 px-3.5 pb-3.5 pt-5 @xl:gap-x-6 @xl:px-7 @xl:pb-[18px] @xl:pt-[30px]">
+        <TeamBlock name={homeName} short={homeShort} slug={match.home_team_slug} badge={match.home_badge_url}
+          colour={homeColour} side="home" info={header?.home ?? null} align="start" />
+        <div className="col-start-2 row-start-1 flex flex-col items-center gap-2 pt-1 @xl:pt-0.5">
+          {played ? (
+            <>
+              <div className="flex items-center gap-2 font-mono text-[46px] font-black leading-[0.9] tracking-[-1px] tabular-nums @xl:gap-3.5 @xl:text-[72px]">
+                <span style={{ color: awayWon ? ink(0.5) : ink(1) }}>{match.home_score}</span>
+                <span className="font-normal" style={{ color: ink(0.18) }}>–</span>
+                <span style={{ color: homeWon ? ink(0.5) : ink(1) }}>{match.away_score}</span>
+              </div>
+              {header?.ht && (
+                <span className="whitespace-nowrap font-mono text-[9.5px] tracking-[1.2px] text-text-primary/35">
+                  HT {header.ht.home}–{header.ht.away}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="font-mono text-[28px] font-black leading-none text-text-primary/30 @xl:text-[40px]">vs</span>
+              {when.time && <span className="font-mono text-[10px] tracking-[1.2px] text-text-primary/45">{when.short}</span>}
+            </>
+          )}
+        </div>
+        <TeamBlock name={awayName} short={awayShort} slug={match.away_team_slug} badge={match.away_badge_url}
+          colour={awayColour} side="away" info={header?.away ?? null} align="end" />
+      </div>
+
+      {/* ── Goals + game state ── */}
+      {played && header && (
+        <MatchHeaderGoals goals={header.goals} homeColour={stripHome} awayColour={stripAway} homeName={homeShort} awayName={awayShort} />
+      )}
+
+      {/* ── Table impact ── */}
+      {impacts.length > 0 && (
+        <div className="relative flex flex-wrap gap-1.5 border-t border-text-primary/[0.05] px-3.5 pb-3.5 pt-3 @xl:px-7 @xl:pb-4">
+          {impacts.map((im, i) => (
+            <div key={i} className="flex items-center gap-2 rounded-full border border-text-primary/[0.06] px-3 py-[7px]">
+              <span className="whitespace-nowrap font-mono text-[10px]"
+                style={{ color: im.up === true ? (im.side === "home" ? stripHome : stripAway) : im.up === false ? "rgba(229,72,77,0.9)" : ink(0.5) }}>
+                {im.badge}
+              </span>
+              <span className="text-[11px] font-medium leading-tight text-text-primary/70">
+                <span className="@xl:hidden">{im.short}</span>
+                <span className="hidden @xl:inline">{im.long}</span>
+              </span>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

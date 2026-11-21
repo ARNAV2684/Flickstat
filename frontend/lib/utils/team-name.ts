@@ -23,3 +23,28 @@ export function displayTeamName(name: string): string {
   if (SHORT_FORM_EXPANSIONS[name]) return SHORT_FORM_EXPANSIONS[name];
   return name.replace(/\s+A?FC$/, "");
 }
+
+/** Names too long for a narrow match header, in the form fans use. */
+const SHORT_NAMES: Record<string, string> = {
+  "Manchester City": "Man City",
+  "Manchester United": "Man Utd",
+  "Nottingham Forest": "Forest",
+  "Brighton & Hove Albion": "Brighton",
+  "Wolverhampton Wanderers": "Wolves",
+  "Tottenham Hotspur": "Spurs",
+  "Crystal Palace": "Palace",
+  "Leeds United": "Leeds",
+  "Atletico Madrid": "Atlético",
+  "Deportivo de A Coruna": "Deportivo",
+  "Deportivo La Coruna": "Deportivo",
+  "Deportivo Alaves": "Alavés",
+  "Rayo Vallecano": "Rayo",
+  "Racing Santander": "Racing",
+  "Real Sociedad": "La Real",
+};
+
+/** Short display name for tight spaces (the match header on a phone). */
+export function shortTeamName(name: string): string {
+  const full = displayTeamName(name);
+  return SHORT_NAMES[full] ?? SHORT_NAMES[name] ?? full;
+}

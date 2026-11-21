@@ -458,6 +458,8 @@ def enrich_teams(dry_run: bool = False):
             "badge_url_tsdb": matched.get("strBadge"),
             "logo_url_tsdb": matched.get("strLogo"),
             "equipment_url_tsdb": matched.get("strEquipment"),
+            # The match header shows the home club's stadium as the venue (0162).
+            "stadium_tsdb": matched.get("strStadium"),
         }).execute()
 
         # Map in team_external_ids

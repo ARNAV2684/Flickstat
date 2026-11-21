@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { BackLink } from "@/components/match/back-link";
 import {
   getMatchBySlug,
   getAllMatchSlugs,
   getMatchKeyEvents,
   getMatchShots,
+  getMatchHeader,
   getMatchMomentumEvents,
   getMatchTeamStats,
   getMatchFlankStats,
@@ -151,11 +151,12 @@ export default async function MatchPage({ params }: PageProps) {
 
   /* ── UPCOMING MATCH: fetch preview data ── */
   if (!played) {
-    const [homeTeamProfile, awayTeamProfile, standings, formTable] = await Promise.all([
+    const [homeTeamProfile, awayTeamProfile, standings, formTable, header] = await Promise.all([
       getTeamBySlug(match.home_team_slug),
       getTeamBySlug(match.away_team_slug),
       getLeagueStandings(),
       getTeamFormTable(),
+      getMatchHeader(match.lens_match_id),
     ]);
 
     // Fetch formations and squads in parallel (need lens_team_id first)
@@ -188,10 +189,8 @@ export default async function MatchPage({ params }: PageProps) {
         />
 
         <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
-          <BackLink />
-
           <div className="space-y-6">
-            <MatchHeader match={match} />
+            <MatchHeader match={match} header={header} />
 
             <MatchPreview
               homeStanding={homeStanding}
@@ -216,7 +215,7 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   /* ── PLAYED MATCH: fetch stats data ── */
-  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight] = await Promise.all([
+  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight, header] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchShots(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
@@ -226,6 +225,7 @@ export default async function MatchPage({ params }: PageProps) {
     match.ws_match_id ? getMatchPassNetwork(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
     getMatchHighlight(match.lens_match_id),
+    getMatchHeader(match.lens_match_id),
   ]);
 
   return (
@@ -241,12 +241,9 @@ export default async function MatchPage({ params }: PageProps) {
       />
 
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
-        {/* Back link — uses browser history when available */}
-        <BackLink />
-
         <div className="space-y-6">
-          {/* Match header */}
-          <MatchHeader match={match} keyEvents={keyEvents} />
+          {/* Match header: back and share live in its top bar */}
+          <MatchHeader match={match} header={header} />
 
           {/* Highlights card — only renders when a YouTube highlight is attributed */}
           {highlight && <MatchHighlightCard media={highlight} />}

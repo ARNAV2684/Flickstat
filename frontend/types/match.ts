@@ -44,6 +44,50 @@ export interface MatchLineupPlayer {
   player_slug?: string | null;
 }
 
+/** One result in a team's form strip, oldest first. */
+export interface MatchHeaderFormItem {
+  r: "W" | "D" | "L";
+  opponent: string;
+  is_home: boolean;
+  score: string;
+  date: string;
+}
+
+export interface MatchHeaderSide {
+  lens_team_id: string | null;
+  /** League position before this match kicked off; null before a side's first match. */
+  position_before: number | null;
+  /** League position straight after it (equal to before for an unplayed match). */
+  position_after: number | null;
+  form: MatchHeaderFormItem[];
+}
+
+export interface MatchHeaderGoal {
+  side: "home" | "away";
+  minute: number;
+  second: number;
+  period: "FirstHalf" | "SecondHalf" | null;
+  player_name: string;
+  player_slug: string | null;
+  photo_url: string | null;
+  is_own_goal: boolean;
+  is_penalty: boolean;
+}
+
+/** Everything the match header shows beyond the score (get_match_header, 0162). */
+export interface MatchHeaderData {
+  competition: { code: string; name: string; short_label: string | null; badge_url: string | null };
+  matchweek: number | null;
+  kickoff_utc: string | null;
+  venue: string | null;
+  ht: { home: number; away: number } | null;
+  goals: MatchHeaderGoal[];
+  home: MatchHeaderSide;
+  away: MatchHeaderSide;
+  /** League table straight after this match. */
+  table: { position: number; lens_team_id: string; points: number; name: string }[];
+}
+
 /** Key match event (goal, card, substitution) */
 export interface MatchKeyEvent {
   event_type: "Goal" | "Card" | "Substitution";
