@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import type { MatchPassNetwork, PassNetworkPlayer, PassNetworkConnection } from "@/types/match";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { useElementWidth } from "./use-element-width";
 
 interface Props {
   passNetwork: MatchPassNetwork;
@@ -181,20 +182,6 @@ function computeLabelPositions(
     result.set(p.id, { x: pick.x, y: pick.y, w, h: lineH, needsLeader: pick.leader });
   }
   return result;
-}
-
-/* ── Width observer (card → narrow layout, pitch → label sizing) ── */
-function useElementWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, width] as const;
 }
 
 /* ── Pitch markings ── */
