@@ -14,6 +14,7 @@ import {
   RECENT_MAX,
   clearRecent as clearStoredRecent,
   getRecentCache,
+  peekRecentCache,
   saveRecent,
   setRecentState,
 } from "./recent-searches";
@@ -96,18 +97,13 @@ export function SearchModal({
     players: [],
     teams: [],
   });
-  // The shared load the pill already started. The modal only mounts in the
-  // browser (while open), and the call is idempotent, so this never sends a
-  // second request.
-  const [recentCache] = useState(getRecentCache);
-  // Already settled (the usual case): render it on the first frame. Otherwise
-  // the effect below fills it in when the prefetch lands.
+  // If the pill's shared load has already settled (the usual case), render it
+  // on the first frame. PEEK only: starting the load here would call a server
+  // action during render, which updates the router mid-render (React's
+  // "setState in render" error). The effect below starts or awaits it.
   const [recent, setRecent] = useState<SearchRowItem[]>(
-    () => recentCache.value?.items ?? [],
+    () => peekRecentCache()?.value?.items ?? [],
   );
-  // Who owns the recents (user id, or null for localStorage). Saves await it
-  // so a pick made before the prefetch settles still lands in the right store.
-  const owner = recentCache.promise.then((s) => s.owner);
   const [active, setActive] = useState({ key: "", index: 0 });
 
   const trimmed = query.trim();
@@ -153,17 +149,20 @@ export function SearchModal({
     };
   }, []);
 
-  // Prefetch still in flight when the palette opened: wait for it.
+  // Not settled when the palette opened (still in flight, or never started,
+  // e.g. after Fast Refresh reset the module): start or await it here, in an
+  // effect, never during render.
   useEffect(() => {
-    if (recentCache.value) return;
+    const cache = getRecentCache();
+    if (cache.value) return;
     let live = true;
-    void recentCache.promise.then((s) => {
+    void cache.promise.then((s) => {
       if (live) setRecent(s.items);
     });
     return () => {
       live = false;
     };
-  }, [recentCache]);
+  }, []);
 
   // Keep the keyboard highlight in view.
   useEffect(() => {
@@ -198,7 +197,9 @@ export function SearchModal({
     );
     setRecent(next);
     // Fire and forget: the modal unmounts on navigation, the write finishes.
-    void owner.then((id) => {
+    // Who owns the recents (user id, or null for localStorage). Awaited so a
+    // pick made before the load settles still lands in the right store.
+    void getRecentCache().promise.then(({ owner: id }) => {
       setRecentState({ owner: id, items: next });
       return saveRecent(id, item, next);
     });
@@ -207,7 +208,7 @@ export function SearchModal({
 
   function clearRecent() {
     setRecent([]);
-    void owner.then((id) => {
+    void getRecentCache().promise.then(({ owner: id }) => {
       setRecentState({ owner: id, items: [] });
       return clearStoredRecent(id);
     });

@@ -79,7 +79,16 @@ export interface RecentCache {
  */
 let shared: RecentCache | null = null;
 
-/** Start the load if nothing has yet; otherwise return the one in flight. */
+/** The shared load if one has started, else null. No side effects: safe in render. */
+export function peekRecentCache(): RecentCache | null {
+  return shared;
+}
+
+/**
+ * Start the load if nothing has yet; otherwise return the one in flight.
+ * Starting it calls a server action, so call this from an effect or an event
+ * handler, NEVER during render (see peekRecentCache).
+ */
 export function getRecentCache(): RecentCache {
   if (!shared) {
     const cache: RecentCache = { promise: loadRecent(), value: null };
