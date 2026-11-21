@@ -467,4 +467,15 @@ export interface SeasonScatterPlayer {
   yellow_cards_us: number | null;
   red_cards_us: number | null;
   overall_rating_ws: number | null;
+  successful_take_ons?: number | null;
+  /** Shots, own goals excluded (club_shots, 0167). */
+  shots?: number | null;
+  /** Completed passes WhoScored flags as progressive (0167). */
+  prog_passes?: number | null;
+  /** Derived from event positions: 10+ units towards goal outside the own 40% (0167). */
+  prog_carries?: number | null;
+  tackles_won?: number | null;
+  interceptions?: number | null;
+  /** Player page slug (0167). */
+  slug?: string | null;
 }
