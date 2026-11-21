@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { MatchProfile, MatchHeaderData, MatchLineups, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
+import type { MatchProfile, MatchHeaderData, MatchLineups, MatchAttackRoutes, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
 
 /**
  * Get full match profile by URL slug (e.g. "liverpool-vs-bournemouth-2025-08-15")
@@ -54,6 +54,22 @@ async function _getMatchLineupsCached(wsMatchId: string): Promise<MatchLineups |
 
 export async function getMatchLineups(wsMatchId: string): Promise<MatchLineups | null> {
   return safeFallback(() => _getMatchLineupsCached(wsMatchId), null, "getMatchLineups");
+}
+
+/**
+ * How each side attacked, by route into the final third (0165).
+ */
+async function _getMatchAttackRoutesCached(lensMatchId: string): Promise<MatchAttackRoutes | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_attack_routes", { p_lens_match_id: lensMatchId });
+  if (error) throw new Error(`getMatchAttackRoutes RPC failed: ${error.message}`);
+  return (data as MatchAttackRoutes | null) ?? null;
+}
+
+export async function getMatchAttackRoutes(lensMatchId: string): Promise<MatchAttackRoutes | null> {
+  return safeFallback(() => _getMatchAttackRoutesCached(lensMatchId), null, "getMatchAttackRoutes");
 }
 
 /**

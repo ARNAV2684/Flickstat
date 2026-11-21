@@ -9,7 +9,7 @@ import {
   getMatchHeader,
   getMatchMomentumEvents,
   getMatchTeamStats,
-  getMatchFlankStats,
+  getMatchAttackRoutes,
   getMatchHeatmap,
   getMatchPassNetwork,
   getMatchPlayerStats,
@@ -32,7 +32,7 @@ import { ShotMap } from "@/components/match/shot-map";
 import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
 import { MatchLineups } from "@/components/match/match-lineups";
-import { FlankAttack } from "@/components/match/flank-attack";
+import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
 import { MatchHeatmap } from "@/components/match/match-heatmap";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
@@ -234,12 +234,12 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   /* ── PLAYED MATCH: fetch stats data ── */
-  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight, header, lineups] = await Promise.all([
+  const [keyEvents, shots, momentumEvents, teamStats, attackRoutes, heatmap, passNetwork, playerStats, highlight, header, lineups] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchShots(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchTeamStats(match.ws_match_id) : Promise.resolve(null),
-    match.ws_match_id ? getMatchFlankStats(match.ws_match_id) : Promise.resolve(null),
+    getMatchAttackRoutes(match.lens_match_id),
     match.ws_match_id ? getMatchHeatmap(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPassNetwork(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
@@ -380,22 +380,20 @@ export default async function MatchPage({ params }: PageProps) {
                   </Shareable>
                 )}
 
-                {/* Flank attack breakdown */}
-                {flankStats && (
+                {/* How they attacked: routes into the final third (0165) */}
+                {attackRoutes?.home && attackRoutes?.away && (
                   <Shareable
                     id="final-third"
                     filename={`flickstat-final-third-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
-                    shareTitle={`${match.home_team} vs ${match.away_team} — Final Third Entries`}
+                    shareTitle={`${match.home_team} vs ${match.away_team}: How They Attacked`}
                     exportContext={matchExportContext}
                   >
-                    <FlankAttack
-                      flankStats={flankStats}
-                      homeTeam={match.home_team}
-                      awayTeam={match.away_team}
-                      homeBadge={match.home_badge_url}
-                      awayBadge={match.away_badge_url}
-                      homeColour={homeColour}
-                      awayColour={awayColour}
+                    <MatchAttackRoutes
+                      routes={attackRoutes}
+                      home={sideInfo.home}
+                      away={sideInfo.away}
+                      score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                      matchweek={header?.matchweek ?? null}
                     />
                   </Shareable>
                 )}

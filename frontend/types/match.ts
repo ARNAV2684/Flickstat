@@ -44,6 +44,33 @@ export interface MatchLineupPlayer {
   player_slug?: string | null;
 }
 
+/** One route into the final third: entries, and the open-play shots and xG
+ *  of the attacks that came in that way (get_match_attack_routes, 0165). */
+export interface AttackRoute {
+  attacks: number;
+  by_pass: number;
+  by_carry: number;
+  shots: number;
+  xg: number;
+}
+
+export type AttackRouteKey = "left" | "centre" | "right" | "won_high" | "none";
+
+export interface AttackRoutesSide {
+  routes: Partial<Record<AttackRouteKey, AttackRoute>>;
+  /** The side's earlier matches this season, summed. */
+  season: Partial<Record<AttackRouteKey, AttackRoute>>;
+  season_matches: number;
+  /** Open-play shots by Understat's last action; null when BSD supplied the shots. */
+  last_actions: { action: string; n: number }[] | null;
+  set_pieces: { shots: number; xg: number };
+}
+
+export interface MatchAttackRoutes {
+  home?: AttackRoutesSide;
+  away?: AttackRoutesSide;
+}
+
 /** When something happened to a player, by half (get_match_lineups, 0164). */
 export interface LineupMoment {
   minute: number;

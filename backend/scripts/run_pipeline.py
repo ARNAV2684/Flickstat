@@ -921,10 +921,16 @@ def _refresh_db_caches() -> bool:
     #
     # Order is load-bearing: floors feed mv_player_radar's WHERE clause, and
     # mv_player_role_radar derives from mv_player_radar.
+    #
+    # "attack routes" (migration 0165) recomputes the match page's How They
+    # Attacked numbers for the last 14 days of matches plus any match still
+    # missing them. It reads club_shots, so it must come after the shot
+    # scrapers (Understat and the BSD fallback); about 0.15s a match.
     steps = (
         ("percentile floors", "refresh_percentile_floors"),
         ("player radars",     "refresh_radar_caches"),
         ("team caches",       "refresh_team_caches"),
+        ("attack routes",     "refresh_club_match_flanks"),
     )
 
     try:
