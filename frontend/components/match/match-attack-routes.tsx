@@ -65,6 +65,28 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
   const [metric, setMetric] = useState<Metric>("attacks");
   const [tab, setTab] = useState<"home" | "away">("home");
   const [hov, setHov] = useState<{ side: "home" | "away"; route: Route } | null>(null);
+  const [info, setInfo] = useState(false);
+  const infoBtn = useRef<HTMLButtonElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+
+  // The explainer: focus moves into it on open, Escape closes it, and focus
+  // goes back to the "i" it came from.
+  useEffect(() => {
+    if (!info) return;
+    closeBtn.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setInfo(false);
+        infoBtn.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [info]);
+  const closeInfo = () => {
+    setInfo(false);
+    infoBtn.current?.focus();
+  };
 
   const ref = useRef<HTMLDivElement>(null);
   const [go, setGo] = useState(false);
@@ -107,7 +129,23 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
             </>
           )}
         </span>
-        <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">How They Attacked</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">How They Attacked</h2>
+          <button
+            ref={infoBtn}
+            type="button"
+            onClick={() => setInfo(true)}
+            aria-label="What this card shows"
+            aria-expanded={info}
+            aria-controls="attack-routes-info"
+            className="flex h-6 w-6 flex-none items-center justify-center rounded-full border border-text-primary/[0.12] text-text-primary/55 transition-colors hover:border-text-primary/25 hover:text-text-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+              <path d="M12 11v6" />
+              <circle cx="12" cy="7" r="0.6" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
         <p className="text-[12px] leading-[1.4] text-text-primary/40">
           <span className="@xl:hidden">Where each attack started. Shots and xG are credited to the route, not the shot spot.</span>
           <span className="hidden @xl:inline">
@@ -179,6 +217,83 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
         <span>Open play only. Set pieces and penalties are left out.</span>
         <span>Set pieces and penalties: {setPiece("home")} · {setPiece("away")}</span>
       </div>
+
+      {info && <InfoOverlay closeRef={closeBtn} onClose={closeInfo} colour={home.colour} />}
+    </div>
+  );
+}
+
+/** What the card shows, in plain words, laid over the card. */
+function InfoOverlay({
+  closeRef, onClose, colour,
+}: {
+  closeRef: React.RefObject<HTMLButtonElement | null>; onClose: () => void; colour: string;
+}) {
+  const items: { glyph: React.ReactNode; title: string; body: string }[] = [
+    {
+      glyph: <span className="h-3 w-3 rounded-[3px]" style={{ background: mix(colour, 85) }} />,
+      title: "Left, centre, right",
+      body: "The team moved the ball into the final third, the third of the pitch nearest the opponent's goal, down that channel. Left and right are the team's own, as if you were watching it attack up the screen.",
+    },
+    {
+      glyph: <span className="h-3.5 w-3.5 rounded-full border-[1.5px] border-dashed" style={{ borderColor: mix(colour, 85), background: mix(colour, 20) }} />,
+      title: "Won high",
+      body: "The attack began with the ball already in the final third: a tackle, an interception or a loose ball won near the opponent's box. It is what pressing produces.",
+    },
+    {
+      glyph: <span className="font-mono text-[11px] font-black leading-none text-text-primary/80">xG</span>,
+      title: "Shots and xG follow the attack",
+      body: "Each open-play shot is credited to the route its attack came in by, not to where it was taken. A shot after a run down the left counts for the left, even if it was hit from the middle.",
+    },
+    {
+      glyph: <span className="h-[3px] w-4 rounded-sm" style={{ background: `linear-gradient(90deg, ${mix(colour, 70)} 60%, ${ink(0.18)} 60%)` }} />,
+      title: "Pass or carry",
+      body: "How the ball got in: passed over the line, or carried over it by a player running with it.",
+    },
+    {
+      glyph: <span className="font-mono text-[11px] leading-none text-green-400">▲</span>,
+      title: "Against the season",
+      body: "The change, in percentage points, from the team's share in its earlier matches this season. Green and red mark moves of 3 points or more.",
+    },
+    {
+      glyph: <span className="h-2.5 w-2.5 rounded-full" style={{ background: ink(0.35) }} />,
+      title: "Open play only",
+      body: "Corners, free kicks and penalties are left out; their shots and xG are listed at the bottom of the card.",
+    },
+  ];
+  return (
+    <div
+      id="attack-routes-info"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="attack-routes-info-title"
+      className="absolute inset-0 z-20 flex flex-col overflow-y-auto bg-bg-card/95 backdrop-blur-sm"
+    >
+      <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-text-primary/[0.06] bg-bg-card/95 px-[18px] py-3.5">
+        <h3 id="attack-routes-info-title" className="text-[15px] font-extrabold leading-tight text-text-primary/90">Reading this card</h3>
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="flex h-8 w-8 flex-none items-center justify-center rounded-full border border-text-primary/[0.1] text-text-primary/65 transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30"
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
+            <path d="M2 2l8 8M10 2l-8 8" />
+          </svg>
+        </button>
+      </div>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-4 px-[18px] py-4 @xl:grid-cols-2">
+        {items.map((it) => (
+          <div key={it.title} className="flex gap-3">
+            <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center">{it.glyph}</span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <dt className="text-[13px] font-bold leading-tight text-text-primary/90">{it.title}</dt>
+              <dd className="text-[12px] leading-[1.5] text-text-primary/60">{it.body}</dd>
+            </div>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
