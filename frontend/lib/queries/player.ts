@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { PlayerProfile, PlayerSeasonStats, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, RadarData, PlayerLongBallStats, GoalkeeperMatchStats, PlayerAppearanceStats } from "@/types/player";
+import type { PlayerProfile, PlayerSeasonStats, PlayerEventStats, HeatmapCell, TouchEvent, HeatmapFilter, PassEvent, DefensiveAction, GoalkeeperEvent, ShotFaced, RadarData, PlayerLongBallStats, GoalkeeperMatchStats, PlayerAppearanceStats } from "@/types/player";
 import type { Shot } from "@/types/feed";
 
 /**
@@ -348,6 +348,70 @@ export async function getGoalkeeperEvents(
     () => _getGoalkeeperEventsCached(lensPlayerId, scope),
     [],
     "getGoalkeeperEvents",
+  );
+}
+
+/** Row shape of get_goalkeeper_shots_faced (migration 0162). */
+interface ShotFacedRow {
+  shot_id: string;
+  minute: number;
+  x: number;
+  y: number;
+  xg: number | string;
+  xgot: number | string | null;
+  result: string;
+  situation: string | null;
+  shot_type: string | null;
+  shooter_name: string | null;
+  shooter_slug: string | null;
+  home_team: string | null;
+  away_team: string | null;
+  match_date: string | null;
+}
+
+/**
+ * Every on-target shot a goalkeeper faced (saves + goals conceded), with the
+ * shooter — feeds the save map. See migration 0162 for the definition.
+ */
+async function _getGoalkeeperShotsFacedCached(
+  lensPlayerId: string, scope: PlayerScope
+): Promise<ShotFaced[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_goalkeeper_shots_faced", {
+    p_lens_player_id: lensPlayerId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+
+  if (error) throw new Error(`getGoalkeeperShotsFaced RPC failed: ${error.message}`);
+  return ((data ?? []) as ShotFacedRow[]).map((r) => ({
+    shot_id: String(r.shot_id),
+    x: Number(r.x),
+    y: Number(r.y),
+    xg: Number(r.xg) || 0,
+    xgot: r.xgot == null ? null : Number(r.xgot),
+    result: r.result === "Goal" ? "Goal" : "SavedShot",
+    situation: r.situation ?? "",
+    shot_type: r.shot_type ?? "",
+    minute: Number(r.minute) || 0,
+    shooter_name: r.shooter_name,
+    shooter_href: r.shooter_slug ? `/player/${r.shooter_slug}` : null,
+    home_team: r.home_team ?? "",
+    away_team: r.away_team ?? "",
+    match_date: r.match_date ? String(r.match_date).slice(0, 10) : "",
+  }));
+}
+
+export async function getGoalkeeperShotsFaced(
+  lensPlayerId: string, scope: PlayerScope
+): Promise<ShotFaced[]> {
+  return safeFallback(
+    () => _getGoalkeeperShotsFacedCached(lensPlayerId, scope),
+    [],
+    "getGoalkeeperShotsFaced",
   );
 }
 

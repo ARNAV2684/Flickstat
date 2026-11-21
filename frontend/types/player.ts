@@ -245,6 +245,35 @@ export interface GoalkeeperEvent {
   match_date: string;
 }
 
+/**
+ * One on-target shot a goalkeeper faced (saved or conceded), seen from the
+ * SHOOTER's side: x/y are Understat coords with the attacked goal at x = 1,
+ * exactly like `Shot`, so the save map reuses the shot map's pitch maths.
+ * Club rows come from `get_goalkeeper_shots_faced` (migration 0162), World
+ * Cup rows from `getWcGoalkeeperShotsFaced`.
+ */
+export interface ShotFaced {
+  shot_id: string;
+  x: number;
+  y: number;
+  xg: number;
+  /** BSD only — every WC shot, plus club shots from BSD-fallback matches.
+   *  Null for Understat shots, which have no xGOT. */
+  xgot: number | null;
+  result: "SavedShot" | "Goal";
+  /** Understat vocabulary (OpenPlay, Penalty, …) — see SITUATION_LABELS. */
+  situation: string;
+  /** Body part, Understat vocabulary (RightFoot, Head, …) — see BODY_LABELS. */
+  shot_type: string;
+  minute: number;
+  shooter_name: string | null;
+  /** Profile link for the shooter; null when he isn't matched to a player. */
+  shooter_href: string | null;
+  home_team: string;
+  away_team: string;
+  match_date: string;
+}
+
 export interface RadarData {
   position_category: PositionCategory;
   /**
