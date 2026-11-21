@@ -423,6 +423,8 @@ export default async function MatchPage({ params }: PageProps) {
                       awayBadge={match.away_badge_url}
                       homeColour={homeColour}
                       awayColour={awayColour}
+                      homeScore={match.home_score}
+                      awayScore={match.away_score}
                     />
                   </Shareable>
                 )}
