@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { MatchHeaderGoal } from "@/types/match";
-import { shareLink } from "@/lib/utils/share";
 
 /* The scorer rows and the game-state strip share one hover: pointing at a goal
    in either lights up the same goal in the other. Everything else in the
@@ -230,34 +229,5 @@ function GameStateStrip({
         <span>0&apos;</span><span>HT</span><span>90&apos;</span>
       </div>
     </div>
-  );
-}
-
-/** The round share button in the header's top bar: shares this match page. */
-export function MatchHeaderShare({ title }: { title: string }) {
-  const [copied, setCopied] = useState(false);
-  const onShare = useCallback(async () => {
-    const outcome = await shareLink({ url: window.location.href.split("?")[0], title: `${title} | FlickStat` });
-    if (outcome === "copied") {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  }, [title]);
-  return (
-    <button
-      type="button"
-      onClick={onShare}
-      aria-label="Share this match"
-      title={copied ? "Link copied" : "Share"}
-      className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-text-primary/[0.06] bg-greys-950/40 text-text-primary/65 transition-colors hover:bg-greys-950/60 hover:text-text-primary"
-    >
-      {copied ? (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-      ) : (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="m16 6-4-4-4 4" /><path d="M12 2v13" />
-        </svg>
-      )}
-    </button>
   );
 }

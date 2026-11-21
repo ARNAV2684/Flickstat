@@ -4,7 +4,7 @@ import type { MatchProfile, MatchHeaderData, MatchHeaderSide, MatchHeaderFormIte
 import { displayTeamName, shortTeamName } from "@/lib/utils/team-name";
 import { getMatchColours, lightenIfVisible } from "@/lib/utils/match-colors";
 import { BackLink } from "@/components/match/back-link";
-import { MatchHeaderGoals, MatchHeaderShare } from "@/components/match/match-header-goals";
+import { MatchHeaderGoals } from "@/components/match/match-header-goals";
 
 /* Match header (Claude Design, Nov 2026). One glass card:
      top bar     back, competition, matchweek, date, kickoff, venue, status, share
@@ -182,7 +182,9 @@ export function MatchHeader({ match, header }: Props) {
   const comp = header?.competition;
   const mw = header?.matchweek;
   const metaLong = [when.long, when.time, header?.venue].filter(Boolean).join(" · ");
-  const metaShort = [when.short, header?.venue].filter(Boolean).join(" · ");
+  // On a phone the matchweek moves down to this line: next to the
+  // competition name it pushed the eyebrow into the status chip.
+  const metaShort = [mw != null ? `MW ${mw}` : null, when.short, header?.venue].filter(Boolean).join(" · ");
 
   const homeWon = played && match.home_score! > match.away_score!;
   const awayWon = played && match.away_score! > match.home_score!;
@@ -208,15 +210,11 @@ export function MatchHeader({ match, header }: Props) {
             <Image src={comp.badge_url} alt={comp.name} width={18} height={18} className="h-[18px] w-[18px] shrink-0 object-contain" />
           )}
           <div className="flex min-w-0 flex-col gap-[3px]">
-            <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[2px] text-text-primary/55">
+            {/* Truncates rather than running into the status chip, should a
+                competition name ever be too long for a phone. */}
+            <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/55 @xl:tracking-[2px]">
               {comp?.name ?? match.competition ?? "League"}
-              {mw != null && (
-                <>
-                  {" · "}
-                  <span className="@xl:hidden">MW {mw}</span>
-                  <span className="hidden @xl:inline">Matchweek {mw}</span>
-                </>
-              )}
+              {mw != null && <span className="hidden @xl:inline"> · Matchweek {mw}</span>}
             </span>
             <span className="truncate text-[11px] leading-tight text-text-primary/35">
               <span className="@xl:hidden">{metaShort}</span>
@@ -227,9 +225,9 @@ export function MatchHeader({ match, header }: Props) {
         <div className="flex shrink-0 items-center gap-2">
           <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-text-primary/[0.08] bg-text-primary/[0.06] px-2.5 py-[5px] font-mono text-[9.5px] tracking-[1.2px] text-text-primary/80">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: played ? ink(0.45) : "var(--color-accent)" }} />
-            {played ? "FULL TIME" : when.time ? `KICK-OFF ${when.time}` : "UPCOMING"}
+            <span className="@xl:hidden">{played ? "FT" : when.time ?? "UPCOMING"}</span>
+            <span className="hidden @xl:inline">{played ? "FULL TIME" : when.time ? `KICK-OFF ${when.time}` : "UPCOMING"}</span>
           </span>
-          <MatchHeaderShare title={played ? `${homeName} ${match.home_score}-${match.away_score} ${awayName}` : `${homeName} v ${awayName}`} />
         </div>
       </div>
 
