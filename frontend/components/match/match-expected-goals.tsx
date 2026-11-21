@@ -116,12 +116,14 @@ export function MatchExpectedGoals({ shots, home, away, score, matchweek }: Prop
       <div className="relative flex flex-col gap-3.5 px-3.5 pb-[18px] pt-5 @xl:px-[18px] @xl:pb-[22px] @xl:pt-[26px]">
         <div className="flex items-end justify-between gap-3">
           <HeadlineSide side={home} xg={h.xg} strong={strong("home")} align="start" />
-          <div className="flex flex-col items-center gap-1.5 pb-1">
-            <span className="font-mono text-[15px] font-bold leading-none @xl:text-[20px]" style={{ color: leader.colour }}>
+          {/* On a phone the label is just "xG share": the percentage's colour
+              already says whose, and a club name here crowded the numbers. */}
+          <div className="flex shrink-0 flex-col items-center gap-1.5 pb-1">
+            <span className="font-mono text-[14px] font-bold leading-none @xl:text-[20px]" style={{ color: leader.colour }}>
               {Math.round((lead === "away" ? 1 - homeShare : homeShare) * 100)}%
             </span>
-            <span className="whitespace-nowrap text-center font-mono text-[9px] uppercase tracking-[1.4px] text-text-primary/35">
-              <span className="@xl:hidden">{lead ? `${leader.short} xG share` : "xG share each"}</span>
+            <span className="whitespace-nowrap text-center font-mono text-[9px] uppercase tracking-[1.2px] text-text-primary/35 @xl:tracking-[1.4px]">
+              <span className="@xl:hidden">{lead ? "xG share" : "Even xG"}</span>
               <span className="hidden @xl:inline">{lead ? `${leader.name}'s share of the xG` : "Each side's share of the xG"}</span>
             </span>
           </div>
@@ -211,7 +213,7 @@ function HeadlineSide({ side, xg, strong, align }: { side: Side; xg: number; str
         </span>
       </div>
       <span
-        className="font-mono text-[44px] font-black leading-none tracking-[-2px] @xl:text-[72px]"
+        className="font-mono text-4xl font-black leading-none tracking-[-1px] @xl:text-[72px] @xl:tracking-[-2px]"
         style={{
           color: ink(strong ? 1 : 0.45),
           textShadow: strong ? `0 0 28px color-mix(in srgb, ${side.colour} 45%, transparent)` : undefined,
