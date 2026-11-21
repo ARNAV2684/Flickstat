@@ -49,6 +49,8 @@ function readLocal(): SearchRowItem[] {
 export async function loadRecent(): Promise<RecentState> {
   try {
     const state = await loadRecentAction();
+    // console.log(state.items);
+    // console.log(state.owner);
     return state.owner ? state : { owner: null, items: readLocal() };
   } catch {
     return { owner: null, items: readLocal() };
@@ -56,8 +58,7 @@ export async function loadRecent(): Promise<RecentState> {
 }
 
 /**
- * A recents load started ahead of time (the header pill starts one on mount,
- * so the palette opens with the list ready). `value` is filled in once it
+ * A recents load started ahead of time. `value` is filled in once it
  * settles, which lets the palette render it on its first frame.
  */
 export interface RecentCache {
@@ -65,17 +66,34 @@ export interface RecentCache {
   value: RecentState | null;
 }
 
-export function prefetchRecent(): RecentCache {
-  const cache: RecentCache = { promise: loadRecent(), value: null };
-  void cache.promise.then((v) => {
-    cache.value = v;
-  });
-  return cache;
+/**
+ * The page's ONE recents load, shared by every caller in this tab.
+ *
+ * It lives at module level on purpose. Starting it from component state
+ * (a useState initializer) fired a server action per render attempt:
+ * StrictMode runs initializers twice, the header's Suspense fallback pill
+ * and the real pill each mounted, and React may retry hydration, so one page
+ * load sent four to six identical requests. Here, whoever asks first starts
+ * it and everyone after gets the same promise, however many times React
+ * renders.
+ */
+let shared: RecentCache | null = null;
+
+/** Start the load if nothing has yet; otherwise return the one in flight. */
+export function getRecentCache(): RecentCache {
+  if (!shared) {
+    const cache: RecentCache = { promise: loadRecent(), value: null };
+    void cache.promise.then((v) => {
+      cache.value = v;
+    });
+    shared = cache;
+  }
+  return shared;
 }
 
-/** A cache that is already settled, for after a local pick or clear. */
-export function settledRecent(state: RecentState): RecentCache {
-  return { promise: Promise.resolve(state), value: state };
+/** Replace the shared copy after a local pick or clear (no request). */
+export function setRecentState(state: RecentState): void {
+  shared = { promise: Promise.resolve(state), value: state };
 }
 
 /**

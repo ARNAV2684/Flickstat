@@ -23,6 +23,7 @@ async function sessionUser() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // console.log(user)
   return { supabase, userId: user?.id ?? null };
 }
 

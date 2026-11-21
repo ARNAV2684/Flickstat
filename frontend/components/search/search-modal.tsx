@@ -13,18 +13,18 @@ import {
 import {
   RECENT_MAX,
   clearRecent as clearStoredRecent,
+  getRecentCache,
   saveRecent,
-  type RecentCache,
-  type RecentState,
+  setRecentState,
 } from "./recent-searches";
 
 /**
  * Desktop search palette, opened from the header pill or Ctrl+K / ⌘K.
  *
  * Mounted only while open, so every open starts from an empty query. The
- * recents are NOT loaded here: the header pill starts that request when it
- * mounts and hands the result in as `recentCache`, so the list is usually
- * ready on the first frame instead of after a server round trip.
+ * recents are NOT loaded per open: the header pill starts the page's one
+ * shared load when it mounts (getRecentCache), so the list is usually ready
+ * on the first frame instead of after a server round trip.
  *
  * Empty query shows "Recent" (this user's own picks — localStorage when
  * signed out, the search_recents table when signed in; see
@@ -75,16 +75,10 @@ const sameItem = (a: SearchRowItem, b: SearchRowItem) =>
 export function SearchModal({
   onClose,
   suggestions,
-  recentCache,
-  onRecentChange,
 }: {
   onClose: () => void;
   /** Curated empty-state rows, resolved and cached on the server. */
   suggestions: SearchRowItem[];
-  /** This visitor's recents, prefetched by the pill (see prefetchRecent). */
-  recentCache: RecentCache;
-  /** Called after a pick or clear, so the pill's copy stays current. */
-  onRecentChange: (state: RecentState) => void;
 }) {
   const router = useRouter();
   const labelId = useId();
@@ -102,6 +96,10 @@ export function SearchModal({
     players: [],
     teams: [],
   });
+  // The shared load the pill already started. The modal only mounts in the
+  // browser (while open), and the call is idempotent, so this never sends a
+  // second request.
+  const [recentCache] = useState(getRecentCache);
   // Already settled (the usual case): render it on the first frame. Otherwise
   // the effect below fills it in when the prefetch lands.
   const [recent, setRecent] = useState<SearchRowItem[]>(
@@ -201,7 +199,7 @@ export function SearchModal({
     setRecent(next);
     // Fire and forget: the modal unmounts on navigation, the write finishes.
     void owner.then((id) => {
-      onRecentChange({ owner: id, items: next });
+      setRecentState({ owner: id, items: next });
       return saveRecent(id, item, next);
     });
     onClose();
@@ -210,7 +208,7 @@ export function SearchModal({
   function clearRecent() {
     setRecent([]);
     void owner.then((id) => {
-      onRecentChange({ owner: id, items: [] });
+      setRecentState({ owner: id, items: [] });
       return clearStoredRecent(id);
     });
   }
