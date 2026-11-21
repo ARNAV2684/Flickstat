@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { Info } from "lucide-react";
 import type { AttackRoute, AttackRoutesSide, MatchAttackRoutes } from "@/types/match";
 
 /* The club match page's "How They Attacked" card. For each side, where its
@@ -131,6 +132,7 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
         </span>
         <div className="flex items-center gap-2">
           <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">How They Attacked</h2>
+          {/* A standard info glyph: no ring of its own, a 28px tap target. */}
           <button
             ref={infoBtn}
             type="button"
@@ -138,12 +140,10 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
             aria-label="What this card shows"
             aria-expanded={info}
             aria-controls="attack-routes-info"
-            className="flex h-6 w-6 flex-none items-center justify-center rounded-full border border-text-primary/[0.12] text-text-primary/55 transition-colors hover:border-text-primary/25 hover:text-text-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30"
+            title="What this card shows"
+            className="-m-1 flex h-7 w-7 flex-none items-center justify-center rounded-full text-text-primary/40 transition-colors hover:bg-text-primary/[0.06] hover:text-text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30"
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
-              <path d="M12 11v6" />
-              <circle cx="12" cy="7" r="0.6" fill="currentColor" />
-            </svg>
+            <Info size={16} strokeWidth={2} aria-hidden />
           </button>
         </div>
         <p className="text-[12px] leading-[1.4] text-text-primary/40">
