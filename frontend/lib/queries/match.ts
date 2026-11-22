@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
-import type { MatchProfile, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
+import type { MatchProfile, MatchHeaderData, MatchLineups, MatchAttackRoutes, MatchZoneControl, MatchKeyEvent, MatchShot, MatchMomentumEvent, MatchTeamStats, MatchFlankStats, MatchHeatmapData, MatchPassNetwork, MatchPlayerStat } from "@/types/match";
 
 /**
  * Get full match profile by URL slug (e.g. "liverpool-vs-bournemouth-2025-08-15")
@@ -21,6 +21,71 @@ async function _getMatchBySlugCached(slug: string): Promise<MatchProfile | null>
 
 export async function getMatchBySlug(slug: string): Promise<MatchProfile | null> {
   return safeFallback(() => _getMatchBySlugCached(slug), null, "getMatchBySlug");
+}
+
+/**
+ * The match header's context: matchweek, kickoff, venue, half-time score,
+ * scorers with photos, positions and form at the time, the table after it.
+ */
+async function _getMatchHeaderCached(lensMatchId: string): Promise<MatchHeaderData | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_header", { p_lens_match_id: lensMatchId });
+  if (error) throw new Error(`getMatchHeader RPC failed: ${error.message}`);
+  return (data as MatchHeaderData | null) ?? null;
+}
+
+export async function getMatchHeader(lensMatchId: string): Promise<MatchHeaderData | null> {
+  return safeFallback(() => _getMatchHeaderCached(lensMatchId), null, "getMatchHeader");
+}
+
+/**
+ * Both squads with each player's goals, cards and substitution (0164).
+ */
+async function _getMatchLineupsCached(wsMatchId: string): Promise<MatchLineups | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_lineups", { p_ws_match_id: wsMatchId });
+  if (error) throw new Error(`getMatchLineups RPC failed: ${error.message}`);
+  return (data as MatchLineups | null) ?? null;
+}
+
+export async function getMatchLineups(wsMatchId: string): Promise<MatchLineups | null> {
+  return safeFallback(() => _getMatchLineupsCached(wsMatchId), null, "getMatchLineups");
+}
+
+/**
+ * How each side attacked, by route into the final third (0165).
+ */
+async function _getMatchAttackRoutesCached(lensMatchId: string): Promise<MatchAttackRoutes | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_attack_routes", { p_lens_match_id: lensMatchId });
+  if (error) throw new Error(`getMatchAttackRoutes RPC failed: ${error.message}`);
+  return (data as MatchAttackRoutes | null) ?? null;
+}
+
+export async function getMatchAttackRoutes(lensMatchId: string): Promise<MatchAttackRoutes | null> {
+  return safeFallback(() => _getMatchAttackRoutesCached(lensMatchId), null, "getMatchAttackRoutes");
+}
+
+/**
+ * Zone control: nine zones per side by half and game state (0166).
+ */
+async function _getMatchZoneControlCached(lensMatchId: string): Promise<MatchZoneControl | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("match");
+  const { data, error } = await supabase.rpc("get_match_zone_control", { p_lens_match_id: lensMatchId });
+  if (error) throw new Error(`getMatchZoneControl RPC failed: ${error.message}`);
+  return (data as MatchZoneControl | null) ?? null;
+}
+
+export async function getMatchZoneControl(lensMatchId: string): Promise<MatchZoneControl | null> {
+  return safeFallback(() => _getMatchZoneControlCached(lensMatchId), null, "getMatchZoneControl");
 }
 
 /**

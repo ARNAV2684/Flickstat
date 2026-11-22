@@ -152,8 +152,13 @@ def is_finished(ev: dict) -> bool:
 # ─── NETWORK + DATABASE ──────────────────────────────────────────────
 
 def fetch_league_events(competition_code: str, season_start_year: int,
-                        date_from: str, date_to: str) -> list[dict]:
-    """Finished BSD events in a date window, stored in raw_bsd_league_matches.
+                        date_from: str, date_to: str,
+                        finished_only: bool = True) -> list[dict]:
+    """BSD events in a date window, stored in raw_bsd_league_matches.
+
+    Finished ones only by default (the shots fallback). finished_only=False
+    stores the whole fixture list, which is what gives the match header a
+    matchweek: BSD's round_number is the only round source for La Liga.
 
     BSD's date filter is inclusive by calendar day in UTC; the window is
     re-checked here because the filter is not documented.
@@ -163,14 +168,14 @@ def fetch_league_events(competition_code: str, season_start_year: int,
                                        "date_from": date_from, "date_to": date_to})
     lo, hi = date.fromisoformat(date_from), date.fromisoformat(date_to)
     kept = [e for e in evs
-            if is_finished(e) and e.get("league_id") == league_id
+            if (is_finished(e) or not finished_only) and e.get("league_id") == league_id
             and e.get("event_date")
             and lo <= date.fromisoformat(str(e["event_date"])[:10]) <= hi]
     rows = [event_row(e, competition_code, season_start_year) for e in kept]
     for i in range(0, len(rows), BSD_BATCH_SIZE):
         supabase.table("raw_bsd_league_matches").upsert(
             rows[i:i + BSD_BATCH_SIZE], on_conflict="bsd_event_id").execute()
-    logger.info(f"  BSD {competition_code}: {len(kept)} finished events "
+    logger.info(f"  BSD {competition_code}: {len(kept)} {'finished ' if finished_only else ''}events "
                 f"{date_from}..{date_to} ({len(evs)} listed)")
     return kept
 
@@ -275,11 +280,18 @@ def main() -> int:
     ap.add_argument("--until", help="YYYY-MM-DD, default today")
     ap.add_argument("--event-id", type=int, action="append", default=[])
     ap.add_argument("--discover-leagues", action="store_true")
+    ap.add_argument("--fixtures", action="store_true",
+                    help="store the season's whole fixture list (round numbers), no shots")
     args = ap.parse_args()
 
     if args.discover_leagues:
         discover_leagues()
         return 0
+    if args.fixtures:
+        evs = fetch_league_events(args.competition, args.season,
+                                  f"{args.season}-07-01", f"{args.season + 1}-06-30",
+                                  finished_only=False)
+        return 0 if evs else 1
 
     event_ids = list(args.event_id)
     if event_ids:

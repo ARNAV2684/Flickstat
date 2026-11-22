@@ -44,6 +44,140 @@ export interface MatchLineupPlayer {
   player_slug?: string | null;
 }
 
+/** One side's actions in one of nine zones, in its own direction of play
+ *  (third 0 = its own, lane 0 = its left), for one half and game state
+ *  (get_match_zone_control, 0166). Keepers are left out. */
+export interface ZoneCell {
+  third: 0 | 1 | 2;
+  lane: 0 | 1 | 2;
+  half: 1 | 2;
+  /** The side's own state at the time. */
+  state: "level" | "ahead" | "behind";
+  /** Passes, ball touches, take-ons and shots. */
+  on_ball: number;
+  /** Successful tackles, interceptions and ball recoveries. */
+  defensive: number;
+}
+
+export interface ZoneControlSide {
+  zones: ZoneCell[];
+  /** Share of final-third touches over the side's earlier matches; null before its first. */
+  season_tilt: number | null;
+  season_matches: number;
+}
+
+export interface MatchZoneControl {
+  home: ZoneControlSide;
+  away: ZoneControlSide;
+  goals: { minute: string; period: "FirstHalf" | "SecondHalf" | null; side: "home" | "away" }[];
+}
+
+/** One route into the final third: entries, and the open-play shots and xG
+ *  of the attacks that came in that way (get_match_attack_routes, 0165). */
+export interface AttackRoute {
+  attacks: number;
+  by_pass: number;
+  by_carry: number;
+  shots: number;
+  xg: number;
+}
+
+export type AttackRouteKey = "left" | "centre" | "right" | "won_high" | "none";
+
+export interface AttackRoutesSide {
+  routes: Partial<Record<AttackRouteKey, AttackRoute>>;
+  /** The side's earlier matches this season, summed. */
+  season: Partial<Record<AttackRouteKey, AttackRoute>>;
+  season_matches: number;
+  /** Open-play shots by Understat's last action; null when BSD supplied the shots. */
+  last_actions: { action: string; n: number }[] | null;
+  set_pieces: { shots: number; xg: number };
+}
+
+export interface MatchAttackRoutes {
+  home?: AttackRoutesSide;
+  away?: AttackRoutesSide;
+}
+
+/** When something happened to a player, by half (get_match_lineups, 0164). */
+export interface LineupMoment {
+  minute: number;
+  period: "FirstHalf" | "SecondHalf" | null;
+}
+
+/** One squad member and what he did in the match. */
+export interface LineupPlayer {
+  player_id_ws: string;
+  name: string;
+  slug: string | null;
+  photo_url: string | null;
+  shirt: number | null;
+  /** WhoScored position code (GK, DC, AML, FW...) or "Sub" for the bench. */
+  position: string;
+  is_starter: boolean;
+  goals: LineupMoment[];
+  own_goals: LineupMoment[];
+  yellow: LineupMoment | null;
+  red: (LineupMoment & { second_yellow: boolean }) | null;
+  sub_off: (LineupMoment & { by: string | null }) | null;
+  sub_on: (LineupMoment & { for: string | null }) | null;
+}
+
+export interface LineupSide {
+  formation: string | null;
+  players: LineupPlayer[];
+}
+
+/** Both squads of a club match (get_match_lineups, 0164). */
+export interface MatchLineups {
+  home?: LineupSide;
+  away?: LineupSide;
+}
+
+/** One result in a team's form strip, oldest first. */
+export interface MatchHeaderFormItem {
+  r: "W" | "D" | "L";
+  opponent: string;
+  is_home: boolean;
+  score: string;
+  date: string;
+}
+
+export interface MatchHeaderSide {
+  lens_team_id: string | null;
+  /** League position before this match kicked off; null before a side's first match. */
+  position_before: number | null;
+  /** League position straight after it (equal to before for an unplayed match). */
+  position_after: number | null;
+  form: MatchHeaderFormItem[];
+}
+
+export interface MatchHeaderGoal {
+  side: "home" | "away";
+  minute: number;
+  second: number;
+  period: "FirstHalf" | "SecondHalf" | null;
+  player_name: string;
+  player_slug: string | null;
+  photo_url: string | null;
+  is_own_goal: boolean;
+  is_penalty: boolean;
+}
+
+/** Everything the match header shows beyond the score (get_match_header, 0162). */
+export interface MatchHeaderData {
+  competition: { code: string; name: string; short_label: string | null; badge_url: string | null };
+  matchweek: number | null;
+  kickoff_utc: string | null;
+  venue: string | null;
+  ht: { home: number; away: number } | null;
+  goals: MatchHeaderGoal[];
+  home: MatchHeaderSide;
+  away: MatchHeaderSide;
+  /** League table straight after this match. */
+  table: { position: number; lens_team_id: string; points: number; name: string }[];
+}
+
 /** Key match event (goal, card, substitution) */
 export interface MatchKeyEvent {
   event_type: "Goal" | "Card" | "Substitution";
@@ -62,6 +196,12 @@ export interface MatchKeyEvent {
   secondary_slug: string | null;
   /** Match phase (WC knockouts): "regular" | "extra_time". Absent for EPL. */
   phase?: "regular" | "extra_time";
+  /** Club matches (0163): the half, which places stoppage time. */
+  period?: "FirstHalf" | "SecondHalf" | null;
+  /** Club matches (0163): the scorer's, booked player's or incoming sub's photo. */
+  photo_url?: string | null;
+  /** Club matches (0163): goals only, from club_shots. */
+  is_penalty?: boolean;
 }
 
 /** Flank attack zone data */

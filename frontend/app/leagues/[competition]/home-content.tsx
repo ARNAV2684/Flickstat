@@ -898,7 +898,7 @@ async function ScatterSection({
     <div>
       <Shareable
         filename="flickstat-season-player-comparison"
-        shareTitle="Season Player Comparison — FlickStat"
+        shareTitle="Season Player Comparison: FlickStat"
         exportContext={
           <>
             <span>Season Player Comparison</span>

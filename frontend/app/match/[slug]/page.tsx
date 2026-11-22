@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { BackLink } from "@/components/match/back-link";
 import {
   getMatchBySlug,
   getAllMatchSlugs,
   getMatchKeyEvents,
+  getMatchLineups,
   getMatchShots,
+  getMatchHeader,
   getMatchMomentumEvents,
   getMatchTeamStats,
-  getMatchFlankStats,
-  getMatchHeatmap,
+  getMatchAttackRoutes,
+  getMatchZoneControl,
   getMatchPassNetwork,
   getMatchPlayerStats,
 } from "@/lib/queries/match";
@@ -25,17 +26,18 @@ import { MatchHighlightCard } from "@/components/match/match-highlight-card";
 import { MatchTabs } from "@/components/match/match-tabs";
 import { getMatchHighlight } from "@/lib/queries/media";
 import { MatchPreview } from "@/components/match/match-preview";
-import { XgBar } from "@/components/match/xg-bar";
-import { KeyEventsTimeline } from "@/components/match/key-events-timeline";
+import { MatchExpectedGoals } from "@/components/match/match-expected-goals";
+import { MatchKeyEvents } from "@/components/match/match-key-events";
 import { ShotMap } from "@/components/match/shot-map";
 import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
-import { FormationDisplay } from "@/components/match/formation-display";
-import { FlankAttack } from "@/components/match/flank-attack";
-import { MatchHeatmap } from "@/components/match/match-heatmap";
+import { MatchLineups } from "@/components/match/match-lineups";
+import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
+import { MatchZoneDominance } from "@/components/match/match-zone-dominance";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
-import { getMatchColours } from "@/lib/utils/match-colors";
+import { getMatchColours, lightenIfVisible } from "@/lib/utils/match-colors";
+import { displayTeamName, shortTeamName } from "@/lib/utils/team-name";
 import { Shareable } from "@/components/ui/shareable";
 import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
 
@@ -130,6 +132,23 @@ export default async function MatchPage({ params }: PageProps) {
     { primary: match.away_colour, secondary: match.away_colour_secondary },
   );
 
+  // Names, crests and legible clash-resolved colours for the redesigned
+  // cards (Key Events, Lineups), which mix both teams on one canvas.
+  const sideInfo = {
+    home: {
+      name: displayTeamName(match.home_team),
+      short: shortTeamName(match.home_team),
+      badge: match.home_badge_url,
+      colour: lightenIfVisible(vizHomeColour),
+    },
+    away: {
+      name: displayTeamName(match.away_team),
+      short: shortTeamName(match.away_team),
+      badge: match.away_badge_url,
+      colour: lightenIfVisible(vizAwayColour),
+    },
+  };
+
   // JSON-LD structured data for search engines
   const scoreText = played
     ? `${match.home_team} ${match.home_score}-${match.away_score} ${match.away_team}`
@@ -151,11 +170,12 @@ export default async function MatchPage({ params }: PageProps) {
 
   /* ── UPCOMING MATCH: fetch preview data ── */
   if (!played) {
-    const [homeTeamProfile, awayTeamProfile, standings, formTable] = await Promise.all([
+    const [homeTeamProfile, awayTeamProfile, standings, formTable, header] = await Promise.all([
       getTeamBySlug(match.home_team_slug),
       getTeamBySlug(match.away_team_slug),
       getLeagueStandings(),
       getTeamFormTable(),
+      getMatchHeader(match.lens_match_id),
     ]);
 
     // Fetch formations and squads in parallel (need lens_team_id first)
@@ -188,10 +208,8 @@ export default async function MatchPage({ params }: PageProps) {
         />
 
         <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
-          <BackLink />
-
           <div className="space-y-6">
-            <MatchHeader match={match} />
+            <MatchHeader match={match} header={header} />
 
             <MatchPreview
               homeStanding={homeStanding}
@@ -216,16 +234,18 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   /* ── PLAYED MATCH: fetch stats data ── */
-  const [keyEvents, shots, momentumEvents, teamStats, flankStats, heatmap, passNetwork, playerStats, highlight] = await Promise.all([
+  const [keyEvents, shots, momentumEvents, teamStats, attackRoutes, zoneControl, passNetwork, playerStats, highlight, header, lineups] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchShots(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchTeamStats(match.ws_match_id) : Promise.resolve(null),
-    match.ws_match_id ? getMatchFlankStats(match.ws_match_id) : Promise.resolve(null),
-    match.ws_match_id ? getMatchHeatmap(match.ws_match_id) : Promise.resolve(null),
+    getMatchAttackRoutes(match.lens_match_id),
+    getMatchZoneControl(match.lens_match_id),
     match.ws_match_id ? getMatchPassNetwork(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
     getMatchHighlight(match.lens_match_id),
+    getMatchHeader(match.lens_match_id),
+    match.ws_match_id ? getMatchLineups(match.ws_match_id) : Promise.resolve(null),
   ]);
 
   return (
@@ -241,12 +261,9 @@ export default async function MatchPage({ params }: PageProps) {
       />
 
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-4">
-        {/* Back link — uses browser history when available */}
-        <BackLink />
-
         <div className="space-y-6">
-          {/* Match header */}
-          <MatchHeader match={match} keyEvents={keyEvents} />
+          {/* Match header: back and share live in its top bar */}
+          <MatchHeader match={match} header={header} />
 
           {/* Highlights card — only renders when a YouTube highlight is attributed */}
           {highlight && <MatchHighlightCard media={highlight} />}
@@ -257,25 +274,23 @@ export default async function MatchPage({ params }: PageProps) {
               <div className="space-y-6">
                 {/* Key events timeline */}
                 {keyEvents.length > 0 && (
-                  <KeyEventsTimeline
+                  <MatchKeyEvents
                     events={keyEvents}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
+                    home={sideInfo.home}
+                    away={sideInfo.away}
+                    score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                    matchweek={header?.matchweek ?? null}
                   />
                 )}
 
-                {/* Formation / Lineups (conditional — ~50 matches) */}
-                {match.lineups && match.lineups.length > 0 && (
-                  <FormationDisplay
-                    lineups={match.lineups}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeBadge={match.home_badge_url}
-                    awayBadge={match.away_badge_url}
-                    homeColour={homeColour}
-                    awayColour={awayColour}
+                {/* Lineups: both XIs on one pitch, with goals, cards and subs */}
+                {lineups?.home && lineups?.away && (
+                  <MatchLineups
+                    lineups={lineups}
+                    home={sideInfo.home}
+                    away={sideInfo.away}
+                    score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                    matchweek={header?.matchweek ?? null}
                   />
                 )}
 
@@ -331,16 +346,14 @@ export default async function MatchPage({ params }: PageProps) {
                   />
                 )}
 
-                {/* xG bar */}
+                {/* Expected goals: xG, goals against xG, chance quality */}
                 {shots.length > 0 && (
-                  <XgBar
+                  <MatchExpectedGoals
                     shots={shots}
-                    homeTeam={match.home_team}
-                    awayTeam={match.away_team}
-                    homeScore={match.home_score}
-                    awayScore={match.away_score}
-                    homeColour={vizHomeColour}
-                    awayColour={vizAwayColour}
+                    home={sideInfo.home}
+                    away={sideInfo.away}
+                    score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                    matchweek={header?.matchweek ?? null}
                   />
                 )}
               </div>
@@ -367,42 +380,38 @@ export default async function MatchPage({ params }: PageProps) {
                   </Shareable>
                 )}
 
-                {/* Flank attack breakdown */}
-                {flankStats && (
+                {/* How they attacked: routes into the final third (0165) */}
+                {attackRoutes?.home && attackRoutes?.away && (
                   <Shareable
                     id="final-third"
                     filename={`flickstat-final-third-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
-                    shareTitle={`${match.home_team} vs ${match.away_team} — Final Third Entries`}
+                    shareTitle={`${match.home_team} vs ${match.away_team}: How They Attacked`}
                     exportContext={matchExportContext}
                   >
-                    <FlankAttack
-                      flankStats={flankStats}
-                      homeTeam={match.home_team}
-                      awayTeam={match.away_team}
-                      homeBadge={match.home_badge_url}
-                      awayBadge={match.away_badge_url}
-                      homeColour={homeColour}
-                      awayColour={awayColour}
+                    <MatchAttackRoutes
+                      routes={attackRoutes}
+                      home={sideInfo.home}
+                      away={sideInfo.away}
+                      score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                      matchweek={header?.matchweek ?? null}
                     />
                   </Shareable>
                 )}
 
-                {/* Team heatmaps */}
-                {heatmap && (
+                {/* Zone dominance: who had the ball where */}
+                {zoneControl && (
                   <Shareable
                     id="zone-dominance"
                     filename={`flickstat-zone-dominance-${match.home_team_slug}-vs-${match.away_team_slug}-${match.match_date}`}
-                    shareTitle={`${match.home_team} vs ${match.away_team} — Zone Dominance`}
+                    shareTitle={`${match.home_team} vs ${match.away_team}: Zone Dominance`}
                     exportContext={matchExportContext}
                   >
-                    <MatchHeatmap
-                      heatmap={heatmap}
-                      homeTeam={match.home_team}
-                      awayTeam={match.away_team}
-                      homeBadge={match.home_badge_url}
-                      awayBadge={match.away_badge_url}
-                      homeColour={homeColour}
-                      awayColour={awayColour}
+                    <MatchZoneDominance
+                      data={zoneControl}
+                      home={sideInfo.home}
+                      away={sideInfo.away}
+                      score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
+                      matchweek={header?.matchweek ?? null}
                     />
                   </Shareable>
                 )}
