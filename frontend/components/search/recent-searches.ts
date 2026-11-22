@@ -1,7 +1,6 @@
 import {
   clearRecentAction,
   loadRecentAction,
-  recentOwnerAction,
   saveRecentAction,
 } from "./recent-searches-actions";
 import { RECENT_MAX, isRowItem } from "./recent-item";
@@ -26,33 +25,84 @@ import type { SearchRowItem } from "./search-result-row";
 export { RECENT_MAX };
 const RECENT_KEY = "fs-search-recent";
 
-/** Signed-in user id, or null. The server reads it from the session cookie. */
-export async function getRecentOwner(): Promise<string | null> {
-  try {
-    return await recentOwnerAction();
-  } catch {
-    return null;
-  }
+/** Who owns the recents (user id, or null for localStorage) and the list. */
+export interface RecentState {
+  owner: string | null;
+  items: SearchRowItem[];
 }
 
-export async function loadRecent(
-  owner: string | null,
-): Promise<SearchRowItem[]> {
-  if (!owner) {
-    try {
-      const raw = localStorage.getItem(RECENT_KEY);
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter(isRowItem) : [];
-    } catch {
-      return [];
-    }
-  }
-
+function readLocal(): SearchRowItem[] {
   try {
-    return await loadRecentAction();
+    const raw = localStorage.getItem(RECENT_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(isRowItem) : [];
   } catch {
     return [];
   }
+}
+
+/**
+ * One server round trip: the action checks the session and, when signed in,
+ * returns the rows with it. Signed out (or the action failed), the list comes
+ * from localStorage. Never rejects.
+ */
+export async function loadRecent(): Promise<RecentState> {
+  try {
+    const state = await loadRecentAction();
+    // console.log(state.items);
+    // console.log(state.owner);
+    return state.owner ? state : { owner: null, items: readLocal() };
+  } catch {
+    return { owner: null, items: readLocal() };
+  }
+}
+
+/**
+ * A recents load started ahead of time. `value` is filled in once it
+ * settles, which lets the palette render it on its first frame.
+ */
+export interface RecentCache {
+  promise: Promise<RecentState>;
+  value: RecentState | null;
+}
+
+/**
+ * The page's ONE recents load, shared by every caller in this tab.
+ *
+ * It lives at module level on purpose. Starting it from component state
+ * (a useState initializer) fired a server action per render attempt:
+ * StrictMode runs initializers twice, the header's Suspense fallback pill
+ * and the real pill each mounted, and React may retry hydration, so one page
+ * load sent four to six identical requests. Here, whoever asks first starts
+ * it and everyone after gets the same promise, however many times React
+ * renders.
+ */
+let shared: RecentCache | null = null;
+
+/** The shared load if one has started, else null. No side effects: safe in render. */
+export function peekRecentCache(): RecentCache | null {
+  return shared;
+}
+
+/**
+ * Start the load if nothing has yet; otherwise return the one in flight.
+ * Starting it calls a server action, so call this from an effect or an event
+ * handler, NEVER during render (see peekRecentCache).
+ */
+export function getRecentCache(): RecentCache {
+  if (!shared) {
+    const cache: RecentCache = { promise: loadRecent(), value: null };
+    void cache.promise.then((v) => {
+      cache.value = v;
+    });
+    shared = cache;
+  }
+  return shared;
+}
+
+/** Replace the shared copy after a local pick or clear (no request). */
+export function setRecentState(state: RecentState): void {
+  shared = { promise: Promise.resolve(state), value: state };
 }
 
 /**

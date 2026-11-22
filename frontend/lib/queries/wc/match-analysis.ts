@@ -720,7 +720,34 @@ async function _getWcMatchPlayerStatsCached(
     p_match_no: matchNo,
   });
   if (error) throw new Error(`getWcMatchPlayerStats RPC failed: ${error.message}`);
-  return (data ?? []) as MatchPlayerStat[];
+  const stats = (data ?? []) as MatchPlayerStat[];
+  if (stats.length === 0) return stats;
+
+  // Attach photos for the scatter's player card. The RPC names each player
+  // from the WhoScored bridge (provider_player_name) when the player is
+  // resolved, so the same bridge maps the name back to the canonical
+  // wc_players photo. Same lookup shape as getWcMatchShots. Non-fatal: an
+  // unresolved player (or a failed lookup) just renders initials.
+  const names = Array.from(new Set(stats.map((s) => s.name).filter((n) => n && n !== "Unknown")));
+  const photoByName = new Map<string, string>();
+  if (names.length > 0) {
+    const { data: rows, error: photoErr } = await supabase
+      .from("wc_player_external_ids")
+      .select("provider_player_name, player:wc_players!lens_wc_player_id(photo_url, cutout_url)")
+      .eq("provider", "whoscored")
+      .in("provider_player_name", names);
+    if (photoErr) {
+      console.error("getWcMatchPlayerStats photo resolve error:", photoErr.message);
+    } else {
+      for (const r of rows ?? []) {
+        // supabase-js can return a to-one embed as an object or a 1-element array.
+        const p = Array.isArray(r.player) ? r.player[0] : r.player;
+        const photo = p?.cutout_url || p?.photo_url;
+        if (r.provider_player_name && photo) photoByName.set(r.provider_player_name, photo);
+      }
+    }
+  }
+  return stats.map((s) => ({ ...s, photo_url: photoByName.get(s.name) ?? null }));
 }
 
 export async function getWcMatchPlayerStats(

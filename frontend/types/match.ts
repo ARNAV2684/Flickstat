@@ -307,6 +307,9 @@ export interface MatchPlayerStat {
   aerials_won: number;
   fouls_drawn: number;
   progressive_passes: number;
+  /** Cutout (preferred) or headshot. Optional — absent when the player can't be
+   *  resolved to a canonical profile; the scatter falls back to initials. */
+  photo_url?: string | null;
 }
 
 /** A shot in a match: Understat's, or BSD's converted to Understat's shape */
