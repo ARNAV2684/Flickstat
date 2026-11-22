@@ -89,10 +89,14 @@ export interface FplDossierSuggestion {
   name: string;
   reason: "Flagged" | "Fixtures" | "Selling" | "Form";
   detail: string;
-  /** For the kit-coloured club disc beside the name in the player rail. */
+  /** Printed beside the name in the player rail. */
   clubShort: string;
   /** Raw club hex — lift it with `lightenIfVisible` before drawing. */
   teamColour: string | null;
+  /** The face in the rail's avatar — the same three `FplPlayerPhoto` takes. */
+  fplCode: number;
+  photoUrl: string | null;
+  positionShort: string;
 }
 
 /** Below this, "being sold" is noise on a game with eleven million players. */
@@ -143,6 +147,9 @@ export function dossierSuggestions(
       name: p.web_name,
       clubShort: p.club_short,
       teamColour: p.team_colour ?? null,
+      fplCode: p.fpl_code,
+      photoUrl: p.photo_url ?? null,
+      positionShort: p.position_short,
     });
     taken.add(p.fpl_element_id);
   };

@@ -95,6 +95,8 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
           awayBadge={match.away_badge_url}
           homeColour={homeColour}
           awayColour={awayColour}
+          homeScore={match.home_score}
+          awayScore={match.away_score}
         />
       )}
 

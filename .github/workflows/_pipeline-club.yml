@@ -51,6 +51,13 @@ jobs:
       SUPABASE_KEY:      ${{ secrets.SUPABASE_KEY }}
       REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
       TSDB_API_KEY:      ${{ secrets.TSDB_API_KEY }}
+      # Daily step 8, the shots fallback when Understat does not deliver. The
+      # secret already exists for the World Cup workflows. To switch the
+      # fallback off, set the repository variable BSD_FALLBACK_ENABLED to
+      # false. The `|| 'true'` matters: an undefined variable arrives as an
+      # empty string, which settings would read as false.
+      BSD_API_TOKEN:        ${{ secrets.BSD_API_TOKEN }}
+      BSD_FALLBACK_ENABLED: ${{ vars.BSD_FALLBACK_ENABLED || 'true' }}
       FRONTEND_URL:      ${{ vars.FRONTEND_URL }}
       US_HEADLESS: "true"
       PYTHONUNBUFFERED: "1"

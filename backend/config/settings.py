@@ -104,6 +104,10 @@ US_BATCH_SIZE = 500                   # Shots per upsert batch
 # Understat note: it covers domestic top-5 leagues only — there is no
 # Champions League feed, hence understat=None for UCL. UCL xG must come
 # from BSD instead.
+#
+# bsd: BSD's league id, used by the Understat shots fallback
+# (scrapers/bsd_league.py). EPL = 1 and LALIGA = 3 were confirmed by the
+# Phase 0 checks on 19 Nov 2026; None means that league has no fallback.
 DEFAULT_SEASON_START_YEAR = 2026        # 2026/27
 
 COMPETITIONS = {
@@ -115,6 +119,7 @@ COMPETITIONS = {
                       "slug": "England-Premier-League"},
         "understat": "EPL",
         "soccerdata": "ENG-Premier League",
+        "bsd": 1,
     },
     "LALIGA": {
         "name": "La Liga",
@@ -124,6 +129,7 @@ COMPETITIONS = {
                       "slug": "Spain-LaLiga"},
         "understat": "La_liga",
         "soccerdata": "ESP-La Liga",
+        "bsd": 3,
     },
     "BUNDESLIGA": {
         "name": "Bundesliga",
@@ -133,6 +139,7 @@ COMPETITIONS = {
                       "slug": "Germany-Bundesliga"},
         "understat": "Bundesliga",
         "soccerdata": "GER-Bundesliga",
+        "bsd": None,
     },
     "SERIEA": {
         "name": "Serie A",
@@ -142,6 +149,7 @@ COMPETITIONS = {
                       "slug": "Italy-Serie-A"},
         "understat": "Serie_A",
         "soccerdata": "ITA-Serie A",
+        "bsd": None,
     },
     "LIGUE1": {
         "name": "Ligue 1",
@@ -151,6 +159,7 @@ COMPETITIONS = {
                       "slug": "France-Ligue-1"},
         "understat": "Ligue_1",
         "soccerdata": "FRA-Ligue 1",
+        "bsd": None,
     },
     "UCL": {
         "name": "Champions League",
@@ -164,6 +173,7 @@ COMPETITIONS = {
                       "slug": "Europe-Champions-League"},
         "understat": None,
         "soccerdata": None,
+        "bsd": 7,
     },
 }
 
@@ -229,6 +239,13 @@ def us_league_url(code: str, season_start_year: int | None = None) -> str:
         )
     return f"{US_BASE_URL}/league/{league}/{season_start_year or DEFAULT_SEASON_START_YEAR}"
 
+
+def bsd_league_id(code: str) -> int:
+    league_id = competition(code).get("bsd")
+    if league_id is None:
+        raise ValueError(f"{code} has no BSD league id, so it has no shots fallback.")
+    return league_id
+
 # ─── TheSportsDB ─────────────────────────────────────────
 # The "003797" fallback is a liability and is deliberately left in place for
 # now: it is an old premium key that has circulated publicly for years, so a
@@ -255,16 +272,21 @@ TSDB_API_BASE = f"https://www.thesportsdb.com/api/v1/json/{TSDB_API_KEY}"
 # limit is per key, not per script, and only one of them runs at a time.
 TSDB_REQUEST_DELAY = 0.7
 
-# ─── BSD (UCL 2025/26 — archival, drops at season end) ───
-# REST API used only for the four-club Champions League knockout coverage.
-# Every BSD-related artefact (raw_bsd_* tables, this config block, the
-# scraper, the enrichment script, the frontend route) is deliberately
-# isolated so DROPping it after the final leaves the PL pipeline untouched.
+# ─── BSD ─────────────────────────────────────────────────
+# Two separate uses share this client config:
+#   - The UCL 2025/26 archive (raw_bsd_* tables, scrapers/bsd.py, the UCL
+#     frontend route), isolated so it can be dropped after the season.
+#   - The league shots fallback for when Understat is down
+#     (raw_bsd_league_* tables, scrapers/bsd_league.py). This one stays.
+#     See docs/BSD_SHOTS_FALLBACK_PLAN.md.
 BSD_API_TOKEN     = os.environ.get("BSD_API_TOKEN")
 BSD_BASE_URL      = "https://sports.bzzoiro.com/api/v2"
 BSD_REQUEST_DELAY = 1.0    # Seconds between API calls (be polite — IP allowlisted)
 BSD_BATCH_SIZE    = 200    # Rows per Supabase upsert call
 BSD_UCL_LEAGUE_ID = 7      # Confirmed via /events/202968/ (PSG vs Bayern SF leg 1)
+# Off switch for the shots fallback (daily step 8). With it off the pipeline
+# behaves exactly as before: an Understat outage leaves matches without shots.
+BSD_FALLBACK_ENABLED = _env_bool("BSD_FALLBACK_ENABLED", True)
 
 # ─── Fantasy Premier League (backend/fantasy) ────────────
 # The host is the ONE FPL constant that lives in .env rather than here, so it

@@ -3,6 +3,7 @@ import { PassMap } from "@/components/player/pass-map";
 import { TouchHeatmap } from "@/components/player/touch-heatmap";
 import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
 import { GkSaveMap } from "@/components/player/gk-save-map";
+import { SaveMapFull } from "@/components/player/save-map-full";
 import { GkSweeperMap } from "@/components/player/gk-sweeper-map";
 import { GkActionBreakdown } from "@/components/player/gk-action-breakdown";
 import { Shareable } from "@/components/ui/shareable";
@@ -14,6 +15,7 @@ import {
   getWcPlayerTouchEvents,
   getWcPlayerDefensiveActions,
   getWcGoalkeeperEvents,
+  getWcGoalkeeperShotsFaced,
   getWcPlayerEventStats,
   getWcTeamBadges,
 } from "@/lib/queries/wc/player-analysis";
@@ -42,12 +44,13 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
   const id = player.lens_wc_player_id;
   const keeper = isKeeper(player.position);
 
-  const [shots, passes, touches, defensive, gkEvents, eventStats, teams] = await Promise.all([
+  const [shots, passes, touches, defensive, gkEvents, shotsFaced, eventStats, teams] = await Promise.all([
     keeper ? Promise.resolve([]) : getWcPlayerShots(id),
     keeper ? Promise.resolve([]) : getWcPlayerPasses(id),
     getWcPlayerTouchEvents(id),
     keeper ? Promise.resolve([]) : getWcPlayerDefensiveActions(id),
     keeper ? getWcGoalkeeperEvents(id) : Promise.resolve([]),
+    keeper ? getWcGoalkeeperShotsFaced(id) : Promise.resolve([]),
     getWcPlayerEventStats(id),
     getWcTeamBadges(),
   ]);
@@ -56,7 +59,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
   const gkSweepers = gkEvents.filter((e) => e.event_type === "KeeperSweeper");
 
   const hasAny = keeper
-    ? gkEvents.length > 0 || touches.length > 0
+    ? gkEvents.length > 0 || shotsFaced.length > 0 || touches.length > 0
     : shots.length > 0 || passes.length > 0 || touches.length > 0 || defensive.length > 0;
   if (!hasAny) {
     return <WcMapsPlaceholder nation={player.nation?.country_name ?? null} />;
@@ -84,10 +87,18 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
 
       {keeper ? (
         <>
-          {gkSaves.length > 0 && (
+          {/* Falls back to the old goal-frame card if the shots-faced read
+              comes back empty (e.g. BSD shots not landed for his matches). */}
+          {shotsFaced.length > 0 ? (
             <Shareable filename={`${fileBase}-savemap`} shareTitle={`${name} — World Cup Save Map`} exportContext={context}>
-              <GkSaveMap saves={gkSaves} playerName={name} teamColour={colour} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
+              <SaveMapFull shotsFaced={shotsFaced} playerName={name} teamColour={colour} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
             </Shareable>
+          ) : (
+            gkSaves.length > 0 && (
+              <Shareable filename={`${fileBase}-savemap`} shareTitle={`${name} — World Cup Save Map`} exportContext={context}>
+                <GkSaveMap saves={gkSaves} playerName={name} teamColour={colour} teamName={teamName} teams={teams} competitionLabel={WC_LABEL} neutralVenue />
+              </Shareable>
+            )
           )}
 
           {eventStats && <GkActionBreakdown eventStats={eventStats} />}

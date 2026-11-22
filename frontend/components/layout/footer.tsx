@@ -70,7 +70,7 @@ export function Footer() {
         {/* Source attribution */}
         <div className="mt-6 pt-4 border-t border-text-primary/[0.03]">
           <p className="font-mono text-[8px] text-text-primary/[0.08] tracking-[1.5px] uppercase">
-            Data sourced from Transfermarkt, WhoScored, Understat &amp; TheSportsDB
+            Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB
           </p>
           <p className="font-mono text-[7px] text-text-primary/[0.06] tracking-[1px] mt-1.5">
             &copy; 2026 FlickStat. Not affiliated with the Premier League.

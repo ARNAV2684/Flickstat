@@ -282,6 +282,8 @@ export async function WcMatchAnalysis({ match }: { match: WcMatchDetail }) {
                     awayBadge={awayBadge}
                     homeColour={homeColour}
                     awayColour={awayColour}
+                    homeScore={match.home_score}
+                    awayScore={match.away_score}
                   />
                 </Shareable>
               )}

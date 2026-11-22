@@ -290,7 +290,7 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
         </h2>
         {hasRadar && (
           <p className="text-[11px] text-text-primary/25">
-            Hover a stat for its percentile
+            Click a stat for its percentile
           </p>
         )}
       </div>
