@@ -1,12 +1,15 @@
-# FlickStat — Complete Recoverable Product, Engineering, PR History, and Metrics Inventory Through PR #245
+# FlickStat — Complete Recoverable Product, Engineering, PR History, and Metrics Inventory Through PR #258
 
 **Report date:** November 15, 2026  
 **Implementation cutoff:** PR #245 merge, `2aeca73c67948dd832c51ab3e027469747d43c22` (November 8, 2026)  
 **Telemetry snapshot:** approximately 05:52–05:58 UTC on November 15, 2026  
 **Production website:** https://www.flickstat.com  
-**Repository:** https://github.com/ARNAV2684/Flickstat
+**Repository:** https://github.com/ARNAV2684/Flickstat  
+**Updated through:** PR #258 merge, `b7efd5f48084d85b7e8cb693d24c352dd789103e` (November 22, 2026). See **Part VI**.
 
 > **Expanded historical edition:** all PR numbers #1–#245 are accounted for: **241 merged, 4 closed without merge**. The code snapshot also contains overlapping FPL data-modelling work associated with #246, inherited via the #244 branch. Later #247 and open #248 are excluded as new achievements.
+>
+> **Update through #258 (November 22, 2026):** Part VI adds PRs #246–#258: 11 merged, #250 closed (its commits landed via #253), #251 unused. **Every production deployment after #245 was canceled by the Ignored Build Step, so www.flickstat.com still serves #245.** Parts I–V otherwise describe the #245 code, and the Part II telemetry is still the November 15 snapshot.
 >
 > **Availability correction:** World Cup capabilities are historical/retained achievements, but `/worldcup` pages deliberately return 404 in the selected source revision. System light/dark support exists, while the manual theme-toggle component is not mounted. Installed BotID is not verified as integrated. See sections 37–38.
 
@@ -16,7 +19,8 @@
 - **Part II:** measured visitors, countries, caching, images, compute, and regions.
 - **Part III:** defensible reusable claims and limitations.
 - **Part IV:** expanded historical audit, exact mechanics, implementation detail, corrections, and follow-ups.
-- **Part V:** every PR #1–#245; route catalog; query/API surface; migrations; backend modules; component families; all country entries; tracked-file manifest.
+- **Part V:** every PR #1–#258; route catalog; query/API surface; migrations; backend modules; component families; all country entries; tracked-file manifest.
+- **Part VI:** addendum for PRs #246–#258: what changed, production deployment status, footprint, updated follow-ups.
 
 
 ---
@@ -46,7 +50,8 @@ Its principal achievement is the complete delivery chain:
 | Function duration, p75 | **915 ms** | Recent production invocations; not page-load time |
 | Function execution region | **Frankfurt, Germany (`fra1`)** | All measured recent production invocations |
 | Edge regions handling requests | **19** | Recent production window |
-| Merged pull requests numbered #1–#245 | **241** | Plus 4 closed-unmerged entries; later PRs excluded |
+| Merged pull requests numbered #1–#245 | **241** | Plus 4 closed-unmerged entries |
+| Merged pull requests numbered #1–#258 | **252** | *Updated through #258*: plus 5 closed-unmerged; #251 unused |
 
 ### Essential interpretation notes
 
@@ -523,8 +528,8 @@ GitHub search returned **241 merged pull requests numbered #1–#245**, alongsid
 | Tournament product and prediction game | Historically built and retained; World Cup page routes disabled at the cutoff |
 | Production website | Deployment reported READY |
 | Production deployment date | November 8, 2026 |
-| Next.js security upgrade #247 | Merged November 11; outside the requested implementation cutoff |
-| Fantasy optimization PR #248 | Open; not counted as shipped |
+| Next.js security upgrade #247 | Merged November 11. *Updated through #258*: production deploy canceled, so not live (§54) |
+| Fantasy optimization PR #248 | *Updated through #258*: merged November 16; production deploy canceled, so not live (§54) |
 | Longitudinal FPL manager dataset | Schema work exists; ingestion identified as follow-up |
 | Manager-dataset migration state | Release notes describe applied and outstanding migrations; not freshly audited against the database |
 | Advertising | Groundwork exists; revenue and approval not verified |
@@ -1869,6 +1874,240 @@ These are documented boundaries, not changes applied during this task.
 
 ---
 
+# Part VI — Addendum: PRs #246–#258 (to November 22, 2026)
+
+This part extends the report from the #245 cutoff to the merge of [PR #258](https://github.com/ARNAV2684/Flickstat/pull/258), commit `b7efd5f48084d85b7e8cb693d24c352dd789103e` (2026-11-22 01:57 UTC). Parts I–V describe the code at #245 and are left as they were, except where marked *Updated through #258*. **The telemetry in Part II is not refreshed.** It is still the November 15 snapshot.
+
+## 53. Scope and numbering, #246–#258
+
+| Item | Result |
+|---|---|
+| PR numbers in range | 13 (#246–#258) |
+| Merged | **11**: #246, #247, #248, #249, #252, #253, #254, #255, #256, #257, #258 |
+| Closed without merge | **1**: #250. Its commits still reached `main` through #253. |
+| Unused number | **#251** (no PR or issue exists) |
+| Merged PRs numbered #1–#258 | **252** (241 + 11) |
+| Closed-unmerged #1–#258 | **5** (#23, #44, #74, #139, #250) |
+| Lines changed `2aeca73`→`b7efd5f` | 149 files, +30,605 / −6,404 |
+| Non-merge commits in range, by author | Vedant 61, Azeem 18, Claude 3, Arnav 2 |
+
+### How the stacked PRs landed
+
+- **#249 → #250 → #254** were opened as a stack.
+- **#253** (Vedant) was stacked on #249 and #250 and merged first (01:39:43). That brought the BSD shots fallback, the season-totals rebuild (0155–0161) and its own work onto `main`.
+- **#249** and **#252** merged two seconds later with almost nothing left to add. #249's own merge commit adds only 0158, and #252's content was already in #253.
+- **#250** was closed without merge, but its commits are on `main` via #253.
+- **#254** merged into #250's branch (`azeem/season-totals-from-our-data`), not into `main`. **#256** carried that branch to `main` with exactly #254's 26 files.
+- **#253 and #254 both added a `0162` migration.** **#257** renamed the goalkeeper one to `0168`.
+
+## 54. Production deployment status (important)
+
+**Every production deployment after #245 was CANCELED by the Vercel Ignored Build Step.** The live site, www.flickstat.com, still serves the **#245 deployment** (`2aeca73`, `dpl_AvXfKeYPyiiect3wYmBDfnxopSmK`, READY).
+
+| Commit on `main` | PR | Production deployment |
+|---|---|---|
+| `7b830ca` | #247 Next.js 16.4.6 security upgrade | CANCELED |
+| `3899641` | #248 FPL optimizations | CANCELED |
+| `ce4427f` | #255 dependency advisories | CANCELED |
+| `fc49229` | #253 loader fixes / Save Map | CANCELED |
+| `31c7800` | #256 match page revamp | CANCELED |
+| `ddc1939` | #257 migration renumber | CANCELED |
+| `b7efd5f` | #258 this report | CANCELED |
+
+Consequences:
+
+- **The Next.js security fix (#247) and the dependency fixes (#255) are merged but not live.** Production still runs Next.js 16.4.0.
+- **The front-end work in #248 and #252–#256 has not shipped to users.** That covers the FPL replacement API, the match page revamp, the Save Map and the hub skeleton.
+- **The database is ahead of the front end.** Per their PR descriptions, migrations 0155–0167 are already applied to production. The live #245 front end is therefore reading a database whose shot readers now go through `club_shots` (0157). Its season totals come from `mv_player_season_totals` (0159), and the public key can no longer run the cache refreshes (0161). Any 2026/27 shot or season-total numbers on the live site already come from the new data path, even though the new UI isn't deployed.
+- The ignore command is set in the Vercel dashboard, not in `frontend/vercel.json`, and this report did not change it. **Find out why the build step is skipping before saying any #246–#258 feature is live.**
+
+## 55. What #246–#258 added
+
+### FPL data modelling and fantasy page (#246, #248, #252, #253)
+
+- **Season key on raw FPL tables (0150_fpl_season_key).** FPL reuses event ids 1–38 and fixture ids 1–380 every season.
+  - `raw_fpl_events`, `raw_fpl_fixtures` and `raw_fpl_element_history` are now keyed with `season_start_year`, so 2027/28 can't silently overwrite 2026/27.
+  - The column was added with `not null default 2026`, a metadata-only change, and the default was then dropped so a scraper that forgets the season fails loudly.
+  - Five RPCs gain a season filter.
+  - The scrapers stamp the season (`fpl.py` from GW1's deadline year, `fpl_history.py` from `raw_fpl_events`).
+- **Manager-gameweek dataset (0151, 0152).** One row per manager per gameweek, with the squad as arrays (`pick_codes[1..15]`).
+  - One row per pick measured **7.6× larger** at year-3 volume (3.3 GB vs 437 MB).
+  - The tables are pipeline-only and locked away from the public key.
+  - **The ingestion writer is still not built.**
+- **`profiles.pwa_installed` (0153).** There's still no client write.
+- **Replacement finder moved to an API route (#248).**
+  - `GET /api/fantasy/player-replace` serves each band (affordable, stretch at £0.1/0.2/0.5m) whole. Sorting and "show more" (25-row batches) happen in the browser.
+  - The route is session-scoped: the manager id is never taken from the request, and responses are `private, no-store`.
+  - The manager's fifteen are removed in JS, so the RPC cache key stays shared across managers.
+  - One RPC call instead of three for the affordable band.
+  - **0154** adds the four "Suggested in" inputs (net transfers, form, last-3 points, next-3 fixture difficulty).
+  - Unverified: the PR flags that payload size and first-load time were not measured.
+- **New page `/fantasy/fpl-team-id`**, a guide to finding your FPL team ID.
+- **Team page revamp (#252, #253):**
+  - Pitch and band redesign.
+  - Desktop rail sized to the pitch height (`FplMatchPitchHeight`).
+  - "Pick a player" ghost-card empty state.
+  - Face-cropped avatars with reason badges in "Worth a look first".
+  - The mobile dossier sheet animates between half and full height (220 ms).
+  - Term tips use FPL violet.
+  - The bench sub-order label was removed on purpose (commented out).
+
+### Shots: BSD fallback when Understat is down (#249, via #253)
+
+- **Why.** Understat has served a holding page since early November. 41 finished Premier League and La Liga matches had no shot map, xG or shot rows.
+- **0155** adds raw BSD league tables (service-role only, kept apart from the UCL `raw_bsd_*` archive).
+- **0156** adds the **`club_shots`** view, which combines Understat shots with BSD shots in Understat's shape. A match uses BSD shots only while it has no Understat shots, so Understat wins when it returns.
+- **0157** repoints **19 shot readers** to `club_shots` and adds `get_match_xg_totals` and `get_shots_by_lens_player_ids`.
+- **0158**: an own goal is no longer counted as a shot on any surface.
+- **Daily step 8** (`daily_bsd_fallback`) runs after the match resolver. It falls back straight away when Understat is down, or after two days if Understat is up but never published the match.
+  - A 200 holding page now counts as "down". Before, the run could finish green with no shots.
+- **Player linking** goes through WhoScored's lineup for the same match (team, shirt number, name), because BSD's dates of birth are unreliable.
+- **Coordinates.** BSD's y axis is inverted relative to Understat's (`y = 1 − pos_y/100`). Own goals are flipped to the scorer's end with 0 xG.
+- The UI labels BSD-sourced matches: "Shots and xG from BSD for this match".
+- **Recorded measurements (#249):**
+  - 664 shots checked against Understat on matches both providers cover.
+  - Of 1,093 BSD shots, 1,065 have a WhoScored counterpart and 981 sit at the same spot. The mean lateral gap is 0.7% of the pitch.
+  - All 41 scorelines reconcile from the shots.
+  - 0157 output was identical for 558 Understat matches.
+
+### Season totals rebuilt from our own data (#250's commits, via #253)
+
+- **0159 `mv_player_season_totals`**, keyed on `lens_player_id`:
+  - Seasons before 2026/27 keep Understat's totals.
+  - 2026/27 is rebuilt from WhoScored events and lineups plus `club_shots`.
+  - xGChain and xGBuildup stay Understat-only and frozen until it returns.
+  - Repointed readers: season stats, scatter, top scorers, over/underperformers, percentile floors, `mv_player_radar` and `mv_player_role_radar`.
+- **0160** de-duplicates Understat shots (Villarreal v Deportivo had 49 rows for 26 shots).
+- **0161**: `refresh_percentile_floors()` refreshes the totals first, and the three cache refreshes are taken away from the public key.
+- **Recorded agreement with Understat's own 2026/27 totals (910 players):**
+
+  | Stat | Exact match |
+  |---|---|
+  | goals | 99.6% |
+  | npg | 99.6% |
+  | assists | 99.2% |
+  | npxG | 98.2% |
+  | yellow cards | 97.5% |
+  | games | 96.8% |
+  | key passes | 95.9% |
+
+  - Minutes are within about 1%.
+  - xA correlates at 0.988 and runs about 3% low.
+  - The radar covers 420 players, up from 400.
+  - All 307 scorers' season goals equal their shot-map goals.
+
+### Match page revamp (#254, landed by #256)
+
+- **Header (0162 `get_match_header`):**
+  - Competition and matchweek, kickoff in the league's time zone, venue (TheSportsDB stadiums).
+  - Positions and form, half-time score, scorers with photos.
+  - Game-state strip and table-impact pills.
+- **Key Events (0163):**
+  - Filter chips, a match-flow strip and a minute-by-minute spine.
+  - Events are placed by half, so first-half stoppage time is ordered correctly.
+  - Penalty and own-goal notes.
+- **Lineups (0164):**
+  - Both XIs on one pitch: landscape on wide screens, portrait on phones.
+  - Photos badged with goals, cards and subs, joined by WhoScored id.
+- **Expected Goals:**
+  - Headline xG and share, goals against xG on one scale, xG per shot, shots on target.
+  - Own goals appear as "+1 OG".
+- **How They Attacked** (0165 `club_match_flanks`) replaces Final Third Entries. It corrects the old RPC, which mirrored left and right for shots and counted every final-third pass as an attack.
+  - Recorded check against hand-worked Barcelona numbers: 173/84/139/230 vs 172/83/139/230.
+- **Zone Dominance** (0166 `club_match_zones`) replaces the team heatmaps.
+  - Nine zones with keepers excluded.
+  - Views for possession, ball-winning and touches.
+  - Half and game-state filters.
+- **Season Player Comparison on the home page** (0167 `club_player_season_actions`):
+  - Progressive passes and carries, tackles plus interceptions, and shots.
+  - Presets, totals or per 90, position and minutes filters.
+- **Pipeline:** three new cache-refresh steps (`refresh_club_match_flanks`, `_zones`, `_player_season_actions`), all under the 60 s service_role budget.
+- **Recorded check:** goals in the header, lineups and shots equal the score in all 219 played matches.
+
+### Match Stats tab, Save Map, loading (#253)
+
+- **Pass Network:**
+  - One team at a time, with a min-passes filter scaled to the busiest pair.
+  - Directional pairs merged into one, plus a side panel of strongest pairs and player detail.
+  - Labels placed so they don't overlap, and a phone layout below 560 px.
+- **Player Comparison scatter:**
+  - Five presets, axis dropdowns over nine stats, and Both/Home/Away.
+  - 700 ms animated transitions that respect reduced motion.
+  - Player card with match ranks.
+  - Photos on World Cup matches only. Club matches show initials, a listed follow-up.
+- **Goalkeeper Save Map (0168 `get_goalkeeper_shots_faced`):**
+  - Every on-target opponent shot taken while the keeper was on the pitch, with BSD xGOT where available.
+  - Desktop, mobile and full views, shareable via `?v=savemap`.
+  - It replaces the goal-frame card, which plotted only the keeper's own Save events.
+- **Loading:**
+  - `/` uses the same `HubSkeleton` as the competition hubs, with no spinner flash.
+  - Recent searches load once per page instead of 4–6 identical server actions.
+- **Player key stats:** the percentile now appears on click, not hover.
+
+### Security and dependencies (#247, #255)
+
+- **#247:** `next` 16.4.0 → **16.4.6** for a published advisory, with `experimental.agentUpgrade: "security"`. The build generated 67 static pages.
+- **#255:**
+  - `npm audit fix` updated undici, body-parser, qs, fast-uri, hono and ip-address.
+  - Removed the unused **`@vercel/og`**, which pinned a vulnerable `sharp` and `satori`. The OG routes use `next/og`.
+  - `npm audit`: **22 findings (7 high) → 4 moderate**. All 4 are dev-only `minimatch` under the shadcn CLI.
+- **Neither is live in production** (§54).
+
+### Housekeeping (#257, #258)
+
+- **#257:** renamed the duplicate `0162_get_goalkeeper_shots_faced.sql` to `0168`. The file is idempotent (`create or replace` plus a grant), so it has no database impact.
+- **#258:** added this report to `docs/`.
+
+## 56. Repository footprint at `b7efd5f`
+
+Counts use the same method at both commits. The component and test counts here use a broader file filter than Appendix A, so compare the two columns with each other, not with Appendix A.
+
+| Inventory | At #245 `2aeca73` | At #258 `b7efd5f` |
+|---|---:|---:|
+| Tracked files | 850 | 911 |
+| Reachable commits | 923 | 1,020 |
+| SQL migration files | 168 | **183** (to 0168) |
+| App Router `page.tsx` files | 33 | 34 (`/fantasy/fpl-team-id`) |
+| API route families | — | adds `/api/fantasy/player-replace` |
+| `.ts/.tsx` files under `components/` | 329 | 358 |
+| Frontend query modules | 34 | 34 |
+| Python files | 79 | 83 (`bsd_league.py`, `resolver_bsd.py`, `bsd_phase0_checks.py`, `test_bsd_fallback.py`) |
+| `def test_` functions | 71 | 99 |
+| Workflow files | 9 | 9 (`_pipeline-club.yml` now passes `BSD_API_TOKEN`, `BSD_FALLBACK_ENABLED`) |
+
+## 57. Availability re-checked on `main` at #258
+
+| Earlier correction (§38) | Still true at #258? |
+|---|---|
+| `/worldcup/*` rewritten to 404 in `proxy.ts` | **Yes** |
+| `ThemeToggle` exists but is not mounted | **Yes** (referenced only by its own files) |
+| `botid` installed but not wired | **Yes** (only `package.json`) |
+| PWA is network-first, not offline | Unchanged |
+| Favourite club collected but unused | Unchanged |
+
+## 58. Updated follow-ups (supersedes §52's list where they overlap)
+
+1. **Unblock production deploys.** Every build since #245 is skipped by the Ignored Build Step, including the security fixes (#247, #255).
+2. **Check that the live #245 front end works against migrations 0155–0167**, which are already applied, until the new front end ships.
+3. Measure the #248 per-band payload and first load against a real manager.
+4. Club scatter photos: `get_match_player_stats` returns names only.
+5. When Understat returns, confirm the backfill moves npxG and xA back to Understat's numbers, and that xGChain and xGBuildup resume.
+6. Longitudinal FPL manager ingestion writer; `pwa_installed` client write.
+7. Disabled World Cup routes still appear in the sitemap and metadata; WC PPDA definitions.
+8. Archived WC workflows are not pinned to the new runner image.
+9. Decide on the unmounted toggle and cursor and the unwired BotID.
+10. Traffic quality (China concentration) and genuine-user conversion and retention.
+
+## 59. Additional defensible claims (recorded release measurements, not re-run)
+
+- Built an automatic provider fallback (Understat → BSD) behind one shot view, restoring shot maps and xG for 41 matches. Every one of those scorelines reconciles from its shots.
+- Rebuilt 2026/27 season totals from first-party event data, matching Understat on goals for 99.6% of 910 players.
+- Reworked the match page so that goals in the header, lineups and shots agree with the final score in all 219 played matches.
+
+**Do not claim** any #246–#258 user-facing feature is live, or that production runs Next.js 16.4.6, until a production deployment of `main` is READY.
+
+---
+
 # Part V — Traceability Appendices
 
 The appendices below are generated from the selected repository revision, Git history, GitHub PR metadata, and the already-retrieved telemetry snapshot. Commit titles describe developer intent and are paired with source inventories; they are not themselves proof that every described result still works in production.
@@ -1894,7 +2133,7 @@ Counts below describe tracked source/history structure, not deployed database si
 
 **Test status:** source-level inventory and Python syntax parsing only. Backend test execution was not performed because pytest was absent. No frontend build, authenticated browser flow, pipeline run, or production database migration was executed for this report.
 
-## Appendix B — Complete pull-request ledger, #1–#245
+## Appendix B — Complete pull-request ledger, #1–#258
 
 Each numbered PR appears once. Closed-unmerged entries are not shipped achievements. Nested commits and repeated fixes can overlap; commit/file counts are not additive feature counts. PRs that were later reverted or superseded are preserved as history, not claimed as simultaneously active behavior.
 
@@ -4481,11 +4720,210 @@ Each numbered PR appears once. Closed-unmerged entries are not shipped achieveme
   - Pipeline: an Understat outage no longer holds back the results
   - Scrapers: pin the runner image, and give service_role a longer timeout
 
-### Out-of-number-range overlap and later work
+### PRs #246–#258
 
-- **#246:** FPL data modelling and fantasy refinements are present in the #245 source tree through shared/inherited branch history. Its separate merge timestamp precedes #245. It is not added to the 245-number ledger or counted as an extra numerical-cutoff release.
-- **#247:** Next.js 16.4.0 → 16.4.6 security upgrade; later and excluded from the source cutoff.
-- **#248:** Open fantasy optimization; not a completed release at the snapshot.
+*Updated through #258.* #251 is an unused number. Details are in Part VI.
+
+#### [PR #246 — Vedant/fpl data modelling](https://github.com/ARNAV2684/Flickstat/pull/246)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-08T06:39:33Z.
+- **Recovered commit:** [`517ac2946dcc`](https://github.com/ARNAV2684/Flickstat/commit/517ac2946dcc3ee51f485d7f8b7c6c9b63cbdeaf).
+- **Changed-path footprint (merge vs first parent):** 4 paths; frontend: 4.
+- **Summary:** FPL season key (0150), manager-gameweek dataset (0151–0152), `profiles.pwa_installed` (0153), fantasy team polish. Merged before #245; its code was already in the #245 tree via the #244 branch.
+- **Recovered non-merge change subjects:**
+  - feat: enhance squad display with dossier suggestions and deadline strip components
+  - feat: add gameweek prop to FplChipRail component for enhanced squad display
+
+#### [PR #247 — Upgrade Next.js 16.4.0 → 16.4.6 (security advisory)](https://github.com/ARNAV2684/Flickstat/pull/247)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-11T09:29:29Z.
+- **Recovered commit:** [`7b830ca50a02`](https://github.com/ARNAV2684/Flickstat/commit/7b830ca50a02079f7a4ae5d8691262cf98533622).
+- **Changed-path footprint (merge vs first parent):** 3 paths; frontend: 3.
+- **Summary:** `next` ^16.4.6 and `experimental.agentUpgrade: "security"`. Production deploy canceled.
+- **Recovered non-merge change subjects:**
+  - Upgrade Next.js 16.4.0 -> 16.4.6 for a security advisory
+
+#### [PR #248 — Vedant/fpl optimizations](https://github.com/ARNAV2684/Flickstat/pull/248)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-16T12:55:45Z.
+- **Recovered commit:** [`38996418a45d`](https://github.com/ARNAV2684/Flickstat/commit/38996418a45daa0e3186279d14cd1dd617b50cad).
+- **Changed-path footprint (merge vs first parent):** 60 paths; docs: 3, frontend: 56, supabase: 1.
+- **Summary:** `/api/fantasy/player-replace`: bands served whole, sorted and revealed in memory. 0154 "Suggested in" inputs, `/fantasy/fpl-team-id` guide, replacement workspace. Production deploy canceled.
+- **Recovered non-merge change subjects:**
+  - feat: enhance workspace table by removing lens functionality and restoring full column display
+  - feat: streamline replacement workspace by removing lens functionality and enhancing table display
+  - feat: remove lens functionality from workspace
+  - Add clickable mock of the proposed Fantasy team page
+  - feat: add comprehensive UI and UX documentation for Fantasy Premier League integration
+  - feat: update layout and page components for improved player rail and mobile comparison integration
+  - feat: replace SuggestedIn component with SuggestedInBox for improved UI integration
+  - feat: implement mobile comparison panel and enhance player dossier with suggested replacements
+  - feat: integrate affordable results in suggested-in box and optimize workspace compare functionality
+  - feat: enhance FplReplacementWorkspace with variant prop and improve UI elements in workspace toolbar
+  - feat: add gameweek parsing utility and implement useCompareWalk for candidate navigation
+  - feat: remove obsolete replacement components for codebase optimization
+  - feat: enhance fantasy replacements section with new columns and workspace features
+  - feat: implement workspace components for player replacement and squad management
+  - feat: add lenses and stretch band functionality for enhanced player analysis and budget management
+  - feat: enhance player comparison functionality with hover previews and selection context updates
+  - feat: add FplH2hCard component for player comparison and enhance FplGameweekSwitcher with improved escape key handling
+  - feat: add FplDeadlineCard, FplTermTip, FplPlayerRail, and FplAffordableCache components for enhanced player management and information display
+  - feat: implement suggested player grouping and ordering in replacement components
+  - feat: enhance fantasy team page with new components and layout adjustments
+  - feat: add gw_points and defcon fields to FplCandidate interface and related functions
+  - feat: add get_fpl_replacement_candidates function with new input metrics and ranking logic
+  - feat: add FPL team ID guide page and update references in existing components
+  - feat: update brand kit with official cream colour and clarify graphite value
+  - feat: add comprehensive brand and colour kit documentation
+  - …and 5 more
+
+#### [PR #249 — Shots: BSD fills in when Understat does not deliver, and every reader agrees](https://github.com/ARNAV2684/Flickstat/pull/249)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-22T01:39:45Z.
+- **Recovered commit:** [`9565c811791f`](https://github.com/ARNAV2684/Flickstat/commit/9565c811791fbad903d6e2e0b8f4df37b8d48bba).
+- **Changed-path footprint (merge vs first parent):** 1 paths; supabase: 1.
+- **Summary:** BSD fallback (0155–0157) and own goals not shots (0158). Content landed first through #253; this merge commit adds only 0158.
+- **Recovered non-merge change subjects:**
+  - Shots: an own goal is not a shot, anywhere shots are counted
+
+#### [PR #250 — Season totals: rebuild 2026/27 from our own data, so they stop freezing with Understat](https://github.com/ARNAV2684/Flickstat/pull/250)
+
+- **Status:** Closed without merge (2026-11-22T01:47:51Z), based on `azeem/bsd-shots-fallback`.
+- **Summary:** `mv_player_season_totals` (0159), Understat shot de-dupe (0160), floors refresh totals first (0161). **Not shipped through this PR**, but its commits reached `main` through #253, so the work is present.
+
+#### PR #251 — number not used
+
+- **Status:** No pull request or issue exists with this number.
+
+#### [PR #252 — Vedant/fpl optimizations](https://github.com/ARNAV2684/Flickstat/pull/252)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-22T01:39:45Z.
+- **Recovered commit:** [`671f8103b9ae`](https://github.com/ARNAV2684/Flickstat/commit/671f8103b9ae893998515a80c2570ba19dc5f27d).
+- **Changed-path footprint (merge vs first parent):** 31 paths; .github: 1, backend: 9, docs: 1, frontend: 13, supabase: 7.
+- **Summary:** FPL team page pitch, rail and dossier-sheet revamp, plus the BSD fallback plan and migrations. Content was already on `main` via #253.
+- **Recovered non-merge change subjects:**
+  - Season totals: rebuild 2026/27 from our own data, so they stop freezing with Understat
+  - Shots: an own goal is not a shot, anywhere shots are counted
+  - Docs: record what the BSD shots fallback became, and how to run it
+  - Shots: read every shot through club_shots, so BSD shots reach the site
+  - Shots: fetch from BSD when Understat does not deliver them
+  - doubling the rollback
+  - ORDER BY fixes to the migration
+  - BSD shots data as fallback migrations
+  - Bsd shot fallback dump files and checks
+  - Add implementation plan for BSD shots fallback when Understat is down
+
+#### [PR #253 — Vedant/loader fixes](https://github.com/ARNAV2684/Flickstat/pull/253)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-22T01:39:43Z.
+- **Recovered commit:** [`fc4922931a3b`](https://github.com/ARNAV2684/Flickstat/commit/fc4922931a3be1c4b0ee22e368d205ada5f8c7b1).
+- **Changed-path footprint (merge vs first parent):** 74 paths; .github: 1, backend: 10, docs: 4, frontend: 51, supabase: 8.
+- **Summary:** Match Stats tab (pass network, player scatter), goalkeeper Save Map (0162 → 0168), hub skeleton, single recent-search load, FPL polish. Also carried #249 and #250's commits to `main`.
+- **Recovered non-merge change subjects:**
+  - feat: add player photo support to PlayerScatter component and update player stats fetching
+  - feat: add custom hook useElementWidth to track element's width using ResizeObserver
+  - Add home and away scores to WcMatchAnalysis component for improved match details
+  - refactor: improve recent cache handling and loading logic in search modal
+  - refactor: streamline recent searches loading and caching mechanism
+  - feat: implement recent searches functionality with caching and improved loading logic
+  - fix: update interaction instructions for key stats display
+  - feat: integrate goalkeeper shots faced functionality and update save map component
+  - feat: add goalkeeper save map components for desktop and mobile views
+  - feat: add ShotFaced type and implement goalkeeper shots faced functionality in player queries
+  - feat: add get_goalkeeper_shots_faced function to retrieve on-target shots faced by goalkeepers
+  - feat: implement HubSkeleton component for loading state in competition hub
+  - Enhance FPL dossier suggestions and player rail with new avatar component and reason badges for improved visual clarity
+  - Refactor FplSquadBench component by commenting out unused ordinal logic and updating QuestionGlyph dimensions for improved styling
+  - Refactor FPL term tip and overlay panel styles for improved consistency
+  - Enhance FPL player rail with new GhostCards component and update empty state messaging
+  - Update aspect ratio calculations in FPL pitch layout for improved responsiveness
+  - Update FPL pitch and player card layout for new band design and dimensions
+  - Season totals: rebuild 2026/27 from our own data, so they stop freezing with Understat
+  - Shots: an own goal is not a shot, anywhere shots are counted
+  - Docs: record what the BSD shots fallback became, and how to run it
+  - Shots: read every shot through club_shots, so BSD shots reach the site
+  - Shots: fetch from BSD when Understat does not deliver them
+  - doubling the rollback
+  - ORDER BY fixes to the migration
+  - …and 8 more
+
+#### [PR #254 — Match page revamp: header, key events, lineups, xG, attack routes, zone dominance + home scatter](https://github.com/ARNAV2684/Flickstat/pull/254)
+
+- **Status:** Merged into `azeem/season-totals-from-our-data`.
+- **Merge timestamp:** 2026-11-22T01:41:23Z.
+- **Recovered commit:** [`588dbe64a015`](https://github.com/ARNAV2684/Flickstat/commit/588dbe64a0151ae37ffa20e499022384be8e18a0).
+- **Changed-path footprint (merge vs first parent):** 26 paths; backend: 3, frontend: 17, supabase: 6.
+- **Summary:** Migrations 0162–0167. Merged into #250's branch, not `main`; landed on `main` by #256.
+- **Recovered non-merge change subjects:**
+  - Home page: the redesigned Season Player Comparison
+  - Zone Dominance v2: nine zones, no keepers, time filters, ball winning
+  - Match page: Zone Dominance, and room for the share button
+  - How They Attacked: a standard info icon in place of the hand-drawn i
+  - How They Attacked: an info button that explains the card
+  - Match page: How They Attacked, on the corrected flank method
+  - Expected Goals: smaller headline numbers and a shorter share label on phones
+  - Match page: the redesigned Expected Goals card
+  - Match page: the redesigned Lineups card
+  - Match page: the redesigned Key Events card
+  - Match header: fit the top bar on phones, drop the share button
+  - Match page: the redesigned header
+
+#### [PR #255 — Security: clear the dependency advisories that stop next build](https://github.com/ARNAV2684/Flickstat/pull/255)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-22T01:18:46Z.
+- **Recovered commit:** [`ce4427fd7b0a`](https://github.com/ARNAV2684/Flickstat/commit/ce4427fd7b0a29b741cb219da0a889c4a6bc0498).
+- **Changed-path footprint (merge vs first parent):** 2 paths; frontend: 2.
+- **Summary:** `npm audit fix` and removal of `@vercel/og`: 22 findings (7 high) → 4 moderate dev-only. Production deploy canceled.
+- **Recovered non-merge change subjects:**
+  - Security: clear the dependency advisories that stop next build
+
+#### [PR #256 — Land #254 (match page revamp) on main](https://github.com/ARNAV2684/Flickstat/pull/256)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-22T01:47:18Z.
+- **Recovered commit:** [`31c780025e87`](https://github.com/ARNAV2684/Flickstat/commit/31c780025e87213b6c7486d4cd878a26b05106da).
+- **Changed-path footprint (merge vs first parent):** 26 paths; backend: 3, frontend: 17, supabase: 6.
+- **Summary:** Takes #254's branch head to `main`: exactly #254's 26 files.
+- **Recovered non-merge change subjects:**
+  - Home page: the redesigned Season Player Comparison
+  - Zone Dominance v2: nine zones, no keepers, time filters, ball winning
+  - Match page: Zone Dominance, and room for the share button
+  - How They Attacked: a standard info icon in place of the hand-drawn i
+  - How They Attacked: an info button that explains the card
+  - Match page: How They Attacked, on the corrected flank method
+  - Expected Goals: smaller headline numbers and a shorter share label on phones
+  - Match page: the redesigned Expected Goals card
+  - Match page: the redesigned Lineups card
+  - Match page: the redesigned Key Events card
+  - Match header: fit the top bar on phones, drop the share button
+  - Match page: the redesigned header
+
+#### [PR #257 — Renumber goalkeeper migration 0162 → 0168 (duplicate number)](https://github.com/ARNAV2684/Flickstat/pull/257)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-22T01:50:42Z.
+- **Recovered commit:** [`ddc193948cf8`](https://github.com/ARNAV2684/Flickstat/commit/ddc193948cf8bbe1bcb912e50cf687e14a9c32a5).
+- **Changed-path footprint (merge vs first parent):** 1 paths; supabase: 1.
+- **Summary:** Rename only; no database impact.
+- **Recovered non-merge change subjects:**
+  - Renumber get_goalkeeper_shots_faced migration 0162 -> 0168
+
+#### [PR #258 — docs: add complete project report through PR #245](https://github.com/ARNAV2684/Flickstat/pull/258)
+
+- **Status:** Merged into `main`.
+- **Merge timestamp:** 2026-11-22T01:57:18Z.
+- **Recovered commit:** [`b7efd5f48084`](https://github.com/ARNAV2684/Flickstat/commit/b7efd5f48084d85b7e8cb693d24c352dd789103e).
+- **Changed-path footprint (merge vs first parent):** 1 paths; docs: 1.
+- **Summary:** Adds this report (as `PROJECT_REPORT_THROUGH_PR245.md`).
+- **Recovered non-merge change subjects:**
+  - docs: add complete project report through PR #245
 
 ## Appendix C — App route and endpoint catalog
 
@@ -4715,7 +5153,7 @@ Exports and literal RPC names were extracted from source. Dynamic/helper-mediate
 
 ## Appendix E — Complete SQL migration-file ledger
 
-All 168 migration files in the snapshot are included. The description is a shortened source comment or filename, not confirmation of production application. Duplicate numeric prefixes are preserved as distinct filenames. Baseline schema definitions also exist outside this directory.
+All 168 migration files in the #245 snapshot are included, plus the 15 added through #258 (0154–0168, 183 in total), linked at `b7efd5f`. The description is a shortened source comment or filename, not confirmation of production application. Duplicate numeric prefixes are preserved as distinct filenames. Baseline schema definitions also exist outside this directory.
 
 | Migration | Source description | Declared functions/tables |
 |---|---|---|
@@ -4887,6 +5325,21 @@ All 168 migration files in the snapshot are included. The description is a short
 | [0151_fpl_manager_dataset.sql](https://github.com/ARNAV2684/Flickstat/blob/2aeca73c67948dd832c51ab3e027469747d43c22/supabase/migrations/0151_fpl_manager_dataset.sql) | FPL manager-gameweek dataset: what managers did each gameweek, and who we track. WHAT is stored and why is decided in backend/FPL_MANAGER_DATASET_DESIGN.md (D1-D17). HOW it sits in Postgres -- with the measurements behind each choice -- is backend/FPL_MANAGER_DATASET_DB_DESIGN.md (DB1-DB13). This file implements the latter; the … | `public.fpl_expected_managers`, `public.fpl_reconcile_linked_memberships`, `public.fpl_ingest_failures`, `public.fpl_ingest_runs`, `public.fpl_manager_gameweeks`, `public.fpl_manager_league_standings`, `public.fpl_manager_memberships`, `public.fpl_manager_past_seasons`, `public.fpl_manager_seasons`, `public.fpl_manager_transfers`, `public.fpl_player_deadline` |
 | [0152_fpl_manager_dataset_lock_down.sql](https://github.com/ARNAV2684/Flickstat/blob/2aeca73c67948dd832c51ab3e027469747d43c22/supabase/migrations/0152_fpl_manager_dataset_lock_down.sql) | The 0151 manager tables: no reads with the public key, matching 0143. 0143 revoked SELECT from anon and authenticated on every bulk and raw table, FPL history included, so that a leaked anon key opens as little as possible. It also changed the default privileges so new tables stop granting WRITES, but deliberately left the defau… | ALTER/repair/view/index/policy work; see SQL |
 | [0153_profiles_pwa_installed.sql](https://github.com/ARNAV2684/Flickstat/blob/2aeca73c67948dd832c51ab3e027469747d43c22/supabase/migrations/0153_profiles_pwa_installed.sql) | Profiles — record whether the user has installed the PWA. Lives on profiles because that is the one row-per-user table (it extends auth.users), the same reasoning as fpl_manager_id in 0106. not null default false: every existing row backfills to false in the same statement, and readers never have to treat null as a third state. … | ALTER/repair/view/index/policy work; see SQL |
+| [0154_fpl_suggest_inputs.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0154_fpl_suggest_inputs.sql) | *Added after #245.* Adds the four "Suggested in" inputs (net transfers, form, last-3 points, next-3 fixtures) to get_fpl_replacement_candidates. (#248) | `public.get_fpl_replacement_candidates` |
+| [0155_bsd_league_raw.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0155_bsd_league_raw.sql) | *Added after #245.* Raw tables for BSD league shots, the Understat fallback. Service-role only. (#249) | `public.raw_bsd_league_matches`, `public.raw_bsd_league_players`, `public.raw_bsd_league_shots` |
+| [0156_club_shots_view.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0156_club_shots_view.sql) | *Added after #245.* club_shots: one read surface for Understat and BSD shots; BSD only while a match has no Understat shots. (#249) | `public.club_shots`, `public.club_match_dates`, `public.get_matches_missing_shots` |
+| [0157_repoint_shot_readers.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0157_repoint_shot_readers.sql) | *Added after #245.* Points 19 shot readers at club_shots; adds get_match_xg_totals and get_shots_by_lens_player_ids. (#249) | 19 functions incl. `public.get_match_shots`, `public.get_player_shots`, `public.get_match_xg_totals` |
+| [0158_own_goals_are_not_shots.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0158_own_goals_are_not_shots.sql) | *Added after #245.* An own goal is not a shot anywhere shots are counted. (#249) | ALTER/repair work; see SQL |
+| [0159_player_season_totals.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0159_player_season_totals.sql) | *Added after #245.* mv_player_season_totals: 2026/27 rebuilt from WhoScored + club_shots; earlier seasons stay Understat. Recreates the radars. (#250 via #253) | `public.mv_player_season_totals`, `public.refresh_player_season_totals`, `public.mv_player_radar`, `public.mv_player_role_radar`, `public.v_display_us_profiles` |
+| [0160_club_shots_understat_dedupe.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0160_club_shots_understat_dedupe.sql) | *Added after #245.* club_shots shows each Understat shot once (Villarreal v Deportivo: 49 rows for 26 shots). (#250 via #253) | `public.club_shots` |
+| [0161_floors_refresh_season_totals.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0161_floors_refresh_season_totals.sql) | *Added after #245.* refresh_percentile_floors() refreshes season totals first; cache refreshes removed from the public key. (#250 via #253) | `public.refresh_percentile_floors` |
+| [0162_match_header.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0162_match_header.sql) | *Added after #245.* Everything the redesigned match header shows, in one call. (#254) | `public.get_match_header` |
+| [0163_key_events_period_photo.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0163_key_events_period_photo.sql) | *Added after #245.* get_match_key_events returns half, photo and penalty flag. (#254) | `public.get_match_key_events` |
+| [0164_match_lineups.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0164_match_lineups.sql) | *Added after #245.* get_match_lineups for the Lineups card, joined by WhoScored id. (#254) | `public.get_match_lineups` |
+| [0165_club_match_flanks.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0165_club_match_flanks.sql) | *Added after #245.* How They Attacked: the corrected flank method; replaces get_match_flank_stats for club matches. (#254) | `public.club_match_flanks`, `public.compute_match_flanks`, `public.get_match_attack_routes`, `public.refresh_club_match_flanks` |
+| [0166_club_match_zones.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0166_club_match_zones.sql) | *Added after #245.* Zone Dominance: nine zones by half and game state, keepers excluded. (#254) | `public.club_match_zones`, `public.compute_match_zones`, `public.get_match_zone_control`, `public.refresh_club_match_zones` |
+| [0167_player_season_actions.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0167_player_season_actions.sql) | *Added after #245.* Season action counts (shots, progressive passes/carries, tackles + interceptions) for the home Season Player Comparison. (#254) | `public.club_player_season_actions`, `public.get_season_player_scatter`, `public.refresh_club_player_season_actions` |
+| [0168_get_goalkeeper_shots_faced.sql](https://github.com/ARNAV2684/Flickstat/blob/b7efd5f48084d85b7e8cb693d24c352dd789103e/supabase/migrations/0168_get_goalkeeper_shots_faced.sql) | *Added after #245.* Every on-target shot a keeper faced, for the Save Map. Added as 0162 in #253, renamed by #257. | `public.get_goalkeeper_shots_faced` |
 
 ## Appendix F — Backend Python module catalog
 
