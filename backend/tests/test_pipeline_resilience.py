@@ -140,7 +140,17 @@ def daily_run(monkeypatch):
                 raise RuntimeError("net::ERR_CONNECTION_TIMED_OUT")
         return step
 
-    def go(fail=(), sync_fail=(), caches_ok=True):
+    def go(fail=(), sync_fail=(), caches_ok=True, understat_up=True):
+        import scrapers.understat as us
+        monkeypatch.setattr(us, "understat_reachable", lambda *a, **k: understat_up)
+
+        def bsd_step(*args, understat_down=False, **kwargs):
+            ran.append("daily_bsd_fallback")
+            go.bsd_saw_understat_down = understat_down
+            if "daily_bsd_fallback" in sync_fail:
+                raise RuntimeError("BSD 403")
+        monkeypatch.setattr(rp, "daily_bsd_fallback", bsd_step)
+
         for name in ("daily_ws_stats", "daily_ws_events", "daily_ws_lineups",
                      "daily_player_resolver", "daily_match_resolver"):
             step = sync_step(name)
@@ -185,4 +195,39 @@ def test_a_whoscored_failure_still_stops_the_run(daily_run):
 
 def test_a_clean_run_does_not_exit(daily_run):
     daily_run()
+    assert "_revalidate_frontend" in daily_run.ran
+
+
+# ─── The BSD fallback (daily step 8) ───
+
+def test_understat_holding_page_skips_its_steps_and_tells_bsd(daily_run):
+    # A 200 "We will come back soon" page: no browser step runs, the run
+    # still reaches the resolver and the site, step 8 is told Understat is
+    # down, and the run ends red because season xG totals did not update.
+    with pytest.raises(SystemExit) as exit_info:
+        daily_run(understat_up=False)
+    assert exit_info.value.code == 1
+    assert "daily_us_stats" not in daily_run.ran
+    assert "daily_us_shots" not in daily_run.ran
+    assert "daily_match_resolver" in daily_run.ran
+    assert daily_run.bsd_saw_understat_down is True
+    assert "_revalidate_frontend" in daily_run.ran
+
+
+def test_a_failed_shots_step_counts_as_understat_down(daily_run):
+    with pytest.raises(SystemExit):
+        daily_run(fail={"daily_us_shots"})
+    assert daily_run.bsd_saw_understat_down is True
+
+
+def test_bsd_runs_after_the_match_resolver(daily_run):
+    daily_run()
+    assert daily_run.ran.index("daily_bsd_fallback") > daily_run.ran.index("daily_match_resolver")
+    assert daily_run.bsd_saw_understat_down is False
+
+
+def test_a_bsd_failure_does_not_stop_the_run(daily_run):
+    with pytest.raises(SystemExit) as exit_info:
+        daily_run(sync_fail={"daily_bsd_fallback"})
+    assert exit_info.value.code == 1
     assert "_revalidate_frontend" in daily_run.ran

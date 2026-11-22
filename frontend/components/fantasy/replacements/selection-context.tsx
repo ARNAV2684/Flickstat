@@ -5,9 +5,12 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
+import type { FplCandidate } from "@/lib/queries/fpl-team";
 
 /**
  * Which of your fifteen is selected — in React state, on purpose, and not in
@@ -28,8 +31,8 @@ import {
  *
  * THE COST, STATED PLAINLY: the replacement panel can no longer be a server
  * component, because the server no longer knows what is selected. It reaches
- * the server through `loadFplReplacements` instead. That is one action call per
- * selection against caches the page has already warmed — see that file.
+ * the server through `/api/fantasy/player-replace` instead: one request per
+ * band, against caches the page has already warmed — see that route.
  *
  * THE PROVIDER SITS ABOVE THE SQUAD'S SUSPENSE BOUNDARY, which is what keeps
  * the selection alive across a `gw` or `st` navigation. Mount it inside
@@ -77,6 +80,45 @@ interface FplSelection {
   replacementsRequestId: number;
   /** Ask for them. Fetches once; scrolls every time. */
   requestReplacements: () => void;
+  /**
+   * The candidate being compared head-to-head with the selected player, or
+   * null. Set from the rail's "Suggested in"; while set, the rail shows the
+   * comparison and the pitch shows him in the selected player's slot.
+   *
+   * THE ROW ITSELF, NOT AN ID. The pitch card that draws the preview has no
+   * band to look an id up in, and giving it one would mean every one of the
+   * fifteen cards subscribing to a fetch. The rail, which does hold the band,
+   * swaps in the fresh row when the band changes under it (a gameweek
+   * switch) and clears it if he is no longer there.
+   */
+  compare: FplCandidate | null;
+  setCompare: (candidate: FplCandidate | null) => void;
+  /**
+   * A candidate under the pointer or keyboard focus in "Suggested in" — a
+   * lighter, momentary preview on the pitch. Wins over `compare` while set,
+   * so running a finger along the avatars previews each in turn.
+   */
+  hover: FplCandidate | null;
+  setHover: (candidate: FplCandidate | null) => void;
+  /**
+   * The desktop replacements workspace is showing in place of the team view.
+   *
+   * NOT RESET BY `toggle`, unlike everything above it. Picking another player
+   * on the workspace's mini pitch is how the reader moves the list to his
+   * position and budget; closing the workspace on that click would defeat it.
+   */
+  workspaceOpen: boolean;
+  /** Open it. Remembers focus and scroll, so closing can hand both back. */
+  openWorkspace: () => void;
+  closeWorkspace: () => void;
+  /** What had focus (the rail's CTA, normally) and where the page was
+   *  scrolled when the workspace opened. Read by `FplTeamViews` on close. */
+  workspaceReturnRef: RefObject<WorkspaceReturn | null>;
+}
+
+export interface WorkspaceReturn {
+  focus: HTMLElement | null;
+  scrollY: number;
 }
 
 const FplSelectionContext = createContext<FplSelection | null>(null);
@@ -89,6 +131,26 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
   // number itself is what the scroll effect watches. Keeping them as separate
   // state would let them disagree.
   const [replacementsRequestId, setReplacementsRequestId] = useState(0);
+  const [compare, setCompare] = useState<FplCandidate | null>(null);
+  const [hover, setHover] = useState<FplCandidate | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const workspaceReturnRef = useRef<WorkspaceReturn | null>(null);
+
+  const openWorkspace = useCallback(() => {
+    const active = document.activeElement;
+    workspaceReturnRef.current = {
+      focus: active instanceof HTMLElement ? active : null,
+      scrollY: window.scrollY,
+    };
+    // A hover preview belongs to the rail's avatars, which are about to be
+    // hidden — it would otherwise stick with nothing under the pointer.
+    setHover(null);
+    setWorkspaceOpen(true);
+  }, []);
+  const closeWorkspace = useCallback(() => {
+    setHover(null);
+    setWorkspaceOpen(false);
+  }, []);
 
   // Toggling lives here rather than at the call site because "clicking the
   // selected player clears the selection" is a property of the selection
@@ -112,6 +174,10 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
     // FPL_PLAYER_DOSSIER_PLAN.md, where keeping it sticky is logged as a
     // question worth revisiting once the flow has had some use.
     setReplacementsRequestId(0);
+    // A comparison is against ONE outgoing player. Carrying it onto the next
+    // selection would put A's candidate in B's slot on the pitch.
+    setCompare(null);
+    setHover(null);
   }, []);
 
   // Increments rather than setting true, so a second press is distinguishable
@@ -127,8 +193,26 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
       replacementsRequested: replacementsRequestId > 0,
       replacementsRequestId,
       requestReplacements,
+      compare,
+      setCompare,
+      hover,
+      setHover,
+      workspaceOpen,
+      openWorkspace,
+      closeWorkspace,
+      workspaceReturnRef,
     }),
-    [selectedElementId, toggle, replacementsRequestId, requestReplacements],
+    [
+      selectedElementId,
+      toggle,
+      replacementsRequestId,
+      requestReplacements,
+      compare,
+      hover,
+      workspaceOpen,
+      openWorkspace,
+      closeWorkspace,
+    ],
   );
 
   return (

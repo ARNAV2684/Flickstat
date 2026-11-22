@@ -1,9 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { FplDeadlineCard } from "@/components/fantasy/aside/fpl-deadline-card";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
 import { FplDeadline } from "@/components/fantasy/fpl-deadline";
-import { FplDeadlineStrip } from "@/components/fantasy/fpl-deadline-strip";
+import {
+  FplDeadlineBox,
+  FplDeadlineStrip,
+} from "@/components/fantasy/fpl-deadline-strip";
 import { FplPitchLegend } from "@/components/fantasy/fpl-pitch-legend";
+import {
+  FplSquadAsOfNote,
+  FplSubsTip,
+} from "@/components/fantasy/fpl-pitch-notes";
+import { FplPlayerRail } from "@/components/fantasy/rail/fpl-player-rail";
+import { FplMatchPitchHeight } from "@/components/fantasy/rail/match-pitch-height";
+import { FplAffordableCacheProvider } from "@/components/fantasy/replacements/affordable-cache";
+import { FplMobileCompare } from "@/components/fantasy/compare/fpl-mobile-compare";
 import {
   dossierSuggestions,
   flaggedStarters,
@@ -13,7 +25,11 @@ import { FplDossierProvider } from "@/components/fantasy/dossier/dossier-context
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
 import { FplGameweekSwitcher } from "@/components/fantasy/fpl-gameweek-switcher";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
-import { FplPitch } from "@/components/fantasy/fpl-pitch";
+import {
+  FPL_PITCH_ASPECT,
+  FPL_PITCH_RATIO,
+  FplPitch,
+} from "@/components/fantasy/fpl-pitch";
 import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
 // import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
@@ -21,6 +37,8 @@ import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
 import { FplTransfersPanel } from "@/components/fantasy/fpl-transfers-panel";
 import { FplReplacementsSection } from "@/components/fantasy/replacements/replacements-section";
 import { FplSelectionProvider } from "@/components/fantasy/replacements/selection-context";
+import { FplTeamViews } from "@/components/fantasy/workspace/fpl-team-views";
+import { FplWorkspace } from "@/components/fantasy/workspace/fpl-workspace";
 import { getProfile } from "@/lib/auth/dal";
 import { getFplSquad } from "@/lib/queries/fpl-team";
 
@@ -47,9 +65,14 @@ import { getFplSquad } from "@/lib/queries/fpl-team";
  * cards becoming illegible on a short one. The 0.545 is 400/734 and MUST be
  * updated if the pitch's aspect ratio changes.
  *
- * Widening the page does not mean a bigger pitch — the room goes to the half
- * beside it, which holds the gameweek numbers and the transfers. That is the
- * argument for the wider container in layout.tsx.
+ * Widening the page does not mean a bigger pitch — the room goes to the player
+ * rail beside it and, at `xl`, the deadline/chips/recap column on its left.
+ * That is the argument for the wider container in layout.tsx.
+ *
+ * TWO VIEWS UNDER ONE HEADER (desktop). The team view — aside, pitch, rail —
+ * and the replacements workspace, swapped in place by `FplTeamViews`; both
+ * are rendered here on the server and handed over as nodes. The whole layout
+ * and flow are written up in docs/FANTASY_UI_UX.md §4–7.
  *
  * STREAMING: the shell paints immediately and everything that needs FPL is
  * inside one `<Suspense>`. It is one boundary rather than three because the
@@ -78,7 +101,7 @@ export const metadata: Metadata = {
  * other with a player already ringed and a replacement table already open —
  * a choice that manager never made. The selection is React state now, in
  * `FplSelectionProvider`, and reaches the server through the
- * `loadFplReplacements` action. `gw` and `st` stay because they describe the
+ * `/api/fantasy/player-replace` route. `gw` and `st` stay because they describe the
  * VIEW rather than the viewer and should survive a share.
  */
 interface SearchParams {
@@ -90,28 +113,32 @@ interface SearchParams {
  * The pitch's own width, as a CSS expression — used TWICE, and that is the
  * point.
  *
- * `(100dvh - 14rem) * 0.545` is the aspect ratio worked backwards: 0.545 is
- * W/H of the pitch box, so this is the width at which the whole thing — grass
- * plus bench band — fits the viewport without scrolling.
+ * `(100dvh - 14rem) * FPL_PITCH_RATIO` is the aspect ratio worked backwards:
+ * the ratio is W/H of the pitch box (400/517, imported from the pitch so the two
+ * cannot drift), so this is the width at which the whole thing — grass plus
+ * bench band — fits the viewport without scrolling.
  *
- * 550px IS THE FLOOR AND IT IS ABOUT CARD SIZE. A five-man row fits five cards
- * at ~17.8% of the pitch each (see `rowGeometry`), and the name on each is
- * `clamp(7px, 1.9cqw, 12.5px)` sized off the PITCH — so pitch width is what
- * decides whether that card is 78px or 98px, and whether the name under the
- * photo is readable or a smudge. Below 550 a 3-5-2 stops being legible.
+ * 580px IS THE FLOOR AND IT IS ABOUT TYPE SIZE. From a 570px pitch up the
+ * cards' type is `clamp(12px, 2.1cqw, 14px)` — the house 12px floor — and 580
+ * is where `2.1cqw` itself reaches it, so names, fixture codes and bench labels
+ * are all ≥12px without the clamp doing the work. It was 550, where names came
+ * out at 10.45px.
  *
- * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the same height-fitted term as
- * before: `(100dvh - 14rem) * 0.545` is the width whose derived HEIGHT fills
- * what is left under the header, so growing through it never costs more
- * scrolling than the pitch already needs. It only exceeds the floor above
- * ~1230px of viewport height, so on a laptop the pitch is 550px and ~1009px
- * tall — taller than the fold, and scrolling to the bench is the accepted
- * price of legible cards. On a tall monitor it opens up on its own.
+ * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. Since
+ * the box went to 400/517 (the card's points became a full-width band) that
+ * term is ~523px on a 900px-tall laptop, so the floor wins there and the pitch
+ * runs a little past the fold. It only rises above the floor on screens about
+ * 975px tall or more, and two caps hold it back once it does:
  *
- * 720px CAPS IT, and that cap protects the DOSSIER rather than the pitch: this
- * column is subtracted from the page before the panel beside it gets anything,
- * and past ~720 the panel starts losing the container-query breakpoints that
- * keep it short. 0.545 is 400/734 and must track the pitch's aspect ratio.
+ *   720px            protects the PLAYER RAIL: this column is subtracted from
+ *                    the page before the rail beside it gets anything.
+ *   100vw − 710px    keeps the three `xl` columns inside the page: the aside
+ *                    (220), the rail's floor (340), two gaps (48), the page
+ *                    padding (64) and ~17px for a classic scrollbar. Without
+ *                    it a 1280×900 screen asked for 220 + 614 + 340 and ran
+ *                    off the right edge. At `lg` the floor wins anyway.
+ *
+ * The floor is applied LAST, so neither cap can take the type under 12px.
  *
  * THE GRID TRACK USES THE SAME EXPRESSION, so the column is exactly as wide as
  * the pitch inside it and the dossier absorbs everything else. Giving the
@@ -137,7 +164,7 @@ interface SearchParams {
  * collapsed into one implicit column with the pitch full width and the panels
  * stacked below it.
  */
-const PITCH_W = "min(720px, max(550px, calc((100dvh - 14rem) * 0.545)))";
+const PITCH_W = `max(580px, min(720px, calc(100vw - 710px), calc((100dvh - 14rem) * ${FPL_PITCH_RATIO.toFixed(4)})))`;
 
 /**
  * Below `lg` the tracks stack and the pitch is capped and centred like any
@@ -259,69 +286,80 @@ async function Squad({
 
   return (
     <>
-      <FplManagerBar squad={squad} />
-
-      {/* Directly under the numbers: the deadline is the one fact that decides
-          whether anything else on the page is still actionable. */}
-      <FplDeadlineStrip
-        nextDeadline={squad.nextDeadline}
-        bank={squad.summary.bank}
-        activeChipLabel={activeChipLabel}
-        chipsAvailable={chipsAvailable}
-        flagged={flagged}
+      <FplManagerBar
+        squad={squad}
+        // From `lg` up the countdown sits in the bar itself; the strip below
+        // carries it on smaller screens.
+        deadline={<FplDeadlineBox nextDeadline={squad.nextDeadline} />}
       />
 
-      {/* THE CHIP RAIL IS PART OF THE HEADER ON A PHONE AND A FOOTER ON A
-          DESKTOP, so it is rendered in both places with complementary
-          visibility and never moved.
+      {/* BELOW `lg` ONLY. On a desktop its four facts are split between the
+          bar's deadline box and the left aside (bank and flagged starters in
+          "Before the deadline", chips in the chip list). On a phone there is
+          no aside, so the strip stays exactly as it was. */}
+      <div className="lg:hidden">
+        <FplDeadlineStrip
+          nextDeadline={squad.nextDeadline}
+          bank={squad.summary.bank}
+          activeChipLabel={activeChipLabel}
+          chipsAvailable={chipsAvailable}
+          flagged={flagged}
+        />
+      </div>
 
-          WHY IT MOVES AT ALL. Below `lg` the grid's tracks stack, which puts
-          the rail roughly 800px of scrolling below the numbers it belongs
-          with — a wildcard is a fact about this gameweek, and FPL's own mobile
-          screen puts chips in the header block for that reason.
-
-          WHY TWO INSTANCES RATHER THAN ONE MOVED BY `order-*`. Ordering only
-          works between siblings of one flex or grid container, and these two
-          positions are on opposite sides of the pitch grid — the rail would
-          have to become a child of that grid and then span it, which is a
-          layout change to the pitch to reposition a row of eight small tiles.
-          The rail is cheap markup and no extra request; the hidden copy is
-          `display:none`, so it is out of the accessibility tree too and there
-          is no duplicate "Chips" landmark. */}
+      {/* THE CHIP RAIL IS PART OF THE HEADER ON A PHONE. On a desktop the
+          chips are the left aside's "Chips" card instead, so this is the only
+          full rail on the page and it is `lg:hidden`. */}
       <div className="mt-4 lg:hidden">
         <FplChipRail chips={squad.chips} activeChip={squad.activeChip} gameweek={squad.gameweek.id} />
       </div>
 
-      {/* TWO FIFTHS TO THE SQUAD, THREE TO EVERYTHING ABOUT THE GAMEWEEK.
-          It was an even split, which spent half the page on a pitch that is
-          capped by viewport HEIGHT anyway — on a 1080p screen the pitch wants
-          ~466px and was being handed a ~690px track to sit centred in, while
-          the dossier beside it was squeezed to the same 560px cap.
+      {/* THE TEAM VIEW OR THE REPLACEMENTS WORKSPACE. Both are rendered here,
+          on the server, and handed to a client switch — see `FplTeamViews`.
+          The header above them stays put in both. */}
+      <FplTeamViews
+        workspace={<FplWorkspace squad={squad} />}
+        team={
+      /* THREE COLUMNS AT `xl`, TWO AT `lg`, ONE BELOW.
 
-          THE PITCH TRACK IS THE PITCH'S OWN WIDTH, NOT A FRACTION OF THE PAGE.
-          A fraction is the obvious thing and is wrong here, because the pitch
-          is sized by viewport HEIGHT — hand it two fifths of a 1920 screen and
-          it takes ~440 of the ~685 it was given and sits centred in the rest.
-          `PITCH_W` is the same expression the pitch itself uses, so the track
-          fits it exactly and every remaining pixel goes to the dossier.
+            xl   aside 220px │ pitch PITCH_W │ rail minmax(340px, 1fr)
+            lg   pitch PITCH_W │ rail — the aside's cards wrap below both
+            <lg  pitch, then the mobile "Gameweek & transfers" disclosure
 
-          `minmax(0, 1fr)` on the right, and the `0` is load-bearing — a bare
-          `1fr` floors at min-content, so one unbroken news string in a panel
-          would push its track wider and shove the pitch over.
+          THE PITCH TRACK IS STILL THE PITCH'S OWN WIDTH (`PITCH_W`), never a
+          fraction: the pitch is sized by viewport HEIGHT and its 10:11
+          aspect is load-bearing, so the track must fit it exactly. Every
+          remaining pixel goes to the rail, floored at 340px — its stat tiles
+          pair up or stack by the rail's own width, so 340 still reads.
 
-          Below `lg` the tracks stack, pitch first — the reading order the page
-          wants anyway, which is why no `order-*` classes are needed. The whole
-          expression is scoped to `lg` so its 440px floor can never overflow a
-          phone. */}
+          SOURCE ORDER IS PITCH, RAIL, ASIDE — the reading order on a phone and
+          for a screen reader. The xl columns are placed explicitly
+          (`col-start` + `row-start-1`) rather than re-ordered, so the DOM
+          never has to lie about what comes first.
+
+          THE RAIL IS AS TALL AS THE PITCH — top level with the gameweek
+          switcher, bottom level with the bench — and scrolls inside itself
+          when a state needs more (a head-to-head). It used to be sticky and
+          capped at the viewport; the two columns now read as one object
+          instead. `FplMatchPitchHeight` measures it, from the `data-fpl-*`
+          marks on this grid, the pitch column and the pitch. */
       <div
-        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6"
+        data-fpl-team-grid
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(340px,1fr)]"
         // Through a custom property rather than inlined into the arbitrary
         // class: the expression carries commas and nested functions, and
         // Tailwind's bracket syntax would need every space escaped. This also
         // keeps `PITCH_W` the single definition, shared with the pitch itself.
         style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
       >
-        <div className={PITCH_WIDTH}>
+        <div data-fpl-pitch-col className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
+          {/* "Why isn't my transfer here?" — answered above the squad, and
+              only in the week it applies. */}
+          <FplSquadAsOfNote
+            gameweek={squad.gameweek.id}
+            latest={squad.latestGameweekId}
+            nextDeadline={squad.nextDeadline}
+          />
           {/* Inside the pitch column rather than above the whole grid, so it
               tracks the pitch's width at every breakpoint instead of spanning
               the side panels — the thing it steps through is the squad. */}
@@ -329,24 +367,30 @@ async function Squad({
             current={squad.gameweek.id}
             latest={squad.latestGameweekId}
           />
-          <FplPitch
-            bench={
-              <FplSquadBench
-              bench={squad.bench}
-              showPoints={squad.summary.hasLivePoints}
-              selectable
-            />
-            }
-          >
-            <FplSquadXI
-              xi={squad.xi}
-              showPoints={squad.summary.hasLivePoints}
-              selectable
-            />
-          </FplPitch>
-          <p className="mt-2 text-center font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/30">
-            {squad.formation}
+          {/* The box the rail's height is measured against. */}
+          <div data-fpl-pitch>
+            <FplPitch
+              bench={
+                <FplSquadBench
+                  bench={squad.bench}
+                  showPoints={squad.summary.hasLivePoints}
+                  selectable
+                />
+              }
+            >
+              <FplSquadXI
+                xi={squad.xi}
+                showPoints={squad.summary.hasLivePoints}
+                selectable
+              />
+            </FplPitch>
+          </div>
+          {/* Formation at reading contrast and size (§11: it was 11px at 30%),
+              with the subs explanation the bench's new order labels point at. */}
+          <p className="mt-2 text-center font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/60">
+            {squad.formation} · tap a player for his numbers
           </p>
+          <FplSubsTip />
           {/* Directly under the fifteen cards whose fixture strips it
               explains. Centred to match the formation line above it. */}
           <div className="mt-3 flex justify-center">
@@ -354,28 +398,29 @@ async function Squad({
           </div>
         </div>
 
-        {/* THE COLUMN'S ORDER CHANGES ON A CLICK, which is why a client
-            component owns it rather than this server one.
+        <div className={`${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>
+          {/* Desktop: the player rail, the pitch's height. The resolved
+              gameweek, so the rail describes the same week as the pitch even
+              for `?gw=99`. */}
+          <FplMatchPitchHeight className="hidden lg:block lg:h-[var(--fpl-rail-h)]">
+            <FplPlayerRail
+              gameweek={squad.gameweek.id}
+              suggestions={suggestions}
+              bank={squad.summary.bank}
+            />
+          </FplMatchPitchHeight>
 
-            Nothing selected  →  gameweek (full)     ·  transfers (full)
-            A player selected →  dossier  ·  gameweek (compact)  ·  transfers (compact)
-
-            ALL FOUR VARIANTS ARE RENDERED HERE, on the server, and handed over
-            as props — so the squad never crosses into the client bundle and
-            `FplDossierColumn` only decides which pair to show. The reasoning,
-            and why this beats passing `variant` down, is on that component.
-            Rendering the unused half and discarding it is a little extra
-            markup and no extra request. */}
-        <div className={PANEL_WIDTH}>
+          {/* Mobile: the dossier bottom sheet and the "Gameweek & transfers"
+              disclosure. `desktop={false}` — on a desktop the rail and the
+              aside replace that column. See `dossier-column.tsx`. */}
           <FplDossierColumn
-            // The RESOLVED gameweek, not the raw `?gw=`: the dossier has to
-            // describe the same week as the pitch, including when the URL asks
-            // for one that does not exist.
+            desktop={false}
             gameweek={squad.gameweek.id}
-            gameweekFull={<FplGameweekPanel squad={squad} />}
+            // The phone's "Gameweek & transfers" disclosure shows the same
+            // recap card as the desktop aside: the bar above it already
+            // carries the score, rank and value the full panel repeated.
+            gameweekFull={<FplGameweekPanel squad={squad} variant="recap" />}
             gameweekCompact={<FplGameweekPanel squad={squad} variant="compact" />}
-            // Directly under the gameweek numbers, because a transfer hit is
-            // one of them — it comes straight off the score in the panel above.
             transfersFull={<FplTransfersPanel squad={squad} />}
             transfersCompact={
               <FplTransfersPanel squad={squad} variant="compact" />
@@ -390,17 +435,31 @@ async function Squad({
               strip, which is the only place FPL's `news` string is readable. */}
           {/* <FplSquadNotes players={allPlayers} /> */}
         </div>
-      </div>
 
-      {/* The desktop position — unchanged, and the only one at `lg`. See the
-          note on the mobile instance above the pitch. */}
-      <div className="mt-4 hidden md:mt-6 lg:block">
-        <FplChipRail chips={squad.chips} activeChip={squad.activeChip} gameweek={squad.gameweek.id} />
+        {/* THE LEFT ASIDE, desktop only. At `xl` it is the first column; from
+            `lg` to `xl` there is no room beside the pitch, so its cards wrap
+            into an auto-fit row under the pitch and the rail. The transfers
+            panel brings its own `mt-4` for its old column; zeroed here so the
+            gap is the grid's. */}
+        <div className="hidden items-start gap-4 lg:col-span-2 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(240px,1fr))] xl:col-span-1 xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col xl:items-stretch [&>section]:mt-0">
+          <FplDeadlineCard flagged={flagged} bank={squad.summary.bank} />
+          <FplChipRail
+            chips={squad.chips}
+            activeChip={squad.activeChip}
+            gameweek={squad.gameweek.id}
+            variant="list"
+          />
+          <FplGameweekPanel squad={squad} variant="recap" />
+          <FplTransfersPanel squad={squad} />
+        </div>
       </div>
+        }
+      />
 
-      {/* The replacement table used to sit here, in a nested Suspense boundary
-          reading `?sel=`. It is now `<FplReplacementsSection>`, mounted by the
-          default export OUTSIDE this boundary — see the note down there. */}
+      {/* The replacement table used to sit here. On a desktop the full list
+          is now the workspace above; on a phone it is the drawer that
+          `<FplReplacementsSection>` opens, mounted by the default export
+          OUTSIDE this boundary — see the note down there. */}
     </>
   );
 }
@@ -416,22 +475,27 @@ function SquadFallback() {
   return (
     <div className="animate-pulse">
       <div className="h-[152px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-      {/* The deadline strip's slot, so the pitch does not drop when it lands. */}
-      <div className="mt-3 h-[66px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+      {/* The deadline strip's slot, so the pitch does not drop when it lands.
+          Phone only — on a desktop the countdown lives inside the bar. */}
+      <div className="mt-3 h-[66px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] lg:hidden" />
       {/* Tracks must match the real grid above, or the pitch jumps sideways
           the moment the squad resolves. */}
       <div
-        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6"
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(340px,1fr)]"
         style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
       >
-        <div className={PITCH_WIDTH}>
+        <div className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
           <div
             className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
-            style={{ aspectRatio: "400 / 734" }}
+            style={{ aspectRatio: FPL_PITCH_ASPECT }}
           />
         </div>
-        <div className={`hidden lg:block ${PANEL_WIDTH}`}>
-          <div className="h-[220px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+        <div className={`hidden lg:block ${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>
+          <div className="h-[420px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+        </div>
+        <div className="hidden xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col xl:gap-4">
+          <div className="h-[150px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+          <div className="h-[200px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
         </div>
       </div>
     </div>
@@ -468,10 +532,11 @@ function SquadFallback() {
  * `?st=`, the section notices, and it refetches for the player still selected
  * while the old table stays on screen.
  *
- * The section renders after the boundary, which is where the table has always
- * appeared — at the end of the squad's own output, under the chip rail. It
- * renders nothing at all until something is selected, so the four non-pitch
- * states (no manager linked, not locked, unknown manager, unavailable) are
+ * The section is the PHONE's replacements drawer, and the compare layer beside
+ * it is the phone's head-to-head; both portal over the page and render nothing
+ * on a desktop (the workspace and the rail do that job there). Both render
+ * nothing at all until something is selected, so the four non-pitch states
+ * (no manager linked, not locked, unknown manager, unavailable) are
  * unaffected: nothing is selectable in any of them.
  *
  * ITS OWN `<Suspense fallback={null}>` is not for data — the section fetches
@@ -502,15 +567,25 @@ export default function FantasyTeamPage({
   return (
     <FplSelectionProvider>
       <FplDossierProvider>
-        <div className="py-6 md:py-8">
-          <Suspense fallback={<SquadFallback />}>
-            <Squad searchParams={searchParams} />
-          </Suspense>
+        {/* Outside the Suspense boundary for the same reason as the two
+            above: the rail and the replacements section share one request
+            per (player, gameweek), and a `?gw=`/`?st=` step must not throw
+            the answers away. */}
+        <FplAffordableCacheProvider>
+          <div className="py-6 md:py-8">
+            <Suspense fallback={<SquadFallback />}>
+              <Squad searchParams={searchParams} />
+            </Suspense>
 
-          <Suspense fallback={null}>
-            <FplReplacementsSection />
-          </Suspense>
-        </div>
+            <Suspense fallback={null}>
+              <FplReplacementsSection />
+              {/* The phone's head-to-head layer, over the sheet or the
+                  drawer. Out here for the same reason as the section: a
+                  `?gw=` step must not unmount a layer the reader has open. */}
+              <FplMobileCompare />
+            </Suspense>
+          </div>
+        </FplAffordableCacheProvider>
       </FplDossierProvider>
     </FplSelectionProvider>
   );

@@ -381,8 +381,8 @@ async function TopPerformersSection({
     gkTouches,
     defenderActions,
   ] = await Promise.all([
-    gwShooter?.player_id_us && leaderScope
-      ? getPlayerShots(gwShooter.player_id_us, leaderScope)
+    gwShooter?.lens_player_id && leaderScope
+      ? getPlayerShots(gwShooter.lens_player_id, leaderScope)
       : Promise.resolve([]),
     gwCreator?.lens_player_id && leaderScope
       ? getPlayerPasses(gwCreator.lens_player_id, leaderScope)
@@ -898,7 +898,7 @@ async function ScatterSection({
     <div>
       <Shareable
         filename="flickstat-season-player-comparison"
-        shareTitle="Season Player Comparison — FlickStat"
+        shareTitle="Season Player Comparison: FlickStat"
         exportContext={
           <>
             <span>Season Player Comparison</span>
@@ -936,8 +936,8 @@ async function FeaturedMatchSection() {
     featuredMatch.ws_match_id
       ? getMatchPlayerStats(featuredMatch.ws_match_id)
       : Promise.resolve([]),
-    featuredMatch.ws_match_id && featuredMatch.us_match_id
-      ? getMatchShots(featuredMatch.us_match_id)
+    featuredMatch.ws_match_id
+      ? getMatchShots(featuredMatch.ws_match_id)
       : Promise.resolve([]),
   ]);
 

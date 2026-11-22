@@ -48,6 +48,36 @@ from utils.page_retry import goto_with_retry
 logger = get_logger("scrapers.understat")
 
 
+class UnderstatUnavailable(RuntimeError):
+    """The league page loaded but carries no match data: Understat is down
+    behind a holding page, not merely quiet."""
+
+
+def understat_reachable(competition_code: str, season_start_year: int,
+                        timeout: int = 20) -> bool:
+    """Does Understat's league page answer WITH its data? No browser, seconds.
+
+    HTTP 200 is not enough. From 4 Nov 2026 Understat answered every page
+    with a 200 "We will come back soon" page, and the scrapers read that as
+    "no matches" and finished normally, so a run could go green with no shots.
+    The page counts as up only when it carries `datesData`, the variable
+    discover_and_store_matches() reads.
+    """
+    import requests  # noqa: PLC0415
+
+    try:
+        resp = requests.get(us_league_url(competition_code, season_start_year),
+                            headers={"User-Agent": USER_AGENT}, timeout=timeout)
+    except requests.RequestException as e:
+        logger.warning(f"Understat unreachable: {e}")
+        return False
+    if resp.status_code != 200 or "datesData" not in resp.text:
+        logger.warning(f"Understat answered {resp.status_code} without match data "
+                       "(holding page or outage)")
+        return False
+    return True
+
+
 # ─── PHASE 1: PLAYER PROFILES FROM LEAGUE PAGE ───────────
 
 async def scrape_player_profiles(page, competition_code: str,
@@ -196,10 +226,13 @@ async def discover_and_store_matches(page, since_date: str | None = None,
                     } catch(e) { return []; }
                 }
             }
-            return [];
+            return null;   // no datesData at all: not a quiet day, a broken page
         }
     """)
 
+    if matches_raw is None:
+        raise UnderstatUnavailable(
+            "Understat's league page has no datesData (holding page or outage)")
     if not matches_raw:
         logger.info("No played matches found on league page")
         return []

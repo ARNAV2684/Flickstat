@@ -245,7 +245,7 @@ export function KeyStatsTiles({
               aria-pressed={on}
               // Reveal on hover (and on focus, for keyboard); click is the
               // touch-device path to the same selection.
-              onMouseEnter={() => setSelected(i)}
+              // onMouseEnter={() => setSelected(i)}
               onFocus={() => setSelected(i)}
               onClick={() => setSelected(i)}
               className="relative shrink-0 min-w-[92px] md:flex-1 md:min-w-0 rounded-xl px-2.5 pt-4 pb-5 text-center cursor-pointer overflow-hidden"

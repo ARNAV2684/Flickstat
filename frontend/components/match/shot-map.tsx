@@ -245,6 +245,7 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
     return lineups?.find((p) => p.team === opponent && p.position_ws === "GK" && p.is_starter)?.player_name ?? null;
   };
 
+  const fromBsd = shots.length > 0 && shots.every((s) => s.source === "bsd");
   const summary = `Shot map. ${homeTeam}: ${totals.h.shots} shots, ${totals.h.xg.toFixed(2)} xG. ${awayTeam}: ${totals.a.shots} shots, ${totals.a.xg.toFixed(2)} xG. Arrow keys step through the shots.`;
 
   return (
@@ -404,6 +405,13 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
               />
             </div>
           </div>
+          {/* BSD and Understat use different xG models, so a match drawn from
+              BSD says so: its xG would read differently from Understat's. */}
+          {fromBsd && (
+            <p className="mt-2 text-[12px] text-text-primary/55">
+              Shots and xG from BSD for this match.
+            </p>
+          )}
         </div>
 
         {/* ── Rail: reader (+ the full list once there is room for it) ── */}

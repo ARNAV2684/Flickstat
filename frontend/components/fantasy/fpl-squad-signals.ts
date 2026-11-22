@@ -63,12 +63,18 @@ export function fplFlag(
 export interface FplFlaggedStarter {
   elementId: number;
   name: string;
+  /** The same flag the card badges — the deadline card's one-line reason. */
+  flag: FplFlag;
 }
 
 export function flaggedStarters(xi: FplSquadPlayer[]): FplFlaggedStarter[] {
   return xi
     .filter((p) => p.isKnown && fplFlag(p) !== null)
-    .map((p) => ({ elementId: p.fpl_element_id, name: p.web_name }));
+    .map((p) => ({
+      elementId: p.fpl_element_id,
+      name: p.web_name,
+      flag: fplFlag(p)!,
+    }));
 }
 
 /**
@@ -81,12 +87,22 @@ export function flaggedStarters(xi: FplSquadPlayer[]): FplFlaggedStarter[] {
 export interface FplDossierSuggestion {
   elementId: number;
   name: string;
-  reason: "Flagged" | "Fixtures" | "Selling";
+  reason: "Flagged" | "Fixtures" | "Selling" | "Form";
   detail: string;
+  /** Printed beside the name in the player rail. */
+  clubShort: string;
+  /** Raw club hex — lift it with `lightenIfVisible` before drawing. */
+  teamColour: string | null;
+  /** The face in the rail's avatar — the same three `FplPlayerPhoto` takes. */
+  fplCode: number;
+  photoUrl: string | null;
+  positionShort: string;
 }
 
 /** Below this, "being sold" is noise on a game with eleven million players. */
 const SELLING_FLOOR = 20_000;
+/** FPL form at or under which a starter is worth a second look. */
+const LOW_FORM = 3;
 /** Average FDR at or above which a run is worth pointing at. 3 is neutral. */
 const TOUGH_RUN = 3.5;
 
@@ -121,18 +137,28 @@ export function dossierSuggestions(
   const pool = [...xi, ...bench].filter((p) => p.isKnown);
   const picked: FplDossierSuggestion[] = [];
   const taken = new Set<number>();
-  const add = (s: FplDossierSuggestion) => {
-    picked.push(s);
-    taken.add(s.elementId);
+  const add = (
+    p: FplSquadPlayer,
+    s: Pick<FplDossierSuggestion, "reason" | "detail">,
+  ) => {
+    picked.push({
+      ...s,
+      elementId: p.fpl_element_id,
+      name: p.web_name,
+      clubShort: p.club_short,
+      teamColour: p.team_colour ?? null,
+      fplCode: p.fpl_code,
+      photoUrl: p.photo_url ?? null,
+      positionShort: p.position_short,
+    });
+    taken.add(p.fpl_element_id);
   };
 
   // Starters first, because a flagged starter costs points if nobody acts.
   const flagged = pool.find((p) => fplFlag(p) !== null);
   if (flagged) {
     const flag = fplFlag(flagged)!;
-    add({
-      elementId: flagged.fpl_element_id,
-      name: flagged.web_name,
+    add(flagged, {
       reason: "Flagged",
       detail: flagged.news || `${flag.label} · ${flag.text} chance of playing`,
     });
@@ -153,9 +179,7 @@ export function dossierSuggestions(
     }
   }
   if (toughest) {
-    add({
-      elementId: toughest.p.fpl_element_id,
-      name: toughest.p.web_name,
+    add(toughest.p, {
       reason: "Fixtures",
       detail: `Toughest run in your XI — average difficulty ${toughest.avg.toFixed(1)} of 5`,
     });
@@ -170,12 +194,31 @@ export function dossierSuggestions(
     }
   }
   if (selling) {
-    add({
-      elementId: selling.p.fpl_element_id,
-      name: selling.p.web_name,
+    add(selling.p, {
       reason: "Selling",
       detail: `${compact(selling.net)} more managers sold than bought this gameweek — a price fall usually follows`,
     });
+  }
+
+  // LOW FORM FILLS THE LAST SLOT, and only when one is free. It is the
+  // weakest of the four signals — form is a 30-day average, and a starter can
+  // be on a cold run for reasons that change next week — so it never displaces
+  // one of the three above.
+  if (picked.length < 3) {
+    let cold: { p: FplSquadPlayer; form: number } | null = null;
+    for (const p of xi) {
+      if (!p.isKnown || taken.has(p.fpl_element_id) || p.form == null) continue;
+      const form = Number(p.form);
+      if (form <= LOW_FORM && (cold === null || form < cold.form)) {
+        cold = { p, form };
+      }
+    }
+    if (cold) {
+      add(cold.p, {
+        reason: "Form",
+        detail: `Lowest form in your XI — ${cold.form.toFixed(1)} points a game over the last month`,
+      });
+    }
   }
 
   return picked;

@@ -83,8 +83,12 @@ export type FplFixturePillFit = "card" | "strip";
 /**
  * `card` type size. 399px is the pitch width below which the third code is
  * dropped (see the docblock); with two left, each gets the card's full 1em.
+ * From a 570px pitch up (the desktop team page) the card's own type has a 12px
+ * floor and the strip takes the full 1em too, so codes are never under 12px
+ * there — a third of a ~110px card still holds three mono capitals at 14px.
  */
-const CARD_TEXT = "text-[length:min(10px,0.85em)] @max-[399px]:text-[length:min(10px,1em)]";
+const CARD_TEXT =
+  "text-[length:min(10px,0.85em)] @max-[399px]:text-[length:min(10px,1em)] @min-[570px]:text-[length:1em]";
 
 export function FplFixturePill({
   fixtures,

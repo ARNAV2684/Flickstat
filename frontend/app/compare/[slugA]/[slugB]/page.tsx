@@ -288,8 +288,8 @@ export default async function ComparePage({ params }: PageProps) {
       : Promise.resolve(null),
     scopeA ? getPlayerAppearanceStats(profileA.lens_player_id, scopeA) : Promise.resolve(null),
     scopeB ? getPlayerAppearanceStats(profileB.lens_player_id, scopeB) : Promise.resolve(null),
-    profileA.player_id_us && scopeA ? getPlayerShots(profileA.player_id_us, scopeA) : Promise.resolve([]),
-    profileB.player_id_us && scopeB ? getPlayerShots(profileB.player_id_us, scopeB) : Promise.resolve([]),
+    scopeA ? getPlayerShots(profileA.lens_player_id, scopeA) : Promise.resolve([]),
+    scopeB ? getPlayerShots(profileB.lens_player_id, scopeB) : Promise.resolve([]),
     getLeagueStandings(),
   ]);
 

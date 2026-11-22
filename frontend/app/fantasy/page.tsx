@@ -145,7 +145,13 @@ function ConnectCta() {
         Connect your team
       </Link>
       <p className="text-[12px] text-text-primary/40">
-        Takes a sign-in and your team ID.
+        Takes a sign-in and your team ID.{" "}
+        <Link
+          href="/fantasy/fpl-team-id"
+          className="text-text-primary/65 underline underline-offset-2 transition-colors hover:text-orange-500"
+        >
+          Where do I find it?
+        </Link>
       </p>
     </div>
   );
