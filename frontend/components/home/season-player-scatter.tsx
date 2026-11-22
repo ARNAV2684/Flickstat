@@ -1,1181 +1,628 @@
 "use client";
 
-import { useState, useRef, useCallback, useMemo, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import type { SeasonScatterPlayer } from "@/types/player";
 import { LeagueBadge } from "@/components/home/league-badge";
 import { useHubScope } from "@/lib/home/hub-route";
-import { LeagueTick, LeagueRule } from "@/components/home/league-accent";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
+
+/* The home page's Season Player Comparison: every player in the league on
+   two metrics of the reader's choosing, with story presets, totals or per
+   90, position and minutes filters, and a club to pick out. The standout
+   players (the ones furthest up and right) are drawn as their club's crest
+   and labelled; everyone else is a dot. A side panel describes the chosen
+   player and lists the top five on the vertical metric.
+
+   The population arrives scoped to the hub's league; switching league
+   navigates, so the club pick and selection reset when `routeLeague`
+   changes (see the "adjusting state when a prop changes" block).
+
+   Data: get_season_player_scatter (shots, progressive passes and carries,
+   tackles and interceptions from migration 0167). */
+
+const ink = (a: number) => `rgba(var(--fs-ink-rgb),${a})`;
+/** greys-500, for a club with no colour on record. A hex, not the class,
+ *  because it goes through lightenIfVisible and SVG fill. */
+const NEUTRAL_HEX = "#727272";
+const GOLD = "rgba(245,197,66,";
+
+type Key = "npxg" | "npg" | "goals" | "xa" | "ast" | "sh" | "kp" | "pp" | "pc" | "ti";
+
+const METRICS: { key: Key; label: string; decimals: boolean }[] = [
+  { key: "npxg", label: "Non-pen xG", decimals: true },
+  { key: "npg", label: "Non-pen goals", decimals: false },
+  { key: "goals", label: "Goals", decimals: false },
+  { key: "xa", label: "xA", decimals: true },
+  { key: "ast", label: "Assists", decimals: false },
+  { key: "sh", label: "Shots", decimals: false },
+  { key: "kp", label: "Key passes", decimals: false },
+  { key: "pp", label: "Progressive passes", decimals: false },
+  { key: "pc", label: "Progressive carries", decimals: false },
+  { key: "ti", label: "Tackles + interceptions", decimals: false },
+];
+const metric = (k: Key) => METRICS.find((m) => m.key === k)!;
+
+function raw(p: SeasonScatterPlayer, k: Key): number {
+  switch (k) {
+    case "npxg": return Number(p.npxg_us ?? 0);
+    case "npg": return Number(p.npg_us ?? 0);
+    case "goals": return Number(p.goals_us ?? 0);
+    case "xa": return Number(p.xa_us ?? 0);
+    case "ast": return Number(p.assists_us ?? 0);
+    case "sh": return Number(p.shots ?? 0);
+    case "kp": return Number(p.key_passes_us ?? 0);
+    case "pp": return Number(p.prog_passes ?? 0);
+    case "pc": return Number(p.prog_carries ?? 0);
+    case "ti": return Number(p.tackles_won ?? 0) + Number(p.interceptions ?? 0);
+  }
+}
+
+const PRESETS: { id: string; label: string; x: Key; y: Key; question: string; corner: string; diagonal: string | null }[] = [
+  { id: "fin", label: "Finishing", x: "npxg", y: "npg", question: "Who is scoring more than their chances suggest?", corner: "OUTSCORING xG", diagonal: "Goals = xG" },
+  { id: "cre", label: "Creators", x: "xa", y: "ast", question: "Who creates the best chances, and is it paying off?", corner: "ELITE CREATORS", diagonal: "Assists = xA" },
+  { id: "prg", label: "Ball progression", x: "pp", y: "pc", question: "Who moves the ball forward, by pass or carry?", corner: "DUAL THREATS", diagonal: null },
+  { id: "def", label: "Ball winners", x: "ti", y: "pp", question: "Who wins it back and then moves it on?", corner: "WIN IT + MOVE IT", diagonal: null },
+];
+
+type Pos = "ALL" | "FWD" | "MID" | "DEF" | "GK";
+
+/** Round axis maxima to friendly steps. */
+function niceScale(max: number): { step: number; top: number } {
+  if (max <= 0) return { step: 1, top: 1 };
+  const raw = max / 5;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / mag;
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
+  return { step, top: Math.ceil(max / step - 1e-9) * step };
+}
 
 interface Props {
-  /**
-   * Every player in the competition the route is for, already scoped to it
-   * server-side. Switching league navigates, so this arrives
-   * re-fetched rather than being filtered down here.
-   */
+  /** Every player in the league the route is for, already scoped server-side. */
   players: SeasonScatterPlayer[];
-  /** Season being shown, e.g. "2026/27". Was hardcoded to "2025/26". */
+  /** Season being shown, e.g. "2026/27". */
   seasonLabel?: string;
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   Stat axis options
-   ══════════════════════════════════════════════════════════════════════ */
-type StatKey =
-  | "goals"
-  | "npg"
-  | "assists"
-  | "npxg"
-  | "xa"
-  | "key_passes"
-  | "xg_chain"
-  | "xg_buildup"
-  | "rating"
-  | "minutes"
-  | "market_value";
-
-const STAT_OPTIONS: { value: StatKey; label: string; per90: boolean }[] = [
-  { value: "goals", label: "Goals", per90: true },
-  { value: "npg", label: "Non-Pen Goals", per90: true },
-  { value: "assists", label: "Assists", per90: true },
-  { value: "npxg", label: "Non-Pen xG", per90: true },
-  { value: "xa", label: "Expected Assists", per90: true },
-  { value: "key_passes", label: "Key Passes", per90: true },
-  { value: "xg_chain", label: "xG Chain", per90: true },
-  { value: "xg_buildup", label: "xG Buildup", per90: true },
-  { value: "rating", label: "Rating (WS)", per90: false },
-  { value: "minutes", label: "Minutes", per90: false },
-  { value: "market_value", label: "Market Value", per90: false },
-];
-
-const LABELS: Record<StatKey, string> = {
-  goals: "Goals",
-  npg: "NP Goals",
-  assists: "Assists",
-  npxg: "NP xG",
-  xa: "xA",
-  key_passes: "Key Passes",
-  xg_chain: "xG Chain",
-  xg_buildup: "xG Buildup",
-  rating: "Rating",
-  minutes: "Minutes",
-  market_value: "Market Value",
-};
-
-/** Extract the raw numeric value (total, not per-90) for a player + stat */
-function rawValue(p: SeasonScatterPlayer, k: StatKey): number {
-  switch (k) {
-    case "goals":        return Number(p.goals_us ?? 0);
-    case "npg":          return Number(p.npg_us ?? 0);
-    case "assists":      return Number(p.assists_us ?? 0);
-    case "npxg":         return Number(p.npxg_us ?? 0);
-    case "xa":           return Number(p.xa_us ?? 0);
-    case "key_passes":   return Number(p.key_passes_us ?? 0);
-    case "xg_chain":     return Number(p.xg_chain_us ?? 0);
-    case "xg_buildup":   return Number(p.xg_buildup_us ?? 0);
-    case "rating":       return Number(p.overall_rating_ws ?? 0);
-    case "minutes":      return Number(p.minutes_us ?? 0);
-    case "market_value": return Number(p.market_value_eur ?? 0);
-  }
-}
-
-/** Per-90 or total, depending on toggle and stat type */
-function statValue(p: SeasonScatterPlayer, k: StatKey, per90: boolean): number {
-  const raw = rawValue(p, k);
-  const opt = STAT_OPTIONS.find((o) => o.value === k);
-  if (!per90 || !opt?.per90) return raw;
-  const mins = Number(p.minutes_us ?? 0);
-  if (mins <= 0) return 0;
-  return (raw / mins) * 90;
-}
-
-/** Format the value for display: 2 decimals for per-90 + floats, integers otherwise */
-function fmtValue(v: number, k: StatKey, per90: boolean): string {
-  if (k === "market_value") {
-    // €123.5m / €500k
-    if (v >= 1_000_000) return `€${(v / 1_000_000).toFixed(1)}m`;
-    if (v >= 1_000)      return `€${(v / 1_000).toFixed(0)}k`;
-    return `€${v}`;
-  }
-  if (k === "rating")  return v.toFixed(2);
-  if (k === "minutes") return Math.round(v).toString();
-  const opt = STAT_OPTIONS.find((o) => o.value === k);
-  if (per90 && opt?.per90) return v.toFixed(2);
-  // Totals: integers for counting stats, 2dp for xG-family floats
-  if (["goals", "npg", "assists", "key_passes"].includes(k)) return Math.round(v).toString();
-  return v.toFixed(2);
-}
-
-/* ══════════════════════════════════════════════════════════════════════
-   Story presets
-   ══════════════════════════════════════════════════════════════════════ */
-interface StoryPreset {
-  label: string;
-  x: StatKey;
-  y: StatKey;
-  per90: boolean;
-  position?: PositionFilter;
-  quadrants: [string, string, string, string]; // [TR, TL, BR, BL]
-}
-
-const PRESETS: StoryPreset[] = [
-  {
-    label: "Golden Boot",
-    x: "npxg",
-    y: "npg",
-    per90: false,
-    quadrants: ["Clinical Star", "Overachievers", "Wasteful Striker", "Peripheral"],
-  },
-  {
-    label: "Creators",
-    x: "key_passes",
-    y: "xa",
-    per90: false,
-    quadrants: ["Elite Creator", "Quality Over Quantity", "Volume Passer", "Low Impact"],
-  },
-  {
-    label: "Clinical",
-    x: "npxg",
-    y: "goals",
-    per90: true,
-    quadrants: ["Elite Scorer", "Overachievers", "Wasteful", "Low Threat"],
-  },
-  {
-    label: "Complete",
-    x: "xg_chain",
-    y: "rating",
-    per90: false,
-    quadrants: ["Superstar", "Steady", "Involved", "Rotation"],
-  },
-  {
-    label: "Value",
-    x: "market_value",
-    y: "goals",
-    per90: false,
-    quadrants: ["Rightly Priced", "Bargain", "Overvalued", "Cheap & Quiet"],
-  },
-];
-
-/* ══════════════════════════════════════════════════════════════════════
-   Filters
-   ══════════════════════════════════════════════════════════════════════ */
-type PositionFilter = "ALL" | "GK" | "DEF" | "MID" | "FWD";
-
-const POSITION_OPTIONS: { value: PositionFilter; label: string }[] = [
-  { value: "ALL", label: "All" },
-  { value: "FWD", label: "FWD" },
-  { value: "MID", label: "MID" },
-  { value: "DEF", label: "DEF" },
-  { value: "GK",  label: "GK" },
-];
-
-/* ══════════════════════════════════════════════════════════════════════
-   SVG layout
-   ══════════════════════════════════════════════════════════════════════ */
-const CW = 420;
-const CH = 340;
-const ML = 46;
-const MR = 18;
-const MT = 14;
-const MB = 38;
-const PW = CW - ML - MR;
-const PH = CH - MT - MB;
-
-const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='rgba(var(--fs-ink-rgb),0.15)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
-
-/* ══════════════════════════════════════════════════════════════════════
-   Component
-   ══════════════════════════════════════════════════════════════════════ */
-export function SeasonPlayerScatter({ players, seasonLabel = "2025/26" }: Props) {
-  /* ── League scope ──
-     The scatter plots a population against itself — axis domains, quadrant
-     lines and the team rail all derive from whoever is in the set — so it's
-     comparative within a closed set, scoped to the league the hub's switcher
-     picked. Switching navigates rather than filtering in place, so `players`
-     is already this league's population and every downstream memo re-derives
-     from it.
-
-     `routeLeague`, not the optimistic `league`: it is the league of the data
-     actually plotted, which is what the resets below are about. The
-     optimistic value changes on the click, while this page still holds the
-     old population — resetting then would wipe the reader's pins on a plot
-     they can still see. */
+export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props) {
   const { routeLeague: league } = useHubScope();
 
-  /* ── Slider ceiling, from the data ──
-     Was a fixed 2700' (thirty games). Two matchdays into 2026/27 the whole
-     population sits under 180', so all but the first inch of the track did
-     nothing, and the 450' default landed past the end of it — every player
-     filtered out, an empty chart under a "0 of 350 players" caption.
-
-     Rounding up to the next whole game keeps the stops meaningful (one notch
-     is one match) and grows the useful range as the season does, so the
-     control becomes a real noise filter later without needing to be touched
-     again. */
-  const minutesCeiling = useMemo(() => {
-    const highest = players.reduce(
-      (acc, p) => Math.max(acc, Number(p.minutes_us ?? 0)),
-      0,
-    );
-    return Math.max(90, Math.ceil(highest / 90) * 90);
+  // The slider's ceiling grows with the season: one notch is half a match.
+  const ceiling = useMemo(() => {
+    const top = players.reduce((a, p) => Math.max(a, Number(p.minutes_us ?? 0)), 0);
+    return Math.max(90, Math.ceil(top / 90) * 90);
   }, [players]);
+  // Default floor: about a third of the most-played player's minutes, so
+  // early in a season it does not hide the league.
+  const defaultFloor = Math.min(270, Math.floor((ceiling * 0.3) / 45) * 45);
 
-  const [xKey, setXKey] = useState<StatKey>("npxg");
-  const [yKey, setYKey] = useState<StatKey>("npg");
-  const [per90, setPer90] = useState<boolean>(false);
-  const [positionFilter, setPositionFilter] = useState<PositionFilter>("ALL");
-  const [teamFilter, setTeamFilter] = useState<string | null>(null); // team_name, null = all
-  /* Starts at zero deliberately: early in a season a floor hides everyone.
-     Raise it from the slider once there are enough minutes for a floor to be
-     removing noise rather than removing the league. */
-  const [minMinutes, setMinMinutes] = useState<number>(0);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [hovered, setHovered] = useState<string | null>(null);
-  const [tipPos, setTipPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
-  const [activePreset, setActivePreset] = useState<string | null>(null);
-  const [compareMode, setCompareMode] = useState<boolean>(false);
-  const [pinned, setPinned] = useState<string[]>([]); // lens_player_ids, max 2
-  const [zoom, setZoom] = useState<number>(1);
-  const [panOffset, setPanOffset] = useState<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
-  const isDraggingRef = useRef<boolean>(false);
+  const [x, setX] = useState<Key>("npxg");
+  const [y, setY] = useState<Key>("npg");
+  const [per90, setPer90] = useState(false);
+  const [pos, setPos] = useState<Pos>("ALL");
+  const [club, setClub] = useState<string | null>(null);
+  const [minMinutes, setMinMinutes] = useState(defaultFloor);
+  const [sel, setSel] = useState<string | null>(null);
+  const [hov, setHov] = useState<string | null>(null);
 
-  /* ── Switching league replaces the whole population ──
-     Team filter, selection and pins all point at players that no longer exist,
-     so clear them. Adjusted during render rather than in an effect (React's
-     "adjusting state when a prop changes" pattern) — an effect here would
-     render one frame with a stale team filter matching nobody, i.e. a visibly
-     empty plot. */
+  // Switching league replaces the population: drop picks that point at it.
   const [prevLeague, setPrevLeague] = useState(league);
   if (prevLeague !== league) {
     setPrevLeague(league);
-    setTeamFilter(null);
-    setSelected(null);
-    setPinned([]);
-    // The ceiling is data-derived, so the new league's may be lower than the
-    // floor carried over from the old one — which would filter out every
-    // player and leave a slider pinned past the end of its own track.
-    if (minMinutes > minutesCeiling) setMinMinutes(0);
+    setClub(null);
+    setSel(null);
+    if (minMinutes > ceiling) setMinMinutes(defaultFloor);
   }
 
-  /* ── Zoom levels and handlers ── */
-  const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6];
-  const canZoomIn = zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
-  const canZoomOut = zoom > ZOOM_LEVELS[0];
-  const zoomIn = useCallback(() => {
-    setZoom((z) => ZOOM_LEVELS[Math.min(ZOOM_LEVELS.length - 1, ZOOM_LEVELS.indexOf(z) + 1)]);
-  }, [ZOOM_LEVELS]);
-  const zoomOut = useCallback(() => {
-    setZoom((z) => ZOOM_LEVELS[Math.max(0, ZOOM_LEVELS.indexOf(z) - 1)]);
-  }, [ZOOM_LEVELS]);
-
-  /* ── Reset zoom + pan whenever the plotted data fundamentally changes ── */
+  // The plot's coordinate space differs on a phone, so the card's width is
+  // read rather than left to CSS.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
-    setZoom(1);
-    setPanOffset({ dx: 0, dy: 0 });
-  }, [xKey, yKey, per90, positionFilter, teamFilter, minMinutes, activePreset, league]);
+    const el = cardRef.current;
+    if (!el) return;
+    const check = () => setNarrow(el.clientWidth < 576);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
+  const preset = PRESETS.find((p) => p.x === x && p.y === y) ?? null;
+  const mx = metric(x);
+  const my = metric(y);
+  const val = (p: SeasonScatterPlayer, k: Key) => {
+    const v = raw(p, k);
+    const m = Number(p.minutes_us ?? 0);
+    return per90 ? (m > 0 ? (v / m) * 90 : 0) : v;
+  };
+  const fmt = (k: Key, v: number) => (per90 || metric(k).decimals ? v.toFixed(2) : String(Math.round(v)));
 
-  /* ── Reset pan when zoom goes back to 1× — nothing to pan anymore ── */
-  useEffect(() => {
-    if (zoom === 1) setPanOffset({ dx: 0, dy: 0 });
-  }, [zoom]);
-
-
-  /* ── Team list (derived from full player pool, not filtered set) ── */
-  const teamOptions = useMemo(() => {
-    const seen = new Map<string, { name: string; badge_url: string | null; colour_primary: string | null }>();
+  const clubs = useMemo(() => {
+    const seen = new Map<string, { name: string; badge: string | null; colour: string }>();
     for (const p of players) {
-      if (!p.team_name) continue;
-      if (!seen.has(p.team_name)) {
-        seen.set(p.team_name, {
-          name: p.team_name,
-          badge_url: p.badge_url,
-          colour_primary: p.colour_primary,
-        });
-      }
+      if (!p.team_name || seen.has(p.team_name)) continue;
+      seen.set(p.team_name, {
+        name: p.team_name,
+        badge: p.badge_url ?? p.logo_url,
+        colour: lightenIfVisible(p.colour_primary ?? NEUTRAL_HEX),
+      });
     }
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [players]);
+  const clubOf = (p: SeasonScatterPlayer) => clubs.find((c) => c.name === p.team_name);
 
-  /* ── Filtering (position + team + minutes) ── */
-  const filtered = useMemo(() => {
-    return players.filter((p) => {
-      if ((p.minutes_us ?? 0) < minMinutes) return false;
-      if (positionFilter !== "ALL" && p.position_cat !== positionFilter) return false;
-      if (teamFilter !== null && p.team_name !== teamFilter) return false;
-      return true;
-    });
-  }, [players, positionFilter, teamFilter, minMinutes]);
-
-  /* ── Axis scales — computed from filtered set ── */
-  const xMax = useMemo(() => {
-    const vals = filtered.map((p) => statValue(p, xKey, per90));
-    return Math.max(0.1, ...vals) * 1.12;
-  }, [filtered, xKey, per90]);
-
-  const yMax = useMemo(() => {
-    const vals = filtered.map((p) => statValue(p, yKey, per90));
-    return Math.max(0.1, ...vals) * 1.12;
-  }, [filtered, yKey, per90]);
-
-  const sx = useCallback((v: number) => ML + (v / xMax) * PW, [xMax]);
-  const sy = useCallback((v: number) => MT + PH - (v / yMax) * PH, [yMax]);
-
-  /* ── Zoom transform ──
-   * Always scales around the plot centre. Dot/label sizes stay constant —
-   * only positions spread apart, which separates dense clusters. Use pan
-   * (drag) to navigate once zoomed in; selecting a player just highlights
-   * them without shifting the view.
-   */
-  const ZOOM_CX = ML + PW / 2;
-  const ZOOM_CY = MT + PH / 2;
-
-  const zx = useCallback(
-    (cx: number) => (cx - ZOOM_CX) * zoom + ZOOM_CX + panOffset.dx,
-    [zoom, ZOOM_CX, panOffset.dx],
-  );
-  const zy = useCallback(
-    (cy: number) => (cy - ZOOM_CY) * zoom + ZOOM_CY + panOffset.dy,
-    [zoom, ZOOM_CY, panOffset.dy],
+  const pool = useMemo(
+    () =>
+      players.filter(
+        (p) =>
+          Number(p.minutes_us ?? 0) >= Math.max(minMinutes, per90 ? 90 : 0) &&
+          (pos === "ALL" || p.position_cat === pos),
+      ),
+    [players, minMinutes, per90, pos],
   );
 
-  const xMean = useMemo(
-    () => (filtered.length ? filtered.reduce((s, p) => s + statValue(p, xKey, per90), 0) / filtered.length : 0),
-    [filtered, xKey, per90],
-  );
-  const yMean = useMemo(
-    () => (filtered.length ? filtered.reduce((s, p) => s + statValue(p, yKey, per90), 0) / filtered.length : 0),
-    [filtered, yKey, per90],
-  );
+  /* ── Plot geometry ── */
+  const VW = narrow ? 340 : 640;
+  const VH = narrow ? 340 : 430;
+  const pl = narrow ? 36 : 46;
+  const pr = VW - 12;
+  const pt = 26;
+  const pb = VH - 34;
+  const xs = pool.map((p) => val(p, x));
+  const ys = pool.map((p) => val(p, y));
+  const sx = niceScale(Math.max(0.01, ...xs));
+  const sy = niceScale(Math.max(0.01, ...ys));
+  const X = (v: number) => pl + (v / sx.top) * (pr - pl);
+  const Y = (v: number) => pb - (v / sy.top) * (pb - pt);
+  const avgX = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+  const avgY = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 0;
+  const pct = (px: number, py: number) => ({ left: `${(px / VW) * 100}%`, top: `${(py / VH) * 100}%` });
 
-  /* ── Outlier threshold for label display ── */
-  const xThresh = useMemo(() => {
-    const raw = Math.max(0.1, ...filtered.map((p) => statValue(p, xKey, per90)));
-    return raw * 0.78;
-  }, [filtered, xKey, per90]);
-  const yThresh = useMemo(() => {
-    const raw = Math.max(0.1, ...filtered.map((p) => statValue(p, yKey, per90)));
-    return raw * 0.78;
-  }, [filtered, yKey, per90]);
+  // Standouts: furthest up and right on the two scaled axes.
+  const ranked = [...pool].sort((a, b) => val(b, x) / sx.top + val(b, y) / sy.top - (val(a, x) / sx.top + val(a, y) / sy.top));
+  const standout = new Set(ranked.slice(0, narrow ? 18 : 32).map((p) => p.lens_player_id));
+  if (club) for (const p of pool) if (p.team_name === club) standout.add(p.lens_player_id);
+  const focus = hov ?? sel;
+  if (focus) standout.add(focus);
 
-  const maxMinutes = useMemo(
-    () => Math.max(1, ...filtered.map((p) => p.minutes_us ?? 0)),
-    [filtered],
-  );
+  const labelled: SeasonScatterPlayer[] = club ? ranked.filter((p) => p.team_name === club).slice(0, 6) : ranked.slice(0, narrow ? 5 : 8);
+  const focusPlayer = focus ? players.find((p) => p.lens_player_id === focus) : undefined;
+  if (focusPlayer && !labelled.includes(focusPlayer)) labelled.push(focusPlayer);
+  const placed: [number, number][] = [];
+  const labels = labelled.flatMap((p) => {
+    const px = X(val(p, x));
+    const py = Y(val(p, y)) - (narrow ? 14 : 16);
+    const right = px > pr - 80;
+    const lx = right ? px - 4 : px + 4;
+    if (p.lens_player_id !== focus && placed.some(([qx, qy]) => Math.abs(qx - lx) < 56 && Math.abs(qy - py) < 12)) return [];
+    placed.push([lx, py]);
+    return [{ p, ...pct(lx, py), right }];
+  });
 
-  /* ── Layout outlier labels with vertical collision avoidance ──
-     Positions are computed in zoomed screen space. After a downward sweep
-     we run an upward sweep that clamps labels to the plot bottom, so
-     dense clusters at the bottom (common when "minutes" is on an axis)
-     push UP instead of spilling below the x-axis.
-  */
-  const labelPositions = useMemo(() => {
-    type Pos = { id: string; cx: number; cy: number; labelY: number };
-    const out: Pos[] = [];
-    const plotTop = MT + 10;
-    const plotBottom = MT + PH - 4;
-    filtered.forEach((p) => {
-      const xv = statValue(p, xKey, per90);
-      const yv = statValue(p, yKey, per90);
-      if (xv < xThresh && yv < yThresh) return;
-      const cx = zx(sx(xv));
-      const cy = zy(sy(yv));
-      // Skip dots that have been zoomed outside the plot area — their
-      // labels would be clipped anyway.
-      if (cx < ML || cx > ML + PW || cy < MT || cy > MT + PH) return;
-      out.push({ id: p.lens_player_id, cx, cy, labelY: cy - 8 });
-    });
-    out.sort((a, b) => a.cy - b.cy);
-    const MIN_GAP = 11;
-    // Downward sweep — push labels down to avoid overlap
-    for (let i = 1; i < out.length; i++) {
-      const prev = out[i - 1];
-      const cur = out[i];
-      if (Math.abs(cur.cx - prev.cx) < 40 && cur.labelY - prev.labelY < MIN_GAP) {
-        cur.labelY = prev.labelY + MIN_GAP;
-      }
-    }
-    // Upward sweep — clamp labels that spilled past the plot bottom, and
-    // push previous labels up to keep the min gap.
-    for (let i = out.length - 1; i >= 0; i--) {
-      if (out[i].labelY > plotBottom) out[i].labelY = plotBottom;
-      if (i > 0) {
-        const prev = out[i - 1];
-        const cur = out[i];
-        if (Math.abs(cur.cx - prev.cx) < 40 && cur.labelY - prev.labelY < MIN_GAP) {
-          prev.labelY = cur.labelY - MIN_GAP;
-        }
-      }
-    }
-    // Final top clamp — in case the upward sweep pushed the topmost label above plot top
-    for (let i = 0; i < out.length; i++) {
-      if (out[i].labelY < plotTop) out[i].labelY = plotTop;
-    }
-    return new Map(out.map((p) => [p.id, p.labelY]));
-  }, [filtered, zx, zy, sx, sy, xKey, yKey, per90, xThresh, yThresh]);
-
-  /* ── Hit-target ordering: higher-minutes players claim overlapping taps ── */
-  const hitOrder = useMemo(() => {
-    return [...filtered]
-      .map((p, i) => ({ p, i }))
-      .sort((a, b) => (a.p.minutes_us ?? 0) - (b.p.minutes_us ?? 0))
-      .map((entry) => entry.p.lens_player_id);
-  }, [filtered]);
-
-  /* ── Render order: selected + pinned on top ── */
-  const renderOrder = useMemo(() => {
-    return [...filtered].sort((a, b) => {
-      const aSel = a.lens_player_id === selected ? 2 : pinned.includes(a.lens_player_id) ? 1 : 0;
-      const bSel = b.lens_player_id === selected ? 2 : pinned.includes(b.lens_player_id) ? 1 : 0;
-      return aSel - bSel;
-    });
-  }, [filtered, selected, pinned]);
-
-  const currentPreset = PRESETS.find(
-    (p) => p.label === activePreset && p.x === xKey && p.y === yKey && p.per90 === per90,
-  );
-
-  /* ── Handlers ── */
-  const handleHover = useCallback(
-    (id: string, _e: React.MouseEvent) => {
-      setHovered(id);
-      const wrap = wrapRef.current;
-      const svgEl = svgRef.current;
-      if (!wrap || !svgEl) return;
-
-      const wrapR = wrap.getBoundingClientRect();
-      const svgR = svgEl.getBoundingClientRect();
-      const scX = svgR.width / CW;
-      const scY = svgR.height / CH;
-      const p = filtered.find((pl) => pl.lens_player_id === id);
-      if (!p) return;
-      const cx = zx(sx(statValue(p, xKey, per90)));
-      const cy = zy(sy(statValue(p, yKey, per90)));
-
-      let left = (svgR.left - wrapR.left) + cx * scX + 16;
-      const top = (svgR.top - wrapR.top) + cy * scY - 20;
-      if (left > wrapR.width - 160) left = (svgR.left - wrapR.left) + cx * scX - 175;
-
-      setTipPos({ left, top });
-    },
-    [filtered, xKey, yKey, per90, sx, sy, zx, zy],
-  );
-
-  const handleDotClick = (id: string) => {
-    // Suppress dot selection if the click ended a pan drag.
-    if (isDraggingRef.current) return;
-    if (compareMode) {
-      setPinned((prev) => {
-        if (prev.includes(id)) return prev.filter((x) => x !== id); // un-pin
-        if (prev.length >= 2) return [prev[1], id]; // drop oldest
-        return [...prev, id];
-      });
-      return;
-    }
-    setSelected(selected === id ? null : id);
+  const ticks = (s: { step: number; top: number }) => {
+    const out: number[] = [];
+    for (let v = 0; v <= s.top + 1e-9; v += s.step) out.push(v);
+    return out;
   };
+  const tickText = (k: Key, v: number) => fmt(k, v).replace(/\.00$/, "");
 
-  /* ── Pan via drag (active only when zoomed in) ── */
-  const DRAG_THRESHOLD = 4; // pixels
-  const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    if (zoom <= 1) return;
-    dragStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      panX: panOffset.dx,
-      panY: panOffset.dy,
-    };
-    isDraggingRef.current = false;
-  }, [zoom, panOffset]);
-
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    const start = dragStartRef.current;
-    if (!start) return;
-    const pxDx = e.clientX - start.x;
-    const pxDy = e.clientY - start.y;
-    if (!isDraggingRef.current) {
-      if (pxDx * pxDx + pxDy * pxDy < DRAG_THRESHOLD * DRAG_THRESHOLD) return;
-      isDraggingRef.current = true;
-    }
-    const svg = svgRef.current;
-    if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-    // Convert screen-pixel movement into viewBox units so pan tracks the cursor
-    const sx = CW / rect.width;
-    const sy = CH / rect.height;
-    setPanOffset({ dx: start.panX + pxDx * sx, dy: start.panY + pxDy * sy });
-  }, []);
-
-  const endDrag = useCallback(() => {
-    if (!dragStartRef.current) return;
-    dragStartRef.current = null;
-    // Leave isDraggingRef true briefly so the synthetic click fired after
-    // pointerup on the hit area is suppressed, then reset on next frame.
-    if (isDraggingRef.current) {
-      requestAnimationFrame(() => {
-        isDraggingRef.current = false;
-      });
-    }
-  }, []);
-
-  const handlePreset = (preset: StoryPreset) => {
-    setXKey(preset.x);
-    setYKey(preset.y);
-    setPer90(preset.per90);
-    setActivePreset(preset.label);
-    setSelected(null);
-    if (preset.position) setPositionFilter(preset.position);
+  const selected = (sel && pool.find((p) => p.lens_player_id === sel)) || ranked[0];
+  const rankOf = (p: SeasonScatterPlayer, k: Key) => [...pool].sort((a, b) => val(b, k) - val(a, k)).findIndex((q) => q.lens_player_id === p.lens_player_id) + 1;
+  const pctile = (p: SeasonScatterPlayer, k: Key) => {
+    const v = val(p, k);
+    return pool.length ? Math.round((pool.filter((q) => val(q, k) < v).length / pool.length) * 100) : 0;
   };
+  const board = [...pool].sort((a, b) => val(b, y) - val(a, y)).slice(0, 5);
 
-  const handleAxisChange = (axis: "x" | "y", val: StatKey) => {
-    if (axis === "x") setXKey(val);
-    else setYKey(val);
-    setActivePreset(null);
-    setSelected(null);
-  };
+  const suffix = per90 ? " / 90" : "";
+  const question = preset ? preset.question : `${mx.label} against ${my.label.toLowerCase()}`;
+  // The parity line (goals = xG, assists = xA) holds in totals and per 90 alike.
+  const diagonal = preset?.diagonal
+    ? (() => {
+        const m = Math.min(sx.top, sy.top);
+        return { x1: X(0), y1: Y(0), x2: X(m), y2: Y(m), label: preset.diagonal };
+      })()
+    : null;
 
-  const toggleCompareMode = () => {
-    setCompareMode((m) => {
-      if (m) setPinned([]);
-      return !m;
-    });
-    setSelected(null);
-  };
-
-  const handleTeamSelect = (team: string | null) => {
-    setTeamFilter(team);
-    setSelected(null);
-    // Drop any pinned players whose team no longer matches
-    if (team !== null) {
-      setPinned((prev) => prev.filter((id) => players.find((p) => p.lens_player_id === id)?.team_name === team));
-    }
-    setActivePreset(null);
-  };
-
-  /* ── Derived: selected and pinned players for overlays ── */
-  const selectedPlayer = useMemo(
-    () => (selected ? filtered.find((p) => p.lens_player_id === selected) : null),
-    [filtered, selected],
-  );
-  const hoveredPlayer = useMemo(
-    () => (hovered ? filtered.find((p) => p.lens_player_id === hovered) : null),
-    [filtered, hovered],
-  );
-  const pinnedPlayers = useMemo(
-    () => pinned.map((id) => filtered.find((p) => p.lens_player_id === id)).filter(Boolean) as SeasonScatterPlayer[],
-    [filtered, pinned],
-  );
-
-  /* ── Insight line ── */
-  const insightPlayer = selectedPlayer ?? (pinnedPlayers.length === 1 ? pinnedPlayers[0] : null);
-
-  /* ── Early empty guard (after all hooks) ── */
   if (!players.length) return null;
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
-      {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
-
-      {/* ── Header ── */}
-      <div className="px-5 pt-5 relative z-[1]">
-        {/* Title + league. The league name lives in the badge rather than the
-            title, so the two can't drift out of sync. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <LeagueTick />
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
-              Season Player Comparison &middot; {seasonLabel}
-            </p>
-          </div>
+    <div
+      ref={cardRef}
+      className="@container relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] shadow-[inset_0_1px_0_rgba(var(--fs-ink-rgb),0.05)]"
+    >
+      {/* ── Title ── */}
+      <div className="flex min-w-0 flex-col gap-[5px] border-b border-text-primary/[0.05] px-[18px] pb-3.5 pt-[18px]">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <LeagueBadge />
+          <span className="font-mono text-[10px] uppercase tracking-[1.5px] text-text-primary/35 @xl:tracking-[2px]">{seasonLabel}</span>
         </div>
-        <LeagueRule className="mb-2.5" />
-
-        <p className="text-[12.5px] text-text-primary/55 font-medium leading-snug mb-1">
-          Compare every player on any two metrics. Tap a story preset to jump to a narrative, or pick your own axes.
-        </p>
-        <p className="font-mono text-[10px] text-text-primary/25 font-medium tracking-[1px] mb-2">
-          {filtered.length} of {players.length} players &middot; min {minMinutes}&apos;
-          {teamFilter ? ` · ${teamFilter} only` : ""}
-          {positionFilter !== "ALL" ? ` · ${positionFilter}` : ""}
+        <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Season Player Comparison</h2>
+        <p className="text-[12px] leading-[1.3] text-text-primary/40">
+          {pool.length} of {players.length} players · {per90 ? "per 90 minutes" : "season totals"} · xG and goals exclude penalties
         </p>
       </div>
 
-      {/* ── Preset pills ── */}
-      <div className="flex gap-1.5 px-5 pb-2.5 pt-1 relative z-10 flex-wrap">
-        {PRESETS.map((preset) => {
-          const isActive =
-            activePreset === preset.label && xKey === preset.x && yKey === preset.y && per90 === preset.per90;
-          return (
-            <button
-              key={preset.label}
-              onClick={() => handlePreset(preset)}
-              className="px-2.5 py-1.5 rounded-full text-[9.5px] font-bold uppercase tracking-[1px] border transition-all"
-              style={{
-                background: isActive ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
-                borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.06)",
-                color: isActive ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.5)",
-              }}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── Axis selectors ── */}
-      <div className="flex gap-2 px-5 pb-2.5 relative z-10">
-        <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">X Axis</span>
-          <select
-            value={xKey}
-            onChange={(e) => handleAxisChange("x", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
-            style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
-          >
-            {STAT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value} className="bg-[#141418] text-white/70">{o.label}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Y Axis</span>
-          <select
-            value={yKey}
-            onChange={(e) => handleAxisChange("y", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
-            style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
-          >
-            {STAT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value} className="bg-[#141418] text-white/70">{o.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* ── Per-90 toggle + Compare toggle ── */}
-      <div className="flex gap-2 px-5 pb-2.5 relative z-10">
-        <button
-          onClick={() => { setPer90((p) => !p); setActivePreset(null); }}
-          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
-          style={{
-            background: per90 ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
-            borderColor: per90 ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.05)",
-            color: per90 ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.5)",
-          }}
-        >
-          {per90 ? "PER 90 ON" : "TOTALS"}
-        </button>
-        <button
-          onClick={toggleCompareMode}
-          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
-          style={{
-            background: compareMode ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
-            borderColor: compareMode ? "rgba(var(--fs-ink-rgb),0.18)" : "rgba(var(--fs-ink-rgb),0.05)",
-            color: compareMode ? "rgba(var(--fs-ink-rgb),0.9)" : "rgba(var(--fs-ink-rgb),0.5)",
-          }}
-        >
-          {compareMode ? `COMPARE · ${pinned.length}/2` : "COMPARE"}
-        </button>
-      </div>
-
-      {/* ── Position filter pills ── */}
-      <div className="flex gap-1 px-5 pb-2.5 relative z-10">
-        {POSITION_OPTIONS.map((opt) => {
-          const isActive = positionFilter === opt.value;
-          return (
-            <button
-              key={opt.value}
-              onClick={() => { setPositionFilter(opt.value); setSelected(null); }}
-              className="flex-1 py-1.5 rounded-[7px] text-[10px] font-bold border transition-all"
-              style={{
-                background: isActive ? "rgba(var(--fs-ink-rgb),0.07)" : "rgba(var(--fs-ink-rgb),0.02)",
-                borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.14)" : "rgba(var(--fs-ink-rgb),0.05)",
-                color: isActive ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.45)",
-              }}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── Team filter rail (horizontally scrollable) ── */}
-      <div className="pb-2.5 relative z-10">
-        <div className="flex items-center justify-between px-5 mb-1.5">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Team</span>
-          {teamFilter && (
-            <button
-              onClick={() => handleTeamSelect(null)}
-              className="font-mono text-[10px] font-bold tracking-[1px] text-text-primary/55 hover:text-text-primary/85 transition-colors uppercase"
-            >
-              clear
-            </button>
-          )}
-        </div>
-        <div
-          className="flex gap-1.5 overflow-x-auto pl-5 pr-5 pb-1 [&::-webkit-scrollbar]:hidden"
-          style={{
-            scrollbarWidth: "none",
-            msOverflowStyle: "none",
-          }}
-        >
-          {/* "All" pill */}
-          <button
-            onClick={() => handleTeamSelect(null)}
-            className="shrink-0 h-9 px-3 rounded-[9px] border text-[10px] font-bold uppercase tracking-[1px] transition-all flex items-center justify-center"
-            style={{
-              background: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.07)" : "rgba(var(--fs-ink-rgb),0.02)",
-              borderColor: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.05)",
-              color: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.9)" : "rgba(var(--fs-ink-rgb),0.5)",
-            }}
-          >
-            All
-          </button>
-          {teamOptions.map((t) => {
-            const isActive = teamFilter === t.name;
-            const col = t.colour_primary ?? "#888";
+      {/* ── Controls ── */}
+      <div className="flex flex-col gap-3 border-b border-text-primary/[0.05] px-3 pb-3.5 pt-3 @xl:px-[18px] @xl:pt-3.5">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto [scrollbar-width:none] @xl:flex-wrap">
+          {PRESETS.map((p) => {
+            const on = preset?.id === p.id;
             return (
               <button
-                key={t.name}
-                onClick={() => handleTeamSelect(t.name)}
-                title={t.name}
-                className="shrink-0 h-9 w-9 rounded-[9px] border transition-all flex items-center justify-center relative"
-                style={{
-                  background: isActive ? `${col}22` : "rgba(var(--fs-ink-rgb),0.02)",
-                  borderColor: isActive ? col : "rgba(var(--fs-ink-rgb),0.05)",
-                  boxShadow: isActive ? `0 0 0 1px ${col}55, 0 4px 14px ${col}33` : "none",
+                key={p.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setX(p.x);
+                  setY(p.y);
+                  setSel(null);
                 }}
+                className="flex-none whitespace-nowrap rounded-full border px-[13px] py-2 text-[12px] font-semibold leading-none transition-colors duration-300"
+                style={{ background: on ? ink(0.08) : "transparent", borderColor: on ? ink(0.16) : ink(0.06), color: on ? ink(1) : ink(0.55) }}
               >
-                {t.badge_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={t.badge_url}
-                    alt={t.name}
-                    // crossOrigin: required so html-to-image can serialize
-                    // the team-filter badges into the shared PNG. Supabase
-                    // Storage sends Access-Control-Allow-Origin: * so the
-                    // CORS fetch succeeds and keeps canvas clean.
-                    crossOrigin="anonymous"
-                    className="w-6 h-6 object-contain"
-                    style={{ opacity: isActive ? 1 : 0.72, filter: isActive ? "none" : "saturate(0.85)" }}
-                  />
-                ) : (
-                  <span className="font-mono text-[10px] font-extrabold text-text-primary/70">
-                    {t.name.slice(0, 3).toUpperCase()}
-                  </span>
-                )}
+                {p.label}
               </button>
             );
           })}
         </div>
-      </div>
 
-      {/* ── Min minutes slider ── */}
-      <div className="px-5 pb-3.5 relative z-10">
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Min Minutes</span>
-          <span className="font-mono text-[10px] font-extrabold text-text-primary/70">{minMinutes}&apos;</span>
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={minutesCeiling}
-          step={90}
-          value={minMinutes}
-          onChange={(e) => { setMinMinutes(Number(e.target.value)); setSelected(null); }}
-          className="w-full h-1 rounded-full appearance-none cursor-pointer accent-text-primary/70"
-          style={{ background: "rgba(var(--fs-ink-rgb),0.08)" }}
-        />
-      </div>
-
-      {/* ── Chart ── */}
-      <div
-        ref={wrapRef}
-        className={`mx-2.5 rounded-xl overflow-visible relative bg-text-primary/[0.012] border border-text-primary/[0.04] p-1.5 ${zoom > 1 ? "cursor-grab active:cursor-grabbing select-none" : ""}`}
-        style={{
-          boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.015)",
-          touchAction: zoom > 1 ? "none" : "auto",
-          WebkitUserSelect: zoom > 1 ? "none" : "auto",
-        }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onPointerLeave={endDrag}
-      >
-        <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
-
-        <svg ref={svgRef} viewBox={`0 0 ${CW} ${CH}`} className="w-full block relative z-[1]" style={{ overflow: "visible" }}>
-          <defs>
-            <filter id="seasonDotGlow">
-              <feGaussianBlur stdDeviation="4" />
-            </filter>
-            {/* Clip zoomed dots/labels to the plot area so they can't spill
-                onto axes, titles, or the x-axis line. */}
-            <clipPath id="seasonPlotClip">
-              <rect x={ML} y={MT} width={PW} height={PH} />
-            </clipPath>
-          </defs>
-
-          {/* Grid */}
-          {Array.from({ length: 6 }, (_, i) => {
-            const v = (yMax / 5) * i;
-            const y = sy(v);
-            return (
-              <g key={`yg-${i}`}>
-                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(var(--fs-ink-rgb),0.04)" strokeWidth="0.5" />
-                <text x={ML - 6} y={y + 3} textAnchor="end" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.45)">
-                  {fmtValue(v, yKey, per90)}
-                </text>
-              </g>
-            );
-          })}
-          {Array.from({ length: 6 }, (_, i) => {
-            const v = (xMax / 5) * i;
-            const x = sx(v);
-            return (
-              <g key={`xg-${i}`}>
-                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.04)" strokeWidth="0.5" />
-                <text x={x} y={MT + PH + 14} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.45)">
-                  {fmtValue(v, xKey, per90)}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Axis lines */}
-          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth="0.7" />
-          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth="0.7" />
-
-          {/* Axis labels */}
-          <text x={ML + PW / 2} y={CH - 4} textAnchor="middle" fontFamily="monospace" fontSize="9.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.55)" letterSpacing="1.2">
-            {LABELS[xKey].toUpperCase()}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " / 90" : ""}
-          </text>
-          <text
-            x="10"
-            y={MT + PH / 2}
-            textAnchor="middle"
-            fontFamily="monospace"
-            fontSize="9.5"
-            fontWeight="700"
-            fill="rgba(var(--fs-ink-rgb),0.55)"
-            letterSpacing="1.2"
-            transform={`rotate(-90 10 ${MT + PH / 2})`}
-          >
-            {LABELS[yKey].toUpperCase()}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " / 90" : ""}
-          </text>
-
-          {/* Mean crosshair */}
-          <line x1={sx(xMean)} y1={MT} x2={sx(xMean)} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
-          <line x1={ML} y1={sy(yMean)} x2={ML + PW} y2={sy(yMean)} stroke="rgba(var(--fs-ink-rgb),0.08)" strokeWidth="0.8" strokeDasharray="3 3" />
-          <text x={sx(xMean) + 4} y={MT + 11} fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.45)">avg</text>
-          <text x={ML + PW - 3} y={sy(yMean) - 4} textAnchor="end" fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.45)">avg</text>
-
-          {/* Quadrant labels */}
-          {currentPreset && (
-            <>
-              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
-                {currentPreset.quadrants[0]}
-              </text>
-              <text x={ML + (sx(xMean) - ML) / 2} y={MT + (sy(yMean) - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
-                {currentPreset.quadrants[1]}
-              </text>
-              <text x={sx(xMean) + (ML + PW - sx(xMean)) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
-                {currentPreset.quadrants[2]}
-              </text>
-              <text x={ML + (sx(xMean) - ML) / 2} y={sy(yMean) + (MT + PH - sy(yMean)) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.32)" letterSpacing="0.5">
-                {currentPreset.quadrants[3]}
-              </text>
-            </>
-          )}
-
-          {/* Zoomed content — dots, labels, hit areas, compare connector.
-              Clipped to the plot rect so nothing spills onto axes/titles. */}
-          <g clipPath="url(#seasonPlotClip)">
-            {/* Compare mode connector */}
-            {compareMode && pinnedPlayers.length === 2 && (() => {
-              const a = pinnedPlayers[0];
-              const b = pinnedPlayers[1];
-              const ax = zx(sx(statValue(a, xKey, per90)));
-              const ay = zy(sy(statValue(a, yKey, per90)));
-              const bx = zx(sx(statValue(b, xKey, per90)));
-              const by = zy(sy(statValue(b, yKey, per90)));
-              return (
-                <line
-                  x1={ax} y1={ay} x2={bx} y2={by}
-                  stroke="rgba(var(--fs-ink-rgb),0.35)" strokeWidth="1.2" strokeDasharray="3 3"
-                />
-              );
-            })()}
-
-            {/* Player dots */}
-            {renderOrder.map((p) => {
-              const id = p.lens_player_id;
-              const xv = statValue(p, xKey, per90);
-              const yv = statValue(p, yKey, per90);
-              const cx = zx(sx(xv));
-              const cy = zy(sy(yv));
-              const col = p.colour_primary ?? "#888";
-              const isSel = id === selected;
-              const isPin = pinned.includes(id);
-
-              const minNorm = (p.minutes_us ?? 0) / maxMinutes;
-              const baseR = 2.5 + minNorm * 4.5;
-              const r = isSel || isPin ? baseR + 4 : baseR;
-
-              const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
-              const labelY = labelPositions.get(id);
-
-              return (
-                <g key={id}>
-                  {(isSel || isPin) && (
-                    <>
-                      <circle cx={cx} cy={cy} r={r + 10} fill={col} opacity={0.06} filter="url(#seasonDotGlow)" />
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.9} stroke="rgba(var(--fs-ink-rgb),0.5)" strokeWidth={2} />
-                      <text x={cx} y={cy - r - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill="rgba(var(--fs-ink-rgb),0.92)">
-                        {p.name}
-                      </text>
-                    </>
-                  )}
-                  {!isSel && !isPin && (
-                    <>
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.58} stroke="rgba(0,0,0,0.28)" strokeWidth={0.5} />
-                      {labelY !== undefined && (
-                        <text x={cx} y={labelY} textAnchor="middle" fontSize="9" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.62)">
-                          {surname}
-                        </text>
-                      )}
-                    </>
-                  )}
-                </g>
-              );
-            })}
-
-            {/* Hit areas (drawn last, iterated in hit-priority order so higher-minute player wins) */}
-            {hitOrder.map((id) => {
-              const p = filtered.find((pl) => pl.lens_player_id === id);
-              if (!p) return null;
-              const cx = zx(sx(statValue(p, xKey, per90)));
-              const cy = zy(sy(statValue(p, yKey, per90)));
-              return (
-                <circle
-                  key={`hit-${id}`}
-                  cx={cx} cy={cy} r={14} fill="transparent" className="cursor-pointer"
-                  onClick={() => handleDotClick(id)}
-                  onMouseEnter={(e) => handleHover(id, e)}
-                  onMouseLeave={() => setHovered(null)}
-                />
-              );
-            })}
-          </g>
-
-          {/* ── Zoom controls (top-right of plot) ── */}
-          {(() => {
-            const BW = 20;
-            const BH = 20;
-            const GAP = 2;
-            const x1 = ML + PW - BW - 4;
-            const x2 = x1 - BW - GAP;
-            const yB = MT + 4;
-            return (
-              <g pointerEvents="all">
-                {/* Minus button */}
-                <g
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={canZoomOut ? zoomOut : undefined}
-                  className={canZoomOut ? "cursor-pointer" : "cursor-default"}
-                  style={{ opacity: canZoomOut ? 1 : 0.35 }}
-                >
-                  <rect x={x2} y={yB} width={BW} height={BH} rx={4}
-                    fill="rgba(20,20,24,0.8)" stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth={0.8} />
-                  <line x1={x2 + 5} y1={yB + BH / 2} x2={x2 + BW - 5} y2={yB + BH / 2}
-                    stroke="rgba(var(--fs-ink-rgb),0.75)" strokeWidth={1.5} strokeLinecap="round" />
-                </g>
-                {/* Plus button */}
-                <g
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={canZoomIn ? zoomIn : undefined}
-                  className={canZoomIn ? "cursor-pointer" : "cursor-default"}
-                  style={{ opacity: canZoomIn ? 1 : 0.35 }}
-                >
-                  <rect x={x1} y={yB} width={BW} height={BH} rx={4}
-                    fill="rgba(20,20,24,0.8)" stroke="rgba(var(--fs-ink-rgb),0.12)" strokeWidth={0.8} />
-                  <line x1={x1 + 5} y1={yB + BH / 2} x2={x1 + BW - 5} y2={yB + BH / 2}
-                    stroke="rgba(var(--fs-ink-rgb),0.75)" strokeWidth={1.5} strokeLinecap="round" />
-                  <line x1={x1 + BW / 2} y1={yB + 5} x2={x1 + BW / 2} y2={yB + BH - 5}
-                    stroke="rgba(var(--fs-ink-rgb),0.75)" strokeWidth={1.5} strokeLinecap="round" />
-                </g>
-                {/* Current zoom level */}
-                <text
-                  x={x2 - 4}
-                  y={yB + BH / 2 + 3}
-                  textAnchor="end"
-                  fontFamily="monospace"
-                  fontSize="9"
-                  fontWeight="700"
-                  fill="rgba(var(--fs-ink-rgb),0.55)"
-                >
-                  {zoom}×
-                </text>
-              </g>
-            );
-          })()}
-        </svg>
-
-        {/* Tooltip */}
-        {hoveredPlayer && hovered && (
-          <div
-            className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-text-primary/[0.07] max-w-[230px] whitespace-nowrap"
-            style={{
-              left: tipPos.left,
-              top: tipPos.top,
-              background: "rgba(8,8,12,0.94)",
-              backdropFilter: "blur(14px)",
-              boxShadow: "0 8px 28px rgba(0,0,0,0.6)",
-            }}
-          >
-            <p className="text-[12px] font-extrabold text-text-primary/90 mb-0.5">{hoveredPlayer.name}</p>
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="font-mono text-[9.5px] font-bold" style={{ color: (hoveredPlayer.colour_primary ?? "#888") + "ee" }}>
-                {hoveredPlayer.team_name ?? ""}
-              </span>
-              <span className="font-mono text-[10px] font-semibold text-text-primary/45">
-                {hoveredPlayer.position_cat ?? ""} &middot; {hoveredPlayer.minutes_us ?? 0}&apos;
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">
-                  {fmtValue(statValue(hoveredPlayer, xKey, per90), xKey, per90)}
-                </p>
-                <p className="text-[10px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">
-                  {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
-                </p>
-              </div>
-              <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">
-                  {fmtValue(statValue(hoveredPlayer, yKey, per90), yKey, per90)}
-                </p>
-                <p className="text-[10px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">
-                  {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
-                </p>
-              </div>
-            </div>
+        <div className="grid grid-cols-2 items-end gap-2 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <AxisPicker label="Across (X)" value={x} onChange={(v) => { setX(v); setSel(null); }} />
+          <AxisPicker label="Up (Y)" value={y} onChange={(v) => { setY(v); setSel(null); }} />
+          <div className="col-span-2 grid grid-cols-2 rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] p-[3px] @xl:col-span-1 dark:bg-black/35">
+            {([false, true] as const).map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                aria-pressed={per90 === v}
+                onClick={() => setPer90(v)}
+                className="whitespace-nowrap rounded-md px-3 py-2 text-center text-[12px] font-semibold leading-none transition-colors duration-300"
+                style={{ background: per90 === v ? ink(0.09) : "transparent", color: per90 === v ? ink(1) : ink(0.5) }}
+              >
+                {v ? "Per 90" : "Totals"}
+              </button>
+            ))}
           </div>
-        )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          <div className="flex rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] p-[3px] dark:bg-black/35">
+            {(["ALL", "FWD", "MID", "DEF", "GK"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={pos === p}
+                onClick={() => {
+                  setPos(p);
+                  setSel(null);
+                }}
+                className="whitespace-nowrap rounded-md px-[11px] py-[7px] text-[12px] font-semibold leading-none transition-colors duration-300"
+                style={{ background: pos === p ? ink(0.09) : "transparent", color: pos === p ? ink(1) : ink(0.5) }}
+              >
+                {p === "ALL" ? "All" : p}
+              </button>
+            ))}
+          </div>
+          <label className="flex min-w-0 flex-[1_1_200px] items-center gap-2.5">
+            <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/40">Min minutes</span>
+            <input
+              type="range"
+              min={0}
+              max={ceiling}
+              step={45}
+              value={Math.min(minMinutes, ceiling)}
+              onChange={(e) => {
+                setMinMinutes(Number(e.target.value));
+                setSel(null);
+              }}
+              className="min-w-[60px] flex-1 cursor-pointer accent-[rgba(var(--fs-ink-rgb),0.8)]"
+              aria-label="Minimum minutes played"
+            />
+            <span className="min-w-[38px] text-right font-mono text-[12px] font-bold text-text-primary">{minMinutes}&apos;</span>
+          </label>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/40">Highlight a club</span>
+          <div className="flex gap-[5px] overflow-x-auto pb-0.5 [scrollbar-width:none]">
+            <button
+              type="button"
+              aria-pressed={club === null}
+              onClick={() => setClub(null)}
+              className="flex h-8 flex-none items-center rounded-lg border px-3 text-[12px] font-bold leading-none transition-colors duration-200"
+              style={{ background: club === null ? ink(0.09) : "transparent", borderColor: club === null ? ink(0.18) : ink(0.06), color: club === null ? ink(1) : ink(0.5) }}
+            >
+              All
+            </button>
+            {clubs.map((c) => {
+              const on = club === c.name;
+              return (
+                <button
+                  key={c.name}
+                  type="button"
+                  title={c.name}
+                  aria-label={c.name}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setClub(on ? null : c.name);
+                    setSel(null);
+                  }}
+                  className="flex h-8 w-8 flex-none items-center justify-center rounded-lg border transition-[opacity,background-color,border-color] duration-200"
+                  style={{ background: on ? ink(0.09) : ink(0.02), borderColor: on ? ink(0.3) : ink(0.06), opacity: club === null || on ? 1 : 0.45 }}
+                >
+                  <Crest src={c.badge} colour={c.colour} size={20} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
-      {/* ── Compare strip (only when 2 pinned) ── */}
-      {compareMode && pinnedPlayers.length === 2 && (() => {
-        const [a, b] = pinnedPlayers;
-        const ax = statValue(a, xKey, per90);
-        const bx = statValue(b, xKey, per90);
-        const ay = statValue(a, yKey, per90);
-        const by = statValue(b, yKey, per90);
-        const xWinner = ax > bx ? "a" : ax < bx ? "b" : null;
-        const yWinner = ay > by ? "a" : ay < by ? "b" : null;
-        return (
-          <div className="mx-5 mt-3.5 mb-1 rounded-[12px] border border-text-primary/[0.07] bg-text-primary/[0.03] p-3 relative z-[1]">
-            <div className="grid grid-cols-2 gap-3">
-              {[a, b].map((p, idx) => {
-                const key = idx === 0 ? "a" : "b";
-                const xW = xWinner === key;
-                const yW = yWinner === key;
+      {/* ── Plot and side panel ── */}
+      <div className="flex flex-wrap gap-4 px-3 pb-3 pt-3.5 @xl:px-[18px] @xl:pt-4">
+        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-2.5">
+          <p className="text-[14px] font-bold leading-[1.3] text-text-primary @xl:text-[16px]">{question}</p>
+          <div
+            className="relative overflow-hidden rounded-[10px] border border-text-primary/[0.06] bg-text-primary/[0.025] dark:bg-black/30"
+            onClick={() => setSel(null)}
+          >
+            <svg viewBox={`0 0 ${VW} ${VH}`} className="block h-auto w-full" aria-hidden>
+              <rect x={X(avgX)} y={pt} width={Math.max(0, pr - X(avgX))} height={Math.max(0, Y(avgY) - pt)} fill={ink(0.03)} />
+              {ticks(sx).map((v) => <line key={`gx${v}`} x1={X(v)} y1={pt} x2={X(v)} y2={pb} stroke={ink(0.05)} />)}
+              {ticks(sy).map((v) => <line key={`gy${v}`} x1={pl} y1={Y(v)} x2={pr} y2={Y(v)} stroke={ink(0.05)} />)}
+              <line x1={X(avgX)} y1={pt} x2={X(avgX)} y2={pb} stroke={ink(0.22)} strokeDasharray="3 4" />
+              <line x1={pl} y1={Y(avgY)} x2={pr} y2={Y(avgY)} stroke={ink(0.22)} strokeDasharray="3 4" />
+              {diagonal && (
+                <line x1={diagonal.x1} y1={diagonal.y1} x2={diagonal.x2} y2={diagonal.y2} stroke={`${GOLD}0.45)`} strokeWidth="1.5" strokeDasharray="6 5" />
+              )}
+              {pool.map((p) => {
+                if (standout.has(p.lens_player_id)) return null;
+                const c = clubOf(p);
+                const dim = club !== null && p.team_name !== club;
                 return (
-                  <div key={p.lens_player_id} className="flex flex-col">
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      <div className="w-2 h-2 rounded-full shrink-0" style={{ background: p.colour_primary ?? "#888" }} />
-                      <p className="text-[11px] font-extrabold text-text-primary/90 truncate">{p.name}</p>
-                    </div>
-                    <p className="font-mono text-[8.5px] font-semibold text-text-primary/40 mb-1.5 truncate">
-                      {p.team_name} &middot; {p.position_cat ?? ""}
-                    </p>
-                    <div className="flex gap-2">
-                      <div className="flex-1">
-                        <p className="text-[10px] uppercase tracking-wide font-semibold text-text-primary/45 mb-0.5">
-                          {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
-                        </p>
-                        <p className={`font-mono text-[13px] font-extrabold ${xW ? "text-text-primary/95" : "text-text-primary/50"}`}>
-                          {xW && "▲ "}{fmtValue(idx === 0 ? ax : bx, xKey, per90)}
-                        </p>
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-[10px] uppercase tracking-wide font-semibold text-text-primary/45 mb-0.5">
-                          {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
-                        </p>
-                        <p className={`font-mono text-[13px] font-extrabold ${yW ? "text-text-primary/95" : "text-text-primary/50"}`}>
-                          {yW && "▲ "}{fmtValue(idx === 0 ? ay : by, yKey, per90)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <circle
+                    key={p.lens_player_id}
+                    cx={X(val(p, x))}
+                    cy={Y(val(p, y))}
+                    r={narrow ? 2.6 : 3}
+                    fill={c?.colour ?? NEUTRAL_HEX}
+                    fillOpacity={dim ? 0.12 : 0.45}
+                  />
                 );
               })}
-            </div>
+            </svg>
+
+            {/* Axis text sits in HTML so it does not stretch with the SVG. */}
+            {ticks(sx).slice(0, -1).map((v) => (
+              <AxisText key={`tx${v}`} {...pct(X(v), pb + 12)} center>{tickText(x, v)}</AxisText>
+            ))}
+            {ticks(sy).map((v) => (
+              <AxisText key={`ty${v}`} {...pct(pl - 6, Y(v))} right>{tickText(y, v)}</AxisText>
+            ))}
+            <AxisText {...pct(pr - 6, Y(avgY) - 9)} right strong>{preset?.corner ?? "ABOVE AVERAGE ON BOTH"}</AxisText>
+            <AxisText {...pct(pr, VH - 6)} right strong>{`${mx.label.toUpperCase()}${suffix} →`}</AxisText>
+            <AxisText {...pct(pl + 4, 13)} strong>{`↑ ${my.label.toUpperCase()}${suffix}`}</AxisText>
+
+            {pool.map((p) => {
+              if (!standout.has(p.lens_player_id)) return null;
+              const c = clubOf(p);
+              const on = focus === p.lens_player_id;
+              const dim = club !== null && p.team_name !== club;
+              const size = on ? (narrow ? 24 : 28) : narrow ? 17 : 21;
+              const at = pct(X(val(p, x)), Y(val(p, y)));
+              return (
+                <button
+                  key={p.lens_player_id}
+                  type="button"
+                  aria-label={`${p.name}, ${p.team_name}: ${mx.label} ${fmt(x, val(p, x))}, ${my.label} ${fmt(y, val(p, y))}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSel(sel === p.lens_player_id ? null : p.lens_player_id);
+                  }}
+                  onMouseEnter={() => setHov(p.lens_player_id)}
+                  onMouseLeave={() => setHov(null)}
+                  className="absolute flex items-center justify-center rounded-full bg-bg-card transition-[opacity,box-shadow] duration-200"
+                  style={{
+                    ...at,
+                    width: size,
+                    height: size,
+                    margin: `${-size / 2}px 0 0 ${-size / 2}px`,
+                    boxShadow: on ? `0 0 0 2px ${ink(0.9)}, 0 4px 14px rgba(0,0,0,0.45)` : `0 0 0 1.5px ${c?.colour ?? NEUTRAL_HEX}`,
+                    opacity: dim ? 0.15 : focus && !on ? 0.55 : 1,
+                    zIndex: on ? 5 : 2,
+                  }}
+                >
+                  <Crest src={c?.badge ?? null} colour={c?.colour ?? NEUTRAL_HEX} size={Math.round(size * 0.72)} />
+                </button>
+              );
+            })}
+            {labels.map((l) => (
+              <span
+                key={l.p.lens_player_id}
+                className="pointer-events-none absolute z-[6] whitespace-nowrap text-[10px] font-bold leading-none @xl:text-[12px]"
+                style={{
+                  left: l.left,
+                  top: l.top,
+                  transform: l.right ? "translate(-100%,-50%)" : "translate(-20%,-50%)",
+                  color: l.p.lens_player_id === focus ? ink(1) : ink(0.82),
+                  textShadow: "0 0 3px var(--color-bg-primary), 0 0 3px var(--color-bg-primary), 0 0 4px var(--color-bg-primary)",
+                }}
+              >
+                {shortName(l.p.name)}
+              </span>
+            ))}
           </div>
-        );
-      })()}
-
-      {/* ── Compare-mode helper line (when pinned < 2) ── */}
-      {compareMode && pinnedPlayers.length < 2 && (
-        <div className="mx-5 mt-3 mb-1 rounded-[10px] border border-dashed border-text-primary/[0.08] bg-text-primary/[0.015] px-3 py-2 text-[10px] font-medium text-text-primary/45 text-center relative z-[1]">
-          {pinnedPlayers.length === 0
-            ? "Tap any two players to compare them head-to-head."
-            : `1 player pinned — pick one more to compare (currently: ${pinnedPlayers[0].name}).`}
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[12px] leading-none text-text-primary/45">
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-3 w-3 rounded-full" style={{ boxShadow: `0 0 0 1.5px ${ink(0.4)}` }} />
+              Standout players (club crest)
+            </span>
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: ink(0.35) }} />
+              Everyone else
+            </span>
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-3.5 border-t border-dashed" style={{ borderColor: ink(0.4) }} />
+              League average
+            </span>
+            {diagonal && (
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="w-3.5 border-t-[1.5px] border-dashed" style={{ borderColor: `${GOLD}0.7)` }} />
+                {diagonal.label}
+              </span>
+            )}
+          </div>
         </div>
-      )}
 
-      {/* ── Legend ── */}
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center px-5 pt-3 pb-1.5 relative z-[1]">
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
-          <div className="w-2.5 h-2.5 rounded-full bg-text-primary/50" />
-          Player (team colour)
-        </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
-          <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(var(--fs-ink-rgb),0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(var(--fs-ink-rgb),0.5)" /></svg>
-          Size = Minutes
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5 self-start">
+          {selected && (
+            <div className="flex flex-col gap-3 rounded-[10px] border border-text-primary/[0.06] bg-text-primary/[0.02] p-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="relative h-11 w-11 flex-none">
+                  {selected.cutout_url || selected.photo_url ? (
+                    <Image
+                      src={(selected.cutout_url || selected.photo_url)!}
+                      alt=""
+                      width={44}
+                      height={44}
+                      className="h-11 w-11 rounded-full object-cover object-top"
+                      style={{ background: `color-mix(in srgb, ${clubOf(selected)?.colour ?? NEUTRAL_HEX} 20%, transparent)` }}
+                    />
+                  ) : (
+                    <span className="block h-11 w-11 rounded-full" style={{ background: ink(0.06) }} />
+                  )}
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-bg-card">
+                    <Crest src={clubOf(selected)?.badge ?? null} colour={clubOf(selected)?.colour ?? NEUTRAL_HEX} size={14} />
+                  </span>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1">
+                  {selected.slug ? (
+                    <Link href={`/player/${selected.slug}`} className="truncate text-[15px] font-extrabold leading-[1.1] text-text-primary hover:underline">
+                      {selected.name}
+                    </Link>
+                  ) : (
+                    <span className="truncate text-[15px] font-extrabold leading-[1.1] text-text-primary">{selected.name}</span>
+                  )}
+                  <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/40">
+                    {selected.team_name} · {selected.position_cat} · {selected.minutes_us ?? 0}&apos;
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[x, y].map((k, i) => {
+                  const r = rankOf(selected, k);
+                  const pc = pctile(selected, k);
+                  return (
+                    <div key={`${k}${i}`} className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-text-primary/[0.03] p-2.5 dark:bg-black/30">
+                      <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/40">{metric(k).label}{suffix}</span>
+                      <span className="font-mono text-[20px] font-black leading-none text-text-primary">{fmt(k, val(selected, k))}</span>
+                      <div className="flex flex-col gap-1">
+                        <div className="h-[3px] rounded-sm" style={{ background: ink(0.08) }}>
+                          <div className="h-full rounded-sm" style={{ width: `${pc}%`, background: clubOf(selected)?.colour ?? ink(0.6) }} />
+                        </div>
+                        <span className="text-[11px] leading-none" style={{ color: r > 0 && r <= 10 ? ink(0.85) : ink(0.4) }}>
+                          {r > 0 ? `#${r} of ${pool.length} · top ${Math.max(1, 100 - pc)}%` : "Filtered out"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col gap-1 rounded-[10px] border border-text-primary/[0.05] bg-text-primary/[0.02] p-3">
+            <span className="pb-1 font-mono text-[10px] uppercase tracking-[1.3px] text-text-primary/40">
+              Top 5 · {my.label}{suffix}
+            </span>
+            {board.map((p, k) => (
+              <button
+                key={p.lens_player_id}
+                type="button"
+                onClick={() => setSel(p.lens_player_id)}
+                onMouseEnter={() => setHov(p.lens_player_id)}
+                onMouseLeave={() => setHov(null)}
+                className="grid grid-cols-[16px_20px_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 text-left transition-colors hover:bg-text-primary/[0.04]"
+                style={{ background: focus === p.lens_player_id ? ink(0.05) : undefined }}
+              >
+                <span className="font-mono text-[11px] text-text-primary/35">{k + 1}</span>
+                <Crest src={clubOf(p)?.badge ?? null} colour={clubOf(p)?.colour ?? NEUTRAL_HEX} size={18} />
+                <span className="truncate text-[12px] font-semibold leading-none text-text-primary/90">{p.name}</span>
+                <span className="font-mono text-[12px] font-extrabold text-text-primary">{fmt(y, val(p, y))}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* ── Insight bar ──
-          Bumped mb-4.5 → mb-14 (56px) to reserve space for the Shareable
-          share button / watermark at bottom-right when this scatter is
-          wrapped in <Shareable>. Other viz add pb-12 on their inner card
-          for the same purpose; here we push the insight bar up since the
-          outer wrapper uses overflow-hidden. */}
-      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-[10px] font-medium text-text-primary/60 leading-relaxed relative z-[1]">
-        {insightPlayer ? (
-          <span>
-            <strong className="text-text-primary/85 font-extrabold">{insightPlayer.name}</strong>
-            {" "}
-            ({insightPlayer.team_name ?? ""}, {insightPlayer.minutes_us ?? 0}&apos;) &mdash;{" "}
-            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">
-              {fmtValue(statValue(insightPlayer, xKey, per90), xKey, per90)}
-            </span>{" "}
-            {LABELS[xKey]}
-            {per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? "/90" : ""}
-            ,{" "}
-            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">
-              {fmtValue(statValue(insightPlayer, yKey, per90), yKey, per90)}
-            </span>{" "}
-            {LABELS[yKey]}
-            {per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? "/90" : ""}
-            .
-          </span>
-        ) : compareMode ? (
-          "Compare Mode — pin two players to see their stats head-to-head."
-        ) : (
-          "Pick a story preset, or choose your own X/Y metrics. Toggle Per 90 for rate stats. Filter by position, team or minutes."
-        )}
-      </div>
-
-      {/* Bottom accent */}
-      <div className="h-[2px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
+      {/* Footnote. The right padding and minimum height keep a clear strip
+          for the Shareable button, which sits in the card's bottom-right. */}
+      <p className="min-h-[60px] border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-[12px] leading-[1.45] text-text-primary/40 @xl:pl-[18px]">
+        Progressive carries are worked out from where a player received the ball and where his next action began. Tap a
+        crest for the player, or the plot to clear.
+      </p>
     </div>
   );
+}
+
+function AxisPicker({ label, value, onChange }: { label: string; value: Key; onChange: (v: Key) => void }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/40">{label}</span>
+      <span className="relative">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value as Key)}
+          className="w-full cursor-pointer appearance-none rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] py-[9px] pl-3 pr-8 text-[12px] font-semibold leading-tight text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30 dark:bg-black/35"
+        >
+          {METRICS.map((m) => (
+            <option key={m.key} value={m.key} className="bg-bg-card">
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={ink(0.5)} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-[11px] top-1/2 -mt-1.5" aria-hidden>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </span>
+    </label>
+  );
+}
+
+function AxisText({
+  left, top, children, center, right, strong,
+}: {
+  left: string; top: string; children: React.ReactNode; center?: boolean; right?: boolean; strong?: boolean;
+}) {
+  return (
+    <span
+      className="pointer-events-none absolute whitespace-nowrap font-mono text-[9px] leading-none"
+      style={{
+        left,
+        top,
+        transform: center ? "translate(-50%,-50%)" : right ? "translate(-100%,-50%)" : "translate(0,-50%)",
+        color: strong ? ink(0.5) : ink(0.35),
+        fontWeight: strong ? 600 : 400,
+        letterSpacing: strong ? "1px" : undefined,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function Crest({ src, colour, size }: { src: string | null; colour: string; size: number }) {
+  return src ? (
+    <Image src={src} alt="" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} />
+  ) : (
+    <span className="shrink-0 rounded-full" style={{ width: size, height: size, background: colour }} />
+  );
+}
+
+/** "Lamine Yamal" is "Yamal", "Pedri" stays: plot labels are surnames. */
+function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1 ? parts.slice(-1)[0] : name;
 }
