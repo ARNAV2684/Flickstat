@@ -922,6 +922,11 @@ def _refresh_db_caches() -> bool:
     # Order is load-bearing: floors feed mv_player_radar's WHERE clause, and
     # mv_player_role_radar derives from mv_player_radar.
     #
+    # "current clubs" (migration 0169) runs first: a player WhoScored knows
+    # but Transfermarkt has not scraped (academy call-ups) gets his club from
+    # his latest match, so his page and the scatter (which joins on it) see
+    # him. Transfermarkt stays the authority wherever it knows the player.
+    #
     # "attack routes" (migration 0165) recomputes the match page's How They
     # Attacked numbers for the last 14 days of matches plus any match still
     # missing them. It reads club_shots, so it must come after the shot
@@ -932,6 +937,7 @@ def _refresh_db_caches() -> bool:
     # passes and carries, tackles and interceptions for the home page's
     # Season Player Comparison; about 4s a league for the full season.
     steps = (
+        ("current clubs",     "refresh_current_team_from_whoscored"),
         ("percentile floors", "refresh_percentile_floors"),
         ("player radars",     "refresh_radar_caches"),
         ("team caches",       "refresh_team_caches"),
