@@ -2,7 +2,7 @@ import { difficultyStyle } from "@/components/fantasy/fpl-fixture-pill";
 import type { FplPillFixture } from "@/lib/utils/fpl-fixtures";
 import { meanDifficulty } from "@/lib/utils/fpl-stats";
 import { SectionLabel } from "./fpl-section-label";
-import { StatTip, TermTip } from "./fpl-stat-tip";
+import { TermTip } from "./fpl-stat-tip";
 
 /**
  * The next five, as tiles a thumb can read.
@@ -51,20 +51,11 @@ export function FplFixtureRun({ fixtures }: { fixtures: FplPillFixture[] }) {
                 f.difficulty == null ? "" : `, difficulty ${f.difficulty} of 5`
               }`;
           const opp = blank ? null : f.opponentShort!.toUpperCase();
+          // No bubble: gameweek, opponent and venue are printed on the tile,
+          // and the colour is the FPL difficulty every manager already reads.
           return (
-            <StatTip
-              as="li"
+            <li
               key={`${f.eventId}-${f.opponentShort ?? "blank"}-${i}`}
-              tip={{
-                term: blank ? `Gameweek ${f.eventId}` : `GW${f.eventId} · ${opp} (${f.isHome ? "H" : "A"})`,
-                body: blank
-                  ? "His club has no fixture this gameweek, so he cannot score."
-                  : `${f.isHome ? "At home to" : "Away at"} ${opp}.${
-                      f.difficulty == null
-                        ? ""
-                        : ` FPL rates it ${f.difficulty} of 5 — 1 is the easiest fixture, 5 the hardest — and the tile's colour is that rating.`
-                    }`,
-              }}
               className={`flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${difficultyStyle(f.difficulty)}`}
             >
               <span aria-hidden="true" className="font-mono text-[11px] font-semibold leading-none opacity-70">
@@ -77,7 +68,7 @@ export function FplFixtureRun({ fixtures }: { fixtures: FplPillFixture[] }) {
                 {blank ? "Blank" : f.isHome ? "H" : "A"}
               </span>
               <span className="sr-only">{text}</span>
-            </StatTip>
+            </li>
           );
         })}
       </ol>

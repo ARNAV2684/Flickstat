@@ -110,14 +110,15 @@ function HeadlineStat({
   unitBefore?: string;
   unitAfter?: string;
   sub: string;
-  tip: Tip;
+  /** Only where the label needs decoding — Price and Pts/G explain themselves. */
+  tip?: Tip;
 }) {
   return (
     // The negative margin gives the hover wash room around the figures
     // without moving them; the grid gap is wide enough that neighbours touch
     // at most.
     <StatTip tip={tip} className="-m-1.5 min-w-0 rounded-[var(--radius-badge)] p-1.5">
-      <dt className={`font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 ${TIP_CUE}`}>
+      <dt className={`font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 ${tip ? TIP_CUE : ""}`}>
         {label}
       </dt>
       <dd className="m-0 mt-1">
@@ -151,27 +152,11 @@ function Headline({ profile }: { profile: FplProfileCurrent }) {
         value={row.price.toFixed(1)}
         unitAfter="m"
         sub={row.ownership == null ? "—" : `${row.ownership.toFixed(1)}% own`}
-        tip={{
-          term: "Price",
-          body: "What he costs in FPL. It rises or falls £0.1m at a time as managers buy and sell him.",
-          note:
-            row.ownership == null
-              ? undefined
-              : `Owned by ${row.ownership.toFixed(1)}% of FPL managers.`,
-        }}
       />
       <HeadlineStat
         label="Form"
         value={row.form == null ? "—" : row.form.toFixed(1)}
         sub="30-day avg"
-        tip={{
-          term: "Form",
-          body: "FPL's own figure: his average points per match across his club's games in the last 30 days. The quickest read of who is hot right now.",
-          note:
-            row.form == null || row.points_per_game == null
-              ? undefined
-              : `${row.form.toFixed(1)} now, against ${row.points_per_game.toFixed(1)} a game across the season.`,
-        }}
       />
       <HeadlineStat
         label="Mins"
@@ -195,11 +180,6 @@ function Headline({ profile }: { profile: FplProfileCurrent }) {
         label="Pts/G"
         value={row.points_per_game == null ? "—" : row.points_per_game.toFixed(1)}
         sub={`${row.total_points} total`}
-        tip={{
-          term: "Points per game",
-          body: "His total points divided by the games he has played. Fairer than the season total, which rewards simply being available.",
-          note: `${row.total_points} points in total this season.`,
-        }}
       />
     </dl>
   );
@@ -224,7 +204,7 @@ function SignalChips({ items }: { items: Signal[] }) {
           <span aria-hidden="true" className="text-[10px]">
             {s.tone === "up" ? "▲" : "▼"}
           </span>
-          {s.label}
+          {s.tip ? <span className={TIP_CUE}>{s.label}</span> : s.label}
         </StatTip>
       ))}
     </ul>
@@ -244,7 +224,7 @@ function PositionLensBlock({ profile }: { profile: FplProfileCurrent }) {
             tip={s.tip}
             className="min-w-0 rounded-[var(--radius-badge)] bg-text-primary/[0.035] px-2.5 py-2.5 @sm:px-3"
           >
-            <dt className={`truncate font-mono text-[11px] font-bold uppercase tracking-normal text-text-primary/55 ${TIP_CUE}`}>
+            <dt className={`truncate font-mono text-[11px] font-bold uppercase tracking-normal text-text-primary/55 ${s.tip ? TIP_CUE : ""}`}>
               {s.label}
             </dt>
             <dd className="m-0">
@@ -521,7 +501,7 @@ export async function FplPanel({
               {profile.mode === "current" && (
                 <span className="font-sans text-[12px] normal-case tracking-normal text-text-primary/55 [[data-shareable-capture]_&]:hidden">
                   <span className="pointer-coarse:hidden">Hover</span>
-                  <span className="hidden pointer-coarse:inline">Tap</span> any stat to see what it means
+                  <span className="hidden pointer-coarse:inline">Tap</span> an underlined stat to see what it means
                 </span>
               )}
               <span>

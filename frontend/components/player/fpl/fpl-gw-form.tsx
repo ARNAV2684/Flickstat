@@ -6,7 +6,6 @@ import {
   RETURN_AT,
   type FormGw,
   type GwTier,
-  type Tip,
 } from "./fpl-insights";
 import { SectionLabel, TIP_CUE } from "./fpl-section-label";
 import { StatTip } from "./fpl-stat-tip";
@@ -61,26 +60,6 @@ function describe(gw: FormGw, defconHit: boolean): string {
   return defconHit ? `${base}, defensive contribution bonus` : base;
 }
 
-/** What one tile's score means, in the bucket's own words. */
-function gwTip(gw: FormGw, defconHit: boolean): Tip {
-  const tier = gwTier(gw);
-  const scored = `${gw.totalPoints} ${gw.totalPoints === 1 ? "point" : "points"} in ${gw.minutes} minutes`;
-  const body: Record<GwTier, string> = {
-    haul: `${scored} — a haul, ${HAUL_AT} or more.`,
-    return: `${scored} — a return: ${RETURN_AT} or more, beyond what turning up alone earns.`,
-    blank: `${scored} — a blank: under ${RETURN_AT}, little beyond the appearance points.`,
-    negative: `${scored} — cards or an own goal cost more than he earned.`,
-    dnp: "His club played, but he did not get on the pitch.",
-    pending:
-      "This gameweek's stats have not reached our weekly update yet. His season totals above already count it.",
-  };
-  return {
-    term: `Gameweek ${gw.round}`,
-    body: body[tier],
-    note: defconHit ? "Includes 2 points from the DefCon bonus." : undefined,
-  };
-}
-
 export function FplGwForm({
   history,
   roundsHit,
@@ -118,12 +97,12 @@ export function FplGwForm({
         {recent.map((gw) => {
           const tier = gwTier(gw);
           const paid = hit.has(gw.round);
+          // No bubble: a gameweek and its points total explain themselves,
+          // and the legend under the season strip decodes the colours.
           return (
-            <StatTip
-              as="li"
+            <li
               key={gw.round}
-              tip={gwTip(gw, paid)}
-              className={`flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${TILE[tier]}`}
+              className={`relative flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${TILE[tier]}`}
             >
               <span className="font-mono text-[11px] font-semibold leading-none opacity-70">
                 GW{gw.round}
@@ -147,7 +126,7 @@ export function FplGwForm({
                 />
               )}
               <span className="sr-only">{describe(gw, paid)}</span>
-            </StatTip>
+            </li>
           );
         })}
       </ol>

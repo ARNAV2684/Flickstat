@@ -184,8 +184,11 @@ export interface Signal {
   key: string;
   label: string;
   tone: SignalTone;
-  /** The rule behind the chip, and what it found for this player. */
-  tip: Tip;
+  /**
+   * The rule behind the chip, and what it found for this player. Only for a
+   * chip whose words need decoding: "In form" or "On penalties" says it all.
+   */
+  tip?: Tip;
 }
 
 /** A chip row longer than this stops being read and starts being skimmed. */
@@ -217,14 +220,12 @@ export function signals(profile: FplProfileCurrent): Signal[] {
         key: "nailed",
         label: `Started last ${mins.recentRounds}`,
         tone: "up",
-        tip: { term: `Started last ${mins.recentRounds}`, body: `Counts his starts across his club's last ${mins.recentRounds} gameweeks. Shown when he started every one — the first thing a pick needs is to play.` },
       });
     } else if (mins.recentStarts * 2 <= mins.recentRounds) {
       out.push({
         key: "rotation",
         label: `${mins.recentStarts} of ${mins.recentRounds} starts`,
         tone: "down",
-        tip: { term: `${mins.recentStarts} of ${mins.recentRounds} starts`, body: `Counts his starts across his club's last ${mins.recentRounds} gameweeks. Shown when he started half or fewer of them.`, note: `Started only ${mins.recentStarts} of his club's last ${mins.recentRounds} gameweeks — a rotation risk` },
       });
     }
   }
@@ -238,14 +239,12 @@ export function signals(profile: FplProfileCurrent): Signal[] {
         key: "kind-run",
         label: "Kind fixtures",
         tone: "up",
-        tip: { term: "Kind fixtures", body: "FPL rates every fixture from 1 (easiest) to 5 (hardest). Shown when his next run averages 2.5 or lower.", note: `Average FPL difficulty ${run.toFixed(1)} over the next ${row.fixtures.length}` },
       });
     } else if (run >= 3.5) {
       out.push({
         key: "tough-run",
         label: "Tough fixtures",
         tone: "down",
-        tip: { term: "Tough fixtures", body: "FPL rates every fixture from 1 (easiest) to 5 (hardest). Shown when his next run averages 3.5 or higher.", note: `Average FPL difficulty ${run.toFixed(1)} over the next ${row.fixtures.length}` },
       });
     }
   }
@@ -258,14 +257,12 @@ export function signals(profile: FplProfileCurrent): Signal[] {
         key: "form-up",
         label: "In form",
         tone: "up",
-        tip: { term: "In form", body: "His 30-day form against his own season average. Shown when form is at least 1.5 points a game higher, and 5 or more.", note: `Form ${row.form.toFixed(1)} against a season average of ${row.points_per_game.toFixed(1)} a game` },
       });
     } else if (row.form <= row.points_per_game - 1.5) {
       out.push({
         key: "form-down",
         label: "Form dipping",
         tone: "down",
-        tip: { term: "Form dipping", body: "His 30-day form against his own season average. Shown when form is 1.5 points a game or more below it.", note: `Form ${row.form.toFixed(1)} against a season average of ${row.points_per_game.toFixed(1)} a game` },
       });
     }
   }
@@ -285,7 +282,6 @@ export function signals(profile: FplProfileCurrent): Signal[] {
       key: "pens",
       label: "On penalties",
       tone: "up",
-      tip: { term: "On penalties", body: "From FPL's penalty order for his club. First choice takes them whenever he is on the pitch." },
     });
   }
 
@@ -296,7 +292,6 @@ export function signals(profile: FplProfileCurrent): Signal[] {
       key: "price",
       label: rising ? `Price up £${by}m` : `Price down £${by}m`,
       tone: rising ? "up" : "down",
-      tip: { term: rising ? `Price up £${by}m` : `Price down £${by}m`, body: "FPL prices move £0.1m at a time, pushed by managers buying and selling him.", note: `Price ${rising ? "rose" : "fell"} by £${by}m this gameweek` },
     });
   }
 
@@ -311,7 +306,8 @@ export interface LensStat {
   value: string;
   /** The evidence under the figure: the total behind a rate, the xG behind goals. */
   sub: string;
-  tip: Tip;
+  /** Only for jargon (xG, xGI, Bonus/BPS). "Goals" or "Saves" needs no bubble. */
+  tip?: Tip;
 }
 
 export interface PositionLens {
@@ -328,6 +324,7 @@ const fixed = (v: number | null | undefined, dp: number) =>
  * label saying so. The panel never prints a per-90 off two substitute
  * appearances — see `MIN_MINUTES_FOR_PER_90`. The tip says which one the
  * reader is looking at, because the label alone changes by three characters.
+ * `body` is null for a stat whose name explains itself (Saves): no tip at all.
  */
 function rateOrTotal(
   key: string,
@@ -335,7 +332,7 @@ function rateOrTotal(
   total: number | null,
   minutes: number,
   dp: number,
-  body: string,
+  body: string | null,
   sub: string,
 ): LensStat {
   const rate = perNinety(total, minutes);
@@ -345,22 +342,28 @@ function rateOrTotal(
         label: name,
         value: fixed(total, dp),
         sub: "Season total",
-        tip: {
-          term: name,
-          body,
-          note: `Shown as a season total until he has played ${MIN_MINUTES_FOR_PER_90} minutes — a per-90 off a few appearances would mislead.`,
-        },
+        tip:
+          body == null
+            ? undefined
+            : {
+                term: name,
+                body,
+                note: `Shown as a season total until he has played ${MIN_MINUTES_FOR_PER_90} minutes — a per-90 off a few appearances would mislead.`,
+              },
       }
     : {
         key,
         label: `${name} / 90`,
         value: rate.toFixed(dp),
         sub,
-        tip: {
-          term: `${name} per 90`,
-          body,
-          note: `${fixed(total, dp)} across ${minutes.toLocaleString()} minutes, scaled to a full match.`,
-        },
+        tip:
+          body == null
+            ? undefined
+            : {
+                term: `${name} per 90`,
+                body,
+                note: `${fixed(total, dp)} across ${minutes.toLocaleString()} minutes, scaled to a full match.`,
+              },
       };
 }
 
@@ -369,21 +372,13 @@ function ordinal(n: number): string {
   return `${n}${s}`;
 }
 
-function csStat(row: FplCandidate, pointsEach: number): LensStat {
+function csStat(row: FplCandidate): LensStat {
   const rate = ratio(row.clean_sheets, row.starts);
   return {
     key: "clean_sheets",
     label: "Clean sheets",
     value: String(row.clean_sheets ?? 0),
     sub: rate == null ? "No starts yet" : `${Math.round(rate * 100)}% of starts`,
-    tip: {
-      term: "Clean sheets",
-      body: `A match where his side conceded nothing while he played 60 minutes or more. Worth ${pointsEach} points at his position.`,
-      note:
-        rate == null
-          ? undefined
-          : `${row.clean_sheets ?? 0} from ${row.starts} starts — ${Math.round(rate * 100)}% of the games he started.`,
-    },
   };
 }
 
@@ -433,10 +428,10 @@ export function positionLens(profile: FplProfileCurrent): PositionLens | null {
             row.saves,
             row.minutes,
             1,
-            "Shots he stopped. FPL pays a keeper 1 point for every 3 saves in a match, so a busy keeper on a weak side can outscore one behind a good defence.",
+            null,
             `${row.saves ?? 0} saves`,
           ),
-          csStat(row, 4),
+          csStat(row),
           bonusStat(row),
         ],
       };
@@ -444,7 +439,7 @@ export function positionLens(profile: FplProfileCurrent): PositionLens | null {
       return {
         heading: "What matters for a defender",
         stats: [
-          csStat(row, 4),
+          csStat(row),
           rateOrTotal(
             "xgi",
             "xGI",
@@ -475,28 +470,12 @@ export function positionLens(profile: FplProfileCurrent): PositionLens | null {
             label: "Goals",
             value: String(row.goals),
             sub: `${fixed(row.expected_goals, 1)} xG`,
-            tip: {
-              term: "Goals",
-              body: "5 points each for a midfielder. xG underneath is how many goals his chances were worth — far above it tends not to last.",
-              note:
-                row.expected_goals == null
-                  ? undefined
-                  : `${row.goals} scored from ${row.expected_goals.toFixed(1)} expected.`,
-            },
           },
           {
             key: "assists",
             label: "Assists",
             value: String(row.assists),
             sub: `${fixed(row.expected_assists, 1)} xA`,
-            tip: {
-              term: "Assists",
-              body: "3 points each at any position. xA underneath is how many assists his passes were worth, whether or not the shot went in.",
-              note:
-                row.expected_assists == null
-                  ? undefined
-                  : `${row.assists} made from ${row.expected_assists.toFixed(1)} expected.`,
-            },
           },
         ],
       };
@@ -523,24 +502,12 @@ export function positionLens(profile: FplProfileCurrent): PositionLens | null {
               diff == null
                 ? "—"
                 : `${diff >= 0 ? "+" : "−"}${Math.abs(diff).toFixed(1)} vs xG`,
-            tip: {
-              term: "Goals",
-              body: "4 points each for a forward. The figure underneath is goals minus xG: how far his finishing is running above or below his chances. Big gaps either way tend to close.",
-              note:
-                diff == null
-                  ? undefined
-                  : `${row.goals} scored from ${row.expected_goals!.toFixed(1)} expected.`,
-            },
           },
           {
             key: "penalties",
             label: "Penalties",
             value: row.penalties_order == null ? "—" : ordinal(row.penalties_order),
             sub: row.penalties_order == null ? "Not a taker" : "In the order",
-            tip: {
-              term: "Penalties",
-              body: "His place in his club's penalty order, from FPL. 1st takes them whenever he is on the pitch; lower down only when those above are off.",
-            },
           },
         ],
       };
