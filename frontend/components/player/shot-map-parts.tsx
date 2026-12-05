@@ -54,30 +54,11 @@ export function ShotPitch({
 
   return (
     <svg
-      viewBox={`0 ${-GOAL_DEPTH - 4} ${PITCH_W} ${depth + GOAL_DEPTH + 4}`}
+      viewBox={pitchViewBox(depth)}
       className="w-full block rounded-[10px]"
       style={{ background: "#0a0a0a" }}
     >
-      <rect
-        x={GOAL_X}
-        y={-GOAL_DEPTH}
-        width={GOAL_W}
-        height={GOAL_DEPTH}
-        fill="none"
-        stroke="rgba(255,255,255,0.16)"
-        strokeWidth={2.5}
-      />
-      <line x1={0} y1={0} x2={PITCH_W} y2={0} stroke="rgba(255,255,255,0.10)" strokeWidth={1.5} />
-      <line x1={2} y1={0} x2={2} y2={depth} stroke="rgba(255,255,255,0.06)" />
-      <line x1={PITCH_W - 2} y1={0} x2={PITCH_W - 2} y2={depth} stroke="rgba(255,255,255,0.06)" />
-      <rect x={PA_X} y={0} width={PA_W} height={PA_D} fill="none" stroke="rgba(255,255,255,0.08)" />
-      <rect x={SY_X} y={0} width={SY_W} height={SY_D} fill="none" stroke="rgba(255,255,255,0.08)" />
-      <circle cx={PITCH_W / 2} cy={PEN_SPOT} r={2.5} fill="rgba(255,255,255,0.12)" />
-      <path
-        d={`M ${PITCH_W / 2 - ARC_R * 0.8} ${PA_D} A ${ARC_R} ${ARC_R} 0 0 0 ${PITCH_W / 2 + ARC_R * 0.8} ${PA_D}`}
-        fill="none"
-        stroke="rgba(255,255,255,0.08)"
-      />
+      <PitchLines depth={depth} />
 
       {zoneRects?.map((r, i) => (
         <rect
@@ -124,6 +105,43 @@ export function ShotPitch({
         />
       )}
     </svg>
+  );
+}
+
+/** viewBox for the cropped upright pitch: the net above y = 0, `depth` below. */
+export function pitchViewBox(depth: number): string {
+  return `0 ${-GOAL_DEPTH - 4} ${PITCH_W} ${depth + GOAL_DEPTH + 4}`;
+}
+
+/**
+ * Markings of the cropped upright pitch — goal, goal line, touchlines, boxes,
+ * spot and arc. Shared by the shot map and the goalkeeper save map so the two
+ * pitches are drawn identically.
+ */
+export function PitchLines({ depth }: { depth: number }) {
+  return (
+    <>
+      <rect
+        x={GOAL_X}
+        y={-GOAL_DEPTH}
+        width={GOAL_W}
+        height={GOAL_DEPTH}
+        fill="none"
+        stroke="rgba(255,255,255,0.16)"
+        strokeWidth={2.5}
+      />
+      <line x1={0} y1={0} x2={PITCH_W} y2={0} stroke="rgba(255,255,255,0.10)" strokeWidth={1.5} />
+      <line x1={2} y1={0} x2={2} y2={depth} stroke="rgba(255,255,255,0.06)" />
+      <line x1={PITCH_W - 2} y1={0} x2={PITCH_W - 2} y2={depth} stroke="rgba(255,255,255,0.06)" />
+      <rect x={PA_X} y={0} width={PA_W} height={PA_D} fill="none" stroke="rgba(255,255,255,0.08)" />
+      <rect x={SY_X} y={0} width={SY_W} height={SY_D} fill="none" stroke="rgba(255,255,255,0.08)" />
+      <circle cx={PITCH_W / 2} cy={PEN_SPOT} r={2.5} fill="rgba(255,255,255,0.12)" />
+      <path
+        d={`M ${PITCH_W / 2 - ARC_R * 0.8} ${PA_D} A ${ARC_R} ${ARC_R} 0 0 0 ${PITCH_W / 2 + ARC_R * 0.8} ${PA_D}`}
+        fill="none"
+        stroke="rgba(255,255,255,0.08)"
+      />
+    </>
   );
 }
 
@@ -305,7 +323,14 @@ export function ZoneRows({ model }: { model: ShotMapModel }) {
 }
 
 /* ─── Season <select> — native, so the popup is the OS list ─── */
-export function SeasonSelect({ model, id }: { model: ShotMapModel; id: string }) {
+export function SeasonSelect({
+  model,
+  id,
+}: {
+  /** Only the season fields — the save map passes its own model here. */
+  model: Pick<ShotMapModel, "season" | "seasons" | "setSeason" | "setMatchSel" | "clearSelection">;
+  id: string;
+}) {
   const { season, seasons, setSeason, setMatchSel, clearSelection } = model;
   if (seasons.length <= 1) return null;
 
@@ -424,7 +449,14 @@ export function FilterPills({ model }: { model: ShotMapModel }) {
 }
 
 /* ─── Match chips ─── */
-export function MatchChips({ model }: { model: ShotMapModel }) {
+export function MatchChips({
+  model,
+}: {
+  model: Pick<
+    ShotMapModel,
+    "matchOptions" | "matchSel" | "setMatchSel" | "clearSelection" | "neutralVenue" | "accent"
+  >;
+}) {
   const { matchOptions, matchSel, setMatchSel, clearSelection, neutralVenue, accent } = model;
 
   return (
@@ -486,7 +518,11 @@ export function MatchChips({ model }: { model: ShotMapModel }) {
 }
 
 /* ─── Clear-match pill ─── */
-export function ClearMatch({ model }: { model: ShotMapModel }) {
+export function ClearMatch({
+  model,
+}: {
+  model: Pick<ShotMapModel, "accent" | "setMatchSel" | "clearSelection">;
+}) {
   const { accent, setMatchSel, clearSelection } = model;
 
   return (

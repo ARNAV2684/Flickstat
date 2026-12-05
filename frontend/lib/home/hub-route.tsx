@@ -143,21 +143,44 @@ export function HubRoute({
  * that has to wait for the server doesn't flash an unthemed wordmark in the
  * gap.
  *
- * There is no page instance yet, so nothing to register and no server
- * answer to fall back on. The league is the one being switched TO -- the
- * root's optimistic selection -- or, on a cold load straight into the loading
- * state, the slug in the URL. The registry is the root's last-known list,
- * which outlives the page that registered it for exactly this.
+ * There is no page instance yet, so nothing to register. The league is the
+ * one being switched TO -- the root's optimistic selection -- or, on a cold
+ * load straight into the loading state, the slug in the URL, or else the
+ * `league` the server passes (the home page's fallback, whose URL names
+ * none). The registry is the root's last-known list, which outlives the page
+ * that registered it for exactly this; before any page has registered, it is
+ * the server's `competitions`, when given.
  */
-export function HubLoadingScope({ children }: { children: React.ReactNode }) {
+export function HubLoadingScope({
+  league,
+  competitions,
+  children,
+}: {
+  /** The server's league, for a loading state whose URL names none (`/`). */
+  league?: LeagueId;
+  /** getCompetitions() output, for a cold load where the root has no
+   *  registry yet. */
+  competitions?: Competition[];
+  children: React.ReactNode;
+}) {
   const chrome = useHubChrome();
   const params = useParams<{ competition?: string }>();
   const fromUrl =
     params?.competition && isLeagueId(params.competition)
       ? params.competition
       : undefined;
-  const routeLeague = chrome?.selected ?? fromUrl ?? DEFAULT_LEAGUE;
-  const leagues = chrome?.leagues ?? NO_LEAGUES;
+  const routeLeague = chrome?.selected ?? fromUrl ?? league ?? DEFAULT_LEAGUE;
+  const fromServer = useMemo(
+    () =>
+      competitions
+        ? competitions
+            .map(toLeagueMeta)
+            .filter((l): l is LeagueMeta => l !== null)
+        : NO_LEAGUES,
+    [competitions],
+  );
+  // The root's list starts EMPTY, not null, so `??` would never fall through.
+  const leagues = chrome?.leagues.length ? chrome.leagues : fromServer;
 
   const value = useMemo(
     () => ({ routeLeague, leagues }),

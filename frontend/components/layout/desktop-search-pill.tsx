@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { SearchModal } from "@/components/search/search-modal";
+import { getRecentCache } from "@/components/search/recent-searches";
 import type { SearchRowItem } from "@/components/search/search-result-row";
 
 const noopSubscribe = () => () => {};
@@ -16,6 +17,12 @@ const isApplePlatform = () =>
  *
  * `suggestions` is the modal's curated empty state, resolved on the server
  * (see components/layout/desktop-search.tsx).
+ *
+ * The visitor's recents start loading when the pill mounts, rather than when
+ * the modal opens; the modal remounts on every open, and loading there meant
+ * a server round trip before Recent could appear. The load itself is a
+ * module-level singleton (getRecentCache), so extra renders or a second pill
+ * instance never send a second request.
  */
 export function DesktopSearchPill({
   suggestions,
@@ -32,6 +39,12 @@ export function DesktopSearchPill({
     isApplePlatform,
     () => false,
   );
+
+  // Warm the recents as soon as the pill is on screen. An effect (commit
+  // time, browser only), and idempotent: the first call starts the one load.
+  useEffect(() => {
+    getRecentCache();
+  }, []);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

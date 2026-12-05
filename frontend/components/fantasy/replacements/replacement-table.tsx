@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
-import {
-  loadFplReplacementPage,
-  type FplReplacementRequest,
-} from "@/lib/actions/fpl-replacements";
-import type { FplCandidate, FplCandidatePage } from "@/lib/queries/fpl-team";
+import { Fragment, useMemo, useState } from "react";
+import type { FplCandidate } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import {
-  REPLACEMENT_PAGE_SIZE,
-  type ReplacementBand,
+  DEFAULT_REPLACEMENT_SORT,
+  REPLACEMENT_BATCH_SIZE,
   type ReplacementSort,
 } from "@/lib/utils/fpl-replacements";
+import {
+  compareSuggestedOrder,
+  overBudgetBy,
+  suggestGroup,
+  type SuggestGroup,
+} from "@/lib/utils/fpl-suggest";
 import {
   COLUMN_GROUPS,
   REPLACEMENT_COLUMNS,
@@ -21,24 +23,22 @@ import {
 } from "./columns";
 
 /**
- * The replacement table: twenty candidates at a time, every column sortable.
+ * The replacement table: the WHOLE band in memory, 25 rows drawn at a time,
+ * every column sortable — with no request behind any of it.
  *
- * IT FETCHES NOW, AND THAT IS THE 0124 CHANGE. It used to receive every
- * candidate for the position — sixty to a hundred rows, each carrying two
- * full-season trend series — and do all of its work in memory: sort with a
- * `useMemo`, slice to fifty, reveal the rest on a click. Now it receives one
- * page and asks `loadFplReplacementPage` for the next one when the reader asks
- * for it.
+ * IT HOLDS EVERY ROW NOW, AND THAT REVERSES 0124 FOR THIS TABLE. Between 0124
+ * and `/api/fantasy/player-replace` it held one page of twenty and asked the
+ * server for the next page, and for every re-sort, because a client holding
+ * twenty of eighty rows cannot order the eighty. It now receives the whole
+ * band in one response, so both questions are answered here: the sort is a
+ * `useMemo` over every row, and "show more" draws the next 25 of an array that
+ * is already in hand. The top of an xG sort is the real top, because nothing is
+ * left unfetched.
  *
- *
- * WHY THE SORT WENT TO THE SERVER WITH THE PAGING.
- *
- * The two are one decision. A client holding twenty of eighty rows cannot
- * order the eighty: sorting what it has by xG puts the best xG among THOSE
- * twenty on top and leaves the actual leader unfetched on page four. So the
- * order is a parameter of the request, the RPC applies it before the limit,
- * and a header click costs a round trip. That is the price of not lying about
- * the top of the list.
+ * THE SORT MATCHES THE RPC'S, CLAUSE FOR CLAUSE: the column's own `value`
+ * accessor, nulls LAST in BOTH directions, then total points (best first),
+ * price (cheapest first) and name. Same tie-break as the SQL in 0124, so the
+ * order a reader saw under server sorting is the order they see now.
  *
  * SORTING IS STILL WINDOWS-EXPLORER SORTING. Click a header, the table orders
  * by it, best end first. Click the same one again, it reverses. TWO states,
@@ -53,28 +53,22 @@ import {
  * the data, so nothing is hidden by this.
  *
  *
- * NOTHING LOADS UNTIL IT IS ASKED FOR.
+ * NOTHING MORE IS DRAWN UNTIL IT IS ASKED FOR.
  *
- * No scroll sentinel, no IntersectionObserver, no prefetch of page two in the
- * background: rows are requested when the button under the table is clicked,
- * and never otherwise. Reaching the bottom of a list is something people do by
- * accident on the way somewhere else; clicking a button is not.
- *
- * THE ROWS ON SCREEN SURVIVE THE WAIT. A re-sort keeps the previous page
- * visible under `aria-busy` until the new one lands, which reads as the table
- * updating rather than as the page reloading — the same choice the section
- * above makes for the same reason. A failed request keeps them too, and says
- * so underneath: throwing away rows the reader was reading is the one thing a
- * failure must not do.
+ * No scroll sentinel, no IntersectionObserver: the next 25 rows appear when the
+ * button under the table is clicked, and never otherwise. Reaching the bottom
+ * of a list is something people do by accident on the way somewhere else;
+ * clicking a button is not. A re-sort goes back to the first 25 — row 60 of a
+ * points sort has nothing to do with row 60 of a price sort.
  *
  *
  * THE PINNED BASELINE ROW IS THE POINT OF THE WHOLE TABLE.
  *
  * The player being replaced sits at the top, under a heavier rule, and never
- * moves when the sort changes — he is fetched by id (see `fetchBaseline`),
- * separately from the page, precisely so that paging can never lose him. Every
- * column below him is then a comparison rather than a list: the reason to sort
- * by xG is to see who beats HIS xG.
+ * moves when the sort changes — he arrives beside the band rather than in it,
+ * so no order and no batch can lose him. Every column below him is then a
+ * comparison rather than a list: the reason to sort by xG is to see who beats
+ * HIS xG.
  *
  *
  * TWO STICKY COLUMNS, LEFT AND RIGHT.
@@ -137,13 +131,53 @@ function CompareCell({
   outgoingSlug,
   candidateSlug,
   candidateName,
+  row,
+  onCompare,
+  comparing,
 }: {
   outgoingSlug: string | null;
   candidateSlug: string | null;
   candidateName: string;
+  row: FplCandidate;
+  /** Set in the workspace: compare in place (head-to-head card), no link. */
+  onCompare?: (row: FplCandidate) => void;
+  comparing: boolean;
 }) {
   const base =
     "inline-flex h-7 items-center rounded-[7px] border px-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors motion-reduce:transition-none";
+
+  if (onCompare) {
+    // A FOURTH FROM ONE CLUB IS SHOWN BUT CANNOT BE ACTED ON (§10: shown, and
+    // marked). Disabled with the reason in its title, never removed — a row
+    // missing its action reads as a rendering fault.
+    if (row.isClubBlocked) {
+      return (
+        <button
+          type="button"
+          disabled
+          title={`You already have three ${row.club} players. He would be your 4th.`}
+          className={`${base} cursor-not-allowed border-text-primary/[0.06] text-text-primary/35 max-lg:min-h-11 max-lg:px-3`}
+        >
+          Blocked
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => onCompare(row)}
+        aria-pressed={comparing}
+        aria-label={`Compare ${candidateName} with your player`}
+        className={`${base} cursor-pointer max-lg:min-h-11 max-lg:px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
+          comparing
+            ? "border-orange-500 bg-orange-500 text-greys-950"
+            : "border-text-primary/15 text-text-primary/70 hover:border-orange-300 hover:text-text-primary dark:hover:border-orange-500/60"
+        }`}
+      >
+        {comparing ? "Comparing" : "Compare"}
+      </button>
+    );
+  }
 
   if (!outgoingSlug || !candidateSlug) {
     return (
@@ -173,7 +207,15 @@ function clubEdge(hex: string | null): string | undefined {
   return lightenIfVisible(hex);
 }
 
-function IdentityCell({ row }: { row: FplCandidate }) {
+function IdentityCell({
+  row,
+  budget,
+}: {
+  row: FplCandidate;
+  /** When set, a row priced above it says by how much. */
+  budget?: number;
+}) {
+  const over = budget === undefined ? 0 : overBudgetBy(row, budget);
   return (
     <div className="flex items-center gap-2">
       {/* CLUB COLOUR AS AN EDGE, NOT A ROW WASH. Fifteen washes worked on a
@@ -217,9 +259,14 @@ function IdentityCell({ row }: { row: FplCandidate }) {
           {row.isClubBlocked && (
             <span
               title={`You already have three players from ${row.club}. A fourth is not allowed.`}
-              className="ml-1 text-result-loss"
+              className="ml-1 text-red-700 dark:text-result-loss"
             >
-              · 3 max
+              · would be 4th
+            </span>
+          )}
+          {over > 0 && (
+            <span className="ml-1 normal-case tracking-normal text-text-primary/60">
+              · needs +£{over.toFixed(1)}m
             </span>
           )}
         </span>
@@ -251,102 +298,195 @@ const ORDERED_COLUMNS: ReplacementColumn[] = COLUMN_GROUPS.flatMap((group) =>
   REPLACEMENT_COLUMNS.filter((c) => c.group === group.key),
 );
 
+/** Group key → its band label. */
+const GROUP_LABEL = new Map<string, string>(
+  COLUMN_GROUPS.map((g) => [g.key, g.label]),
+);
+
+/** Column lookup for the sort, built once. */
+const COLUMNS_BY_KEY = new Map(REPLACEMENT_COLUMNS.map((c) => [c.key, c]));
+
+/**
+ * The group band above the headers: consecutive columns of one group share a
+ * cell. Built once — every column is always shown, so it never changes.
+ */
+const BANDS: { key: string; label: string; span: number }[] = (() => {
+  const out: { key: string; label: string; span: number }[] = [];
+  for (const column of ORDERED_COLUMNS) {
+    const last = out[out.length - 1];
+    if (last && last.key === column.group) last.span += 1;
+    else
+      out.push({
+        key: column.group,
+        label: GROUP_LABEL.get(column.group) ?? column.group,
+        span: 1,
+      });
+  }
+  return out;
+})();
+
+/**
+ * A `value` as something comparable, or null.
+ *
+ * `numeric` columns arrive from PostgREST as strings often enough that
+ * `lib/queries/fpl.ts` carries a helper for it, so a numeric-looking string is
+ * compared as a number — "10.5" must not sort before "9.0". NaN is treated as
+ * missing, which puts it last with the nulls rather than wherever `<` decides.
+ */
+function sortable(value: number | string | null): number | string | null {
+  if (value === null) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : trimmed;
+}
+
+function compareValues(a: number | string, b: number | string): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a).localeCompare(String(b));
+}
+
+/**
+ * The full order, mirroring the RPC's `order by` in 0124:
+ *
+ *   <key> <dir> NULLS LAST, total_points DESC, price ASC, web_name ASC
+ *
+ * NULLS LAST IN BOTH DIRECTIONS is the clause that matters: a player with no
+ * xG recorded must never top an xG sort, whichever way it is pointing. The
+ * tie-break makes the order total, so two renders of the same sort never
+ * disagree about who is twenty-fifth — the batch boundary depends on that.
+ */
+/**
+ * THE DEFAULT ORDER IS "SUGGESTED", NOT A COLUMN.
+ *
+ * Every player in the position who can replace him is listed — never only the
+ * top few — with the "Suggested in" picks (the composite in
+ * `lib/utils/fpl-suggest.ts`) ranked first, then everyone else who can be
+ * bought, then those ruled out or over the club limit. Clicking any column
+ * header re-sorts the whole list by that column and drops the grouping; the
+ * "Suggested" control restores it. The score itself is never shown.
+ */
+const SUGGESTED_SORT: ReplacementSort = { key: "suggested", direction: "desc" };
+
+function sortRows(
+  rows: FplCandidate[],
+  sort: ReplacementSort,
+  budget?: number,
+): FplCandidate[] {
+  if (sort.key === SUGGESTED_SORT.key) {
+    return [...rows].sort(
+      (a, b) =>
+        compareSuggestedOrder(a, b, budget) ||
+        (b.total_points ?? 0) - (a.total_points ?? 0) ||
+        a.price - b.price ||
+        a.web_name.localeCompare(b.web_name),
+    );
+  }
+
+  const column =
+    COLUMNS_BY_KEY.get(sort.key) ?? COLUMNS_BY_KEY.get(DEFAULT_REPLACEMENT_SORT.key);
+  const sign = sort.direction === "asc" ? 1 : -1;
+
+  // Each value read once, not once per comparison: `value` can walk a
+  // 38-point trend series, and a sort calls the comparator n·log n times.
+  const keyed = rows.map((row) => ({
+    row,
+    key: column ? sortable(column.value(row)) : null,
+  }));
+
+  keyed.sort((x, y) => {
+    if (x.key !== y.key) {
+      if (x.key === null) return 1;
+      if (y.key === null) return -1;
+      const primary = compareValues(x.key, y.key);
+      if (primary !== 0) return primary * sign;
+    }
+    return (
+      (y.row.total_points ?? 0) - (x.row.total_points ?? 0) ||
+      x.row.price - y.row.price ||
+      x.row.web_name.localeCompare(y.row.web_name)
+    );
+  });
+
+  return keyed.map((k) => k.row);
+}
+
 export function FplReplacementTable({
-  page,
-  band,
-  request,
+  rows,
   outgoingRow,
   outgoingSlug,
   caption,
+  groupLabels,
+  budget,
+  onCompare,
+  comparingId = null,
+  resetKey,
 }: {
-  /** The first page, rendered on the server. Later ones are fetched here. */
-  page: FplCandidatePage;
-  /** Which of the two tables this is — half of what a later page asks for. */
-  band: ReplacementBand;
-  /** The other half: which player, which gameweek, which reach step. */
-  request: FplReplacementRequest;
+  /** The WHOLE band, in the RPC's default order. Sorted and batched here. */
+  rows: FplCandidate[];
   /** The pinned baseline. Null only if the ingest lost him mid-render. */
   outgoingRow: FplCandidate | null;
   outgoingSlug: string | null;
   /** Describes the table for screen readers — the band's own heading. */
   caption: string;
+  /**
+   * Divider labels for the three "Suggested" groups (see `suggestGroup`).
+   * Omitted for the stretch band, which keeps the suggested ORDER but has no
+   * "can be bought" block to divide — every row there needs more money.
+   */
+  groupLabels?: readonly [string, string, string];
+  /**
+   * The manager's budget, when the rows include players above it (the
+   * workspace merges the stretch band in). Over-budget rows then fall into
+   * the last group and say by how much.
+   */
+  budget?: number;
+  /** Compare in place rather than linking to /compare. The workspace's. */
+  onCompare?: (row: FplCandidate) => void;
+  /** The row currently being compared, for its pressed state. */
+  comparingId?: number | null;
+  /**
+   * When this changes, the sort and paging go back to the default. Defaults
+   * to the rows themselves — right for a band, wrong for a list the reader is
+   * FILTERING, where every keystroke is a new array and resetting the sort on
+   * each one would undo the column they just clicked.
+   */
+  resetKey?: unknown;
 }) {
-  const [rows, setRows] = useState<FplCandidate[]>(page.rows);
-  // THE ORDER `rows` ARE ACTUALLY IN, which is not the same as the order that
-  // has been asked for. A header click is a round trip that can fail, and a
-  // header showing "sorted by xG" over rows still in points order is a table
-  // lying about itself. `pendingSort` is what is in flight; it is what the
-  // headers show while it is, and it is dropped rather than kept on a failure,
-  // so the arrow snaps back to the order the reader is actually looking at.
-  const [sort, setSort] = useState<ReplacementSort>(page.sort);
-  const [pendingSort, setPendingSort] = useState<ReplacementSort | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [sort, setSort] = useState<ReplacementSort>(SUGGESTED_SORT);
+  const [visible, setVisible] = useState(REPLACEMENT_BATCH_SIZE);
 
-  // BACK TO THE SERVER'S FIRST PAGE WHEN THE SECTION FETCHES A NEW ONE. A new
-  // `page` object means a new selection, gameweek or reach step — a different
-  // list of players — and carrying sixty loaded rows of the last player onto
-  // it would show somebody else's replacements under his name.
+  // BACK TO THE DEFAULT ORDER AND THE FIRST BATCH WHEN THE ROWS CHANGE. New
+  // rows mean a new selection, gameweek or reach step — a different list of
+  // players — and opening it at row 75 of the last player's xG sort would be
+  // somebody else's view of somebody else's list.
   //
   // Adjusted during render rather than in an effect, which is the documented
-  // way to reset state on a prop change: React re-runs this component before
-  // committing, so the new list's first paint is already its first page. An
-  // effect would paint the previous rows once first.
-  const [pageSeen, setPageSeen] = useState(page);
-  if (page !== pageSeen) {
-    setPageSeen(page);
-    setRows(page.rows);
-    setSort(page.sort);
-    setPendingSort(null);
-    setStatus("idle");
+  // way to reset state on a prop change: the new list's first paint is
+  // already its first batch. An effect would paint the old state over it once.
+  const reset = resetKey === undefined ? rows : resetKey;
+  const [resetSeen, setResetSeen] = useState<unknown>(reset);
+  if (reset !== resetSeen) {
+    setResetSeen(reset);
+    setSort(SUGGESTED_SORT);
+    setVisible(REPLACEMENT_BATCH_SIZE);
   }
+  const isSuggested = sort.key === SUGGESTED_SORT.key;
 
-  // A Server Action cannot be aborted, so staleness is handled on arrival:
-  // three fast header clicks leave three calls in flight and only the last
-  // one's rows may land. Without this the slowest response wins and the table
-  // ends up in an order no header is showing as active.
-  const latestRequest = useRef(0);
-
-  const columnsByKey = useMemo(
-    () => new Map(REPLACEMENT_COLUMNS.map((c) => [c.key, c])),
-    [],
+  const sorted = useMemo(
+    () => sortRows(rows, sort, budget),
+    [rows, sort, budget],
   );
 
-  async function fetchPage(nextSort: ReplacementSort, offset: number) {
-    const token = ++latestRequest.current;
-    setStatus("loading");
-
-    const result = await loadFplReplacementPage({
-      request,
-      band,
-      sort: nextSort,
-      offset,
-    }).catch(() => ({ state: "unavailable" }) as const);
-
-    if (token !== latestRequest.current) return;
-
-    if (result.state !== "ok") {
-      setPendingSort(null);
-      setStatus("error");
-      return;
-    }
-
-    setStatus("idle");
-    setPendingSort(null);
-    setSort(result.page.sort);
-    setRows((current) =>
-      // APPEND FOR A LOAD-MORE, REPLACE FOR A RE-SORT — the offset says which.
-      // The dedupe is not paranoia: a price change between two requests can
-      // move a player across the band boundary, and a row rendered twice with
-      // the same key is a React error rather than a cosmetic one.
-      offset === 0
-        ? result.page.rows
-        : dedupe([...current, ...result.page.rows]),
-    );
-  }
+  // EVERY COLUMN, ALWAYS — the whole registry in group order, as the table
+  // drew it before the workspace's lenses cut it to seven. On a phone the
+  // middle scrolls sideways; the hint above the table says so.
+  const columns = ORDERED_COLUMNS;
+  const bands = BANDS;
 
   function toggleSort(column: ReplacementColumn) {
-    const current = pendingSort ?? sort;
-    const next: ReplacementSort =
+    setSort((current) =>
       current.key === column.key
         ? {
             key: column.key,
@@ -357,23 +497,18 @@ export function FplReplacementTable({
           {
             key: column.key,
             direction: column.higherIsBetter === false ? "asc" : "desc",
-          };
-
-    // Back to the top of the list: page four of a points sort has nothing to
-    // do with page four of a price sort, and keeping the offset would open the
-    // new order somewhere in its middle.
-    setPendingSort(next);
-    void fetchPage(next, 0);
+          },
+    );
+    // Back to the top of the list: row 60 of a points sort has nothing to do
+    // with row 60 of a price sort.
+    setVisible(REPLACEMENT_BATCH_SIZE);
   }
 
-  const total = pageSeen.total;
-  const hidden = Math.max(0, total - rows.length);
-  const nextPage = Math.min(REPLACEMENT_PAGE_SIZE, hidden);
-  // What the headers show: the requested order while one is in flight, the
-  // real one the rest of the time.
-  const shownSort = pendingSort ?? sort;
-  const sortedColumn = columnsByKey.get(shownSort.key);
-  const isLoading = status === "loading";
+  const total = sorted.length;
+  const shownRows = sorted.slice(0, visible);
+  const hidden = Math.max(0, total - shownRows.length);
+  const nextBatch = Math.min(REPLACEMENT_BATCH_SIZE, hidden);
+  const sortedColumn = COLUMNS_BY_KEY.get(sort.key);
 
   return (
     <div>
@@ -381,22 +516,63 @@ export function FplReplacementTable({
           announcement, so they get one. Polite, not assertive: this is
           confirmation, not an alert. */}
       <p className="sr-only" aria-live="polite">
-        {sortedColumn
-          ? `Sorted by ${sortedColumn.title}, ${
-              shownSort.direction === "desc" ? "highest" : "lowest"
-            } first.`
-          : ""}{" "}
-        {isLoading ? "Loading." : `Showing ${rows.length} of ${total}.`}
+        {isSuggested
+          ? "Suggested players first, then everyone else in the position."
+          : sortedColumn
+            ? `Sorted by ${sortedColumn.title}, ${
+                sort.direction === "desc" ? "highest" : "lowest"
+              } first.`
+            : ""}{" "}
+        {`Showing ${shownRows.length} of ${total}.`}
       </p>
+
+      {/* The way back to the default order once a column has been clicked.
+          A real control rather than a column: "suggested" has no value to
+          show, only an order. */}
+      <div className="mb-2 flex items-center gap-2">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+          Order
+        </span>
+        <button
+          type="button"
+          aria-pressed={isSuggested}
+          onClick={() => {
+            setSort(SUGGESTED_SORT);
+            setVisible(REPLACEMENT_BATCH_SIZE);
+          }}
+          className={`cursor-pointer rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+            isSuggested
+              ? "border-orange-500 bg-orange-500 text-greys-950"
+              : "border-text-primary/15 text-text-primary/60 hover:text-text-primary"
+          }`}
+        >
+          Suggested first
+        </button>
+        {!isSuggested && sortedColumn && (
+          <span className="text-[12px] text-text-primary/55">
+            or by {sortedColumn.title.toLowerCase()} — click a header to change
+          </span>
+        )}
+      </div>
+
+      {/* SAY, ON PHONES ONLY, THAT THE TABLE SCROLLS SIDEWAYS. Thirty-odd
+          columns with the player pinned left: nothing on screen says the
+          middle moves, and a reader who does not discover it sees four
+          columns and concludes we show less than FPL does. Restored from the
+          pre-workspace band, where it was the mobile flow's highest risk. */}
+      {total > 0 && (
+        <p
+          aria-hidden="true"
+          className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/55 lg:hidden"
+        >
+          <span>Scroll the table sideways for every stat</span>
+          <span>&rarr;</span>
+        </p>
+      )}
 
       {/* THE ONLY HORIZONTAL SCROLLER ON THE PAGE. The body never scrolls
           sideways; this container does. */}
-      <div
-        aria-busy={isLoading}
-        className={`overflow-x-auto rounded-[12px] border border-text-primary/[0.07] bg-text-primary/[0.012] transition-opacity duration-150 motion-reduce:transition-none ${
-          isLoading ? "opacity-60" : ""
-        }`}
-      >
+      <div className="overflow-x-auto rounded-[12px] border border-text-primary/[0.07] bg-text-primary/[0.012]">
         <table className="w-full border-collapse text-[12px] font-mono tabular-nums">
           <caption className="sr-only">{caption}</caption>
 
@@ -407,15 +583,11 @@ export function FplReplacementTable({
                 header is noise. */}
             <tr aria-hidden="true">
               <th className={`sticky left-0 z-20 ${STICKY_CELL}`} />
-              {COLUMN_GROUPS.map((group) => {
-                const span = REPLACEMENT_COLUMNS.filter(
-                  (c) => c.group === group.key,
-                ).length;
-                if (span === 0) return null;
+              {bands.map((group, i) => {
                 return (
                   <th
-                    key={group.key}
-                    colSpan={span}
+                    key={`${group.key}-${i}`}
+                    colSpan={group.span}
                     className="border-b border-l border-text-primary/[0.06] px-2 pb-1 pt-2 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary/30"
                   >
                     {group.label}
@@ -433,8 +605,8 @@ export function FplReplacementTable({
                 Player
               </th>
 
-              {ORDERED_COLUMNS.map((column) => {
-                const active = shownSort.key === column.key;
+              {columns.map((column) => {
+                const active = sort.key === column.key;
                 return (
                   <th
                     key={column.key}
@@ -443,7 +615,7 @@ export function FplReplacementTable({
                     // active column gets a direction; the rest are "none".
                     aria-sort={
                       active
-                        ? shownSort.direction === "asc"
+                        ? sort.direction === "asc"
                           ? "ascending"
                           : "descending"
                         : "none"
@@ -455,22 +627,18 @@ export function FplReplacementTable({
                     {/* A REAL BUTTON, not a div with an onClick. Keyboard
                         activation, focus and the announced role all come free,
                         and the whole header is the hit target rather than the
-                        arrow. Disabled while a fetch is out: a second sort
-                        queued behind the first only produces a table whose
-                        order the reader did not watch happen. */}
+                        arrow. Never disabled: the sort is in memory, so there
+                        is no request for a second click to queue behind. */}
                     <button
                       type="button"
                       onClick={() => toggleSort(column)}
-                      disabled={isLoading}
                       title={`${column.title} — click to sort`}
-                      className={`inline-flex w-full items-center rounded-[4px] text-[11px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-wait motion-reduce:transition-none ${
-                        isLoading ? "" : "cursor-pointer"
-                      } ${
+                      className={`inline-flex w-full cursor-pointer items-center rounded-[4px] text-[11px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
                         column.align === "right" ? "justify-end" : "justify-start"
                       } ${active ? "text-orange-500" : "text-text-primary/45"}`}
                     >
                       {column.label}
-                      {active && <SortArrow direction={shownSort.direction} />}
+                      {active && <SortArrow direction={sort.direction} />}
                     </button>
                   </th>
                 );
@@ -500,7 +668,7 @@ export function FplReplacementTable({
                     <IdentityCell row={outgoingRow} />
                   </div>
                 </th>
-                {ORDERED_COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <Cell key={column.key} column={column} row={outgoingRow} />
                 ))}
                 <td
@@ -515,9 +683,36 @@ export function FplReplacementTable({
               </tr>
             )}
 
-            {rows.map((row) => (
+            {shownRows.map((row, i) => {
+              // A divider before the first row of each "Suggested" group, only
+              // while that order is on. Computed per drawn row, so a group that
+              // starts in the next batch gets its divider when it appears.
+              const group: SuggestGroup | null =
+                isSuggested && groupLabels ? suggestGroup(row, budget) : null;
+              const previous =
+                group !== null && i > 0 ? suggestGroup(shownRows[i - 1], budget) : null;
+              const divider =
+                group !== null && (i === 0 || previous !== group)
+                  ? groupLabels![group]
+                  : null;
+              return (
+              <Fragment key={row.fpl_element_id}>
+              {divider && (
+                <tr>
+                  <th
+                    scope="rowgroup"
+                    colSpan={columns.length + 2}
+                    className={`px-3 pb-1.5 pt-3 text-left font-mono text-[11px] font-bold uppercase tracking-[1.5px] ${
+                      group === 0
+                        ? "text-orange-500"
+                        : "text-text-primary/55"
+                    }`}
+                  >
+                    <span className="sticky left-3">{divider}</span>
+                  </th>
+                </tr>
+              )}
               <tr
-                key={row.fpl_element_id}
                 /* Hover changes BACKGROUND ONLY — never size or weight. A row
                    that grows on hover in a table this dense moves the reader's
                    eye line and shifts every row below it. */
@@ -529,9 +724,9 @@ export function FplReplacementTable({
                   scope="row"
                   className={`sticky left-0 z-10 px-3 py-1.5 text-left font-normal ${STICKY_CELL}`}
                 >
-                  <IdentityCell row={row} />
+                  <IdentityCell row={row} budget={budget} />
                 </th>
-                {ORDERED_COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <Cell key={column.key} column={column} row={row} />
                 ))}
                 <td
@@ -541,54 +736,33 @@ export function FplReplacementTable({
                     outgoingSlug={outgoingSlug}
                     candidateSlug={row.slug}
                     candidateName={row.web_name}
+                    row={row}
+                    onCompare={onCompare}
+                    comparing={comparingId === row.fpl_element_id}
                   />
                 </td>
               </tr>
-            ))}
+              </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {status === "error" && (
-        <p
-          role="status"
-          className="mt-2 rounded-[10px] border border-result-loss/25 bg-result-loss/[0.06] px-3 py-2 text-[12.5px] text-text-primary/60"
-        >
-          That didn&apos;t load — the rows above are still the ones we fetched.
-          Try the button again.
-        </p>
-      )}
-
       {hidden > 0 && (
         <button
           type="button"
-          // ONE PAGE PER CLICK, never "the rest". Someone who wants everything
-          // clicks four times; someone who wanted a look at row twenty-one is
-          // not handed eighty rows to scroll past to reach the reach band
-          // below. The count in the label says how far the click goes, and the
-          // offset is what we hold rather than a page number — the two agree
-          // only while nothing has failed, and this one is always right.
-          onClick={() => void fetchPage(sort, rows.length)}
-          disabled={isLoading}
-          className={`mt-2 w-full rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-text-primary/55 transition-colors duration-150 hover:border-text-primary/20 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-wait motion-reduce:transition-none ${
-            isLoading ? "" : "cursor-pointer"
-          }`}
+          // ONE BATCH PER CLICK, never "the rest". Someone who wants everything
+          // clicks a few times; someone who wanted a look at row twenty-six is
+          // not handed a hundred rows to scroll past to reach the reach band
+          // below. The count in the label says how far the click goes. No
+          // request behind it — the rows are already here.
+          onClick={() => setVisible((v) => v + REPLACEMENT_BATCH_SIZE)}
+          className="mt-2 w-full cursor-pointer rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-text-primary/55 transition-colors duration-150 hover:border-text-primary/20 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
         >
-          {isLoading
-            ? "Loading…"
-            : `Load ${nextPage} more — ${rows.length} of ${total} shown`}
+          {`Show ${nextBatch} more — ${shownRows.length} of ${total} shown`}
         </button>
       )}
     </div>
   );
-}
-
-/** First occurrence of each element id wins. See the note at the call site. */
-function dedupe(rows: FplCandidate[]): FplCandidate[] {
-  const seen = new Set<number>();
-  return rows.filter((row) => {
-    if (seen.has(row.fpl_element_id)) return false;
-    seen.add(row.fpl_element_id);
-    return true;
-  });
 }

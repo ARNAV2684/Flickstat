@@ -175,18 +175,114 @@ function ChipTile({ chip, isActive }: { chip: FplChipState; isActive: boolean })
   );
 }
 
+/**
+ * The desktop left aside's version: the CURRENT half only, one line per chip.
+ *
+ * THE OTHER HALF IS LEFT OUT ON PURPOSE. In a 220px column the question is
+ * "what can I still play", and that is only ever about the half you are in —
+ * the other half's four chips are either spent history or not yet open. The
+ * full rail still renders both on a phone.
+ *
+ * Same states and same words as the tiles (`statusNote`), so the two surfaces
+ * cannot describe one chip two ways. Still `<li>`s, never buttons.
+ */
+function ChipList({
+  chips,
+  activeChip,
+  gameweek,
+}: {
+  chips: FplChipState[];
+  activeChip: string | null;
+  gameweek: number;
+}) {
+  // The half containing the viewed gameweek; the first half before GW1 data.
+  const half: 1 | 2 =
+    chips.find(
+      (c) => c.half === 2 && gameweek >= c.startEvent && gameweek <= c.stopEvent,
+    ) !== undefined
+      ? 2
+      : 1;
+  const inHalf = chips.filter((c) => c.half === half);
+  if (inHalf.length === 0) return null;
+
+  return (
+    <section
+      aria-label="Chips"
+      className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
+    >
+      <h2 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        Chips · {halfLabel(half)}
+      </h2>
+      <ul className="mt-1">
+        {inHalf.map((chip) => {
+          const look = LOOKS[chip.name] ?? FALLBACK_LOOK;
+          const { Icon } = look;
+          const isActive =
+            chip.name === activeChip &&
+            chip.status === "used" &&
+            chip.usedInEvent === gameweek;
+          const available = chip.status === "available";
+          return (
+            <li
+              key={chip.chipId}
+              title={`${chip.label} · ${halfLabel(chip.half)} · GW${chip.startEvent}–${chip.stopEvent}`}
+              className="flex items-center gap-2.5 border-t border-text-primary/[0.05] py-2 first:border-t-0"
+            >
+              <Icon
+                aria-hidden="true"
+                className={`size-4 shrink-0 ${
+                  isActive || available ? look.glyph : "text-text-primary/35"
+                }`}
+                strokeWidth={2.25}
+              />
+              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary/90">
+                {chip.label}
+              </span>
+              <span
+                className={`shrink-0 font-mono text-[12px] tabular-nums ${
+                  isActive
+                    ? "font-bold text-orange-700 dark:text-orange-400"
+                    : available
+                      ? "text-emerald-700 dark:text-result-win"
+                      : "text-text-primary/50"
+                }`}
+              >
+                {isActive
+                  ? "Active"
+                  : chip.status === "available"
+                    ? `Until GW${chip.stopEvent}`
+                    : chip.status === "used"
+                      ? `Played GW${chip.usedInEvent}`
+                      : chip.status === "upcoming"
+                        ? `From GW${chip.startEvent}`
+                        : `Expired GW${chip.stopEvent}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function FplChipRail({
   chips,
   activeChip,
   gameweek,
+  variant = "rail",
 }: {
   chips: FplChipState[];
   /** The chip switched on for the gameweek being viewed, if any. */
   activeChip: string | null;
   /** The gameweek being viewed — what "active" is matched against. */
   gameweek: number;
+  /** `"list"` is the desktop left aside's one-line-per-chip card. */
+  variant?: "rail" | "list";
 }) {
   if (chips.length === 0) return null;
+  if (variant === "list") {
+    return <ChipList chips={chips} activeChip={activeChip} gameweek={gameweek} />;
+  }
 
   // Grouped by half so the rail reads as two sets of four rather than eight
   // things in a line — which is what it is, and is why "used" can sit next to

@@ -33,12 +33,23 @@ import { FplCardSelect } from "./replacements/fpl-card-select";
  * band can change height without dragging the eleven down with it.
  */
 
-/** Fractions of the field's height, goal line (0) to halfway (1). */
+/**
+ * Fractions of the field's height, goal line (0) to halfway (1).
+ *
+ * TIED TO `PITCH_H` IN `fpl-pitch.tsx`. The field runs from the goal line at
+ * y=15 to the bottom of the grass at y=406 (391 units). Rows are 98 units
+ * apart (0.2506 of that) for a card ~87 tall on desktop and up to ~94 on a
+ * phone (17% wide, 16:9.4 photo, then name, points band and fixtures). The
+ * keeper's card starts just under the goal line and the strikers' ends on the
+ * halfway line. These were 83.6 units apart, the mock's rows, until the points
+ * moved from a badge on the photo back to a band (November 2026) and the card
+ * grew by 14 units.
+ */
 const ROW_DEPTH: Record<string, number> = {
-  GKP: 0.07,
-  DEF: 0.31,
-  MID: 0.57,
-  FWD: 0.83,
+  GKP: 0.125,
+  DEF: 0.376,
+  MID: 0.627,
+  FWD: 0.877,
 };
 
 const ROW_ORDER = ["GKP", "DEF", "MID", "FWD"] as const;
@@ -51,8 +62,12 @@ function rowTop(position: string): number {
 
 /* ── Row geometry ── all values are % of the pitch BOX's width ── */
 
-/** The card size every row wants. Bigger only makes a lone striker a poster. */
-const MAX_CARD = 19;
+/**
+ * The card size every row wants — the mock's 17%. It was 19, and a 19% card
+ * is too tall for the row gaps. A row of five fits at 17%
+ * as well (its `fit` is 17.8), so every row is now exactly the same size.
+ */
+const MAX_CARD = 17;
 /** The closest two neighbours may sit. Air, not margin. */
 const GUTTER = 1.2;
 /** Breathing room inside the touchline, so a card never sits on the paint. */
@@ -239,13 +254,54 @@ export function FplSquadBench({
   /** False (the default) leaves each card a link to the player's page. */
   selectable?: boolean;
 }) {
+  // SUB ORDER, NOT JUST POSITION (FANTASY_UI_UX.md §11). The order is the
+  // information this row carries: the first slot is always the reserve keeper,
+  // and the outfield three come on in this order. The position stays beside
+  // the ordinal because the cards themselves do not show it.
+  //
+  // COMMENTED OUT WITH THE PILL BELOW (November 2026) — these only fed it.
+  // Restore both together.
+  // const ORDINAL = ["1st", "2nd", "3rd", "4th"];
+  // // FPL always puts the reserve keeper first; guarded anyway so an odd payload
+  // // cannot print "0th".
+  // const offset = bench[0]?.position_short === "GKP" ? 1 : 0;
+  // const ordinalFor = (i: number) => ORDINAL[i - offset] ?? "";
+  // const subLabel = (p: FplSquadPlayer, i: number) =>
+  //   p.position_short === "GKP" && i === 0
+  //     ? "Sub GK"
+  //     : `${ordinalFor(i)} · ${p.position_short}`;
+
   return (
-    <div className="flex h-full items-center justify-around gap-[1%] px-[2%]">
+    // 17.9% of the band is 17% of the pitch — the same width as a card on the
+    // grass, as in the mock, so the bench does not read as a different object.
+    //
+    // BOTTOM-ALIGNED, so the slack in the band sits above the cards — under
+    // the "Bench" sign that straddles the band's top edge (see `FplPitch`).
+    <div className="flex h-full items-end justify-around pb-[0.4%]">
       {bench.map((p) => (
-        <div key={p.fpl_element_id} className="flex w-[21%] flex-col items-center gap-[0.35em]">
-          <span className="font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase tracking-[0.12em] text-text-primary/35">
-            {p.position_short}
+        <div key={p.fpl_element_id} className="relative w-[17.9%]">
+          {/* The sub-order pill over the top of each bench card's photo,
+              commented out on request (November 2026). To restore it, put the
+              `i` back in the map's arguments and uncomment the helpers above.
+
+          <span
+            // JUST INSIDE THE CARD'S TOP EDGE: the pitch's bench band has
+            // no room for a row of labels above the cards, and a label riding
+            // higher (the mock's) runs into the "Bench" sign beside it.
+            //
+            // 12px from a 570px pitch up — the house floor, which the
+            // `cqw` size (7.7px at a 550px pitch) used to break. Below that the
+            // pitch is a phone's and scales as before; see fpl-player-card.tsx.
+            className="absolute left-1/2 top-0 z-30 -translate-x-1/2 -translate-y-[15%] whitespace-nowrap rounded-full border border-text-primary/[0.12] bg-bg-elevated px-[0.6em] font-mono text-[clamp(6px,1.4cqw,9.5px)] font-bold uppercase leading-[1.45] tracking-[0.12em] text-text-primary/55 @min-[570px]:text-[12px] @min-[570px]:tracking-[0.06em] @min-[570px]:text-text-primary/70"
+            title={
+              i === 0 && p.position_short === "GKP"
+                ? "Only replaces your goalkeeper"
+                : `Comes on ${ordinalFor(i)} if a starter plays no minutes`
+            }
+          >
+            {subLabel(p, i)}
           </span>
+          */}
           <Card player={p} showPoints={showPoints} selectable={selectable} />
         </div>
       ))}

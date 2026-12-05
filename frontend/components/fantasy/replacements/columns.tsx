@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import { meanDifficulty, netMovement } from "@/lib/utils/fpl-stats";
+import { formatNetTransfers, netTransfers } from "@/lib/utils/fpl-suggest";
 import { DASH, num, priceDelta } from "../cells";
 import { FplFixturePill } from "../fpl-fixture-pill";
 import { FplTrendLine } from "./trend-line";
@@ -224,6 +225,26 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
         : r.transfers_out_event.toLocaleString(),
     higherIsBetter: false,
   },
+  // DERIVED COLUMNS — this one and the three below. Computed from fields the
+  // row already carries, so there is no SQL key behind them: they sort in
+  // memory only, which is every sort since the table started holding the
+  // whole band (see replacement-table.tsx).
+  {
+    key: "net_transfers_event",
+    label: "Net GW",
+    title: "Transfers in minus transfers out, this gameweek",
+    group: "ownership",
+    align: "right",
+    value: (r) =>
+      r.transfers_in_event == null && r.transfers_out_event == null
+        ? null
+        : netTransfers(r),
+    render: (r) =>
+      r.transfers_in_event == null && r.transfers_out_event == null
+        ? DASH
+        : formatNetTransfers(netTransfers(r)),
+    higherIsBetter: true,
+  },
 
   // ── Returns ──
   {
@@ -292,6 +313,28 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
     align: "right",
     value: (r) => r.bps,
     render: (r) => num(r.bps),
+    higherIsBetter: true,
+  },
+  {
+    key: "gw_points",
+    label: "GW",
+    title: "Points in the gameweek being viewed (live, with projected bonus)",
+    group: "returns",
+    align: "right",
+    // Null before the first kick-off or during a live-feed outage — a dash,
+    // never a misleading 0. See `FplCandidate.gw_points`.
+    value: (r) => r.gw_points,
+    render: (r) => num(r.gw_points),
+    higherIsBetter: true,
+  },
+  {
+    key: "points_per_million",
+    label: "Pts/£m",
+    title: "Season points per £1m of current price",
+    group: "returns",
+    align: "right",
+    value: (r) => (r.price > 0 ? r.total_points / r.price : null),
+    render: (r) => (r.price > 0 ? (r.total_points / r.price).toFixed(1) : DASH),
     higherIsBetter: true,
   },
 
@@ -446,6 +489,19 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
   },
 
   // ── Fixtures ──
+  {
+    key: "fixture_avg",
+    label: "Fix avg",
+    title: "Average FPL difficulty over the next five gameweeks (1 easiest, 5 hardest)",
+    group: "fixtures",
+    align: "right",
+    value: (r) => meanDifficulty(r.fixtures),
+    render: (r) => {
+      const avg = meanDifficulty(r.fixtures);
+      return avg == null ? DASH : avg.toFixed(1);
+    },
+    higherIsBetter: false,
+  },
   {
     key: "fixtures",
     label: "Next 5",

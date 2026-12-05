@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { FplPreviewCard } from "./fpl-preview-card";
 import { useFplSelection } from "./selection-context";
 
 /**
@@ -56,16 +57,21 @@ export function FplCardSelect({
   playerName: string;
   children: ReactNode;
 }) {
-  const { selectedElementId, toggle } = useFplSelection();
+  const { selectedElementId, toggle, compare, hover } = useFplSelection();
 
   const isSelected = selectedElementId === elementId;
   // Nothing recedes until something is chosen. Dimming fourteen cards on first
   // load, before the reader has done anything, reads as a rendering fault.
   const isDimmed = selectedElementId !== null && !isSelected;
+  // A hovered suggestion wins over the pinned comparison, so moving along the
+  // rail's avatars previews each one, and leaving them falls back to it.
+  const preview = isSelected ? (hover ?? compare) : null;
 
-  const label = isSelected
-    ? `${playerName} — selected. Choose again to clear.`
-    : `Show ${playerName}'s stats`;
+  const label = preview
+    ? `${playerName} — selected. Previewing ${preview.web_name} in his slot. Choose again to clear.`
+    : isSelected
+      ? `${playerName} — selected. Choose again to clear.`
+      : `Show ${playerName}'s stats`;
 
   return (
     <button
@@ -77,11 +83,15 @@ export function FplCardSelect({
       // than a link, and "the current item in a set" no longer describes it —
       // there is no set of pages to be current within.
       aria-pressed={isSelected}
-      className={`group block w-full cursor-pointer rounded-[0.55em] text-left transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
-        isSelected ? "ring-2 ring-orange-500" : ""
+      className={`group relative block w-full cursor-pointer rounded-[0.55em] text-left transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+        isSelected && !preview ? "ring-2 ring-orange-500" : ""
       } ${isDimmed ? "opacity-55 hover:opacity-100" : ""}`}
     >
-      {children}
+      {/* The real card stays in the flow while a preview sits over it, so the
+          slot keeps its exact size. `invisible`, not removed: removing it
+          would let the preview decide the height. */}
+      <span className={`block ${preview ? "invisible" : ""}`}>{children}</span>
+      {preview && <FplPreviewCard key={preview.fpl_element_id} candidate={preview} />}
     </button>
   );
 }

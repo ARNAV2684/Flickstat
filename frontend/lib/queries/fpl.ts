@@ -460,6 +460,25 @@ export interface FplCandidateRow extends FplSquadPlayerRow {
   price_series: FplTrendPoint[];
   /** Same span. `v` is a manager COUNT, not a percentage — see 0121. */
   ownership_series: FplTrendPoint[];
+
+  // ── "Suggested in" inputs (migration 0154) ──────────────────────────────
+  // Combined into one score by `lib/utils/fpl-suggest.ts`. OPTIONAL because a
+  // deploy can land before the migration is applied; every reader treats a
+  // missing field exactly like null ("not ranked").
+  /**
+   * Total points over the three most recent rounds up to the viewed gameweek,
+   * from the WEEKLY history sweep — can trail the live game by up to a week.
+   */
+  points_last3?: number | null;
+  /**
+   * Percentile, 0–1, within the WHOLE position (ignoring price) among players
+   * with 90+ minutes this season. Null for everyone under that bar.
+   */
+  pct_net_transfers?: number | string | null;
+  pct_form?: number | string | null;
+  pct_points_last3?: number | string | null;
+  /** Null as well when no gameweek in the next three exists (end of season). */
+  pct_fixtures_next3?: number | string | null;
 }
 
 /**
@@ -652,4 +671,62 @@ async function _getFplChipsCached(): Promise<FplChipDefinition[]> {
  */
 export async function getFplChips(): Promise<FplChipDefinition[]> {
   return safeFallback(() => _getFplChipsCached(), [], "getFplChips");
+}
+
+// ─── defensive contribution points ──────────────────────────────────────────
+
+/**
+ * A player's defensive-contribution POINTS this season, up to a gameweek.
+ *
+ * `defensive_contribution` on a candidate row is the raw count of actions; a
+ * manager wants the points those actions earned — 2 for every match he reached
+ * the threshold (10 for a defender, 12 otherwise). `get_fpl_player_defcon`
+ * (0133, season-scoped in 0150) works that out per match from history.
+ */
+export interface FplDefconPoints {
+  /** 10 for DEF, 12 for MID/FWD. */
+  threshold: number;
+  /** Matches that paid. */
+  hits: number;
+  /** `2 * hits`. */
+  points: number;
+}
+
+async function _getFplDefconPointsCached(
+  fplCode: number,
+  toRound: number | null,
+): Promise<FplDefconPoints | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("fpl");
+
+  // Keyed on fpl_code, NEVER the element id — the element id returns an empty
+  // set rather than an error (0130, 0133).
+  const { data, error } = await supabase.rpc("get_fpl_player_defcon", {
+    p_fpl_codes: [fplCode],
+    p_to_round: toRound,
+  });
+  if (error) throw new Error(`getFplDefconPoints RPC failed: ${error.message}`);
+
+  const row = (data ?? [])[0] as
+    | { threshold: number; hits: number; points: number }
+    | undefined;
+  return row
+    ? { threshold: row.threshold, hits: row.hits, points: row.points }
+    : null;
+}
+
+/**
+ * Null for a goalkeeper (the category does not exist for them — 0133 returns
+ * no row) and for a player with no history yet. Both render as a dash.
+ */
+export async function getFplDefconPoints(
+  fplCode: number,
+  toRound: number | null,
+): Promise<FplDefconPoints | null> {
+  return safeFallback(
+    () => _getFplDefconPointsCached(fplCode, toRound),
+    null,
+    "getFplDefconPoints",
+  );
 }

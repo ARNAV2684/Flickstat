@@ -62,11 +62,11 @@ import { fplFlag, type FplFlagLevel } from "./fpl-squad-signals";
    surface in light mode and a near-black one in dark, and the same alpha does
    not read the same on both — the dark card needs more to register at all.
    Same technique as the pitch's `--fpl-bench`. */
-const CLUB_WASH =
+export const CLUB_WASH =
   "[--fpl-club-a1:0.42] [--fpl-club-a2:0.15] dark:[--fpl-club-a1:0.60] dark:[--fpl-club-a2:0.22]";
 
 /** `#RRGGBB` → `"239 1 7"`, for `rgb(var(--x) / <alpha>)`. Null-safe. */
-function rgbTriple(hex: string | null): string | null {
+export function rgbTriple(hex: string | null): string | null {
   if (!hex) return null;
   const h = hex.replace(/^#/, "");
   const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
@@ -98,8 +98,15 @@ const FLAG_CLASS =
   "absolute right-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full px-1.5 font-mono text-[12px] font-black leading-none tabular-nums text-greys-950 ring-1 ring-bg-card";
 
 /**
- * What this player has scored, as a solid band between the name and the
- * fixtures.
+ * What this player has scored, as a full-width band between the name and the
+ * fixture strip.
+ *
+ * A BAND AGAIN, NOT A BADGE (November 2026). For a while the score sat as a
+ * small badge on the photo's bottom-right corner, after the 10:11 pitch in
+ * `docs/design/fantasy-sharp-mock.html`. It was moved back to a band on
+ * request: a corner badge competed with the photo and read as decoration, and
+ * the score is the number a manager scans the pitch for. The reasoning below
+ * was written for the band and applies to it as-is.
  *
  * IN FPL'S OWN LIVERY — `--color-epl-green` under `--color-epl-purple`. This is
  * the only place on the card that uses those two, and that exclusivity is the
@@ -168,15 +175,21 @@ const FLAG_CLASS =
  * counted, and rendering a bench full of zeroes would say the wrong thing.
  */
 /* ── The band's geometry ──
-   SHARED BY BOTH STATES, AND THAT IS THE POINT. Every dimension that decides
-   the band's height lives here, so the scored band and the pending one cannot
-   drift apart. When they were separate, a player yet to kick off rendered no
-   band at all and his card came out shorter than his neighbours' — which on a
-   pitch of fifteen shows up as a ragged row, not as a missing score. Only
-   colour differs between the two; if you add padding or change the type size,
-   do it here or the raggedness comes straight back. */
+   SHARED BY BOTH STATES, so a scored card and a pending one are the same height
+   and a pitch row never goes ragged mid-gameweek. Edge to edge, matching the
+   fixture strip's full-bleed geometry directly below it. The TEXT is fixed
+   pixels, like the armband and the flag, for their reason: sized off the
+   card's `cqw` root it would fall under the house 12px floor on a small pitch.
+   A band has the card's whole width to sit in, so unlike the old corner badge
+   it never has to shrink below that.
+
+   THE PITCH IS SIZED AROUND THIS BAND. `fpl-pitch.tsx` (PITCH_H, BAND_H) and
+   `fpl-squad-layout.tsx` (ROW_DEPTH) leave room for it, so a taller band needs
+   those changed too. On a narrow pitch (a phone's) the fixed 12px is already a
+   bigger share of the card, so the padding halves there to keep the card
+   inside its row gap. */
 const BAND_BASE =
-  "flex w-full items-center justify-center py-[0.4em] font-mono text-[1em] font-black leading-none tabular-nums";
+  "flex w-full items-center justify-center py-[0.3em] @max-[470px]:py-[0.15em] font-mono text-[12px] font-black leading-none tabular-nums";
 
 function PointsBand({ player }: { player: FplSquadPlayer }) {
   const live = player.live;
@@ -190,14 +203,14 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
   // "he plays on Monday" when something looks wrong.
   if (!live || !player.hasKickedOff) {
     return (
-      <div
+      <span
         title={live ? "Match hasn't kicked off" : "No score from FPL yet"}
-        className={`${BAND_BASE} bg-text-primary/[0.05] text-text-primary/30`}
+        className={`${BAND_BASE} bg-text-primary/[0.06] text-text-primary/45`}
       >
         {/* The em dash matches `fpl-fixture-pill`'s blank-gameweek cell — one
             "nothing here" glyph on one card. The tooltip carries which. */}
         —
-      </div>
+      </span>
     );
   }
 
@@ -212,12 +225,7 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
     .join(", ");
 
   return (
-    // FULL-BLEED, so the band is squared off against the card's own edges and
-    // needs no radius of its own — the card clips it (`overflow-hidden`), which
-    // is also what stops it poking out of the rounded corners. No wrapper and
-    // no horizontal padding: any inset here would leave a sliver of card either
-    // side and turn the rectangle back into a floating chip.
-    <div
+    <span
       title={
         !live.played
           ? "Yet to play"
@@ -232,15 +240,14 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
               .filter(Boolean)
               .join(" · ")
       }
+      // The projected ring is INSET: the card clips its overflow, so an outer
+      // ring on a full-bleed band would be cut off at both edges.
       className={`${BAND_BASE} bg-epl-green text-epl-purple ${
-        // `ring-inset`, because a band flush to the card edge has no room for
-        // an outward ring — it would be clipped on both sides and read as two
-        // stray marks rather than an outline.
         projected ? "ring-1 ring-inset ring-orange-500" : ""
       }`}
     >
       {total}
-    </div>
+    </span>
   );
 }
 
@@ -312,7 +319,10 @@ export function FplPlayerCard({
   const card = (
     <div
       // The one size everything else is derived from.
-      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 text-[clamp(7px,1.9cqw,12.5px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
+      // From a 570px pitch up (the desktop team page) the floor is the house
+      // 12px: `1.9cqw` was 10.45px at the old 550px pitch. Below 570 the pitch
+      // is a phone's or a thumbnail's and keeps scaling down with it.
+      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 text-[clamp(7px,1.9cqw,12.5px)] @min-[570px]:text-[clamp(12px,2.1cqw,14px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
       style={club ? ({ "--fpl-club": club } as CSSProperties) : undefined}
     >
       {club && (
@@ -333,7 +343,7 @@ export function FplPlayerCard({
         <div
           // The grey only appears where there is no club colour to sit on —
           // over the wash it would mute the very thing it is there to show.
-          className={`relative flex aspect-5/4 w-full items-end justify-center overflow-hidden ${
+          className={`relative flex aspect-[16/9.4] w-full items-end justify-center overflow-hidden @max-[470px]:aspect-[16/11] ${
             club ? "" : "bg-text-primary/[0.05]"
           }`}
         >

@@ -737,7 +737,15 @@ export function OverlayPanel({
           zIndex: panelZ,
           ...(side === "bottom" ? { height } : { width }),
         }}
-        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-transform duration-220 ease-out motion-reduce:transition-none pb-[env(safe-area-inset-bottom)] ${
+        // HEIGHT IS TRANSITIONED ALONGSIDE THE TRANSFORM, so a consumer that
+        // swaps `height` (the dossier sheet's half ↔ full) gets the same 220ms
+        // ease as the slide in, both ways, instead of a snap. It has to be
+        // height and not a translate over a fixed-height panel: the sheet's
+        // footer is pinned to the panel's bottom edge, and a translated
+        // full-height panel would push it off-screen at half height. Bottom-
+        // anchored, so it grows upward. The drag handler's `transition: none`
+        // is cleared on release, so this comes back with it.
+        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-[transform,height] duration-220 ease-out motion-reduce:transition-none pb-[env(safe-area-inset-bottom)] ${
           entered ? opened : closed
         } ${className}`}
       >

@@ -3,33 +3,24 @@
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
-import type { FplReplacements } from "@/lib/queries/fpl-team";
-import type { FplTeamParams } from "@/lib/utils/fpl-replacements";
-import { FplStretchStepToggle } from "./stretch-step-toggle";
+import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
 
 /**
  * The replacement tables, as a drawer over the squad — Act 3 of the mobile
  * flow.
  *
- * IT HOSTS THE REAL `FplReplacementPanel`, UNCHANGED IN SUBSTANCE. The table
- * inside it is already `overflow-x-auto` with a sticky player column on the
- * left and a sticky action column on the right, and it already pins the
- * outgoing player above the candidates — which is exactly the third screenshot
- * this flow was drawn from. §0.2 of FPL_MOBILE_TEAM_FLOW_PLAN.md is the
- * finding that saved a card-list rewrite; do not start one before this has
- * been used on a phone (§9.1).
+ * ITS BODY IS THE DESKTOP WORKSPACE'S RIGHT PANE (`variant="drawer"`), since
+ * Phase 5 of the revamp: search, club and stretch in one toolbar, and one
+ * table where over-budget players sort into the last group. The table shows
+ * every metric, grouped, and scrolls sideways inside its own container — the
+ * player pinned left, and a one-line hint above it saying the middle moves.
  *
- * WHAT CHANGES IS CHROME, NOT ROWS:
+ * WHAT THIS FILE OWNS IS CHROME:
  *
  *   · a sticky header with a way back, because a full-height drawer with no
  *     visible exit is the one thing people report as "stuck"
- *   · the BUDGET moves up here. On desktop it is a right-aligned block beside
- *     the heading; on a phone that block is below the fold, and the budget is
+ *   · the BUDGET, pinned there so it survives every scroll position — it is
  *     the number that makes the list underneath mean anything
- *   · the REACH TOGGLE moves up here too. On desktop it sits between the two
- *     bands because it separates "can afford" from "would reach" — on a phone
- *     that is a full table's scroll away from where the reader forms the
- *     thought, so it goes where the budget is
  *
  * CLOSING RETURNS TO THE SHEET, WHICH IS STILL OPEN UNDERNEATH. That is the
  * whole reason the sheet does not unmount when this opens, and the reason this
@@ -37,29 +28,24 @@ import { FplStretchStepToggle } from "./stretch-step-toggle";
  * the rows stay in `FplReplacementsSection`'s state, so pressing the sheet's
  * button again re-opens this with the table already populated.
  *
- * IT DOES NOT FETCH, AND MUST NOT LEARN TO. `FplReplacementsSection` owns the
- * request, the staleness key and all four outcomes, and hands the finished
- * markup down as `children`. A drawer with its own fetch is how two surfaces
- * end up disagreeing about whether a request failed.
+ * IT DOES NOT FETCH. The body arrives as `children` and reads the shared
+ * caches itself; the header is handed the affordable result it shows.
  */
 export function FplReplacementsDrawer({
   open,
   onClose,
   replacements,
-  params,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   /**
-   * The loaded result, or null while the first page is still in flight or the
+   * The affordable band's result, or null while it is still in flight or the
    * read failed. The header degrades to just "Replacements" rather than
    * holding the drawer shut until it arrives — the skeleton underneath is
    * already saying that something is coming.
    */
-  replacements: FplReplacements | null;
-  /** Carried through to the reach toggle's links, so `?gw=` survives a step. */
-  params: FplTeamParams;
+  replacements: FplAffordableReplacements | null;
   children: ReactNode;
 }) {
   const outgoing = replacements?.outgoing ?? null;
@@ -134,17 +120,9 @@ export function FplReplacementsDrawer({
           )}
         </div>
 
-        {/* The reach control, on the row under the title. Hidden until there is
-            a result, because "+0.1 / +0.2 / +0.5" above a skeleton is a control
-            over nothing. */}
-        {replacements && (
-          <div className="mt-2 pl-1">
-            <FplStretchStepToggle
-              params={params}
-              active={replacements.stretchStep}
-            />
-          </div>
-        )}
+        {/* NO REACH CONTROL UP HERE ANY MORE. The body is the workspace's
+            right pane, whose toolbar carries the stretch control (with Exact)
+            beside search and club — one place for every filter. */}
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4">

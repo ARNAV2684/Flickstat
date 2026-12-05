@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { fplTeamHref, parseStretchStep } from "@/lib/utils/fpl-replacements";
 
 /**
  * Move between gameweeks: a step back, a step forward, and a jump to any one.
@@ -86,10 +88,12 @@ function Step({
   direction,
   target,
   disabled,
+  hrefFor,
 }: {
   direction: "prev" | "next";
   target: number;
   disabled: boolean;
+  hrefFor: (gw: number) => string;
 }) {
   const label = direction === "prev" ? "Previous gameweek" : "Next gameweek";
 
@@ -103,7 +107,7 @@ function Step({
 
   return (
     <Link
-      href={`?gw=${target}`}
+      href={hrefFor(target)}
       scroll={false}
       aria-label={label}
       title={`Gameweek ${target}`}
@@ -126,6 +130,15 @@ export function FplGameweekSwitcher({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
+  // THROUGH `fplTeamHref`, SO `?st=` SURVIVES A GAMEWEEK STEP. A bare
+  // `?gw=N` replaces the whole query and quietly reset the reach toggle every
+  // time the reader moved a week. Safe to read here: this renders inside the
+  // squad's Suspense boundary, which `useSearchParams` requires.
+  const searchParams = useSearchParams();
+  const rawStretch = searchParams.get("st");
+  const stretch = rawStretch === null ? null : parseStretchStep(rawStretch);
+  const hrefFor = (gw: number) => fplTeamHref({ st: stretch }, { gw });
+
   // Dismissal, the two ways a menu is expected to close. Bound only while
   // open, so the page carries no idle listeners.
   useEffect(() => {
@@ -135,7 +148,11 @@ export function FplGameweekSwitcher({
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      // Marked handled, so the rail's comparison (which listens on window and
+      // skips handled keys) does not close on the same press.
+      e.preventDefault();
+      setOpen(false);
     }
 
     document.addEventListener("mousedown", onPointerDown);
@@ -163,6 +180,7 @@ export function FplGameweekSwitcher({
           direction="prev"
           target={current - 1}
           disabled={current <= FIRST_GAMEWEEK}
+          hrefFor={hrefFor}
         />
 
         <button
@@ -180,6 +198,7 @@ export function FplGameweekSwitcher({
           direction="next"
           target={current + 1}
           disabled={current >= latest}
+          hrefFor={hrefFor}
         />
       </div>
 
@@ -213,14 +232,14 @@ export function FplGameweekSwitcher({
               return (
                 <Link
                   key={gw}
-                  href={`?gw=${gw}`}
+                  href={hrefFor(gw)}
                   scroll={false}
                   role="menuitem"
                   onClick={() => setOpen(false)}
                   aria-current={isCurrent ? "true" : undefined}
                   className={`flex h-8 items-center justify-center rounded-[8px] font-mono text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
                     isCurrent
-                      ? "bg-orange-500 text-[#1A1819]"
+                      ? "bg-orange-500 text-greys-950"
                       : "text-text-primary/70 hover:bg-text-primary/[0.06] hover:text-text-primary"
                   }`}
                 >

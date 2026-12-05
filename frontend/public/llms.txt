@@ -6,7 +6,7 @@
 > metrics) computed in-house, not just standard box-score numbers. It also hosts
 > an archived Premier League 2025/26 season with the same depth of analysis.
 
-Data is sourced from Transfermarkt, WhoScored, Understat, TheSportsDB, and a live
+Data is sourced from Transfermarkt, WhoScored, Understat, BSD, TheSportsDB, and a live
 match-event feed during the tournament. Numbers on player/team/match pages are
 computed from that raw event data (e.g. progressive passes, PPDA, defensive
 actions), not copied from a single upstream provider — treat per-player and

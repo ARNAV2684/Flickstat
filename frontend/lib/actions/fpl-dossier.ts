@@ -11,9 +11,9 @@ import {
 /**
  * The "About the player" panel's data, fetched for a selection in React state.
  *
- * WHY AN ACTION AND NOT A SERVER COMPONENT — the same reason
- * `loadFplReplacements` is one, and it is worth restating rather than
- * cross-referencing, because the reason is load-bearing.
+ * WHY AN ACTION AND NOT A SERVER COMPONENT — the same reason the replacement
+ * bands go through `/api/fantasy/player-replace`, and it is worth restating
+ * rather than cross-referencing, because the reason is load-bearing.
  *
  * Which of your fifteen is selected lives in `FplSelectionProvider`, not in the
  * URL. `?sel=` used to carry it and made the selection part of every link
@@ -30,11 +30,10 @@ import {
  * with a junk element id, which falls out as `none` below. `elementId` is the
  * only thing the caller chooses, and it is checked against the fifteen.
  *
- * WHY A SEPARATE FILE FROM `fpl-replacements.ts`. Every export of a
- * `"use server"` module is a public endpoint, so the two are separate surfaces
- * whatever file they live in. Keeping them apart also keeps the diff on that
- * file at zero — its docblocks are the reference for this security argument,
- * and they should not be edited to add an unrelated export.
+ * Every export of a `"use server"` module is a public endpoint, so add
+ * nothing to this file that does not need to be one. The replacement route
+ * (`app/api/fantasy/player-replace/route.ts`) makes the same security argument
+ * for a route handler.
  *
  * IT IS CHEAPER THAN IT LOOKS. `getFplSquad` is re-run rather than threaded
  * through, but every FPL call underneath it is behind `"use cache"` keyed on

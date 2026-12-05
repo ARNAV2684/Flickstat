@@ -189,8 +189,12 @@ async function _getFantasyShowcaseCached(): Promise<FantasyShowcase | null> {
         dossierEvents,
       ),
       isClubBlocked: false,
+      gw_points: null,
     } as FplCandidate,
     event: lastFinished,
+    // Not fetched for the signed-out showcase — one fewer RPC on the landing
+    // page's render path. Anything that draws DC points shows a dash.
+    defcon: null,
   };
 
   return {
