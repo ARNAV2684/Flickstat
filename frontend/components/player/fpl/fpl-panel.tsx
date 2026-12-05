@@ -17,9 +17,11 @@ import {
   positionLens,
   signals,
   type Signal,
+  type Tip,
 } from "./fpl-insights";
 import { FplMetricBlock } from "./fpl-metric-block";
-import { SectionLabel } from "./fpl-section-label";
+import { SectionLabel, TIP_CUE } from "./fpl-section-label";
+import { StatTip } from "./fpl-stat-tip";
 
 /**
  * The Fantasy Premier League panel, beneath the Flickstat Grade.
@@ -101,18 +103,21 @@ function HeadlineStat({
   unitBefore,
   unitAfter,
   sub,
-  title,
+  tip,
 }: {
   label: string;
   value: string;
   unitBefore?: string;
   unitAfter?: string;
   sub: string;
-  title: string;
+  tip: Tip;
 }) {
   return (
-    <div title={title} className="min-w-0">
-      <dt className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+    // The negative margin gives the hover wash room around the figures
+    // without moving them; the grid gap is wide enough that neighbours touch
+    // at most.
+    <StatTip tip={tip} className="-m-1.5 min-w-0 rounded-[var(--radius-badge)] p-1.5">
+      <dt className={`font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 ${TIP_CUE}`}>
         {label}
       </dt>
       <dd className="m-0 mt-1">
@@ -125,7 +130,7 @@ function HeadlineStat({
           {sub}
         </span>
       </dd>
-    </div>
+    </StatTip>
   );
 }
 
@@ -146,13 +151,27 @@ function Headline({ profile }: { profile: FplProfileCurrent }) {
         value={row.price.toFixed(1)}
         unitAfter="m"
         sub={row.ownership == null ? "—" : `${row.ownership.toFixed(1)}% own`}
-        title="His current price, and the share of FPL managers who own him"
+        tip={{
+          term: "Price",
+          body: "What he costs in FPL. It rises or falls £0.1m at a time as managers buy and sell him.",
+          note:
+            row.ownership == null
+              ? undefined
+              : `Owned by ${row.ownership.toFixed(1)}% of FPL managers.`,
+        }}
       />
       <HeadlineStat
         label="Form"
         value={row.form == null ? "—" : row.form.toFixed(1)}
         sub="30-day avg"
-        title="FPL form: average points per game over the last 30 days"
+        tip={{
+          term: "Form",
+          body: "FPL's own figure: his average points per match across his club's games in the last 30 days. The quickest read of who is hot right now.",
+          note:
+            row.form == null || row.points_per_game == null
+              ? undefined
+              : `${row.form.toFixed(1)} now, against ${row.points_per_game.toFixed(1)} a game across the season.`,
+        }}
       />
       <HeadlineStat
         label="Mins"
@@ -163,13 +182,24 @@ function Headline({ profile }: { profile: FplProfileCurrent }) {
             ? `${mins.starts} starts`
             : `${mins.historyStarts}/${mins.played} starts`
         }
-        title="Average minutes in the matches he started, and starts out of the games he played"
+        tip={{
+          term: "Minutes per start",
+          body: "His season minutes divided by his starts — roughly how long he stays on when he starts. 60 is the line: below it he loses an appearance point and any clean sheet.",
+          note:
+            mins.played == null || mins.historyStarts == null
+              ? `${mins.starts} starts this season.`
+              : `Started ${mins.historyStarts} of the ${mins.played} games he played.`,
+        }}
       />
       <HeadlineStat
         label="Pts/G"
         value={row.points_per_game == null ? "—" : row.points_per_game.toFixed(1)}
         sub={`${row.total_points} total`}
-        title="Points per game played this season, and the season total"
+        tip={{
+          term: "Points per game",
+          body: "His total points divided by the games he has played. Fairer than the season total, which rewards simply being available.",
+          note: `${row.total_points} points in total this season.`,
+        }}
       />
     </dl>
   );
@@ -180,9 +210,11 @@ function SignalChips({ items }: { items: Signal[] }) {
   return (
     <ul aria-label="Signals" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
       {items.map((s) => (
-        <li
+        <StatTip
+          as="li"
           key={s.key}
-          title={s.title}
+          tip={s.tip}
+          slop
           className={`flex items-center gap-1 rounded-[var(--radius-pill)] px-2 py-1 text-[12px] font-semibold leading-none ${
             s.tone === "up"
               ? "bg-league-secondary/[0.12] text-league-secondary"
@@ -193,8 +225,7 @@ function SignalChips({ items }: { items: Signal[] }) {
             {s.tone === "up" ? "▲" : "▼"}
           </span>
           {s.label}
-          <span className="sr-only">: {s.title}</span>
-        </li>
+        </StatTip>
       ))}
     </ul>
   );
@@ -208,12 +239,12 @@ function PositionLensBlock({ profile }: { profile: FplProfileCurrent }) {
       <SectionLabel>{lens.heading}</SectionLabel>
       <dl className="m-0 mt-2 grid grid-cols-3 gap-1.5">
         {lens.stats.map((s) => (
-          <div
+          <StatTip
             key={s.key}
-            title={s.title}
+            tip={s.tip}
             className="min-w-0 rounded-[var(--radius-badge)] bg-text-primary/[0.035] px-2.5 py-2.5 @sm:px-3"
           >
-            <dt className="truncate font-mono text-[11px] font-bold uppercase tracking-normal text-text-primary/55">
+            <dt className={`truncate font-mono text-[11px] font-bold uppercase tracking-normal text-text-primary/55 ${TIP_CUE}`}>
               {s.label}
             </dt>
             <dd className="m-0">
@@ -224,7 +255,7 @@ function PositionLensBlock({ profile }: { profile: FplProfileCurrent }) {
                 {s.sub}
               </span>
             </dd>
-          </div>
+          </StatTip>
         ))}
       </dl>
     </section>
@@ -483,10 +514,21 @@ export async function FplPanel({
                 screen) and the export watermark's (bottom-left, in the image)
                 — neither may sit on data. The stamp says how fresh the image
                 is, which a screenshot shared on a Tuesday needs. */}
-            <div className="flex h-12 items-center justify-center font-mono text-[11px] uppercase tracking-[1px] text-text-primary/45">
-              {profile.mode === "current"
-                ? `FPL data · after GW${profile.event}`
-                : `FPL data · ${profile.seasonLabel}`}
+            <div className="flex h-12 flex-col items-center justify-center gap-1 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/45">
+              {/* How to get at the explanations, said once and on screen only:
+                  in a posted image there is nothing to tap. Worded for the
+                  reader's own pointer. */}
+              {profile.mode === "current" && (
+                <span className="font-sans text-[12px] normal-case tracking-normal text-text-primary/55 [[data-shareable-capture]_&]:hidden">
+                  <span className="pointer-coarse:hidden">Hover</span>
+                  <span className="hidden pointer-coarse:inline">Tap</span> any stat to see what it means
+                </span>
+              )}
+              <span>
+                {profile.mode === "current"
+                  ? `FPL data · after GW${profile.event}`
+                  : `FPL data · ${profile.seasonLabel}`}
+              </span>
             </div>
           </div>
         </div>

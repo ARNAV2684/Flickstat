@@ -2,6 +2,7 @@ import { difficultyStyle } from "@/components/fantasy/fpl-fixture-pill";
 import type { FplPillFixture } from "@/lib/utils/fpl-fixtures";
 import { meanDifficulty } from "@/lib/utils/fpl-stats";
 import { SectionLabel } from "./fpl-section-label";
+import { StatTip, TermTip } from "./fpl-stat-tip";
 
 /**
  * The next five, as tiles a thumb can read.
@@ -25,9 +26,14 @@ export function FplFixtureRun({ fixtures }: { fixtures: FplPillFixture[] }) {
       <SectionLabel
         aside={
           run == null ? null : (
-            <span title="Average FPL difficulty across the run, 1–5. Lower is kinder.">
+            <TermTip
+              tip={{
+                term: "Average difficulty",
+                body: "The mean of FPL's 1–5 difficulty ratings across these fixtures. Around 3 is an ordinary run; 2.5 or lower is kind, 3.5 or higher is hard.",
+              }}
+            >
               Avg difficulty {run.toFixed(1)}
-            </span>
+            </TermTip>
           )
         }
       >
@@ -44,23 +50,34 @@ export function FplFixtureRun({ fixtures }: { fixtures: FplPillFixture[] }) {
             : `Gameweek ${f.eventId}: ${f.isHome ? "home to" : "away at"} ${f.opponentShort!.toUpperCase()}${
                 f.difficulty == null ? "" : `, difficulty ${f.difficulty} of 5`
               }`;
+          const opp = blank ? null : f.opponentShort!.toUpperCase();
           return (
-            <li
+            <StatTip
+              as="li"
               key={`${f.eventId}-${f.opponentShort ?? "blank"}-${i}`}
-              title={text}
+              tip={{
+                term: blank ? `Gameweek ${f.eventId}` : `GW${f.eventId} · ${opp} (${f.isHome ? "H" : "A"})`,
+                body: blank
+                  ? "His club has no fixture this gameweek, so he cannot score."
+                  : `${f.isHome ? "At home to" : "Away at"} ${opp}.${
+                      f.difficulty == null
+                        ? ""
+                        : ` FPL rates it ${f.difficulty} of 5 — 1 is the easiest fixture, 5 the hardest — and the tile's colour is that rating.`
+                    }`,
+              }}
               className={`flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${difficultyStyle(f.difficulty)}`}
             >
               <span aria-hidden="true" className="font-mono text-[11px] font-semibold leading-none opacity-70">
                 GW{f.eventId}
               </span>
               <span aria-hidden="true" className="mt-1 font-mono text-[15px] font-bold leading-none tracking-[0.02em]">
-                {blank ? "—" : f.opponentShort!.toUpperCase()}
+                {blank ? "—" : opp}
               </span>
               <span aria-hidden="true" className="mt-1 font-mono text-[11px] font-semibold leading-none opacity-70">
                 {blank ? "Blank" : f.isHome ? "H" : "A"}
               </span>
               <span className="sr-only">{text}</span>
-            </li>
+            </StatTip>
           );
         })}
       </ol>

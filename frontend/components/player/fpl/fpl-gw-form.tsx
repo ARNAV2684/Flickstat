@@ -6,8 +6,10 @@ import {
   RETURN_AT,
   type FormGw,
   type GwTier,
+  type Tip,
 } from "./fpl-insights";
-import { SectionLabel } from "./fpl-section-label";
+import { SectionLabel, TIP_CUE } from "./fpl-section-label";
+import { StatTip } from "./fpl-stat-tip";
 
 /**
  * Recent form and season consistency, in one block.
@@ -59,6 +61,26 @@ function describe(gw: FormGw, defconHit: boolean): string {
   return defconHit ? `${base}, defensive contribution bonus` : base;
 }
 
+/** What one tile's score means, in the bucket's own words. */
+function gwTip(gw: FormGw, defconHit: boolean): Tip {
+  const tier = gwTier(gw);
+  const scored = `${gw.totalPoints} ${gw.totalPoints === 1 ? "point" : "points"} in ${gw.minutes} minutes`;
+  const body: Record<GwTier, string> = {
+    haul: `${scored} — a haul, ${HAUL_AT} or more.`,
+    return: `${scored} — a return: ${RETURN_AT} or more, beyond what turning up alone earns.`,
+    blank: `${scored} — a blank: under ${RETURN_AT}, little beyond the appearance points.`,
+    negative: `${scored} — cards or an own goal cost more than he earned.`,
+    dnp: "His club played, but he did not get on the pitch.",
+    pending:
+      "This gameweek's stats have not reached our weekly update yet. His season totals above already count it.",
+  };
+  return {
+    term: `Gameweek ${gw.round}`,
+    body: body[tier],
+    note: defconHit ? "Includes 2 points from the DefCon bonus." : undefined,
+  };
+}
+
 export function FplGwForm({
   history,
   roundsHit,
@@ -97,10 +119,11 @@ export function FplGwForm({
           const tier = gwTier(gw);
           const paid = hit.has(gw.round);
           return (
-            <li
+            <StatTip
+              as="li"
               key={gw.round}
-              title={describe(gw, paid)}
-              className={`relative flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${TILE[tier]}`}
+              tip={gwTip(gw, paid)}
+              className={`flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${TILE[tier]}`}
             >
               <span className="font-mono text-[11px] font-semibold leading-none opacity-70">
                 GW{gw.round}
@@ -124,20 +147,35 @@ export function FplGwForm({
                 />
               )}
               <span className="sr-only">{describe(gw, paid)}</span>
-            </li>
+            </StatTip>
           );
         })}
       </ol>
 
-      {/* The season, one cell per round. */}
-      <div className="mt-3">
+      {/* The season, one cell per round. The whole block is one target: its
+          cells are too thin to tap one by one, and what they need explaining
+          is the rule, which is the same for all of them. The margins give the
+          hover wash room without moving anything. */}
+      <StatTip
+        tip={{
+          term: "Consistency",
+          body: `A return is ${RETURN_AT}+ points in a match — the first score turning up alone cannot reach. A haul is ${HAUL_AT}+. Counted over the games he played; the strip is every gameweek this season, oldest first.`,
+          note:
+            c.played === 0
+              ? undefined
+              : `${c.returns} returns from ${c.played} games played${
+                  c.hauls > 0 ? `, ${c.hauls} of them ${c.hauls === 1 ? "a haul" : "hauls"}` : ""
+                }${c.missed > 0 ? `. Did not play in ${c.missed}.` : "."}`,
+        }}
+        className="-mx-1.5 -mb-1.5 mt-1.5 rounded-[var(--radius-badge)] p-1.5"
+      >
         <div className="flex items-baseline justify-between gap-3">
           <p className="m-0 text-[13px] leading-snug text-text-primary/80">
             {c.played === 0 ? (
               "Hasn't played yet this season."
             ) : (
               <>
-                Returned in{" "}
+                <span className={TIP_CUE}>Returned in</span>{" "}
                 <strong className="font-mono font-bold tabular-nums text-text-primary">
                   {c.returns} of {c.played}
                 </strong>{" "}
@@ -161,7 +199,6 @@ export function FplGwForm({
           {history.map((gw) => (
             <span
               key={gw.round}
-              title={describe(gw, hit.has(gw.round))}
               className={`block h-2.5 min-w-0 flex-1 rounded-[2px] ${CELL[gwTier(gw)]}`}
             />
           ))}
@@ -200,7 +237,7 @@ export function FplGwForm({
           {c.played} games played, {c.hauls} of them {HAUL_AT} or more;{" "}
           {c.missed} gameweeks without playing.
         </p>
-      </div>
+      </StatTip>
     </section>
   );
 }

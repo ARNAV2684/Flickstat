@@ -3,6 +3,8 @@ import type {
   FplProfileGw,
 } from "@/lib/queries/fpl-profile";
 import { perNinety } from "@/lib/utils/fpl-stats";
+import { TIP_CUE } from "./fpl-section-label";
+import { StatTip } from "./fpl-stat-tip";
 
 /**
  * Defensive contribution: how many times he has hit the bar, and in which
@@ -72,26 +74,34 @@ export function FplDefconTracker({
       ? played.map((g) => ({
           key: String(g.round),
           on: hit.has(g.round),
-          label: `GW${g.round}: ${g.defensiveContribution} ${measure}${
-            hit.has(g.round) ? " — paid" : ""
-          }`,
         }))
       : Array.from({ length: defcon.apps }, (_, i) => ({
           key: String(i),
           on: i < defcon.hits,
-          label: "",
         }));
 
   return (
-    <section
-      aria-label="Defensive contribution"
+    // The whole box is one target: the strip's segments are too thin to tap
+    // one at a time, so the tip explains the rule and the strip together.
+    <StatTip
+      as="section"
+      label="Defensive contribution"
+      tip={{
+        term: `DefCon · ${defcon.threshold}+ ${measure}`,
+        body: `Defensive contribution. FPL pays 2 points in any match where his ${measureLong} reach ${defcon.threshold}.`,
+        note:
+          defcon.apps === 0
+            ? undefined
+            : `Paid in ${defcon.hits} of the ${defcon.apps} matches he played${
+                rate == null ? "" : `, averaging ${rate.toFixed(1)} per 90`
+              }; his best single match was ${defcon.best}. The strip has one segment per match, filled where it paid.`,
+      }}
       className="rounded-[var(--radius-badge)] bg-text-primary/[0.035] p-3"
-      title={`${measureLong} — FPL pays 2 points when this reaches ${defcon.threshold} in a single match.`}
     >
       {/* Header carries the rule on the left and the supporting rates on the
           right, so the body is one sentence and one strip. */}
       <div className="flex items-baseline justify-between gap-3">
-        <h4 className="m-0 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        <h4 className={`m-0 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 ${TIP_CUE}`}>
           DefCon · {defcon.threshold}+ {measure}
         </h4>
         {defcon.apps > 0 && (
@@ -137,7 +147,6 @@ export function FplDefconTracker({
             {segments.map((s) => (
               <span
                 key={s.key}
-                title={s.label || undefined}
                 className={`block h-2.5 min-w-0 flex-1 rounded-[2px] ${
                   s.on ? "bg-league-secondary" : "bg-text-primary/[0.12]"
                 }`}
@@ -146,6 +155,6 @@ export function FplDefconTracker({
           </div>
         </>
       )}
-    </section>
+    </StatTip>
   );
 }

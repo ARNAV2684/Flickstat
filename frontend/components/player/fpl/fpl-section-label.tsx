@@ -1,6 +1,18 @@
 import type { ReactNode } from "react";
 
 /**
+ * The dotted underline that says "this label explains itself". Lives here, not in
+ * the client `fpl-stat-tip.tsx`, because a string exported from a
+ * "use client" file reaches a server component as a client reference, not
+ * a string. A tile's own label can wear it — the tile, not the label, is the trigger.
+ * It disappears from the share image: `Shareable` marks its export clone with
+ * `data-shareable-capture`, and an underline in a posted image is a promise
+ * nobody can tap.
+ */
+export const TIP_CUE =
+  "underline decoration-dotted decoration-text-primary/35 underline-offset-[3px] [[data-shareable-capture]_&]:no-underline";
+
+/**
  * The one heading style inside the FPL card: a mono micro-label on the left,
  * an optional quiet aside (a legend, a window, an average) on the right.
  *
