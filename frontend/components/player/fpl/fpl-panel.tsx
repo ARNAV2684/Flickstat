@@ -167,14 +167,6 @@ function Headline({ profile }: { profile: FplProfileCurrent }) {
             ? `${mins.starts} starts`
             : `${mins.historyStarts}/${mins.played} starts`
         }
-        tip={{
-          term: "Minutes per start",
-          body: "His season minutes divided by his starts — roughly how long he stays on when he starts. 60 is the line: below it he loses an appearance point and any clean sheet.",
-          note:
-            mins.played == null || mins.historyStarts == null
-              ? `${mins.starts} starts this season.`
-              : `Started ${mins.historyStarts} of the ${mins.played} games he played.`,
-        }}
       />
       <HeadlineStat
         label="Pts/G"
