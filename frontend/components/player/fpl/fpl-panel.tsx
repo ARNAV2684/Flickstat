@@ -462,9 +462,9 @@ export async function FplPanel({
           </>
         }
       >
-        <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
+        <h1 className="mb-3 text-[12px] font-semibold uppercase tracking-widest text-text-muted">
           Fantasy Premier League
-        </h2>
+        </h1>
 
         <div className="@container overflow-hidden rounded-[var(--radius-card)] border border-(--league-hairline) bg-greys-950">
           {/* The brand rule. A 2px gradient carries no text, so the sub-4.5:1
