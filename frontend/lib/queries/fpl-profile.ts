@@ -68,9 +68,10 @@ const FIXTURE_RUN_LENGTH = 5;
  * summed per ROUND, so a double gameweek arrives as one point with
  * `fixtures: 2` rather than as two points in the same round.
  *
- * A round the player did not feature in is ABSENT from the array, not a zero: a
- * blank gameweek and a goalless one are different facts, and the bars draw them
- * differently.
+ * A round his club played and he sat out is PRESENT with `minutes: 0` — the
+ * history table keeps a row for every fixture while he is registered. A round
+ * his club did not play (a blank gameweek) is ABSENT. The panel draws the two
+ * differently: "did not play" and "had no game" are different facts.
  */
 export interface FplProfileGw {
   round: number;
@@ -164,16 +165,20 @@ export interface FplProfileCurrent extends FplProfileBase {
   row: FplCandidate;
   /** Last finished gameweek. Every series stops here. */
   event: number;
-  /** Up to five finished gameweeks, oldest first. */
+  /**
+   * Every finished gameweek this season, oldest first. A round his club played
+   * and he did not feature in is present with `minutes: 0`; a round his club
+   * did not play at all (a blank) is absent.
+   */
   history: FplProfileGw[];
   /** Null for a goalkeeper — the category does not apply — and for a player
    *  with no history rows at all. Both render the same empty state. */
   defcon: FplProfileDefcon | null;
   /**
-   * The gameweeks the form block actually covers, derived from the rows that
-   * CAME BACK rather than from the window asked for. At GW4 a "last 5" window
-   * holds four rounds, and a label claiming five would divide by the wrong
-   * number. Null when he has no history yet.
+   * The gameweeks `history` actually covers, derived from the rows that CAME
+   * BACK rather than from the window asked for — a blank gameweek leaves a gap,
+   * so `rounds.length` can be less than `to - from + 1`. Null when he has no
+   * history yet.
    */
   window: { from: number; to: number; rounds: number[] } | null;
 }
@@ -431,8 +436,14 @@ async function _getFplPlayerProfileCached(
     }),
     // Keyed on fpl_code, NEVER fpl_element_id — passing the element id returns
     // an empty set rather than an error. See 0130 and 0133.
+    //
+    // THE WHOLE SEASON, NOT THE RPC'S DEFAULT FIVE. The panel reads the last
+    // five for its form tiles, but consistency ("returned in 7 of 13") and
+    // the DefCon match-by-match tracker need every round, and at most 38 rows
+    // for one player is cheaper than a second call.
     supabase.rpc("get_fpl_player_gw_history", {
       p_fpl_codes: [element.fpl_code],
+      p_from_round: 1,
     }),
     supabase.rpc("get_fpl_player_defcon", {
       p_fpl_codes: [element.fpl_code],
