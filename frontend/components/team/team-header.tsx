@@ -286,7 +286,7 @@ export function TeamHeader({
                 {form.map((m) => (
                   <Link
                     key={m.lensMatchId}
-                    href={`/match/${m.lensMatchId}`}
+                    href={`/match/${m.slug}`}
                     className="flex-1 min-w-0 sm:flex-none sm:w-[58px] rounded-lg px-1 sm:px-1.5 pt-2 pb-1.5 text-center transition-colors hover:bg-white/[0.06]"
                     style={{
                       background: "rgba(var(--fs-ink-rgb),0.03)",

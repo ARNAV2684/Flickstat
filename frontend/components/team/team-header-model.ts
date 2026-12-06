@@ -28,6 +28,11 @@ export function signed(n: number): string {
 
 export interface Last5Match {
   lensMatchId: string;
+  /**
+   * The match page's address. `/match/[slug]` is keyed on
+   * `home-vs-away-date`, NOT on lens_match_id — linking by id 404s.
+   */
+  slug: string;
   /** W / D / L from THIS club's point of view. */
   result: "W" | "D" | "L";
   /** Always "<us> - <them>", whichever side the club actually played on. */
@@ -60,8 +65,10 @@ export function lastFive(matches: MatchWithTeams[], teamName: string): Last5Matc
       const atHome = norm(m.home_team) === me;
       const ours = (atHome ? m.home_score : m.away_score) ?? 0;
       const theirs = (atHome ? m.away_score : m.home_score) ?? 0;
+      const part = (s: string) => s.toLowerCase().replace(/\s+/g, "-");
       return {
         lensMatchId: m.lens_match_id,
+        slug: `${part(m.home_team)}-vs-${part(m.away_team)}-${m.match_date.slice(0, 10)}`,
         result: ours > theirs ? "W" : ours < theirs ? "L" : "D",
         score: `${ours}-${theirs}`,
         opponent: atHome ? m.away_team : m.home_team,
