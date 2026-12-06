@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import {
   getMatchBySlug,
@@ -101,6 +101,13 @@ export default async function MatchPage({ params }: PageProps) {
 
   if (!match) {
     notFound();
+  }
+
+  // The date is part of the address, and a rescheduled fixture's date moves
+  // (migration 0170). get_match_by_slug still finds the match from an old
+  // address; send the visitor, and search engines, to the current one.
+  if (!slug.endsWith(match.match_date)) {
+    permanentRedirect(`/match/${slug.slice(0, -10)}${match.match_date}`);
   }
 
   const homeColour = match.home_colour ?? "#2e2b2c";
