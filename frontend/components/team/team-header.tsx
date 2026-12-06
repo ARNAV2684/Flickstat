@@ -70,8 +70,12 @@ export function TeamHeader({
 }: Props) {
   const colour = team.colour_primary ?? "#ffffff";
 
-  const form = lastFive(matches, team.name);
-  const cs = matches.length > 0 ? cleanSheets(matches, team.name) : null;
+  const identity = {
+    lensTeamId: team.lens_team_id,
+    matchNames: team.match_names ?? [team.name],
+  };
+  const form = lastFive(matches, identity);
+  const cs = matches.length > 0 ? cleanSheets(matches, identity) : null;
   const stats = headerStats(standing, team, cs);
   const pos = positionContext(standings, standing?.position ?? team.league_position);
   const played = standing?.played ?? team.played;
