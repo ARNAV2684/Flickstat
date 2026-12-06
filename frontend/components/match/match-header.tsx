@@ -24,7 +24,7 @@ const ink = (a: number) => `rgba(var(--fs-ink-rgb),${a})`;
 const NEUTRAL_TEAM_HEX = "#727272";
 
 /** Kickoff shown in the league's own clock. */
-const LEAGUE_TZ: Record<string, string> = { EPL: "Europe/London", LALIGA: "Europe/Madrid" };
+export const LEAGUE_TZ: Record<string, string> ={ EPL: "Europe/London", LALIGA: "Europe/Madrid" };
 
 function ordinal(n: number): string {
   const v = n % 100;
