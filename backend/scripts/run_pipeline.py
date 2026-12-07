@@ -689,10 +689,16 @@ async def run_pipeline(
 #
 # Nothing is lost by carrying on. The resolver links the Understat match
 # whenever it appears, and get_us_shots_cutoff() looks back RESUME_LOOKBACK_DAYS,
-# so the next run that reaches Understat catches up. The run still ends red,
-# the same rule as the cache refresh below: a step that did not do its job does
-# not get to report success. WhoScored steps stay fatal, because it is the
-# master source and everything after it depends on what it wrote.
+# so the next run that reaches Understat catches up. WhoScored steps stay
+# fatal, because it is the master source and everything after it depends on
+# what it wrote.
+#
+# Two cases, two colours. A KNOWN OUTAGE (understat_reachable() says down or
+# holding page before the run starts) skips steps 3-4 with a warning and the
+# run stays green: BSD covers the shots, and a run that went red every night
+# for weeks over the same outage taught everyone to ignore red (Dec 2026). An
+# UNEXPECTED FAILURE (Understat reachable, a step still breaks) is a real fault
+# and the run ends red, the same rule as the cache refresh below.
 UNDERSTAT_STEPS = frozenset({3, 4})
 # The BSD fallback is a soft step for the same reason: a BSD failure costs the
 # fallback shots, not the matchday.
@@ -742,11 +748,14 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
 
     # Steps that failed but did not stop the run. See UNDERSTAT_STEPS.
     soft_failures: list[str] = []
+    # Steps skipped because their provider is known to be down. Logged as a
+    # warning, not a failure: the run stays green. See UNDERSTAT_STEPS.
+    skipped_steps: list[str] = []
 
     # One cheap request before any browser starts. When Understat is down, or
-    # up but serving its holding page, steps 3 and 4 are skipped as failed
-    # instead of each burning several browser timeouts, and step 8 covers the
-    # shots from BSD straight away.
+    # up but serving its holding page, steps 3 and 4 are skipped instead of
+    # each burning several browser timeouts, and step 8 covers the shots from
+    # BSD straight away.
     understat_down = False
     if not dry_run:
         from scrapers.understat import understat_reachable
@@ -774,7 +783,11 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
                                     competition=competition_code, season=season)
 
             elif step in UNDERSTAT_STEPS and understat_down:
-                raise RuntimeError("Understat has no match data (down or holding page)")
+                # A known outage, not a fault: skipped with a warning and the
+                # run stays green. See UNDERSTAT_STEPS.
+                log.warning("  SKIPPED: Understat has no match data (down or holding page)")
+                skipped_steps.append(DAILY_STEP_NAMES[step])
+                continue
 
             elif step == 3:
                 if dry_run:
@@ -836,6 +849,8 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     log.info("╔══════════════════════════════════════════════════════════╗")
     if soft_failures:
         log.info("║          DAILY UPDATE FINISHED WITH FAILED STEPS        ║")
+    elif skipped_steps:
+        log.info("║        DAILY UPDATE COMPLETE OK (STEPS SKIPPED)         ║")
     else:
         log.info("║               DAILY UPDATE COMPLETE OK                  ║")
     log.info(f"║  Total time: {total:.1f}s{' ' * (44 - len(f'{total:.1f}'))}║")
@@ -862,6 +877,8 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     if not caches_ok:
         log.error("")
         log.error("  Daily update finished with a FAILED cache refresh.")
+    for name in skipped_steps:
+        log.warning(f"  Skipped (provider down, not a failure): {name}")
     for name in soft_failures:
         log.error(f"  Daily update finished with a FAILED step: {name}")
     if soft_failures or not caches_ok:
