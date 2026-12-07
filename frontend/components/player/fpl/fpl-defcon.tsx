@@ -1,63 +1,58 @@
-import type { FplProfileDefcon } from "@/lib/queries/fpl-profile";
+import type {
+  FplProfileDefcon,
+  FplProfileGw,
+} from "@/lib/queries/fpl-profile";
 import { perNinety } from "@/lib/utils/fpl-stats";
+import { TIP_CUE } from "./fpl-section-label";
+import { StatTip } from "./fpl-stat-tip";
 
 /**
- * Defensive contribution, measured against the bar the game actually pays at.
+ * Defensive contribution: how many times he has hit the bar, and in which
+ * matches.
  *
- * WHY THIS IS A CARD AND NOT A METRIC ROW. Every other figure in this panel is
- * a label and a number. This one is a ratio, a points total, a window and a
- * rule, and it is the single most decisive number on a defender's page —
- * "3 of 4 matches, 6 points" is a reason to own someone in a way that
- * "3.09 defensive actions per 90" is not. Flattening it into a StatRow would
- * bury the one thing a reader came for.
- *
- *
- * THE THRESHOLD IS DATA, NOT COPY, AND THAT IS THE WHOLE TRICK.
- *
- * `components/fantasy/dossier/metrics.tsx` forbids threshold numbers in labels,
- * for a good reason: FPL has already moved them once, and a hardcoded "2 pts at
- * 10+" is a sentence that goes stale without anything failing. So the number is
- * not written here — it arrives on `defcon.threshold` from migration 0133,
- * where the rule lives. Rendering it is safe precisely because nothing in this
- * file knows what it is.
+ * THE COUNT IS THE HEADLINE AND IT IS SAID AS A SENTENCE. The old card led
+ * with "8 of 12" beside a "+16 pts" chip, which left the reader to work out
+ * what the 8 and the 12 were counting. Now it reads "Hit in 8 of 12 matches",
+ * the points sit opposite, and a tracker underneath has ONE SEGMENT PER MATCH
+ * PLAYED, filled where he cleared the bar — so the count can be checked by
+ * eye, and whether the hits are steady or bunched is visible too.
  *
  *
- * THE MEASURE DIFFERS BY POSITION AND THE WORDING MUST FOLLOW.
+ * THE THRESHOLD IS DATA, NOT COPY. It arrives on `defcon.threshold` from
+ * migration 0133, where the rule lives; FPL has moved it once already, and a
+ * hardcoded "10+" goes stale without anything failing. Rendering the number is
+ * safe precisely because nothing in this file knows what it is.
  *
- * A defender's figure is CBIT — clearances, blocks, interceptions, tackles. A
- * midfielder's or forward's is CBIRT, the same four plus recoveries, against a
- * higher bar. They are different quantities and must never be read against each
- * other, so the caption names which one this is rather than saying "defensive
- * actions" for both. A goalkeeper has no such category at all and never reaches
- * this component — 0133 returns him no row.
+ * THE MEASURE DIFFERS BY POSITION. A defender's figure is CBIT (clearances,
+ * blocks, interceptions, tackles); a midfielder's is CBIRT (the same plus
+ * recoveries) against a higher bar. The caption names which.
  *
+ * THREE STATES:
+ *   hits > 0     the count in mint, the points opposite
+ *   hits === 0   default ink, and his best single match against the bar,
+ *                because "0 of 12, best 9" is one clearance away and
+ *                "0 of 12, best 3" is not
+ *   apps === 0   hasn't played — never "0 of 0"
  *
- * THREE STATES, AND THE LAST TWO ARE THE COMMON ONES TODAY.
- *
- *   hits > 0     the headline, in mint
- *   hits === 0   the rate and his best single match, in default ink. No mint:
- *                that colour means "this paid", and nothing here has.
- *   apps === 0   registered, hasn't played. NOT "0 of 0", which reads as a
- *                failure rather than an absence.
- *
- * Only 54 of 215 defenders and 29 of 295 midfielders have ever cleared the bar,
- * and NO forward has — the best managed 8 against a bar of 12. So the zero
- * state is not an edge case to bolt on afterwards; it is what most pages show,
- * and `best` is what makes it worth reading. "0 of 4, best 11" is a player one
- * clearance a week away from a new income stream. "0 of 4, best 3" is not.
+ * A keeper never gets here (0133 returns him no row), and neither does a
+ * forward: no forward has ever cleared the 12-action bar, so a tracker would
+ * read "0 of N" on every striker page.
  */
-export function FplDefconCard({
+export function FplDefconTracker({
   defcon,
   position,
   minutes,
   defensiveContribution,
+  history,
 }: {
   defcon: FplProfileDefcon;
-  /** FPL's, never ours. DEF | MID | FWD — a keeper never gets here. */
+  /** FPL's, never ours. DEF | MID. */
   position: string;
   minutes: number;
   /** Season total, from the element row, for the per-90 rate. */
   defensiveContribution: number | null;
+  /** Every finished round, for the match-by-match tracker. */
+  history: FplProfileGw[];
 }) {
   const measure = position === "DEF" ? "CBIT" : "CBIRT";
   const measureLong =
@@ -66,79 +61,100 @@ export function FplDefconCard({
       : "clearances, blocks, interceptions, tackles and recoveries";
   const rate = perNinety(defensiveContribution, minutes);
   const paid = defcon.hits > 0;
+  const hit = new Set(defcon.roundsHit);
+
+  // The tracker's segments are the rounds he played. If the history sweep and
+  // the DefCon read ever disagree on how many that is, fall back to a plain
+  // filled meter rather than draw segments that contradict the count above.
+  const played = history.filter(
+    (g) => g.minutes > 0 && g.round >= defcon.fromRound && g.round <= defcon.toRound,
+  );
+  const segments =
+    played.length === defcon.apps
+      ? played.map((g) => ({
+          key: String(g.round),
+          on: hit.has(g.round),
+        }))
+      : Array.from({ length: defcon.apps }, (_, i) => ({
+          key: String(i),
+          on: i < defcon.hits,
+        }));
 
   return (
-    <div
-      className="rounded-[var(--radius-badge)] border border-(--league-hairline) bg-(--league-wash) p-4"
-      // One sentence carrying every fact in the card, because the layout below
-      // splits them across four elements that read as fragments on their own.
-      title={`${measureLong} — FPL pays 2 points when this reaches ${defcon.threshold} in a single match. ${defcon.hits} of ${defcon.apps} matches played, gameweeks ${defcon.fromRound} to ${defcon.toRound}.`}
+    // The whole box is one target: the strip's segments are too thin to tap
+    // one at a time, so the tip explains the rule and the strip together.
+    <StatTip
+      as="section"
+      label="Defensive contribution"
+      tip={{
+        term: `DefCon · ${defcon.threshold}+ ${measure}`,
+        body: `Defensive contribution. FPL pays 2 points in any match where his ${measureLong} reach ${defcon.threshold}.`,
+        note:
+          defcon.apps === 0
+            ? undefined
+            : `Paid in ${defcon.hits} of the ${defcon.apps} matches he played${
+                rate == null ? "" : `, averaging ${rate.toFixed(1)} per 90`
+              }; his best single match was ${defcon.best}. The strip has one segment per match, filled where it paid.`,
+      }}
+      className="rounded-[var(--radius-badge)] bg-text-primary/[0.035] p-3"
     >
+      {/* Header carries the rule on the left and the supporting rates on the
+          right, so the body is one sentence and one strip. */}
       <div className="flex items-baseline justify-between gap-3">
-        <h4 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/70">
-          Defensive contribution
+        <h4 className={`m-0 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 ${TIP_CUE}`}>
+          DefCon · {defcon.threshold}+ {measure}
         </h4>
-        <span className="font-mono text-[10px] tabular-nums text-text-primary/35">
-          GW{defcon.fromRound}–{defcon.toRound}
-        </span>
+        {defcon.apps > 0 && (
+          <span className="font-mono text-[11px] tabular-nums text-text-primary/55">
+            {rate != null && <>{rate.toFixed(1)}/90 · </>}best {defcon.best}
+          </span>
+        )}
       </div>
 
       {defcon.apps === 0 ? (
-        // Registered, no minutes. Say that, rather than scoring him 0 of 0.
-        <p className="mt-2 text-[13px] leading-relaxed text-text-primary/50">
+        <p className="mb-0 mt-2 text-[13px] leading-relaxed text-text-primary/60">
           Hasn&apos;t played yet this season, so there is nothing to measure.
         </p>
       ) : (
         <>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="mb-0 mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[14px] text-text-primary/75">
+            Hit in
             <span
-              className={`font-mono text-[28px] font-bold leading-none tabular-nums ${
-                paid
-                  ? "text-league-secondary"
-                  : "text-text-primary/80"
+              className={`font-mono text-[24px] font-bold leading-none tabular-nums ${
+                paid ? "text-league-secondary" : "text-text-primary/85"
               }`}
             >
               {defcon.hits}
-              <span className="text-[16px] font-semibold text-text-primary/40">
-                {" "}
-                of {defcon.apps}
-              </span>
             </span>
-            {/* The points, only when there are some. A "+0 pts" chip is a
-                zero dressed as a return. */}
-            {paid && (
-              <span className="rounded-[var(--radius-pill)] bg-league-secondary/15 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-league-secondary">
+            of {defcon.apps} {defcon.apps === 1 ? "match" : "matches"}
+            {/* The points when there are some — a "+0 pts" chip is a zero
+                dressed as a return. Otherwise how close he came, because
+                "0 of 12, best 9" is one clearance a week from a new income. */}
+            {paid ? (
+              <span className="ml-auto self-center rounded-[var(--radius-pill)] bg-league-secondary/15 px-2 py-0.5 font-mono text-[12px] font-bold tabular-nums text-league-secondary">
                 +{defcon.points} pts
               </span>
-            )}
-          </div>
-
-          <p className="mt-2 text-[12px] leading-relaxed text-text-primary/50">
-            Matches with {defcon.threshold}+ {measure} — worth 2 points each.
-            {/* `best` earns its place in the zero state and is noise beside a
-                healthy hit rate, so it is shown only where it decides
-                something. */}
-            {!paid && (
-              <>
-                {" "}
-                <span className="text-text-primary/70">
-                  Best single match: {defcon.best}.
+            ) : (
+              defcon.best < defcon.threshold && (
+                <span className="ml-auto font-mono text-[12px] tabular-nums text-text-primary/60">
+                  {defcon.threshold - defcon.best} short at best
                 </span>
-              </>
+              )
             )}
           </p>
 
-          {/* The rate sits UNDER the count, not above it. It is the more
-              statistically honest figure and the less decisive one: a manager
-              buys the 2 points, not the average. Null below 270 minutes, where
-              a rate would be louder than its evidence. */}
-          {rate != null && (
-            <p className="mt-1 font-mono text-[11px] tabular-nums text-text-primary/35">
-              {rate.toFixed(1)} {measure} per 90
-            </p>
-          )}
+          <div className="mt-2 flex gap-[3px]" aria-hidden="true">
+            {segments.map((s) => (
+              <span
+                key={s.key}
+                className={`block h-2.5 min-w-0 flex-1 rounded-[2px] ${
+                  s.on ? "bg-league-secondary" : "bg-text-primary/[0.12]"
+                }`}
+              />
+            ))}
+          </div>
         </>
       )}
-    </div>
+    </StatTip>
   );
 }
