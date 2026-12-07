@@ -449,6 +449,12 @@ function buildCaptureClone(
     .querySelectorAll("[data-shareable-share-button]")
     .forEach((el) => el.remove());
 
+  // Marks the clone as the export, so a wrapped viz can drop on-screen-only
+  // affordances with `[[data-shareable-capture]_&]:hidden` (or `no-underline`)
+  // — the FPL card's "tap any stat" hint and its dotted-underline labels,
+  // which promise an interaction a posted image cannot keep.
+  clone.setAttribute("data-shareable-capture", "");
+
   // Prepend export-only context header. The wrapped viz typically has
   // its own title label ("SHOT MAP", "PASS MAP") — this line sits above
   // that, styled to match so the two read as one block.
