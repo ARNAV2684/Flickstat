@@ -462,6 +462,33 @@ def resolve_matches(dry_run: bool = False,
 
             us_orphan += 1
 
+    # Phase 3: rescheduled fixtures.
+    #
+    # The score and kickoff fills above only ever write into NULL, so a
+    # fixture created with its placeholder date kept it after the league moved
+    # it: 151 played matches sat on the wrong date until migration 0170, two of
+    # them 67 days out. sync_match_dates_from_whoscored() moves a match to
+    # WhoScored's date and kickoff where BSD agrees or has no link, and holds
+    # a disagreement for a later run. Old match URLs redirect to the new date.
+    log.info("")
+    log.info("Phase 3: Syncing rescheduled match dates from WhoScored...")
+    rows = supabase.rpc("sync_match_dates_from_whoscored",
+                        {"p_dry_run": dry_run}).execute().data or []
+    dates_moved = 0
+    dates_held = 0
+    for r in rows:
+        what = (f"{r['home_team']} vs {r['away_team']}: "
+                f"{r['old_date']} {r['old_kickoff'] or ''} -> "
+                f"{r['new_date']} {r['new_kickoff'] or ''}")
+        if r["applied"]:
+            dates_moved += 1
+            log.info(f"  MOVED {what}")
+        elif dry_run:
+            log.info(f"  [dry-run] {what}")
+        else:
+            dates_held += 1
+            log.info(f"  HELD (BSD disagrees) {what}")
+
     # Summary
     log.info("")
     log.info("=" * 60)
@@ -474,6 +501,8 @@ def resolve_matches(dry_run: bool = False,
     log.info(f"  US orphans (no WS):    {us_orphan}")
     log.info(f"  Scores filled from US: {scores_filled}")
     log.info(f"  Kickoff times filled:  {kickoffs_filled}")
+    log.info(f"  Rescheduled (moved):   {dates_moved}")
+    log.info(f"  Rescheduled (held):    {dates_held}")
 
     if dry_run:
         log.info("")

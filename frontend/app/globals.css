@@ -790,3 +790,57 @@ body.has-custom-cursor * {
     animation: none;
   }
 }
+
+/* Match pending card (components/match/match-pending.tsx). One 7s cycle
+   drives the scan line, the shot dots and the passing threads, so they stay
+   in step: each dot's delay is the moment the scan reaches its x. */
+@keyframes mp-beam {
+  0% { transform: translateX(-40px); opacity: 0; }
+  5% { opacity: 1; }
+  64% { opacity: 1; }
+  70%, 100% { transform: translateX(460px); opacity: 0; }
+}
+@keyframes mp-dot {
+  0% { opacity: 0; transform: scale(0.2); }
+  3% { opacity: 1; transform: scale(1.35); }
+  7% { transform: scale(1); }
+  72% { opacity: 1; transform: scale(1); }
+  88%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes mp-thread {
+  0% { stroke-dashoffset: 1; opacity: 0.9; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  50% { stroke-dashoffset: 0; opacity: 0.9; }
+  72% { stroke-dashoffset: 0; opacity: 0.9; }
+  86%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes mp-ping {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes mp-shimmer {
+  0% { transform: translateX(-100%); }
+  30%, 100% { transform: translateX(100%); }
+}
+.mp-beam { animation: mp-beam 7s linear infinite; }
+.mp-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: mp-dot 7s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+.mp-thread {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mp-thread 7s linear infinite;
+}
+.mp-ping { animation: mp-ping 1.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+.mp-shimmer {
+  transform: translateX(-100%);
+  animation: mp-shimmer 4s ease-in-out infinite;
+}
+/* Reduced motion: the finished frame, still. */
+@media (prefers-reduced-motion: reduce) {
+  .mp-beam, .mp-ball, .mp-shimmer, .mp-ping { display: none; }
+  .mp-dot { animation: none; opacity: 1; }
+  .mp-thread { animation: none; stroke-dashoffset: 0; opacity: 0.9; }
+}

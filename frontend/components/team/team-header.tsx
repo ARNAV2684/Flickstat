@@ -70,8 +70,12 @@ export function TeamHeader({
 }: Props) {
   const colour = team.colour_primary ?? "#ffffff";
 
-  const form = lastFive(matches, team.name);
-  const cs = matches.length > 0 ? cleanSheets(matches, team.name) : null;
+  const identity = {
+    lensTeamId: team.lens_team_id,
+    matchNames: team.match_names ?? [team.name],
+  };
+  const form = lastFive(matches, identity);
+  const cs = matches.length > 0 ? cleanSheets(matches, identity) : null;
   const stats = headerStats(standing, team, cs);
   const pos = positionContext(standings, standing?.position ?? team.league_position);
   const played = standing?.played ?? team.played;
@@ -286,7 +290,7 @@ export function TeamHeader({
                 {form.map((m) => (
                   <Link
                     key={m.lensMatchId}
-                    href={`/match/${m.lensMatchId}`}
+                    href={`/match/${m.slug}`}
                     className="flex-1 min-w-0 sm:flex-none sm:w-[58px] rounded-lg px-1 sm:px-1.5 pt-2 pb-1.5 text-center transition-colors hover:bg-white/[0.06]"
                     style={{
                       background: "rgba(var(--fs-ink-rgb),0.03)",

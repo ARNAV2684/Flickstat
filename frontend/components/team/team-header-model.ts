@@ -28,6 +28,11 @@ export function signed(n: number): string {
 
 export interface Last5Match {
   lensMatchId: string;
+  /**
+   * The match page's address. `/match/[slug]` is keyed on
+   * `home-vs-away-date`, NOT on lens_match_id — linking by id 404s.
+   */
+  slug: string;
   /** W / D / L from THIS club's point of view. */
   result: "W" | "D" | "L";
   /** Always "<us> - <them>", whichever side the club actually played on. */
@@ -39,29 +44,56 @@ export interface Last5Match {
   date: string;
 }
 
-/**
- * The club's last five completed matches, oldest first.
- *
- * WHICH SIDE THE CLUB PLAYED ON IS DECIDED BY NAME, because MatchWithTeams
- * carries team names rather than ids. Both sides of the comparison come from
- * the same `matches` table, so they agree exactly; the normalisation is only
- * insurance against stray whitespace or casing.
- */
-export function lastFive(matches: MatchWithTeams[], teamName: string): Last5Match[] {
-  const norm = (s: string) => s.trim().toLowerCase();
-  const me = norm(teamName);
+/** Who the header is about: the club's id, and every name it plays under. */
+export interface TeamIdentity {
+  lensTeamId: string;
+  /** `team.match_names` — the canonical name plus every provider spelling. */
+  matchNames: string[];
+}
 
+/**
+ * Which side of `m` the club played on, or null if it is not in the match.
+ *
+ * BY ID, NOT BY NAME. This used to compare home_team / away_team against
+ * `team.name`, but the two come from different providers: matches are
+ * WhoScored's "Brighton", "Hull", "Celta Vigo"; teams.name is Transfermarkt's
+ * "Brighton & Hove Albion", "Hull City", "Celta de Vigo". Every match was
+ * filtered out, so those clubs' headers showed no form strip and zero clean
+ * sheets. get_team_matches returns each side's lens_team_id since 0171.
+ *
+ * The name fallback is only for rows without ids: a cached RPC result from
+ * before 0171, until the pipeline next revalidates the "team" tag. It uses
+ * the full match_names list, not team.name, so it cannot reintroduce the bug.
+ */
+function sideOf(m: MatchWithTeams, team: TeamIdentity): "home" | "away" | null {
+  if (m.home_lens_team_id || m.away_lens_team_id) {
+    if (m.home_lens_team_id === team.lensTeamId) return "home";
+    if (m.away_lens_team_id === team.lensTeamId) return "away";
+    return null;
+  }
+  const norm = (s: string) => s.trim().toLowerCase();
+  const names = new Set(team.matchNames.map(norm));
+  if (names.has(norm(m.home_team))) return "home";
+  if (names.has(norm(m.away_team))) return "away";
+  return null;
+}
+
+/** The club's last five completed matches, oldest first. */
+export function lastFive(matches: MatchWithTeams[], team: TeamIdentity): Last5Match[] {
   return matches
     .filter((m) => m.home_score !== null && m.away_score !== null)
-    .filter((m) => norm(m.home_team) === me || norm(m.away_team) === me)
-    .sort((a, b) => a.match_date.localeCompare(b.match_date))
+    .map((m) => ({ m, side: sideOf(m, team) }))
+    .filter((x): x is { m: MatchWithTeams; side: "home" | "away" } => x.side !== null)
+    .sort((a, b) => a.m.match_date.localeCompare(b.m.match_date))
     .slice(-5)
-    .map((m) => {
-      const atHome = norm(m.home_team) === me;
+    .map(({ m, side }) => {
+      const atHome = side === "home";
       const ours = (atHome ? m.home_score : m.away_score) ?? 0;
       const theirs = (atHome ? m.away_score : m.home_score) ?? 0;
+      const part = (s: string) => s.toLowerCase().replace(/\s+/g, "-");
       return {
         lensMatchId: m.lens_match_id,
+        slug: `${part(m.home_team)}-vs-${part(m.away_team)}-${m.match_date.slice(0, 10)}`,
         result: ours > theirs ? "W" : ours < theirs ? "L" : "D",
         score: `${ours}-${theirs}`,
         opponent: atHome ? m.away_team : m.home_team,
@@ -73,13 +105,12 @@ export function lastFive(matches: MatchWithTeams[], teamName: string): Last5Matc
 }
 
 /** Matches where the opposition failed to score. */
-export function cleanSheets(matches: MatchWithTeams[], teamName: string): number {
-  const norm = (s: string) => s.trim().toLowerCase();
-  const me = norm(teamName);
+export function cleanSheets(matches: MatchWithTeams[], team: TeamIdentity): number {
   return matches.filter((m) => {
     if (m.home_score === null || m.away_score === null) return false;
-    if (norm(m.home_team) === me) return m.away_score === 0;
-    if (norm(m.away_team) === me) return m.home_score === 0;
+    const side = sideOf(m, team);
+    if (side === "home") return m.away_score === 0;
+    if (side === "away") return m.home_score === 0;
     return false;
   }).length;
 }
