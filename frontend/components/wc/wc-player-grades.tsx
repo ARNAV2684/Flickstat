@@ -17,11 +17,11 @@ const TIER_COLOR: Record<GradeTier, string> = {
   Excellent: "#5cd08f",
   Strong: "#56b6e8",
   Solid: "#9aa7b2",
-  Developing: "#7c8696",
+  Contributor: "#7c8696",
 };
 
-// Only the complimentary tiers get a label chip — "Solid"/"Developing" read as
-// a knock, so we omit them and let the gauge speak.
+// Only the standout tiers get a label chip — "Solid"/"Contributor" add little
+// over the number, so we omit them and let the gauge speak.
 const SHOWN_TIERS: GradeTier[] = ["Elite", "Excellent", "Strong"];
 
 const METRIC_LABEL: Record<string, string> = {

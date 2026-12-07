@@ -100,7 +100,7 @@ const OVERALL_WEIGHTS: Record<PositionCategory, Partial<Record<Aspect, number>>>
 
 /* ── Tiers ──────────────────────────────────────────────────────────────── */
 
-export type GradeTier = "Elite" | "Excellent" | "Strong" | "Solid" | "Developing";
+export type GradeTier = "Elite" | "Excellent" | "Strong" | "Solid" | "Contributor";
 
 /**
  * Tier floors, highest first. The one definition of what each tier means:
@@ -112,7 +112,7 @@ export const TIER_FLOORS: readonly { tier: GradeTier; min: number }[] = [
   { tier: "Excellent", min: 78 },
   { tier: "Strong", min: 62 },
   { tier: "Solid", min: 45 },
-  { tier: "Developing", min: 0 },
+  { tier: "Contributor", min: 0 },
 ];
 
 export function tierFor(score: number): GradeTier {
@@ -125,7 +125,7 @@ export const TIER_COLOUR: Record<GradeTier, string> = {
   Excellent: "#5cd08f",
   Strong: "#56b6e8",
   Solid: "#9aa7b2",
-  Developing: "#7c8696",
+  Contributor: "#7c8696",
 };
 
 export function scoreColour(score: number): string {

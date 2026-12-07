@@ -27,7 +27,7 @@ const TIER_LETTER: Record<GradeTier, string> = {
   Excellent: "A",
   Strong: "B",
   Solid: "C",
-  Developing: "D",
+  Contributor: "D",
 };
 
 interface Props {
