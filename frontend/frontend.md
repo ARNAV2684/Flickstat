@@ -322,7 +322,7 @@ A percentile **within the player's role and competition**.
 | Excellent | ≥ 78 | A | `#5CD08F` |
 | Strong | ≥ 62 | B | `#56B6E8` |
 | Solid | ≥ 45 | C | `#9AA7B2` |
-| Developing | < 45 | D | `#7C8696` |
+| Contributor | < 45 | D | `#7C8696` |
 
 ### Honesty rules built into the product
 

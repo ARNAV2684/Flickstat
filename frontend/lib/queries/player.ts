@@ -331,11 +331,15 @@ async function _getGoalkeeperEventsCached(
   cacheLife("max");
   cacheTag("player");
 
-  const { data, error } = await supabase.rpc("get_goalkeeper_events", {
-    p_lens_player_id: lensPlayerId,
-    p_competition_code: scope.competitionCode,
-    p_season_start_year: scope.seasonStartYear,
-  });
+  // .range() like every sibling event read: PostgREST otherwise caps the
+  // result at 1,000 rows and truncates silently.
+  const { data, error } = await supabase
+    .rpc("get_goalkeeper_events", {
+      p_lens_player_id: lensPlayerId,
+      p_competition_code: scope.competitionCode,
+      p_season_start_year: scope.seasonStartYear,
+    })
+    .range(0, 9999);
 
   if (error) throw new Error(`getGoalkeeperEvents RPC failed: ${error.message}`);
   return data ?? [];

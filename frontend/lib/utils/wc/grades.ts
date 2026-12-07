@@ -100,14 +100,23 @@ const OVERALL_WEIGHTS: Record<PositionCategory, Partial<Record<Aspect, number>>>
 
 /* ── Tiers ──────────────────────────────────────────────────────────────── */
 
-export type GradeTier = "Elite" | "Excellent" | "Strong" | "Solid" | "Developing";
+export type GradeTier = "Elite" | "Excellent" | "Strong" | "Solid" | "Contributor";
+
+/**
+ * Tier floors, highest first. The one definition of what each tier means:
+ * tierFor() reads it, and the player grade card draws its tier scale from it,
+ * so the scale on screen cannot disagree with the label beside it.
+ */
+export const TIER_FLOORS: readonly { tier: GradeTier; min: number }[] = [
+  { tier: "Elite", min: 90 },
+  { tier: "Excellent", min: 78 },
+  { tier: "Strong", min: 62 },
+  { tier: "Solid", min: 45 },
+  { tier: "Contributor", min: 0 },
+];
 
 export function tierFor(score: number): GradeTier {
-  if (score >= 90) return "Elite";
-  if (score >= 78) return "Excellent";
-  if (score >= 62) return "Strong";
-  if (score >= 45) return "Solid";
-  return "Developing";
+  return (TIER_FLOORS.find((t) => score >= t.min) ?? TIER_FLOORS[TIER_FLOORS.length - 1]).tier;
 }
 
 /** Shared tier → display colour (used by the grade card + hub leaderboards). */
@@ -116,7 +125,7 @@ export const TIER_COLOUR: Record<GradeTier, string> = {
   Excellent: "#5cd08f",
   Strong: "#56b6e8",
   Solid: "#9aa7b2",
-  Developing: "#7c8696",
+  Contributor: "#7c8696",
 };
 
 export function scoreColour(score: number): string {

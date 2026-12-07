@@ -198,7 +198,7 @@ export async function getGradeTiers(
     "Excellent",
     "Strong",
     "Solid",
-    "Developing",
+    "Contributor",
   ];
 
   return order

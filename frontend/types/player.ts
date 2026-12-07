@@ -240,9 +240,26 @@ export interface GoalkeeperEvent {
   event_type: string; // Save | Claim | KeeperSweeper | Punch | KeeperPickup | Smother
   outcome: string;
   minute: number;
-  home_team: string;
-  away_team: string;
-  match_date: string;
+  /**
+   * Match context. Null when the event's match or a club alias doesn't
+   * resolve (get_goalkeeper_events LEFT JOINs, migration 0155), so the maps
+   * keep every event while the Last-5 sparkline skips the unkeyable ones.
+   */
+  home_team: string | null;
+  away_team: string | null;
+  match_date: string | null;
+  /**
+   * Ids added in 0155, for club competitions only. Optional because the
+   * World Cup reader (lib/queries/wc/player-analysis.ts) builds this shape
+   * from wc_ tables, whose match and team ids are a different id space.
+   */
+  match_id_ws?: string | null;
+  lens_match_id?: string | null;
+  home_team_id?: string | null;
+  away_team_id?: string | null;
+  /** The keeper's own side: WhoScored name and lens_team_id. */
+  team_name?: string | null;
+  team_id?: string | null;
 }
 
 /**
