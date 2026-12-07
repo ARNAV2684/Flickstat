@@ -54,14 +54,24 @@ function getShortName(name: string): string {
 
 /* ─── Helpers ─── */
 
+/**
+ * Event shape the match filter keys on. Nullable because some readers LEFT
+ * JOIN the match (get_goalkeeper_events, 0155): an event whose match didn't
+ * resolve stays on the map under "All matches" but gets no chip of its own.
+ */
+type MatchStamped = { home_team: string | null; away_team: string | null; match_date: string | null };
+
 /** Build a sorted list of unique matches from event data that has home_team / away_team / match_date */
-export function extractMatches<
-  T extends { home_team: string; away_team: string; match_date: string },
->(events: T[], playerTeamName: string | null, teams: TeamBadge[]): MatchOption[] {
+export function extractMatches<T extends MatchStamped>(
+  events: T[],
+  playerTeamName: string | null,
+  teams: TeamBadge[],
+): MatchOption[] {
   const seen = new Set<string>();
   const matches: MatchOption[] = [];
 
   for (const e of events) {
+    if (!e.home_team || !e.away_team || !e.match_date) continue;
     const key = `${e.home_team}|${e.away_team}|${e.match_date}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -103,9 +113,7 @@ export function extractMatches<
 }
 
 /** Filter events by the selected match */
-export function filterByMatch<
-  T extends { home_team: string; away_team: string; match_date: string },
->(events: T[], selection: MatchSelection): T[] {
+export function filterByMatch<T extends MatchStamped>(events: T[], selection: MatchSelection): T[] {
   if (selection === "all") return events;
   return events.filter(
     (e) => `${e.home_team}|${e.away_team}|${e.match_date}` === selection,
