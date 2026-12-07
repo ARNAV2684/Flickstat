@@ -21,7 +21,9 @@ import {
   getLeagueStandings,
   getTeamFormTable,
 } from "@/lib/queries/team";
-import { MatchHeader } from "@/components/match/match-header";
+import { MatchHeader, LEAGUE_TZ } from "@/components/match/match-header";
+import { MatchPending } from "@/components/match/match-pending";
+import { KickoffGate } from "@/components/match/kickoff-gate";
 import { MatchHighlightCard } from "@/components/match/match-highlight-card";
 import { MatchTabs } from "@/components/match/match-tabs";
 import { getMatchHighlight } from "@/lib/queries/media";
@@ -38,6 +40,7 @@ import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { PlayerScatter } from "@/components/match/player-scatter";
 import { getMatchColours, lightenIfVisible } from "@/lib/utils/match-colors";
 import { displayTeamName, shortTeamName } from "@/lib/utils/team-name";
+import type { MatchHeaderData } from "@/types/match";
 import { Shareable } from "@/components/ui/shareable";
 import { SharedCardArrival } from "@/components/ui/shared-card-arrival";
 
@@ -51,6 +54,30 @@ function formatMatchDateShort(iso: string): string {
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+}
+
+/**
+ * When the match starts, for the waiting state.
+ *
+ * Without a kickoff time only the date is known, and that day's games run
+ * from a 12:30 lunchtime start (10:30 UTC in a Serie A summer) to a 21:00
+ * evening one. Any early stand-in would tell an evening fixture it had
+ * kicked off hours before it did, so the card waits for 22:00 UTC, when
+ * every game that day is over. The stage then reads "full time", which is
+ * true by then; the clock-based stages need a real kickoff.
+ */
+function kickoffOf(matchDate: string, header: MatchHeaderData | null) {
+  const known = !!header?.kickoff_utc;
+  const ms = known ? Date.parse(header!.kickoff_utc!) : Date.parse(`${matchDate}T22:00:00Z`);
+  const label = known
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: LEAGUE_TZ[header!.competition.code] ?? "UTC",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(new Date(ms))
+    : null;
+  return { ms, known, label };
 }
 
 // LAZY / ON-DEMAND ISR (deliberate — kept for the live club-football era, not just cold
@@ -200,6 +227,7 @@ export default async function MatchPage({ params }: PageProps) {
     const awayStanding = standings.find((s) => s.normalized_name === awayTeamProfile?.normalized_name) ?? null;
     const homeForm = formTable.find((f) => f.normalized_name === homeTeamProfile?.normalized_name) ?? null;
     const awayForm = formTable.find((f) => f.normalized_name === awayTeamProfile?.normalized_name) ?? null;
+    const kickoff = kickoffOf(match.match_date, header);
 
     return (
       <div className="min-h-screen relative">
@@ -218,21 +246,41 @@ export default async function MatchPage({ params }: PageProps) {
           <div className="space-y-6">
             <MatchHeader match={match} header={header} />
 
-            <MatchPreview
-              homeStanding={homeStanding}
-              awayStanding={awayStanding}
-              homeForm={homeForm}
-              awayForm={awayForm}
-              homeFormation={homeFormation}
-              awayFormation={awayFormation}
-              homeSquad={homeSquad}
-              awaySquad={awaySquad}
-              homeColour={homeColour}
-              awayColour={awayColour}
-              homeTeam={match.home_team}
-              awayTeam={match.away_team}
-              homeBadge={match.home_badge_url}
-              awayBadge={match.away_badge_url}
+            {/* No score does not mean not started: the score arrives with the
+                post-match scrape. Past kickoff the preview is stale, so the
+                waiting card takes its place. Decided in the browser, because
+                this HTML is cached across kickoff (see KickoffGate). */}
+            <KickoffGate
+              kickoffMs={kickoff.ms}
+              before={
+                <MatchPreview
+                  homeStanding={homeStanding}
+                  awayStanding={awayStanding}
+                  homeForm={homeForm}
+                  awayForm={awayForm}
+                  homeFormation={homeFormation}
+                  awayFormation={awayFormation}
+                  homeSquad={homeSquad}
+                  awaySquad={awaySquad}
+                  homeColour={homeColour}
+                  awayColour={awayColour}
+                  homeTeam={match.home_team}
+                  awayTeam={match.away_team}
+                  homeBadge={match.home_badge_url}
+                  awayBadge={match.away_badge_url}
+                />
+              }
+              after={
+                <MatchPending
+                  kickoffMs={kickoff.ms}
+                  kickoffKnown={kickoff.known}
+                  kickoffLabel={kickoff.label}
+                  hasScore={false}
+                  home={sideInfo.home}
+                  away={sideInfo.away}
+                  matchweek={header?.matchweek ?? null}
+                />
+              }
             />
           </div>
         </div>
@@ -255,6 +303,19 @@ export default async function MatchPage({ params }: PageProps) {
     match.ws_match_id ? getMatchLineups(match.ws_match_id) : Promise.resolve(null),
   ]);
 
+  // The score can land before the event scrape does. Until then every card
+  // below would be skipped and the tabs would open onto nothing.
+  const hasDetail =
+    keyEvents.length > 0 ||
+    shots.length > 0 ||
+    teamStats !== null ||
+    !!(lineups?.home && lineups?.away) ||
+    !!(attackRoutes?.home && attackRoutes?.away) ||
+    zoneControl !== null ||
+    passNetwork !== null ||
+    playerStats.length > 0;
+  const kickoff = kickoffOf(match.match_date, header);
+
   return (
     <div className="min-h-screen relative">
       {/* Lands a shared `?v=` link on the card it was sent for. */}
@@ -275,8 +336,20 @@ export default async function MatchPage({ params }: PageProps) {
           {/* Highlights card — only renders when a YouTube highlight is attributed */}
           {highlight && <MatchHighlightCard media={highlight} />}
 
+          {!hasDetail && (
+            <MatchPending
+              kickoffMs={kickoff.ms}
+              kickoffKnown={kickoff.known}
+              kickoffLabel={kickoff.label}
+              hasScore
+              home={sideInfo.home}
+              away={sideInfo.away}
+              matchweek={header?.matchweek ?? null}
+            />
+          )}
+
           {/* Tabs */}
-          <MatchTabs
+          {hasDetail && <MatchTabs
             summaryTab={
               <div className="space-y-6">
                 {/* Key events timeline */}
@@ -468,7 +541,7 @@ export default async function MatchPage({ params }: PageProps) {
                 )}
               </div>
             }
-          />
+          />}
         </div>
       </div>
     </div>
