@@ -7,7 +7,14 @@ import { useCallback } from "react";
  * Smart back button: uses browser history when available,
  * falls back to home page for direct-link / shared-URL visitors.
  */
-export function BackLink({ className }: { className?: string }) {
+export function BackLink({
+  className,
+  variant = "text",
+}: {
+  className?: string;
+  /** "icon": the round chevron button the match header carries. */
+  variant?: "text" | "icon";
+}) {
   const router = useRouter();
 
   const handleClick = useCallback(
@@ -32,9 +39,12 @@ export function BackLink({ className }: { className?: string }) {
       href="/"
       onClick={handleClick}
       data-cursor="wrap"
+      aria-label={variant === "icon" ? "Back" : undefined}
       className={
         className ??
-        "inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-orange-500 transition-colors"
+        (variant === "icon"
+          ? "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-text-primary/[0.06] bg-greys-950/40 text-text-primary/65 transition-colors hover:bg-greys-950/60 hover:text-text-primary"
+          : "inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-orange-500 transition-colors")
       }
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
@@ -46,7 +56,7 @@ export function BackLink({ className }: { className?: string }) {
           strokeLinejoin="round"
         />
       </svg>
-      Back
+      {variant === "text" && "Back"}
     </a>
   );
 }

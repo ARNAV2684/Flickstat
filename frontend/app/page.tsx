@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getCompetitions, type Competition } from "@/lib/queries/competitions";
 import { getProfile } from "@/lib/auth/dal";
+import { isLeagueId } from "@/lib/constants/leagues";
 import { HomeContent } from "./leagues/[competition]/home-content";
+import { HubSkeleton } from "./leagues/[competition]/hub-skeleton";
 
 /**
  * Home — the user's league.
@@ -60,22 +62,43 @@ async function resolveHomeCompetition(
   return chosen ?? live[0];
 }
 
-export default function Home() {
+/**
+ * LOADING: THE HUB SKELETON, NOT A SPINNER.
+ *
+ * Which league to show depends on the visitor's profile, which reads cookies
+ * and calls Supabase Auth, so everything inside the boundary is request-time.
+ * The fallback is the prerendered shell, and it used to be a centred spinner:
+ * a cold load went spinner -> hub skeleton -> page, because the hub's own
+ * per-section skeletons only appear once HomeContent renders.
+ *
+ * The fallback is now the same skeleton the competition hub's loading screen
+ * shows. The registry comes from the cached getCompetitions(), so it is in the
+ * shell; the league is the signed-out default (first with data). A signed-in
+ * visitor whose favourite is another league sees that league's colours once
+ * the page arrives.
+ */
+export default async function Home() {
+  const competitions = await getCompetitions();
+  const defaultSlug = competitions.find((c) => c.has_data)?.slug;
+  const defaultLeague =
+    defaultSlug && isLeagueId(defaultSlug) ? defaultSlug : undefined;
+
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center py-24">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-text-primary/10 border-t-text-primary/40" />
-        </div>
+        <HubSkeleton league={defaultLeague} competitions={competitions} />
       }
     >
-      <HomeForViewer />
+      <HomeForViewer competitions={competitions} />
     </Suspense>
   );
 }
 
-async function HomeForViewer() {
-  const competitions = await getCompetitions();
+async function HomeForViewer({
+  competitions,
+}: {
+  competitions: Competition[];
+}) {
   const competition = await resolveHomeCompetition(competitions);
   if (!competition) notFound();
 

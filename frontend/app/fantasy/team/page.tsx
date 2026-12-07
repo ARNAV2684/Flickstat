@@ -13,6 +13,7 @@ import {
   FplSubsTip,
 } from "@/components/fantasy/fpl-pitch-notes";
 import { FplPlayerRail } from "@/components/fantasy/rail/fpl-player-rail";
+import { FplMatchPitchHeight } from "@/components/fantasy/rail/match-pitch-height";
 import { FplAffordableCacheProvider } from "@/components/fantasy/replacements/affordable-cache";
 import { FplMobileCompare } from "@/components/fantasy/compare/fpl-mobile-compare";
 import {
@@ -24,7 +25,11 @@ import { FplDossierProvider } from "@/components/fantasy/dossier/dossier-context
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
 import { FplGameweekSwitcher } from "@/components/fantasy/fpl-gameweek-switcher";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
-import { FplPitch } from "@/components/fantasy/fpl-pitch";
+import {
+  FPL_PITCH_ASPECT,
+  FPL_PITCH_RATIO,
+  FplPitch,
+} from "@/components/fantasy/fpl-pitch";
 import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
 // import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
@@ -108,27 +113,32 @@ interface SearchParams {
  * The pitch's own width, as a CSS expression — used TWICE, and that is the
  * point.
  *
- * `(100dvh - 14rem) * 0.545` is the aspect ratio worked backwards: 0.545 is
- * W/H of the pitch box, so this is the width at which the whole thing — grass
- * plus bench band — fits the viewport without scrolling.
+ * `(100dvh - 14rem) * FPL_PITCH_RATIO` is the aspect ratio worked backwards:
+ * the ratio is W/H of the pitch box (400/517, imported from the pitch so the two
+ * cannot drift), so this is the width at which the whole thing — grass plus
+ * bench band — fits the viewport without scrolling.
  *
- * 550px IS THE FLOOR AND IT IS ABOUT CARD SIZE. A five-man row fits five cards
- * at ~17.8% of the pitch each (see `rowGeometry`), and the name on each is
- * `clamp(7px, 1.9cqw, 12.5px)` sized off the PITCH — so pitch width is what
- * decides whether that card is 78px or 98px, and whether the name under the
- * photo is readable or a smudge. Below 550 a 3-5-2 stops being legible.
+ * 580px IS THE FLOOR AND IT IS ABOUT TYPE SIZE. From a 570px pitch up the
+ * cards' type is `clamp(12px, 2.1cqw, 14px)` — the house 12px floor — and 580
+ * is where `2.1cqw` itself reaches it, so names, fixture codes and bench labels
+ * are all ≥12px without the clamp doing the work. It was 550, where names came
+ * out at 10.45px.
  *
- * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the same height-fitted term as
- * before: `(100dvh - 14rem) * 0.545` is the width whose derived HEIGHT fills
- * what is left under the header, so growing through it never costs more
- * scrolling than the pitch already needs. It only exceeds the floor above
- * ~1230px of viewport height, so on a laptop the pitch is 550px and ~1009px
- * tall — taller than the fold, and scrolling to the bench is the accepted
- * price of legible cards. On a tall monitor it opens up on its own.
+ * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. Since
+ * the box went to 400/517 (the card's points became a full-width band) that
+ * term is ~523px on a 900px-tall laptop, so the floor wins there and the pitch
+ * runs a little past the fold. It only rises above the floor on screens about
+ * 975px tall or more, and two caps hold it back once it does:
  *
- * 720px CAPS IT, and that cap protects the PLAYER RAIL rather than the pitch:
- * this column is subtracted from the page before the rail beside it gets
- * anything, and the rail needs its 360px floor for the 2×2 stat groups. 0.545 is 400/734 and must track the pitch's aspect ratio.
+ *   720px            protects the PLAYER RAIL: this column is subtracted from
+ *                    the page before the rail beside it gets anything.
+ *   100vw − 710px    keeps the three `xl` columns inside the page: the aside
+ *                    (220), the rail's floor (340), two gaps (48), the page
+ *                    padding (64) and ~17px for a classic scrollbar. Without
+ *                    it a 1280×900 screen asked for 220 + 614 + 340 and ran
+ *                    off the right edge. At `lg` the floor wins anyway.
+ *
+ * The floor is applied LAST, so neither cap can take the type under 12px.
  *
  * THE GRID TRACK USES THE SAME EXPRESSION, so the column is exactly as wide as
  * the pitch inside it and the dossier absorbs everything else. Giving the
@@ -154,7 +164,7 @@ interface SearchParams {
  * collapsed into one implicit column with the pitch full width and the panels
  * stacked below it.
  */
-const PITCH_W = "min(720px, max(550px, calc((100dvh - 14rem) * 0.545)))";
+const PITCH_W = `max(580px, min(720px, calc(100vw - 710px), calc((100dvh - 14rem) * ${FPL_PITCH_RATIO.toFixed(4)})))`;
 
 /**
  * Below `lg` the tracks stack and the pitch is capped and centred like any
@@ -312,34 +322,37 @@ async function Squad({
         team={
       /* THREE COLUMNS AT `xl`, TWO AT `lg`, ONE BELOW.
 
-            xl   aside 220px │ pitch PITCH_W │ rail minmax(360px, 1fr)
+            xl   aside 220px │ pitch PITCH_W │ rail minmax(340px, 1fr)
             lg   pitch PITCH_W │ rail — the aside's cards wrap below both
             <lg  pitch, then the mobile "Gameweek & transfers" disclosure
 
           THE PITCH TRACK IS STILL THE PITCH'S OWN WIDTH (`PITCH_W`), never a
-          fraction: the pitch is sized by viewport HEIGHT and its 400:734
+          fraction: the pitch is sized by viewport HEIGHT and its 10:11
           aspect is load-bearing, so the track must fit it exactly. Every
-          remaining pixel goes to the rail, floored at 360px so its 2×2 stat
-          grid never collapses.
+          remaining pixel goes to the rail, floored at 340px — its stat tiles
+          pair up or stack by the rail's own width, so 340 still reads.
 
           SOURCE ORDER IS PITCH, RAIL, ASIDE — the reading order on a phone and
           for a screen reader. The xl columns are placed explicitly
           (`col-start` + `row-start-1`) rather than re-ordered, so the DOM
           never has to lie about what comes first.
 
-          THE RAIL IS STICKY, offset by the same header tokens the replacements
-          section's scroll margin uses, and scrolls inside itself when it is
-          taller than the viewport — the pitch beside it stays put while the
-          reader works down the rail. */
+          THE RAIL IS AS TALL AS THE PITCH — top level with the gameweek
+          switcher, bottom level with the bench — and scrolls inside itself
+          when a state needs more (a head-to-head). It used to be sticky and
+          capped at the viewport; the two columns now read as one object
+          instead. `FplMatchPitchHeight` measures it, from the `data-fpl-*`
+          marks on this grid, the pitch column and the pitch. */
       <div
-        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(360px,1fr)]"
+        data-fpl-team-grid
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(340px,1fr)]"
         // Through a custom property rather than inlined into the arbitrary
         // class: the expression carries commas and nested functions, and
         // Tailwind's bracket syntax would need every space escaped. This also
         // keeps `PITCH_W` the single definition, shared with the pitch itself.
         style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
       >
-        <div className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
+        <div data-fpl-pitch-col className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
           {/* "Why isn't my transfer here?" — answered above the squad, and
               only in the week it applies. */}
           <FplSquadAsOfNote
@@ -354,21 +367,24 @@ async function Squad({
             current={squad.gameweek.id}
             latest={squad.latestGameweekId}
           />
-          <FplPitch
-            bench={
-              <FplSquadBench
-                bench={squad.bench}
+          {/* The box the rail's height is measured against. */}
+          <div data-fpl-pitch>
+            <FplPitch
+              bench={
+                <FplSquadBench
+                  bench={squad.bench}
+                  showPoints={squad.summary.hasLivePoints}
+                  selectable
+                />
+              }
+            >
+              <FplSquadXI
+                xi={squad.xi}
                 showPoints={squad.summary.hasLivePoints}
                 selectable
               />
-            }
-          >
-            <FplSquadXI
-              xi={squad.xi}
-              showPoints={squad.summary.hasLivePoints}
-              selectable
-            />
-          </FplPitch>
+            </FplPitch>
+          </div>
           {/* Formation at reading contrast and size (§11: it was 11px at 30%),
               with the subs explanation the bench's new order labels point at. */}
           <p className="mt-2 text-center font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/60">
@@ -382,18 +398,17 @@ async function Squad({
           </div>
         </div>
 
-        <div
-          className={`${PANEL_WIDTH} lg:sticky lg:top-[calc(var(--spacing-wc-ticker)+var(--spacing-header-desktop)+1rem)] xl:col-start-3 xl:row-start-1`}
-        >
-          {/* Desktop: the player rail. The resolved gameweek, so the rail
-              describes the same week as the pitch even for `?gw=99`. */}
-          <div className="hidden lg:block lg:max-h-[calc(100dvh-var(--spacing-wc-ticker)-var(--spacing-header-desktop)-2rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-[14px]">
+        <div className={`${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>
+          {/* Desktop: the player rail, the pitch's height. The resolved
+              gameweek, so the rail describes the same week as the pitch even
+              for `?gw=99`. */}
+          <FplMatchPitchHeight className="hidden lg:block lg:h-[var(--fpl-rail-h)]">
             <FplPlayerRail
               gameweek={squad.gameweek.id}
               suggestions={suggestions}
               bank={squad.summary.bank}
             />
-          </div>
+          </FplMatchPitchHeight>
 
           {/* Mobile: the dossier bottom sheet and the "Gameweek & transfers"
               disclosure. `desktop={false}` — on a desktop the rail and the
@@ -466,13 +481,13 @@ function SquadFallback() {
       {/* Tracks must match the real grid above, or the pitch jumps sideways
           the moment the squad resolves. */}
       <div
-        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(360px,1fr)]"
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(340px,1fr)]"
         style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
       >
         <div className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
           <div
             className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
-            style={{ aspectRatio: "400 / 734" }}
+            style={{ aspectRatio: FPL_PITCH_ASPECT }}
           />
         </div>
         <div className={`hidden lg:block ${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>

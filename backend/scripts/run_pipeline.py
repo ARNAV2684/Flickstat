@@ -91,7 +91,7 @@ STEP_NAMES = {
 # and all 285 were unmapped.
 #
 # The numbers here are display only. `--steps` applies to the FULL pipeline;
-# run_daily hardcodes range(1, 8) and ignores it, and the failure message tells
+# run_daily hardcodes range(1, 9) and ignores it, and the failure message tells
 # you to re-run `--daily`, not a step number. Nothing invocable depends on
 # them, which is why the runners below are named for what they DO rather than
 # for their position -- moving one is then a change of call order, not a rename
@@ -104,6 +104,7 @@ DAILY_STEP_NAMES = {
     5: "WhoScored Lineups        (INSERT new match lineups)",
     6: "Player Resolver (WS+US)  (MAP new player IDs)",
     7: "Match Resolver           (INSERT unresolved matches)",
+    8: "BSD Shots Fallback       (shots Understat did not deliver)",
 }
 
 DEPENDENCIES = {
@@ -250,34 +251,41 @@ def get_ws_events_cutoff(competition_code: str, season: int) -> str | None:
     return None
 
 
-def get_us_shots_cutoff() -> str | None:
+def get_us_shots_cutoff(competition_code: str, season: int) -> str | None:
     """
-    Latest match date for which Understat shots have been scraped.
-    Looks up the date from raw_understat_matches for the latest scraped_at
-    entry in raw_understat_shots_players — avoids re-scraping completed matches.
+    Latest match date with Understat shots, for THIS league and season.
+
+    Scoped like get_ws_events_cutoff, for the same reason: unscoped, it read
+    whichever league's shots were scraped last, so a La Liga run could set the
+    Premier League's resume point. The shot table has no league column, so
+    this walks the league's matches newest first and stops at the first one
+    that has shots.
     """
     try:
-        # Find the most recently scraped match_id_us in shots table
-        res = (
-            supabase.table("raw_understat_shots_players")
-            .select("match_id_us")
-            .order("scraped_at", desc=True)
-            .limit(1)
-            .execute()
-        )
-        if not res.data:
-            return None
-        match_id = res.data[0]["match_id_us"]
-        # Resolve that match_id to a date
-        date_res = (
+        matches = (
             supabase.table("raw_understat_matches")
-            .select("match_date_us")
-            .eq("match_id_us", match_id)
-            .limit(1)
+            .select("match_id_us, match_date_us")
+            .eq("competition_code", competition_code)
+            .eq("season_us", str(season))
+            .order("match_date_us", desc=True)
+            .limit(100)
             .execute()
-        )
-        if date_res.data:
-            return _with_lookback(str(date_res.data[0]["match_date_us"])[:10])
+        ).data or []
+        # Ten matches at a time keeps each answer (~30 shots a match) under
+        # PostgREST's 1,000-row page, so no match with shots is cut off.
+        for i in range(0, len(matches), 10):
+            chunk = matches[i:i + 10]
+            with_shots = {
+                r["match_id_us"] for r in (
+                    supabase.table("raw_understat_shots_players")
+                    .select("match_id_us")
+                    .in_("match_id_us", [m["match_id_us"] for m in chunk])
+                    .execute()
+                ).data or []
+            }
+            for m in chunk:
+                if m["match_id_us"] in with_shots:
+                    return _with_lookback(str(m["match_date_us"])[:10])
     except Exception as e:
         log.warning(f"Could not detect Understat shots cutoff: {e}")
     return None
@@ -420,6 +428,108 @@ def daily_ws_lineups(competition: str = "EPL", season: int = DEFAULT_SEASON):
     ws_lineups_main(competition_code=competition, season_start_year=season)
 
 
+# ─── BSD SHOTS FALLBACK (daily step 8) ──────────────────────────────────────
+# Shots come from Understat. When it does not deliver them, BSD does, and the
+# club_shots view (migration 0156) shows a BSD match's shots only while that
+# match has none from Understat. So Understat still wins whenever it turns up,
+# and falling back early costs nothing worse than xG values changing later.
+#
+# WHEN A MATCH FALLS BACK. Any finished match with no shots from either
+# provider, if either:
+#   - Understat was down this run (unreachable, or its holding page), so
+#     during an outage shots arrive with no extra day of delay; or
+#   - it was played BSD_FALLBACK_AFTER_DAYS or more ago. This covers a match
+#     Understat never publishes while otherwise working, and a match whose page
+#     failed. Plan decision D5 had no such rule, which would have left such a
+#     match without shots for good (Sevilla v Osasuna, 25 Oct 2026, is one).
+# Understat publishes overnight, so on a normal day the next morning's run
+# finds its shots and BSD is never asked.
+BSD_FALLBACK_AFTER_DAYS = 2
+
+
+def matches_needing_bsd(gap: list[dict], understat_down: bool,
+                        today: str) -> list[dict]:
+    """Which shot-less finished matches BSD should cover now. See above."""
+    if understat_down:
+        return list(gap)
+    t = datetime.strptime(today, "%Y-%m-%d").date()
+    return [m for m in gap if m.get("match_date") and
+            (t - datetime.strptime(str(m["match_date"])[:10], "%Y-%m-%d").date()).days
+            >= BSD_FALLBACK_AFTER_DAYS]
+
+
+def _missing_shots(competition: str, season: int) -> list[dict]:
+    return supabase.rpc("get_matches_missing_shots", {
+        "p_competition_code": competition,
+        "p_season_start_year": season,
+    }).execute().data or []
+
+
+def daily_bsd_fallback(competition: str = "EPL", season: int = DEFAULT_SEASON,
+                       understat_down: bool = False, dry_run: bool = False) -> dict:
+    """BSD shots for the finished matches Understat has not covered.
+
+    On a day with Understat healthy and nothing old missing, this makes one
+    database call and no BSD requests.
+    """
+    from config.settings import BSD_FALLBACK_ENABLED
+
+    if not BSD_FALLBACK_ENABLED:
+        log.info("  BSD fallback is off (BSD_FALLBACK_ENABLED=false)")
+        return {"needed": 0}
+    if COMPETITIONS[competition].get("bsd") is None:
+        log.info(f"  {competition} has no BSD league id; no fallback")
+        return {"needed": 0}
+
+    gap = _missing_shots(competition, season)
+    today = datetime.now().strftime("%Y-%m-%d")
+    eligible = matches_needing_bsd(gap, understat_down, today)
+    log.info(f"  {len(gap)} finished matches without shots; "
+             f"{len(eligible)} to fetch from BSD"
+             f"{' (Understat is down)' if understat_down else ''}")
+    for m in gap:
+        if m not in eligible:
+            log.info(f"    waiting for Understat: {m['home_team']} v {m['away_team']} "
+                     f"({m['match_date']})")
+    if not eligible:
+        return {"needed": 0}
+    if dry_run:
+        for m in eligible:
+            log.info(f"    [dry-run] would fetch {m['home_team']} v {m['away_team']} "
+                     f"({m['match_date']})")
+        return {"needed": len(eligible)}
+
+    from scrapers import bsd_league
+    from resolver import resolver_bsd
+
+    dates = sorted(str(m["match_date"])[:10] for m in eligible)
+    lo = (datetime.strptime(dates[0], "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    hi = (datetime.strptime(dates[-1], "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+    bsd_league.fetch_league_events(competition, season, lo, hi)
+    resolver_bsd.resolve_teams(competition, season)
+    resolver_bsd.resolve_matches(competition, season)
+
+    wanted = {m["lens_match_id"] for m in eligible}
+    bridged = (supabase.table("match_external_ids")
+               .select("external_id, lens_match_id")
+               .eq("provider", "bsd")
+               .in_("lens_match_id", list(wanted))
+               .execute()).data or []
+    result = bsd_league.run(sorted(int(b["external_id"]) for b in bridged))
+    resolver_bsd.resolve_players(competition, season)
+
+    still = [m for m in _missing_shots(competition, season)
+             if m["lens_match_id"] in wanted]
+    log.info(f"  BSD covered {len(eligible) - len(still)} of {len(eligible)} matches")
+    for m in still:
+        log.warning(f"    still without shots: {m['home_team']} v {m['away_team']} "
+                    f"({m['match_date']}); retried next run")
+    if result["failed"]:
+        raise RuntimeError(f"BSD requests failed for events {result['failed']}")
+    return {"needed": len(eligible), "covered": len(eligible) - len(still),
+            "still_missing": len(still)}
+
+
 # ─── STATS ───────────────────────────────────────────────────────────────────
 
 def show_stats():
@@ -432,6 +542,9 @@ def show_stats():
         ("raw_understat_player_profiles", "RAW"),
         ("raw_understat_matches",         "RAW"),
         ("raw_understat_shots_players",   "RAW"),
+        ("raw_bsd_league_matches",        "RAW"),
+        ("raw_bsd_league_shots",          "RAW"),
+        ("raw_bsd_league_players",        "RAW"),
         ("teams",                         "CANONICAL"),
         ("team_external_ids",             "CANONICAL"),
         ("players",                       "CANONICAL"),
@@ -581,6 +694,9 @@ async def run_pipeline(
 # not get to report success. WhoScored steps stay fatal, because it is the
 # master source and everything after it depends on what it wrote.
 UNDERSTAT_STEPS = frozenset({3, 4})
+# The BSD fallback is a soft step for the same reason: a BSD failure costs the
+# fallback shots, not the matchday.
+BSD_STEPS = frozenset({8})
 
 
 async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
@@ -608,7 +724,7 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     # Each step detects its own cutoff independently from its own source table.
     # This prevents one stale/future date from blocking all steps.
     ws_events_since  = get_ws_events_cutoff(competition_code, season)   # latest date with events, this league
-    us_shots_since   = get_us_shots_cutoff()    # latest date shots were scraped for
+    us_shots_since   = get_us_shots_cutoff(competition_code, season)   # latest date with shots, this league
     display_since    = get_latest_match_date()  # for display only (latest played match)
 
     log.info("")
@@ -627,7 +743,19 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
     # Steps that failed but did not stop the run. See UNDERSTAT_STEPS.
     soft_failures: list[str] = []
 
-    for step in range(1, 8):
+    # One cheap request before any browser starts. When Understat is down, or
+    # up but serving its holding page, steps 3 and 4 are skipped as failed
+    # instead of each burning several browser timeouts, and step 8 covers the
+    # shots from BSD straight away.
+    understat_down = False
+    if not dry_run:
+        from scrapers.understat import understat_reachable
+        understat_down = not understat_reachable(competition_code, season)
+        if understat_down:
+            log.warning("  Understat has no match data this run; "
+                        "skipping steps 3-4, BSD covers shots in step 8")
+
+    for step in range(1, 9):
         _banner(step, DAILY_STEP_NAMES)
         t0 = time.time()
 
@@ -644,6 +772,9 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
                 else:
                     daily_ws_events(since_date=ws_events_since,
                                     competition=competition_code, season=season)
+
+            elif step in UNDERSTAT_STEPS and understat_down:
+                raise RuntimeError("Understat has no match data (down or holding page)")
 
             elif step == 3:
                 if dry_run:
@@ -673,6 +804,10 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
             elif step == 7:
                 daily_match_resolver(dry_run=dry_run, competition=competition_code)
 
+            elif step == 8:
+                daily_bsd_fallback(competition=competition_code, season=season,
+                                   understat_down=understat_down, dry_run=dry_run)
+
             _success(step, time.time() - t0)
 
         except KeyboardInterrupt:
@@ -683,7 +818,14 @@ async def run_daily(competition_code: str = "EPL", dry_run: bool = False,
             log.error(f"  FAILED Daily Step {step} ({DAILY_STEP_NAMES[step]}) FAILED: {exc}")
             if step in UNDERSTAT_STEPS:
                 log.error("  Continuing without Understat. Results still reach the site;")
-                log.error("  xG and shots catch up on the next run that reaches it.")
+                log.error("  shots come from BSD in step 8, and xG totals catch up on")
+                log.error("  the next run that reaches Understat.")
+                if step == 4:
+                    understat_down = True
+                soft_failures.append(DAILY_STEP_NAMES[step])
+                continue
+            if step in BSD_STEPS:
+                log.error("  Continuing without the BSD fallback; it retries next run.")
                 soft_failures.append(DAILY_STEP_NAMES[step])
                 continue
             log.error("  Fix the error above and re-run --daily")
@@ -779,10 +921,29 @@ def _refresh_db_caches() -> bool:
     #
     # Order is load-bearing: floors feed mv_player_radar's WHERE clause, and
     # mv_player_role_radar derives from mv_player_radar.
+    #
+    # "current clubs" (migration 0169) runs first: a player WhoScored knows
+    # but Transfermarkt has not scraped (academy call-ups) gets his club from
+    # his latest match, so his page and the scatter (which joins on it) see
+    # him. Transfermarkt stays the authority wherever it knows the player.
+    #
+    # "attack routes" (migration 0165) recomputes the match page's How They
+    # Attacked numbers for the last 14 days of matches plus any match still
+    # missing them. It reads club_shots, so it must come after the shot
+    # scrapers (Understat and the BSD fallback); about 0.15s a match.
+    # "zone control" (migration 0166) does the same for the Zone Dominance
+    # card: nine zones per side, by half and game state, keepers excluded.
+    # "player actions" (migration 0167) recounts each player's progressive
+    # passes and carries, tackles and interceptions for the home page's
+    # Season Player Comparison; about 4s a league for the full season.
     steps = (
+        ("current clubs",     "refresh_current_team_from_whoscored"),
         ("percentile floors", "refresh_percentile_floors"),
         ("player radars",     "refresh_radar_caches"),
         ("team caches",       "refresh_team_caches"),
+        ("attack routes",     "refresh_club_match_flanks"),
+        ("zone control",      "refresh_club_match_zones"),
+        ("player actions",    "refresh_club_player_season_actions"),
     )
 
     try:

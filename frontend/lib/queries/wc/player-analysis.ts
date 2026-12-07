@@ -2,7 +2,9 @@ import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "../safe-cache";
 import type { Shot } from "@/types/feed";
-import type { PassEvent, TouchEvent, DefensiveAction, PlayerEventStats, GoalkeeperEvent, RadarData } from "@/types/player";
+import type { PassEvent, TouchEvent, DefensiveAction, PlayerEventStats, GoalkeeperEvent, ShotFaced, RadarData } from "@/types/player";
+import { getWcPlayerSlugMap } from "./players";
+import { wcPlayerHref } from "@/lib/constants/wc";
 import type { TeamBadge } from "@/components/player/match-filter-strip";
 
 /**
@@ -377,6 +379,204 @@ export async function getWcGoalkeeperEvents(
   lensPlayerId: string,
 ): Promise<GoalkeeperEvent[]> {
   return safeFallback(() => _getWcGoalkeeperEventsCached(lensPlayerId), [], "getWcGoalkeeperEvents");
+}
+
+/* ── Shots faced (save map) ───────────────────────────────────────────────── */
+
+/** BSD situation → Understat vocabulary, the same mapping as the club_shots
+ *  view (migration 0156), so SITUATION_LABELS renders it. Unknown values pass
+ *  through as themselves rather than silently becoming something else. */
+function bsdSituation(v: string | null): string {
+  switch (v) {
+    case "assisted":
+    case "regular":
+    case "fast-break":
+      return "OpenPlay";
+    case "corner": return "FromCorner";
+    case "set-piece":
+    case "throw-in-set-piece":
+      return "SetPiece";
+    case "free-kick": return "DirectFreekick";
+    case "penalty": return "Penalty";
+    default: return v ?? "";
+  }
+}
+
+/** BSD body_part → Understat vocabulary (see BODY_LABELS). */
+function bsdBodyPart(v: string | null): string {
+  switch (v) {
+    case "right-foot": return "RightFoot";
+    case "left-foot": return "LeftFoot";
+    case "head": return "Head";
+    case "other": return "OtherBodyPart";
+    default: return v ?? "";
+  }
+}
+
+/**
+ * Every on-target shot a WC keeper faced — saves and goals conceded — with
+ * the shooter. Mirrors the club RPC `get_goalkeeper_shots_faced` (migration
+ * 0162; the header there has the full definition):
+ *
+ *   keeper's WhoScored events → his matches + on-pitch minute window
+ *   → wc_matches (which side he was on, the BSD event id)
+ *   → wc_raw_bsd_shots by the OTHER side, shot_type save|goal, no own goals,
+ *     no shootout kicks, inside the window
+ *   → shooter via wc_player_external_ids(bsd) → collision-safe WC slug.
+ *
+ * y is `1 - pos_y/100`, the mapping 0156 verified shot-by-shot. (The WC
+ * player shot loader above still uses `pos_y/100`, which mirrors every shot
+ * left to right — not copied here.)
+ */
+async function _getWcGoalkeeperShotsFacedCached(lensPlayerId: string): Promise<ShotFaced[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("wc", "wc-player", `wc-player-${lensPlayerId}`);
+
+  const [{ wsId }, keeperRes] = await Promise.all([
+    playerExternals(lensPlayerId),
+    supabase.from("wc_players").select("lens_wc_team_id").eq("lens_wc_player_id", lensPlayerId).maybeSingle(),
+  ]);
+  if (keeperRes.error) throw new Error(`getWcGoalkeeperShotsFaced keeper failed: ${keeperRes.error.message}`);
+  const keeperTeamId = keeperRes.data?.lens_wc_team_id as string | undefined;
+  if (!wsId || !keeperTeamId) return [];
+
+  // 1. His matches and minute window, from his own WhoScored events.
+  const { data: evs, error: evErr } = await supabase
+    .from("wc_raw_whoscored_events_players")
+    .select("match_id_ws, event_type, card_type, minute")
+    .eq("player_id_ws", wsId);
+  if (evErr) throw new Error(`getWcGoalkeeperShotsFaced events failed: ${evErr.message}`);
+
+  const windows = new Map<string, { on: number; off: number }>();
+  for (const e of evs ?? []) {
+    if (!e.match_id_ws) continue;
+    const id = String(e.match_id_ws);
+    const w = windows.get(id) ?? { on: 0, off: 999 };
+    const m = num(e.minute);
+    if (e.event_type === "SubstitutionOn") w.on = Math.max(w.on, m);
+    if (
+      e.event_type === "SubstitutionOff" ||
+      (e.event_type === "Card" && (e.card_type === "Red" || e.card_type === "SecondYellow"))
+    ) {
+      w.off = Math.min(w.off, m);
+    }
+    windows.set(id, w);
+  }
+  if (windows.size === 0) return [];
+
+  // 2. WhoScored match → canonical match: side, BSD event id, names, date.
+  const { data: bridge, error: brErr } = await supabase
+    .from("wc_match_external_ids")
+    .select("external_id, lens_wc_match_id")
+    .eq("provider", "whoscored")
+    .in("external_id", [...windows.keys()]);
+  if (brErr) throw new Error(`getWcGoalkeeperShotsFaced bridge failed: ${brErr.message}`);
+  const wsByLens = new Map<string, string>();
+  for (const r of bridge ?? []) {
+    if (r.external_id && r.lens_wc_match_id) wsByLens.set(String(r.lens_wc_match_id), String(r.external_id));
+  }
+  if (wsByLens.size === 0) return [];
+
+  const { data: matches, error: mErr } = await supabase
+    .from("wc_matches")
+    .select(
+      "lens_wc_match_id, bsd_event_id, kickoff_utc, home_team_id, away_team_id, home:wc_teams!home_team_id(country_name), away:wc_teams!away_team_id(country_name)",
+    )
+    .in("lens_wc_match_id", [...wsByLens.keys()]);
+  if (mErr) throw new Error(`getWcGoalkeeperShotsFaced matches failed: ${mErr.message}`);
+
+  interface Fixture extends MatchCtx {
+    keeperIsHome: boolean;
+    on: number;
+    off: number;
+  }
+  const byEvent = new Map<number, Fixture>();
+  for (const r of matches ?? []) {
+    if (r.bsd_event_id == null) continue;
+    const isHome = r.home_team_id === keeperTeamId;
+    if (!isHome && r.away_team_id !== keeperTeamId) continue;
+    const w = windows.get(wsByLens.get(String(r.lens_wc_match_id)) ?? "");
+    if (!w) continue;
+    const home = Array.isArray(r.home) ? r.home[0] : r.home;
+    const away = Array.isArray(r.away) ? r.away[0] : r.away;
+    byEvent.set(r.bsd_event_id as number, {
+      home: home?.country_name ?? "",
+      away: away?.country_name ?? "",
+      date: r.kickoff_utc ? String(r.kickoff_utc).slice(0, 10) : "",
+      keeperIsHome: isHome,
+      on: w.on,
+      off: w.off,
+    });
+  }
+  if (byEvent.size === 0) return [];
+
+  // 3. Opponent on-target shots in those matches.
+  const { data: shots, error: sErr } = await supabase
+    .from("wc_raw_bsd_shots")
+    .select("bsd_shot_id, bsd_event_id, minute, is_home, shot_type, goal_type, situation, body_part, pos_x, pos_y, xg, xgot, bsd_api_id")
+    .in("bsd_event_id", [...byEvent.keys()])
+    .in("shot_type", ["save", "goal"])
+    .order("minute", { ascending: true });
+  if (sErr) throw new Error(`getWcGoalkeeperShotsFaced shots failed: ${sErr.message}`);
+
+  const faced = (shots ?? []).filter((s) => {
+    const f = byEvent.get(s.bsd_event_id as number);
+    if (!f) return false;
+    if (s.goal_type === "own" || s.situation === "shootout") return false;
+    if (s.is_home == null || s.is_home === f.keeperIsHome) return false;
+    const m = num(s.minute);
+    return m >= f.on && m <= f.off;
+  });
+  if (faced.length === 0) return [];
+
+  // 4. Shooters. A failed lookup only costs the names, never the map.
+  const apiIds = Array.from(
+    new Set(faced.map((s) => s.bsd_api_id).filter((v): v is number => v != null)),
+  ).map(String);
+  const shooterById = new Map<string, { name: string | null; lensId: string | null }>();
+  if (apiIds.length > 0) {
+    const { data: ext, error: xErr } = await supabase
+      .from("wc_player_external_ids")
+      .select("external_id, provider_player_name, lens_wc_player_id")
+      .eq("provider", "bsd")
+      .in("external_id", apiIds);
+    if (xErr) console.error("getWcGoalkeeperShotsFaced shooter resolve error:", xErr.message);
+    for (const r of ext ?? []) {
+      if (!r.external_id) continue;
+      shooterById.set(String(r.external_id), {
+        name: r.provider_player_name ?? null,
+        lensId: r.lens_wc_player_id ?? null,
+      });
+    }
+  }
+  const slugs = shooterById.size > 0 ? await getWcPlayerSlugMap() : {};
+
+  return faced.map((s) => {
+    const f = byEvent.get(s.bsd_event_id as number)!;
+    const who = s.bsd_api_id != null ? shooterById.get(String(s.bsd_api_id)) : undefined;
+    const slug = who?.lensId ? slugs[who.lensId] : undefined;
+    return {
+      shot_id: `wc_${s.bsd_shot_id}`,
+      x: 1 - num(s.pos_x) / 100,
+      y: 1 - num(s.pos_y) / 100,
+      xg: num(s.xg),
+      xgot: s.xgot == null ? null : num(s.xgot),
+      result: s.shot_type === "goal" ? "Goal" : "SavedShot",
+      situation: s.goal_type === "penalty" ? "Penalty" : bsdSituation(s.situation),
+      shot_type: bsdBodyPart(s.body_part),
+      minute: num(s.minute),
+      shooter_name: who?.name ?? null,
+      shooter_href: slug ? wcPlayerHref(slug) : null,
+      home_team: f.home,
+      away_team: f.away,
+      match_date: f.date,
+    } satisfies ShotFaced;
+  });
+}
+
+export async function getWcGoalkeeperShotsFaced(lensPlayerId: string): Promise<ShotFaced[]> {
+  return safeFallback(() => _getWcGoalkeeperShotsFacedCached(lensPlayerId), [], "getWcGoalkeeperShotsFaced");
 }
 
 /* ── Aggregate event stats (header counters on the maps + Key Stats) ──────── */

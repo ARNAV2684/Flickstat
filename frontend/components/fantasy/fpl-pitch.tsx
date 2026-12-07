@@ -31,20 +31,27 @@ import type { ReactNode } from "react";
  * it. The mix ratios are the whole of the "restraint"; no other colour on the
  * pitch changed hue.
  *
- * LINES ARE STILL INK, AT ~0.22. rgba(var(--fs-ink-rgb), x) inverts with the
- * theme — white chalk on the dark turf, a darker green-grey on the pale one —
- * so one set of alphas works in both. The mow bands are ink at 3.5%, enough to
- * read as mown grass rather than as a flat panel. The coral glow that used to
- * sit at the goal end is gone: coral on this page means "active or
- * important", and a gradient behind the goalkeeper is neither.
+ * LINES ARE INK, AT 0.35, AND ONE SCREEN PIXEL WIDE (see "Lines" below).
+ * rgba(var(--fs-ink-rgb), x) inverts with the theme — white chalk on the dark
+ * turf, a darker green-grey on the pale one — so one set of alphas works in
+ * both. The mow bands are ink at 3.5%, enough to read as mown grass rather
+ * than as a flat panel.
+ *
+ * NOTHING ELSE IS PAINTED, ON PURPOSE. The two FLICKSTAT boards, the goal net,
+ * the corner arcs and the light gradient from the goal end are gone (November
+ * 2026): none carried information, and the boards cost a 46-unit strip of
+ * height above the goal line. What is left is the goal, the touchlines, the
+ * penalty area with its six-yard box, spot and D, and the halfway line with
+ * its centre circle — the markings that say "this is the attacking half". Do
+ * not add decoration back without a reason a manager would care about.
  *
  * CLUB-COLOUR CARDS SIT ON TOP OF THIS AND STILL READ, because each card has
  * its own near-opaque `bg-bg-card` base under its club wash — the turf never
  * shows through a card, only between them.
  *
- * The gradient/pattern ids are static and identical wherever this renders, so
- * two instances on one page resolve against the same defs rather than
- * conflicting. Do not make them dynamic without checking that.
+ * The clip-path id is static and identical wherever this renders, so two
+ * instances on one page resolve against the same defs rather than
+ * conflicting. Do not make it dynamic without checking that.
  */
 
 /* ── Geometry ──
@@ -56,9 +63,35 @@ import type { ReactNode } from "react";
    field marking is written against PITCH_H — using H for any of them would
    push the halfway line down into the bench. */
 const W = 400;
-const PITCH_H = 600;
+/**
+ * THE BOX IS 400 × 517, bench included — roughly 10:13. It was 10:11 (400 ×
+ * 440), the proportions of `docs/design/fantasy-sharp-mock.html`, until the
+ * card's points moved from a badge on the photo back to a full-width band
+ * (November 2026).
+ *
+ * THE BOX IS SIZED BY THE CARD. A card is 17% of the width (68 units) with a
+ * 16:9.4 photo, then its name, its points band and its fixture strip: about 87
+ * units tall on a desktop pitch, and up to ~94 on a phone-width one, where the
+ * photo goes to 16:11 and the fixed-px band takes a bigger share. That is 14
+ * units more than the badge card, and every number here grew by it: four rows
+ * 98 units apart (they were 83.6), placed in `fpl-squad-layout.tsx`, and a
+ * bench band 15 units deeper. Change the card, the rows or these numbers and
+ * check the other two.
+ *
+ * Taller costs width on a short screen: the page sizes the pitch's width off
+ * the viewport's height (`PITCH_W`), so a taller box is a narrower one. On
+ * desktop that term sits under the page's 580px floor (kept for type size), so
+ * there the pitch keeps its width and grows taller instead.
+ */
+const PITCH_H = 406;
 const P = 10; // touchline inset
-const TOP = 46; // goal line — the strip above it holds the goal and the boards
+/**
+ * The goal line, 3.4% of the box down. Enough for the goal's depth and a few
+ * units of air — the 46-unit strip that used to sit here held two advertising
+ * boards, and with them gone the keeper's card starts just under the goal line
+ * instead of covering the goal.
+ */
+const TOP = 15;
 const BOT = 3; // halfway inset, so that line's stroke isn't sliced by the band
 const fW = W - P * 2;
 const fH = PITCH_H - BOT - TOP;
@@ -73,14 +106,18 @@ const fH = PITCH_H - BOT - TOP;
    that would go under it, and they are the only thing telling you this is a
    HALF pitch rather than a small whole one. So the band clears them by
    BAND_GAP and the pitch stays legible. */
-const BAND_GAP = 6;
+const BAND_GAP = 5;
 const BAND_Y = PITCH_H + BAND_GAP;
-const BAND_H = 136;
+// Holds a bench card (17% of the box, the pitch's card width) at the 12px
+// type floor, points band included. Its order label rides on the card's top
+// edge rather than above it, as in the mock — there is no room for a separate
+// row.
+const BAND_H = 100;
 const BAND_R = 12;
 const H = BAND_Y + BAND_H + 6;
 
 const GOAL_W = fW * 0.28;
-const GOAL_D = 32;
+const GOAL_D = 8;
 const GOAL_X = W / 2 - GOAL_W / 2;
 const GOAL_Y = TOP - GOAL_D;
 
@@ -93,62 +130,37 @@ const SPOT_Y = TOP + fH * 0.19;
 // some browsers — the same edge case formation-pitch hit on its centre circle.
 const ARC_R = fW * 0.16;
 const CENTRE_R = fW * 0.22;
-const CORNER_R = 7;
+/* ── Lines ──
+   ONE PIXEL ON SCREEN, WHATEVER THE PITCH'S SIZE. Strokes used to be 0.8–1.1
+   viewBox units, which scale with the SVG: at a 580px pitch a 0.9-unit line is
+   1.3px, painted half-transparent across two device pixels, so the markings
+   looked soft. Every stroke now carries `vector-effect: non-scaling-stroke` at
+   1px, and the straight ones `shape-rendering: crispEdges`, which snaps them
+   to the pixel grid. Arcs keep anti-aliasing — snapped, a curve stair-steps.
 
-const BOARD_W = 118;
-const BOARD_H = 26;
+   35% INK, UP FROM 22%. At 1px the old alpha all but vanished on the dark turf;
+   35% reads as chalk without competing with the cards for attention. */
+const LINE = "rgba(var(--fs-ink-rgb),0.35)";
+const GOAL_LINE = "rgba(var(--fs-ink-rgb),0.5)";
+const SPOT = "rgba(var(--fs-ink-rgb),0.35)";
 
-const LINE = "rgba(var(--fs-ink-rgb),0.22)";
-const ARC = "rgba(var(--fs-ink-rgb),0.25)";
-const FAINT = "rgba(var(--fs-ink-rgb),0.2)";
+/** Shared by every stroke on the pitch — see "Lines" above. */
+const STROKE = {
+  stroke: LINE,
+  strokeWidth: 1,
+  vectorEffect: "non-scaling-stroke",
+  fill: "none",
+} as const;
 
 // Twelve divisions, six painted. Fewer and wider (six divisions was the first
 // try) reads as three stacked panels with hard edges cutting through the
 // penalty box, not as a mown surface.
 const MOW_DIVISIONS = 12;
 
-/**
- * An advertising hoarding beside the goal, where a broadcast frame puts them.
- *
- * Two flanking boards rather than one centred one: the goal mouth has to stay
- * clear for the keeper's card, which is the only reason this strip above the
- * goal line exists at all.
- */
-function BrandBoard({ x }: { x: number }) {
-  const y = GOAL_Y + (GOAL_D - BOARD_H) / 2;
-  return (
-    <g>
-      <rect
-        x={x}
-        y={y}
-        width={BOARD_W}
-        height={BOARD_H}
-        rx="4"
-        fill="rgba(var(--fs-ink-rgb),0.06)"
-        stroke="rgba(var(--fs-ink-rgb),0.14)"
-        strokeWidth="0.7"
-      />
-      <text
-        x={x + BOARD_W / 2}
-        y={y + BOARD_H / 2}
-        // Letter-spacing is applied to the right of every glyph including the
-        // last, which drags a centred string half a space left. dx puts it back.
-        dx="1.1"
-        textAnchor="middle"
-        dominantBaseline="central"
-        style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: 10.5,
-          fontWeight: 700,
-          letterSpacing: "2.2px",
-        }}
-      >
-        <tspan fill="rgba(var(--fs-ink-rgb),0.7)">FLICK</tspan>
-        <tspan fill="var(--color-accent)">STAT</tspan>
-      </text>
-    </g>
-  );
-}
+/** The box's shape, as a CSS `aspect-ratio` — for skeletons that reserve it. */
+export const FPL_PITCH_ASPECT = `${W} / ${H}`;
+/** Width over height (400/517) — what the team page sizes the pitch's width by. */
+export const FPL_PITCH_RATIO = W / H;
 
 /**
  * Where the grass starts and ends, as percentages of the whole component.
@@ -224,32 +236,12 @@ export function FplPitch({
         aria-hidden="true"
       >
         <defs>
-          {/* Light falling on the field from the goal end, where the squad
-              starts — a lift of the turf, in ink so it works on both. var()
-              in a gradient stop has to go through style: as a presentation
-              attribute it is not substituted. */}
-          <linearGradient id="fplPitchGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: "rgb(var(--fs-ink-rgb))", stopOpacity: 0.045 }} />
-            <stop offset="100%" style={{ stopColor: "rgb(var(--fs-ink-rgb))", stopOpacity: 0 }} />
-          </linearGradient>
-
-          <pattern id="fplNet" width="7" height="7" patternUnits="userSpaceOnUse">
-            <path
-              d="M 7 0 L 0 0 L 0 7"
-              fill="none"
-              stroke="rgba(var(--fs-ink-rgb),0.18)"
-              strokeWidth="0.4"
-            />
-          </pattern>
-
           {/* Keeps the mow bands and the centre circle inside the touchlines
               instead of bleeding into the goal strip and the margins. */}
           <clipPath id="fplField">
             <rect x={P} y={TOP} width={fW} height={fH + BOT} />
           </clipPath>
         </defs>
-
-        <rect x={P} y={TOP} width={fW} height={fH + BOT} fill="url(#fplPitchGrad)" />
 
         {/* Mow bands — quiet, but without them the surface reads as a flat
             panel with lines drawn on it rather than as grass. 3.5% ink: the
@@ -267,94 +259,44 @@ export function FplPitch({
           ))}
         </g>
 
-        {/* ── Goal ── drawn above the goal line, outside the field of play ── */}
-        <rect x={GOAL_X} y={GOAL_Y} width={GOAL_W} height={GOAL_D} fill="url(#fplNet)" />
-        {/* Posts and crossbar only: no line across the mouth, since the goal
-            line itself already runs through it. */}
-        <path
-          d={`M ${GOAL_X} ${TOP} L ${GOAL_X} ${GOAL_Y} L ${GOAL_X + GOAL_W} ${GOAL_Y} L ${GOAL_X + GOAL_W} ${TOP}`}
-          stroke="rgba(var(--fs-ink-rgb),0.4)"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-          fill="none"
-        />
+        {/* Every straight marking: snapped to the pixel grid. */}
+        <g shapeRendering="crispEdges">
+          {/* ── Goal ── posts and crossbar, above the goal line. No net and
+              no line across the mouth: the goal line already runs through
+              it. Brighter than the paint so it reads as an object. */}
+          <path
+            d={`M ${GOAL_X} ${TOP} L ${GOAL_X} ${GOAL_Y} L ${GOAL_X + GOAL_W} ${GOAL_Y} L ${GOAL_X + GOAL_W} ${TOP}`}
+            {...STROKE}
+            stroke={GOAL_LINE}
+          />
 
-        <BrandBoard x={P + 6} />
-        <BrandBoard x={W - P - 6 - BOARD_W} />
+          {/* ── Touchlines ── three sides; the fourth is the halfway line ── */}
+          <path
+            d={`M ${P} ${PITCH_H - BOT} L ${P} ${TOP} L ${W - P} ${TOP} L ${W - P} ${PITCH_H - BOT}`}
+            {...STROKE}
+          />
+          <line x1={P} y1={PITCH_H - BOT} x2={W - P} y2={PITCH_H - BOT} {...STROKE} />
 
-        {/* ── Touchlines ── three sides; the fourth is the halfway cut ── */}
-        <path
-          d={`M ${P} ${PITCH_H - BOT} L ${P} ${TOP} L ${W - P} ${TOP} L ${W - P} ${PITCH_H - BOT}`}
-          stroke={LINE}
-          strokeWidth="1"
-          fill="none"
-        />
-        <line
-          x1={P}
-          y1={PITCH_H - BOT}
-          x2={W - P}
-          y2={PITCH_H - BOT}
-          stroke={LINE}
-          strokeWidth="1"
-        />
+          {/* ── Penalty area and six-yard box ── */}
+          <rect x={W / 2 - BOX_W / 2} y={TOP} width={BOX_W} height={BOX_H} {...STROKE} />
+          <rect x={W / 2 - SIX_W / 2} y={TOP} width={SIX_W} height={SIX_H} {...STROKE} />
+        </g>
 
-        {/* Corner arcs — quarter circles centred on the corners themselves */}
-        <path
-          d={`M ${P + CORNER_R} ${TOP} A ${CORNER_R} ${CORNER_R} 0 0 1 ${P} ${TOP + CORNER_R}`}
-          stroke={LINE}
-          strokeWidth="0.8"
-          fill="none"
-        />
-        <path
-          d={`M ${W - P - CORNER_R} ${TOP} A ${CORNER_R} ${CORNER_R} 0 0 0 ${W - P} ${TOP + CORNER_R}`}
-          stroke={LINE}
-          strokeWidth="0.8"
-          fill="none"
-        />
-
-        {/* ── Penalty area ── */}
-        <rect
-          x={W / 2 - BOX_W / 2}
-          y={TOP}
-          width={BOX_W}
-          height={BOX_H}
-          stroke={LINE}
-          strokeWidth="0.9"
-          fill="none"
-        />
-        <rect
-          x={W / 2 - SIX_W / 2}
-          y={TOP}
-          width={SIX_W}
-          height={SIX_H}
-          stroke={LINE}
-          strokeWidth="0.8"
-          fill="none"
-        />
-        <circle cx={W / 2} cy={SPOT_Y} r="2" fill={FAINT} />
+        <circle cx={W / 2} cy={SPOT_Y} r="2" fill={SPOT} />
 
         {/* The D. sweep-flag 0 bulges it away from the goal; 1 would curl it
             back inside the box. */}
         <path
           d={`M ${P + fW * 0.35} ${TOP + BOX_H} A ${ARC_R} ${ARC_R} 0 0 0 ${P + fW * 0.65} ${TOP + BOX_H}`}
-          stroke={ARC}
-          strokeWidth="1"
-          fill="none"
+          {...STROKE}
         />
 
         {/* ── Halfway ── a full circle centred on the line, clipped to the
             field so only the half bulging back up into it survives. */}
         <g clipPath="url(#fplField)">
-          <circle
-            cx={W / 2}
-            cy={PITCH_H - BOT}
-            r={CENTRE_R}
-            stroke={ARC}
-            strokeWidth="1.1"
-            fill="none"
-          />
+          <circle cx={W / 2} cy={PITCH_H - BOT} r={CENTRE_R} {...STROKE} />
         </g>
-        <circle cx={W / 2} cy={PITCH_H - BOT} r="1.8" fill={ARC} />
+        <circle cx={W / 2} cy={PITCH_H - BOT} r="1.8" fill={SPOT} />
 
         {/* ── Bench band ──
             A RECESS, WHICH IS WHY THIS ONE FILL IS NOT INK-ON-SURFACE. Every
@@ -372,8 +314,9 @@ export function FplPitch({
           height={BAND_H}
           rx={BAND_R}
           fill="var(--fpl-bench)"
-          stroke="rgba(var(--fs-ink-rgb),0.12)"
-          strokeWidth="0.8"
+          stroke="rgba(var(--fs-ink-rgb),0.16)"
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
         />
       </svg>
 
@@ -388,11 +331,16 @@ export function FplPitch({
           a dugout sign — and only this component knows where that edge is.
           It is a real heading rather than SVG text so it is in the document
           outline: four cards under the eleven are otherwise unlabelled as a
-          group. The band grew 14 units to make room for it under the cards'
-          own order labels. */}
+          group.
+
+          SCREEN-READER-ONLY ON A PHONE-WIDTH PITCH (under 570px). There the
+          band is only as deep as a bench card, so the cards' own
+          order labels sit at its top edge too, and on a narrow pitch the sign
+          lands on top of them. It stays in the outline there; "Sub GK",
+          "1st · DEF" and the recessed band already say what the row is. */}
       {bench && (
         <div className="absolute z-10" style={BAND_BOX}>
-          <h3 className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-text-primary/[0.12] bg-(--fpl-turf) px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase leading-none tracking-[1.5px] text-text-primary/75">
+          <h3 className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-text-primary/[0.12] bg-(--fpl-turf) px-2.5 py-0.5 font-mono text-[12px] font-bold uppercase leading-none tracking-[1.5px] text-text-primary/75 @max-[569px]:sr-only">
             Bench
           </h3>
           {bench}

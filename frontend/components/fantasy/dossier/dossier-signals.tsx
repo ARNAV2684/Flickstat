@@ -51,11 +51,14 @@ function Chip({
   children,
   dot,
   tone = "neutral",
+  pill = false,
 }: {
   children: React.ReactNode;
   /** A status colour, for the flag chip only. */
   dot?: string;
   tone?: "neutral" | "good" | "bad";
+  /** The desktop rail's rounded inline chip — see `FplDossierSignals`. */
+  pill?: boolean;
 }) {
   const border =
     tone === "bad"
@@ -66,7 +69,11 @@ function Chip({
 
   return (
     <li
-      className={`flex items-start gap-1.5 rounded-[8px] border ${border} bg-text-primary/[0.02] px-2 py-1.5 text-[12px] leading-snug text-text-primary/70`}
+      className={
+        pill
+          ? `flex items-start gap-1.5 rounded-[16px] border ${border} bg-text-primary/[0.05] px-3 py-1.5 text-[13px] leading-snug text-text-primary/85`
+          : `flex items-start gap-1.5 rounded-[8px] border ${border} bg-text-primary/[0.02] px-2 py-1.5 text-[12px] leading-snug text-text-primary/70`
+      }
     >
       {dot && (
         <span
@@ -79,15 +86,31 @@ function Chip({
   );
 }
 
-export function FplDossierSignals({ dossier }: { dossier: FplPlayerDossier }) {
+/** "next five", not "next (5)": the rail says it as a sentence. */
+const COUNT_WORD = ["", "one", "two", "three", "four", "five", "six"];
+
+/**
+ * `list` (the default) is the phone sheet's stacked strip. `pills` is the
+ * desktop rail's: rounded chips that wrap inline under the name, and the run
+ * said as its average rather than its opponents — the rail draws the next five
+ * as chips directly below, so listing them here too would say it twice.
+ */
+export function FplDossierSignals({
+  dossier,
+  variant = "list",
+}: {
+  dossier: FplPlayerDossier;
+  variant?: "list" | "pills";
+}) {
   const { row } = dossier;
   const chips: React.ReactNode[] = [];
+  const pill = variant === "pills";
 
   // ── 1. Flagged, with the full news string ──
   if (row.status !== "a") {
     const tone = FLAG_TONE[row.status];
     chips.push(
-      <Chip key="flag" dot={tone?.dot ?? "bg-text-primary/40"} tone="bad">
+      <Chip key="flag" dot={tone?.dot ?? "bg-text-primary/40"} tone="bad" pill={pill}>
         {/* The word, never the dot alone — colour is not allowed to be the
             only carrier of meaning anywhere in this area. */}
         <span className="font-semibold text-text-primary/85">
@@ -108,8 +131,8 @@ export function FplDossierSignals({ dossier }: { dossier: FplPlayerDossier }) {
   if (row.cost_change_event != null && row.cost_change_event !== 0) {
     const rose = row.cost_change_event > 0;
     chips.push(
-      <Chip key="price" tone={rose ? "good" : "bad"}>
-        Price {rose ? "rose" : "fell"}{" "}
+      <Chip key="price" tone={rose ? "good" : "bad"} pill={pill}>
+        Price {pill ? (rose ? "up" : "down") : rose ? "rose" : "fell"}{" "}
         <span className="font-semibold text-text-primary/85">
           £{Math.abs(row.cost_change_event).toFixed(1)}m
         </span>{" "}
@@ -130,7 +153,7 @@ export function FplDossierSignals({ dossier }: { dossier: FplPlayerDossier }) {
     minsPerStart < SUBBED_OFF_MINUTES
   ) {
     chips.push(
-      <Chip key="minutes">
+      <Chip key="minutes" pill={pill}>
         Averages{" "}
         <span className="font-semibold text-text-primary/85">
           {minsPerStart.toFixed(0)} minutes
@@ -152,7 +175,18 @@ export function FplDossierSignals({ dossier }: { dossier: FplPlayerDossier }) {
       .filter((o): o is string => o != null)
       .join(", ");
 
-    if (difficulty >= HARD_RUN) {
+    const n = row.fixtures.length;
+    const kind = difficulty <= KIND_RUN;
+    if (pill && (kind || difficulty >= HARD_RUN)) {
+      chips.push(
+        <Chip key="run" tone={kind ? "good" : "bad"} pill>
+          {kind ? "Kind" : "Hard"} run: next {COUNT_WORD[n] ?? n} average{" "}
+          <span className="font-semibold text-text-primary">
+            {difficulty.toFixed(1)}
+          </span>
+        </Chip>,
+      );
+    } else if (difficulty >= HARD_RUN) {
       chips.push(
         <Chip key="run" tone="bad">
           Hard run next{row.fixtures.length > 1 ? ` (${row.fixtures.length})` : ""}
@@ -174,7 +208,11 @@ export function FplDossierSignals({ dossier }: { dossier: FplPlayerDossier }) {
   return (
     <ul
       aria-label="Things worth knowing"
-      className="flex flex-col gap-1.5 px-4 pb-3 pt-3"
+      className={
+        pill
+          ? "m-0 flex list-none flex-wrap gap-2 p-0"
+          : "flex flex-col gap-1.5 px-4 pb-3 pt-3"
+      }
     >
       {chips}
     </ul>

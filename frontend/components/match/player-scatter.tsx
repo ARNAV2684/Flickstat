@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Image from "next/image";
-import { useState, useRef, useCallback, useMemo } from "react";
 import type { MatchPlayerStat } from "@/types/match";
+import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { useElementWidth } from "./use-element-width";
 
 interface Props {
   players: MatchPlayerStat[];
@@ -16,84 +18,65 @@ interface Props {
   awayScore: number | null;
 }
 
-/* ── Stat axis options ── */
+/* ── Metrics + story presets ── */
 type StatKey =
-  | "key_passes"
   | "passes"
-  | "defensive"
-  | "dribbles"
+  | "key_passes"
   | "shot_assists"
   | "goals"
+  | "dribbles"
+  | "progressive_passes"
+  | "defensive"
   | "aerials_won"
-  | "fouls_drawn"
-  | "progressive_passes";
+  | "fouls_drawn";
 
-const STAT_OPTIONS: { value: StatKey; label: string }[] = [
-  { value: "key_passes", label: "Key Passes" },
-  { value: "passes", label: "Successful Passes" },
-  { value: "defensive", label: "Defensive Actions" },
-  { value: "dribbles", label: "Dribbles Won" },
-  { value: "shot_assists", label: "Shot Assists" },
-  { value: "goals", label: "Goals" },
-  { value: "aerials_won", label: "Aerials Won" },
-  { value: "fouls_drawn", label: "Fouls Drawn" },
-  { value: "progressive_passes", label: "Progressive Passes" },
+const METRICS: { key: StatKey; label: string; short: string }[] = [
+  { key: "passes", label: "Successful passes", short: "Passes" },
+  { key: "key_passes", label: "Key passes", short: "Key passes" },
+  { key: "shot_assists", label: "Shot assists", short: "Shot assists" },
+  { key: "goals", label: "Goals", short: "Goals" },
+  { key: "dribbles", label: "Dribbles won", short: "Dribbles" },
+  { key: "progressive_passes", label: "Progressive passes", short: "Prog. passes" },
+  { key: "defensive", label: "Defensive actions", short: "Def. actions" },
+  { key: "aerials_won", label: "Aerials won", short: "Aerials" },
+  { key: "fouls_drawn", label: "Fouls drawn", short: "Fouls drawn" },
 ];
+const METRIC_LABEL = Object.fromEntries(METRICS.map((m) => [m.key, m.label])) as Record<StatKey, string>;
+/** For tight slots (stat tiles, leaderboard headings) where the full label truncates. */
+const METRIC_SHORT = Object.fromEntries(METRICS.map((m) => [m.key, m.short])) as Record<StatKey, string>;
 
-const LABELS: Record<StatKey, string> = {
-  key_passes: "Key Passes",
-  passes: "Passes",
-  defensive: "Def. Actions",
-  dribbles: "Dribbles",
-  shot_assists: "Shot Assists",
-  goals: "Goals",
-  aerials_won: "Aerials Won",
-  fouls_drawn: "Fouls Drawn",
-  progressive_passes: "Prog. Passes",
-};
-
-/* ── Pre-set story combos ── */
-interface StoryPreset {
+interface Preset {
   label: string;
   x: StatKey;
   y: StatKey;
-  quadrants: [string, string, string, string]; // [TR, TL, BR, BL]
+  question: string;
+  quadrant: string;
 }
 
-const PRESETS: StoryPreset[] = [
-  {
-    label: "Creativity",
-    x: "key_passes",
-    y: "shot_assists",
-    quadrants: ["Creative Engine", "Provider", "Chance Maker", "Supporting Role"],
-  },
-  {
-    label: "Ball Carrying",
-    x: "dribbles",
-    y: "progressive_passes",
-    quadrants: ["Progressive Carrier", "Line Breaker", "Trickster", "Positional"],
-  },
-  {
-    label: "Defensive Work",
-    x: "defensive",
-    y: "aerials_won",
-    quadrants: ["Complete Defender", "Aerial Specialist", "Ground Dueler", "Light Touch"],
-  },
-  {
-    label: "Passing Range",
-    x: "passes",
-    y: "key_passes",
-    quadrants: ["Playmaker", "Creator", "Distributor", "Limited Passer"],
-  },
-  {
-    label: "Goal Threat",
-    x: "shot_assists",
-    y: "goals",
-    quadrants: ["Complete Forward", "Poacher", "Provider", "Quiet Match"],
-  },
+const PRESETS: Preset[] = [
+  { label: "Creativity", x: "key_passes", y: "passes", question: "Who made the play?", quadrant: "Playmakers" },
+  { label: "Goal threat", x: "shot_assists", y: "goals", question: "Who carried the goal threat?", quadrant: "Danger zone" },
+  { label: "Ball carrying", x: "dribbles", y: "progressive_passes", question: "Who drove the ball forward?", quadrant: "Ball carriers" },
+  { label: "Defensive work", x: "defensive", y: "aerials_won", question: "Who did the defensive work?", quadrant: "Ball winners" },
+  { label: "Passing range", x: "passes", y: "progressive_passes", question: "Who moved the ball on?", quadrant: "Distributors" },
 ];
 
 type TeamFilter = "all" | "home" | "away";
+
+/** Card width below which the layout switches to its phone variant. */
+const NARROW_PX = 560;
+
+/** One easing for every moving part, so dots, labels and guides travel together. */
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const MOVE_MS = 700;
+
+/* ── Helpers ── */
+function niceScale(max: number): { step: number; top: number } {
+  if (max <= 1) return { step: 0.25, top: 1 };
+  if (max <= 5) return { step: 1, top: Math.ceil(max) };
+  const step = max <= 12 ? 2 : max <= 30 ? 5 : max <= 60 ? 10 : max <= 150 ? 25 : 50;
+  return { step, top: Math.ceil(max / step) * step };
+}
 
 function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
@@ -101,558 +84,570 @@ function ordinal(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-/* ── SVG geometry ──
-   Higher internal resolution than the old 420×340 so that when the chart
-   stretches to the card width on desktop it scales down (crisp) instead of up
-   (chunky). All type / strokes / radii are tuned as a small fraction of this
-   box so they read fine and refined at full width. */
-const CW = 760;
-const CH = 600;
-const ML = 80;
-const MR = 30;
-const MT = 26;
-const MB = 64;
-const PW = CW - ML - MR;
-const PH = CH - MT - MB;
+const surname = (name: string) => (name.includes(" ") ? name.split(" ").slice(-1)[0] : name);
 
-/* ── Shared select arrow SVG ── */
-const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='rgba(var(--fs-ink-rgb),0.15)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
-export function PlayerScatter({
-  players,
-  homeTeam,
-  awayTeam,
-  homeBadge,
-  awayBadge,
-  homeColour,
-  awayColour,
-  homeScore,
-  awayScore,
-}: Props) {
-  const [xKey, setXKey] = useState<StatKey>("key_passes");
-  const [yKey, setYKey] = useState<StatKey>("passes");
+const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+/**
+ * Player photo on a team-tinted disc (cutouts are transparent, so the tint
+ * shows through), with a team-coloured ring. Falls back to initials when there
+ * is no photo or it fails to load. Keyed by player at the call site so the
+ * failed-load state resets when the card switches player.
+ */
+function PlayerAvatar({ name, photo, colour }: { name: string; photo: string | null; colour: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!photo || failed) {
+    return (
+      <div
+        className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[12px] font-extrabold text-white"
+        style={{ background: colour }}
+      >
+        {initials(name)}
+      </div>
+    );
+  }
+  return (
+    <div
+      className="relative w-10 h-10 shrink-0 rounded-full overflow-hidden"
+      style={{ background: `${colour}33`, boxShadow: `inset 0 0 0 1.5px ${colour}` }}
+    >
+      <Image
+        src={photo}
+        alt={name}
+        fill
+        sizes="40px"
+        className="object-cover object-top"
+        unoptimized
+        crossOrigin="anonymous"
+        onError={() => setFailed(true)}
+      />
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════ */
+
+export function PlayerScatter(props: Props) {
+  if (!props.players.length) return null;
+  return <ScatterCard {...props} />;
+}
+
+function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, homeScore, awayScore }: Props) {
+  const [cardRef, cardWidth] = useElementWidth<HTMLDivElement>();
+  const [chartRef, chartWidth] = useElementWidth<HTMLDivElement>();
+  const narrow = cardWidth > 0 && cardWidth < NARROW_PX;
+
+  const [xKey, setXKey] = useState<StatKey>(PRESETS[0].x);
+  const [yKey, setYKey] = useState<StatKey>(PRESETS[0].y);
+  const [team, setTeam] = useState<TeamFilter>("all");
   const [selected, setSelected] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
-  const [tipPos, setTipPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
-  const [teamFilter, setTeamFilter] = useState<TeamFilter>("all");
-  const [activePreset, setActivePreset] = useState<string | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
 
-  const colourMap: Record<string, string> = {
-    [homeTeam]: homeColour,
-    [awayTeam]: awayColour,
-  };
+  const home = lightenIfVisible(homeColour);
+  const away = lightenIfVisible(awayColour);
+  const colourOf = (p: MatchPlayerStat) => (p.side === "home" ? home : away);
 
-  // Filter players by team
-  const filtered = useMemo(() => {
-    if (teamFilter === "all") return players;
-    return players.filter((p) => p.side === teamFilter);
-  }, [players, teamFilter]);
+  const preset = PRESETS.find((p) => p.x === xKey && p.y === yKey) ?? null;
+  const inPool = (p: MatchPlayerStat) => team === "all" || p.side === team;
 
-  // Compute scales from ALL players (not filtered) for consistent axes
-  const xMax = Math.max(1, ...players.map((p) => p[xKey])) * 1.15;
-  const yMax = Math.max(1, ...players.map((p) => p[yKey])) * 1.15;
+  /* ── Geometry ── */
+  const VW = narrow ? 340 : 620;
+  const VH = narrow ? 336 : 416;
+  const PL = narrow ? 34 : 42;
+  const PR = VW - 12;
+  const PT = 26;
+  // Two rows under the plot: tick values, then the x-axis title, so the title
+  // never sits on the last tick.
+  const PB = VH - 46;
+  // Axes are fixed to EVERY player, not the filtered pool, so the team toggle
+  // only fades dots in and out instead of rescaling the whole chart. The 10%
+  // headroom keeps the top performer off the plot edge (and off the
+  // quadrant label in the top-right corner).
+  const xs = niceScale(Math.max(...players.map((p) => p[xKey])) * 1.1);
+  const ys = niceScale(Math.max(...players.map((p) => p[yKey])) * 1.1);
+  const X = (v: number) => PL + (v / xs.top) * (PR - PL);
+  const Y = (v: number) => PB - (v / ys.top) * (PB - PT);
+  const avgX = players.reduce((s, p) => s + p[xKey], 0) / players.length;
+  const avgY = players.reduce((s, p) => s + p[yKey], 0) / players.length;
+  const ax = X(avgX);
+  const ay = Y(avgY);
 
-  const sx = (v: number) => ML + (v / xMax) * PW;
-  const sy = (v: number) => MT + PH - (v / yMax) * PH;
+  const xTicks: number[] = [];
+  for (let v = 0; v <= xs.top + 1e-9; v += xs.step) xTicks.push(v);
+  const yTicks: number[] = [];
+  for (let v = 0; v <= ys.top + 1e-9; v += ys.step) yTicks.push(v);
 
-  // Mean crosshair values (from filtered set)
-  const xMean = filtered.length > 0 ? filtered.reduce((s, p) => s + p[xKey], 0) / filtered.length : 0;
-  const yMean = filtered.length > 0 ? filtered.reduce((s, p) => s + p[yKey], 0) / filtered.length : 0;
+  const maxMin = Math.max(...players.map((p) => p.minutes_played), 1);
+  const dotR = (p: MatchPlayerStat) => 3.5 + (p.minutes_played / maxMin) * (narrow ? 4 : 5);
 
-  // Grid ticks
-  const xTicks = 5;
-  const yTicks = 5;
-
-  // Outlier threshold for showing labels
-  const xThresh = Math.max(1, ...players.map((p) => p[xKey])) * 0.7;
-  const yThresh = Math.max(1, ...players.map((p) => p[yKey])) * 0.7;
-
-  // Minutes range for dot sizing
-  const maxMinutes = Math.max(1, ...players.map((p) => p.minutes_played));
-  const dotR = useCallback(
-    (p: MatchPlayerStat) => 4 + (p.minutes_played / maxMinutes) * 6.5,
-    [maxMinutes],
-  );
-
-  // De-clutter: fan out players sharing the EXACT same (x,y) so a stack of
-  // zeros doesn't render as one blob. Data positions are otherwise untouched.
-  const jitter = useMemo(() => {
-    const groups = new Map<string, number[]>();
-    filtered.forEach((p, i) => {
-      const key = `${p[xKey]}:${p[yKey]}`;
-      const arr = groups.get(key);
-      if (arr) arr.push(i);
-      else groups.set(key, [i]);
+  // Fan out dots that land on the same spot (a stack of zeros would otherwise
+  // read as one dot). Spiral offsets, keyed on the rendered bucket.
+  const positions = useMemo(() => {
+    const seen = new Map<string, number>();
+    return players.map((p) => {
+      const bx = PL + (p[xKey] / xs.top) * (PR - PL);
+      const by = PB - (p[yKey] / ys.top) * (PB - PT);
+      const key = `${Math.round(bx / 8)}_${Math.round(by / 8)}`;
+      const k = (seen.get(key) ?? 0) + 1;
+      seen.set(key, k);
+      const ang = k * 2.4;
+      const rad = k === 1 ? 0 : 4 + k * 1.6;
+      return { x: bx + Math.cos(ang) * rad, y: by + Math.sin(ang) * rad };
     });
-    const offs = new Map<number, { dx: number; dy: number }>();
-    for (const idxs of groups.values()) {
-      if (idxs.length < 2) continue;
-      const rad = Math.min(11, 5 + idxs.length * 0.9);
-      idxs.forEach((i, k) => {
-        const ang = (2 * Math.PI * k) / idxs.length - Math.PI / 2;
-        offs.set(i, { dx: Math.cos(ang) * rad, dy: Math.sin(ang) * rad });
-      });
+  }, [players, xKey, yKey, xs.top, ys.top, PL, PR, PB, PT]);
+
+  /* ── Focus + "best" player ── */
+  const maxXv = Math.max(...players.map((p) => p[xKey]), 1);
+  const maxYv = Math.max(...players.map((p) => p[yKey]), 1);
+  const score = (p: MatchPlayerStat) => p[xKey] / maxXv + p[yKey] / maxYv;
+  const poolIdx = players.map((_, i) => i).filter((i) => inPool(players[i]));
+  const ranked = [...poolIdx].sort((a, b) => score(players[b]) - score(players[a]));
+  const focus = hovered ?? selected;
+  const cardIdx = selected ?? ranked[0] ?? null;
+
+  /* ── Labels: top performers + focus, greedily de-collided ── */
+  const labelPx = narrow ? 10 : 11;
+  const vbPerPx = VW / (chartWidth || VW);
+  const charW = labelPx * 0.56 * vbPerPx;
+  const lineH = labelPx * 1.2 * vbPerPx;
+  const labels = useMemo(() => {
+    const want = ranked.slice(0, narrow ? 5 : 7);
+    if (selected !== null && !want.includes(selected)) want.push(selected);
+    if (focus !== null && !want.includes(focus)) want.unshift(focus);
+    // Seed with the quadrant label's box so player names steer around it.
+    const quadText = preset ? preset.quadrant : "Above average on both";
+    const quadW = quadText.length * (11 * 0.62 + 1) * vbPerPx;
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [
+      { x0: PR - 6 - quadW, x1: PR - 6, y0: PT + 12 - lineH / 2, y1: PT + 12 + lineH / 2 },
+    ];
+    const out = new Map<number, { x: number; y: number; right: boolean; show: boolean }>();
+    // Every player gets a position (so labels glide with their dot); only the
+    // chosen ones are shown.
+    players.forEach((p, i) => {
+      const { x, y } = positions[i];
+      const right = x > PR - 70;
+      out.set(i, { x: right ? x - 6 : x + 6, y: y - 9, right, show: false });
+    });
+    for (const i of want) {
+      const l = out.get(i)!;
+      const w = surname(players[i].name).length * charW;
+      const box = l.right
+        ? { x0: l.x - w, x1: l.x, y0: l.y - lineH / 2, y1: l.y + lineH / 2 }
+        : { x0: l.x, x1: l.x + w, y0: l.y - lineH / 2, y1: l.y + lineH / 2 };
+      const clash = placed.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0);
+      if (clash && i !== focus && i !== selected) continue;
+      placed.push(box);
+      out.set(i, { ...l, show: true });
     }
-    return offs;
-  }, [filtered, xKey, yKey]);
-
-  // Final on-canvas position for a dot (scale + jitter, clamped to plot).
-  const pos = useCallback(
-    (idx: number) => {
-      const p = filtered[idx];
-      const j = jitter.get(idx);
-      const r = dotR(p);
-      const cx = Math.max(ML + r, Math.min(ML + PW - r, sx(p[xKey]) + (j?.dx ?? 0)));
-      const cy = Math.max(MT + r, Math.min(MT + PH - r, sy(p[yKey]) + (j?.dy ?? 0)));
-      return { cx, cy };
-    },
-    // sx/sy are derived from xKey/yKey/xMax/yMax each render — safe to omit.
+    return out;
+    // ranked is derived from the same inputs listed here
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filtered, jitter, dotR, xKey, yKey, xMax, yMax],
-  );
+  }, [positions, players, team, xKey, yKey, narrow, selected, focus, charW, lineH, vbPerPx, PR, PT]);
 
-  // Sort: selected last (renders on top)
-  const sortedIndices = useMemo(() => {
-    const indices = filtered.map((_, i) => i);
-    return indices.sort((a, b) => {
-      if (a === selected) return 1;
-      if (b === selected) return -1;
-      return 0;
-    });
-  }, [filtered, selected]);
+  /* ── Side panel data ── */
+  const rankIn = (p: MatchPlayerStat, k: StatKey) => players.filter((q) => q[k] > p[k]).length + 1;
+  const cardPlayer = cardIdx !== null ? players[cardIdx] : null;
+  const boards = [xKey, yKey].map((k) => ({
+    key: k,
+    rows: [...poolIdx].sort((a, b) => players[b][k] - players[a][k]).slice(0, 3),
+  }));
 
-  // Find current preset's quadrant labels
-  const currentPreset = PRESETS.find((p) => p.label === activePreset && p.x === xKey && p.y === yKey);
-
-  const handleHover = useCallback(
-    (idx: number) => {
-      setHovered(idx);
-      const wrap = wrapRef.current;
-      const svgEl = svgRef.current;
-      if (!wrap || !svgEl) return;
-
-      const wrapR = wrap.getBoundingClientRect();
-      const svgR = svgEl.getBoundingClientRect();
-      const scX = svgR.width / CW;
-      const scY = svgR.height / CH;
-      const { cx, cy } = pos(idx);
-
-      let left = (svgR.left - wrapR.left) + cx * scX + 16;
-      const top = (svgR.top - wrapR.top) + cy * scY - 20;
-      if (left > wrapR.width - 150) left = (svgR.left - wrapR.left) + cx * scX - 165;
-
-      setTipPos({ left, top });
-    },
-    [pos],
-  );
-
-  const handlePreset = (preset: StoryPreset) => {
-    setXKey(preset.x);
-    setYKey(preset.y);
-    setActivePreset(preset.label);
+  const pickAxis = (axis: "x" | "y", k: StatKey) => {
+    if (axis === "x") setXKey(k);
+    else setYKey(k);
     setSelected(null);
   };
 
-  const handleAxisChange = (axis: "x" | "y", val: StatKey) => {
-    if (axis === "x") setXKey(val);
-    else setYKey(val);
-    setActivePreset(null); // clear preset when manually changing axes
-    setSelected(null);
-  };
-
-  if (!players.length) return null;
-
-  // Insight text
-  const insightPlayer = selected !== null ? filtered[selected] : null;
-  const hoveredPlayer = hovered !== null ? filtered[hovered] : null;
-
-  // Quadrant split coordinates (the avg crosshair)
-  const mx = sx(xMean);
-  const my = sy(yMean);
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
-      {/* Glass sheen */}
-      <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
-
-      {/* Header */}
-      <div className="px-5 pt-5 relative z-[1]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3.5">
-          Player Comparison Scatter &middot; Match Analysis
-        </p>
-
-        {/* Team names + score */}
-        <div className="flex items-center justify-center gap-3 md:gap-4 mb-1.5">
-          <div className="flex-1 text-center">
-            <div className="flex items-center justify-center gap-2">
-              {homeBadge && <Image src={homeBadge} alt={homeTeam} width={24} height={24} className="object-contain w-5 h-5 md:w-6 md:h-6" unoptimized crossOrigin="anonymous" />}
-              <span className="text-[16px] md:text-[19px] font-extrabold tracking-tight" style={{ color: homeColour + "d8" }}>
-                {homeTeam}
-              </span>
-            </div>
-          </div>
-          <span className="font-mono text-[12px] md:text-[13px] font-bold uppercase tracking-[1px] text-text-primary/25 shrink-0">vs</span>
-          <div className="flex-1 text-center">
-            <div className="flex items-center justify-center gap-2">
-              {awayBadge && <Image src={awayBadge} alt={awayTeam} width={24} height={24} className="object-contain w-5 h-5 md:w-6 md:h-6" unoptimized crossOrigin="anonymous" />}
-              <span className="text-[16px] md:text-[19px] font-extrabold tracking-tight" style={{ color: awayColour + "d8" }}>
-                {awayTeam}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {homeScore !== null && awayScore !== null && (
-          <p className="font-mono text-[30px] md:text-[34px] font-black text-center text-text-primary/85 tracking-[6px] mb-1">
-            {homeScore} &mdash; {awayScore}
-          </p>
-        )}
+    <div
+      ref={cardRef}
+      className="@container rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] shadow-[inset_0_1px_0_rgba(var(--fs-ink-rgb),0.05)] overflow-hidden"
+    >
+      {/* ── Header ── */}
+      <div className="px-[18px] pt-[18px] pb-3.5 flex flex-col gap-[5px] border-b border-text-primary/5">
+        <span className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/35 truncate">
+          {homeScore != null && awayScore != null
+            ? `${homeTeam} ${homeScore}–${awayScore} ${awayTeam}`
+            : "Player Comparison · Match Analysis"}
+        </span>
+        <span className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Player Comparison</span>
+        <span className="text-[12px] leading-[1.3] text-text-primary/40">
+          Every player who featured, plotted on two stats from this match
+        </span>
       </div>
 
-      {/* Pre-set story pills */}
-      <div className="flex gap-1.5 px-5 pb-2.5 pt-1 relative z-10 flex-wrap">
-        {PRESETS.map((preset) => {
-          const isActive = activePreset === preset.label && xKey === preset.x && yKey === preset.y;
-          return (
-            <button
-              key={preset.label}
-              onClick={() => handlePreset(preset)}
-              className="px-2.5 py-1.5 rounded-full text-[9.5px] font-bold uppercase tracking-[1px] border transition-all"
-              style={{
-                background: isActive ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
-                borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.06)",
-                color: isActive ? "rgba(var(--fs-ink-rgb),0.85)" : "rgba(var(--fs-ink-rgb),0.5)",
-              }}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Axis selectors + team filter row */}
-      <div className="flex gap-2 px-5 pb-3 relative z-10">
-        <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">X Axis</span>
-          <select
-            value={xKey}
-            onChange={(e) => handleAxisChange("x", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
-            style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
-          >
-            {STAT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value} className="bg-[#141418] text-white/70">{o.label}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[9px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Y Axis</span>
-          <select
-            value={yKey}
-            onChange={(e) => handleAxisChange("y", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
-            style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
-          >
-            {STAT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value} className="bg-[#141418] text-white/70">{o.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Team filter toggle */}
-      <div className="flex gap-1 px-5 pb-3.5 relative z-10">
-        {(["all", "home", "away"] as TeamFilter[]).map((f) => {
-          const isActive = teamFilter === f;
-          const label = f === "all" ? "All Players" : f === "home" ? homeTeam : awayTeam;
-          const col = f === "home" ? homeColour : f === "away" ? awayColour : undefined;
-          return (
-            <button
-              key={f}
-              onClick={() => { setTeamFilter(f); setSelected(null); setHovered(null); }}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
-              style={{
-                background: isActive ? (col ? col + "1f" : "rgba(var(--fs-ink-rgb),0.06)") : "rgba(var(--fs-ink-rgb),0.02)",
-                borderColor: isActive ? (col ? col + "44" : "rgba(var(--fs-ink-rgb),0.1)") : "rgba(var(--fs-ink-rgb),0.05)",
-                color: isActive ? (col ? col + "ee" : "rgba(var(--fs-ink-rgb),0.8)") : "rgba(var(--fs-ink-rgb),0.45)",
-              }}
-            >
-              {f !== "all" && <div className="w-1.5 h-1.5 rounded-full" style={{ background: col, opacity: isActive ? 0.8 : 0.3 }} />}
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Chart */}
-      <div ref={wrapRef} className="mx-2.5 rounded-xl overflow-visible relative bg-text-primary/[0.012] border border-text-primary/[0.04] p-1.5" style={{ boxShadow: "inset 0 1px 0 rgba(var(--fs-ink-rgb),0.015)" }}>
-        {/* Inner glass sheen */}
-        <div className="absolute -top-px -left-px right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent rounded-tl-xl pointer-events-none" />
-
-        <svg ref={svgRef} viewBox={`0 0 ${CW} ${CH}`} className="w-full block relative z-[1]" style={{ overflow: "visible" }}>
-          <defs>
-            <filter id="dotGlow">
-              <feGaussianBlur stdDeviation="5" />
-            </filter>
-            <filter id="dotShadow" x="-60%" y="-60%" width="220%" height="220%">
-              <feDropShadow dx="0" dy="1" stdDeviation="1.4" floodColor="rgba(0,0,0,0.5)" />
-            </filter>
-          </defs>
-
-          {/* Quadrant wash — faint emphasis on the top-right "elite" cell when a
-              story preset is active, so the eye lands on the standout players. */}
-          {currentPreset && (
-            <>
-              <rect x={mx} y={MT} width={ML + PW - mx} height={my - MT} fill="rgba(var(--fs-ink-rgb),0.022)" />
-              <rect x={ML} y={MT} width={mx - ML} height={my - MT} fill="rgba(var(--fs-ink-rgb),0.006)" />
-              <rect x={mx} y={my} width={ML + PW - mx} height={MT + PH - my} fill="rgba(var(--fs-ink-rgb),0.006)" />
-            </>
-          )}
-
-          {/* Grid lines */}
-          {Array.from({ length: yTicks + 1 }, (_, i) => {
-            const v = (yMax / yTicks) * i;
-            const y = sy(v);
+      {/* ── Controls ── */}
+      <div className="px-3 py-3.5 @min-[560px]:px-[18px] flex flex-col gap-3 border-b border-text-primary/5">
+        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] @min-[560px]:flex-wrap">
+          {PRESETS.map((p) => {
+            const on = preset?.label === p.label;
             return (
-              <g key={`yg-${i}`}>
-                <line x1={ML} y1={y} x2={ML + PW} y2={y} stroke="rgba(var(--fs-ink-rgb),0.035)" strokeWidth="0.8" />
-                <text x={ML - 9} y={y + 4} textAnchor="end" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.4)">
-                  {Math.round(v)}
-                </text>
-              </g>
+              <button
+                key={p.label}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setXKey(p.x);
+                  setYKey(p.y);
+                  setSelected(null);
+                }}
+                className={`shrink-0 px-[13px] py-2 rounded-full border text-[12px] font-semibold leading-none whitespace-nowrap transition-colors duration-300 ${
+                  on
+                    ? "bg-text-primary/[0.08] border-text-primary/[0.16] text-text-primary"
+                    : "border-text-primary/[0.06] text-text-primary/55 hover:text-text-primary/75"
+                }`}
+              >
+                {p.label}
+              </button>
             );
           })}
-          {Array.from({ length: xTicks + 1 }, (_, i) => {
-            const v = (xMax / xTicks) * i;
-            const x = sx(v);
-            return (
-              <g key={`xg-${i}`}>
-                <line x1={x} y1={MT} x2={x} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.035)" strokeWidth="0.8" />
-                <text x={x} y={MT + PH + 20} textAnchor="middle" fontFamily="monospace" fontSize="11" fontWeight="600" fill="rgba(var(--fs-ink-rgb),0.4)">
-                  {Math.round(v * 10) / 10}
-                </text>
-              </g>
-            );
-          })}
+        </div>
 
-          {/* Axes */}
-          <line x1={ML} y1={MT} x2={ML} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.14)" strokeWidth="1" />
-          <line x1={ML} y1={MT + PH} x2={ML + PW} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.14)" strokeWidth="1" />
+        <div className="grid grid-cols-2 @min-[560px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-end">
+          {(
+            [
+              ["x", "Across (X)", xKey],
+              ["y", "Up (Y)", yKey],
+            ] as const
+          ).map(([axis, label, value]) => (
+            <label key={axis} className="flex flex-col gap-1.5 min-w-0">
+              <span className="font-mono text-[11px] uppercase tracking-[1.4px] text-text-primary/40">{label}</span>
+              <span className="relative">
+                <select
+                  value={value}
+                  onChange={(e) => pickAxis(axis, e.target.value as StatKey)}
+                  className="w-full appearance-none pl-3 pr-8 py-[9px] rounded-lg bg-text-primary/[0.04] dark:bg-black/35 border border-text-primary/[0.08] text-[12px] font-semibold text-text-primary cursor-pointer outline-none focus-visible:border-text-primary/25"
+                >
+                  {METRICS.map((m) => (
+                    <option key={m.key} value={m.key} className="bg-bg-elevated text-text-primary">
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="absolute right-[11px] top-1/2 -mt-1.5 pointer-events-none text-text-primary/50"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </label>
+          ))}
 
-          {/* Axis labels */}
-          <text x={ML + PW / 2} y={CH - 6} textAnchor="middle" fontFamily="monospace" fontSize="12" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.5)" letterSpacing="1.6">
-            {LABELS[xKey].toUpperCase()}
-          </text>
-          <text
-            x="18" y={MT + PH / 2} textAnchor="middle" fontFamily="monospace" fontSize="12" fontWeight="700"
-            fill="rgba(var(--fs-ink-rgb),0.5)" letterSpacing="1.6"
-            transform={`rotate(-90 18 ${MT + PH / 2})`}
-          >
-            {LABELS[yKey].toUpperCase()}
-          </text>
-
-          {/* Mean crosshairs */}
-          <line x1={mx} y1={MT} x2={mx} y2={MT + PH} stroke="rgba(var(--fs-ink-rgb),0.07)" strokeWidth="1" strokeDasharray="5 5" />
-          <line x1={ML} y1={my} x2={ML + PW} y2={my} stroke="rgba(var(--fs-ink-rgb),0.07)" strokeWidth="1" strokeDasharray="5 5" />
-          <text x={mx + 5} y={MT + 13} fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.4)">avg</text>
-          <text x={ML + PW - 4} y={my - 5} textAnchor="end" fontFamily="monospace" fontSize="10" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.4)">avg</text>
-
-          {/* Quadrant labels (only for active preset) */}
-          {currentPreset && (
-            <>
-              <text x={mx + (ML + PW - mx) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.34)" letterSpacing="0.5">
-                {currentPreset.quadrants[0]}
-              </text>
-              <text x={ML + (mx - ML) / 2} y={MT + (my - MT) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.26)" letterSpacing="0.5">
-                {currentPreset.quadrants[1]}
-              </text>
-              <text x={mx + (ML + PW - mx) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.26)" letterSpacing="0.5">
-                {currentPreset.quadrants[2]}
-              </text>
-              <text x={ML + (mx - ML) / 2} y={my + (MT + PH - my) / 2 + 3} textAnchor="middle" fontFamily="monospace" fontSize="11.5" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.26)" letterSpacing="0.5">
-                {currentPreset.quadrants[3]}
-              </text>
-            </>
-          )}
-
-          {/* Player dots — size scaled by minutes played */}
-          {(() => {
-            // Pre-compute label positions with collision avoidance. Only the
-            // strongest few players get a name so the canvas stays clean.
-            const LABEL_H = 13;
-            const LABEL_MIN_GAP = 3;
-            type LabelEntry = { idx: number; cx: number; cy: number; r: number; labelY: number; surname: string };
-            const candidates: LabelEntry[] = [];
-
-            for (const idx of sortedIndices) {
-              const p = filtered[idx];
-              const { cx, cy } = pos(idx);
-              const r = dotR(p);
-              const isOutlier = p[xKey] >= xThresh || p[yKey] >= yThresh;
-              if (isOutlier && idx !== selected) {
-                const surname = p.name.includes(" ") ? p.name.split(" ").slice(-1)[0] : p.name;
-                candidates.push({ idx, cx, cy, r, labelY: cy - r - 6, surname });
-              }
-            }
-
-            // Keep the top 8 by distance from the plot origin (most standout).
-            candidates.sort((a, b) => (b.cx - b.cy) - (a.cx - a.cy));
-            const MAX_LABELS = 8;
-            const outlierLabels = candidates
-              .slice(0)
-              .sort((a, b) => {
-                const da = Math.hypot(a.cx - ML, MT + PH - a.cy);
-                const db = Math.hypot(b.cx - ML, MT + PH - b.cy);
-                return db - da;
-              })
-              .slice(0, MAX_LABELS);
-
-            // Sort labels top-to-bottom for nudging
-            outlierLabels.sort((a, b) => a.labelY - b.labelY);
-
-            // Nudge overlapping labels apart
-            for (let i = 1; i < outlierLabels.length; i++) {
-              for (let j = 0; j < i; j++) {
-                const a = outlierLabels[j];
-                const b = outlierLabels[i];
-                if (Math.abs(a.cx - b.cx) < 70) {
-                  const overlap = (a.labelY + LABEL_H + LABEL_MIN_GAP) - b.labelY;
-                  if (overlap > 0) {
-                    outlierLabels[j] = { ...a, labelY: a.labelY - overlap / 2 };
-                    outlierLabels[i] = { ...b, labelY: b.labelY + overlap / 2 };
-                  }
-                }
-              }
-            }
-
-            const labelMap = new Map(outlierLabels.map((l) => [l.idx, l]));
-
-            return sortedIndices.map((idx) => {
-              const p = filtered[idx];
-              const { cx, cy } = pos(idx);
-              const col = colourMap[p.team] ?? "#888";
-              const isSel = idx === selected;
-              const baseR = dotR(p);
-              const r = isSel ? baseR + 4 : baseR;
-              const label = labelMap.get(idx);
-
+          <div className="col-span-2 @min-[560px]:col-span-1 grid grid-cols-3 p-[3px] rounded-lg bg-text-primary/[0.04] dark:bg-black/35 border border-text-primary/[0.08]">
+            {(
+              [
+                ["all", "Both", `linear-gradient(90deg, ${home} 50%, ${away} 50%)`],
+                ["home", homeTeam, home],
+                ["away", awayTeam, away],
+              ] as const
+            ).map(([id, label, dot]) => {
+              const on = team === id;
               return (
-                <g key={`${p.name}-${idx}`}>
-                  {isSel ? (
-                    <>
-                      <circle cx={cx} cy={cy} r={r + 12} fill={col} opacity={0.07} filter="url(#dotGlow)" />
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.92} stroke="rgba(var(--fs-ink-rgb),0.55)" strokeWidth={2.2} filter="url(#dotShadow)" />
-                      <text x={cx} y={cy - r - 8} textAnchor="middle" fontSize="13" fontWeight="800" fill="rgba(var(--fs-ink-rgb),0.95)">
-                        {p.name}
-                      </text>
-                    </>
-                  ) : (
-                    <>
-                      <circle cx={cx} cy={cy} r={r} fill={col} opacity={0.82} stroke="rgba(var(--fs-ink-rgb),0.14)" strokeWidth={0.9} filter="url(#dotShadow)" />
-                      {label && (
-                        <>
-                          {Math.abs(label.labelY - (cy - baseR - 6)) > 3 && (
-                            <line x1={cx} y1={cy - baseR - 1.5} x2={cx} y2={label.labelY + 3} stroke="rgba(var(--fs-ink-rgb),0.18)" strokeWidth="0.7" />
-                          )}
-                          <text x={cx} y={label.labelY} textAnchor="middle" fontSize="11" fontWeight="700" fill="rgba(var(--fs-ink-rgb),0.66)">
-                            {label.surname}
-                          </text>
-                        </>
-                      )}
-                    </>
-                  )}
-                  {/* Hit area */}
-                  <circle
-                    cx={cx} cy={cy} r={20} fill="transparent" className="cursor-pointer"
-                    onClick={() => setSelected(selected === idx ? null : idx)}
-                    onMouseEnter={() => handleHover(idx)}
-                    onMouseLeave={() => setHovered(null)}
-                  />
-                </g>
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setTeam(id);
+                    setSelected(null);
+                    setHovered(null);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 px-2.5 py-[7px] rounded-md min-w-0 transition-colors duration-300 ${
+                    on ? "bg-text-primary/[0.09] text-text-primary" : "text-text-primary/50 hover:text-text-primary/70"
+                  }`}
+                >
+                  <span className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: dot }} />
+                  <span className="text-[12px] font-semibold leading-none truncate">{label}</span>
+                </button>
               );
-            });
-          })()}
-        </svg>
-
-        {/* Tooltip */}
-        {hoveredPlayer && hovered !== null && (
-          <div
-            className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-text-primary/[0.07] max-w-[220px] whitespace-nowrap"
-            style={{
-              left: tipPos.left,
-              top: tipPos.top,
-              background: "rgba(8,8,12,0.94)",
-              backdropFilter: "blur(14px)",
-              boxShadow: "0 8px 28px rgba(0,0,0,0.6)",
-            }}
-          >
-            <p className="text-[12px] font-extrabold text-text-primary/90 mb-0.5">{hoveredPlayer.name}</p>
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="font-mono text-[9.5px] font-bold" style={{ color: (colourMap[hoveredPlayer.team] ?? "#888") + "ee" }}>
-                {hoveredPlayer.team}
-              </span>
-              <span className="font-mono text-[9px] font-semibold text-text-primary/45">
-                {hoveredPlayer.minutes_played}&apos;
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">{hoveredPlayer[xKey]}</p>
-                <p className="text-[8px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">{LABELS[xKey]}</p>
-              </div>
-              <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">{hoveredPlayer[yKey]}</p>
-                <p className="text-[8px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">{LABELS[yKey]}</p>
-              </div>
-              <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">{hoveredPlayer.goals}</p>
-                <p className="text-[8px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">Goals</p>
-              </div>
-            </div>
+            })}
           </div>
-        )}
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center px-5 pt-3 pb-1.5 relative z-[1]">
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ background: homeColour, opacity: 0.85 }} />
-          {homeTeam}
-        </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ background: awayColour, opacity: 0.85 }} />
-          {awayTeam}
-        </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
-          <div className="w-3 h-3 rounded-full border-2 border-text-primary/60" style={{ boxShadow: "0 0 6px rgba(var(--fs-ink-rgb),0.18)" }} />
-          Selected
-        </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
-          <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(var(--fs-ink-rgb),0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(var(--fs-ink-rgb),0.5)" /></svg>
-          Size = Minutes
         </div>
       </div>
 
-      {/* Insight bar ── mb-14 (56px) reserves a bottom strip for the
-          Shareable share button (right) and watermark (left) when wrapped. */}
-      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-[10px] font-medium text-text-primary/60 leading-relaxed relative z-[1]">
-        {insightPlayer ? (
-          <span>
-            <strong className="text-text-primary/85 font-extrabold">{insightPlayer.name}</strong>
-            {" "}({insightPlayer.team}, {insightPlayer.minutes_played}&apos;) —{" "}
-            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">{insightPlayer[xKey]}</span> {LABELS[xKey]} ({ordinal(players.filter((p) => p[xKey] > insightPlayer[xKey]).length + 1)} in match),{" "}
-            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">{insightPlayer[yKey]}</span> {LABELS[yKey]} ({ordinal(players.filter((p) => p[yKey] > insightPlayer[yKey]).length + 1)} in match)
-            {insightPlayer.goals > 0 && <> · {insightPlayer.goals} goal{insightPlayer.goals > 1 ? "s" : ""} scored</>}.
+      {/* ── Body ── */}
+      <div className="px-3 pt-3.5 pb-4 @min-[560px]:px-[18px] @min-[560px]:pt-4 flex flex-wrap gap-4">
+        <div className="flex-[1_1_480px] min-w-0 flex flex-col gap-2.5">
+          <span className="text-[14px] @min-[560px]:text-[16px] font-bold leading-[1.3] text-text-primary text-pretty">
+            {preset ? preset.question : `${METRIC_LABEL[xKey]} vs ${METRIC_LABEL[yKey].toLowerCase()}`}
           </span>
-        ) : (
-          "Tap a story preset or pick axes to explore. Click any player to highlight. Dot size reflects minutes played."
-        )}
+
+          <div
+            ref={chartRef}
+            className="relative rounded-[10px] overflow-hidden border border-text-primary/[0.06] [--sc-bg:var(--fs-bg-card)] dark:[--sc-bg:var(--color-greys-950)] bg-[var(--sc-bg)]"
+          >
+            <svg
+              viewBox={`0 0 ${VW} ${VH}`}
+              className="block w-full h-auto"
+              onClick={() => setSelected(null)}
+            >
+              {/* "Above average on both" quadrant */}
+              <rect
+                x={ax}
+                y={PT}
+                width={Math.max(0, PR - ax)}
+                height={Math.max(0, ay - PT)}
+                fill="rgba(var(--fs-ink-rgb),0.035)"
+                style={{ transition: `all ${MOVE_MS}ms ${EASE}` }}
+              />
+
+              {xTicks.map((v) => (
+                <line key={`gx-${v}`} x1={X(v)} y1={PT} x2={X(v)} y2={PB} stroke="rgba(var(--fs-ink-rgb),0.05)" />
+              ))}
+              {yTicks.map((v) => (
+                <line key={`gy-${v}`} x1={PL} y1={Y(v)} x2={PR} y2={Y(v)} stroke="rgba(var(--fs-ink-rgb),0.05)" />
+              ))}
+
+              {/* Match-average guides glide with the data */}
+              <g style={{ transform: `translateX(${ax}px)`, transition: `transform ${MOVE_MS}ms ${EASE}` }}>
+                <line x1={0} y1={PT} x2={0} y2={PB} stroke="rgba(var(--fs-ink-rgb),0.22)" strokeDasharray="3 4" />
+              </g>
+              <g style={{ transform: `translateY(${ay}px)`, transition: `transform ${MOVE_MS}ms ${EASE}` }}>
+                <line x1={PL} y1={0} x2={PR} y2={0} stroke="rgba(var(--fs-ink-rgb),0.22)" strokeDasharray="3 4" />
+              </g>
+
+              {/* Dots — every player stays mounted; the team filter fades them */}
+              {players.map((p, i) => {
+                const visible = inPool(p);
+                const lit = focus === i;
+                const dim = focus !== null && !lit;
+                const { x, y } = positions[i];
+                return (
+                  <g
+                    key={`${p.side}-${p.name}-${i}`}
+                    role="button"
+                    tabIndex={visible ? 0 : -1}
+                    aria-label={`${p.name}: ${p[xKey]} ${METRIC_LABEL[xKey]}, ${p[yKey]} ${METRIC_LABEL[yKey]}`}
+                    aria-pressed={selected === i}
+                    aria-hidden={!visible}
+                    className="cursor-pointer outline-none motion-reduce:!transition-none"
+                    style={{
+                      transform: `translate(${x}px, ${y}px)`,
+                      opacity: !visible ? 0 : dim ? 0.35 : 1,
+                      pointerEvents: visible ? "auto" : "none",
+                      transition: `transform ${MOVE_MS}ms ${EASE}, opacity 300ms ease`,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelected((prev) => (prev === i ? null : i));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelected((prev) => (prev === i ? null : i));
+                      }
+                    }}
+                    onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(i)}
+                    onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(null)}
+                  >
+                    <circle r={12} fill="transparent" />
+                    <circle
+                      r={dotR(p) + (lit ? 1.5 : 0)}
+                      fill={colourOf(p)}
+                      fillOpacity={lit ? 1 : 0.8}
+                      strokeWidth={lit ? 2 : 1}
+                      style={{
+                        stroke: lit ? "rgba(var(--fs-ink-rgb),1)" : "var(--sc-bg)",
+                        transition: "fill-opacity 250ms ease",
+                      }}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Tick values */}
+            {xTicks.map((v) => (
+              <span
+                key={`tx-${v}`}
+                className="absolute -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] leading-none text-text-primary/35 pointer-events-none"
+                style={{ left: pct(X(v), VW), top: pct(PB + 12, VH) }}
+              >
+                {xs.step < 1 ? v.toFixed(2) : Math.round(v)}
+              </span>
+            ))}
+            {yTicks.map((v) => (
+              <span
+                key={`ty-${v}`}
+                className="absolute -translate-x-full -translate-y-1/2 font-mono text-[11px] leading-none text-text-primary/35 pointer-events-none"
+                style={{ left: pct(PL - 6, VW), top: pct(Y(v), VH) }}
+              >
+                {ys.step < 1 ? v.toFixed(2) : Math.round(v)}
+              </span>
+            ))}
+
+            {/* Quadrant + axis titles */}
+            <span
+              className="absolute -translate-x-full -translate-y-1/2 font-mono text-[11px] font-semibold uppercase tracking-[1px] leading-none text-text-primary/45 pointer-events-none whitespace-nowrap"
+              style={{ left: pct(PR - 6, VW), top: pct(PT + 12, VH) }}
+            >
+              {preset ? preset.quadrant : "Above average on both"}
+            </span>
+            <span
+              className="absolute -translate-x-full -translate-y-1/2 font-mono text-[11px] font-semibold uppercase tracking-[1px] leading-none text-text-primary/50 pointer-events-none whitespace-nowrap"
+              style={{ left: pct(PR, VW), top: pct(VH - 11, VH) }}
+            >
+              {METRIC_LABEL[xKey]} →
+            </span>
+            <span
+              className="absolute -translate-y-1/2 font-mono text-[11px] font-semibold uppercase tracking-[1px] leading-none text-text-primary/50 pointer-events-none whitespace-nowrap"
+              style={{ left: pct(PL + 4, VW), top: pct(13, VH) }}
+            >
+              ↑ {METRIC_LABEL[yKey]}
+            </span>
+
+            {/* Player names — one per player, so they glide with their dot and
+                fade in/out as the label set changes */}
+            {players.map((p, i) => {
+              const l = labels.get(i);
+              if (!l) return null;
+              const show = l.show && inPool(p);
+              const lit = focus === i || selected === i;
+              return (
+                <span
+                  key={`lb-${p.side}-${p.name}-${i}`}
+                  className={`absolute -translate-y-1/2 font-semibold leading-none whitespace-nowrap pointer-events-none [text-shadow:0_0_3px_var(--sc-bg),0_0_3px_var(--sc-bg),0_0_3px_var(--sc-bg)] motion-reduce:!transition-none ${
+                    l.right ? "-translate-x-full" : ""
+                  } ${lit ? "text-text-primary" : "text-text-primary/75"}`}
+                  style={{
+                    left: pct(l.x, VW),
+                    top: pct(l.y, VH),
+                    fontSize: labelPx,
+                    opacity: show ? 1 : 0,
+                    transition: `left ${MOVE_MS}ms ${EASE}, top ${MOVE_MS}ms ${EASE}, opacity 300ms ease`,
+                  }}
+                >
+                  {surname(p.name)}
+                </span>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-x-3.5 gap-y-1.5 flex-wrap text-[12px] text-text-primary/45">
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-[9px] h-[9px] rounded-full" style={{ background: home }} />
+              {homeTeam}
+            </span>
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-[9px] h-[9px] rounded-full" style={{ background: away }} />
+              {awayTeam}
+            </span>
+            <span className="flex items-center gap-[5px] whitespace-nowrap">
+              <span className="w-[5px] h-[5px] rounded-full bg-text-primary/40" />
+              <span className="w-2.5 h-2.5 rounded-full bg-text-primary/40" />
+              Bigger = more minutes
+            </span>
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-3.5 border-t border-dashed border-text-primary/40" />
+              Match average
+            </span>
+          </div>
+        </div>
+
+        {/* ── Side panel ── */}
+        <div className="flex-[1_1_260px] min-w-0 self-start flex flex-col gap-2.5">
+          {cardPlayer && (
+            <div className="flex flex-col gap-3 p-3.5 rounded-[10px] bg-text-primary/[0.02] border border-text-primary/[0.06]">
+              <span className="font-mono text-[11px] uppercase tracking-[1.2px] text-text-primary/35">
+                {selected === null ? "Top on these two stats" : "Selected player"}
+              </span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <PlayerAvatar
+                  key={`${cardPlayer.side}-${cardPlayer.name}`}
+                  name={cardPlayer.name}
+                  photo={cardPlayer.photo_url ?? null}
+                  colour={colourOf(cardPlayer)}
+                />
+                <div className="flex flex-col gap-1 min-w-0">
+                  <span className="text-[15px] font-extrabold leading-[1.1] text-text-primary truncate">
+                    {cardPlayer.name}
+                  </span>
+                  <span className="font-mono text-[11px] uppercase tracking-[1px] text-text-primary/40 truncate">
+                    {cardPlayer.team} · {cardPlayer.minutes_played}&apos;
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[xKey, yKey].map((k, j) => {
+                  const r = rankIn(cardPlayer, k);
+                  return (
+                    <div
+                      key={`${k}-${j}`}
+                      className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-text-primary/[0.04] dark:bg-black/30 min-w-0"
+                    >
+                      <span className="font-mono text-[11px] uppercase tracking-[1px] text-text-primary/40 truncate">
+                        {METRIC_SHORT[k]}
+                      </span>
+                      <span className="font-mono font-black text-[20px] leading-none text-text-primary">
+                        {fmt(cardPlayer[k])}
+                      </span>
+                      <span
+                        className={`text-[12px] leading-none ${r <= 3 ? "" : "text-text-primary/40"}`}
+                        style={r <= 3 ? { color: colourOf(cardPlayer) } : undefined}
+                      >
+                        {ordinal(r)} of {players.length} in match
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            {boards.map((b, j) => (
+              <div
+                key={`${b.key}-${j}`}
+                className="flex flex-col gap-1 p-3 rounded-[10px] bg-text-primary/[0.02] border border-text-primary/5 min-w-0"
+              >
+                <span className="font-mono text-[11px] uppercase tracking-[1.2px] leading-[1.3] text-text-primary/40 pb-1">
+                  Top {METRIC_SHORT[b.key]}
+                </span>
+                {b.rows.map((i) => {
+                  const p = players[i];
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setSelected(i)}
+                      className="flex items-center gap-[7px] px-1 py-[5px] rounded-[5px] text-left hover:bg-text-primary/[0.04] transition-colors"
+                    >
+                      <span className="w-[7px] h-[7px] shrink-0 rounded-full" style={{ background: colourOf(p) }} />
+                      <span className="flex-1 min-w-0 text-[12px] font-semibold leading-none text-text-primary/85 truncate">
+                        {surname(p.name)}
+                      </span>
+                      <span className="font-mono text-[12px] font-extrabold text-text-primary">{fmt(p[b.key])}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Bottom accent */}
-      <div className="h-[2px] bg-gradient-to-r from-transparent via-text-primary/[0.04] to-transparent" />
+      {/* ── Footnote ── pb-12 reserves the strip for the Shareable share button
+          (bottom-right) and the export watermark (bottom-left). */}
+      <p className="px-3 @min-[560px]:px-[18px] pb-12 text-[12px] leading-[1.45] text-text-primary/40 text-pretty">
+        Tap a dot to see that player&apos;s numbers. Ranks are out of every player who featured in the match.
+      </p>
     </div>
   );
 }
