@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ContactButton } from "./contact-modal";
-import { FooterWordmark } from "./footer-wordmark";
+import { TextHoverEffect } from "../ui/text-hover-effect";
 
 const footerLinkClass =
   "inline-flex py-1 text-sm text-greys-300 transition-colors hover:text-orange-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-500";
@@ -51,7 +51,7 @@ export function Footer() {
         </nav>
       </div>
 
-      <FooterWordmark>
+      <div aria-hidden="true" className="relative h-[clamp(9rem,22vw,20rem)] overflow-hidden">
         <Image
           src="/footer-football-night.webp"
           alt=""
@@ -61,7 +61,10 @@ export function Footer() {
         />
         <div className="absolute inset-x-0 top-0 h-1/3 bg-linear-to-b from-greys-950 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-1/5 bg-linear-to-t from-greys-950 to-transparent" />
-      </FooterWordmark>
+        <div className="absolute inset-0">
+          <TextHoverEffect text="flickstat" />
+        </div>
+      </div>
 
       <div className="border-t border-greys-800">
         <div className="mx-auto flex max-w-[100rem] flex-col gap-1 px-6 py-3 text-xs leading-relaxed text-greys-400 md:flex-row md:justify-between lg:px-12">
