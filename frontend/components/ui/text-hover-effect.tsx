@@ -4,8 +4,6 @@ import { motion, useReducedMotion } from "motion/react";
 
 /** Font size of the text in SVG user units. Only its ratio to the stroke matters. */
 const FONT_SIZE = 72;
-/** Adjust the space between f and l here. Larger values move the l farther right. */
-const FL_GAP_EM = 0.075;
 /** Room around the ink so the outline is never clipped. */
 const PAD = 2;
 
@@ -37,10 +35,6 @@ export const TextHoverEffect = ({
   fontClassName?: string;
   strokePx?: number;
 }) => {
-  // Separate the opening pair into shaping runs so Outfit cannot join it
-  // into an fl ligature. Only this pair needs extra tracking.
-  const separateFl = text.startsWith("fl");
-  const pairGap = separateFl ? FONT_SIZE * FL_GAP_EM : 0;
   const svgRef = useRef<SVGSVGElement>(null);
   const textRef = useRef<SVGTextElement>(null);
   const outlineRef = useRef<SVGUseElement>(null);
@@ -72,7 +66,7 @@ export const TextHoverEffect = ({
     return () => {
       cancelled = true;
     };
-  }, [text, fontClassName, pairGap]);
+  }, [text, fontClassName]);
 
   // Keep the stroke a fixed number of screen pixels as the SVG resizes. A
   // layout effect, so the first paint never shows the unscaled (thick) stroke.
@@ -120,13 +114,11 @@ export const TextHoverEffect = ({
           ref={textRef}
           x={0}
           y={0}
-          style={separateFl ? { fontVariantLigatures: "none" } : undefined}
+          style={{ fontVariantLigatures: "none", letterSpacing: "0.04em" }}
           fontSize={FONT_SIZE}
           className={fontClassName}
         >
-          {separateFl ? (
-            <><tspan>f</tspan><tspan dx={pairGap}>{text.slice(1)}</tspan></>
-          ) : text}
+          {text}
         </text>
         <mask id={knockoutId} maskUnits="userSpaceOnUse" {...bounds}>
           <rect {...bounds} fill="white" />
