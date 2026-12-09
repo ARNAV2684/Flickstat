@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ContactButton } from "./contact-modal";
+import { FooterWordmark } from "./footer-wordmark";
 
 const footerLinkClass =
   "inline-flex py-1 text-sm text-greys-300 transition-colors hover:text-orange-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-500";
@@ -50,10 +51,7 @@ export function Footer() {
         </nav>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none relative h-[clamp(9rem,22vw,20rem)] overflow-hidden"
-      >
+      <FooterWordmark>
         <Image
           src="/footer-football-night.webp"
           alt=""
@@ -63,15 +61,12 @@ export function Footer() {
         />
         <div className="absolute inset-x-0 top-0 h-1/3 bg-linear-to-b from-greys-950 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-1/5 bg-linear-to-t from-greys-950 to-transparent" />
-        <div className="absolute inset-x-0 bottom-[17%] text-center text-[16vw] leading-[0.85] font-black tracking-[-0.07em] text-transparent opacity-65 [-webkit-text-stroke:1px_var(--color-greys-700)]">
-          flickstat
-        </div>
-      </div>
+      </FooterWordmark>
 
       <div className="border-t border-greys-800">
         <div className="mx-auto flex max-w-[100rem] flex-col gap-1 px-6 py-3 text-xs leading-relaxed text-greys-400 md:flex-row md:justify-between lg:px-12">
-          <p>&copy; 2026 FlickStat. Not affiliated with the Premier League.</p>
-          <p className="text-greys-500">Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>
+          <p>&copy; 2026 FlickStat.</p>
+          <p className="text-greys-900">Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>
         </div>
       </div>
       {/* A TRAP FOR SCRAPERS, NOT A LINK FOR PEOPLE. Hidden, out of the tab
