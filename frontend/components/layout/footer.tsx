@@ -1,80 +1,77 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ContactButton } from "./contact-modal";
 
+const footerLinkClass =
+  "inline-flex py-1 text-sm text-greys-300 transition-colors hover:text-orange-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-500";
+
 export function Footer() {
   return (
-    <footer className="relative mt-12 border-t border-text-primary/[0.04]">
-      {/* Subtle gradient top edge */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-orange-100 dark:via-orange-500/20 to-transparent" />
-
-      <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-8">
-        <div className="md:flex md:justify-between md:gap-12">
-          {/* Brand + tagline */}
-          <div className="md:flex-1">
-            <div className="flex items-center gap-1.5 mb-4">
-              <span className="text-orange-500 font-black text-sm tracking-tight">
-                flick
-              </span>
-              <span className="text-text-primary font-black text-sm tracking-tight -ml-1.5">
-                stat
-              </span>
-            </div>
-            <p className="text-text-muted text-xs leading-relaxed max-w-[280px]">
-              Stats that hit different. Advanced Premier League data
-              visualisations and storytelling.
-            </p>
-          </div>
-
-          {/* Links + correction */}
-          <div className="md:flex-1">
-            {/* Links row */}
-            <div className="flex flex-wrap gap-x-6 gap-y-2 mt-6 md:mt-0">
-              <Link
-                href="/about"
-                className="text-text-secondary text-xs hover:text-orange-500 transition-colors"
-              >
-                About Us
-              </Link>
-              <Link
-                href="/privacy"
-                className="text-text-secondary text-xs hover:text-orange-500 transition-colors"
-              >
-                Privacy Policy
-              </Link>
-              <a
-                href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
-                className="text-text-secondary text-xs hover:text-orange-500 transition-colors"
-              >
-                Report a Data Issue
-              </a>
-              <ContactButton className="text-text-secondary text-xs hover:text-orange-500 transition-colors" />
-            </div>
-
-            {/* Data correction callout */}
-            <div className="mt-6 p-3 rounded-[var(--radius-card)] bg-text-primary/[0.02] border border-text-primary/[0.04]">
-              <p className="text-text-secondary text-[11px] leading-relaxed">
-                Spotted a mistake? We take data accuracy seriously.
-                If you find any discrepancies in player stats, match data, or profiles,{" "}
-                <a
-                  href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
-                  className="text-orange-500 hover:underline"
-                >
-                  let us know
-                </a>{" "}
-                and we&apos;ll fix it.
-              </p>
-            </div>
-          </div>
+    <footer className="mt-12 border-t border-greys-800 bg-greys-950 text-greys-50">
+      <div className="mx-auto grid max-w-[100rem] gap-7 px-6 pt-8 sm:grid-cols-[1fr_auto] sm:gap-x-8 sm:pt-10 lg:px-12 lg:pt-12">
+        <div>
+          <p className="text-4xl font-black leading-none tracking-tight lg:text-5xl">
+            <span className="text-orange-500">flick</span>stat
+          </p>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-greys-300 sm:text-base">
+            Stats that hit different. Advanced Premier League data
+            visualisations and storytelling.
+          </p>
         </div>
 
-        {/* Source attribution */}
-        <div className="mt-6 pt-4 border-t border-text-primary/[0.03]">
-          <p className="font-mono text-[8px] text-text-primary/[0.08] tracking-[1.5px] uppercase">
-            Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB
-          </p>
-          <p className="font-mono text-[7px] text-text-primary/[0.06] tracking-[1px] mt-1.5">
-            &copy; 2026 FlickStat. Not affiliated with the Premier League.
-          </p>
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-5 lg:gap-x-14">
+          <div>
+            <h2 className="mb-1 text-sm font-semibold">Flickstat</h2>
+            <ul>
+              <li>
+                <Link href="/about" className={footerLinkClass}>About Us</Link>
+              </li>
+              <li>
+                <Link href="/privacy" className={footerLinkClass}>Privacy Policy</Link>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h2 className="mb-1 text-sm font-semibold">Support</h2>
+            <ul>
+              <li>
+                <ContactButton className={footerLinkClass} />
+              </li>
+              <li>
+                <a
+                  href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
+                  className={footerLinkClass}
+                >
+                  Report a Data Issue
+                </a>
+              </li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none relative h-[clamp(15rem,37vw,37rem)] overflow-hidden"
+      >
+        <Image
+          src="/footer-football-night.webp"
+          alt=""
+          fill
+          sizes="100vw"
+          className="object-cover object-[73%_bottom] md:object-[center_72%]"
+        />
+        <div className="absolute inset-x-0 top-0 h-1/3 bg-linear-to-b from-greys-950 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-1/5 bg-linear-to-t from-greys-950 to-transparent" />
+        <div className="absolute inset-x-0 bottom-[17%] text-center text-[20vw] leading-[0.85] font-black tracking-[-0.07em] text-transparent opacity-65 [-webkit-text-stroke:1px_var(--color-greys-700)]">
+          flickstat
+        </div>
+      </div>
+
+      <div className="border-t border-greys-800">
+        <div className="mx-auto flex max-w-[100rem] flex-col gap-2 px-6 py-4 text-xs leading-relaxed text-greys-400 md:flex-row md:justify-between lg:px-12">
+          <p>&copy; 2026 FlickStat. Not affiliated with the Premier League.</p>
+          <p>Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>
         </div>
       </div>
       {/* A TRAP FOR SCRAPERS, NOT A LINK FOR PEOPLE. Hidden, out of the tab
