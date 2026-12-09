@@ -8,12 +8,12 @@ const footerLinkClass =
 export function Footer() {
   return (
     <footer className="mt-12 border-t border-greys-800 bg-greys-950 text-greys-50">
-      <div className="mx-auto grid max-w-[100rem] gap-7 px-6 pt-8 sm:grid-cols-[1fr_auto] sm:gap-x-8 sm:pt-10 lg:px-12 lg:pt-12">
+      <div className="mx-auto grid max-w-[100rem] gap-5 px-6 pt-6 sm:grid-cols-[1fr_auto] sm:gap-x-8 sm:pt-8 lg:px-12 lg:pt-10">
         <div>
-          <p className="text-4xl font-black leading-none tracking-tight lg:text-5xl">
+          <p className="text-3xl font-black leading-none tracking-tight lg:text-4xl">
             <span className="text-orange-500">flick</span>stat
           </p>
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-greys-300 sm:text-base">
+          <p className="mt-2 max-w-xs text-sm leading-relaxed text-greys-300">
             Stats that hit different. Advanced Premier League data
             visualisations and storytelling.
           </p>
@@ -52,7 +52,7 @@ export function Footer() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none relative h-[clamp(15rem,37vw,37rem)] overflow-hidden"
+        className="pointer-events-none relative h-[clamp(9rem,22vw,20rem)] overflow-hidden"
       >
         <Image
           src="/footer-football-night.webp"
@@ -63,15 +63,15 @@ export function Footer() {
         />
         <div className="absolute inset-x-0 top-0 h-1/3 bg-linear-to-b from-greys-950 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-1/5 bg-linear-to-t from-greys-950 to-transparent" />
-        <div className="absolute inset-x-0 bottom-[17%] text-center text-[20vw] leading-[0.85] font-black tracking-[-0.07em] text-transparent opacity-65 [-webkit-text-stroke:1px_var(--color-greys-700)]">
+        <div className="absolute inset-x-0 bottom-[17%] text-center text-[16vw] leading-[0.85] font-black tracking-[-0.07em] text-transparent opacity-65 [-webkit-text-stroke:1px_var(--color-greys-700)]">
           flickstat
         </div>
       </div>
 
       <div className="border-t border-greys-800">
-        <div className="mx-auto flex max-w-[100rem] flex-col gap-2 px-6 py-4 text-xs leading-relaxed text-greys-400 md:flex-row md:justify-between lg:px-12">
+        <div className="mx-auto flex max-w-[100rem] flex-col gap-1 px-6 py-3 text-xs leading-relaxed text-greys-400 md:flex-row md:justify-between lg:px-12">
           <p>&copy; 2026 FlickStat. Not affiliated with the Premier League.</p>
-          <p>Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>
+          <p className="text-greys-500">Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>
         </div>
       </div>
       {/* A TRAP FOR SCRAPERS, NOT A LINK FOR PEOPLE. Hidden, out of the tab
