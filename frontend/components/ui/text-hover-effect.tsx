@@ -35,7 +35,7 @@ export const TextHoverEffect = ({
     }
   }, [cursor]);
 
-  const textClass = "fill-transparent text-7xl font-black tracking-[-0.05em]";
+  const textClass = "fill-transparent text-7xl font-black ";
 
   return (
     <svg
@@ -92,7 +92,7 @@ export const TextHoverEffect = ({
         y="50%"
         textAnchor="middle"
         dominantBaseline="middle"
-        strokeWidth="0.3"
+        strokeWidth="0.5"
         className={`${textClass} stroke-greys-600 transition-opacity duration-300`}
         style={{ opacity: hovered ? 0.7 : 0 }}
       >
@@ -104,7 +104,7 @@ export const TextHoverEffect = ({
         y="50%"
         textAnchor="middle"
         dominantBaseline="middle"
-        strokeWidth="0.3"
+        strokeWidth="0.5"
         className={`${textClass} stroke-greys-700`}
         initial={{ strokeDashoffset: 1000, strokeDasharray: 1000 }}
         whileInView={{
@@ -125,7 +125,7 @@ export const TextHoverEffect = ({
         textAnchor="middle"
         dominantBaseline="middle"
         stroke={`url(#${gradientId})`}
-        strokeWidth="0.3"
+        strokeWidth="0.5"
         mask={`url(#${maskId})`}
         className={textClass}
       >
