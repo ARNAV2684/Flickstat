@@ -9,6 +9,8 @@ import { TextHoverEffect } from "../ui/text-hover-effect";
 // lines inside the "k" and "a" once the letters are drawn as outlines.
 const wordmarkFont = Outfit({ weight: "600", subsets: ["latin"], display: "swap" });
 
+const stadiumCrop = "object-cover object-[80%_bottom] md:object-[center_72%]";
+
 const footerLinkClass =
   "inline-flex py-1.5 text-sm text-greys-300 transition-colors hover:text-orange-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-500 lg:text-base";
 
@@ -24,12 +26,12 @@ export function Footer() {
           alt=""
           fill
           sizes="100vw"
-          className="object-cover object-[80%_bottom] md:object-[center_72%]"
+          className={stadiumCrop}
         />
         <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-greys-950 to-transparent" />
       </div>
 
-      <div className="mx-auto grid max-w-400 gap-8 px-6 pt-10 sm:grid-cols-[1fr_auto] sm:gap-x-8 lg:px-14 lg:pt-12">
+      <div className="relative z-20 mx-auto grid max-w-400 gap-8 px-6 pt-10 sm:grid-cols-[1fr_auto] sm:gap-x-8 lg:px-14 lg:pt-12">
         <div>
           <p className="font-(family-name:--font-outfit) text-4xl font-bold leading-none tracking-tight lg:text-5xl">
             <span className="text-orange-500">flick</span>stat
@@ -77,7 +79,14 @@ export function Footer() {
       {/* Room for the pitch under the wordmark. */}
       <div className="h-[clamp(2rem,5vw,5rem)]" />
 
-      <div className="border-t border-greys-700/60 bg-greys-950/80">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-10 [mask-image:url(/footer-floodlight-mask.svg)] [mask-position:80%_bottom] [mask-repeat:no-repeat] [mask-size:cover] md:[mask-position:center_72%]"
+      >
+        <Image src="/footer-football-night.webp" alt="" fill sizes="100vw" className={stadiumCrop} />
+      </div>
+
+      <div className="relative z-20 border-t border-greys-700/60 bg-greys-950/80">
         <div className="mx-auto flex max-w-400 flex-col gap-1 px-6 py-4 text-xs leading-relaxed text-greys-300 sm:text-sm md:flex-row md:justify-between lg:px-14">
           <p>&copy; 2026 FlickStat</p>
           <p className="text-greys-500">Data from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>

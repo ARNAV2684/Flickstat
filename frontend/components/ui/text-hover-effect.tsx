@@ -1,19 +1,21 @@
 "use client";
-import React, { useRef, useEffect, useId, useLayoutEffect, useState } from "react";
+import React, { useRef, useId, useLayoutEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 /** Font size of the text in SVG user units. Only its ratio to the stroke matters. */
 const FONT_SIZE = 72;
+/** Adjust the space between f and l here. Larger values move the l farther right. */
+const FL_GAP_EM = 0.075;
 /** Room around the ink so the outline is never clipped. */
 const PAD = 2;
 
-type Box = { left: number; ascent: number; w: number; h: number };
+type Box = { x: number; y: number; w: number; h: number };
 
 /**
  * Outlined text that fills its container's width exactly, with an orange
  * outline that lights up around the cursor.
  *
- * The viewBox hugs the text's ink, measured with canvas once the font has
+ * The viewBox hugs the text's ink, measured from the SVG once the font has
  * loaded, so the text spans the full width with no blank band above or below
  * it. The outline is `strokePx` screen pixels thick at every width: a stroke
  * that scales with the SVG goes sub-pixel on phones and renders jagged.
@@ -35,20 +37,21 @@ export const TextHoverEffect = ({
   fontClassName?: string;
   strokePx?: number;
 }) => {
+  // Separate the opening pair into shaping runs so Outfit cannot join it
+  // into an fl ligature. Only this pair needs extra tracking.
+  const separateFl = text.startsWith("fl");
+  const pairGap = separateFl ? FONT_SIZE * FL_GAP_EM : 0;
   const svgRef = useRef<SVGSVGElement>(null);
   const textRef = useRef<SVGTextElement>(null);
-  const [cursor, setCursor] = useState({ x: 0, y: 0 });
-  const [hovered, setHovered] = useState(false);
-  const [maskPosition, setMaskPosition] = useState({ cx: "50%", cy: "50%" });
+  const outlineRef = useRef<SVGUseElement>(null);
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [pxPerUnit, setPxPerUnit] = useState(1);
   const reduceMotion = useReducedMotion();
   // Unique per instance: SVG ids are document-global, so two copies of this
   // component would otherwise point at each other's gradients and masks.
   const uid = useId();
-  const gradientId = `${uid}-gradient`;
-  const revealId = `${uid}-reveal`;
-  const maskId = `${uid}-mask`;
+  const wordId = `${uid}-word`;
   const knockoutId = `${uid}-knockout`;
 
   // Measure the text's ink box, again once its web font has loaded.
@@ -59,23 +62,17 @@ export const TextHoverEffect = ({
     const cs = getComputedStyle(el);
     const font = `${cs.fontWeight} ${FONT_SIZE}px ${cs.fontFamily}`;
     const measure = () => {
-      const ctx = document.createElement("canvas").getContext("2d");
-      if (!ctx || cancelled) return;
-      ctx.font = font;
-      const m = ctx.measureText(text);
-      setBox({
-        left: m.actualBoundingBoxLeft,
-        ascent: m.actualBoundingBoxAscent,
-        w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight + PAD * 2,
-        h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + PAD * 2,
-      });
+      if (cancelled || !outlineRef.current) return;
+      const ink = outlineRef.current.getBBox();
+      if (!ink.width || !ink.height) return;
+      setBox({ x: ink.x - PAD, y: ink.y - PAD, w: ink.width + 2 * PAD, h: ink.height + 2 * PAD });
     };
     measure();
     document.fonts.load(font, text).then(measure, () => {});
     return () => {
       cancelled = true;
     };
-  }, [text]);
+  }, [text, fontClassName, pairGap]);
 
   // Keep the stroke a fixed number of screen pixels as the SVG resizes. A
   // layout effect, so the first paint never shows the unscaled (thick) stroke.
@@ -92,118 +89,86 @@ export const TextHoverEffect = ({
     return () => ro.disconnect();
   }, [box]);
 
-  useEffect(() => {
-    if (svgRef.current && cursor.x !== null && cursor.y !== null) {
-      const svgRect = svgRef.current.getBoundingClientRect();
-      const cxPercentage = ((cursor.x - svgRect.left) / svgRect.width) * 100;
-      const cyPercentage = ((cursor.y - svgRect.top) / svgRect.height) * 100;
-      setMaskPosition({
-        cx: `${cxPercentage}%`,
-        cy: `${cyPercentage}%`,
-      });
-    }
-  }, [cursor]);
-
+  function trackPointer(event: React.PointerEvent<SVGSVGElement>) {
+    if (event.pointerType === "touch") return;
+    const matrix = event.currentTarget.getScreenCTM();
+    if (!matrix) return;
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    setCursor({ x: point.x, y: point.y });
+  }
   // Until measured, a rough guess at the shape keeps the layout from jumping.
   const w = box?.w ?? 320;
   const h = box?.h ?? 58;
-  const textProps = {
-    x: PAD + (box?.left ?? 0),
-    y: PAD + (box?.ascent ?? 54),
-    fontSize: FONT_SIZE,
-    // Doubled because the knockout mask below hides the inner half.
-    strokeWidth: (strokePx * 2) / pxPerUnit,
-  } as const;
-  const textClass = `fill-transparent ${fontClassName}`;
+  const bounds = { x: box?.x ?? 0, y: box?.y ?? -54, width: w, height: h };
+  const outline = { fill: "none", strokeWidth: (strokePx * 2) / pxPerUnit };
 
   return (
     <svg
       ref={svgRef}
-      viewBox={`0 0 ${w} ${h}`}
-      xmlns="http://www.w3.org/2000/svg"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onMouseMove={(e) => setCursor({ x: e.clientX, y: e.clientY })}
-      className={`block h-auto w-full select-none transition-opacity duration-500 ${box ? "opacity-100" : "opacity-0"} ${className ?? ""}`}
+      viewBox={`${bounds.x} ${bounds.y} ${w} ${h}`}
+      role="img"
+      aria-label={text}
+      onPointerEnter={trackPointer}
+      onPointerMove={trackPointer}
+      onPointerLeave={() => setCursor(null)}
+      onPointerCancel={() => setCursor(null)}
+      className={`block h-auto w-full select-none transition-opacity duration-500 motion-reduce:transition-none ${box ? "opacity-100" : "opacity-0"} ${className ?? ""}`}
     >
       <defs>
-        <linearGradient id={gradientId} gradientUnits="userSpaceOnUse">
-          {hovered && (
-            <>
-              <stop offset="0%" className="[stop-color:var(--color-orange-400)]" />
-              <stop offset="50%" className="[stop-color:var(--color-orange-600)]" />
-              <stop offset="100%" className="[stop-color:var(--color-orange-400)]" />
-            </>
-          )}
-        </linearGradient>
-
-        <motion.radialGradient
-          id={revealId}
-          gradientUnits="userSpaceOnUse"
-          r="20%"
-          initial={{ cx: "50%", cy: "50%" }}
-          animate={maskPosition}
-          transition={{ duration: duration ?? 0, ease: "easeOut" }}
-        >
-          <stop offset="0%" stopColor="white" />
-          <stop offset="100%" stopColor="black" />
-        </motion.radialGradient>
-        {/* Hides everything inside the letters, leaving only the outer half
-            of each outline. Fonts build some letters ("k", "a") from
-            overlapping shapes, and stroking those draws stray lines inside
-            the letter; this keeps just the silhouette's edge. */}
-        <mask id={knockoutId} maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
-          <rect x="0" y="0" width={w} height={h} fill="white" />
-          <text x={textProps.x} y={textProps.y} fontSize={FONT_SIZE} fill="black" className={fontClassName}>
-            {text}
-          </text>
-        </mask>
-        <mask id={maskId}>
-          <rect
-            x="0"
-            y="0"
-            width="100%"
-            height="100%"
-            fill={`url(#${revealId})`}
-          />
-        </mask>
-      </defs>
-      <g mask={`url(#${knockoutId})`}>
         <text
+          id={wordId}
           ref={textRef}
-          {...textProps}
-          className={`${textClass} stroke-greys-600 transition-opacity duration-300`}
-          style={{ opacity: hovered ? 0.7 : 0 }}
+          x={0}
+          y={0}
+          style={separateFl ? { fontVariantLigatures: "none" } : undefined}
+          fontSize={FONT_SIZE}
+          className={fontClassName}
         >
-          {text}
+          {separateFl ? (
+            <><tspan>f</tspan><tspan dx={pairGap}>{text.slice(1)}</tspan></>
+          ) : text}
         </text>
-        {/* Draws the outline in once, when the footer first scrolls into view. */}
-        <motion.text
-          {...textProps}
-          className={`${textClass} stroke-greys-700`}
-          initial={
-            reduceMotion ? false : { strokeDashoffset: 1000, strokeDasharray: 1000 }
-          }
-          whileInView={{
-            strokeDashoffset: 0,
-            strokeDasharray: 1000,
-          }}
+        <mask id={knockoutId} maskUnits="userSpaceOnUse" {...bounds}>
+          <rect {...bounds} fill="white" />
+          <use href={`#${wordId}`} fill="black" />
+        </mask>
+        {(["orange", "grey"] as const).map((layer) => {
+          const orange = layer === "orange";
+          const gradientId = `${uid}-${layer}-gradient`;
+          const outside = orange ? "black" : "white";
+          return (
+            <React.Fragment key={layer}>
+              <motion.radialGradient
+                id={gradientId}
+                gradientUnits="userSpaceOnUse"
+                r={w * 0.14}
+                initial={false}
+                animate={{ cx: cursor?.x ?? 0, cy: cursor?.y ?? 0 }}
+                transition={{ duration: reduceMotion ? 0 : duration ?? 0 }}
+              >
+                <stop offset="25%" stopColor={orange ? "white" : "black"} />
+                <stop offset="100%" stopColor={outside} />
+              </motion.radialGradient>
+              <mask id={`${uid}-${layer}`} maskUnits="userSpaceOnUse" {...bounds}>
+                <rect {...bounds} fill={cursor ? `url(#${gradientId})` : outside} />
+              </mask>
+            </React.Fragment>
+          );
+        })}
+      </defs>
+      <rect {...bounds} fill="transparent" pointerEvents="all" />
+      <g mask={`url(#${knockoutId})`} pointerEvents="none">
+        <use ref={outlineRef} href={`#${wordId}`} {...outline} className="stroke-orange-400" mask={`url(#${uid}-orange)`} />
+        <motion.use
+          href={`#${wordId}`}
+          {...outline}
+          className="stroke-greys-700"
+          mask={`url(#${uid}-grey)`}
+          initial={reduceMotion ? false : { strokeDashoffset: 1000, strokeDasharray: 1000 }}
+          whileInView={{ strokeDashoffset: 0, strokeDasharray: 1000 }}
           viewport={{ once: true }}
-          transition={{
-            duration: 4,
-            ease: "easeInOut",
-          }}
-        >
-          {text}
-        </motion.text>
-        <text
-          {...textProps}
-          stroke={`url(#${gradientId})`}
-          mask={`url(#${maskId})`}
-          className={textClass}
-        >
-          {text}
-        </text>
+          transition={{ duration: reduceMotion ? 0 : 4, ease: "easeInOut" }}
+        />
       </g>
     </svg>
   );
