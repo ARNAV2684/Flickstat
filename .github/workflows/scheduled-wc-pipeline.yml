@@ -56,6 +56,7 @@ jobs:
       SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
       SUPABASE_KEY:      ${{ secrets.SUPABASE_KEY }}
       REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+      INGEST_SECRET:     ${{ secrets.INGEST_SECRET }}
       BSD_API_TOKEN:     ${{ secrets.BSD_API_TOKEN }}    # required for steps 1-2 (BSD)
       TSDB_API_KEY:      ${{ secrets.TSDB_API_KEY }}     # optional; falls back to "003797"
       FRONTEND_URL:      ${{ vars.FRONTEND_URL }}

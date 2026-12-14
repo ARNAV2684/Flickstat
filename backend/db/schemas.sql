@@ -1541,11 +1541,16 @@ $function$;
 -- weekend matches finish (~22:00 UTC) and channels upload their
 -- recaps (typically +4-12h), before Flickstat morning traffic.
 --
--- The anon JWT is intentionally inlined — same key already
--- shipped in NEXT_PUBLIC_SUPABASE_ANON_KEY (public by design).
--- The edge function reads its own SUPABASE_SERVICE_ROLE_KEY from
--- secrets to perform DB writes; the anon key here just satisfies
--- verify_jwt on the function endpoint.
+-- Auth: the function rejects the anon key (it writes with the service
+-- role and spends YouTube quota). The job sends the dedicated ingest
+-- secret in `x-ingest-secret`, read from Supabase Vault at run time so
+-- the value never sits in cron.job. One-time setup (owner, SQL editor):
+--   1. Edge Functions > Secrets: set INGEST_SECRET to a long random value.
+--   2. select vault.create_secret('<same value>', 'ingest_secret');
+--   3. Re-run the cron.schedule() below (it replaces the old job).
+-- The Authorization header still carries the anon key only because the
+-- platform's verify_jwt gate (if enabled) needs a valid JWT; it grants
+-- nothing on its own.
 --
 -- Inspect / debug:
 --   SELECT * FROM cron.job WHERE jobname = 'ingest-trending-media-daily';
@@ -1566,14 +1571,17 @@ CREATE EXTENSION IF NOT EXISTS pg_net;
 --   '0 6 * * *',
 --   $cron$
 --   DO $body$
---   DECLARE ch record;
+--   DECLARE ch record; v_secret text;
 --   BEGIN
+--     SELECT decrypted_secret INTO v_secret
+--       FROM vault.decrypted_secrets WHERE name = 'ingest_secret';
 --     FOR ch IN SELECT channel_id FROM public.media_channels WHERE is_active LOOP
 --       PERFORM net.http_post(
 --         url := 'https://oesmqklbdslpxfhsuwcv.supabase.co/functions/v1/ingest-trending-media?channel=' || ch.channel_id,
 --         headers := jsonb_build_object(
 --           'Content-Type', 'application/json',
---           'Authorization', 'Bearer <NEXT_PUBLIC_SUPABASE_ANON_KEY>'
+--           'Authorization', 'Bearer <NEXT_PUBLIC_SUPABASE_ANON_KEY>',
+--           'x-ingest-secret', v_secret
 --         ),
 --         body := '{}'::jsonb,
 --         timeout_milliseconds := 120000
