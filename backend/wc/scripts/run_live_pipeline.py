@@ -188,11 +188,17 @@ def run_step_7(dry_run: bool) -> None:
     sb_url = os.environ.get("SUPABASE_URL")
     sb_key = os.environ.get("SUPABASE_KEY")
     if sb_url and sb_key:
+        # The function accepts the service-role key (SUPABASE_KEY here) or the
+        # dedicated INGEST_SECRET; send the secret too when it is configured.
+        headers = {"Authorization": f"Bearer {sb_key}"}
+        ingest_secret = os.environ.get("INGEST_SECRET")
+        if ingest_secret:
+            headers["x-ingest-secret"] = ingest_secret
         try:
             with httpx.Client(timeout=180) as client:
                 r = client.post(
                     f"{sb_url}/functions/v1/ingest-wc-trending-media?max=50",
-                    headers={"Authorization": f"Bearer {sb_key}"},
+                    headers=headers,
                 )
             log.info(f"  WC media ingest: {r.status_code} {r.text[:200]}")
         except Exception as e:

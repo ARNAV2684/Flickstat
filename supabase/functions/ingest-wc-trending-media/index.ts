@@ -12,7 +12,12 @@
 //     Club World Cup / esports. Match-attributed videos always pass.
 //
 // Invocation: POST /ingest-wc-trending-media[?channel=@FIFA][&max=50]
-// Reads YOUTUBE_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY from env.
+// Auth: the caller must send ONE of
+//   x-ingest-secret: <INGEST_SECRET>
+//   Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>  (backend run_live_pipeline)
+// The anon key is NOT accepted (see ingest-trending-media).
+// Reads YOUTUBE_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and
+// INGEST_SECRET from env.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
@@ -239,14 +244,54 @@ async function processVideo(
   return { outcome: "upserted", reason: matchId ? "match" : (uniqTeams.length ? "nation" : "general") };
 }
 
+// ─── Caller authentication (same as ingest-trending-media) ────────────────────
+/** Constant-time string comparison (hash both, compare digests byte by byte). */
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const va = new Uint8Array(ha);
+  const vb = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < va.length; i++) diff |= va[i] ^ vb[i];
+  return diff === 0;
+}
+
+/** Ingest secret or service-role key only; fails closed if neither is configured. */
+async function isAuthorizedCaller(
+  req: Request, ingestSecret: string | undefined, serviceKey: string | undefined,
+): Promise<boolean> {
+  const headerSecret = req.headers.get("x-ingest-secret");
+  if (ingestSecret && headerSecret && await safeEqual(headerSecret, ingestSecret)) return true;
+  const auth = req.headers.get("authorization") ?? "";
+  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (serviceKey && bearer && await safeEqual(bearer, serviceKey)) return true;
+  return false;
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body, null, 2), {
+    status, headers: { "content-type": "application/json" },
+  });
+}
+
 // ─── Main handler ─────────────────────────────────────────────────────────────
 Deno.serve(async (req) => {
   const startMs = Date.now();
   const apiKey = Deno.env.get("YOUTUBE_API_KEY");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const ingestSecret = Deno.env.get("INGEST_SECRET");
+
+  if (req.method !== "POST") return jsonResponse({ ok: false, error: "method_not_allowed" }, 405);
+  if (!(await isAuthorizedCaller(req, ingestSecret, serviceKey))) {
+    return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+  }
+
   if (!apiKey || !supabaseUrl || !serviceKey) {
-    return new Response(JSON.stringify({ ok: false, error: "missing_env" }), { status: 500 });
+    return jsonResponse({ ok: false, error: "missing_env" }, 500);
   }
   const url = new URL(req.url);
   const onlyChannel = url.searchParams.get("channel");
@@ -255,12 +300,21 @@ Deno.serve(async (req) => {
 
   const { data: channelsRaw, error: chErr } = await sb
     .from("wc_media_channels").select("channel_id, display_name, kind, lens_wc_team_id").eq("is_active", true);
-  if (chErr) return new Response(JSON.stringify({ ok: false, error: chErr.message }), { status: 500 });
+  if (chErr) {
+    console.error("load wc_media_channels failed:", chErr.message);
+    return jsonResponse({ ok: false, error: "channels_query_failed" }, 500);
+  }
   let channels = (channelsRaw ?? []) as Channel[];
   if (onlyChannel) channels = channels.filter((c) => c.channel_id === onlyChannel);
-  if (!channels.length) return new Response(JSON.stringify({ ok: false, error: "no_active_channels" }), { status: 404 });
+  if (!channels.length) return jsonResponse({ ok: false, error: "no_active_channels" }, 404);
 
-  const { aliasMap } = await loadTeamAliases(sb);
+  let aliasMap: Map<string, string>;
+  try {
+    ({ aliasMap } = await loadTeamAliases(sb));
+  } catch (e) {
+    console.error((e as Error).message);
+    return jsonResponse({ ok: false, error: "team_aliases_query_failed" }, 500);
+  }
   const summary: Record<string, number> = {};
 
   for (const channel of channels) {
@@ -272,7 +326,10 @@ Deno.serve(async (req) => {
         let result: ProcessResult;
         try { result = await processVideo(v, channel, aliasMap, sb); }
         catch (e) { result = { outcome: "error", reason: (e as Error).message }; }
-        const key = result.reason ? `${result.outcome}:${result.reason}` : result.outcome;
+        // Full error text goes to the service-only log; the response gets a generic count.
+        const key = result.outcome === "error"
+          ? "error"
+          : (result.reason ? `${result.outcome}:${result.reason}` : result.outcome);
         summary[key] = (summary[key] ?? 0) + 1;
         await sb.from("wc_media_ingest_log").insert({
           youtube_id: v.id, channel_id: channel.channel_id, title: v.snippet.title,
@@ -288,6 +345,5 @@ Deno.serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ ok: true, duration_ms: Date.now() - startMs, summary }, null, 2),
-    { headers: { "content-type": "application/json" } });
+  return jsonResponse({ ok: true, duration_ms: Date.now() - startMs, summary });
 });
