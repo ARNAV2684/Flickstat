@@ -13,7 +13,7 @@
 | `components/home` | 198 | 22 | Complete |
 | `components/kokonutui` | 0 | 0 | Pending |
 | `components/layout` | 58 | 9 | Complete |
-| `components/leagues` | 5 | 1 | Complete |
+| `components/leagues` | 4 | 1 | Complete |
 | `components/match` | 1054 | 24 | Pending |
 | `components/motion-primitives` | 0 | 0 | Pending |
 | `components/player` | 1257 | 35 | Pending |
@@ -25,7 +25,7 @@
 | `components/wc` | 1219 | 64 | Pending |
 | `lib` | 0 | 0 | Pending |
 
-Total typography occurrences: 6308
+Total typography occurrences: 6307
 Total files affected: 314
 Dynamic patterns flagged: 118
 

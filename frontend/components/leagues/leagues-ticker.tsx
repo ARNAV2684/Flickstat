@@ -70,6 +70,9 @@ function ClubBadge({ url, colour }: { url: string | null; colour: string | null 
   );
 }
 
+const TEAM_NAME_CLASS =
+  "text-label-small text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary";
+
 function FixtureCell({ m }: { m: MatchWithTeams }) {
   return (
     <Link
@@ -79,17 +82,13 @@ function FixtureCell({ m }: { m: MatchWithTeams }) {
     >
       <span className="flex items-center gap-1.5">
         <ClubBadge url={m.home_badge} colour={m.home_colour} />
-        <span className="text-label-small text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary">
-          {m.home_team}
-        </span>
+        <span className={TEAM_NAME_CLASS}>{m.home_team}</span>
       </span>
 
       <span className="text-eyebrow text-text-primary/30">vs</span>
 
       <span className="flex items-center gap-1.5">
-        <span className="text-label-small text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary">
-          {m.away_team}
-        </span>
+        <span className={TEAM_NAME_CLASS}>{m.away_team}</span>
         <ClubBadge url={m.away_badge} colour={m.away_colour} />
       </span>
 
