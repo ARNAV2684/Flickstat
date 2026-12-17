@@ -4,7 +4,7 @@
 | --- | ---: | ---: | --- |
 | `app` | 600 | 38 | Pending |
 | `components` | 10 | 1 | Pending |
-| `components/account` | 19 | 2 | Pending |
+| `components/account` | 11 | 2 | Complete |
 | `components/admin` | 56 | 4 | Pending |
 | `components/auth` | 48 | 3 | Pending |
 | `components/cards` | 53 | 5 | Pending |
@@ -25,7 +25,7 @@
 | `components/wc` | 1219 | 64 | Pending |
 | `lib` | 0 | 0 | Pending |
 
-Total typography occurrences: 7691
+Total typography occurrences: 7683
 Total files affected: 314
 Dynamic patterns flagged: 108
 

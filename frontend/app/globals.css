@@ -232,8 +232,7 @@
    - Not for spatially constrained viz text (SVG/canvas labels, pitch
      markers, shirt numbers, the wordmark); those keep their own sizing.
 
-   Phase 1, December 2026: defined, not yet adopted. No production component
-   uses these yet; see frontend.md §12 for the migration order.
+   Track preset adoption in scripts/audit-tailwind.md.
    ========================================================== */
 
 

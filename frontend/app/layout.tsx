@@ -38,12 +38,7 @@ const geistMono = Geist_Mono({
    variable fonts, so one file covers every weight the presets use (Space
    Grotesk 600–700, DM Sans 400–700).
 
-   `preload: false` FOR NOW, deliberately. A font called in the root layout is
-   preloaded on every route, and until components adopt the presets nothing
-   renders in these faces — preloading would make every visitor download two
-   fonts they never see. Without the preload the @font-face rules are still
-   emitted, and the browser fetches a face the first time text actually uses
-   it. Drop `preload: false` from each once production components use it. */
+   The account UI uses DM Sans. Keep Space Grotesk on demand until a production component uses a display preset. */
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-space-grotesk",
@@ -55,7 +50,6 @@ const dmSans = DM_Sans({
   subsets: ["latin"],
   variable: "--font-dm-sans",
   display: "swap",
-  preload: false,
 });
 
 export const metadata: Metadata = {
