@@ -148,13 +148,13 @@ export function ShowcaseCarousel({
           >
             <div className="grid items-center gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8">
               <div className="text-center md:text-left">
-                <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-orange-300 dark:text-orange-500/80">
+                <p className="mb-2 text-eyebrow text-orange-300 dark:text-orange-500/80">
                   {slide.eyebrow}
                 </p>
-                <h2 className="text-[22px] font-black leading-tight tracking-tight text-text-primary/90 md:text-[26px]">
+                <h2 className="text-title-large text-text-primary/90">
                   {slide.title}
                 </h2>
-                <p className="mx-auto mt-2 max-w-md text-[14px] leading-relaxed text-text-primary/50 md:mx-0">
+                <p className="mx-auto mt-2 max-w-md text-body-medium text-text-primary/50 md:mx-0">
                   {slide.blurb}
                 </p>
               </div>
@@ -182,7 +182,7 @@ export function ShowcaseCarousel({
           type="button"
           onClick={() => goTo(active - 1)}
           aria-label="Previous slide"
-          className="flex size-11 items-center justify-center rounded-full text-[18px] text-text-primary/50 transition-colors hover:bg-text-primary/[0.05] hover:text-text-primary/85"
+          className="flex size-11 items-center justify-center rounded-full text-title-medium text-text-primary/50 transition-colors hover:bg-text-primary/[0.05] hover:text-text-primary/85"
         >
           <span aria-hidden>‹</span>
         </button>
@@ -211,7 +211,7 @@ export function ShowcaseCarousel({
           type="button"
           onClick={() => goTo(active + 1)}
           aria-label="Next slide"
-          className="flex size-11 items-center justify-center rounded-full text-[18px] text-text-primary/50 transition-colors hover:bg-text-primary/[0.05] hover:text-text-primary/85"
+          className="flex size-11 items-center justify-center rounded-full text-title-medium text-text-primary/50 transition-colors hover:bg-text-primary/[0.05] hover:text-text-primary/85"
         >
           <span aria-hidden>›</span>
         </button>
@@ -221,7 +221,7 @@ export function ShowcaseCarousel({
             type="button"
             onClick={() => setUserPaused((p) => !p)}
             aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
-            className="ml-1 flex size-11 items-center justify-center rounded-full font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/40 transition-colors hover:bg-text-primary/[0.05] hover:text-text-primary/80"
+            className="ml-1 flex size-11 items-center justify-center rounded-full text-eyebrow text-text-primary/40 transition-colors hover:bg-text-primary/[0.05] hover:text-text-primary/80"
           >
             {userPaused ? "Play" : "Pause"}
           </button>

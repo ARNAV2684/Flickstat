@@ -155,10 +155,10 @@ export function FplDossierWhere({
       className="border-t border-text-primary/[0.06] px-4 pb-4 pt-3"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary">
+        <h3 className="text-eyebrow text-text-primary">
           {heading}
         </h3>
-        <span className="shrink-0 font-mono text-[11px] tabular-nums text-text-primary/25">
+        <span className="shrink-0 text-stat-xs text-text-primary/25">
           {zone.playerSample.toLocaleString()} {unit} · {zone.season}
         </span>
       </div>
@@ -167,7 +167,7 @@ export function FplDossierWhere({
           caveat on every number below it, and a 9px pill in the corner is how
           you get someone to read a 2025/26 split as this week's form. */}
       {zone.isFallback && (
-        <p className="mt-1.5 text-[12.5px] leading-snug text-text-primary/40">
+        <p className="mt-1.5 text-body-small text-text-primary/40">
           Too little of this season to plot yet — this is {zone.season}.
         </p>
       )}
@@ -175,14 +175,14 @@ export function FplDossierWhere({
       {/* Legend. Which rail is which has to be said once; the rows below carry
           no labels of their own beyond the channel name. */}
       <div className="mt-3 flex items-center justify-end gap-3">
-        <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/30">
+        <span className="flex items-center gap-1.5 text-eyebrow text-text-primary/30">
           <span
             aria-hidden="true"
             className="h-[5px] w-3 rounded-[1px] bg-text-primary/25"
           />
           {zone.teamShort}
         </span>
-        <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/50">
+        <span className="flex items-center gap-1.5 text-eyebrow text-text-primary/50">
           <span
             aria-hidden="true"
             className="h-[5px] w-3 rounded-[1px] bg-text-primary/70"
@@ -201,7 +201,7 @@ export function FplDossierWhere({
           return (
             <div key={channel} className="flex items-center gap-3 py-1.5">
               <dt
-                className={`w-[52px] shrink-0 font-mono text-[11px] font-bold uppercase tracking-[1.2px] ${
+                className={`w-[52px] shrink-0 text-eyebrow ${
                   on ? "text-text-primary/75" : "text-text-primary/35"
                 }`}
               >
@@ -238,7 +238,7 @@ export function FplDossierWhere({
 
               {/* The numbers ARE the accessible content — the bars above are
                   aria-hidden, so this pair has to read on its own. */}
-              <dd className="m-0 w-[58px] shrink-0 text-right font-mono text-[13px] font-semibold tabular-nums">
+              <dd className="m-0 w-[58px] shrink-0 text-right text-stat-xs">
                 <span className="text-text-primary/40">{zone.team[i]}</span>
                 <span className="text-text-primary/15"> / </span>
                 <span className={on ? "text-text-primary/90" : "text-text-primary/55"}>
@@ -250,11 +250,11 @@ export function FplDossierWhere({
         })}
       </dl>
 
-      <p className="mt-1 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/20">
+      <p className="mt-1 text-eyebrow text-text-primary/20">
         Tick = an even three-way split
       </p>
 
-      <p className="mt-3 border-l-2 border-text-primary/15 pl-3 text-[13px] leading-relaxed text-text-primary/65">
+      <p className="mt-3 border-l-2 border-text-primary/15 pl-3 text-body-medium text-text-primary/65">
         {channelSentence(zone, playerName)}
       </p>
     </section>

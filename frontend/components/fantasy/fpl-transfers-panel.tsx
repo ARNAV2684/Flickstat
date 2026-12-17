@@ -95,7 +95,7 @@ function Side({
     : null;
 
   const label = (
-    <span className="truncate text-[13px] font-semibold text-text-primary/85">
+    <span className="truncate text-label-medium text-text-primary/85">
       {name}
     </span>
   );
@@ -108,7 +108,7 @@ function Side({
         }`}
       >
         <ArrowGlyph direction={direction} />
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[1px]">
+        <span className="text-eyebrow">
           {incoming ? "In" : "Out"}
         </span>
       </span>
@@ -126,13 +126,13 @@ function Side({
           label
         )}
         {meta && (
-          <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.5px] text-text-primary/30">
+          <span className="shrink-0 text-eyebrow text-text-primary/30">
             {meta}
           </span>
         )}
       </span>
 
-      <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-text-primary/55">
+      <span className="shrink-0 text-stat-xs text-text-primary/55">
         {money(side.cost)}
       </span>
     </div>
@@ -209,7 +209,7 @@ function CompactTransfers({
       className="mt-4 rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-2.5"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="truncate font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/70">
+        <h2 className="truncate text-eyebrow text-text-primary/70">
           {/* The chip's name replaces the word "Transfers" rather than joining
               it: on a Wildcard week the chip IS the headline, and "Transfers ·
               Wildcard · 15" makes the reader parse three things to learn one. */}
@@ -217,11 +217,11 @@ function CompactTransfers({
         </h2>
 
         {moves === 0 ? (
-          <p className="shrink-0 text-[13px] text-text-primary/45">None</p>
+          <p className="shrink-0 text-body-medium text-text-primary/45">None</p>
         ) : (
-          <p className="shrink-0 font-mono text-[14px] font-semibold tabular-nums text-text-primary/85">
+          <p className="shrink-0 text-stat-small text-text-primary/85">
             {transfers}
-            <span className="ml-1 text-[11px] font-bold uppercase tracking-[1px] text-text-primary/35">
+            <span className="ml-1 text-eyebrow text-text-primary/35">
               {transfers === 1 ? "move" : "moves"}
             </span>
             {cost > 0 && (
@@ -230,7 +230,7 @@ function CompactTransfers({
                 title={`${cost} points deducted for transfers beyond your free ones`}
               >
                 −{cost}
-                <span className="ml-1 text-[11px] font-bold uppercase tracking-[1px] text-result-loss/70">
+                <span className="ml-1 text-eyebrow text-result-loss/70">
                   hit
                 </span>
               </span>
@@ -272,7 +272,7 @@ export function FplTransfersPanel({
       // pitch, and the pitch's width comes from viewport HEIGHT.
       className="@container mt-4 rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
     >
-      <h2 className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+      <h2 className="mb-1 text-eyebrow text-text-primary/35">
         Transfers
       </h2>
 
@@ -280,7 +280,7 @@ export function FplTransfersPanel({
         // Said plainly rather than by rendering nothing. This panel sits in a
         // fixed slot, and an empty box with only a heading reads as something
         // that failed to load rather than as a quiet gameweek.
-        <p className="py-2 text-[13px] text-text-primary/45">
+        <p className="py-2 text-body-medium text-text-primary/45">
           No transfers this gameweek.
         </p>
       ) : isChipWeek && chip ? (
@@ -288,17 +288,17 @@ export function FplTransfersPanel({
         // shared and fifteen moves cost five rows at this width. See the note
         // on TRANSFER_CHIPS for why this reversed.
         <details open className="group">
-          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 py-2 text-[13px] text-text-primary/70 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
+          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 py-2 text-body-medium text-text-primary/70 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
             <span>
-              <span className="font-semibold text-text-primary/85">
+              <span className="text-label-medium text-text-primary/85">
                 {chip.label}
               </span>{" "}
               played · {transfers} transfer{transfers === 1 ? "" : "s"}
             </span>
-            <span className="shrink-0 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/35 group-open:hidden">
+            <span className="shrink-0 text-eyebrow text-text-primary/35 group-open:hidden">
               Show
             </span>
-            <span className="hidden shrink-0 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/35 group-open:inline">
+            <span className="hidden shrink-0 text-eyebrow text-text-primary/35 group-open:inline">
               Hide
             </span>
           </summary>
@@ -311,11 +311,11 @@ export function FplTransfersPanel({
       {moves.length > 0 && (
         <div className="mt-1 border-t border-text-primary/[0.05] pt-2">
           <div className="flex items-baseline justify-between gap-3 py-1">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+            <span className="text-eyebrow text-text-primary/35">
               Points hit
             </span>
             <span
-              className={`font-mono text-[14px] font-semibold tabular-nums ${
+              className={`text-stat-small ${
                 transfersCost > 0 ? "text-result-loss" : "text-text-primary/50"
               }`}
               title={

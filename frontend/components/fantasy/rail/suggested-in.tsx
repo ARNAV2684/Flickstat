@@ -39,7 +39,7 @@ const PLURAL: Record<string, string> = {
 
 function Silhouette({ clubShort }: { clubShort: string }) {
   return (
-    <span className="flex size-full items-center justify-center font-mono text-[11px] font-bold text-text-primary/80">
+    <span className="flex size-full items-center justify-center text-stat-xs text-text-primary/80">
       {clubShort}
     </span>
   );
@@ -70,7 +70,7 @@ export function FplSuggestedIn({
   // with no qualified players under this budget. Say it, briefly.
   if (picks.length === 0) {
     return (
-      <p className="text-[12px] leading-relaxed text-text-primary/60">
+      <p className="text-body-small text-text-primary/60">
         No {plural} in budget have enough minutes this season to suggest yet.
       </p>
     );
@@ -79,7 +79,7 @@ export function FplSuggestedIn({
   return (
     <div className="flex flex-col gap-2">
       {belowBar && (
-        <p className="text-[12px] leading-relaxed text-text-primary/60">
+        <p className="text-body-small text-text-primary/60">
           No {plural} in budget clear the bar this week — closest options:
         </p>
       )}
@@ -142,7 +142,7 @@ export function FplSuggestedIn({
                 {flag && (
                   <span
                     aria-hidden="true"
-                    className={`absolute -right-2 -top-1 rounded-full px-1 font-mono text-[11px] font-bold leading-[15px] text-greys-950 ring-2 ring-bg-primary ${
+                    className={`absolute -right-2 -top-1 rounded-full px-1 text-stat-xs text-greys-950 ring-2 ring-bg-primary ${
                       flag.level === "out" ? "bg-result-loss" : "bg-result-draw"
                     }`}
                   >
@@ -153,20 +153,20 @@ export function FplSuggestedIn({
                 {net > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-bg-elevated px-1.5 font-mono text-[11px] font-bold leading-[15px] text-text-primary/85 ring-2 ring-bg-primary"
+                    className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-bg-elevated px-1.5 text-stat-xs text-text-primary/85 ring-2 ring-bg-primary"
                   >
                     {formatNetTransfers(net)}
                   </span>
                 )}
               </span>
 
-              <span className={`mt-1.5 max-w-full truncate font-semibold text-text-primary/90 ${lg ? "text-[14px]" : "text-[12px]"}`}>
+              <span className={`mt-1.5 max-w-full truncate text-text-primary/90 ${lg ? "text-label-medium" : "text-label-small"}`}>
                 {row.web_name}
               </span>
-              <span className={`font-mono tabular-nums text-text-primary/60 ${lg ? "text-[13px]" : "text-[12px]"}`}>
+              <span className={`text-text-primary/60 ${lg ? "text-stat-small" : "text-stat-xs"}`}>
                 £{row.price.toFixed(1)}m
               </span>
-              <span className={`max-w-full truncate leading-tight text-text-primary/60 ${lg ? "text-[13px]" : "text-[12px]"}`}>
+              <span className={`max-w-full truncate text-text-primary/60 ${lg ? "text-body-medium" : "text-body-small"}`}>
                 {reason}
               </span>
               </button>
@@ -176,7 +176,7 @@ export function FplSuggestedIn({
       </ul>
 
       {leftOut.length > 0 && (
-        <p className="flex items-start gap-2 border-t border-text-primary/[0.06] pt-2 text-[12px] leading-snug text-text-primary/70">
+        <p className="flex items-start gap-2 border-t border-text-primary/[0.06] pt-2 text-body-small text-text-primary/70">
           <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 rounded-full bg-result-loss" />
           <span>
             Left out:{" "}
@@ -216,11 +216,11 @@ export function FplSuggestedInBox({
   return (
     <div className="flex flex-col gap-2 rounded-[12px] border border-text-primary/[0.08] bg-text-primary/[0.02] p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/75">
+        <span className="text-eyebrow text-text-primary/75">
           Suggested in
         </span>
         {ok && (
-          <span className="font-mono text-[12px] tabular-nums text-text-primary/55">
+          <span className="text-stat-xs text-text-primary/55">
             budget £{ok.budget.toFixed(1)}m
           </span>
         )}
@@ -289,7 +289,7 @@ export function FplSuggestedInBody({
   }
 
   return (
-    <p className="text-[12px] text-text-primary/60">
+    <p className="text-body-small text-text-primary/60">
       {band.state === "unknown_player"
         ? "We don’t hold a profile for this player yet, so there is nothing to compare him with."
         : "We couldn’t load replacements just now. Choose him again in a moment."}

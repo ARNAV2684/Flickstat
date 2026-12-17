@@ -137,7 +137,7 @@ export function FplPlayerDossierSheet({ gameweek }: { gameweek: number }) {
           // reader cannot have caused.
           null
         ) : (
-          <p className="px-4 py-5 text-[13.5px] leading-relaxed text-text-primary/55">
+          <p className="px-4 py-5 text-body-medium text-text-primary/55">
             {DOSSIER_STATUS_COPY[entry.status]}
           </p>
         )}
@@ -269,7 +269,7 @@ function Hero({ dossier }: { dossier: FplPlayerDossier }) {
           : undefined
       }
     >
-      <span className="relative size-16 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.05] text-[18px]">
+      <span className="relative size-16 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.05] text-body-large">
         <FplPlayerPhoto
           fplCode={row.fpl_code}
           ourPhotoUrl={row.photo_url}
@@ -278,20 +278,20 @@ function Hero({ dossier }: { dossier: FplPlayerDossier }) {
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/45">
+        <p className="text-eyebrow text-text-primary/45">
           {row.position_short}
           {player.isCaptain && " · C"}
           {player.isViceCaptain && " · V"}
         </p>
         {given && (
-          <p className="mt-1 truncate text-[17px] font-medium leading-tight text-text-primary/70">
+          <p className="mt-1 truncate text-title-small text-text-primary/70">
             {given}
           </p>
         )}
-        <h2 className="truncate text-[24px] font-black leading-tight tracking-tight text-text-primary">
+        <h2 className="truncate text-title-large text-text-primary">
           {family}
         </h2>
-        <p className="mt-0.5 truncate text-[13px] text-text-primary/50">
+        <p className="mt-0.5 truncate text-body-medium text-text-primary/50">
           {row.club_short} · £{row.price.toFixed(1)}m
         </p>
       </div>
@@ -324,7 +324,7 @@ function SheetFooter({ dossier }: { dossier: FplPlayerDossier }) {
       {row.slug && (
         <Link
           href={`/player/${row.slug}`}
-          className="mt-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[1px] text-text-primary/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+          className="mt-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 text-eyebrow text-text-primary/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
         >
           Full profile <span aria-hidden="true">→</span>
         </Link>

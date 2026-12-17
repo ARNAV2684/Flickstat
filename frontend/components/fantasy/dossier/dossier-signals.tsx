@@ -71,8 +71,8 @@ function Chip({
     <li
       className={
         pill
-          ? `flex items-start gap-1.5 rounded-[16px] border ${border} bg-text-primary/[0.05] px-3 py-1.5 text-[13px] leading-snug text-text-primary/85`
-          : `flex items-start gap-1.5 rounded-[8px] border ${border} bg-text-primary/[0.02] px-2 py-1.5 text-[12px] leading-snug text-text-primary/70`
+          ? `flex items-start gap-1.5 rounded-[16px] border ${border} bg-text-primary/[0.05] px-3 py-1.5 text-body-medium text-text-primary/85`
+          : `flex items-start gap-1.5 rounded-[8px] border ${border} bg-text-primary/[0.02] px-2 py-1.5 text-body-small text-text-primary/70`
       }
     >
       {dot && (
@@ -113,7 +113,7 @@ export function FplDossierSignals({
       <Chip key="flag" dot={tone?.dot ?? "bg-text-primary/40"} tone="bad" pill={pill}>
         {/* The word, never the dot alone — colour is not allowed to be the
             only carrier of meaning anywhere in this area. */}
-        <span className="font-semibold text-text-primary/85">
+        <span className="text-label-small text-text-primary/85">
           {tone?.label ?? row.status}
         </span>
         {row.news && <span className="text-text-primary/55"> · {row.news}</span>}
@@ -133,7 +133,7 @@ export function FplDossierSignals({
     chips.push(
       <Chip key="price" tone={rose ? "good" : "bad"} pill={pill}>
         Price {pill ? (rose ? "up" : "down") : rose ? "rose" : "fell"}{" "}
-        <span className="font-semibold text-text-primary/85">
+        <span className="text-label-small text-text-primary/85">
           £{Math.abs(row.cost_change_event).toFixed(1)}m
         </span>{" "}
         this gameweek
@@ -155,7 +155,7 @@ export function FplDossierSignals({
     chips.push(
       <Chip key="minutes" pill={pill}>
         Averages{" "}
-        <span className="font-semibold text-text-primary/85">
+        <span className="text-label-small text-text-primary/85">
           {minsPerStart.toFixed(0)} minutes
         </span>{" "}
         in the matches he starts
@@ -181,7 +181,7 @@ export function FplDossierSignals({
       chips.push(
         <Chip key="run" tone={kind ? "good" : "bad"} pill>
           {kind ? "Kind" : "Hard"} run: next {COUNT_WORD[n] ?? n} average{" "}
-          <span className="font-semibold text-text-primary">
+          <span className="text-label-small text-text-primary">
             {difficulty.toFixed(1)}
           </span>
         </Chip>,

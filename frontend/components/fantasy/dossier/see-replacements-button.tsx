@@ -60,10 +60,10 @@ export function FplSeeReplacementsButton({
       aria-controls="replacements"
       aria-expanded={replacementsRequested}
       aria-label={`See all replacement options for ${playerName}`}
-      className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+      className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-label-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
         variant === "sheet"
-          ? "min-h-[48px] px-4 py-3 text-[14px]"
-          : "px-4 py-2.5 text-[13px]"
+          ? "min-h-[48px] px-4 py-3"
+          : "px-4 py-2.5"
       } border-orange-200 bg-orange-50 text-orange-500 hover:bg-orange-100 dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]`}
     >
       {/* ONE LABEL IN EVERY STATE NOW. "Replacements below" described the

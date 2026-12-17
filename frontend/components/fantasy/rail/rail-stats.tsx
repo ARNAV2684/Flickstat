@@ -121,19 +121,11 @@ function groupsFor(dossier: FplPlayerDossier): RailGroup[] {
 }
 
 const LABEL =
-  "font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60";
+  "text-eyebrow text-text-primary/60";
 
 /** A section heading in the desktop rail — "AVAILABILITY", "NEXT FIVE". */
 export const RAIL_HEADING =
-  "font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/60";
-
-/**
- * Overrides the glossary trigger's mono micro-label so it reads as a tile
- * label. `!` because Tailwind orders utilities by CSS source, not by class
- * string, so a plain class after the trigger's own would not reliably win.
- */
-const TILE_TERM =
-  "font-sans! text-[13px]! font-normal! normal-case! tracking-normal! text-text-primary/55!";
+  "text-eyebrow text-text-primary/60";
 
 /**
  * THE DESKTOP RAIL'S NUMBERS: the same sixteen figures as `FplRailStats`, laid
@@ -159,16 +151,16 @@ export function FplRailStatTiles({ dossier }: { dossier: FplPlayerDossier }) {
             <dl className="mt-2 grid grid-cols-4 gap-x-3">
               {g.rows.map((r) => (
                 <div key={r.label} className="flex min-w-0 flex-col-reverse">
-                  <dt className="mt-0.5 min-w-0 truncate text-[13px] leading-tight text-text-primary/55">
+                  <dt className="mt-0.5 min-w-0 truncate text-body-small text-text-primary/55">
                     {r.term ? (
-                      <FplTermTrigger tips={tips} term={r.term} className={TILE_TERM}>
+                      <FplTermTrigger tips={tips} term={r.term} className="text-body-small text-text-primary/55">
                         {r.label}
                       </FplTermTrigger>
                     ) : (
                       r.label
                     )}
                   </dt>
-                  <dd className="m-0 truncate font-mono text-[16px] font-bold leading-tight tabular-nums text-text-primary">
+                  <dd className="m-0 truncate text-stat-small text-text-primary">
                     {r.value}
                   </dd>
                 </div>
@@ -210,7 +202,7 @@ export function FplRailNextFive({ dossier }: { dossier: FplPlayerDossier }) {
         <h3 className={RAIL_HEADING}>Next five</h3>
         {difficulty != null && (
           <span
-            className="font-mono text-[14px] font-semibold tabular-nums text-text-primary/80"
+            className="text-stat-small text-text-primary/80"
             title="Average FPL difficulty of those fixtures, 1–5. Lower is a kinder run"
           >
             avg {num(difficulty, 1)}
@@ -219,7 +211,7 @@ export function FplRailNextFive({ dossier }: { dossier: FplPlayerDossier }) {
       </div>
 
       {row.fixtures.length === 0 ? (
-        <p className="text-[13px] text-text-primary/55">No fixtures found for his club.</p>
+        <p className="text-body-medium text-text-primary/55">No fixtures found for his club.</p>
       ) : (
         <ul aria-label="Upcoming fixtures" className="m-0 flex list-none flex-wrap gap-2 p-0">
           {row.fixtures.map((f, i) => {
@@ -242,13 +234,13 @@ export function FplRailNextFive({ dossier }: { dossier: FplPlayerDossier }) {
                   f.finished ? "opacity-45" : ""
                 }`}
               >
-                <span aria-hidden="true" className="font-mono text-[13px] font-bold text-text-primary/90">
+                <span aria-hidden="true" className="text-stat-xs text-text-primary/90">
                   {code}
                 </span>
                 {f.difficulty !== null && (
                   <span
                     aria-hidden="true"
-                    className={`flex size-[18px] items-center justify-center rounded-[4px] font-mono text-[11px] font-bold leading-none ${difficultyBadge(
+                    className={`flex size-[18px] items-center justify-center rounded-[4px] text-stat-xs ${difficultyBadge(
                       f.difficulty,
                     )}`}
                   >
@@ -276,7 +268,7 @@ export function FplRailStats({ dossier }: { dossier: FplPlayerDossier }) {
       <div className="grid grid-cols-2 gap-x-5 gap-y-3">
         {groups.map((g) => (
           <dl key={g.title} className="min-w-0">
-            <p className="border-b border-text-primary/[0.08] pb-1.5 font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/85">
+            <p className="border-b border-text-primary/[0.08] pb-1.5 text-eyebrow text-text-primary/85">
               {g.title}
             </p>
             {g.rows.map((r) => (
@@ -293,7 +285,7 @@ export function FplRailStats({ dossier }: { dossier: FplPlayerDossier }) {
                     <span className={LABEL}>{r.label}</span>
                   )}
                 </dt>
-                <dd className="m-0 shrink-0 font-mono text-[13px] font-semibold tabular-nums text-text-primary/90">
+                <dd className="m-0 shrink-0 text-stat-xs text-text-primary/90">
                   {r.value}
                 </dd>
               </div>
@@ -305,7 +297,7 @@ export function FplRailStats({ dossier }: { dossier: FplPlayerDossier }) {
       <FplTermNote tips={tips} />
 
       <div>
-        <p className="border-b border-text-primary/[0.08] pb-1.5 font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/85">
+        <p className="border-b border-text-primary/[0.08] pb-1.5 text-eyebrow text-text-primary/85">
           Next five
         </p>
         <div className="flex h-9 items-center justify-between gap-3 border-b border-text-primary/[0.04]">
@@ -321,7 +313,7 @@ export function FplRailStats({ dossier }: { dossier: FplPlayerDossier }) {
           >
             Difficulty
           </span>
-          <span className="font-mono text-[13px] font-semibold tabular-nums text-text-primary/90">
+          <span className="text-stat-xs text-text-primary/90">
             {num(difficulty, 1)}
           </span>
         </div>

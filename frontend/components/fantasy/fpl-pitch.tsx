@@ -340,7 +340,7 @@ export function FplPitch({
           "1st · DEF" and the recessed band already say what the row is. */}
       {bench && (
         <div className="absolute z-10" style={BAND_BOX}>
-          <h3 className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-text-primary/[0.12] bg-(--fpl-turf) px-2.5 py-0.5 font-mono text-[12px] font-bold uppercase leading-none tracking-[1.5px] text-text-primary/75 @max-[569px]:sr-only">
+          <h3 className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-text-primary/[0.12] bg-(--fpl-turf) px-2.5 py-0.5 text-eyebrow text-text-primary/75 @max-[569px]:sr-only">
             Bench
           </h3>
           {bench}

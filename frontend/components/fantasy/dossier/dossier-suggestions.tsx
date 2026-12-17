@@ -40,7 +40,7 @@ export function FplDossierSuggestions({
       aria-label="Players worth a look"
       className="mb-4 rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
     >
-      <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <p className="text-eyebrow text-text-primary/55">
         Start with
       </p>
       <ul className="mt-2.5 flex flex-wrap gap-2">
@@ -51,11 +51,11 @@ export function FplDossierSuggestions({
               onClick={() => toggle(s.elementId)}
               title={s.detail}
               aria-label={`${s.name}. ${s.reason}: ${s.detail}`}
-              className="group inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 text-[14px] font-semibold text-text-primary/90 transition-colors duration-150 ease-out hover:border-text-primary/25 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+              className="group inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 text-label-medium text-text-primary/90 transition-colors duration-150 ease-out hover:border-text-primary/25 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
             >
               <span>{s.name}</span>
               <span
-                className={`font-mono text-[12px] font-bold uppercase tracking-[1px] ${
+                className={`text-eyebrow ${
                   // Flagged is the one reason that costs points if ignored, so
                   // it alone takes the warning colour the badges and the strip
                   // use for it.

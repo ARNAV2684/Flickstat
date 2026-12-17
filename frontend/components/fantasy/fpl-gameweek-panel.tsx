@@ -80,7 +80,7 @@ export function FplGameweekPanel({
         aria-label={`${gameweek.name} recap`}
         className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
       >
-        <h2 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        <h2 className="text-eyebrow text-text-primary/55">
           {gameweek.name} recap
         </h2>
         <div className="mt-1 *:border-t *:border-text-primary/[0.05] *:first:border-t-0">
@@ -99,7 +99,7 @@ export function FplGameweekPanel({
           <StatRow label="Transfers">
             {summary.transfers}
             {summary.transfersCost > 0 && (
-              <span className="ml-1.5 text-[12px] font-bold text-red-700 dark:text-result-loss">
+              <span className="ml-1.5 text-stat-xs text-red-700 dark:text-result-loss">
                 −{summary.transfersCost} hit
               </span>
             )}
@@ -116,12 +116,12 @@ export function FplGameweekPanel({
         className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-2.5"
       >
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="truncate font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/70">
+          <h2 className="truncate text-eyebrow text-text-primary/70">
             {gameweek.name}
           </h2>
-          <p className="shrink-0 font-mono text-[14px] font-semibold tabular-nums text-text-primary/85">
+          <p className="shrink-0 text-stat-small text-text-primary/85">
             {summary.gameweekPoints}
-            <span className="ml-1 text-[11px] font-bold uppercase tracking-[1px] text-text-primary/35">
+            <span className="ml-1 text-eyebrow text-text-primary/35">
               pts
             </span>
             {/* Same colours and same explicit sign as the full variant's own
@@ -158,7 +158,7 @@ export function FplGameweekPanel({
       // width is spent rather than thrown away.
       className="@container rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
     >
-      <h2 className="mb-1 font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary">
+      <h2 className="mb-1 text-eyebrow text-text-primary">
         {gameweek.name}
       </h2>
 
@@ -209,7 +209,7 @@ export function FplGameweekPanel({
         <StatRow label="Transfers">
           {summary.transfers}
           {summary.transfersCost > 0 && (
-            <span className="ml-1.5 text-[12px] font-bold text-result-loss">
+            <span className="ml-1.5 text-stat-xs text-result-loss">
               −{summary.transfersCost}
             </span>
           )}

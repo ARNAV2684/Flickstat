@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import sizing from "./pitch-type.module.css";
 import { useState } from "react";
 
 /**
@@ -72,7 +73,7 @@ export function FplPlayerPhoto({
 
   if (src === undefined) {
     return (
-      <span className="pb-[0.45em] font-mono text-[0.85em] font-bold text-text-primary/25">
+      <span className={`pb-[0.45em] text-stat-xs text-text-primary/25 ${sizing.position}`}>
         {positionShort}
       </span>
     );

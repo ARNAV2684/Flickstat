@@ -66,11 +66,11 @@ export function FplMobileCompare() {
           <ChevronLeft aria-hidden="true" className="size-5" />
         </button>
         <div className="min-w-0">
-          <h2 className="truncate text-[15px] font-semibold leading-tight text-text-primary">
+          <h2 className="truncate text-label-medium text-text-primary">
             Head to head
           </h2>
           {shown && outgoing && (
-            <p className="mt-0.5 truncate font-mono text-[12px] text-text-primary/55">
+            <p className="mt-0.5 truncate text-stat-xs text-text-primary/55">
               {outgoing.web_name} vs {shown.web_name}
             </p>
           )}

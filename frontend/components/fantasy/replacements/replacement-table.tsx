@@ -144,7 +144,7 @@ function CompareCell({
   comparing: boolean;
 }) {
   const base =
-    "inline-flex h-7 items-center rounded-[7px] border px-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors motion-reduce:transition-none";
+    "inline-flex h-7 items-center rounded-[7px] border px-2 text-eyebrow transition-colors motion-reduce:transition-none";
 
   if (onCompare) {
     // A FOURTH FROM ONE CLUB IS SHOWN BUT CANNOT BE ACTED ON (§10: shown, and
@@ -251,11 +251,11 @@ function IdentityCell({
         <span className="h-[18px] w-[18px] shrink-0" />
       )}
       <span className="min-w-0">
-        <span className="block truncate font-semibold text-text-primary/90">
+        <span className="block truncate text-label-small text-text-primary/90">
           {row.web_name}
         </span>
-        <span className="block truncate font-mono text-[11px] uppercase tracking-[0.08em] text-text-primary/40">
-          {row.club_short}
+        <span className="block truncate text-text-primary/40">
+          <span className="text-eyebrow">{row.club_short}</span>
           {row.isClubBlocked && (
             <span
               title={`You already have three players from ${row.club}. A fourth is not allowed.`}
@@ -265,7 +265,7 @@ function IdentityCell({
             </span>
           )}
           {over > 0 && (
-            <span className="ml-1 normal-case tracking-normal text-text-primary/60">
+            <span className="ml-1 text-stat-xs text-text-primary/60">
               · needs +£{over.toFixed(1)}m
             </span>
           )}
@@ -530,7 +530,7 @@ export function FplReplacementTable({
           A real control rather than a column: "suggested" has no value to
           show, only an order. */}
       <div className="mb-2 flex items-center gap-2">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        <span className="text-eyebrow text-text-primary/55">
           Order
         </span>
         <button
@@ -540,7 +540,7 @@ export function FplReplacementTable({
             setSort(SUGGESTED_SORT);
             setVisible(REPLACEMENT_BATCH_SIZE);
           }}
-          className={`cursor-pointer rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+          className={`cursor-pointer rounded-full border px-3 py-1 text-label-small transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
             isSuggested
               ? "border-orange-500 bg-orange-500 text-greys-950"
               : "border-text-primary/15 text-text-primary/60 hover:text-text-primary"
@@ -549,7 +549,7 @@ export function FplReplacementTable({
           Suggested first
         </button>
         {!isSuggested && sortedColumn && (
-          <span className="text-[12px] text-text-primary/55">
+          <span className="text-body-small text-text-primary/55">
             or by {sortedColumn.title.toLowerCase()} — click a header to change
           </span>
         )}
@@ -563,7 +563,7 @@ export function FplReplacementTable({
       {total > 0 && (
         <p
           aria-hidden="true"
-          className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/55 lg:hidden"
+          className="mb-2 flex items-center gap-1.5 text-eyebrow text-text-primary/55 lg:hidden"
         >
           <span>Scroll the table sideways for every stat</span>
           <span>&rarr;</span>
@@ -573,7 +573,7 @@ export function FplReplacementTable({
       {/* THE ONLY HORIZONTAL SCROLLER ON THE PAGE. The body never scrolls
           sideways; this container does. */}
       <div className="overflow-x-auto rounded-[12px] border border-text-primary/[0.07] bg-text-primary/[0.012]">
-        <table className="w-full border-collapse text-[12px] font-mono tabular-nums">
+        <table className="w-full border-collapse text-stat-xs">
           <caption className="sr-only">{caption}</caption>
 
           <thead>
@@ -588,7 +588,7 @@ export function FplReplacementTable({
                   <th
                     key={`${group.key}-${i}`}
                     colSpan={group.span}
-                    className="border-b border-l border-text-primary/[0.06] px-2 pb-1 pt-2 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary/30"
+                    className="border-b border-l border-text-primary/[0.06] px-2 pb-1 pt-2 text-left text-eyebrow text-text-primary/30"
                   >
                     {group.label}
                   </th>
@@ -600,7 +600,7 @@ export function FplReplacementTable({
             <tr className="border-b border-text-primary/10">
               <th
                 scope="col"
-                className={`sticky left-0 z-20 min-w-[168px] px-3 py-2 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary/45 ${STICKY_CELL}`}
+                className={`sticky left-0 z-20 min-w-[168px] px-3 py-2 text-left text-eyebrow text-text-primary/45 ${STICKY_CELL}`}
               >
                 Player
               </th>
@@ -633,7 +633,7 @@ export function FplReplacementTable({
                       type="button"
                       onClick={() => toggleSort(column)}
                       title={`${column.title} — click to sort`}
-                      className={`inline-flex w-full cursor-pointer items-center rounded-[4px] text-[11px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+                      className={`inline-flex w-full cursor-pointer items-center rounded-[4px] text-eyebrow transition-colors duration-150 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
                         column.align === "right" ? "justify-end" : "justify-start"
                       } ${active ? "text-orange-500" : "text-text-primary/45"}`}
                     >
@@ -646,7 +646,7 @@ export function FplReplacementTable({
 
               <th
                 scope="col"
-                className={`right-0 z-20 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary/45 ${COMPARE_CELL}`}
+                className={`right-0 z-20 px-3 py-2 text-right text-eyebrow text-text-primary/45 ${COMPARE_CELL}`}
               >
                 <span className="sr-only">Compare</span>
               </th>
@@ -659,10 +659,10 @@ export function FplReplacementTable({
               <tr className="border-b-2 border-text-primary/20 bg-text-primary/[0.04]">
                 <th
                   scope="row"
-                  className={`sticky left-0 z-10 px-3 py-2 text-left font-normal ${STICKY_CELL}`}
+                  className={`sticky left-0 z-10 px-3 py-2 text-left text-body-small ${STICKY_CELL}`}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="rounded-[4px] bg-orange-500 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-[#1A1819]">
+                    <span className="rounded-[4px] bg-orange-500 px-1.5 py-0.5 text-eyebrow text-[#1A1819]">
                       Now
                     </span>
                     <IdentityCell row={outgoingRow} />
@@ -676,7 +676,7 @@ export function FplReplacementTable({
                 >
                   {/* He is the thing being compared against, so there is
                       nothing here to compare him to. */}
-                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-text-primary/25">
+                  <span className="text-eyebrow text-text-primary/25">
                     Baseline
                   </span>
                 </td>
@@ -702,7 +702,7 @@ export function FplReplacementTable({
                   <th
                     scope="rowgroup"
                     colSpan={columns.length + 2}
-                    className={`px-3 pb-1.5 pt-3 text-left font-mono text-[11px] font-bold uppercase tracking-[1.5px] ${
+                    className={`px-3 pb-1.5 pt-3 text-left text-eyebrow ${
                       group === 0
                         ? "text-orange-500"
                         : "text-text-primary/55"
@@ -722,7 +722,7 @@ export function FplReplacementTable({
               >
                 <th
                   scope="row"
-                  className={`sticky left-0 z-10 px-3 py-1.5 text-left font-normal ${STICKY_CELL}`}
+                  className={`sticky left-0 z-10 px-3 py-1.5 text-left text-body-small ${STICKY_CELL}`}
                 >
                   <IdentityCell row={row} budget={budget} />
                 </th>
@@ -758,7 +758,7 @@ export function FplReplacementTable({
           // below. The count in the label says how far the click goes. No
           // request behind it — the rows are already here.
           onClick={() => setVisible((v) => v + REPLACEMENT_BATCH_SIZE)}
-          className="mt-2 w-full cursor-pointer rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-text-primary/55 transition-colors duration-150 hover:border-text-primary/20 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+          className="mt-2 w-full cursor-pointer rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] py-2 text-eyebrow text-text-primary/55 transition-colors duration-150 hover:border-text-primary/20 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
         >
           {`Show ${nextBatch} more — ${shownRows.length} of ${total} shown`}
         </button>

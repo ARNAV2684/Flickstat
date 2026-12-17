@@ -29,11 +29,11 @@ export function FplSquadAsOfNote({
     return null;
   }
   return (
-    <p className="mb-3 flex items-start gap-2.5 rounded-[12px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-3 py-2 text-[13px] leading-snug text-text-primary/70">
+    <p className="mb-3 flex items-start gap-2.5 rounded-[12px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-3 py-2 text-body-medium text-text-primary/70">
       <Clock aria-hidden="true" className="mt-[2px] size-4 shrink-0 text-text-primary/50" />
       <span>
         Squad as of{" "}
-        <span className="font-semibold text-text-primary">Gameweek {gameweek}</span>.
+        <span className="text-label-medium text-text-primary">Gameweek {gameweek}</span>.
         Transfers you make now show here after the {nextDeadline.name} deadline.
       </span>
     </p>

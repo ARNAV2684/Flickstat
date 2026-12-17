@@ -75,7 +75,7 @@ export function FplLiveFigure({
 
   return (
     <span
-      className={`tabular-nums transition-colors duration-200 ease-out motion-reduce:transition-none ${
+      className={`text-stat-hero transition-colors duration-200 ease-out motion-reduce:transition-none ${
         flashing ? "text-result-win" : ""
       } ${className}`}
     >

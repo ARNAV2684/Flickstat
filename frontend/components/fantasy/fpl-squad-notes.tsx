@@ -34,12 +34,12 @@ const FLAG_TONE: Record<string, { label: string; dot: string }> = {
 };
 
 function PlayerName({ player }: { player: FplSquadPlayer }) {
-  const name = <span className="truncate font-semibold">{player.web_name}</span>;
+  const name = <span className="truncate text-label-medium">{player.web_name}</span>;
   if (!player.slug) return name;
   return (
     <Link
       href={`/player/${player.slug}`}
-      className="cursor-pointer truncate font-semibold transition-colors hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+      className="cursor-pointer truncate text-label-medium transition-colors hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
     >
       {player.web_name}
     </Link>
@@ -55,7 +55,7 @@ function Flags({ players }: { players: FplSquadPlayer[] }) {
       aria-label="Flagged players"
       className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
     >
-      <h2 className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+      <h2 className="mb-2 text-eyebrow text-text-primary/35">
         Flags · {flagged.length}
       </h2>
 
@@ -64,19 +64,19 @@ function Flags({ players }: { players: FplSquadPlayer[] }) {
           const tone = FLAG_TONE[p.status];
           return (
             <li key={p.fpl_element_id} className="py-2">
-              <div className="flex items-center gap-2 text-[13px] text-text-primary/85">
+              <div className="flex items-center gap-2 text-body-medium text-text-primary/85">
                 <span
                   aria-hidden="true"
                   className={`size-2 shrink-0 rounded-full ${tone?.dot ?? "bg-text-primary/40"}`}
                 />
                 <PlayerName player={p} />
                 {/* The status word, so the dot's colour is never the only cue. */}
-                <span className="ml-auto shrink-0 font-mono text-[10.5px] font-bold uppercase tracking-[1px] text-text-primary/40">
+                <span className="ml-auto shrink-0 text-eyebrow text-text-primary/40">
                   {tone?.label ?? p.status}
                 </span>
               </div>
               {p.news && (
-                <p className="mt-1 pl-4 text-[12px] leading-snug text-text-primary/45">
+                <p className="mt-1 pl-4 text-body-small text-text-primary/45">
                   {p.news}
                 </p>
               )}
@@ -116,13 +116,13 @@ function Leader({
 }) {
   if (!entry) return null;
   return (
-    <li className="flex items-baseline justify-between gap-3 py-2 text-[13px] text-text-primary/85">
-      <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+    <li className="flex items-baseline justify-between gap-3 py-2 text-body-medium text-text-primary/85">
+      <span className="text-eyebrow text-text-primary/35">
         {label}
       </span>
       <span className="flex min-w-0 items-baseline gap-2">
         <PlayerName player={entry.player} />
-        <span className="shrink-0 font-mono text-[12.5px] tabular-nums text-text-primary/50">
+        <span className="shrink-0 text-stat-xs text-text-primary/50">
           {format(entry.value)}
         </span>
       </span>
@@ -145,7 +145,7 @@ function Leaders({ players }: { players: FplSquadPlayer[] }) {
       aria-label="Squad leaders"
       className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
     >
-      <h2 className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+      <h2 className="mb-1 text-eyebrow text-text-primary/35">
         Squad leaders
       </h2>
       <ul className="divide-y divide-text-primary/[0.05]">
