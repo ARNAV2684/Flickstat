@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit, Geist } from "next/font/google";
+import { Outfit, Geist, Space_Grotesk, DM_Sans } from "next/font/google";
 import { Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
@@ -31,6 +31,31 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
   display: "swap",
+});
+
+/* The typography system's display and body faces (the `text-*` presets in
+   globals.css; Geist Mono above is its data face). No `weight`: both are
+   variable fonts, so one file covers every weight the presets use (Space
+   Grotesk 600–700, DM Sans 400–700).
+
+   `preload: false` FOR NOW, deliberately. A font called in the root layout is
+   preloaded on every route, and until components adopt the presets nothing
+   renders in these faces — preloading would make every visitor download two
+   fonts they never see. Without the preload the @font-face rules are still
+   emitted, and the browser fetches a face the first time text actually uses
+   it. Drop `preload: false` from each once production components use it. */
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+  preload: false,
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -84,7 +109,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn("h-full", outfit.variable, geistMono.variable, "font-sans", geist.variable)}
+      className={cn(
+        "h-full",
+        outfit.variable,
+        geistMono.variable,
+        "font-sans",
+        geist.variable,
+        spaceGrotesk.variable,
+        dmSans.variable,
+      )}
       // Some browser extensions (screen-recorder/step-recorder tools) inject
       // attributes like `data-scribe-recorder-ready` onto <html> before React
       // hydrates, which trips React's hydration-mismatch warning. That's not
