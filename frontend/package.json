@@ -6,7 +6,8 @@
         "dev": "next dev",
         "build": "next build",
         "start": "next start",
-        "lint": "eslint"
+        "lint": "eslint",
+        "audit:tailwind": "node scripts/audit-tailwind.mjs"
     },
     "dependencies": {
         "@lottiefiles/dotlottie-react": "^0.20.0",
