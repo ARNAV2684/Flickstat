@@ -54,8 +54,9 @@ function Crest({
   if (!club) return null;
   return (
     <span
-      className="inline-flex items-center justify-center shrink-0 w-4 h-4 rounded-full font-mono text-[7px] font-bold"
+      className="inline-flex items-center justify-center shrink-0 w-4 h-4 rounded-full text-stat-xs"
       style={{
+        fontSize: 7,
         background: `${colour}22`,
         border: `1px solid ${colour}55`,
         color: readable,
@@ -80,7 +81,7 @@ export function GoldenBootRace({ scorers }: Props) {
     <div className="relative rounded-xl border border-text-primary/5 bg-[#0a0a0a] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
-        <p className="flex items-center gap-2 font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
+        <p className="flex items-center gap-2 text-eyebrow text-text-primary/35">
           <LeagueTick />
           Golden Boot Race
         </p>
@@ -105,30 +106,30 @@ export function GoldenBootRace({ scorers }: Props) {
             {leader.photo_url ? (
               <Image src={leader.photo_url} alt="" fill sizes="60px" className="object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-text-primary/20 text-xl font-bold">
+              <div className="w-full h-full flex items-center justify-center text-text-primary/20 text-title-medium">
                 {leader.name.charAt(0)}
               </div>
             )}
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col gap-1">
-            <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-text-primary/40">
+            <span className="text-eyebrow text-text-primary/40">
               Leading scorer
             </span>
-            <span className="text-[20px] font-extrabold tracking-tight text-text-primary truncate">
+            <span className="text-title-medium text-text-primary truncate">
               {leader.name}
             </span>
             <div className="flex items-center gap-1.5 min-w-0">
               <Crest badgeUrl={leader.badge_url} club={leader.team_name} colour={leaderColour} />
-              <span className="text-[12px] text-text-primary/50 truncate">{leader.team_name}</span>
+              <span className="text-body-small text-text-primary/50 truncate">{leader.team_name}</span>
             </div>
           </div>
 
           <div className="shrink-0 flex flex-col items-end gap-0.5">
-            <span className="font-mono text-[38px] font-black leading-[0.9] text-text-primary">
+            <span className="text-stat-hero text-text-primary">
               {leader.goals_us ?? 0}
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[1.4px] text-text-primary/40 whitespace-nowrap">
+            <span className="text-eyebrow text-text-primary/40 whitespace-nowrap">
               goals · {Number(leader.npxg_us ?? 0).toFixed(1)} npxG
             </span>
           </div>
@@ -154,31 +155,31 @@ export function GoldenBootRace({ scorers }: Props) {
               href={`/player/${slug}`}
               className="grid grid-cols-[22px_28px_1fr_auto_auto] items-center gap-3 px-4 py-2.5 border-t border-text-primary/[0.035] transition-colors hover:bg-text-primary/[0.02]"
             >
-              <span className="font-mono text-[12px] font-bold text-text-primary/30">{rank}</span>
+              <span className="text-stat-xs text-text-primary/30">{rank}</span>
 
               <div className="relative w-7 h-7 rounded-full overflow-hidden bg-text-primary/[0.04] border border-text-primary/[0.07]">
                 {player.photo_url ? (
                   <Image src={player.photo_url} alt="" fill sizes="28px" className="object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-[11px] font-bold">
+                  <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-label-small">
                     {player.name.charAt(0)}
                   </div>
                 )}
               </div>
 
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[13px] font-bold text-text-primary/90 whitespace-nowrap">
+                <span className="text-label-medium text-text-primary/90 whitespace-nowrap">
                   {player.name}
                 </span>
                 <Crest badgeUrl={player.badge_url} club={player.team_name} colour={colour} />
-                <span className="text-[11px] text-text-primary/35 truncate">{player.team_name}</span>
+                <span className="text-body-small text-text-primary/35 truncate">{player.team_name}</span>
               </div>
 
-              <span className="font-mono text-[10px] text-text-primary/30 whitespace-nowrap">
+              <span className="text-stat-xs text-text-primary/30 whitespace-nowrap">
                 &minus;{gap}
               </span>
 
-              <span className="font-mono text-[16px] font-black text-text-primary/90 w-[22px] text-right">
+              <span className="text-stat-small text-text-primary/90 w-[22px] text-right">
                 {goals}
               </span>
             </Link>

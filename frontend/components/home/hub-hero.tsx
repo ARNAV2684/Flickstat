@@ -1,3 +1,4 @@
+import styles from "./hub-hero.module.css";
 import { HubBand, HubCrest, HubGlow } from "@/components/home/hub-backdrop";
 import { LeagueSwitcher } from "@/components/home/league-switcher";
 
@@ -51,11 +52,11 @@ export function HubHero({
           behind the wordmark but above the glow. */}
       <div className="relative isolate overflow-hidden min-h-50 flex flex-col items-center justify-center text-center">
         {themed && <HubCrest />}
-        <h1 className="text-[22px] md:text-[28px] font-black tracking-tight mb-0.5">
+        <h1 className={`${styles.wordmark} mb-0.5`}>
           <span className="text-orange-500">flick</span>
           <span className="text-text-primary/90">stat</span>
         </h1>
-        <p className="text-[12px] md:text-[13px] text-text-primary/30 font-medium">
+        <p className="text-body-small text-text-primary/30">
           Stats that hit different.
         </p>
         {facts}

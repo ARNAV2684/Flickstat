@@ -81,11 +81,11 @@ export function TopperMostMobileCard({ card, index, total }: Props) {
       <div className="relative flex flex-1 flex-col gap-3.5 p-4">
         {/* ── Award + position in the set ── */}
         <header className="flex items-center justify-between gap-3">
-          <p className="flex min-w-0 items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[1.8px] text-orange-500">
+          <p className="flex min-w-0 items-center gap-2 text-eyebrow text-orange-500">
             <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
             <span className="truncate">{awardName(variant)}</span>
           </p>
-          <p className="shrink-0 font-mono text-[12px] tabular-nums text-text-primary/35">
+          <p className="shrink-0 text-stat-xs text-text-primary/35">
             <span className="text-text-primary/70">{pad(index + 1)}</span> / {pad(total)}
           </p>
         </header>
@@ -95,7 +95,7 @@ export function TopperMostMobileCard({ card, index, total }: Props) {
           <div className="relative w-full" style={{ aspectRatio: "360 / 220" }}>
             {hero}
           </div>
-          <figcaption className="absolute left-2.5 top-2.5 rounded-md bg-greys-950/70 px-2 py-1 font-mono text-[11px] uppercase tracking-[1.2px] text-text-primary/55 backdrop-blur-sm">
+          <figcaption className="absolute left-2.5 top-2.5 rounded-md bg-greys-950/70 px-2 py-1 text-eyebrow text-text-primary/55 backdrop-blur-sm">
             {VIZ_CAPTION[variant]}
           </figcaption>
         </figure>
@@ -109,18 +109,18 @@ export function TopperMostMobileCard({ card, index, total }: Props) {
             {player.photo_url ? (
               <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" />
             ) : (
-              <span className="flex h-full w-full items-center justify-center font-mono text-[18px] font-black text-text-primary/50">
+              <span className="flex h-full w-full items-center justify-center text-title-small text-text-primary/50">
                 {player.name.charAt(0)}
               </span>
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[18px] font-black leading-tight tracking-tight text-text-primary/95">
+            <p className="truncate text-title-medium text-text-primary/95">
               {player.name}
             </p>
-            {meta && <p className="truncate text-[12px] text-text-primary/45">{meta}</p>}
+            {meta && <p className="truncate text-body-small text-text-primary/45">{meta}</p>}
             {matchContext && (
-              <p className="truncate text-[12px] font-medium" style={{ color: ink }}>
+              <p className="truncate text-label-small" style={{ color: ink }}>
                 {matchContext}
               </p>
             )}
@@ -143,11 +143,11 @@ export function TopperMostMobileCard({ card, index, total }: Props) {
               {i === 0 && (
                 <span aria-hidden className="absolute inset-x-0 top-0 h-[2px]" style={{ background: ink }} />
               )}
-              <dt className="truncate font-mono text-[11px] uppercase tracking-[1px] text-text-primary/40">
+              <dt className="truncate text-eyebrow text-text-primary/40">
                 {s.label}
               </dt>
               <dd
-                className={`font-mono text-[26px] font-black leading-none tabular-nums ${
+                className={`text-stat-large ${
                   i === 0 ? "text-text-primary/95" : "text-text-primary/70"
                 }`}
               >

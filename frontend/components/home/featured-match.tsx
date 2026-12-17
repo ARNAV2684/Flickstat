@@ -24,7 +24,7 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
     <div className="space-y-4">
       {/* Section header */}
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-white/25 mb-1">
+        <p className="text-eyebrow text-white/25 mb-1">
           Featured Match &middot; In Depth
         </p>
       </div>
@@ -47,18 +47,18 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-white/10" />
                 )}
-                <span className="text-[11px] font-bold truncate max-w-[90px]" style={{ color: `${homeColour}bb` }}>
+                <span className="text-label-small truncate max-w-[90px]" style={{ color: `${homeColour}bb` }}>
                   {match.home_team}
                 </span>
               </div>
 
               {/* Score + xG */}
               <div className="text-center shrink-0">
-                <p className="font-mono text-[28px] font-black text-white/80 tracking-[4px] leading-none">
+                <p className="text-stat-large text-white/80">
                   {match.home_score} — {match.away_score}
                 </p>
                 {shots.length > 0 && (
-                  <p className="font-mono text-[10px] text-white/15 mt-1">
+                  <p className="text-stat-xs text-white/15 mt-1">
                     xG: {homeXg.toFixed(1)} - {awayXg.toFixed(1)}
                   </p>
                 )}
@@ -71,13 +71,13 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-white/10" />
                 )}
-                <span className="text-[11px] font-bold truncate max-w-[90px]" style={{ color: `${awayColour}bb` }}>
+                <span className="text-label-small truncate max-w-[90px]" style={{ color: `${awayColour}bb` }}>
                   {match.away_team}
                 </span>
               </div>
             </div>
 
-            <p className="font-mono text-[9px] text-white/[0.1] text-center mt-2">
+            <p className="text-body-small text-white/[0.1] text-center mt-2">
               Tap for full match breakdown
             </p>
           </div>

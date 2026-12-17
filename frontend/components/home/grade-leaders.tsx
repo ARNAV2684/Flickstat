@@ -62,11 +62,11 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="flex items-center gap-2 font-mono text-[14px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="flex items-center gap-2 text-eyebrow text-text-primary/25">
           <LeagueTick />
           Flickstat Grades
         </p>
-        <p className="font-mono text-[12px] text-text-primary/20 truncate">
+        <p className="text-body-small text-text-primary/20 truncate">
           {scopeLabel}
         </p>
       </div>
@@ -99,7 +99,7 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
               onClick={() => setRole(r)}
               aria-pressed={active}
               className={[
-                "relative z-10 font-mono text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition-colors duration-300 shrink-0",
+                "relative z-10 text-label-small px-2.5 py-1.5 rounded-lg transition-colors duration-300 shrink-0",
                 active
                   ? "text-bg-primary"
                   : "text-text-primary/30 hover:text-text-primary/50",
@@ -114,7 +114,7 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
 
       <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         {rows.length === 0 ? (
-          <p className="text-[13px] text-text-primary/30 px-4 py-8 text-center">
+          <p className="text-body-medium text-text-primary/30 px-4 py-8 text-center">
             No graded {role.toLowerCase()}s with enough minutes yet.
           </p>
         ) : (
@@ -122,7 +122,7 @@ export function GradeLeaders({ leaders, scopeLabel }: Props) {
         )}
       </div>
 
-      <p className="text-[12px] text-text-primary/25 mt-2.5 px-0.5 leading-relaxed">
+      <p className="text-body-small text-text-primary/25 mt-2.5 px-0.5">
         A grade blends percentiles measured against others in the same role —
         strikers against strikers, centre-backs against centre-backs — so it
         reads as &ldquo;how good at your job&rdquo;. Players below the
@@ -140,7 +140,7 @@ function GradeRow({ player: p, rank }: { player: GradeLeaderRow; rank: number })
       href={`/player/${p.slug}`}
       className="flex items-center gap-3 px-4 py-3 border-b border-text-primary/[0.03] last:border-b-0 hover:bg-text-primary/[0.025] transition-colors"
     >
-      <span className="font-mono text-[12px] text-text-primary/25 w-4 shrink-0 tabular-nums">
+      <span className="text-stat-xs text-text-primary/25 w-4 shrink-0">
         {rank}
       </span>
 
@@ -152,17 +152,17 @@ function GradeRow({ player: p, rank }: { player: GradeLeaderRow; rank: number })
         {p.photo_url ? (
           <Image src={p.photo_url} alt="" fill sizes="44px" className="object-cover" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-[15px] font-bold">
+          <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-label-medium">
             {p.name.charAt(0)}
           </div>
         )}
       </div>
 
       <div className="flex-1 min-w-0">
-        <p className="text-[14px] font-bold text-text-primary/85 truncate">
+        <p className="text-label-medium text-text-primary/85 truncate">
           {p.name}
         </p>
-        <p className="text-[12px] text-text-primary/30 truncate">
+        <p className="text-body-small text-text-primary/30 truncate">
           {[p.team_name, p.standoutLabel].filter(Boolean).join(" · ")}
         </p>
       </div>
@@ -170,12 +170,12 @@ function GradeRow({ player: p, rank }: { player: GradeLeaderRow; rank: number })
       {/* Grade — the number is the point, so it carries the tier colour */}
       <div className="shrink-0 text-right">
         <span
-          className="font-mono text-[16px] font-bold tabular-nums"
+          className="text-stat-small"
           style={{ color: colour }}
         >
           {p.overall}
         </span>
-        <p className="font-mono text-[11px] uppercase tracking-wide text-text-primary/25">
+        <p className="text-eyebrow text-text-primary/25">
           {p.tier}
         </p>
       </div>

@@ -237,10 +237,10 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
       <div className="flex min-w-0 flex-col gap-[5px] border-b border-text-primary/[0.05] px-[18px] pb-3.5 pt-[18px]">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <LeagueBadge />
-          <span className="font-mono text-[10px] uppercase tracking-[1.5px] text-text-primary/35 @xl:tracking-[2px]">{seasonLabel}</span>
+          <span className="text-eyebrow text-text-primary/35">{seasonLabel}</span>
         </div>
-        <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Season Player Comparison</h2>
-        <p className="text-[12px] leading-[1.3] text-text-primary/40">
+        <h2 className="text-title-medium text-text-primary/90">Season Player Comparison</h2>
+        <p className="text-body-small text-text-primary/40">
           {pool.length} of {players.length} players · {per90 ? "per 90 minutes" : "season totals"} · xG and goals exclude penalties
         </p>
       </div>
@@ -260,7 +260,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
                   setY(p.y);
                   setSel(null);
                 }}
-                className="flex-none whitespace-nowrap rounded-full border px-[13px] py-2 text-[12px] font-semibold leading-none transition-colors duration-300"
+                className="flex-none whitespace-nowrap rounded-full border px-[13px] py-2 text-label-small transition-colors duration-300"
                 style={{ background: on ? ink(0.08) : "transparent", borderColor: on ? ink(0.16) : ink(0.06), color: on ? ink(1) : ink(0.55) }}
               >
                 {p.label}
@@ -279,7 +279,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
                 type="button"
                 aria-pressed={per90 === v}
                 onClick={() => setPer90(v)}
-                className="whitespace-nowrap rounded-md px-3 py-2 text-center text-[12px] font-semibold leading-none transition-colors duration-300"
+                className="whitespace-nowrap rounded-md px-3 py-2 text-center text-label-small transition-colors duration-300"
                 style={{ background: per90 === v ? ink(0.09) : "transparent", color: per90 === v ? ink(1) : ink(0.5) }}
               >
                 {v ? "Per 90" : "Totals"}
@@ -299,7 +299,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
                   setPos(p);
                   setSel(null);
                 }}
-                className="whitespace-nowrap rounded-md px-[11px] py-[7px] text-[12px] font-semibold leading-none transition-colors duration-300"
+                className="whitespace-nowrap rounded-md px-[11px] py-[7px] text-label-small transition-colors duration-300"
                 style={{ background: pos === p ? ink(0.09) : "transparent", color: pos === p ? ink(1) : ink(0.5) }}
               >
                 {p === "ALL" ? "All" : p}
@@ -307,7 +307,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
             ))}
           </div>
           <label className="flex min-w-0 flex-[1_1_200px] items-center gap-2.5">
-            <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/40">Min minutes</span>
+            <span className="whitespace-nowrap text-eyebrow text-text-primary/40">Min minutes</span>
             <input
               type="range"
               min={0}
@@ -321,18 +321,18 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
               className="min-w-[60px] flex-1 cursor-pointer accent-[rgba(var(--fs-ink-rgb),0.8)]"
               aria-label="Minimum minutes played"
             />
-            <span className="min-w-[38px] text-right font-mono text-[12px] font-bold text-text-primary">{minMinutes}&apos;</span>
+            <span className="min-w-[38px] text-right text-stat-xs text-text-primary">{minMinutes}&apos;</span>
           </label>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/40">Highlight a club</span>
+          <span className="text-eyebrow text-text-primary/40">Highlight a club</span>
           <div className="flex gap-[5px] overflow-x-auto pb-0.5 [scrollbar-width:none]">
             <button
               type="button"
               aria-pressed={club === null}
               onClick={() => setClub(null)}
-              className="flex h-8 flex-none items-center rounded-lg border px-3 text-[12px] font-bold leading-none transition-colors duration-200"
+              className="flex h-8 flex-none items-center rounded-lg border px-3 text-label-small transition-colors duration-200"
               style={{ background: club === null ? ink(0.09) : "transparent", borderColor: club === null ? ink(0.18) : ink(0.06), color: club === null ? ink(1) : ink(0.5) }}
             >
               All
@@ -364,7 +364,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
       {/* ── Plot and side panel ── */}
       <div className="flex flex-wrap gap-4 px-3 pb-3 pt-3.5 @xl:px-[18px] @xl:pt-4">
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-2.5">
-          <p className="text-[14px] font-bold leading-[1.3] text-text-primary @xl:text-[16px]">{question}</p>
+          <p className="text-label-medium text-text-primary @xl:text-title-xs">{question}</p>
           <div
             className="relative overflow-hidden rounded-[10px] border border-text-primary/[0.06] bg-text-primary/[0.025] dark:bg-black/30"
             onClick={() => setSel(null)}
@@ -442,8 +442,10 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
             {labels.map((l) => (
               <span
                 key={l.p.lens_player_id}
-                className="pointer-events-none absolute z-[6] whitespace-nowrap text-[10px] font-bold leading-none @xl:text-[12px]"
+                className="pointer-events-none absolute z-[6] whitespace-nowrap text-label-small"
                 style={{
+                  fontSize: narrow ? 10 : 12,
+                  lineHeight: 1,
                   left: l.left,
                   top: l.top,
                   transform: l.right ? "translate(-100%,-50%)" : "translate(-20%,-50%)",
@@ -455,7 +457,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
               </span>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[12px] leading-none text-text-primary/45">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-body-small text-text-primary/45">
             <span className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="h-3 w-3 rounded-full" style={{ boxShadow: `0 0 0 1.5px ${ink(0.4)}` }} />
               Standout players (club crest)
@@ -500,13 +502,13 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   {selected.slug ? (
-                    <Link href={`/player/${selected.slug}`} className="truncate text-[15px] font-extrabold leading-[1.1] text-text-primary hover:underline">
+                    <Link href={`/player/${selected.slug}`} className="truncate text-title-xs text-text-primary hover:underline">
                       {selected.name}
                     </Link>
                   ) : (
-                    <span className="truncate text-[15px] font-extrabold leading-[1.1] text-text-primary">{selected.name}</span>
+                    <span className="truncate text-title-xs text-text-primary">{selected.name}</span>
                   )}
-                  <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/40">
+                  <span className="truncate text-eyebrow text-text-primary/40">
                     {selected.team_name} · {selected.position_cat} · {selected.minutes_us ?? 0}&apos;
                   </span>
                 </div>
@@ -517,13 +519,13 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
                   const pc = pctile(selected, k);
                   return (
                     <div key={`${k}${i}`} className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-text-primary/[0.03] p-2.5 dark:bg-black/30">
-                      <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/40">{metric(k).label}{suffix}</span>
-                      <span className="font-mono text-[20px] font-black leading-none text-text-primary">{fmt(k, val(selected, k))}</span>
+                      <span className="truncate text-eyebrow text-text-primary/40">{metric(k).label}{suffix}</span>
+                      <span className="text-stat-medium text-text-primary">{fmt(k, val(selected, k))}</span>
                       <div className="flex flex-col gap-1">
                         <div className="h-[3px] rounded-sm" style={{ background: ink(0.08) }}>
                           <div className="h-full rounded-sm" style={{ width: `${pc}%`, background: clubOf(selected)?.colour ?? ink(0.6) }} />
                         </div>
-                        <span className="text-[11px] leading-none" style={{ color: r > 0 && r <= 10 ? ink(0.85) : ink(0.4) }}>
+                        <span className="text-body-small" style={{ color: r > 0 && r <= 10 ? ink(0.85) : ink(0.4) }}>
                           {r > 0 ? `#${r} of ${pool.length} · top ${Math.max(1, 100 - pc)}%` : "Filtered out"}
                         </span>
                       </div>
@@ -534,7 +536,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
             </div>
           )}
           <div className="flex flex-col gap-1 rounded-[10px] border border-text-primary/[0.05] bg-text-primary/[0.02] p-3">
-            <span className="pb-1 font-mono text-[10px] uppercase tracking-[1.3px] text-text-primary/40">
+            <span className="pb-1 text-eyebrow text-text-primary/40">
               Top 5 · {my.label}{suffix}
             </span>
             {board.map((p, k) => (
@@ -547,10 +549,10 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
                 className="grid grid-cols-[16px_20px_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 text-left transition-colors hover:bg-text-primary/[0.04]"
                 style={{ background: focus === p.lens_player_id ? ink(0.05) : undefined }}
               >
-                <span className="font-mono text-[11px] text-text-primary/35">{k + 1}</span>
+                <span className="text-stat-xs text-text-primary/35">{k + 1}</span>
                 <Crest src={clubOf(p)?.badge ?? null} colour={clubOf(p)?.colour ?? NEUTRAL_HEX} size={18} />
-                <span className="truncate text-[12px] font-semibold leading-none text-text-primary/90">{p.name}</span>
-                <span className="font-mono text-[12px] font-extrabold text-text-primary">{fmt(y, val(p, y))}</span>
+                <span className="truncate text-label-small text-text-primary/90">{p.name}</span>
+                <span className="text-stat-xs text-text-primary">{fmt(y, val(p, y))}</span>
               </button>
             ))}
           </div>
@@ -559,7 +561,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
 
       {/* Footnote. The right padding and minimum height keep a clear strip
           for the Shareable button, which sits in the card's bottom-right. */}
-      <p className="min-h-[60px] border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-[12px] leading-[1.45] text-text-primary/40 @xl:pl-[18px]">
+      <p className="min-h-[60px] border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-body-small text-text-primary/40 @xl:pl-[18px]">
         Progressive carries are worked out from where a player received the ball and where his next action began. Tap a
         crest for the player, or the plot to clear.
       </p>
@@ -570,12 +572,12 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
 function AxisPicker({ label, value, onChange }: { label: string; value: Key; onChange: (v: Key) => void }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/40">{label}</span>
+      <span className="text-eyebrow text-text-primary/40">{label}</span>
       <span className="relative">
         <select
           value={value}
           onChange={(e) => onChange(e.target.value as Key)}
-          className="w-full cursor-pointer appearance-none rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] py-[9px] pl-3 pr-8 text-[12px] font-semibold leading-tight text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30 dark:bg-black/35"
+          className="w-full cursor-pointer appearance-none rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] py-[9px] pl-3 pr-8 text-label-small text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30 dark:bg-black/35"
         >
           {METRICS.map((m) => (
             <option key={m.key} value={m.key} className="bg-bg-card">
@@ -598,12 +600,14 @@ function AxisText({
 }) {
   return (
     <span
-      className="pointer-events-none absolute whitespace-nowrap font-mono text-[9px] leading-none"
+      className="pointer-events-none absolute whitespace-nowrap text-stat-xs"
       style={{
         left,
         top,
         transform: center ? "translate(-50%,-50%)" : right ? "translate(-100%,-50%)" : "translate(0,-50%)",
         color: strong ? ink(0.5) : ink(0.35),
+        fontSize: 9,
+        lineHeight: 1,
         fontWeight: strong ? 600 : 400,
         letterSpacing: strong ? "1px" : undefined,
       }}

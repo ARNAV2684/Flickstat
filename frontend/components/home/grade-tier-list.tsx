@@ -48,11 +48,11 @@ export function GradeTierList({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="flex items-center gap-2 text-eyebrow text-text-primary/25">
           <LeagueTick />
           Season Tiers
         </p>
-        <p className="font-mono text-[11px] text-text-primary/20 truncate">
+        <p className="text-body-small text-text-primary/20 truncate">
           {scopeLabel}
         </p>
       </div>
@@ -64,7 +64,7 @@ export function GradeTierList({
         ))}
       </div>
 
-      <p className="text-[12px] text-text-primary/25 mt-2.5 px-0.5 pb-12 leading-relaxed">
+      <p className="text-body-small text-text-primary/25 mt-2.5 px-0.5 pb-12">
         Bands come from each player&apos;s overall grade. Names within a band
         aren&apos;t ranked — the gap between bands is meaningful, the gap inside
         one usually isn&apos;t.
@@ -87,12 +87,12 @@ function TierBand({ row }: { row: GradeTierGroup }) {
         style={{ background: `${colour}1a` }}
       >
         <span
-          className="font-mono text-[18px] font-black leading-none"
+          className="text-stat-small"
           style={{ color: colour }}
         >
           {TIER_LETTER[row.tier]}
         </span>
-        <span className="font-mono text-[11px] text-text-primary/30 tabular-nums">
+        <span className="text-stat-xs text-text-primary/30">
           {row.players.length}
         </span>
       </div>
@@ -103,7 +103,7 @@ function TierBand({ row }: { row: GradeTierGroup }) {
           <Link
             key={p.slug}
             href={`/player/${p.slug}`}
-            className="text-[13px] font-semibold text-text-primary/70 hover:text-text-primary/95 transition-colors whitespace-nowrap"
+            className="text-label-medium text-text-primary/70 hover:text-text-primary/95 transition-colors whitespace-nowrap"
           >
             {p.name}
           </Link>

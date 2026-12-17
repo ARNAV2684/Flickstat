@@ -241,7 +241,7 @@ function Crest({ src, name, colour, size }: CrestProps) {
       {src ? (
         <Image src={src} alt="" width={Math.round(size * 0.72)} height={Math.round(size * 0.72)} className="object-contain" />
       ) : (
-        <span className="font-mono font-extrabold leading-none text-white/90" style={{ fontSize: fs }}>
+        <span className="text-stat-xs text-white/90" style={{ fontSize: fs }}>
           {name.charAt(0)}
         </span>
       )}
@@ -276,10 +276,10 @@ function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
       />
 
       <div className="relative flex items-center justify-between gap-2">
-        <span className="whitespace-nowrap font-mono text-[12px] uppercase tracking-[1.4px] text-text-primary/30">
+        <span className="whitespace-nowrap text-eyebrow text-text-primary/30">
           {formatDate(m.match_date)}
         </span>
-        <span className="rounded-full border border-text-primary/[0.07] px-2 py-[3px] font-mono text-[8.5px] font-bold uppercase tracking-[1.2px] text-text-primary/40">
+        <span className="rounded-full border border-text-primary/[0.07] px-2 py-[3px] text-eyebrow text-text-primary/40">
           Full time
         </span>
       </div>
@@ -287,19 +287,19 @@ function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
       <div className={`relative flex flex-col gap-2.5 ${xg ? "" : "pb-3.5"}`}>
         <div className="flex items-center gap-[11px]">
           <Crest src={m.home_badge} name={shortName(m.home_team)} colour={m.home_colour} size={26} />
-          <span className={`min-w-0 flex-1 truncate text-[13px] tracking-[-0.01em] ${homeWon ? "font-extrabold text-text-primary/90" : "font-bold text-text-primary/45"}`}>
+          <span className={`min-w-0 flex-1 truncate ${homeWon ? "text-label-medium text-text-primary/90" : "text-body-medium text-text-primary/45"}`}>
             {shortName(m.home_team)}
           </span>
-          <span className={`shrink-0 font-mono text-[20px] font-black leading-none tabular-nums ${awayWon ? "text-text-primary/40" : "text-text-primary/95"}`}>
+          <span className={`shrink-0 text-stat-medium ${awayWon ? "text-text-primary/40" : "text-text-primary/95"}`}>
             {hg}
           </span>
         </div>
         <div className="flex items-center gap-[11px]">
           <Crest src={m.away_badge} name={shortName(m.away_team)} colour={m.away_colour} size={26} />
-          <span className={`min-w-0 flex-1 truncate text-[13px] tracking-[-0.01em] ${awayWon ? "font-extrabold text-text-primary/90" : "font-bold text-text-primary/45"}`}>
+          <span className={`min-w-0 flex-1 truncate ${awayWon ? "text-label-medium text-text-primary/90" : "text-body-medium text-text-primary/45"}`}>
             {shortName(m.away_team)}
           </span>
-          <span className={`shrink-0 font-mono text-[20px] font-black leading-none tabular-nums ${homeWon ? "text-text-primary/40" : "text-text-primary/95"}`}>
+          <span className={`shrink-0 text-stat-medium ${homeWon ? "text-text-primary/40" : "text-text-primary/95"}`}>
             {ag}
           </span>
         </div>
@@ -307,8 +307,8 @@ function ResultCard({ m, xg }: { m: MatchWithTeams; xg?: MatchXgTotals }) {
 
       {xg && (
         <div className="relative mt-auto flex items-center justify-between gap-2 border-t border-text-primary/[0.04] pb-4 pt-2.5">
-          <span className="font-mono text-[9px] font-bold uppercase tracking-[1.4px] text-text-primary/25">xG</span>
-          <span className="font-mono text-[11px] font-bold tracking-[0.5px] tabular-nums text-text-primary/55">
+          <span className="text-eyebrow text-text-primary/25">xG</span>
+          <span className="text-stat-xs text-text-primary/55">
             {xg.home.toFixed(2)} &ndash; {xg.away.toFixed(2)}
           </span>
         </div>
@@ -355,10 +355,10 @@ function NextUpCard({
       />
 
       <div className="relative flex items-center justify-between gap-2.5 px-4 pt-4 md:px-[18px]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-orange-500 opacity-85">
+        <p className="text-eyebrow text-orange-500 opacity-85">
           Next up
         </p>
-        <span className="whitespace-nowrap font-mono text-[9.5px] uppercase tracking-[1.4px] text-text-primary/40">
+        <span className="whitespace-nowrap text-eyebrow text-text-primary/40">
           {/* Date and time both come from KickoffStamp so they cannot be read
               off different clocks — see its docstring. The separator lives on
               the time's ::before, so it disappears with it on a match that has
@@ -373,20 +373,20 @@ function NextUpCard({
 
       <div className="relative flex min-h-[96px] flex-1 items-center gap-2.5 px-4 py-[18px] sm:gap-[18px] md:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col items-end gap-[9px]">
-          <span className="max-w-full truncate text-right text-[16px] font-extrabold tracking-[-0.02em] text-text-primary/95 sm:text-[19px]">
+          <span className="max-w-full truncate text-right text-title-small text-text-primary/95">
             {shortName(m.home_team)}
           </span>
           <FormDots form={homeForm} size={18} />
         </div>
 
         <Crest src={m.home_badge} name={shortName(m.home_team)} colour={m.home_colour} size={40} />
-        <span className="shrink-0 font-mono text-[13px] font-bold tracking-[1.5px] text-text-primary/30">
+        <span className="shrink-0 text-eyebrow text-text-primary/30">
           VS
         </span>
         <Crest src={m.away_badge} name={shortName(m.away_team)} colour={m.away_colour} size={40} />
 
         <div className="flex min-w-0 flex-1 flex-col items-start gap-[9px]">
-          <span className="max-w-full truncate text-[16px] font-extrabold tracking-[-0.02em] text-text-primary/95 sm:text-[19px]">
+          <span className="max-w-full truncate text-title-small text-text-primary/95">
             {shortName(m.away_team)}
           </span>
           <FormDots form={awayForm} size={18} />
@@ -394,7 +394,7 @@ function NextUpCard({
       </div>
 
       <div className="relative flex items-center justify-center px-4 pb-4 md:px-[18px]">
-        <span className="font-mono text-[9px] uppercase tracking-[1.4px] text-text-primary/25">
+        <span className="text-eyebrow text-text-primary/25">
           Form &middot; last 5
         </span>
       </div>
@@ -438,7 +438,7 @@ function FixtureCard({
       />
 
       <div className="relative flex items-center justify-between gap-2">
-        <span className="whitespace-nowrap font-mono text-[12px] uppercase tracking-[1.4px] text-text-primary/30">
+        <span className="whitespace-nowrap text-eyebrow text-text-primary/30">
           <KickoffStamp
             matchDate={m.match_date}
             kickoffUtc={m.kickoff_utc}
@@ -456,7 +456,7 @@ function FixtureCard({
               colour={i === 0 ? m.home_colour : m.away_colour}
               size={26}
             />
-            <span className="min-w-0 flex-1 truncate text-[13px] font-bold tracking-[-0.01em] text-text-primary/[0.88]">
+            <span className="min-w-0 flex-1 truncate text-label-medium text-text-primary/[0.88]">
               {r.name}
             </span>
             <FormDots form={r.form} size={15} />
@@ -525,19 +525,19 @@ export function FixturesSection({
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-2.5">
           {label && (
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-text-primary/30">
+            <p className="text-eyebrow text-text-primary/30">
               {label}
             </p>
           )}
           <div className="flex items-baseline gap-2">
-            <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-text-primary/90">
+            <h2 className="text-title-large text-text-primary/90">
               Results and what&apos;s next
             </h2>
           </div>
         </div>
         <div className="flex items-center gap-3">
           {range && (
-            <p className="hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30 sm:block">
+            <p className="hidden whitespace-nowrap text-eyebrow text-text-primary/30 sm:block">
               {range}
             </p>
           )}
@@ -549,7 +549,7 @@ export function FixturesSection({
         {results.length > 0 && (
           <>
             <div className="flex items-center gap-3">
-              <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+              <p className="whitespace-nowrap text-eyebrow text-text-primary/35">
                 Played
               </p>
               <div className="h-px flex-1 bg-text-primary/[0.05]" />
@@ -566,7 +566,7 @@ export function FixturesSection({
         {upcoming.length > 0 && (
           <>
             <div className="flex items-center gap-3 pt-1">
-              <p className="whitespace-nowrap font-mono text-[9.5px] font-bold uppercase tracking-[2px] text-text-primary/35">
+              <p className="whitespace-nowrap text-eyebrow text-text-primary/35">
                 Coming up
               </p>
               <div className="h-px flex-1 bg-text-primary/[0.05]" />

@@ -44,7 +44,7 @@ const COL = {
   pts: "shrink-0 w-14 pr-4 text-right",
 };
 
-const LABEL = "font-mono text-[10px] uppercase tracking-[1px] text-text-primary/20";
+const LABEL = "text-eyebrow text-text-primary/20";
 
 /* The pinned cell has to be opaque or the scrolling columns show through it.
    `bg-bg-primary` is the page colour token, so this follows the light/dark
@@ -81,7 +81,7 @@ export function TitleRace({ standings, formTable = [] }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <LeagueTick />
-          <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
+          <p className="text-eyebrow text-text-primary/25">
             Table
           </p>
         </div>
@@ -142,7 +142,7 @@ export function TitleRace({ standings, formTable = [] }: Props) {
                     className={`${COL.team} ${STICKY_BG} flex items-center gap-2.5`}
                     style={{ borderLeft: `3px solid ${colour}` }}
                   >
-                    <span className="w-5 shrink-0 font-mono text-[12px] font-black text-text-primary/35 text-center">
+                    <span className="w-5 shrink-0 text-stat-xs text-text-primary/35 text-center">
                       {row.position}
                     </span>
                     {row.badge_url && (
@@ -154,23 +154,23 @@ export function TitleRace({ standings, formTable = [] }: Props) {
                         className="object-contain shrink-0"
                       />
                     )}
-                    <span className="text-[13px] font-bold text-text-primary/80 truncate">
+                    <span className="text-label-medium text-text-primary/80 truncate">
                       {row.team_name}
                     </span>
                   </div>
 
                   {/* P */}
-                  <span className={`${COL.p} font-mono text-[12px] font-semibold text-text-primary/40`}>
+                  <span className={`${COL.p} text-stat-xs text-text-primary/40`}>
                     {row.played}
                   </span>
 
                   {/* W */}
-                  <span className={`${COL.w} font-mono text-[12px] font-bold text-text-primary/55`}>
+                  <span className={`${COL.w} text-stat-xs text-text-primary/55`}>
                     {row.won}
                   </span>
 
                   {/* GD */}
-                  <span className={`${COL.gd} font-mono text-[12px] font-bold text-text-primary/45`}>
+                  <span className={`${COL.gd} text-stat-xs text-text-primary/45`}>
                     {row.gd > 0 ? `+${row.gd}` : row.gd}
                   </span>
 
@@ -186,14 +186,14 @@ export function TitleRace({ standings, formTable = [] }: Props) {
                           style={{ background: dot.bg }}
                           title={dot.label}
                         >
-                          <span className="text-[10px] font-bold text-black/60">{ch}</span>
+                          <span className="text-label-small text-black/60">{ch}</span>
                         </div>
                       );
                     })}
                   </div>
 
                   {/* Pts */}
-                  <span className={`${COL.pts} font-mono text-[16px] font-black text-text-primary/90`}>
+                  <span className={`${COL.pts} text-stat-small text-text-primary/90`}>
                     {row.points}
                   </span>
                 </div>
@@ -206,7 +206,7 @@ export function TitleRace({ standings, formTable = [] }: Props) {
         {hasMore && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="w-full py-2.5 font-mono text-[10px] font-semibold text-text-primary/30 hover:text-text-primary/50 transition-colors border-t border-text-primary/[0.04]"
+            className="w-full py-2.5 text-label-small text-text-primary/30 hover:text-text-primary/50 transition-colors border-t border-text-primary/[0.04]"
           >
             {expanded ? "Show Less" : `Show All ${rows.length} Teams`}
           </button>

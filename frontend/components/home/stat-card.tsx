@@ -92,8 +92,8 @@ function StatValue({ value, label }: { value: string | number; label: string }) 
     // row lets cells grow to their intrinsic width and the tail gets clipped
     // by the card's overflow-hidden on narrow mobile widths.
     <div className="flex-1 min-w-0">
-      <p className="font-mono text-[20px] font-black text-text-primary/85 leading-none">{value}</p>
-      <p className="font-mono text-[9px] uppercase tracking-[0.8px] text-text-primary/25 mt-1 leading-tight break-words">{label}</p>
+      <p className="text-stat-medium text-text-primary/85">{value}</p>
+      <p className="text-eyebrow text-text-primary/25 mt-1 break-words">{label}</p>
     </div>
   );
 }
@@ -135,9 +135,9 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
           {/* Tag row */}
           <div className="flex items-center gap-2 mb-3">
             {rank && (
-              <span className="font-mono text-[10px] font-black text-text-primary/20">#{rank}</span>
+              <span className="text-stat-xs text-text-primary/20">#{rank}</span>
             )}
-            <span className="font-mono text-[10px] uppercase tracking-[2px] text-text-primary/[0.2]">
+            <span className="text-eyebrow text-text-primary/[0.2]">
               {config.tag}
             </span>
           </div>
@@ -168,14 +168,14 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
                     // CORS cache behaviour.
                     <Image src={player.photo_url} alt={player.name} fill sizes="48px" className="object-cover" unoptimized crossOrigin="anonymous" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-text-primary/25 text-lg font-bold">
+                    <div className="w-full h-full flex items-center justify-center text-text-primary/25 text-title-small">
                       {player.name.charAt(0)}
                     </div>
                   )}
                 </div>
                 <div className="min-w-0 pt-0.5">
-                  <p className="text-[10px] font-medium text-text-primary/35 tracking-wide truncate">{firstName}</p>
-                  <p className="text-[16px] font-black tracking-tight text-text-primary/90 leading-tight truncate">
+                  <p className="text-body-small text-text-primary/35 truncate">{firstName}</p>
+                  <p className="text-title-xs text-text-primary/90 truncate">
                     {lastName}
                   </p>
                 </div>
@@ -184,14 +184,14 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
               {/* Position + team — team is dropped when not linked yet
                   (e.g. a league whose player↔team join is still incomplete)
                   rather than rendering a literal "· null". */}
-              <p className="text-[10px] text-text-primary/25 truncate">
+              <p className="text-body-small text-text-primary/25 truncate">
                 {[position, player.team_name].filter(Boolean).join(" · ")}
               </p>
 
               {/* Match context — which match the stat came from */}
               {matchContext && (
                 <p
-                  className="text-[10px] font-medium mb-2 truncate"
+                  className="text-label-small mb-2 truncate"
                   style={{ color: `${colour}cc` }}
                 >
                   {matchContext}
@@ -209,7 +209,7 @@ export function StatCard({ variant, player, rank, viz }: StatCardProps) {
               <div className="flex items-center gap-2 mt-2.5">
                 {player.market_value_tm && (
                   <span
-                    className="px-1.5 py-0.5 rounded-full text-[7.5px] font-bold"
+                    className="px-1.5 py-0.5 rounded-full text-label-small"
                     style={{ background: `${colour}22`, color: `${colour}ee` }}
                   >
                     {player.market_value_tm}
