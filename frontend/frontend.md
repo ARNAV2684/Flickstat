@@ -885,6 +885,81 @@ WCAG ratios, computed:
 
 ## 12. Typography
 
+> **A new type system is defined but not yet adopted (December 2026).** The
+> sixteen presets in [the typography system](#the-typography-system) below are
+> the target. Everything after that subsection describes what the product
+> ships *today*, which is still Geist and Geist Mono.
+
+### The typography system
+
+Three faces, sixteen presets, all in `app/globals.css` under
+"FLICKSTAT TYPOGRAPHY SYSTEM". One class is the whole recipe: family, size,
+line height, weight and tracking. Colour, spacing and layout stay with the
+caller.
+
+| Face | Role | Loaded as |
+|---|---|---|
+| **Space Grotesk** | Display: names, titles, headings | `--font-space-grotesk`, variable 300–700 |
+| **DM Sans** | Body and interface: copy, labels, buttons, tabs | `--font-dm-sans`, variable 100–1000 |
+| **Geist Mono** | Data: figures, scores, grades, eyebrows | `--font-geist-mono`, variable 100–900 (the existing config) |
+
+| Preset | Mobile | Desktop (`md`, 768 px) | Weight | Tracking | Use for |
+|---|---|---|---|---|---|
+| `text-h1` | 24/30 | 32/36 | 700 | −0.035em | Player/team profile names, page titles |
+| `text-title-large` | 20/26 | 24/30 | 700 | −0.03em | Large card titles, match-header team names |
+| `text-title-medium` | 18/24 | 20/26 | 700 | −0.025em | Major section headings (shot map, fixtures, match stats) |
+| `text-title-small` | 16/22 | 18/24 | 700 | −0.02em | Top-performer names, secondary card titles |
+| `text-title-xs` | 16/22 | — | 600 | −0.015em | Compact card titles, comparison headings |
+| `text-body-large` | 16/24 | — | 400 | 0 | Bios, long-form explanations |
+| `text-body-medium` | 14/20 | — | 400 | 0 | General body; nationality, position, age |
+| `text-body-small` | 12/18 | — | 400 | 0 | Club under a name, metadata, tooltips, captions |
+| `text-label-medium` | 14/20 | — | 600 | −0.01em | Nav, primary buttons, names in lists and tables, main tabs |
+| `text-label-small` | 12/16 | — | 600 | 0 | Filters, compact tabs, legends, secondary buttons |
+| `text-stat-hero` | 40/40 | 56/56 | 700 | −0.05em | Match score, hero grade |
+| `text-stat-large` | 26/30 | 32/36 | 700 | −0.04em | League position, headline goals / xG |
+| `text-stat-medium` | 22/26 | 24/28 | 700 | −0.03em | Key-number and stat cards |
+| `text-stat-small` | 16/20 | — | 600 | −0.015em | Grades, match-stat values, percentiles, possession |
+| `text-stat-xs` | 12/16 | — | 500 | 0 | Standings numbers, minutes, chart axes |
+| `text-eyebrow` | 10/14 | — | 600 | 0.12em | Section, competition and metric labels; **uppercase** |
+
+Display presets are Space Grotesk, body and label presets DM Sans, and stat
+presets plus the eyebrow Geist Mono. Every `text-stat-*` sets `tabular-nums`.
+Sizes are px, written in the CSS as rem.
+
+**Using them**
+
+- **Overriding one property is safe in any order.** `font-bold`,
+  `tracking-*`, `leading-*`, `font-mono`/`font-sans`, `normal-case` are
+  emitted after the presets, so `font-bold text-stat-xs` is bold.
+- **`cn()` knows the presets** (`lib/utils.ts`). A colour next to a preset
+  keeps both, and a later preset replaces an earlier one. A new preset must be
+  added to that list as well as to `globals.css`, or `cn()` treats it as a
+  colour and drops it next to one.
+- **Don't stack a preset with a stock size** (`text-sm`, `text-[24px]`). `cn()`
+  keeps only the later one, and a stock size carries no family, weight or
+  tracking.
+- **Put `leading-*` after the preset inside `cn()`.** tailwind-merge treats a
+  later font size, preset included, as replacing an earlier `leading-*`, the
+  same as it does for `text-sm`.
+- **Tailwind's numeric utilities replace the whole `font-variant-numeric`.**
+  Add `slashed-zero` or `lining-nums` to a stat preset and `tabular-nums` is
+  lost unless you add it too.
+- **Leave spatially constrained viz text alone:** SVG and canvas labels,
+  pitch markers, shirt numbers, heatmap and pass-network labels, W/D/L chips,
+  and the wordmark keep their own sizing.
+
+**Phase 1 state.** No production component uses the presets yet. Space
+Grotesk and DM Sans load with `preload: false`, so nobody downloads them until
+text uses them. Turn the preload on when the first production component
+adopts them. Generic families are on interim names: `font-grotesk` (Space
+Grotesk) and `font-body` (DM Sans). `font-display` and a DM Sans `font-sans`
+would restyle live text today: `font-display` already sits, as a no-op, on
+the "Standout Players" heading in `components/wc/wc-standout-grades-client.tsx`,
+and `font-sans` is the site default. The specimen page is `/dev/typography`,
+which runs in dev only and returns 404 in production.
+
+### What ships today
+
 | Role | Typeface | Notes |
 |---|---|---|
 | **Everything: headings, body, wordmark** | **Geist** (`--font-sans`, `--font-heading`) | Loaded via `next/font/google`. Available free on Google Fonts |
