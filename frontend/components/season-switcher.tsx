@@ -51,7 +51,7 @@ export function SeasonSwitcher({
     if (!only) return null;
     return (
       <p
-        className={`font-mono text-[11px] uppercase tracking-[1.4px] text-text-primary/35 ${className ?? ""}`}
+        className={`text-eyebrow text-text-primary/35 ${className ?? ""}`}
       >
         {only.season_label} · {only.matches} {only.matches === 1 ? "match" : "matches"}
       </p>
@@ -74,11 +74,11 @@ export function SeasonSwitcher({
             aria-current={active ? "true" : undefined}
             className={[
               "inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1.5",
-              "font-mono text-[11px] uppercase tracking-[1.2px] transition-colors",
+              "text-label-small transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
               active
-                ? "border-text-primary/15 bg-text-primary/[0.07] font-extrabold text-text-primary"
-                : "border-text-primary/[0.06] font-semibold text-text-primary/40 hover:bg-text-primary/[0.03] hover:text-text-primary/70",
+                ? "border-text-primary/15 bg-text-primary/[0.07] text-text-primary"
+                : "border-text-primary/[0.06] text-text-primary/40 hover:bg-text-primary/[0.03] hover:text-text-primary/70",
             ].join(" ")}
           >
             {s.season_label}
