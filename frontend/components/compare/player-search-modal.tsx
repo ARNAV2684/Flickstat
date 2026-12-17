@@ -175,10 +175,10 @@ export function PlayerSearchModal({
         {/* Header */}
         <div className="px-4 pt-4 pb-3 border-b border-text-primary/[0.06] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-mono uppercase tracking-[2px] text-text-primary/35">
+            <p className="text-eyebrow text-text-primary/35">
               Compare {currentPlayerName} with…
             </p>
-            <p className="text-[12px] text-text-primary/55 mt-0.5">
+            <p className="text-body-small text-text-primary/55 mt-0.5">
               {leagueCount > 1
                 ? "Search any player, any league"
                 : "Pick any player to compare"}
@@ -213,14 +213,14 @@ export function PlayerSearchModal({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search players…"
             autoFocus
-            className="w-full px-3 py-2 rounded-lg bg-text-primary/[0.04] border border-text-primary/[0.06] focus:border-text-primary/15 outline-none text-sm text-text-primary/85 placeholder:text-text-primary/30 transition-colors"
+            className="w-full px-3 py-2 rounded-lg bg-text-primary/[0.04] border border-text-primary/[0.06] focus:border-text-primary/15 outline-none text-body-medium text-text-primary/85 placeholder:text-text-primary/30 transition-colors"
           />
         </div>
 
         {/* Empty-state hint — names the league so the in-league default is
             stated rather than silently assumed. */}
         {query.trim().length === 0 && (
-          <p className="px-4 py-1 text-[10px] font-mono uppercase tracking-[2px] text-text-primary/30">
+          <p className="px-4 py-1 text-eyebrow text-text-primary/30">
             {ownLeagueName
               ? `Suggested · most-played in ${ownLeagueName}`
               : "Suggested · most-played players"}
@@ -230,14 +230,14 @@ export function PlayerSearchModal({
         {/* Result list, grouped by league. */}
         <div className="flex-1 overflow-y-auto">
           {resultCount === 0 ? (
-            <p className="px-4 py-6 text-sm text-text-primary/40 text-center">
+            <p className="px-4 py-6 text-body-medium text-text-primary/40 text-center">
               No player match &ldquo;{query}&rdquo;
             </p>
           ) : (
             groups.map((g) => (
               <div key={g.code}>
                 {showLeagueHeaders && (
-                  <p className="sticky top-0 z-10 bg-bg-card/95 dark:bg-greys-800/95 backdrop-blur-sm px-4 py-1.5 text-[10px] font-mono uppercase tracking-[2px] text-text-primary/35 border-b border-text-primary/[0.05]">
+                  <p className="sticky top-0 z-10 bg-bg-card/95 dark:bg-greys-800/95 backdrop-blur-sm px-4 py-1.5 text-eyebrow text-text-primary/35 border-b border-text-primary/[0.05]">
                     {g.name}
                     {g.code !== ownCompetitionCode && (
                       <span className="ml-1.5 normal-case tracking-normal text-text-primary/25">
@@ -257,7 +257,7 @@ export function PlayerSearchModal({
                   ))}
                 </ul>
                 {g.overflow > 0 && (
-                  <p className="px-4 py-2 text-[11px] text-text-primary/30">
+                  <p className="px-4 py-2 text-body-small text-text-primary/30">
                     +{g.overflow} more in {g.name} — keep typing to narrow.
                   </p>
                 )}
@@ -301,15 +301,15 @@ function CandidateRow({
             className="w-9 h-9 rounded-full object-cover bg-text-primary/[0.04] border border-text-primary/[0.06]"
           />
         ) : (
-          <div className="w-9 h-9 rounded-full bg-text-primary/[0.04] border border-text-primary/[0.06] flex items-center justify-center text-text-primary/40 text-sm">
+          <div className="w-9 h-9 rounded-full bg-text-primary/[0.04] border border-text-primary/[0.06] flex items-center justify-center text-text-primary/40 text-label-medium">
             {c.name.charAt(0)}
           </div>
         )}
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-semibold text-text-primary/85 truncate">
+          <p className="text-label-medium text-text-primary/85 truncate">
             {c.name}
           </p>
-          <p className="text-[10px] text-text-primary/40 truncate flex items-center gap-1.5">
+          <p className="text-body-small text-text-primary/40 truncate flex items-center gap-1.5">
             {c.badge_url && (
               <Image
                 src={c.badge_url}
@@ -328,7 +328,7 @@ function CandidateRow({
             )}
           </p>
         </div>
-        <span className="font-mono text-[10px] text-text-primary/30 tabular-nums shrink-0">
+        <span className="text-stat-xs text-text-primary/30 shrink-0">
           {c.minutes_us} mins
         </span>
       </Link>

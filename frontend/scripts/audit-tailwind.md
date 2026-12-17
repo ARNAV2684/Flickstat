@@ -8,7 +8,7 @@
 | `components/admin` | 32 | 4 | Complete |
 | `components/auth` | 26 | 3 | Complete |
 | `components/cards` | 28 | 5 | Complete |
-| `components/compare` | 287 | 14 | Pending |
+| `components/compare` | 98 | 14 | Complete |
 | `components/fantasy` | 282 | 44 | Complete |
 | `components/home` | 643 | 22 | Pending |
 | `components/kokonutui` | 0 | 0 | Pending |
@@ -25,10 +25,10 @@
 | `components/wc` | 1219 | 64 | Pending |
 | `lib` | 0 | 0 | Pending |
 
-Total typography occurrences: 6981
+Total typography occurrences: 6792
 Total files affected: 314
-Dynamic patterns flagged: 118
+Dynamic patterns flagged: 117
 
 Scanned 542 source files across app, components and lib. Each static class counts once per source position, including conditional alternatives and project presets. Typography covers font properties, line height, letter spacing, case and numeric variants. Colors and alignment are excluded.
 
-Edit the Status cells above and rerun `npm run audit:tailwind` from frontend to refresh counts. [Class inventory](tailwind-classes.tsv) lists 2673 distinct tokens. The local [Tailwind catalog](tailwind-catalog.txt) lists 28492 base candidates before variants and arbitrary values. Unverified tokens include custom CSS and markers. The local [JSON report](audit-tailwind.json) includes locations, JSX patterns and unresolved expressions for manual review.
+Edit the Status cells above and rerun `npm run audit:tailwind` from frontend to refresh counts. [Class inventory](tailwind-classes.tsv) lists 2670 distinct tokens. The local [Tailwind catalog](tailwind-catalog.txt) lists 28492 base candidates before variants and arbitrary values. Unverified tokens include custom CSS and markers. The local [JSON report](audit-tailwind.json) includes locations, JSX patterns and unresolved expressions for manual review.

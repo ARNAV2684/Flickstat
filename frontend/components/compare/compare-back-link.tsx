@@ -41,7 +41,7 @@ export function CompareBackLink({
         if (window.history.length > 1) router.back();
         else router.push(fallbackHref);
       }}
-      className="inline-flex items-center gap-1 cursor-pointer text-text-muted text-sm mb-4 hover:text-orange-500 transition-colors"
+      className="inline-flex items-center gap-1 cursor-pointer text-text-muted text-label-medium mb-4 hover:text-orange-500 transition-colors"
     >
       <svg
         width="16"

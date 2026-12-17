@@ -78,7 +78,7 @@ export function CompareStatTable({
     <div>
       {/* Section header + toggle */}
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold">
+        <h2 className="text-eyebrow text-text-muted">
           Stat Comparison
         </h2>
 
@@ -87,7 +87,7 @@ export function CompareStatTable({
             <button
               key={m}
               onClick={() => setMode(m)}
-              className={`px-3 py-1 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wide transition-colors ${
+              className={`px-3 py-1 rounded-full text-eyebrow transition-colors ${
                 mode === m
                   ? "bg-text-primary/10 text-text-primary/90"
                   : "text-text-primary/35 hover:text-text-primary/55"
@@ -114,7 +114,7 @@ export function CompareStatTable({
           >
             {/* Category label */}
             <div className="px-4 pt-3 pb-1">
-              <p className="text-[9px] font-mono uppercase tracking-[2px] text-text-primary/35">
+              <p className="text-eyebrow text-text-primary/35">
                 {cat.label}
               </p>
             </div>
@@ -142,7 +142,7 @@ export function CompareStatTable({
                   {/* Section label + counts */}
                   <div className="flex items-center justify-between mb-1.5">
                     <span
-                      className="text-[12px] sm:text-[13px] font-bold tabular-nums"
+                      className="text-stat-xs"
                       style={{
                         color:
                           sectionLeader === "A"
@@ -152,11 +152,11 @@ export function CompareStatTable({
                     >
                       {s.a}
                     </span>
-                    <span className="text-[9px] font-mono uppercase tracking-[1.5px] text-text-primary/40">
+                    <span className="text-eyebrow text-text-primary/40">
                       {s.label}
                     </span>
                     <span
-                      className="text-[12px] sm:text-[13px] font-bold tabular-nums"
+                      className="text-stat-xs"
                       style={{
                         color:
                           sectionLeader === "B"
@@ -210,13 +210,13 @@ export function CompareStatTable({
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-1.5">
                     <span
-                      className="text-[12px] sm:text-[13px] font-bold truncate max-w-[100px] sm:max-w-[140px]"
+                      className="text-label-small truncate max-w-[100px] sm:max-w-[140px]"
                       style={{ color: cA }}
                     >
                       {nameA}
                     </span>
                     <span
-                      className="text-[14px] sm:text-[16px] font-black tabular-nums"
+                      className="text-stat-small"
                       style={{
                         color:
                           overallLeader === "A"
@@ -228,13 +228,13 @@ export function CompareStatTable({
                     </span>
                   </div>
                   {tally.ties > 0 && (
-                    <span className="text-[10px] font-mono text-text-primary/25 tabular-nums">
+                    <span className="text-stat-xs text-text-primary/25">
                       {tally.ties} tied
                     </span>
                   )}
                   <div className="flex items-center gap-1.5">
                     <span
-                      className="text-[14px] sm:text-[16px] font-black tabular-nums"
+                      className="text-stat-small"
                       style={{
                         color:
                           overallLeader === "B"
@@ -245,7 +245,7 @@ export function CompareStatTable({
                       {tally.b}
                     </span>
                     <span
-                      className="text-[12px] sm:text-[13px] font-bold truncate max-w-[100px] sm:max-w-[140px]"
+                      className="text-label-small truncate max-w-[100px] sm:max-w-[140px]"
                       style={{ color: cB }}
                     >
                       {nameB}
@@ -327,16 +327,16 @@ function StatRow({
   return (
     <div className="px-3 sm:px-4 py-2 grid grid-cols-[1fr_110px_1fr] sm:grid-cols-[1fr_150px_1fr] items-center gap-1 sm:gap-2">
       <div
-        className={`text-center text-[14px] font-black tabular-nums leading-tight ${aClass}`}
+        className={`text-center text-stat-small ${aClass}`}
         style={aStyle}
       >
         {row.aDisplay}
       </div>
-      <div className="text-[10px] font-mono uppercase tracking-wide text-text-primary/45 text-center leading-tight">
+      <div className="text-eyebrow text-text-primary/45 text-center">
         {row.label}
       </div>
       <div
-        className={`text-center text-[14px] font-black tabular-nums leading-tight ${bClass}`}
+        className={`text-center text-stat-small ${bClass}`}
         style={bStyle}
       >
         {row.bDisplay}
