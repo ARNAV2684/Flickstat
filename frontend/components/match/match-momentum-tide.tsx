@@ -574,7 +574,7 @@ export function MatchMomentumTide({
       />
     ) : (
       <span
-        className="grid place-items-center rounded-full font-extrabold"
+        className="grid place-items-center rounded-full text-label-medium"
         style={{
           width: size,
           height: size,
@@ -613,23 +613,23 @@ export function MatchMomentumTide({
       {/* Header */}
       <div className="relative flex items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+          <p className="text-eyebrow text-text-primary/35">
             Match Momentum
           </p>
-          <p className="mt-1 font-mono text-[9.5px] font-bold uppercase tracking-[1.6px] text-text-primary/25">
+          <p className="mt-1 text-eyebrow text-text-primary/25">
             Territory tide
           </p>
         </div>
-        <div className="text-right font-mono">
+        <div className="text-right">
           <div
             ref={clockRef}
-            className="text-[26px] font-black leading-none tabular-nums text-text-primary sm:text-[34px]"
+            className="text-stat-large text-text-primary"
           >
             0&apos;
           </div>
           <div
             ref={phaseRef}
-            className="mt-1 text-[9px] font-bold uppercase tracking-[2px] text-text-primary/35"
+            className="mt-1 text-eyebrow text-text-primary/35"
           >
             Kick off
           </div>
@@ -640,11 +640,11 @@ export function MatchMomentumTide({
       <div className="relative mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-5">
         <div className="flex min-w-0 items-center gap-2">
           {crest(homeBadge, homeName, homeColour, 32)}
-          <span className="line-clamp-2 text-[13px] font-extrabold leading-tight text-text-primary/90 sm:text-[17px]">
+          <span className="line-clamp-2 text-label-medium sm:text-title-small text-text-primary/90">
             {homeName}
           </span>
         </div>
-        <div className="flex items-baseline gap-2 font-mono text-[30px] font-black leading-none tabular-nums text-text-primary sm:text-[42px]">
+        <div className="flex items-baseline gap-2 text-stat-large sm:text-stat-hero text-text-primary">
           <span ref={gHomeRef} className="inline-block">
             0
           </span>
@@ -654,7 +654,7 @@ export function MatchMomentumTide({
           </span>
         </div>
         <div className="flex min-w-0 items-center justify-end gap-2">
-          <span className="line-clamp-2 text-right text-[13px] font-extrabold leading-tight text-text-primary/90 sm:text-[17px]">
+          <span className="line-clamp-2 text-right text-label-medium sm:text-title-small text-text-primary/90">
             {awayName}
           </span>
           {crest(awayBadge, awayName, awayColour, 32)}
@@ -674,16 +674,16 @@ export function MatchMomentumTide({
         >
           {toast ? crest(teamOf(toast.side).badge, teamOf(toast.side).name, teamOf(toast.side).colour, 20) : null}
           <span
-            className="font-mono text-[10px] font-extrabold tracking-[2px]"
+            className="text-eyebrow"
             style={{ color: toast ? teamOf(toast.side).colour : undefined }}
           >
             GOAL
           </span>
-          <span className="text-[13px] font-bold text-text-primary/90">{toast?.who}</span>
+          <span className="text-label-medium text-text-primary/90">{toast?.who}</span>
           {toast?.ownGoal ? (
-            <span className="font-mono text-[10px] font-bold text-red-400/85">OG</span>
+            <span className="text-eyebrow text-red-400/85">OG</span>
           ) : null}
-          <span className="font-mono text-[12px] font-bold text-text-primary/55">
+          <span className="text-stat-xs text-text-primary/55">
             {toast ? `${toast.minute}'` : ""}
           </span>
         </div>
@@ -788,7 +788,7 @@ export function MatchMomentumTide({
       {/* Timeline. The label, minute ticks and goal badges are HTML, not SVG:
           inside a viewBox that scales to the card they rendered at ~6px. */}
       <div className="relative mt-5">
-        <p className="mb-1 font-mono text-[9.5px] font-bold uppercase tracking-[1.8px] text-text-primary/35">
+        <p className="mb-1 text-eyebrow text-text-primary/35">
           Attacking pressure
         </p>
         <div
@@ -891,7 +891,7 @@ export function MatchMomentumTide({
           {ticks.map((t) => (
             <span
               key={t}
-              className="absolute -translate-x-1/2 font-mono text-[11px] font-bold tabular-nums text-text-primary/40"
+              className="absolute -translate-x-1/2 text-stat-xs text-text-primary/40"
               style={{ left: `${(rx(t) / RW) * 100}%` }}
             >
               {t === 45 ? "HT" : t === 90 && endMin === 90 ? "FT" : `${t}'`}
@@ -899,7 +899,7 @@ export function MatchMomentumTide({
           ))}
           {endMin > 90 ? (
             <span
-              className="absolute -translate-x-1/2 font-mono text-[11px] font-bold text-text-primary/40"
+              className="absolute -translate-x-1/2 text-stat-xs text-text-primary/40"
               style={{ left: `${(rx(endMin) / RW) * 100}%` }}
             >
               FT
@@ -930,7 +930,7 @@ export function MatchMomentumTide({
         <button
           type="button"
           onClick={replay}
-          className="h-9 rounded-full border border-text-primary/10 bg-text-primary/[0.03] px-3.5 font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-text-primary/75 transition-colors hover:border-text-primary/25 hover:text-text-primary"
+          className="h-9 rounded-full border border-text-primary/10 bg-text-primary/[0.03] px-3.5 text-eyebrow text-text-primary/75 transition-colors hover:border-text-primary/25 hover:text-text-primary"
         >
           Replay
         </button>
@@ -938,7 +938,7 @@ export function MatchMomentumTide({
           type="button"
           onClick={cycleSpeed}
           aria-label={`Playback speed ${speed} times`}
-          className="h-9 rounded-full border border-text-primary/10 bg-text-primary/[0.03] px-3.5 font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-text-primary/75 transition-colors hover:border-text-primary/25 hover:text-text-primary"
+          className="h-9 rounded-full border border-text-primary/10 bg-text-primary/[0.03] px-3.5 text-eyebrow text-text-primary/75 transition-colors hover:border-text-primary/25 hover:text-text-primary"
         >
           {speed}x
         </button>
@@ -951,17 +951,17 @@ export function MatchMomentumTide({
             key={c.l}
             className="rounded-[10px] border border-text-primary/[0.05] bg-text-primary/[0.02] px-3.5 py-3"
           >
-            <div className="font-mono text-[19px] font-black leading-none tabular-nums" style={{ color: c.c }}>
+            <div className="text-stat-small" style={{ color: c.c }}>
               {c.v}
             </div>
-            <div className="mt-1.5 truncate font-mono text-[9.5px] font-bold uppercase tracking-[1.6px] text-text-primary/40">
+            <div className="mt-1.5 truncate text-eyebrow text-text-primary/40">
               {c.l}
             </div>
           </div>
         ))}
       </div>
 
-      <p className="relative mt-3 font-mono text-[9.5px] uppercase tracking-[1.2px] text-text-primary/25">
+      <p className="relative mt-3 text-eyebrow text-text-primary/25">
         Pressure weighs shots, key passes, take ons, cards and subs, per 5 minutes
       </p>
     </div>

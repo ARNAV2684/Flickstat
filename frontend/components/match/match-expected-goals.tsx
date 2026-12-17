@@ -98,7 +98,7 @@ export function MatchExpectedGoals({ shots, home, away, score, matchweek }: Prop
 
       {/* ── Title ── */}
       <div className="relative flex min-w-0 flex-col gap-[5px] border-b border-text-primary/[0.05] px-[18px] pb-3.5 pt-[18px]">
-        <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/35 @xl:tracking-[2px]">
+        <span className="truncate text-eyebrow text-text-primary/35">
           <span className="@xl:hidden">{home.short} {score.home}–{score.away} {away.short}</span>
           <span className="hidden @xl:inline">{home.name} {score.home}–{score.away} {away.name}</span>
           {matchweek != null && (
@@ -109,7 +109,7 @@ export function MatchExpectedGoals({ shots, home, away, score, matchweek }: Prop
             </>
           )}
         </span>
-        <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Expected Goals</h2>
+        <h2 className="text-title-medium text-text-primary/90">Expected Goals</h2>
       </div>
 
       {/* ── Headline ── */}
@@ -119,10 +119,10 @@ export function MatchExpectedGoals({ shots, home, away, score, matchweek }: Prop
           {/* On a phone the label is just "xG share": the percentage's colour
               already says whose, and a club name here crowded the numbers. */}
           <div className="flex shrink-0 flex-col items-center gap-1.5 pb-1">
-            <span className="font-mono text-[14px] font-bold leading-none @xl:text-[20px]" style={{ color: leader.colour }}>
+            <span className="text-stat-small @xl:text-stat-medium" style={{ color: leader.colour }}>
               {Math.round((lead === "away" ? 1 - homeShare : homeShare) * 100)}%
             </span>
-            <span className="whitespace-nowrap text-center font-mono text-[9px] uppercase tracking-[1.2px] text-text-primary/35 @xl:tracking-[1.4px]">
+            <span className="whitespace-nowrap text-center text-eyebrow text-text-primary/35">
               <span className="@xl:hidden">{lead ? "xG share" : "Even xG"}</span>
               <span className="hidden @xl:inline">{lead ? `${leader.name}'s share of the xG` : "Each side's share of the xG"}</span>
             </span>
@@ -153,15 +153,15 @@ export function MatchExpectedGoals({ shots, home, away, score, matchweek }: Prop
       {/* ── Goals vs xG ── */}
       <div className="relative flex flex-col gap-3 border-t border-text-primary/[0.05] px-3.5 py-4 @xl:px-[18px] @xl:py-[18px]">
         <div className="flex items-baseline justify-between gap-2.5">
-          <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[1.6px] text-text-primary/55">Goals vs xG</span>
-          <span className="whitespace-nowrap text-[12px] leading-tight text-text-primary/35">Scale 0 to {scaleMax} goals</span>
+          <span className="whitespace-nowrap text-eyebrow text-text-primary/55">Goals vs xG</span>
+          <span className="whitespace-nowrap text-body-small text-text-primary/35">Scale 0 to {scaleMax} goals</span>
         </div>
         {/* One grid for both rows, so the two bars share a width and a scale. */}
         <div className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 @xl:grid-cols-[120px_minmax(0,1fr)_auto]">
           <FinishingRow side={home} t={h} scaleMax={scaleMax} go={go} />
           <FinishingRow side={away} t={a} scaleMax={scaleMax} go={go} />
         </div>
-        <div className="flex gap-3.5 text-[12px] leading-none text-text-primary/40">
+        <div className="flex gap-3.5 text-body-small text-text-primary/40">
           <span className="flex items-center gap-1.5 whitespace-nowrap">
             <span className="h-1.5 w-3.5 rounded-[3px]" style={{ background: `linear-gradient(90deg, ${home.colour}, ${away.colour})` }} />
             xG
@@ -207,13 +207,13 @@ function HeadlineSide({ side, xg, strong, align }: { side: Side; xg: number; str
     <div className={`flex min-w-0 flex-col gap-2.5 ${align === "end" ? "items-end" : "items-start"}`}>
       <div className={`flex min-w-0 items-center gap-2 ${align === "end" ? "flex-row-reverse" : ""}`}>
         <Crest side={side} size={22} />
-        <span className="truncate text-[13px] font-bold leading-none" style={{ color: ink(strong ? 0.85 : 0.7) }}>
+        <span className="truncate text-label-medium" style={{ color: ink(strong ? 0.85 : 0.7) }}>
           <span className="@xl:hidden">{side.short}</span>
           <span className="hidden @xl:inline">{side.name}</span>
         </span>
       </div>
       <span
-        className="font-mono text-4xl font-black leading-none tracking-[-1px] @xl:text-[72px] @xl:tracking-[-2px]"
+        className="text-stat-large @xl:text-stat-hero"
         style={{
           color: ink(strong ? 1 : 0.45),
           textShadow: strong ? `0 0 28px color-mix(in srgb, ${side.colour} 45%, transparent)` : undefined,
@@ -232,7 +232,7 @@ function FinishingRow({ side, t, scaleMax, go }: { side: Side; t: Totals; scaleM
     <>
       <span className="flex min-w-0 items-center gap-2">
         <Crest side={side} size={18} />
-        <span className="hidden truncate text-[13px] font-bold leading-none text-text-primary/85 @xl:inline">{side.short}</span>
+        <span className="hidden truncate text-label-medium text-text-primary/85 @xl:inline">{side.short}</span>
       </span>
       <div className="relative mr-2.5 h-[26px]">
         <div className="absolute inset-x-0 top-[9px] h-2 rounded" style={{ background: ink(0.05) }} />
@@ -259,18 +259,18 @@ function FinishingRow({ side, t, scaleMax, go }: { side: Side; t: Totals; scaleM
       </div>
       {/* Stacked on a phone so the bar keeps its length. */}
       <div className="flex flex-col items-end gap-1 whitespace-nowrap @xl:flex-row @xl:items-center @xl:gap-2">
-        <span className="text-[12px] leading-none text-text-primary/50">
+        <span className="text-body-small text-text-primary/50">
           <span className="@xl:hidden">{t.goals} from {fmt(t.xg)}</span>
           <span className="hidden @xl:inline">Scored {t.goals} from {fmt(t.xg)} xG</span>
         </span>
         <span className="flex items-center gap-1.5">
           {t.ownGoalsFor > 0 && (
-            <span className="rounded-full bg-text-primary/[0.06] px-1.5 py-[3px] font-mono text-[10px] leading-none text-text-primary/55" title="Own goals in their favour, not counted against xG">
+            <span className="rounded-full bg-text-primary/[0.06] px-1.5 py-[3px] text-stat-xs text-text-primary/55" title="Own goals in their favour, not counted against xG">
               +{t.ownGoalsFor} OG
             </span>
           )}
           <span
-            className={`rounded-full px-1.5 py-[3px] font-mono text-[10px] leading-none ${up ? "text-green-400" : "text-red-400"}`}
+            className={`rounded-full px-1.5 py-[3px] text-stat-xs ${up ? "text-green-400" : "text-red-400"}`}
             style={{ background: up ? "rgba(61,190,116,0.14)" : "rgba(229,72,77,0.14)" }}
           >
             {up ? "+" : "−"}
@@ -297,8 +297,8 @@ function Tile({
   return (
     <div className="flex min-w-0 flex-col gap-2.5 rounded-[10px] border border-text-primary/[0.05] bg-text-primary/[0.025] p-3.5">
       <div className="flex flex-col gap-1">
-        <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/40">{label}</span>
-        <span className="text-[12px] leading-[1.3] text-text-primary/35">
+        <span className="whitespace-nowrap text-eyebrow text-text-primary/40">{label}</span>
+        <span className="text-body-small text-text-primary/35">
           <span className="@xl:hidden">{sub.short}</span>
           <span className="hidden @xl:inline">{sub.long}</span>
         </span>
@@ -306,12 +306,12 @@ function Tile({
       <div className="flex items-baseline justify-between gap-2">
         <span className="flex items-center gap-1.5">
           <span className="hidden @xl:block"><Crest side={sides.home} size={14} /></span>
-          <span className="whitespace-nowrap font-mono text-[15px] font-black leading-none @xl:text-[24px]" style={{ color: ink(homeStrong ? 1 : 0.45) }}>
+          <span className="whitespace-nowrap text-stat-small @xl:text-stat-medium" style={{ color: ink(homeStrong ? 1 : 0.45) }}>
             {home.text}
           </span>
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="whitespace-nowrap font-mono text-[15px] font-black leading-none @xl:text-[24px]" style={{ color: ink(awayStrong ? 1 : 0.45) }}>
+          <span className="whitespace-nowrap text-stat-small @xl:text-stat-medium" style={{ color: ink(awayStrong ? 1 : 0.45) }}>
             {away.text}
           </span>
           <span className="hidden @xl:block"><Crest side={sides.away} size={14} /></span>

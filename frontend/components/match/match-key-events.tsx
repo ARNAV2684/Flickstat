@@ -121,7 +121,7 @@ export function MatchKeyEvents({ events, home, away, score, matchweek }: Props) 
     <div className="@container relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] shadow-[inset_0_1px_0_rgba(var(--fs-ink-rgb),0.05)]">
       {/* ── Title ── */}
       <div className="flex min-w-0 flex-col gap-[5px] border-b border-text-primary/[0.05] px-[18px] pb-3.5 pt-[18px]">
-        <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/35 @xl:tracking-[2px]">
+        <span className="truncate text-eyebrow text-text-primary/35">
           <span className="@xl:hidden">{home.short} {score.home}–{score.away} {away.short}</span>
           <span className="hidden @xl:inline">{home.name} {score.home}–{score.away} {away.name}</span>
           {matchweek != null && (
@@ -132,8 +132,8 @@ export function MatchKeyEvents({ events, home, away, score, matchweek }: Props) 
             </>
           )}
         </span>
-        <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Key Events</h2>
-        <p className="text-[12px] leading-[1.3] text-text-primary/40">Every goal, card and substitution, minute by minute</p>
+        <h2 className="text-title-medium text-text-primary/90">Key Events</h2>
+        <p className="text-body-small text-text-primary/40">Every goal, card and substitution, minute by minute</p>
       </div>
 
       {/* ── Filters ── */}
@@ -152,8 +152,8 @@ export function MatchKeyEvents({ events, home, away, score, matchweek }: Props) 
               {f.id === "g" && <span className="h-2 w-2 rounded-full" style={{ background: ink(1), boxShadow: `0 0 0 2px ${ink(0.15)}` }} />}
               {f.id === "c" && <span className="h-2.5 w-[7px] rounded-[1.5px]" style={{ background: YELLOW }} />}
               {f.id === "s" && <SubOnGlyph />}
-              <span className="whitespace-nowrap text-[12px] font-semibold leading-none" style={{ color: on ? ink(1) : ink(0.55) }}>{f.label}</span>
-              <span className="font-mono text-[10px] text-text-primary/35">{f.n}</span>
+              <span className="whitespace-nowrap text-label-small" style={{ color: on ? ink(1) : ink(0.55) }}>{f.label}</span>
+              <span className="text-stat-xs text-text-primary/35">{f.n}</span>
             </button>
           );
         })}
@@ -163,7 +163,7 @@ export function MatchKeyEvents({ events, home, away, score, matchweek }: Props) 
       <div className="flex flex-col gap-1.5 border-b border-text-primary/[0.05] px-3.5 pb-3 pt-3.5 @xl:px-[18px] @xl:pb-3.5 @xl:pt-4">
         <div className="flex items-center justify-between gap-3">
           <TeamLabel side={home} />
-          <span className="font-mono text-[9px] tracking-[1.5px] text-text-primary/30">MATCH FLOW</span>
+          <span className="text-eyebrow text-text-primary/30">MATCH FLOW</span>
         </div>
         <div className="relative h-14">
           <div className="absolute inset-x-0 top-[27px] h-0.5 rounded-sm" style={{ background: ink(0.08) }} />
@@ -198,7 +198,7 @@ export function MatchKeyEvents({ events, home, away, score, matchweek }: Props) 
             );
           })}
         </div>
-        <div className="flex justify-between font-mono text-[9px] tracking-[1px] text-text-primary/30">
+        <div className="flex justify-between text-stat-xs text-text-primary/30">
           <span>0&apos;</span><span>HT</span><span>90&apos;</span>
         </div>
         <TeamLabel side={away} />
@@ -230,7 +230,7 @@ function TeamLabel({ side }: { side: Side }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       {side.badge && <Image src={side.badge} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" />}
-      <span className="truncate text-[12px] font-semibold leading-none" style={{ color: side.colour }}>{side.name}</span>
+      <span className="truncate text-label-small" style={{ color: side.colour }}>{side.name}</span>
     </span>
   );
 }
@@ -257,12 +257,12 @@ function DividerRow({ label, sub }: { label: string; sub: string }) {
     <div className="relative grid grid-cols-[52px_minmax(0,1fr)] items-center py-2.5 @xl:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)]">
       <div className="col-start-1 row-start-1 hidden h-px @xl:block" style={{ background: ink(0.06) }} />
       <div className="col-start-1 row-start-1 flex justify-center @xl:col-start-2">
-        <span className="whitespace-nowrap rounded-full border border-text-primary/10 bg-bg-card px-[9px] py-[5px] font-mono text-[10px] tracking-[1px] text-text-primary/70">
+        <span className="whitespace-nowrap rounded-full border border-text-primary/10 bg-bg-card px-[9px] py-[5px] text-stat-xs text-text-primary/70">
           {label}
         </span>
       </div>
       <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-2 pl-1 @xl:col-start-3 @xl:pl-0">
-        <span className="whitespace-nowrap text-[12px] font-medium leading-none text-text-primary/40">{sub}</span>
+        <span className="whitespace-nowrap text-body-small text-text-primary/40">{sub}</span>
         <span className="h-px flex-1" style={{ background: ink(0.06) }} />
       </div>
     </div>
@@ -290,7 +290,7 @@ function EventRow({
     >
       <div className="col-start-1 row-start-1 flex justify-center pt-1 @xl:col-start-2">
         <span
-          className={`relative min-w-8 whitespace-nowrap rounded-full border px-1.5 py-1 text-center font-mono text-[11px] leading-none ${
+          className={`relative min-w-8 whitespace-nowrap rounded-full border px-1.5 py-1 text-center text-stat-xs ${
             goal ? pillInk : "border-text-primary/10 bg-bg-card text-text-primary/70"
           }`}
           style={goal ? { background: side.colour, borderColor: "transparent" } : undefined}
@@ -342,7 +342,7 @@ function EventItem({ e, side, atHome, on, tagged }: { e: Ev; side: Side; atHome:
           <PlayerName name={e.player_name} slug={e.player_slug} goal={goal} on={on} />
           {e.score && (
             <span
-              className="shrink-0 rounded px-1.5 py-[3px] font-mono text-[11px] font-black leading-none text-text-primary"
+              className="shrink-0 rounded px-1.5 py-[3px] text-stat-xs text-text-primary"
               style={{ background: `color-mix(in srgb, ${side.colour} 22%, transparent)` }}
             >
               {e.score}
@@ -356,7 +356,7 @@ function EventItem({ e, side, atHome, on, tagged }: { e: Ev; side: Side; atHome:
           </div>
         )}
         {note && (
-          <span className="font-mono text-[10px] uppercase leading-none tracking-[1px]" style={{ color: e.is_own_goal ? "rgba(248,113,113,0.8)" : ink(0.35) }}>
+          <span className="text-eyebrow" style={{ color: e.is_own_goal ? "rgba(248,113,113,0.8)" : ink(0.35) }}>
             {note}
           </span>
         )}
@@ -367,8 +367,10 @@ function EventItem({ e, side, atHome, on, tagged }: { e: Ev; side: Side; atHome:
 
 function PlayerName({ name, slug, goal, on, off }: { name: string; slug: string | null; goal?: boolean; on?: boolean; off?: boolean }) {
   const cls = off
-    ? "min-w-0 truncate text-[12px] leading-[1.25] text-text-primary/45"
-    : `min-w-0 truncate text-[13px] leading-[1.25] @xl:text-[13.5px] ${goal ? "font-bold" : "font-semibold"}`;
+    ? "min-w-0 truncate text-body-small text-text-primary/45"
+    : goal
+      ? "min-w-0 truncate text-label-medium"
+      : "min-w-0 truncate text-body-medium";
   const style = off ? undefined : { color: on || goal ? ink(1) : ink(0.82) };
   if (!slug) return <span className={cls} style={style}>{name}</span>;
   return (

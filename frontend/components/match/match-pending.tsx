@@ -129,7 +129,7 @@ export function MatchPending({ kickoffMs, kickoffKnown, kickoffLabel, hasScore, 
             <span className="mp-ping absolute inset-0 rounded-full bg-orange-500" />
             <span className="relative h-1.5 w-1.5 rounded-full bg-orange-500" />
           </span>
-          <span className="truncate font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/55 @xl:tracking-[2px]">
+          <span className="truncate text-eyebrow text-text-primary/55">
             {copy.caption}
             {matchweek != null && (
               <span className="text-text-primary/35">
@@ -140,10 +140,10 @@ export function MatchPending({ kickoffMs, kickoffKnown, kickoffLabel, hasScore, 
             )}
           </span>
         </span>
-        <h2 className="text-balance text-[20px] font-extrabold leading-[1.15] text-text-primary/90 @xl:text-[24px]">
+        <h2 className="text-balance text-title-large text-text-primary/90">
           {copy.title}
         </h2>
-        <p className="max-w-[58ch] text-pretty text-[13px] leading-[1.55] text-text-primary/50 @xl:text-[14px]">
+        <p className="max-w-[58ch] text-pretty text-body-medium text-text-primary/50">
           {copy.body}
         </p>
       </div>
@@ -153,7 +153,7 @@ export function MatchPending({ kickoffMs, kickoffKnown, kickoffLabel, hasScore, 
         {/* The dots are invented, so say so: next to a real score they
             would read as this match's shots. */}
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3 text-[12px] leading-none text-text-primary/55">
+          <div className="flex min-w-0 items-center gap-3 text-label-small text-text-primary/55">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: home.colour }} />
               <span className="truncate">{home.short}</span>
@@ -163,7 +163,7 @@ export function MatchPending({ kickoffMs, kickoffKnown, kickoffLabel, hasScore, 
               <span className="truncate">{away.short}</span>
             </span>
           </div>
-          <span className="shrink-0 font-mono text-[10px] uppercase tracking-[1.2px] text-text-primary/35">Illustration</span>
+          <span className="shrink-0 text-eyebrow text-text-primary/35">Illustration</span>
         </div>
         <PitchScene home={home.colour} away={away.colour} />
       </div>
@@ -171,20 +171,20 @@ export function MatchPending({ kickoffMs, kickoffKnown, kickoffLabel, hasScore, 
       {/* ── Where the match is ── */}
       <div className="relative flex flex-col gap-3 px-[18px] pb-1 pt-[18px] @xl:px-6">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[1.6px] text-text-primary/55">Match status</span>
-          <span className="truncate text-[12px] leading-tight text-text-primary/40 tabular-nums">{meta}</span>
+          <span className="whitespace-nowrap text-eyebrow text-text-primary/55">Match status</span>
+          <span className="truncate text-stat-xs text-text-primary/40">{meta}</span>
         </div>
         <StatusRail progress={state?.progress ?? null} />
       </div>
 
       {/* ── What is coming ── */}
       <div className="relative flex flex-col gap-3 px-[18px] pb-[18px] pt-5 @xl:px-6 @xl:pb-6">
-        <span className="font-mono text-[10px] uppercase tracking-[1.6px] text-text-primary/55">Coming to this page</span>
+        <span className="text-eyebrow text-text-primary/55">Coming to this page</span>
         <ul className="flex flex-wrap gap-1.5">
           {COMING.map((label, i) => (
             <li
               key={label}
-              className="relative overflow-hidden rounded-full border border-text-primary/[0.06] px-2.5 py-[5px] text-[12px] leading-none text-text-primary/55"
+              className="relative overflow-hidden rounded-full border border-text-primary/[0.06] px-2.5 py-[5px] text-body-small text-text-primary/55"
             >
               <span
                 aria-hidden
@@ -248,7 +248,7 @@ function StatusRail({ progress }: { progress: number | null }) {
         {STOPS.map((s, i) => (
           <span
             key={`l-${s.label}`}
-            className={`absolute top-3 font-mono text-[10px] uppercase tracking-[1.2px] text-text-primary/40 ${
+            className={`absolute top-3 text-eyebrow text-text-primary/40 ${
               i === 0 ? "" : i === STOPS.length - 1 ? "-translate-x-full" : "-translate-x-1/2"
             }`}
             style={{ left: `${s.at * 100}%` }}

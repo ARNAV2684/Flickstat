@@ -86,15 +86,15 @@ function GoalRow({
   );
   const tags = (
     <>
-      {goal.is_own_goal && <span className="font-mono text-[10px] font-bold text-red-400/90">OG</span>}
-      {goal.is_penalty && <span className="font-mono text-[10px] text-text-primary/45">pen</span>}
+      {goal.is_own_goal && <span className="text-eyebrow text-red-400/90">OG</span>}
+      {goal.is_penalty && <span className="text-stat-xs text-text-primary/45">pen</span>}
     </>
   );
   const parts = [
-    <span key="n" className="min-w-0 text-[11.5px] font-semibold leading-tight @xl:text-[12.5px]"
+    <span key="n" className="min-w-0 text-label-small"
       style={{ color: on ? ink(1) : ink(0.78) }}>{name}</span>,
     <span key="t" className="flex shrink-0 items-center gap-1">{tags}</span>,
-    <span key="m" className="min-w-6 shrink-0 font-mono text-[10.5px] tabular-nums text-text-primary/40"
+    <span key="m" className="min-w-6 shrink-0 text-stat-xs text-text-primary/40"
       style={{ textAlign: align === "end" ? "right" : "left" }}>{goalMinuteLabel(goal)}</span>,
     <span key="a" className="shrink-0">{avatar}</span>,
   ];
@@ -159,8 +159,8 @@ function GameStateStrip({
   return (
     <div className="col-span-2 mt-3.5 flex flex-col gap-2.5 border-t border-text-primary/[0.05] pt-3.5 @xl:mt-4 @xl:pt-4">
       <div className="flex items-baseline justify-between gap-2.5">
-        <span className="font-mono text-[9px] uppercase tracking-[1.5px] text-text-primary/35">Game state</span>
-        <span className="text-[11px] font-medium leading-tight text-text-primary/55">{ledLine}</span>
+        <span className="text-eyebrow text-text-primary/35">Game state</span>
+        <span className="text-body-small text-text-primary/55">{ledLine}</span>
       </div>
       <div className="relative h-[62px]">
         {model.marks.map((k) => {
@@ -174,8 +174,8 @@ function GameStateStrip({
               className="absolute top-0 z-[2] flex -translate-x-1/2 cursor-pointer flex-col items-center gap-1"
               style={{ left: `${k.pct}%` }}
             >
-              <span className="whitespace-nowrap font-mono text-[9.5px] leading-none transition-colors duration-200"
-                style={{ color: on ? ink(1) : ink(0.45), visibility: k.show || on ? "visible" : "hidden" }}>
+              <span className="whitespace-nowrap text-stat-xs transition-colors duration-200"
+                style={{ fontSize: 9.5, lineHeight: 1, color: on ? ink(1) : ink(0.45), visibility: k.show || on ? "visible" : "hidden" }}>
                 {goalMinuteLabel(k.g)}
               </span>
               <span
@@ -201,8 +201,8 @@ function GameStateStrip({
                 }}
               />
               {s.label && (
-                <span className="absolute top-[50px] -translate-x-1/2 whitespace-nowrap font-mono text-[9.5px] leading-none"
-                  style={{ left: `${((s.left + s.width / 2) / 90) * 100}%`, color: active ? ink(1) : ink(0.45) }}>
+                <span className="absolute top-[50px] -translate-x-1/2 whitespace-nowrap text-stat-xs"
+                  style={{ fontSize: 9.5, lineHeight: 1, left: `${((s.left + s.width / 2) / 90) * 100}%`, color: active ? ink(1) : ink(0.45) }}>
                   {s.label}
                 </span>
               )}
@@ -211,7 +211,7 @@ function GameStateStrip({
         })}
         <div className="absolute left-1/2 top-7 h-5 w-px" style={{ background: ink(0.35) }} />
       </div>
-      <div className="flex justify-between font-mono text-[9px] tracking-[1px] text-text-primary/30">
+      <div className="flex justify-between text-stat-xs text-text-primary/30">
         <span>0&apos;</span><span>HT</span><span>90&apos;</span>
       </div>
     </div>

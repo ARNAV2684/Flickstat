@@ -135,8 +135,8 @@ function TeamFormation({
         {badge && (
           <Image src={badge} alt={teamName} width={20} height={20} className="object-contain" />
         )}
-        <span className="text-[12px] text-text-primary/75 font-semibold">{teamName}</span>
-        <span className="text-[10px] text-text-primary/45 font-mono font-bold">{formation}</span>
+        <span className="text-label-small text-text-primary/75">{teamName}</span>
+        <span className="text-stat-xs text-text-primary/45">{formation}</span>
       </div>
 
       {/* Pitch container */}
@@ -159,7 +159,7 @@ function TeamFormation({
                   >
                     {/* Circle with shirt number */}
                     <div
-                      className={`w-[28px] h-[28px] rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-transform group-hover:scale-110 ${
+                      className={`w-[28px] h-[28px] rounded-full flex items-center justify-center text-stat-xs shrink-0 transition-transform group-hover:scale-110 ${
                         isWhiteColour(colour) ? "text-black/60" : "text-text-primary/90"
                       }`}
                       style={{
@@ -170,7 +170,7 @@ function TeamFormation({
                       {entry.player.shirt_number ?? ""}
                     </div>
                     {/* Name */}
-                    <span className="text-[9.5px] font-medium text-text-primary/60 mt-1 text-center leading-tight truncate w-full group-hover:text-text-primary/85 transition-colors">
+                    <span className="text-label-small text-text-primary/60 mt-1 text-center truncate w-full group-hover:text-text-primary/85 transition-colors">
                       {surname(entry.player.player_name)}
                     </span>
                   </Link>
@@ -213,7 +213,7 @@ export function FormationDisplay({
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-4 relative">
+      <p className="text-eyebrow text-text-primary/35 mb-4 relative">
         Lineups
       </p>
 

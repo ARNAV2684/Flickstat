@@ -81,16 +81,16 @@ export function ShotDetails({
                     crossOrigin="anonymous"
                   />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-[13px] font-extrabold text-text-primary/60">
+                  <span className="flex h-full w-full items-center justify-center text-label-medium text-text-primary/60">
                     {(s.player_name || "?").charAt(0)}
                   </span>
                 )}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-[14px] font-extrabold leading-tight text-text-primary/90">
+                <span className="truncate text-label-medium text-text-primary/90">
                   {s.player_name || "Unknown player"}
                 </span>
-                <span className="truncate text-[12px] text-text-primary/60">
+                <span className="truncate text-body-small text-text-primary/60">
                   {entry.team} · {s.minute}&apos;
                 </span>
               </div>
@@ -98,24 +98,24 @@ export function ShotDetails({
 
             <div className="flex items-center gap-2">
               <Glyph kind={entry.kind} colours={[entry.kind === "own" ? OWN_GOAL_COL : entry.colour]} />
-              <span className="min-w-0 truncate text-[13px] font-extrabold text-text-primary/90">
+              <span className="min-w-0 truncate text-label-medium text-text-primary/90">
                 {outcomeText(entry, gk)}
               </span>
               <div className="flex-1" />
-              <span className="shrink-0 font-mono text-[15px] font-black tabular-nums text-text-primary/90">
+              <span className="shrink-0 text-stat-small text-text-primary/90">
                 {entry.xg.toFixed(2)}
               </span>
-              <span className="shrink-0 text-[12px] text-text-primary/60">xG</span>
+              <span className="shrink-0 text-body-small text-text-primary/60">xG</span>
             </div>
 
             {rows.length > 0 && (
               <dl className="grid grid-cols-2 gap-x-3 gap-y-[7px]">
                 {rows.map((r) => (
                   <div key={r.k} className="flex min-w-0 items-baseline justify-between gap-2">
-                    <dt className="shrink-0 font-mono text-[11px] uppercase tracking-[0.08em] text-text-primary/50">
+                    <dt className="shrink-0 text-eyebrow text-text-primary/50">
                       {r.k}
                     </dt>
-                    <dd className="truncate text-right text-[12px] font-semibold text-text-primary/85">{r.v}</dd>
+                    <dd className="truncate text-right text-label-small text-text-primary/85">{r.v}</dd>
                   </div>
                 ))}
               </dl>
@@ -123,11 +123,11 @@ export function ShotDetails({
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            <span className="text-[14px] font-extrabold text-text-primary/90">
+            <span className="text-label-medium text-text-primary/90">
               <span className="hidden [@media(hover:hover)]:inline">Hover a shot</span>
               <span className="[@media(hover:hover)]:hidden">Tap a shot</span>
             </span>
-            <span className="text-[12px] leading-snug text-text-primary/60">
+            <span className="text-body-small text-text-primary/60">
               Step through every attempt in match order, or pick a team to see only its shots.
             </span>
           </div>
@@ -136,7 +136,7 @@ export function ShotDetails({
 
       <div className="flex items-center justify-between gap-2 border-t pt-2.5" style={{ borderColor: ink(0.06) }}>
         <StepButton dir={-1} disabled={count === 0 || position === 0} onStep={onStep} />
-        <span className="font-mono text-[12px] tabular-nums text-text-primary/60">
+        <span className="text-stat-xs text-text-primary/60">
           {position >= 0 ? `${position + 1} of ${count}` : `${count} ${count === 1 ? "shot" : "shots"}`}
         </span>
         <StepButton dir={1} disabled={count === 0 || position === count - 1} onStep={onStep} />

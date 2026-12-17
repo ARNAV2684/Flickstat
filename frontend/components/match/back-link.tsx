@@ -44,7 +44,7 @@ export function BackLink({
         className ??
         (variant === "icon"
           ? "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-text-primary/[0.06] bg-greys-950/40 text-text-primary/65 transition-colors hover:bg-greys-950/60 hover:text-text-primary"
-          : "inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-orange-500 transition-colors")
+          : "inline-flex items-center gap-1 text-text-muted text-label-medium mb-4 hover:text-orange-500 transition-colors")
       }
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">

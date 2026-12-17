@@ -38,7 +38,7 @@ function FormTiles({ form }: { form: string }) {
         return (
           <span
             key={i}
-            className="w-[18px] h-[18px] rounded-[4px] flex items-center justify-center text-[9px] font-black text-text-primary/90"
+            className="w-[18px] h-[18px] rounded-[4px] flex items-center justify-center text-label-small text-text-primary/90"
             style={{ background: bg }}
           >
             {ch}
@@ -66,17 +66,17 @@ function ComparisonRow({
   return (
     <div className="flex items-center py-1.5">
       <span
-        className={`flex-1 text-right font-mono text-[13px] font-bold tabular-nums ${
+        className={`flex-1 text-right text-stat-xs ${
           homeHighlight ? "text-text-primary/80" : "text-text-primary/45"
         }`}
       >
         {homeVal}
       </span>
-      <span className="w-[100px] text-center text-[9px] uppercase tracking-[1.5px] text-text-primary/20 font-semibold">
+      <span className="w-[100px] text-center text-eyebrow text-text-primary/20">
         {label}
       </span>
       <span
-        className={`flex-1 text-left font-mono text-[13px] font-bold tabular-nums ${
+        className={`flex-1 text-left text-stat-xs ${
           awayHighlight ? "text-text-primary/80" : "text-text-primary/45"
         }`}
       >
@@ -118,7 +118,7 @@ function PlayerCard({
           />
         ) : (
           <span
-            className="flex items-center justify-center w-full h-full font-mono text-sm font-bold"
+            className="flex items-center justify-center w-full h-full text-stat-small"
             style={{ color: `${teamColour}60` }}
           >
             {player.name.charAt(0)}
@@ -126,12 +126,12 @@ function PlayerCard({
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[12px] font-bold text-text-primary/70 truncate">{player.name}</p>
-        <p className="text-[10px] text-text-primary/25">{player.position ?? "Player"}</p>
+        <p className="text-label-small text-text-primary/70 truncate">{player.name}</p>
+        <p className="text-body-small text-text-primary/25">{player.position ?? "Player"}</p>
       </div>
       <div className="text-right shrink-0">
-        <p className="text-[16px] font-black text-text-primary/80 tabular-nums">{stat}</p>
-        <p className="text-[8px] uppercase tracking-wider text-text-primary/20 font-semibold">{statLabel}</p>
+        <p className="text-stat-small text-text-primary/80">{stat}</p>
+        <p className="text-eyebrow text-text-primary/20">{statLabel}</p>
       </div>
     </div>
   );
@@ -184,7 +184,7 @@ export function MatchPreview({
         <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
           <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-3 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
+            <p className="text-eyebrow text-text-primary/[0.13] mb-3">
               Recent Form
             </p>
             <div className="flex items-center justify-between">
@@ -210,7 +210,7 @@ export function MatchPreview({
         <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
           <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-3 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-2">
+            <p className="text-eyebrow text-text-primary/[0.13] mb-2">
               Season Comparison
             </p>
 
@@ -220,10 +220,10 @@ export function MatchPreview({
                 {homeBadge && (
                   <Image src={homeBadge} alt="" width={20} height={20} className="object-contain" />
                 )}
-                <span className="text-[11px] font-bold text-text-primary/50">{homeTeam}</span>
+                <span className="text-label-small text-text-primary/50">{homeTeam}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-text-primary/50">{awayTeam}</span>
+                <span className="text-label-small text-text-primary/50">{awayTeam}</span>
                 {awayBadge && (
                   <Image src={awayBadge} alt="" width={20} height={20} className="object-contain" />
                 )}
@@ -283,10 +283,10 @@ export function MatchPreview({
         <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
           <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-4 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
+            <p className="text-eyebrow text-text-primary/[0.13] mb-3">
               Expected Lineups
             </p>
-            <p className="text-[10px] text-text-primary/20 -mt-1.5 mb-4">
+            <p className="text-body-small text-text-primary/20 -mt-1.5 mb-4">
               Based on each team&apos;s most recent starting XI
             </p>
 
@@ -298,8 +298,8 @@ export function MatchPreview({
                     {homeBadge && (
                       <Image src={homeBadge} alt="" width={20} height={20} className="object-contain" />
                     )}
-                    <span className="text-[12px] font-bold text-text-primary/60">{homeTeam}</span>
-                    <span className="font-mono text-[10px] text-text-primary/25">{homeFormation.formation}</span>
+                    <span className="text-label-small text-text-primary/60">{homeTeam}</span>
+                    <span className="text-stat-xs text-text-primary/25">{homeFormation.formation}</span>
                   </div>
                   <FormationPitch
                     formation={homeFormation.formation}
@@ -316,8 +316,8 @@ export function MatchPreview({
                     {awayBadge && (
                       <Image src={awayBadge} alt="" width={20} height={20} className="object-contain" />
                     )}
-                    <span className="text-[12px] font-bold text-text-primary/60">{awayTeam}</span>
-                    <span className="font-mono text-[10px] text-text-primary/25">{awayFormation.formation}</span>
+                    <span className="text-label-small text-text-primary/60">{awayTeam}</span>
+                    <span className="text-stat-xs text-text-primary/25">{awayFormation.formation}</span>
                   </div>
                   <FormationPitch
                     formation={awayFormation.formation}
@@ -336,7 +336,7 @@ export function MatchPreview({
         <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
           <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
           <div className="px-4 pt-4 pb-2 relative">
-            <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
+            <p className="text-eyebrow text-text-primary/[0.13] mb-3">
               Players to Watch
             </p>
 
