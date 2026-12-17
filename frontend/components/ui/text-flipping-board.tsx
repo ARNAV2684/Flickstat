@@ -123,7 +123,7 @@ const FlapCell = React.memo(function FlapCell({
   const showPrev = prev === " " ? "\u00A0" : prev;
 
   const textCx =
-    "absolute inset-x-0 flex select-none items-center justify-center font-mono font-bold tracking-wide";
+    "absolute inset-x-0 flex select-none items-center justify-center text-stat-large";
   const topBg = accent?.top ?? "bg-neutral-200/80 dark:bg-neutral-900";
   const bottomBg = accent?.bottom ?? "bg-neutral-200/80 dark:bg-neutral-900";
   const textColor = accent?.text ?? "text-neutral-800 dark:text-white";

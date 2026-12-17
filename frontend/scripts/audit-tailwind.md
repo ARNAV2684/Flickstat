@@ -5,15 +5,15 @@
 | `app` | 600 | 38 | Pending |
 | `components` | 10 | 1 | Pending |
 | `components/account` | 11 | 2 | Complete |
-| `components/admin` | 56 | 4 | Pending |
-| `components/auth` | 48 | 3 | Pending |
+| `components/admin` | 32 | 4 | Complete |
+| `components/auth` | 26 | 3 | Complete |
 | `components/cards` | 53 | 5 | Pending |
 | `components/compare` | 287 | 14 | Pending |
 | `components/fantasy` | 899 | 44 | Pending |
 | `components/home` | 643 | 22 | Pending |
 | `components/kokonutui` | 0 | 0 | Pending |
 | `components/layout` | 97 | 9 | Pending |
-| `components/leagues` | 14 | 1 | Pending |
+| `components/leagues` | 5 | 1 | Complete |
 | `components/match` | 1054 | 24 | Pending |
 | `components/motion-primitives` | 0 | 0 | Pending |
 | `components/player` | 1257 | 35 | Pending |
@@ -21,11 +21,11 @@
 | `components/search` | 48 | 7 | Pending |
 | `components/team` | 1096 | 22 | Pending |
 | `components/ucl` | 141 | 10 | Pending |
-| `components/ui` | 10 | 3 | Pending |
+| `components/ui` | 5 | 3 | Complete |
 | `components/wc` | 1219 | 64 | Pending |
 | `lib` | 0 | 0 | Pending |
 
-Total typography occurrences: 7683
+Total typography occurrences: 7623
 Total files affected: 314
 Dynamic patterns flagged: 108
 

@@ -38,12 +38,11 @@ const geistMono = Geist_Mono({
    variable fonts, so one file covers every weight the presets use (Space
    Grotesk 600–700, DM Sans 400–700).
 
-   The account UI uses DM Sans. Keep Space Grotesk on demand until a production component uses a display preset. */
+   The login prompt uses Space Grotesk for headings and DM Sans for its form. */
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-space-grotesk",
   display: "swap",
-  preload: false,
 });
 
 const dmSans = DM_Sans({
