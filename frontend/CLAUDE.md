@@ -64,7 +64,10 @@ low-opacity gradient washes (`${colour}0c`).
 
 **Hard rules:**
 - **No tiny text.** EPL had sub-12px text that's hard to read. Keep data/content
-  ≥12px; reserve 11px only for decorative mono micro-labels.
+  ≥12px. The one exception is the `text-eyebrow` preset (Geist Mono 10px/14px,
+  600, uppercase, 0.12em tracking — `app/globals.css`), for section, competition
+  and metric labels: weight, caps and tracking keep it legible at that size, so
+  it may carry meaning. Use the preset rather than hand-rolling a 10–11px label.
 - **Dark nation colours must be lifted for legibility** on the dark bg. Use
   `lightenIfVisible()` from `lib/utils/match-colors.ts` (preserves hue; e.g. USA
   navy `#1F2742` → legible navy). Czechia/Haiti etc. have null colour → neutral

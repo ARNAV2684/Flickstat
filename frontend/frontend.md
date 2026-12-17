@@ -983,7 +983,7 @@ which runs in dev only and returns 404 in production.
 | Body | Geist 13–14 px, ink 45–70% for secondary copy |
 | Footer source credit | Mono 8 px uppercase, letter-spacing 1.5 px, ink 8% (decorative) |
 
-**House rule:** no tiny text. Content is at least 12 px; 11 px is reserved for decorative mono micro-labels. The code breaks this rule in places, so don't treat those places as precedent.
+**House rule:** no tiny text. Content is at least 12 px. The one exception is the `text-eyebrow` preset (Geist Mono 10 px/14 px, 600, uppercase, 0.12em tracking) for section, competition and metric labels; its weight, caps and tracking keep it legible, so it may carry meaning. Use the preset rather than hand-rolling a 10–11 px label. The code breaks this rule in places, so don't treat those places as precedent.
 
 ### Character of the type
 
