@@ -38,12 +38,12 @@ export function SaveMapMobile(props: SaveMapModelInput & { playerName: string })
       >
         <div className="flex flex-col gap-0.5 min-w-0">
           <span
-            className="text-[14px] font-extrabold leading-none truncate"
+            className="text-title-xs truncate"
             style={{ color: "rgba(var(--fs-ink-rgb),0.92)" }}
           >
             {props.playerName}
           </span>
-          <span className="text-[12px] truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
+          <span className="text-body-small truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
             Save map · {meta}
           </span>
         </div>
@@ -62,17 +62,17 @@ export function SaveMapMobile(props: SaveMapModelInput & { playerName: string })
           title={summary.preventedTitle}
         >
           <span
-            className="font-mono font-black text-[26px] leading-none tabular-nums"
+            className="text-stat-large"
             style={{ color: accent }}
           >
             {summary.saves}
           </span>
           <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-[12px]" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
+            <span className="text-body-small" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
               {summary.saveWord} {summary.faced} on target
             </span>
             <span
-              className="font-mono font-extrabold text-[14px] tabular-nums"
+              className="text-stat-small"
               style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}
             >
               {summary.savePct}% saved
@@ -84,13 +84,13 @@ export function SaveMapMobile(props: SaveMapModelInput & { playerName: string })
             style={{ background: "rgba(0,0,0,0.3)" }}
           >
             <span
-              className="font-mono font-extrabold text-[14px] leading-none tabular-nums"
+              className="text-stat-small"
               style={{ color: summary.preventedColour }}
             >
               {summary.preventedLabel}
             </span>
             <span
-              className="font-mono text-[10px] uppercase tracking-[0.06em] whitespace-nowrap"
+              className="text-eyebrow whitespace-nowrap"
               style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}
             >
               vs {summary.preventedBase}
@@ -109,13 +109,13 @@ export function SaveMapMobile(props: SaveMapModelInput & { playerName: string })
               }}
             >
               <span
-                className="font-mono font-black text-[15px] leading-none tabular-nums"
+                className="text-stat-small"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.86)" }}
               >
                 {h.v}
               </span>
               <span
-                className="font-mono text-[10px] uppercase tracking-[0.06em] whitespace-nowrap"
+                className="text-eyebrow whitespace-nowrap"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.3)" }}
               >
                 {h.k}
@@ -159,7 +159,7 @@ export function SaveMapMobile(props: SaveMapModelInput & { playerName: string })
         <div className="pb-3 flex flex-col gap-2">
           <div className="px-3.5 flex items-center gap-2">
             <span
-              className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+              className="text-eyebrow"
               style={{ color: "rgba(var(--fs-ink-rgb),0.25)" }}
             >
               Tap to view a single match
@@ -174,7 +174,7 @@ export function SaveMapMobile(props: SaveMapModelInput & { playerName: string })
       )}
 
       {list.length === 0 && (
-        <p className="px-3.5 pb-3 text-[12px]" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
+        <p className="px-3.5 pb-3 text-body-small" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
           No shots faced in this selection.
         </p>
       )}
@@ -185,7 +185,7 @@ export function SaveMapMobile(props: SaveMapModelInput & { playerName: string })
         style={{ borderTop: "1px solid rgba(var(--fs-ink-rgb),0.05)" }}
       >
         <span
-          className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
+          className="text-eyebrow"
           style={{ color: "rgba(var(--fs-ink-rgb),0.3)" }}
         >
           Shots faced by zone · saved/faced

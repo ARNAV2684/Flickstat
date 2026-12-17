@@ -58,13 +58,13 @@ export function FplFixtureRun({ fixtures }: { fixtures: FplPillFixture[] }) {
               key={`${f.eventId}-${f.opponentShort ?? "blank"}-${i}`}
               className={`flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${difficultyStyle(f.difficulty)}`}
             >
-              <span aria-hidden="true" className="font-mono text-[11px] font-semibold leading-none opacity-70">
+              <span aria-hidden="true" className="text-stat-xs leading-none opacity-70">
                 GW{f.eventId}
               </span>
-              <span aria-hidden="true" className="mt-1 font-mono text-[15px] font-bold leading-none tracking-[0.02em]">
+              <span aria-hidden="true" className="mt-1 text-stat-small leading-none">
                 {blank ? "—" : opp}
               </span>
-              <span aria-hidden="true" className="mt-1 font-mono text-[11px] font-semibold leading-none opacity-70">
+              <span aria-hidden="true" className="mt-1 text-stat-xs leading-none opacity-70">
                 {blank ? "Blank" : f.isHome ? "H" : "A"}
               </span>
               <span className="sr-only">{text}</span>

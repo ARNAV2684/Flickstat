@@ -572,7 +572,7 @@ export function TouchHeatmap({
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Heatmap
       </h2>
       <div
@@ -598,10 +598,10 @@ export function TouchHeatmap({
         {/* Header */}
         <div className="relative flex justify-between items-start mb-3">
           <div>
-            <p className="text-[#e8e8e8] text-[15px] font-medium">
+            <p className="text-[#e8e8e8] text-title-xs">
               {playerName}
             </p>
-            <p className="text-white/25 text-xs mt-0.5">
+            <p className="text-white/25 text-body-small mt-0.5">
               {(() => {
                 const m = matchSelection !== "all" ? matchOptions.find((mo) => mo.key === matchSelection) : null;
                 return m
@@ -612,22 +612,22 @@ export function TouchHeatmap({
           </div>
           <div className="flex gap-4">
             <div className="text-center">
-              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
+              <p className="text-[#e8e8e8] text-stat-small">
                 {stats.total}
               </p>
-              <p className="text-white/25 text-[12px]">{FILTER_STAT_LABEL[activeFilter]}</p>
+              <p className="text-white/25 text-body-small">{FILTER_STAT_LABEL[activeFilter]}</p>
             </div>
             <div className="text-center">
-              <p className="text-[#e8e8e8] text-lg font-medium">
+              <p className="text-[#e8e8e8] text-stat-small">
                 {stats.mainZone}
               </p>
-              <p className="text-white/25 text-[12px]">main zone</p>
+              <p className="text-white/25 text-body-small">main zone</p>
             </div>
             <div className="text-center">
-              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
+              <p className="text-[#e8e8e8] text-stat-small">
                 {stats.attPct}%
               </p>
-              <p className="text-white/25 text-[12px]">att. half</p>
+              <p className="text-white/25 text-body-small">att. half</p>
             </div>
           </div>
         </div>
@@ -697,7 +697,7 @@ export function TouchHeatmap({
             <button
               key={f.key}
               onClick={() => handleFilterChange(f.key)}
-              className={`shrink-0 px-3 py-1 rounded-full text-[12px] border transition-all ${
+              className={`shrink-0 px-3 py-1 rounded-full text-label-small border transition-all ${
                 activeFilter === f.key
                   ? "bg-white/[0.07] border-white/20 text-white/70"
                   : "bg-transparent border-white/[0.08] text-white/25"
@@ -728,44 +728,44 @@ export function TouchHeatmap({
         {/* Info bar — glass style, shows on tap */}
         {selectedTouch && (
           <div className="relative mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
-            <p className="text-white/80 text-[13px] font-medium mb-1.5">
+            <p className="text-white/80 text-label-medium mb-1.5">
               {selectedTouch.event_type} · {selectedTouch.minute}&apos;
             </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Action</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">Action</span>
+                <span className="text-white/60 text-label-small">
                   {selectedTouch.event_type}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Minute</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">Minute</span>
+                <span className="text-white/60 text-label-small">
                   {selectedTouch.minute}&apos;
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Zone</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">Zone</span>
+                <span className="text-white/60 text-label-small">
                   {classifyZone(selectedTouch.x, selectedTouch.y).full}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Outcome</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">Outcome</span>
+                <span className="text-white/60 text-label-small">
                   {selectedTouch.outcome ?? "—"}
                 </span>
               </div>
               {selectedTouch.is_key_pass && (
                 <div className="flex justify-between col-span-2">
-                  <span className="text-white/25 text-xs">Key pass</span>
-                  <span className="text-[#f5a93c] text-xs font-medium">Yes</span>
+                  <span className="text-white/25 text-body-small">Key pass</span>
+                  <span className="text-[#f5a93c] text-label-small">Yes</span>
                 </div>
               )}
               {selectedTouch.is_progressive && (
                 <div className="flex justify-between col-span-2">
-                  <span className="text-white/25 text-xs">Progressive</span>
-                  <span className="text-[#f5a93c] text-xs font-medium">Yes</span>
+                  <span className="text-white/25 text-body-small">Progressive</span>
+                  <span className="text-[#f5a93c] text-label-small">Yes</span>
                 </div>
               )}
             </div>
@@ -775,7 +775,7 @@ export function TouchHeatmap({
         {/* Footer: legend + direction */}
         <div className="relative flex items-center justify-between mt-3 flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-white/30 text-[12px]">Low</span>
+            <span className="text-white/30 text-label-small">Low</span>
             <div
               className="w-[100px] h-2.5 rounded-full border border-white/[0.08]"
               style={{
@@ -783,9 +783,9 @@ export function TouchHeatmap({
                   "linear-gradient(to right, rgba(30,60,20,0.4), rgba(170,200,40,0.7), rgba(235,220,55,0.85), rgba(245,170,45,0.9), rgba(235,90,35,0.95), rgb(195,25,25))",
               }}
             />
-            <span className="text-white/30 text-[12px]">High</span>
+            <span className="text-white/30 text-label-small">High</span>
           </div>
-          <div className="flex items-center gap-1.5 text-white/25 text-[12px]">
+          <div className="flex items-center gap-1.5 text-white/25 text-label-small">
             <span>Attack</span>
             <div className="flex items-center gap-0.5">
               <div className="w-8 h-[1.5px] bg-white/20" />

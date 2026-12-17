@@ -135,7 +135,7 @@ export function GkSweeperMap({
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Sweeper Actions
       </h2>
       <div
@@ -145,8 +145,8 @@ export function GkSweeperMap({
         {/* Header */}
         <div className="flex justify-between items-start mb-3">
           <div>
-            <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-            <p className="text-white/20 text-xs mt-0.5">
+            <p className="text-[#e8e8e8] text-title-xs">{playerName}</p>
+            <p className="text-white/20 text-body-small mt-0.5">
               {matchSelection !== "all" && (() => {
                 const m = matchOptions.find((mo) => mo.key === matchSelection);
                 return m ? `vs ${m.opponent}${neutralVenue ? "" : ` (${m.venue})`} · ${m.dateLabel}` : null;
@@ -154,8 +154,8 @@ export function GkSweeperMap({
             </p>
           </div>
           <div className="text-center">
-            <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">{filteredSweepers.length}</p>
-            <p className="text-white/25 text-[12px]">sweeper actions</p>
+            <p className="text-[#e8e8e8] text-stat-small">{filteredSweepers.length}</p>
+            <p className="text-white/25 text-body-small">sweeper actions</p>
           </div>
         </div>
 
@@ -267,19 +267,19 @@ export function GkSweeperMap({
         {/* Info bar (on tap) */}
         {selectedSweeper && (
           <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
-            <p className="text-white/80 text-[13px] font-medium mb-1.5">
+            <p className="text-white/80 text-label-medium mb-1.5">
               Sweeper · {selectedSweeper.minute}&apos;
             </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Zone</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">Zone</span>
+                <span className="text-white/60 text-label-small">
                   {classifySweeperZone(selectedSweeper.x)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Outcome</span>
-                <span className={`text-xs font-medium ${selectedSweeper.outcome === "Successful" ? "text-emerald-400/70" : "text-red-400/60"}`}>
+                <span className="text-white/25 text-body-small">Outcome</span>
+                <span className={`text-label-small ${selectedSweeper.outcome === "Successful" ? "text-emerald-400/70" : "text-red-400/60"}`}>
                   {selectedSweeper.outcome === "Successful" ? "Won" : "Lost"}
                 </span>
               </div>

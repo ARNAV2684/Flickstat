@@ -116,11 +116,11 @@ export function SaveReader({
               border: "1.5px solid rgba(var(--fs-ink-rgb),0.2)",
             }}
           />
-          <span className="text-[13px] font-extrabold" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
+          <span className="text-label-medium" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
             {emptyTitle}
           </span>
         </div>
-        <span className="text-[12px]" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
+        <span className="text-body-small" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
           See who shot, from where, and how big the chance was.
         </span>
       </div>
@@ -153,11 +153,11 @@ export function SaveReader({
           className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ background: saveFill(o, accent), border: `1.5px solid ${saveStroke(o)}` }}
         />
-        <span className="text-[13px] font-extrabold" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
+        <span className="text-label-medium" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
           {saved ? "Saved" : "Conceded"}
         </span>
         <div className="flex-1" />
-        <span className="font-mono text-[11px] tabular-nums" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
+        <span className="text-stat-xs" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
           {shot.minute}&apos;
         </span>
       </div>
@@ -166,7 +166,7 @@ export function SaveReader({
           the shooter's team on a keeper's map. */}
       <div className="flex flex-col gap-1 min-w-0">
         <span
-          className="font-mono text-[10px] uppercase tracking-[0.1em]"
+          className="text-eyebrow"
           style={{ color: "rgba(var(--fs-ink-rgb),0.28)" }}
         >
           Shot by
@@ -186,18 +186,18 @@ export function SaveReader({
           {shot.shooter_href ? (
             <Link
               href={shot.shooter_href}
-              className="text-[14px] font-bold truncate hover:underline underline-offset-2"
+              className="text-label-medium truncate hover:underline underline-offset-2"
               style={{ color: "rgba(var(--fs-ink-rgb),0.92)" }}
             >
               {shooter}
             </Link>
           ) : (
-            <span className="text-[14px] font-bold truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.92)" }}>
+            <span className="text-label-medium truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.92)" }}>
               {shooter}
             </span>
           )}
         </div>
-        <span className="text-[12px] truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
+        <span className="text-body-small truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
           {match
             ? `vs ${match.opponent}${neutralVenue ? "" : ` (${match.venue})`} · ${match.dateLabel}`
             : `${shot.home_team} v ${shot.away_team}`}
@@ -208,13 +208,13 @@ export function SaveReader({
         {rows.map((r) => (
           <div key={r.k} className="flex items-baseline justify-between gap-2">
             <span
-              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+              className="text-eyebrow"
               style={{ color: "rgba(var(--fs-ink-rgb),0.28)" }}
             >
               {r.k}
             </span>
             <span
-              className="text-[12px] font-semibold text-right truncate"
+              className="text-label-small text-right truncate"
               style={{ color: "rgba(var(--fs-ink-rgb),0.8)" }}
             >
               {r.v}
@@ -249,7 +249,7 @@ export function SaveZoneRows({ model }: { model: SaveMapModel }) {
             onClick={() => setPinnedZone(pinnedZone === z.zone ? null : z.zone)}
           >
             <span
-              className="text-[12px] font-semibold truncate"
+              className="text-label-small truncate"
               style={{ color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.62)" }}
             >
               {z.zone}
@@ -265,7 +265,7 @@ export function SaveZoneRows({ model }: { model: SaveMapModel }) {
               />
             </div>
             <span
-              className="font-mono text-[11px] text-right tabular-nums"
+              className="text-stat-xs text-right"
               style={{ color: "rgba(var(--fs-ink-rgb),0.5)" }}
             >
               <span style={{ color: z.saved > 0 ? GOOD_COL : "rgba(var(--fs-ink-rgb),0.28)" }}>{z.saved}</span>
@@ -304,13 +304,13 @@ export function SaveOutcomeLegend({ model, chip }: { model: SaveMapModel; chip: 
             />
             <span className="flex items-baseline gap-1.5">
               <span
-                className="font-mono text-[12px] uppercase tracking-[0.08em]"
+                className="text-label-small"
                 style={{ color: on ? "rgba(var(--fs-ink-rgb),0.8)" : "rgba(var(--fs-ink-rgb),0.4)" }}
               >
                 {l.label}
               </span>
               <span
-                className="font-mono font-extrabold text-[10px] tabular-nums"
+                className="text-eyebrow"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.55)" }}
               >
                 {l.n}
@@ -339,7 +339,7 @@ export function SaveFilterPills({ model }: { model: SaveMapModel }) {
               setFilter(f);
               clearSelection();
             }}
-            className="shrink-0 font-mono text-[12px] font-bold uppercase tracking-[0.12em] px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap"
+            className="shrink-0 text-label-small px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap"
             style={{
               color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.35)",
               background: on ? "rgba(var(--fs-ink-rgb),0.1)" : "transparent",

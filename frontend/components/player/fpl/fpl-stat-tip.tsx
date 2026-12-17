@@ -145,14 +145,14 @@ function Bubble({
         <div className="overflow-hidden rounded-[10px] border border-(--league-hairline) bg-greys-900 shadow-xl shadow-greys-950/60">
           <div className="h-0.5 w-full" style={{ background: "var(--league-gradient)" }} />
           <div className="px-3 pb-3 pt-2.5">
-            <p className="m-0 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60">
+            <p className="m-0 text-eyebrow text-text-primary/60">
               {tip.term}
             </p>
-            <p className="m-0 mt-1 text-[13px] leading-snug text-text-primary/90">
+            <p className="m-0 mt-1 text-body-small text-text-primary/90">
               {tip.body}
             </p>
             {tip.note && (
-              <p className="m-0 mt-2 border-t border-text-primary/10 pt-2 text-[12px] leading-snug text-text-primary/65">
+              <p className="m-0 mt-2 border-t border-text-primary/10 pt-2 text-body-small text-text-primary/65">
                 {tip.note}
               </p>
             )}

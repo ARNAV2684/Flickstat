@@ -94,7 +94,7 @@ export function PositionCard({
 
   return (
     <div className={className}>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Position
       </h2>
       <div
@@ -106,10 +106,10 @@ export function PositionCard({
           <div className="flex-1 min-w-0">
             {primary && (
               <>
-                <p className="text-white/30 text-[11px] font-mono uppercase tracking-wider font-semibold">
+                <p className="text-white/30 text-eyebrow">
                   Primary
                 </p>
-                <p className="text-[#e8e8e8] text-[13px] font-medium mt-1">
+                <p className="text-[#e8e8e8] text-label-medium mt-1">
                   {POSITION_SLOT_LABEL[primary]}
                 </p>
               </>
@@ -118,13 +118,13 @@ export function PositionCard({
             {others.length > 0 && (
               <>
                 <p
-                  className={`text-white/22 text-[11px] font-mono uppercase tracking-wider font-semibold ${
+                  className={`text-white/22 text-eyebrow ${
                     primary ? "mt-4" : ""
                   }`}
                 >
                   Others
                 </p>
-                <p className="text-white/55 text-[13px] leading-relaxed mt-1">
+                <p className="text-white/55 text-body-medium mt-1">
                   {others.map((slot) => POSITION_SLOT_LABEL[slot]).join(", ")}
                 </p>
               </>

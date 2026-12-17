@@ -111,7 +111,7 @@ export function HeatmapZones(props: HeatmapZonesProps) {
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">Heatmap</h2>
+      <h2 className="text-eyebrow text-text-muted mb-3">Heatmap</h2>
 
       <div
         className="rounded-[var(--radius-card)] overflow-hidden relative"
@@ -154,10 +154,10 @@ function Header({ m, playerName }: { m: HeatmapModel; playerName: string }) {
       style={{ borderBottom: rule }}
     >
       <div className="flex flex-col gap-1 min-w-0">
-        <span className="text-[17px] font-extrabold leading-[1.1] truncate" style={{ color: ink(0.92) }}>
+        <span className="text-title-small truncate" style={{ color: ink(0.92) }}>
           {playerName}
         </span>
-        <span className="text-[11px] leading-[1.3]" style={{ color: ink(0.35) }}>
+        <span className="text-body-small" style={{ color: ink(0.35) }}>
           {m.meta}
         </span>
       </div>
@@ -165,10 +165,10 @@ function Header({ m, playerName }: { m: HeatmapModel; playerName: string }) {
       <div className="flex gap-[22px]">
         {m.stats.map((h) => (
           <div key={h.k} className="flex flex-col items-start lg:items-end gap-[3px]">
-            <span className="font-mono font-black text-[19px] leading-none tabular-nums" style={{ color: ink(0.88) }}>
+            <span className="text-stat-small" style={{ color: ink(0.88) }}>
               {h.v}
             </span>
-            <span className="font-mono text-[10px] tracking-[1.2px] uppercase" style={{ color: ink(0.3) }}>
+            <span className="text-eyebrow" style={{ color: ink(0.3) }}>
               {h.k}
             </span>
           </div>
@@ -198,11 +198,11 @@ function Filters({ m }: { m: HeatmapModel }) {
             >
               {/* Label and count share a baseline — centred boxes left the
                   10px mono digits riding above the 12px label. The label's
-                  15px line keeps the pill the height it was. */}
-              <span className="text-[12px] font-semibold leading-[15px] whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.45) }}>
+                  16px line sets the pill's height. */}
+              <span className="text-label-small whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.45) }}>
                 {f.label}
               </span>
-              <span className="font-mono text-[10px] font-extrabold leading-none" style={{ color: on ? ink(0.6) : ink(0.25) }}>
+              <span className="text-eyebrow" style={{ color: on ? ink(0.6) : ink(0.25) }}>
                 {f.n}
               </span>
             </button>
@@ -220,7 +220,7 @@ function Filters({ m }: { m: HeatmapModel }) {
               className="shrink-0 flex items-center px-2.5 py-1.5 rounded-full transition-all duration-300"
               style={chip(m.matchSel === "all")}
             >
-              <span className="text-[12px] font-semibold leading-none whitespace-nowrap" style={{ color: m.matchSel === "all" ? ink(1) : ink(0.5) }}>
+              <span className="text-label-small whitespace-nowrap" style={{ color: m.matchSel === "all" ? ink(1) : ink(0.5) }}>
                 All matches
               </span>
             </button>
@@ -241,11 +241,11 @@ function Filters({ m }: { m: HeatmapModel }) {
                   ) : (
                     <span className="w-5 h-5 rounded-full shrink-0" style={{ background: ink(0.1) }} />
                   )}
-                  <span className="text-[12px] font-semibold leading-none whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
+                  <span className="text-label-small whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
                     {o.opponentShort}
                   </span>
                   {!m.neutralVenue && <VenueIcon venue={o.venue} on={on} size={16} />}
-                  <span className="font-mono text-[10px] whitespace-nowrap" style={{ color: ink(0.3) }}>
+                  <span className="text-eyebrow whitespace-nowrap" style={{ color: ink(0.3) }}>
                     {o.dateLabel}
                   </span>
                 </button>
@@ -394,7 +394,7 @@ function Pitch({
               )}
               {hv && !z && (
                 <span
-                  className="hidden lg:block absolute -translate-x-1/2 whitespace-nowrap rounded-full px-[11px] py-[5px] text-[10.5px] font-semibold leading-none text-white"
+                  className="hidden lg:block absolute -translate-x-1/2 whitespace-nowrap rounded-full px-[11px] py-[5px] text-label-small text-white"
                   style={{
                     left: `${((x + CELL_W / 2) / VB_W) * 100}%`,
                     top: `${((y + CELL_H - 32) / VB_H) * 100}%`,
@@ -420,22 +420,22 @@ function Legend({ m }: { m: HeatmapModel }) {
   const open = m.zSel !== null;
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-1">
-      <span className="text-[10.5px] font-medium leading-none" style={{ color: ink(0.4) }}>Low</span>
+      <span className="text-label-small" style={{ color: ink(0.4) }}>Low</span>
       <span
         className="w-[70px] h-1.5 rounded-full"
         style={{ background: "linear-gradient(90deg,#2e8b3a,#8cc63f,#e6e236,#f39c1e,#e0201b)" }}
       />
-      <span className="text-[10.5px] font-medium leading-none" style={{ color: ink(0.4) }}>High</span>
+      <span className="text-label-small" style={{ color: ink(0.4) }}>High</span>
       <span className="hidden lg:block w-px h-3" style={{ background: ink(0.1) }} />
       {/* On a phone the hint wraps to its own line under the legend. */}
-      <span className="order-last basis-full lg:order-none lg:basis-auto text-[10.5px] font-medium leading-[1.3]" style={{ color: ink(0.5) }}>
+      <span className="order-last basis-full lg:order-none lg:basis-auto text-body-small" style={{ color: ink(0.5) }}>
         <span className="lg:hidden">{open ? "Tap a dot to see that touch" : "Tap a zone to see its touches"}</span>
         <span className="hidden lg:inline">
           {open ? "Click a dot or a row to open that touch" : "Hover a zone · click to list its touches"}
         </span>
       </span>
       <div className="flex-1" />
-      <span className="flex-none font-mono text-[12px] tracking-[1.2px] uppercase whitespace-nowrap" style={{ color: ink(0.25) }}>
+      <span className="flex-none text-eyebrow whitespace-nowrap" style={{ color: ink(0.25) }}>
         Attack ▸
       </span>
     </div>
@@ -448,10 +448,10 @@ function BusiestZones({ m }: { m: HeatmapModel }) {
   const lead = m.top[0]?.n || 1;
   return (
     <div className="flex flex-col gap-3">
-      <span className="font-mono text-[9.5px] tracking-[2px] uppercase" style={{ color: ink(0.3) }}>
+      <span className="text-eyebrow" style={{ color: ink(0.3) }}>
         Busiest zones
       </span>
-      <span className="text-[12px] leading-normal" style={{ color: ink(0.45) }}>
+      <span className="text-body-small" style={{ color: ink(0.45) }}>
         Pick a zone here or on the pitch to see every touch inside it.
       </span>
       <div className="flex flex-col gap-1.5">
@@ -464,12 +464,12 @@ function BusiestZones({ m }: { m: HeatmapModel }) {
             style={{ border: `1px solid ${ink(0.06)}` }}
           >
             <span className="flex items-center gap-2 w-full">
-              <span className="text-[12px] font-semibold leading-none" style={{ color: ink(0.85) }}>{z.name}</span>
+              <span className="text-label-small" style={{ color: ink(0.85) }}>{z.name}</span>
               <span className="flex-1" />
-              <span className="font-mono font-extrabold text-[11px]" style={{ color: ink(0.8) }}>
+              <span className="text-stat-xs" style={{ color: ink(0.8) }}>
                 {Math.round((z.n / total) * 100)}%
               </span>
-              <span className="text-[12px] font-semibold leading-none" style={{ color: ink(0.3) }}>›</span>
+              <span className="text-label-small" style={{ color: ink(0.3) }}>›</span>
             </span>
             <span className="block h-[3px] w-full rounded-full" style={{ background: ink(0.05) }}>
               <span className="block h-full rounded-full" style={{ width: `${Math.round((z.n / lead) * 100)}%`, background: ink(0.45) }} />
@@ -491,16 +491,16 @@ function ZonePanel({ m }: { m: HeatmapModel }) {
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={ink(0.5)} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="m15 18-6-6 6-6" />
         </svg>
-        <span className="font-mono text-[9.5px] tracking-[2px] uppercase whitespace-nowrap" style={{ color: ink(0.4) }}>
+        <span className="text-eyebrow whitespace-nowrap" style={{ color: ink(0.4) }}>
           All zones
         </span>
       </button>
 
       <div className="flex items-baseline gap-2">
-        <span className="text-[15px] font-extrabold leading-[1.2]" style={{ color: ink(0.92) }}>{z.name}</span>
+        <span className="text-title-xs" style={{ color: ink(0.92) }}>{z.name}</span>
         <span className="flex-1" />
-        <span className="font-mono font-black text-[15px]" style={{ color: ink(0.88) }}>{z.n}</span>
-        <span className="font-mono text-[9px]" style={{ color: ink(0.35) }}>
+        <span className="text-stat-small" style={{ color: ink(0.88) }}>{z.n}</span>
+        <span className="text-stat-xs" style={{ color: ink(0.35) }}>
           {Math.round((z.n / total) * 100)}% of touches
         </span>
       </div>
@@ -508,7 +508,7 @@ function ZonePanel({ m }: { m: HeatmapModel }) {
       {/* A filter change keeps the zone open, so it can leave it empty
           (e.g. Shots in your own box). Say so instead of showing a bare list. */}
       {z.n === 0 && (
-        <span className="text-[12px] leading-normal" style={{ color: ink(0.45) }}>
+        <span className="text-body-small" style={{ color: ink(0.45) }}>
           No touches in this zone for the current filters.
         </span>
       )}
@@ -530,8 +530,8 @@ function DetailRows({ rows }: { rows: { k: string; v: string }[] }) {
     <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
       {rows.map((r) => (
         <div key={r.k} className="flex flex-col gap-[3px] min-w-0">
-          <span className="font-mono text-[8.5px] tracking-[1.2px] uppercase" style={{ color: ink(0.3) }}>{r.k}</span>
-          <span className="text-[11.5px] font-semibold leading-[1.25]" style={{ color: ink(0.85) }}>{r.v}</span>
+          <span className="text-eyebrow" style={{ color: ink(0.3) }}>{r.k}</span>
+          <span className="text-label-small" style={{ color: ink(0.85) }}>{r.v}</span>
         </div>
       ))}
     </div>
@@ -558,11 +558,11 @@ function TouchCard({ det }: { det: Detail | null }) {
           className="w-[9px] h-[9px] rounded-full"
           style={det ? { background: det.col } : { border: `1.5px solid ${ink(0.25)}` }}
         />
-        <span className="text-[13.5px] font-extrabold leading-none" style={{ color: ink(det ? 0.92 : 0.6) }}>
+        <span className="text-label-medium" style={{ color: ink(det ? 0.92 : 0.6) }}>
           {det ? det.title : "Tap any touch on the pitch"}
         </span>
         <span className="flex-1" />
-        <span className="font-mono font-black text-[13px]" style={{ color: ink(det ? 0.85 : 0.25) }}>
+        <span className="text-stat-small" style={{ color: ink(det ? 0.85 : 0.25) }}>
           {det ? det.min : "—"}
         </span>
       </div>
@@ -571,7 +571,7 @@ function TouchCard({ det }: { det: Detail | null }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={det.badge} alt="" width={16} height={16} crossOrigin="anonymous" className="w-4 h-4 object-contain shrink-0" />
         )}
-        <span className="text-[11px] leading-none" style={{ color: ink(det ? 0.55 : 0.4) }}>
+        <span className="text-body-small" style={{ color: ink(det ? 0.55 : 0.4) }}>
           {det ? det.match : "…or step through this zone with ‹ ›"}
         </span>
       </div>
@@ -595,10 +595,10 @@ function SameMatchStrip({ m, pool, compact = false }: { m: HeatmapModel; pool: T
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2.5">
-        <span className="min-w-0 truncate font-mono text-[9.5px] tracking-[0.2em] uppercase" style={{ color: ink(0.3) }}>
+        <span className="min-w-0 truncate text-eyebrow" style={{ color: ink(0.3) }}>
           Same match{m.openMatch ? ` · vs ${m.openMatch.opponentShort}` : ""}
         </span>
-        <span className="flex-none font-mono text-[10px]" style={{ color: ink(0.45) }}>{nav.pos}</span>
+        <span className="flex-none text-stat-xs" style={{ color: ink(0.45) }}>{nav.pos}</span>
       </div>
 
       <div className="grid items-center gap-1.5" style={{ gridTemplateColumns: cols }}>
@@ -646,7 +646,7 @@ function SameMatchStrip({ m, pool, compact = false }: { m: HeatmapModel; pool: T
 
       <div className="grid gap-1.5" style={{ gridTemplateColumns: cols }}>
         <span />
-        <div className="flex justify-between font-mono text-[9px]" style={{ color: ink(0.3) }}>
+        <div className="flex justify-between text-stat-xs" style={{ color: ink(0.3) }}>
           <span>0&apos;</span>
           <span>HT</span>
           <span>90&apos;</span>
@@ -668,8 +668,8 @@ function ZoneList({ m }: { m: HeatmapModel }) {
           {m.mix.map(([cat, n]) => (
             <span key={cat} className="flex items-center gap-[5px] px-2 py-1 rounded-full" style={{ background: ink(0.04) }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: CAT_COLOUR[cat] }} />
-              <span className="text-[10.5px] font-medium leading-none" style={{ color: ink(0.6) }}>{CAT_LABEL[cat]}</span>
-              <span className="font-mono text-[9.5px] font-extrabold" style={{ color: ink(0.8) }}>{n}</span>
+              <span className="text-label-small" style={{ color: ink(0.6) }}>{CAT_LABEL[cat]}</span>
+              <span className="text-eyebrow" style={{ color: ink(0.8) }}>{n}</span>
             </span>
           ))}
         </div>
@@ -697,13 +697,13 @@ function ZoneList({ m }: { m: HeatmapModel }) {
               className="flex items-center gap-[9px] px-1.5 py-2 rounded-md text-left hover:bg-[rgba(var(--fs-ink-rgb),0.03)]"
               style={{ borderBottom: `1px solid ${ink(0.035)}`, background: on ? ink(0.06) : undefined }}
             >
-              <span className="w-7 font-mono font-extrabold text-[10.5px]" style={{ color: ink(0.7) }}>{t.raw.minute}&apos;</span>
+              <span className="w-7 text-stat-xs" style={{ color: ink(0.7) }}>{t.raw.minute}&apos;</span>
               <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: CAT_COLOUR[t.cat] }} />
-              <span className="flex-1 min-w-0 text-[11.5px] font-semibold leading-none truncate" style={{ color: ink(0.8) }}>
+              <span className="flex-1 min-w-0 text-label-small truncate" style={{ color: ink(0.8) }}>
                 {m.rowLabel(t)}
               </span>
               {opp && (
-                <span className="text-[10.5px] leading-none whitespace-nowrap" style={{ color: ink(0.35) }}>
+                <span className="text-body-small whitespace-nowrap" style={{ color: ink(0.35) }}>
                   vs {opp.opponentShort}
                 </span>
               )}
@@ -742,10 +742,10 @@ function ZoneTimeline({ m }: { m: HeatmapModel }) {
               {cat && <span className="w-1.5 h-1.5 rounded-full" style={{ background: CAT_COLOUR[cat] }} />}
               {/* Baseline-aligned pair; the dot stays centred on the pill. */}
               <span className="flex items-baseline gap-1.5">
-                <span className="text-[12px] font-semibold leading-none whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
+                <span className="text-label-small whitespace-nowrap" style={{ color: on ? ink(1) : ink(0.5) }}>
                   {cat ? CAT_LABEL[cat] : "All"}
                 </span>
-                <span className="font-mono text-[10px] font-extrabold leading-none" style={{ color: on ? ink(0.6) : ink(0.25) }}>{n}</span>
+                <span className="text-eyebrow" style={{ color: on ? ink(0.6) : ink(0.25) }}>{n}</span>
               </span>
             </button>
           );

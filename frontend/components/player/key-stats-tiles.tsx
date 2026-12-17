@@ -83,7 +83,7 @@ function LastFiveChart({ data, colour }: { data: LastFive; colour: string }) {
   return (
     <div className="flex flex-col gap-2.5">
       <p
-        className="font-mono text-[10px] uppercase tracking-[0.14em]"
+        className="text-eyebrow"
         style={{ color: "rgba(var(--fs-ink-rgb),0.28)" }}
       >
         Last 5 matches
@@ -167,7 +167,7 @@ function LastFiveChart({ data, colour }: { data: LastFive; colour: string }) {
           </div>
 
           <div
-            className="flex justify-between items-center font-mono text-[10px]"
+            className="flex justify-between items-center text-eyebrow"
             style={{ color: "rgba(var(--fs-ink-rgb),0.3)", height: BADGE }}
           >
             {data.codes.map((code, i) => {
@@ -259,14 +259,14 @@ export function KeyStatsTiles({
               }}
             >
               <span
-                className="block font-mono font-black text-[22px] leading-none tabular-nums"
+                className="block text-stat-medium"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}
               >
                 {s.value}
               </span>
 
               <span
-                className="block mt-2.5 font-mono text-[10px] uppercase tracking-[0.09em] whitespace-nowrap overflow-hidden text-ellipsis"
+                className="block mt-2.5 text-eyebrow whitespace-nowrap overflow-hidden text-ellipsis"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.38)" }}
               >
                 {s.label}
@@ -324,7 +324,7 @@ export function KeyStatsTiles({
       >
         <div className="flex flex-col gap-2">
           <p
-            className="font-mono text-[10px] uppercase tracking-[0.16em]"
+            className="text-eyebrow"
             style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}
           >
             {sel.label}
@@ -332,14 +332,14 @@ export function KeyStatsTiles({
 
           <div className="flex items-baseline gap-2.5">
             <span
-              className="font-mono font-black text-[30px] leading-none tabular-nums"
+              className="text-stat-large"
               style={{ color: "rgba(var(--fs-ink-rgb),0.92)" }}
             >
               {sel.value}
             </span>
             {sel.per90 && (
               <span
-                className="text-[12px] font-semibold"
+                className="text-label-small"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}
               >
                 {sel.per90}
@@ -350,14 +350,14 @@ export function KeyStatsTiles({
           {sel.pct != null && (
             <div className="flex items-center gap-2 mt-0.5">
               <span
-                className="font-mono font-extrabold text-[12px] px-2 py-1 rounded-md"
+                className="text-stat-xs px-2 py-1 rounded-md"
                 style={{ background: selColour, color: "#12100F" }}
               >
                 P{Math.round(sel.pct)}
               </span>
               {sel.peerLabel && (
                 <span
-                  className="text-[12px] leading-snug"
+                  className="text-body-small"
                   style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}
                 >
                   vs {sel.peerLabel}
@@ -371,7 +371,7 @@ export function KeyStatsTiles({
           {sel.pct != null ? (
             <>
               <p
-                className="font-mono text-[10px] uppercase tracking-[0.14em]"
+                className="text-eyebrow"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.28)" }}
               >
                 Percentile position · per-90 volume
@@ -400,7 +400,7 @@ export function KeyStatsTiles({
               </div>
 
               <div
-                className="flex justify-between font-mono text-[10px] tracking-[0.1em]"
+                className="flex justify-between text-eyebrow"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.28)" }}
               >
                 <span>LOW</span>
@@ -410,7 +410,7 @@ export function KeyStatsTiles({
             </>
           ) : (
             <p
-              className="font-mono text-[10px] uppercase tracking-[0.14em]"
+              className="text-eyebrow"
               style={{ color: "rgba(var(--fs-ink-rgb),0.28)" }}
             >
               No peer baseline
@@ -418,7 +418,7 @@ export function KeyStatsTiles({
           )}
 
           <p
-            className="text-[12px] leading-relaxed text-pretty"
+            className="text-body-small text-pretty"
             style={{ color: "rgba(var(--fs-ink-rgb),0.5)" }}
           >
             {sel.note}
