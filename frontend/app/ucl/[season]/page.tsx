@@ -38,20 +38,20 @@ export default async function UclLandingPage({
         <div className="relative mx-auto max-w-6xl px-4 pt-12 pb-10 text-text-primary">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 text-sm text-text-primary/60 hover:text-text-primary"
+            className="inline-flex items-center gap-1 text-label-medium text-text-primary/60 hover:text-text-primary"
           >
             ← FlickStat
           </Link>
           <div className="mt-6 flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.3em] text-text-primary/60">
+            <span className="text-eyebrow text-text-primary/60">
               UEFA Champions League · 2025/26
             </span>
-            <h1 className="text-3xl font-bold sm:text-5xl">
+            <h1 className="text-h1">
               Knockout finale,
               <br />
               live on FlickStat.
             </h1>
-            <p className="mt-3 max-w-2xl text-sm text-text-primary/70 sm:text-base">
+            <p className="mt-3 max-w-2xl text-body-large text-text-primary/70">
               We&apos;re covering the final stretch of this season&apos;s UCL — both semi-final
               ties and the final. Full UCL competition coverage starts 2026/27 alongside
               La Liga, Serie A, Bundesliga, and Ligue 1.

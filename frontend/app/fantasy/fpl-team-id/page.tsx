@@ -81,16 +81,16 @@ export default function FplTeamIdPage() {
       />
 
       {/* ── Hero ─────────────────────────────────────────── */}
-      <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[2.5px] text-orange-300 dark:text-orange-500/80">
+      <p className="mb-3 text-eyebrow text-orange-300 dark:text-orange-500/80">
         Fantasy · Guide
       </p>
-      <h1 className="mb-3 text-[28px] font-black leading-tight tracking-tight text-text-primary/90 md:text-[36px]">
+      <h1 className="mb-3 text-h1 text-text-primary/90">
         Find your FPL team ID
       </h1>
-      <p className="text-[15px] leading-relaxed text-text-primary/55">
+      <p className="text-body-large text-text-primary/55">
         It takes about thirty seconds. Your team ID is the number in the
         address of your FPL Points page, straight after{" "}
-        <code className="font-mono text-text-primary/75">/entry/</code>.
+        <code className="text-stat-xs text-text-primary/75">/entry/</code>.
         It is public, it is not a password, and it is the only thing FlickStat
         needs to read your squad.
       </p>
@@ -111,14 +111,14 @@ export default function FplTeamIdPage() {
             <>
               Open the <strong className="text-text-primary/80">Points</strong>{" "}
               tab. Not Pick Team: that page&rsquo;s address ends in{" "}
-              <code className="font-mono text-text-primary/75">/my-team</code>{" "}
+              <code className="text-stat-xs text-text-primary/75">/my-team</code>{" "}
               and has no number in it.
             </>,
             <>
               Look at the address bar. The number after{" "}
-              <code className="font-mono text-text-primary/75">/entry/</code>{" "}
+              <code className="text-stat-xs text-text-primary/75">/entry/</code>{" "}
               is your team ID. The one after{" "}
-              <code className="font-mono text-text-primary/75">/event/</code>{" "}
+              <code className="text-stat-xs text-text-primary/75">/event/</code>{" "}
               is just the gameweek.
             </>,
           ]}
@@ -140,7 +140,7 @@ export default function FplTeamIdPage() {
             </>,
           ]}
         />
-        <p className="mt-4 text-[13px] leading-relaxed text-text-primary/45">
+        <p className="mt-4 text-body-medium text-text-primary/45">
           No app? Open fantasy.premierleague.com in your phone&rsquo;s browser
           and follow the computer steps above.
         </p>
@@ -148,7 +148,7 @@ export default function FplTeamIdPage() {
 
       {/* ── Safety ───────────────────────────────────────── */}
       <Section eyebrow="Is it safe?" title="Yes. It's an address, not a key">
-        <p className="text-[14px] leading-relaxed text-text-primary/55">
+        <p className="text-body-medium text-text-primary/55">
           Everything your team ID points to is already public. Every rival in
           your mini-leagues can see it today by clicking your team name.
           Handing over the number gives away nothing they could not already
@@ -183,8 +183,8 @@ export default function FplTeamIdPage() {
             aria-hidden
             className="mt-0.5 h-4 w-4 shrink-0 text-orange-500"
           />
-          <p className="text-[13px] leading-relaxed text-text-primary/55">
-            <span className="font-semibold text-text-primary/80">
+          <p className="text-body-medium text-text-primary/55">
+            <span className="text-label-medium text-text-primary/80">
               What FlickStat does with it.
             </span>{" "}
             We save the number to your FlickStat profile and use it to read
@@ -213,12 +213,12 @@ export default function FplTeamIdPage() {
         <ul className="space-y-3">
           <Mistake title="A mini-league ID">
             Addresses with{" "}
-            <code className="font-mono text-text-primary/75">/leagues/</code>{" "}
+            <code className="text-stat-xs text-text-primary/75">/leagues/</code>{" "}
             in them belong to a league, not a team. Out of context the two
             numbers look identical, so this is the easiest one to get wrong.
           </Mistake>
           <Mistake title="The gameweek number">
-            In <code className="font-mono text-text-primary/75">/entry/1234567/event/12</code>,
+            In <code className="text-stat-xs text-text-primary/75">/entry/1234567/event/12</code>,
             the 12 is the gameweek. Your ID is the long number before it.
           </Mistake>
           <Mistake title="A number from someone else's screenshot">
@@ -226,9 +226,9 @@ export default function FplTeamIdPage() {
             it came from. It may be a league, or someone else&rsquo;s team.
           </Mistake>
         </ul>
-        <p className="mt-4 text-[13px] leading-relaxed text-text-primary/45">
+        <p className="mt-4 text-body-medium text-text-primary/45">
           Pasting the whole link is fine, by the way. As long as it contains{" "}
-          <code className="font-mono text-text-primary/70">/entry/</code>, we
+          <code className="text-stat-xs text-text-primary/70">/entry/</code>, we
           find the number in it.
         </p>
       </Section>
@@ -238,14 +238,14 @@ export default function FplTeamIdPage() {
         <div className="divide-y divide-text-primary/[0.06] rounded-xl border border-text-primary/[0.06]">
           {FAQ.map(({ q, a }) => (
             <details key={q} className="group px-4 [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-[14px] font-semibold text-text-primary/80 hover:text-text-primary">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-label-medium text-text-primary/80 hover:text-text-primary">
                 {q}
                 <ChevronDown
                   aria-hidden
                   className="h-4 w-4 shrink-0 text-text-primary/35 transition-transform group-open:rotate-180"
                 />
               </summary>
-              <p className="pb-4 text-[14px] leading-relaxed text-text-primary/55">
+              <p className="pb-4 text-body-medium text-text-primary/55">
                 {a}
               </p>
             </details>
@@ -255,22 +255,22 @@ export default function FplTeamIdPage() {
 
       {/* ── CTA ──────────────────────────────────────────── */}
       <div className="mt-14 rounded-2xl border border-text-primary/[0.06] bg-text-primary/[0.02] px-6 py-8 text-center">
-        <h2 className="text-[20px] font-black tracking-tight text-text-primary/90">
+        <h2 className="text-title-large text-text-primary/90">
           Got your number?
         </h2>
-        <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-text-primary/50">
+        <p className="mx-auto mt-2 max-w-sm text-body-medium text-text-primary/50">
           Connect your team and see your squad through xG, shot maps and
           Flickstat Grades.
         </p>
         <Link
           href="/fantasy/connect"
-          className="mt-5 inline-block rounded-lg bg-text-primary px-6 py-3 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90"
+          className="mt-5 inline-block rounded-lg bg-text-primary px-6 py-3 text-label-medium text-bg-primary transition hover:bg-text-primary/90"
         >
           Connect your team
         </Link>
       </div>
 
-      <p className="mt-10 text-center text-[12px] leading-relaxed text-text-primary/35">
+      <p className="mt-10 text-center text-body-small text-text-primary/35">
         FlickStat is an independent fan project. It is not affiliated with or
         endorsed by the Premier League or Fantasy Premier League.
       </p>
@@ -296,19 +296,19 @@ function AddressBar() {
           <span className="h-2.5 w-2.5 rounded-full bg-text-primary/15" />
         </div>
         <div className="overflow-x-auto px-3.5 pb-4 pt-3.5">
-          <div className="inline-flex whitespace-nowrap rounded-lg bg-text-primary/[0.04] px-3 py-2 font-mono text-[13px] text-text-primary/45 md:text-[14px]">
+          <div className="inline-flex whitespace-nowrap rounded-lg bg-text-primary/[0.04] px-3 py-2 text-stat-xs text-text-primary/45">
             fantasy.premierleague.com/entry/
-            <span className="relative rounded bg-orange-500/15 px-1 font-bold text-orange-500">
+            <span className="relative rounded bg-orange-500/15 px-1 text-stat-small text-orange-500">
               1234567
             </span>
             /event/12
           </div>
-          <p className="mt-2.5 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-orange-500/80">
+          <p className="mt-2.5 text-eyebrow text-orange-500/80">
             ↑ Your team ID
           </p>
         </div>
       </div>
-      <figcaption className="mt-2 text-[12px] text-text-primary/35">
+      <figcaption className="mt-2 text-body-small text-text-primary/35">
         Example only. Your number and gameweek will differ.
       </figcaption>
     </figure>
@@ -326,10 +326,10 @@ function Section({
 }) {
   return (
     <section className="mt-14">
-      <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/35">
+      <p className="mb-2 text-eyebrow text-text-primary/35">
         {eyebrow}
       </p>
-      <h2 className="mb-5 text-[20px] font-black tracking-tight text-text-primary/90 md:text-[22px]">
+      <h2 className="mb-5 text-title-large text-text-primary/90">
         {title}
       </h2>
       {children}
@@ -342,10 +342,10 @@ function Steps({ items }: { items: React.ReactNode[] }) {
     <ol className="space-y-4">
       {items.map((item, i) => (
         <li key={i} className="flex gap-3.5">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500/10 font-mono text-[12px] font-bold text-orange-500">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-stat-xs text-orange-500">
             {i + 1}
           </span>
-          <p className="pt-0.5 text-[14px] leading-relaxed text-text-primary/60">
+          <p className="pt-0.5 text-body-medium text-text-primary/60">
             {item}
           </p>
         </li>
@@ -366,12 +366,12 @@ function SafetyCard({
   const Icon = tone === "shows" ? Check : X;
   return (
     <div className="rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.02] p-4">
-      <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/40">
+      <p className="mb-3 text-eyebrow text-text-primary/40">
         {title}
       </p>
       <ul className="space-y-2">
         {items.map((item) => (
-          <li key={item} className="flex gap-2.5 text-[13px] leading-relaxed text-text-primary/60">
+          <li key={item} className="flex gap-2.5 text-body-medium text-text-primary/60">
             <Icon
               aria-hidden
               className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
@@ -395,10 +395,10 @@ function Mistake({
 }) {
   return (
     <li className="rounded-xl border border-text-primary/[0.06] p-4">
-      <p className="mb-1 text-[14px] font-semibold text-text-primary/80">
+      <p className="mb-1 text-label-medium text-text-primary/80">
         {title}
       </p>
-      <p className="text-[13px] leading-relaxed text-text-primary/55">
+      <p className="text-body-medium text-text-primary/55">
         {children}
       </p>
     </li>

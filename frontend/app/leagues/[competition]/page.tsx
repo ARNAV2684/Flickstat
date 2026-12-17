@@ -124,28 +124,28 @@ function CompetitionPending({ competition: c }: { competition: Competition }) {
           className="w-12 h-12 rounded-xl mx-auto mb-4 flex items-center justify-center"
           style={{ background: `${accent}1F` }}
         >
-          <span className="font-mono text-[13px] font-bold" style={{ color: accent }}>
+          <span className="text-stat-xs" style={{ color: accent }}>
             {c.short_label ?? c.code.slice(0, 3)}
           </span>
         </div>
       )}
 
-      <h1 className="text-[20px] font-black tracking-tight text-text-primary/85 mb-1.5">
+      <h1 className="text-title-large text-text-primary/85 mb-1.5">
         {c.name}
       </h1>
-      <p className="text-[13px] text-text-primary/40 mb-1">
+      <p className="text-body-small text-text-primary/40 mb-1">
         {c.current_season_label
           ? `${c.current_season_label} hasn't started here yet.`
           : "Coverage is being prepared."}
       </p>
-      <p className="text-[13px] text-text-primary/30 mb-7 leading-relaxed">
+      <p className="text-body-medium text-text-primary/30 mb-7">
         Tables, shot maps and Flickstat Grades appear once the first matches
         are in.
       </p>
 
       <Link
         href="/leagues"
-        className="inline-block text-[13px] font-semibold px-4 py-2 rounded-lg border border-text-primary/[0.08] text-text-primary/50 hover:text-text-primary/80 hover:border-text-primary/[0.14] transition-colors"
+        className="inline-block text-label-medium px-4 py-2 rounded-lg border border-text-primary/[0.08] text-text-primary/50 hover:text-text-primary/80 hover:border-text-primary/[0.14] transition-colors"
       >
         All leagues
       </Link>

@@ -16,10 +16,10 @@ function Section({
 }) {
   return (
     <section className="mb-8">
-      <h2 className="text-text-primary text-sm font-bold tracking-tight mb-2">
+      <h2 className="text-text-primary text-label-medium mb-2">
         {title}
       </h2>
-      <div className="text-text-muted text-xs leading-relaxed space-y-2">
+      <div className="text-text-muted text-body-small space-y-2">
         {children}
       </div>
     </section>
@@ -30,10 +30,10 @@ function Section({
 export default function PrivacyPage() {
   return (
     <div className="max-w-lg md:max-w-2xl mx-auto px-4 md:px-8 py-8">
-      <h1 className="text-lg font-bold text-text-primary mb-1">
+      <h1 className="text-title-medium text-text-primary mb-1">
         Privacy Policy
       </h1>
-      <p className="font-mono text-[10px] uppercase tracking-[2px] text-text-primary/20 mb-8">
+      <p className="text-eyebrow text-text-primary/20 mb-8">
         Last updated: July 5, 2026
       </p>
 

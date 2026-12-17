@@ -110,10 +110,10 @@ export function MatchesClient({
     <div className="max-w-lg md:max-w-3xl lg:max-w-4xl mx-auto px-4 md:px-8 py-5">
       {/* Header */}
       <div className="text-center mb-5">
-        <h1 className="text-[18px] font-black tracking-tight text-text-primary/90 mb-0.5">
+        <h1 className="text-title-medium text-text-primary/90 mb-0.5">
           Matches
         </h1>
-        <p className="text-[11px] text-text-primary/25 font-medium">
+        <p className="text-body-small text-text-primary/25">
           {activeCompetition
             ? `${activeCompetition.name} fixture calendar`
             : "Premier League and La Liga fixture calendar"}
@@ -153,11 +153,11 @@ export function MatchesClient({
                 className={[
                   "inline-flex items-center justify-center rounded-full border transition-colors",
                   crest ? "h-9 px-3" : "px-3 py-1.5",
-                  "font-mono text-[11px] uppercase tracking-[1.2px]",
+                  "text-label-small",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
                   active
-                    ? "border-text-primary/15 bg-text-primary/[0.07] font-extrabold text-text-primary"
-                    : "border-text-primary/[0.06] font-semibold text-text-primary/40 hover:bg-text-primary/[0.03] hover:text-text-primary/70",
+                    ? "border-text-primary/15 bg-text-primary/[0.07] text-text-primary"
+                    : "border-text-primary/[0.06] text-text-primary/40 hover:bg-text-primary/[0.03] hover:text-text-primary/70",
                 ].join(" ")}
                 style={
                   active && accent
@@ -227,11 +227,11 @@ export function MatchesClient({
         </button>
 
         <div className="text-center">
-          <p className="text-[15px] font-bold text-text-primary/80">
+          <p className="text-title-xs text-text-primary/80">
             {MONTH_NAMES[month - 1]} {year}
           </p>
           {!loading && (
-            <p className="font-mono text-[9px] text-text-primary/25 mt-0.5">
+            <p className="text-stat-xs text-text-primary/25 mt-0.5">
               {played.length} played · {upcoming.length} upcoming
             </p>
           )}
@@ -255,14 +255,14 @@ export function MatchesClient({
         </div>
       ) : matches.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-[13px] text-text-primary/30">No matches this month</p>
+          <p className="text-body-medium text-text-primary/30">No matches this month</p>
         </div>
       ) : (
         <div className="space-y-4">
           {grouped.map(([date, dayMatches]) => (
             <div key={date}>
               {/* Date header */}
-              <p className="font-mono text-[9px] uppercase tracking-[1.5px] text-text-primary/20 mb-2 px-1">
+              <p className="text-eyebrow text-text-primary/20 mb-2 px-1">
                 {formatDay(date)}
               </p>
 
@@ -294,7 +294,7 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
         {/* Home team */}
         <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
           <span
-            className={`text-[12px] font-semibold truncate ${
+            className={`text-label-small truncate ${
               played ? (homeWin ? "text-text-primary/75" : "text-text-primary/35") : "text-text-primary/50"
             }`}
           >
@@ -313,11 +313,11 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
         {/* Score or time */}
         <div className="w-[56px] text-center shrink-0">
           {played ? (
-            <span className="font-mono text-[15px] font-black text-text-primary/70 tracking-wider whitespace-nowrap">
+            <span className="text-stat-small text-text-primary/70 whitespace-nowrap">
               {match.home_score} - {match.away_score}
             </span>
           ) : (
-            <span className="font-mono text-[10px] font-bold text-text-primary/20 uppercase">
+            <span className="text-eyebrow text-text-primary/20">
               TBD
             </span>
           )}
@@ -334,7 +334,7 @@ function MatchRow({ match, isLast }: { match: MatchWithTeams; isLast: boolean })
             />
           )}
           <span
-            className={`text-[12px] font-semibold truncate ${
+            className={`text-label-small truncate ${
               played ? (awayWin ? "text-text-primary/75" : "text-text-primary/35") : "text-text-primary/50"
             }`}
           >

@@ -131,9 +131,9 @@ export default async function WcComparePage({ params }: PageProps) {
             <CompareHeader playerA={profA} playerB={profB} />
           ) : (
             <div className="flex items-center justify-center gap-3 text-center">
-              <span className="text-[15px] font-semibold" style={{ color: cA }}>{nameA}</span>
-              <span className="text-[11px] font-mono uppercase tracking-widest text-text-primary/35">vs</span>
-              <span className="text-[15px] font-semibold" style={{ color: cB }}>{nameB}</span>
+              <span className="text-label-medium" style={{ color: cA }}>{nameA}</span>
+              <span className="text-eyebrow text-text-primary/35">vs</span>
+              <span className="text-label-medium" style={{ color: cB }}>{nameB}</span>
             </div>
           )}
 
@@ -214,7 +214,7 @@ export default async function WcComparePage({ params }: PageProps) {
           )}
 
           {!showRich && (
-            <p className="text-[12px] leading-relaxed text-text-primary/55">
+            <p className="text-body-small text-text-primary/55">
               Full comparison appears once both players have featured enough in
               the tournament.
             </p>

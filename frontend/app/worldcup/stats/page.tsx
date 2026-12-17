@@ -31,7 +31,7 @@ export default async function WorldCupStatsPage() {
       <div className="mb-6 flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-orange-500"
+          className="inline-flex items-center gap-1 text-label-medium text-text-muted transition-colors hover:text-orange-500"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
             <path
@@ -50,17 +50,17 @@ export default async function WorldCupStatsPage() {
             alt="FIFA World Cup 2026"
             className="h-8 w-auto opacity-80"
           />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-text-primary/50">
+          <span className="text-eyebrow text-text-primary/50">
             World Cup 2026
           </span>
         </div>
       </div>
 
       <header className="mb-6 md:mb-8">
-        <p className="mb-2 font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="mb-2 text-eyebrow text-text-primary/25">
           Player Comparison
         </p>
-        <h1 className="text-[26px] font-black tracking-tight text-text-primary/90 md:text-[32px]">
+        <h1 className="text-h1 text-text-primary/90">
           Explore the Tournament&apos;s Numbers
         </h1>
       </header>
@@ -85,10 +85,10 @@ export default async function WorldCupStatsPage() {
               it into the downloaded/shared image, and this help text isn't
               meant to appear there, only on the live page. */}
           <div className="mt-5 max-w-3xl">
-            <p className="font-mono text-[9.5px] font-bold uppercase tracking-[1.5px] text-text-primary/35 mb-2">
+            <p className="text-eyebrow text-text-primary/35 mb-2">
               How to read this chart
             </p>
-            <ul className="space-y-1 text-[10.5px] text-text-primary/50 leading-relaxed">
+            <ul className="space-y-1 text-body-small text-text-primary/50">
               <li>&middot; Each badge is a player&apos;s nation, not their photo — badge size scales with minutes played.</li>
               <li>&middot; Tap any badge for their exact numbers. In Compare mode, tap two to see them head-to-head.</li>
               <li>&middot; Use the &minus;/+ buttons above the chart to zoom into a crowded cluster, then drag to pan around.</li>
@@ -98,7 +98,7 @@ export default async function WorldCupStatsPage() {
           </div>
         </>
       ) : (
-        <p className="text-sm text-text-muted">
+        <p className="text-body-medium text-text-muted">
           Not enough tournament data yet — check back once more matches have been played.
         </p>
       )}

@@ -93,13 +93,13 @@ function FantasyPitch() {
   return (
     <main className="mx-auto max-w-lg px-4 py-14 md:max-w-5xl md:px-8">
       <div className="text-center">
-        <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[2.5px] text-orange-300 dark:text-orange-500/80">
+        <p className="mb-3 text-eyebrow text-orange-300 dark:text-orange-500/80">
           Fantasy
         </p>
-        <h1 className="mb-3 text-[28px] font-black tracking-tight text-text-primary/90 md:text-[40px]">
+        <h1 className="mb-3 text-h1 text-text-primary/90">
           Fantasy, decided by data
         </h1>
-        <p className="mx-auto max-w-xl text-[14px] leading-relaxed text-text-primary/50 md:text-[15px]">
+        <p className="mx-auto max-w-xl text-body-large text-text-primary/50">
           Your squad, the players you are weighing up and the fixtures ahead,
           read through the same xG, shot maps and Flickstat Grades behind the
           rest of the site. Suggestions, never predictions.
@@ -126,7 +126,7 @@ function FantasyPitch() {
       <div className="mt-8 text-center">
         <Link
           href="/"
-          className="inline-block rounded-lg border border-text-primary/[0.08] px-4 py-2 text-[13px] font-semibold text-text-primary/50 transition-colors hover:border-text-primary/[0.14] hover:text-text-primary/80"
+          className="inline-block rounded-lg border border-text-primary/[0.08] px-4 py-2 text-label-medium text-text-primary/50 transition-colors hover:border-text-primary/[0.14] hover:text-text-primary/80"
         >
           Back to the leagues
         </Link>
@@ -140,11 +140,11 @@ function ConnectCta() {
     <div className="flex flex-col items-center gap-2">
       <Link
         href="/fantasy/connect"
-        className="inline-block rounded-lg bg-text-primary px-6 py-3 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90"
+        className="inline-block rounded-lg bg-text-primary px-6 py-3 text-label-medium text-bg-primary transition hover:bg-text-primary/90"
       >
         Connect your team
       </Link>
-      <p className="text-[12px] text-text-primary/40">
+      <p className="text-body-small text-text-primary/40">
         Takes a sign-in and your team ID.{" "}
         <Link
           href="/fantasy/fpl-team-id"

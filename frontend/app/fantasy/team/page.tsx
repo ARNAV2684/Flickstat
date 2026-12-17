@@ -387,7 +387,7 @@ async function Squad({
           </div>
           {/* Formation at reading contrast and size (§11: it was 11px at 30%),
               with the subs explanation the bench's new order labels point at. */}
-          <p className="mt-2 text-center font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/60">
+          <p className="mt-2 text-center text-eyebrow text-text-primary/60">
             {squad.formation} · tap a player for his numbers
           </p>
           <FplSubsTip />
