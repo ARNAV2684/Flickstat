@@ -231,7 +231,7 @@ function Pill({
                       className={cn(
                         `league-${l.id}`,
                         "relative flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-3",
-                        "text-[13px] font-semibold transition-colors",
+                        "text-label-medium transition-colors",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30",
                         active
                           ? "bg-bg-primary/70 dark:bg-greys-900/70 text-text-primary shadow-[inset_0_0_0_1px_var(--league-hairline)]"

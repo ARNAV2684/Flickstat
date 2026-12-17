@@ -16,7 +16,7 @@ export function ContactButton({ className }: { className?: string }) {
         onClick={() => setOpen(true)}
         className={
           className ??
-          "inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-elevated dark:hover:bg-greys-700 transition-colors"
+          "inline-flex items-center px-3 py-1.5 rounded-full text-label-small text-text-secondary hover:text-text-primary hover:bg-bg-elevated dark:hover:bg-greys-700 transition-colors"
         }
       >
         Contact
@@ -56,10 +56,10 @@ function ContactModal({ onClose }: { onClose: () => void }) {
       >
         <div className="px-5 pt-5 pb-4 border-b border-text-primary/[0.06] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-mono uppercase tracking-[2px] text-orange-500">
+            <p className="text-eyebrow text-orange-500">
               // say hi
             </p>
-            <p className="text-[18px] font-bold text-text-primary mt-1">
+            <p className="text-title-medium text-text-primary mt-1">
               Contact Us
             </p>
           </div>
@@ -76,7 +76,7 @@ function ContactModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="px-5 py-5 space-y-4">
-          <p className="text-[14px] leading-relaxed text-text-primary/80">
+          <p className="text-body-medium text-text-primary/80">
             FlickStat is built and run by a three-person team —{" "}
             <span className="font-semibold text-text-primary">Arnav Gupta</span>,{" "}
             <span className="font-semibold text-text-primary">Azeem</span>, and{" "}
@@ -85,7 +85,7 @@ function ContactModal({ onClose }: { onClose: () => void }) {
             pipeline, the World Cup live tracking, the stat pages, all of it.
           </p>
 
-          <p className="text-[14px] leading-relaxed text-text-primary/80">
+          <p className="text-body-medium text-text-primary/80">
             We&apos;re open to freelance or contract work in{" "}
             <span className="font-semibold text-text-primary">AI/ML</span>,{" "}
             <span className="font-semibold text-text-primary">
@@ -101,7 +101,7 @@ function ContactModal({ onClose }: { onClose: () => void }) {
 
           <a
             href="mailto:flickstat@gmail.com"
-            className="flex items-center gap-2 px-4 py-3 rounded-[var(--radius-card)] bg-text-primary/[0.04] border border-text-primary/[0.06] hover:bg-text-primary/[0.06] transition-colors text-[14px] font-semibold text-text-primary"
+            className="flex items-center gap-2 px-4 py-3 rounded-[var(--radius-card)] bg-text-primary/[0.04] border border-text-primary/[0.06] hover:bg-text-primary/[0.06] transition-colors text-label-medium text-text-primary"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500 shrink-0">
               <path d="M4 4h16v16H4z" opacity="0" />

@@ -144,7 +144,7 @@ function DockedChip({
                 layoutId="hub-league-name"
                 layout="position"
                 transition={transition}
-                className="whitespace-nowrap text-[13px] font-semibold"
+                className="whitespace-nowrap text-label-medium"
               >
                 {meta.name}
               </motion.span>
@@ -181,7 +181,7 @@ function DockedChip({
               sideOffset={8}
               className="z-60 min-w-60 rounded-xl border border-text-primary/8 bg-bg-card dark:bg-greys-800 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
             >
-              <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/35">
+              <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 text-eyebrow text-text-primary/35">
                 League
               </DropdownMenu.Label>
               <DropdownMenu.RadioGroup
@@ -215,12 +215,12 @@ function DockedChip({
                         height: crestHeight(l, MENU_CREST_W),
                       }}
                     />
-                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                      <span className="text-[13px] font-semibold text-text-primary">
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-label-medium text-text-primary">
                         {l.name}
                       </span>
                       {l.season && (
-                        <span className="font-mono text-[12px] text-text-primary/35">
+                        <span className="text-stat-xs text-text-primary/35">
                           {l.season}
                         </span>
                       )}

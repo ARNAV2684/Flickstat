@@ -171,10 +171,10 @@ export function PwaInstallBanner() {
                 />
               </div>
               <div>
-                <p className="text-[13px] font-bold text-white/90">
+                <p className="text-label-medium text-white/90">
                   Get the FlickStat app
                 </p>
-                <p className="text-[10px] text-white/35 mt-0.5">
+                <p className="text-body-small text-white/35 mt-0.5">
                   Add to your home screen for the best experience
                 </p>
               </div>
@@ -223,7 +223,7 @@ function InstallButton({ onInstall }: { onInstall: () => void }) {
   return (
     <button
       onClick={onInstall}
-      className="w-full py-2.5 rounded-xl bg-orange-100 dark:bg-orange-500/15 border border-orange-100 dark:border-orange-500/20 text-orange-500 text-[12px] font-bold hover:bg-orange-200 dark:hover:bg-orange-500/25 transition-colors"
+      className="w-full py-2.5 rounded-xl bg-orange-100 dark:bg-orange-500/15 border border-orange-100 dark:border-orange-500/20 text-orange-500 text-label-medium hover:bg-orange-200 dark:hover:bg-orange-500/25 transition-colors"
     >
       Install App
     </button>
@@ -234,7 +234,7 @@ function InstallButton({ onInstall }: { onInstall: () => void }) {
 function IosInstructions() {
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/[0.04] px-3.5 py-3">
-      <p className="text-[11px] text-white/50 leading-relaxed">
+      <p className="text-body-small text-white/50">
         <span className="text-white/70 font-semibold">1.</span> Tap the{" "}
         <span className="inline-flex items-center align-middle mx-0.5">
           <ShareIcon />
@@ -242,14 +242,14 @@ function IosInstructions() {
         <span className="text-white/70 font-semibold">Share</span> button in
         your browser toolbar
       </p>
-      <p className="text-[11px] text-white/50 leading-relaxed mt-2">
+      <p className="text-body-small text-white/50 mt-2">
         <span className="text-white/70 font-semibold">2.</span> Scroll down and
         tap{" "}
         <span className="text-white/70 font-semibold">
           &ldquo;Add to Home Screen&rdquo;
         </span>
       </p>
-      <p className="text-[11px] text-white/50 leading-relaxed mt-2">
+      <p className="text-body-small text-white/50 mt-2">
         <span className="text-white/70 font-semibold">3.</span> Tap{" "}
         <span className="text-white/70 font-semibold">&ldquo;Add&rdquo;</span>{" "}
         to confirm
@@ -262,14 +262,14 @@ function IosInstructions() {
 function AndroidFallback() {
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/[0.04] px-3.5 py-3">
-      <p className="text-[11px] text-white/50 leading-relaxed">
+      <p className="text-body-small text-white/50">
         <span className="text-white/70 font-semibold">1.</span> Tap the{" "}
         <span className="text-white/70 font-semibold">
           <MoreIcon /> menu
         </span>{" "}
         in your browser
       </p>
-      <p className="text-[11px] text-white/50 leading-relaxed mt-2">
+      <p className="text-body-small text-white/50 mt-2">
         <span className="text-white/70 font-semibold">2.</span> Tap{" "}
         <span className="text-white/70 font-semibold">
           &ldquo;Add to Home Screen&rdquo;
@@ -287,7 +287,7 @@ function AndroidFallback() {
 function DesktopFallback() {
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/[0.04] px-3.5 py-3">
-      <p className="text-[11px] text-white/50 leading-relaxed">
+      <p className="text-body-small text-white/50">
         Open this site in{" "}
         <span className="text-white/70 font-semibold">Chrome</span> or{" "}
         <span className="text-white/70 font-semibold">Edge</span> and click the

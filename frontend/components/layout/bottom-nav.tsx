@@ -55,7 +55,7 @@ export function BottomNav() {
               }`}
             >
               {ICONS[item.href]}
-              <span className="text-[10px] font-medium">{item.label}</span>
+              <span className="text-label-small">{item.label}</span>
             </Link>
           );
         })}
