@@ -48,7 +48,7 @@ export function GradeTierList({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="flex items-center gap-2 text-eyebrow text-text-primary/25">
+        <p className="flex items-center gap-2 text-title-small text-text-primary/25">
           <LeagueTick />
           Season Tiers
         </p>

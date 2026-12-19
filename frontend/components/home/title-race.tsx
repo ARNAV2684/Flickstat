@@ -81,7 +81,7 @@ export function TitleRace({ standings, formTable = [] }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <LeagueTick />
-          <p className="text-eyebrow text-text-primary/25">
+          <p className="text-title-small text-text-primary/25">
             Table
           </p>
         </div>

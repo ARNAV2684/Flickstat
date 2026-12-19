@@ -530,7 +530,7 @@ export function FixturesSection({
             </p>
           )}
           <div className="flex items-baseline gap-2">
-            <h2 className="text-title-large text-text-primary/90">
+            <h2 className="text-title-small text-text-primary/90">
               Results and what&apos;s next
             </h2>
           </div>

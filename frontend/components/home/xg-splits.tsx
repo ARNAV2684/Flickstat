@@ -163,7 +163,7 @@ export function XgSplits({ xgTable }: Props) {
       {/* Header — title + league. Wraps to two lines on narrow phones rather
           than squeezing the badge. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-1.5">
-        <p className="flex items-center gap-2 text-eyebrow text-text-primary/35">
+        <p className="flex items-center gap-2 text-title-small text-text-primary/35">
           <LeagueTick />
           xG Performance
         </p>

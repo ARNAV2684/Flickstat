@@ -239,7 +239,7 @@ export function SeasonPlayerScatter({ players, seasonLabel = "2026/27" }: Props)
           <LeagueBadge />
           <span className="text-eyebrow text-text-primary/35">{seasonLabel}</span>
         </div>
-        <h2 className="text-title-medium text-text-primary/90">Season Player Comparison</h2>
+        <h2 className="text-title-small text-text-primary/90">Season Player Comparison</h2>
         <p className="text-body-small text-text-primary/40">
           {pool.length} of {players.length} players · {per90 ? "per 90 minutes" : "season totals"} · xG and goals exclude penalties
         </p>

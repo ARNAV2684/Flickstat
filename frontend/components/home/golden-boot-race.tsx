@@ -81,7 +81,7 @@ export function GoldenBootRace({ scorers }: Props) {
     <div className="relative rounded-xl border border-text-primary/5 bg-[#0a0a0a] overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
-        <p className="flex items-center gap-2 text-eyebrow text-text-primary/35">
+        <p className="flex items-center gap-2 text-title-small text-text-primary/35">
           <LeagueTick />
           Golden Boot Race
         </p>

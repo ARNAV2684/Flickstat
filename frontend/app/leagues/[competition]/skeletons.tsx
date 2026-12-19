@@ -30,7 +30,7 @@ export function WeeklyPerformersSkeleton() {
   return (
     <section role="status" aria-label="Loading this week's top performers">
       <div className="flex items-baseline justify-between gap-3 mb-3 px-0.5">
-        <p className="text-eyebrow text-text-primary/25">
+        <p className="text-title-small text-text-primary/25">
           This Week&apos;s Top Performers
         </p>
         <Skeleton className="h-3 w-24" />

@@ -24,7 +24,7 @@ export function FeaturedMatch({ match, passNetwork, playerStats, shots }: Props)
     <div className="space-y-4">
       {/* Section header */}
       <div>
-        <p className="text-eyebrow text-white/25 mb-1">
+        <p className="text-title-small text-white/25 mb-1">
           Featured Match &middot; In Depth
         </p>
       </div>

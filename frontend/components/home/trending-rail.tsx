@@ -55,7 +55,7 @@ export function TrendingRail({ media }: Props) {
 
   return (
     <div>
-      <p className="text-eyebrow text-text-primary/25 mb-3 px-0.5">
+      <p className="text-title-small text-text-primary/25 mb-3 px-0.5">
         Trending This Week
       </p>
 

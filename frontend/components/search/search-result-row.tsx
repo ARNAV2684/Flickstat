@@ -84,7 +84,7 @@ export function SearchResultRow({
       <RowImage item={item} />
 
       <div className="flex-1 min-w-0">
-        <p className="text-label-medium text-text-primary truncate">
+        <p className="text-text-small text-text-primary truncate">
           {item.name}
         </p>
         {parts.length > 0 && (
