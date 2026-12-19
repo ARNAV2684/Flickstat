@@ -183,15 +183,15 @@ export function PredictForm({
   return (
     <div className="flex flex-col gap-4">
       {/* How it works */}
-      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 text-[12px] leading-relaxed text-text-primary/55">
-        <p className="mb-1 text-[13px] font-semibold text-text-primary/75">How it works</p>
+      <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4 text-body-small text-text-primary/55">
+        <p className="mb-1 text-label-medium text-text-primary/75">How it works</p>
         Predict how the match will play out below — drag the sliders, tap the pitch
         to place shots. It&apos;s all interactive; sign in only when you&apos;re ready to
         lock in. You can edit until kickoff.
         <span className="mt-2 block">
-          <span className="font-semibold text-amber-300">★ Banker</span> — tap it on the
+          <span className="text-label-small text-amber-300">★ Banker</span> — tap it on the
           one prediction you&apos;re most confident about. That dimension scores{" "}
-          <span className="font-semibold text-text-primary/80">double</span> (one banker per match).
+          <span className="text-label-small text-text-primary/80">double</span> (one banker per match).
         </span>
       </div>
 
@@ -203,7 +203,7 @@ export function PredictForm({
         banker={banker}
         setBanker={setBanker}
       >
-        <div className="flex items-center justify-between text-[13px] font-mono mb-2">
+        <div className="flex items-center justify-between text-stat-xs mb-2">
           <span style={{ color: home.color }}>{possession}%</span>
           <span className="text-text-primary/35">{home.name} vs {away.name}</span>
           <span style={{ color: away.color }}>{100 - possession}%</span>
@@ -323,7 +323,7 @@ export function PredictForm({
         <button
           onClick={submit}
           disabled={isPending}
-          className="w-full rounded-lg bg-text-primary px-4 py-3 text-[14px] font-semibold text-black transition hover:bg-text-primary/90 disabled:opacity-60"
+          className="w-full rounded-lg bg-text-primary px-4 py-3 text-label-medium text-black transition hover:bg-text-primary/90 disabled:opacity-60"
         >
           {isPending
             ? "Saving…"
@@ -332,13 +332,13 @@ export function PredictForm({
               : "Sign in to lock in"}
         </button>
         {!isAuthed && !result && (
-          <p className="mt-2 text-center text-[12px] text-text-primary/40">
+          <p className="mt-2 text-center text-body-small text-text-primary/40">
             Play freely — sign in only when you&apos;re ready to lock in and join the leaderboard.
           </p>
         )}
         {result && (
           <p
-            className={`mt-2 text-center text-[13px] ${
+            className={`mt-2 text-center text-body-medium ${
               result.ok ? "text-green-400" : "text-red-400"
             }`}
           >
@@ -371,14 +371,14 @@ function LineupGatedTeaser() {
     <div className="rounded-[var(--radius-card)] border border-dashed border-text-primary/[0.08] bg-text-primary/[0.012] p-4">
       <div className="mb-1 flex items-center gap-2">
         <LockGlyph />
-        <p className="text-[13px] font-semibold text-text-primary/75">
+        <p className="text-label-medium text-text-primary/75">
           2 more unlock when lineups drop
         </p>
-        <span className="ml-auto rounded-full border border-amber-400/25 bg-amber-400/[0.07] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+        <span className="ml-auto rounded-full border border-amber-400/25 bg-amber-400/[0.07] px-2 py-0.5 text-eyebrow text-amber-300/90">
           ~1h before kickoff
         </span>
       </div>
-      <p className="mb-3 text-[12px] leading-relaxed text-text-primary/50">
+      <p className="mb-3 text-body-small text-text-primary/50">
         Once the starting XIs are confirmed (about an hour before kickoff), two
         more predictions open up here. Lock in the ones below now — you can come
         back to add these, and keep editing everything until kickoff.
@@ -391,8 +391,8 @@ function LineupGatedTeaser() {
           >
             <LockGlyph muted />
             <div>
-              <p className="text-[13px] font-medium text-text-primary/70">{u.title}</p>
-              <p className="text-[12px] text-text-primary/40">{u.desc}</p>
+              <p className="text-label-medium text-text-primary/70">{u.title}</p>
+              <p className="text-body-small text-text-primary/40">{u.desc}</p>
             </div>
           </div>
         ))}
@@ -438,13 +438,13 @@ function Section({
   return (
     <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4">
       <div className="flex items-center justify-between mb-2">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+        <p className="text-eyebrow text-text-primary/35">
           {title}
         </p>
         <button
           onClick={() => setBanker(isBanker ? null : dim)}
           title="Score this prediction double — pick the one you're most confident about (one per match)."
-          className={`font-mono text-[10px] font-bold uppercase tracking-wider rounded border px-2 py-0.5 transition ${
+          className={`text-label-small rounded border px-2 py-0.5 transition ${
             isBanker
               ? "border-amber-400/60 text-amber-300 bg-amber-400/10"
               : "border-text-primary/10 text-text-primary/40 hover:text-text-primary/70 hover:border-text-primary/25"
@@ -454,7 +454,7 @@ function Section({
           ★ Banker
         </button>
       </div>
-      {desc && <p className="mb-3 text-[11px] text-text-primary/45">{desc}</p>}
+      {desc && <p className="mb-3 text-body-small text-text-primary/45">{desc}</p>}
       {children}
     </div>
   );
@@ -473,7 +473,7 @@ function Stepper({
 }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <span className="text-[12px] font-semibold" style={{ color }}>
+      <span className="text-label-small" style={{ color }}>
         {label}
       </span>
       <div className="flex items-center gap-3">
@@ -484,7 +484,7 @@ function Stepper({
         >
           −
         </button>
-        <span className="w-8 text-center font-mono text-[20px] font-bold text-text-primary">
+        <span className="w-8 text-center text-stat-medium text-text-primary">
           {value}
         </span>
         <button
@@ -524,7 +524,7 @@ function ChannelGrid({
 
   return (
     <div>
-      <p className="mb-2 text-center text-[13px] font-semibold" style={{ color: team.color }}>
+      <p className="mb-2 text-center text-label-medium" style={{ color: team.color }}>
         {team.name}
       </p>
 
@@ -542,10 +542,10 @@ function ChannelGrid({
                 background: `linear-gradient(to top, ${team.color}, ${team.color}55)`,
               }}
             />
-            <span className="absolute inset-x-0 top-1.5 text-center font-mono text-[14px] font-bold text-text-primary">
+            <span className="absolute inset-x-0 top-1.5 text-center text-stat-small text-text-primary">
               {pct[k]}%
             </span>
-            <span className="absolute inset-x-0 bottom-1 text-center font-mono text-[9px] font-bold uppercase tracking-wider text-text-primary/45">
+            <span className="absolute inset-x-0 bottom-1 text-center text-eyebrow text-text-primary/45">
               {labels[k]}
             </span>
           </div>

@@ -14,7 +14,7 @@ export async function PredictCta({ matchNo }: { matchNo: number }) {
   return (
     <Link
       href={`/worldcup/match/${matchNo}/predict`}
-      className="flex items-center justify-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.06] px-4 py-3 text-[14px] font-semibold text-amber-200 transition hover:bg-amber-400/[0.12]"
+      className="flex items-center justify-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.06] px-4 py-3 text-label-medium text-amber-200 transition hover:bg-amber-400/[0.12]"
     >
       <span aria-hidden>▶</span> Predict this match
     </Link>

@@ -63,23 +63,23 @@ export function PredictionResults({
     <div className="flex flex-col gap-4">
       {/* Summary */}
       <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+        <p className="text-eyebrow text-text-primary/35">
           Your prediction vs what happened
         </p>
         <div className="mt-3 flex items-end gap-6">
           <div>
-            <div className="font-mono text-[28px] font-extrabold leading-none text-text-primary">
+            <div className="text-stat-large text-text-primary">
               {totalScore == null ? "—" : Math.round(totalScore)}
             </div>
-            <div className="mt-1 text-[11px] uppercase tracking-wide text-text-primary/40">
+            <div className="mt-1 text-eyebrow text-text-primary/40">
               Points
             </div>
           </div>
           <div>
-            <div className="font-mono text-[28px] font-extrabold leading-none text-text-primary">
+            <div className="text-stat-large text-text-primary">
               {accuracy == null ? "—" : `${Math.round(accuracy)}%`}
             </div>
-            <div className="mt-1 text-[11px] uppercase tracking-wide text-text-primary/40">
+            <div className="mt-1 text-eyebrow text-text-primary/40">
               Accuracy
             </div>
           </div>
@@ -116,13 +116,13 @@ function DimensionResult({
   return (
     <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-4">
       <div className="mb-3 flex items-center justify-between">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+        <p className="text-eyebrow text-text-primary/35">
           {DIM_TITLES[item.dimension] ?? item.dimension}
           {isBanker && (
             <span className="ml-2 text-amber-300">★ banker ×2</span>
           )}
         </p>
-        <span className="font-mono text-[13px] font-bold text-text-primary">
+        <span className="text-stat-small text-text-primary">
           {item.score == null ? "—" : `${Math.round(item.score)}/100`}
         </span>
       </div>
@@ -221,10 +221,10 @@ function TextPair({
 }) {
   return (
     <div className="rounded-lg border border-text-primary/[0.05] p-2">
-      <div className="text-[11px] font-semibold" style={{ color }}>
+      <div className="text-label-small" style={{ color }}>
         {label}
       </div>
-      <div className="mt-1 font-mono text-[13px] text-text-primary/80">
+      <div className="mt-1 text-stat-xs text-text-primary/80">
         You {you || "—"} · Actual {actual || "—"}
       </div>
     </div>
@@ -248,18 +248,18 @@ function PairsCompare({
     actualKeys.has([p[0], p[1]].map((s) => s.trim().toLowerCase()).sort().join("|"));
   return (
     <div>
-      <p className="mb-2 text-center text-[12px] font-semibold" style={{ color: team.color }}>
+      <p className="mb-2 text-center text-label-small" style={{ color: team.color }}>
         {team.name}
       </p>
-      <p className="mb-1 text-[10px] uppercase tracking-wide text-text-primary/35">You</p>
+      <p className="mb-1 text-eyebrow text-text-primary/35">You</p>
       <div className="mb-2 flex flex-col gap-1">
         {pred.length === 0 ? (
-          <span className="text-[12px] text-text-primary/40">—</span>
+          <span className="text-body-small text-text-primary/40">—</span>
         ) : (
           pred.map((p, i) => (
             <span
               key={i}
-              className={`text-[12px] ${hit(p) ? "text-green-400" : "text-text-primary/55"}`}
+              className={`text-body-small ${hit(p) ? "text-green-400" : "text-text-primary/55"}`}
             >
               {hit(p) ? "✓ " : ""}
               {fmt(p)}
@@ -267,13 +267,13 @@ function PairsCompare({
           ))
         )}
       </div>
-      <p className="mb-1 text-[10px] uppercase tracking-wide text-text-primary/35">Actual top</p>
+      <p className="mb-1 text-eyebrow text-text-primary/35">Actual top</p>
       <div className="flex flex-col gap-1">
         {actual.length === 0 ? (
-          <span className="text-[12px] text-text-primary/40">—</span>
+          <span className="text-body-small text-text-primary/40">—</span>
         ) : (
           actual.map((p, i) => (
-            <span key={i} className="text-[12px] text-text-primary/70">
+            <span key={i} className="text-body-small text-text-primary/70">
               {fmt(p)}
             </span>
           ))
@@ -296,9 +296,9 @@ function SplitBar({
 }) {
   return (
     <div>
-      <div className="mb-1 flex justify-between text-[11px] text-text-primary/50">
+      <div className="mb-1 flex justify-between text-body-small text-text-primary/50">
         <span>{label}</span>
-        <span className="font-mono">
+        <span className="text-stat-xs">
           {home}% · {100 - home}%
         </span>
       </div>
@@ -323,10 +323,10 @@ function NumPair({
 }) {
   return (
     <div className="rounded-lg border border-text-primary/[0.05] p-2">
-      <div className="text-[11px] font-semibold" style={{ color }}>
+      <div className="text-label-small" style={{ color }}>
         {label}
       </div>
-      <div className="mt-1 font-mono text-[13px] text-text-primary/80">
+      <div className="mt-1 text-stat-xs text-text-primary/80">
         You {you} · Actual {actual}
       </div>
     </div>
@@ -348,13 +348,13 @@ function ChannelCompare({
   const lbl = { left: "L", center: "C", right: "R" };
   return (
     <div>
-      <p className="mb-2 text-center text-[12px] font-semibold" style={{ color: team.color }}>
+      <p className="mb-2 text-center text-label-small" style={{ color: team.color }}>
         {team.name}
       </p>
       <div className="flex flex-col gap-1.5">
         {keys.map((k) => (
-          <div key={k} className="flex items-center gap-2 text-[11px]">
-            <span className="w-3 font-mono text-text-primary/45">{lbl[k]}</span>
+          <div key={k} className="flex items-center gap-2 text-body-small">
+            <span className="w-3 text-stat-xs text-text-primary/45">{lbl[k]}</span>
             <span className="w-14 text-text-primary/55">You {pred[k]}%</span>
             <span className="text-text-primary/40">·</span>
             <span className="text-text-primary/75">Act {actual[k]}%</span>
@@ -409,7 +409,7 @@ function MiniPitch({
     });
   return (
     <div>
-      <p className="mb-1 text-[11px] text-text-primary/45">{title}</p>
+      <p className="mb-1 text-body-small text-text-primary/45">{title}</p>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full rounded-md border border-text-primary/[0.05] bg-text-primary/[0.015]"
