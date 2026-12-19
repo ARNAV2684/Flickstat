@@ -229,11 +229,11 @@ export function WcLiveBall({
   return (
     <section className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5">
       <div className="mb-3 flex items-center justify-between">
-        <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/45">
+        <span className="inline-flex items-center gap-2 text-eyebrow text-text-primary/45">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-400" />
           Live ball
         </span>
-        <span className="font-mono text-[11px] uppercase tracking-wide text-text-primary/45">
+        <span className="text-eyebrow text-text-primary/45">
           {situationText}
           {ball.minute != null ? ` · ${ball.minute}'` : ""}
         </span>
@@ -268,7 +268,7 @@ export function WcLiveBall({
       </svg>
 
       {ball.commentary && (
-        <p className="mt-3 text-center text-[13px] italic text-text-primary/55">{ball.commentary}</p>
+        <p className="mt-3 text-center text-body-small text-text-primary/55">{ball.commentary}</p>
       )}
     </section>
   );

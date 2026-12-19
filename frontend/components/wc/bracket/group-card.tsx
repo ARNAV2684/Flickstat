@@ -22,7 +22,7 @@ const ZONE_COLOR: Record<QualificationZone, string> = {
 function Stat({ value, cfg, strong }: { value: number | string; cfg: ZoomConfig; strong?: boolean }) {
   return (
     <span
-      className={`shrink-0 text-center font-mono ${strong ? "font-black text-text-primary" : "text-text-primary/45"}`}
+      className={`shrink-0 text-center ${strong ? "text-stat-small text-text-primary" : "text-stat-xs text-text-primary/45"}`}
       style={{ width: 20, fontSize: cfg.fontPx }}
     >
       {value}
@@ -40,7 +40,7 @@ function Row({ row, cfg }: { row: GroupRow; cfg: ZoomConfig }) {
       style={{ borderLeft: `3px solid ${ZONE_COLOR[row.qualificationZone]}` }}
     >
       <span
-        className="shrink-0 text-center font-mono font-bold text-text-primary/35"
+        className="shrink-0 text-center text-stat-xs text-text-primary/35"
         style={{ width: 14, fontSize: cfg.fontPx }}
       >
         {row.position}
@@ -64,7 +64,7 @@ function Row({ row, cfg }: { row: GroupRow; cfg: ZoomConfig }) {
       )}
 
       <span
-        className="min-w-0 flex-1 truncate font-semibold text-text-primary/85"
+        className="min-w-0 flex-1 truncate text-label-small text-text-primary/85"
         style={{ fontSize: cfg.fontPx }}
       >
         {detail === "code" ? row.teamCode : row.teamName}
@@ -87,7 +87,7 @@ function Row({ row, cfg }: { row: GroupRow; cfg: ZoomConfig }) {
 function HeaderCell({ label, cfg }: { label: string; cfg: ZoomConfig }) {
   return (
     <span
-      className="shrink-0 text-center font-mono uppercase text-text-primary/25"
+      className="shrink-0 text-center text-eyebrow text-text-primary/25"
       style={{ width: 20, fontSize: Math.max(9, cfg.fontPx - 2.5) }}
     >
       {label}
@@ -104,11 +104,11 @@ export function GroupCard({ group, cfg }: { group: GroupStanding; cfg: ZoomConfi
         href={wcGroupHref(group.group)}
         className="flex items-center justify-between border-b border-text-primary/[0.05] px-2 py-1.5 transition-colors hover:bg-text-primary/[0.025]"
       >
-        <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/45">
+        <span className="text-eyebrow text-text-primary/45">
           Group {group.group}
         </span>
         {detail !== "full" && (
-          <span className="font-mono text-[10px] uppercase tracking-wide text-text-primary/25">
+          <span className="text-eyebrow text-text-primary/25">
             Pts
           </span>
         )}

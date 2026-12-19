@@ -37,28 +37,28 @@ function FixtureRow({ m }: { m: WcFixtureRow }) {
         <KickoffTime
           iso={m.kickoff_utc}
           compact
-          className="font-mono text-[10px] text-text-primary/30 whitespace-nowrap"
+          className="text-stat-xs text-text-primary/30 whitespace-nowrap"
         />
 
         {/* Line 2: the matchup, spanning the full row width */}
         <div className="mt-1.5 flex items-center gap-2">
           {/* Home */}
           <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
-            <span className="text-[13px] font-semibold truncate text-text-primary/70">
+            <span className="text-label-medium truncate text-text-primary/70">
               {sideName(m.home_country, m.home_slot_label)}
             </span>
             <Badge url={m.home_badge} colour={m.home_colour} />
           </div>
 
           {/* vs */}
-          <div className="font-mono text-[13px] font-black text-center shrink-0 tracking-wider whitespace-nowrap w-[52px]">
-            <span className="text-text-primary/30 uppercase">vs</span>
+          <div className="text-center shrink-0 whitespace-nowrap w-[52px]">
+            <span className="text-text-primary/30 text-eyebrow">vs</span>
           </div>
 
           {/* Away */}
           <div className="flex-1 flex items-center gap-1.5 min-w-0">
             <Badge url={m.away_badge} colour={m.away_colour} />
-            <span className="text-[13px] font-semibold truncate text-text-primary/70">
+            <span className="text-label-medium truncate text-text-primary/70">
               {sideName(m.away_country, m.away_slot_label)}
             </span>
           </div>
@@ -74,7 +74,7 @@ function Panel({ label, rows }: { label: string; rows: WcFixtureRow[] }) {
     <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden relative">
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
       <div className="px-4 pt-4 pb-1 relative">
-        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-0.5">
+        <p className="text-eyebrow text-text-primary/25 mb-0.5">
           {label}
         </p>
       </div>

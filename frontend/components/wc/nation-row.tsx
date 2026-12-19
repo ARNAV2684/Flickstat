@@ -44,24 +44,24 @@ export function NationRow({ row }: { row: WcStandingRow }) {
 
       <td className="min-w-0 py-2.5">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="font-mono text-[14px] font-medium text-text-primary/90 truncate">
+          <span className="text-stat-small text-text-primary/90 truncate">
             {row.country_name}
           </span>
           {row.fifa_code && (
-            <span className="font-mono text-[12px] tracking-wide text-text-primary/35 shrink-0">
+            <span className="text-stat-xs text-text-primary/35 shrink-0">
               {row.fifa_code}
             </span>
           )}
         </span>
       </td>
 
-      <td className="w-7 py-2.5 text-center font-mono text-[13px] text-text-primary/45">
+      <td className="w-7 py-2.5 text-center text-stat-xs text-text-primary/45">
         {row.played}
       </td>
-      <td className="w-9 py-2.5 text-center font-mono text-[13px] text-text-primary/45">
+      <td className="w-9 py-2.5 text-center text-stat-xs text-text-primary/45">
         {gd}
       </td>
-      <td className="w-7 py-2.5 pr-3 text-right font-mono text-[15px] font-black text-text-primary">
+      <td className="w-7 py-2.5 pr-3 text-right text-stat-small text-text-primary">
         {row.points}
       </td>
     </tr>

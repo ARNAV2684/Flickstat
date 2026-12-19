@@ -18,7 +18,7 @@ import type { WcSeasonForm } from "@/types/wc";
 
 function HeaderCell({ label }: { label: string }) {
   return (
-    <span className="w-12 text-center font-mono text-[10px] uppercase tracking-wide text-text-primary/30 shrink-0">
+    <span className="w-12 text-center text-eyebrow text-text-primary/30 shrink-0">
       {label}
     </span>
   );
@@ -27,8 +27,8 @@ function HeaderCell({ label }: { label: string }) {
 function CoreCell({ value, strong }: { value: string | number; strong?: boolean }) {
   return (
     <span
-      className={`w-12 text-center font-mono text-[13px] shrink-0 ${
-        strong ? "font-black text-text-primary" : "text-text-primary/55"
+      className={`w-12 text-center shrink-0 ${
+        strong ? "text-stat-small text-text-primary" : "text-stat-xs text-text-primary/55"
       }`}
     >
       {value}
@@ -39,10 +39,10 @@ function CoreCell({ value, strong }: { value: string | number; strong?: boolean 
 function DetailStat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="rounded-lg border border-text-primary/[0.05] bg-text-primary/[0.015] px-2.5 py-2">
-      <div className="font-mono text-[14px] font-bold text-text-primary/90 tabular-nums leading-none">
+      <div className="text-stat-small text-text-primary/90">
         {value}
       </div>
-      <div className="font-mono text-[10px] uppercase tracking-wide text-text-primary/35 mt-1">
+      <div className="text-eyebrow text-text-primary/35 mt-1">
         {label}
       </div>
     </div>
@@ -134,13 +134,13 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
 
   return (
     <section>
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-3">
+      <h2 className="text-title-medium text-orange-500 mb-3">
         Club season form
       </h2>
 
       <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden">
         <div className="flex items-center px-3 py-2.5 border-b border-text-primary/[0.05]">
-          <span className="flex-1 min-w-0 font-mono text-[11px] uppercase tracking-wide text-text-primary/30">
+          <span className="flex-1 min-w-0 text-eyebrow text-text-primary/30">
             Competition
           </span>
           <HeaderCell label="Played" />
@@ -157,7 +157,7 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
             const isOpen = detail && open.has(r.competition);
             const rowContent = (
               <>
-                <span className="flex-1 min-w-0 text-[14px] font-semibold text-text-primary/90 truncate">
+                <span className="flex-1 min-w-0 text-label-medium text-text-primary/90 truncate">
                   {r.competition}
                 </span>
                 <CoreCell value={apps} />
@@ -207,7 +207,7 @@ export function WcSeasonFormTable({ form }: { form: WcSeasonForm[] }) {
       </div>
 
       {footnotes.length > 0 && (
-        <p className="mt-2 font-mono text-[11px] text-text-primary/25">
+        <p className="mt-2 text-body-small text-text-primary/25">
           {footnotes.join(" · ")}
         </p>
       )}

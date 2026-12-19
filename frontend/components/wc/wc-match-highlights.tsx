@@ -43,10 +43,10 @@ function HighlightCard({ clip }: { clip: WcMatchHighlight }) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="font-mono text-[10px] uppercase tracking-[2px] text-orange-300 dark:text-orange-500/80">
+        <p className="text-eyebrow text-orange-300 dark:text-orange-500/80">
           Watch on YouTube ▸
         </p>
-        <p className="mt-1 line-clamp-2 text-[13px] font-medium text-text-primary/85 md:text-sm">
+        <p className="mt-1 line-clamp-2 text-label-small md:text-label-medium text-text-primary/85">
           {clip.title}
         </p>
       </div>
@@ -63,7 +63,7 @@ export function WcMatchHighlights({ clips }: { clips: WcMatchHighlight[] }) {
 
   return (
     <section>
-      <h2 className="mb-3 font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+      <h2 className="mb-3 text-eyebrow text-text-primary/25">
         Highlights
       </h2>
 
@@ -76,7 +76,7 @@ export function WcMatchHighlights({ clips }: { clips: WcMatchHighlight[] }) {
       {!showAll && hidden > 0 && (
         <button
           onClick={() => setShowAll(true)}
-          className="mt-2 w-full rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.012] py-2 font-mono text-[11px] uppercase tracking-[2px] text-text-primary/45 transition-colors hover:border-text-primary/[0.12] hover:text-text-primary/70"
+          className="mt-2 w-full rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.012] py-2 text-eyebrow text-text-primary/45 transition-colors hover:border-text-primary/[0.12] hover:text-text-primary/70"
         >
           Show {hidden} more
         </button>

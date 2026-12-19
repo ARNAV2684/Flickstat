@@ -64,18 +64,18 @@ function InsightTooltip({
         <div className="absolute bottom-[-5px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-[#242122] border-r border-b border-white/[0.08] rotate-45" />
       )}
 
-      <p className="font-mono text-[12px] uppercase tracking-[2px] text-white/30 mb-2">
+      <p className="text-eyebrow text-white/30 mb-2">
         {insight.label}
       </p>
       <p
-        className="font-mono text-[24px] font-black tabular-nums leading-none"
+        className="text-stat-medium"
         style={{ color }}
       >
         {insight.value}
       </p>
       {insight.bar != null && <InsightBar ratio={insight.bar} color={color} />}
       {insight.sub && (
-        <p className="font-mono text-[14px] text-white/35 mt-2 leading-snug">
+        <p className="text-body-medium text-white/35 mt-2">
           {insight.sub}
         </p>
       )}
@@ -90,18 +90,18 @@ function InsightPanel({ insight }: { insight: TileInsight }) {
 
   return (
     <div className="mt-2.5 pt-2.5 border-t border-text-primary/[0.06]">
-      <p className="font-mono text-[9px] uppercase tracking-[2px] text-text-primary/30 mb-1.5">
+      <p className="text-eyebrow text-text-primary/30 mb-1.5">
         {insight.label}
       </p>
       <p
-        className="font-mono text-[20px] font-black tabular-nums leading-none"
+        className="text-stat-medium"
         style={{ color }}
       >
         {insight.value}
       </p>
       {insight.bar != null && <InsightBar ratio={insight.bar} color={color} />}
       {insight.sub && (
-        <p className="font-mono text-[11px] text-text-primary/35 mt-1.5 leading-snug">
+        <p className="text-body-small text-text-primary/35 mt-1.5">
           {insight.sub}
         </p>
       )}
@@ -114,10 +114,10 @@ function InsightPanel({ insight }: { insight: TileInsight }) {
 function PlainTile({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] px-3 py-2.5">
-      <div className="font-mono text-[18px] font-black text-text-primary leading-none tabular-nums">
+      <div className="text-stat-small text-text-primary">
         {value}
       </div>
-      <div className="font-mono text-[11px] uppercase tracking-wide text-text-primary/35 mt-1.5">
+      <div className="text-eyebrow text-text-primary/35 mt-1.5">
         {label}
       </div>
     </div>
@@ -186,10 +186,10 @@ function StatInsightTile({
         {/* Accent dot — signals "tap for more" */}
         <div className="absolute top-2 right-2 w-[5px] h-[5px] rounded-full bg-orange-500 opacity-60" />
 
-        <div className="font-mono text-[18px] font-black text-text-primary leading-none tabular-nums">
+        <div className="text-stat-small text-text-primary">
           {value}
         </div>
-        <div className="font-mono text-[11px] uppercase tracking-wide text-text-primary/35 mt-1.5">
+        <div className="text-eyebrow text-text-primary/35 mt-1.5">
           {label}
         </div>
 
@@ -220,7 +220,7 @@ export function TileGroup({
 
   return (
     <div>
-      <h3 className="font-mono text-[16px] uppercase tracking-[2px] text-text-primary/20 mb-2">
+      <h3 className="text-title-small text-text-primary/20 mb-2">
         {heading}
       </h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 overflow-visible">

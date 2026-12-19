@@ -4,7 +4,7 @@
  *  reads as clearly as a regulation win in both places, identically. */
 export function WinBadge() {
   return (
-    <span className="text-[10px] font-black text-green-400 font-mono leading-none shrink-0">
+    <span className="text-stat-xs text-green-400 shrink-0">
       W
     </span>
   );

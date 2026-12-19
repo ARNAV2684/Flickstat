@@ -80,8 +80,8 @@ function AspectBar({ aspect }: { aspect: AspectScore }) {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="text-[14px] font-bold tracking-wide text-white/90">{aspect.label}</span>
-        <span className="font-mono text-[16px] font-bold tabular-nums leading-none" style={{ color: colour }}>
+        <span className="text-label-medium text-white/90">{aspect.label}</span>
+        <span className="text-stat-small" style={{ color: colour }}>
           {aspect.score}
         </span>
       </div>
@@ -95,7 +95,7 @@ function AspectBar({ aspect }: { aspect: AspectScore }) {
           }}
         />
       </div>
-      <p className="mt-2 font-mono text-[12px] leading-relaxed tracking-wide text-white/60">
+      <p className="mt-2 text-body-small text-white/60">
         {aspect.components.map((c) => `${METRIC_LABEL[c.key] ?? c.key} ${c.value}`).join("   ·   ")}
       </p>
     </div>
@@ -135,10 +135,10 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
 
         <div className="relative">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <span className="font-mono text-[18px] font-bold uppercase tracking-[2.5px]" style={{ color: WC_THEME.gold }}>
+            <span className="text-title-medium" style={{ color: WC_THEME.gold }}>
               Flickstat Grade
             </span>
-            <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-orange-500">
+            <span className="text-eyebrow text-orange-500">
               vs {POSITION_PLURAL[grades.position]} · WC 2026
             </span>
           </div>
@@ -149,22 +149,22 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
             <div className="min-w-0 flex-1">
               {showTier && (
                 <div
-                  className="inline-flex rounded-full px-3 py-1 text-[14px] font-bold uppercase tracking-wide"
+                  className="inline-flex rounded-full px-3 py-1 text-label-medium"
                   style={{ background: `${overallColour}22`, color: overallColour }}
                 >
                   {grades.tier}
                 </div>
               )}
-              <p className={`font-mono text-[12px] uppercase tracking-wide text-white/45 ${showTier ? "mt-2" : ""}`}>
+              <p className={`text-eyebrow text-white/45 ${showTier ? "mt-2" : ""}`}>
                 Overall grade · World Cup 2026
               </p>
               {standout && (
                 <div className="mt-3 flex items-center gap-2">
-                  <span className="font-mono text-[14px] uppercase tracking-[1.5px] text-orange-500">Standout</span>
-                  <span className="text-[14px] font-bold" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
+                  <span className="text-eyebrow text-orange-500">Standout</span>
+                  <span className="text-label-medium" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
                     {standout.label}
                   </span>
-                  <span className="font-mono text-[14px] font-bold tabular-nums" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
+                  <span className="text-stat-small" style={{ color: TIER_COLOR[tierFor(standout.score)] }}>
                     {standout.score}
                   </span>
                 </div>
@@ -179,7 +179,7 @@ export async function WcPlayerGrades({ player }: { player: WcPlayerProfile }) {
             ))}
           </div>
 
-          <p className="mt-5 border-t border-white/[0.06] pt-3 font-mono text-[11px] uppercase tracking-widest text-white/30">
+          <p className="mt-5 border-t border-white/[0.06] pt-3 text-eyebrow text-white/30">
             Percentile grade · weighted by role · per 90
           </p>
         </div>

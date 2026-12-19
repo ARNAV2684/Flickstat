@@ -12,7 +12,7 @@ interface WcHeroTickerProps {
 
 /** Bold, semibold number — matches the weight of a name without the accent. */
 function Num({ children }: { children: React.ReactNode }) {
-  return <span className="text-text-primary font-semibold">{children}</span>;
+  return <span className="text-text-primary text-label-small md:text-label-medium">{children}</span>;
 }
 
 /**
@@ -32,7 +32,7 @@ export function WcHeroTicker({ colourPrimary }: WcHeroTickerProps) {
   function Es({ children }: { children: React.ReactNode }) {
     return (
       <span
-        className="font-bold"
+        className="text-label-small md:text-label-medium"
         style={{
           color: accent,
           textShadow: `0 0 6px ${accent}aa, 0 0 14px ${accent}55`,
@@ -82,7 +82,7 @@ export function WcHeroTicker({ colourPrimary }: WcHeroTickerProps) {
   ];
 
   return (
-    <div className="mt-3 px-4 text-center text-[12px] md:text-[15px] leading-snug text-text-primary/45 min-h-[1.5rem]">
+    <div className="mt-3 px-4 text-center text-body-small md:text-body-medium text-text-primary/45 min-h-[1.5rem]">
       {/* whitespace-normal overrides TextLoop's default nowrap so long lines
           wrap (instead of overflowing the viewport) on mobile; max-width keeps
           wrapped lines tidy and centred. */}

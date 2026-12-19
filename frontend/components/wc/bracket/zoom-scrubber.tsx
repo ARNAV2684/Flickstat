@@ -47,7 +47,7 @@ function ChevronButton({
       aria-label={dir === -1 ? "Focus previous round" : "Focus next round"}
       className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-text-primary/60 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
     >
-      <span className="text-[13px] leading-none">{dir === -1 ? "‹" : "›"}</span>
+      <span className="text-label-medium">{dir === -1 ? "‹" : "›"}</span>
     </button>
   );
 }
@@ -97,7 +97,7 @@ export function ZoomScrubber({
               onClick={() => onFocusRound(t.key as TabKey)}
               aria-label={`Focus ${t.full}`}
               aria-pressed={active}
-              className={`rounded px-1.5 py-0.5 font-mono text-[12px] uppercase tracking-[1.5px] transition-colors ${
+              className={`rounded px-1.5 py-0.5 text-eyebrow transition-colors ${
                 active ? "text-text-primary" : "text-text-primary/35 hover:text-text-primary/60"
               }`}
             >
@@ -148,7 +148,7 @@ export function ZoomScrubber({
             onClick={() => onZoom("out")}
             disabled={zoomLevel === 3}
             aria-label="Zoom out"
-            className="grid h-7 w-7 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-[15px] leading-none text-text-primary/70 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
+            className="grid h-7 w-7 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-title-xs text-text-primary/70 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
           >
             −
           </button>
@@ -157,7 +157,7 @@ export function ZoomScrubber({
             onClick={() => onZoom("in")}
             disabled={zoomLevel === 1}
             aria-label="Zoom in"
-            className="grid h-7 w-7 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-[15px] leading-none text-text-primary/70 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
+            className="grid h-7 w-7 place-items-center rounded-md border border-text-primary/10 bg-text-primary/[0.03] text-title-xs text-text-primary/70 transition hover:bg-text-primary/[0.07] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-25"
           >
             +
           </button>

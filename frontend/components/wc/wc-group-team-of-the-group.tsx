@@ -60,7 +60,7 @@ export function WcGroupTeamOfTheGroup({ groupLabel, players }: Props) {
 
   return (
     <section className="relative">
-      <p className="mb-3 px-0.5 font-mono text-[12px] uppercase tracking-[2.5px] text-text-primary/25">
+      <p className="mb-3 px-0.5 text-eyebrow text-text-primary/25">
         Tournament Lineups
       </p>
 
@@ -78,13 +78,13 @@ export function WcGroupTeamOfTheGroup({ groupLabel, players }: Props) {
         <div className="bg-[#0e0d0e]/60 border border-white/[0.06] rounded-[20px] overflow-hidden p-6 relative max-w-[480px] mx-auto shadow-2xl backdrop-blur-md">
           {/* Header */}
           <div className="text-center pb-4 relative z-10">
-            <p className="text-green-500 font-bold uppercase tracking-[3px] text-[11px]">
+            <p className="text-green-500 text-eyebrow">
               TEAM OF THE GROUP
             </p>
-            <h2 className="text-white text-3xl font-black tracking-tight mt-0.5">
+            <h2 className="text-white text-h1 mt-0.5">
               GROUP {groupLabel}
             </h2>
-            <p className="text-white/40 text-[9px] uppercase tracking-widest mt-1">
+            <p className="text-white/40 text-eyebrow mt-1">
               2026 TOURNAMENT RATINGS
             </p>
           </div>
@@ -223,7 +223,7 @@ export function WcGroupTeamOfTheGroup({ groupLabel, players }: Props) {
                         crossOrigin="anonymous"
                       />
                     ) : (
-                      <span className="text-white/20 text-[10px] font-bold">
+                      <span className="text-white/20 text-label-small">
                         {p.country_name.slice(0, 3).toUpperCase()}
                       </span>
                     )}
@@ -231,14 +231,14 @@ export function WcGroupTeamOfTheGroup({ groupLabel, players }: Props) {
 
                   {/* Player Name */}
                   <span
-                    className="mt-1.5 text-[9px] font-bold text-white tracking-wider text-center uppercase whitespace-nowrap"
+                    className="mt-1.5 text-eyebrow text-white text-center whitespace-nowrap"
                     style={{ textShadow: "0 1.5px 3px rgba(0,0,0,0.9)" }}
                   >
                     {getShortName(p.full_name)}
                   </span>
 
                   {/* Rating Box */}
-                  <div className="mt-0.5 bg-[#09150b] border border-green-500/35 px-1.5 py-0.5 rounded-[3px] text-[9px] font-black text-green-400 font-mono shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
+                  <div className="mt-0.5 bg-[#09150b] border border-green-500/35 px-1.5 py-0.5 rounded-[3px] text-stat-xs text-green-400 shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
                     {p.rating ? Number(p.rating).toFixed(2) : "0.00"}
                   </div>
                 </div>
