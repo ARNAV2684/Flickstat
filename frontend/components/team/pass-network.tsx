@@ -422,16 +422,16 @@ export function PassNetwork({
       {/* ── Title + threshold ── */}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/40">
+          <p className="text-eyebrow text-text-primary/40">
             Pass network · {competitionLabel}
           </p>
-          <h2 className="mt-1.5 text-[22px] font-extrabold leading-tight tracking-tight text-text-primary/90 @2xl:text-[26px]">
+          <h2 className="mt-1.5 text-title-large text-text-primary/90">
             {teamName}
           </h2>
         </div>
         {steps.length > 1 && (
           <div role="group" aria-label="Minimum passes" className="flex items-center gap-1.5">
-            <span className="mr-1 font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/40">Min passes</span>
+            <span className="mr-1 text-eyebrow text-text-primary/40">Min passes</span>
             {steps.map((v, i) => {
               const on = v === thr;
               return (
@@ -440,7 +440,7 @@ export function PassNetwork({
                   type="button"
                   aria-pressed={on}
                   onClick={() => setThrIdx(i)}
-                  className={`min-h-8 cursor-pointer rounded-full px-3 font-mono text-[12px] tabular-nums transition-colors duration-200 ${FOCUS_RING}`}
+                  className={`min-h-8 cursor-pointer rounded-full px-3 text-stat-xs transition-colors duration-200 ${FOCUS_RING}`}
                   style={{
                     background: on ? ink(0.08) : ink(0.02),
                     border: `1px solid ${on ? colour : ink(0.06)}`,
@@ -593,14 +593,14 @@ export function PassNetwork({
             </div>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/45">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-eyebrow text-text-primary/45">
             <span className="flex items-center gap-2">
               <span className="h-1 w-[22px] rounded-sm" style={{ background: focus && dir === "rec" ? ink(0.85) : colour }} />
               {legend}
             </span>
             <span className="text-text-primary/35">Tap a player or a row</span>
           </div>
-          <p className="mt-1.5 text-[12px] leading-snug text-text-primary/50">
+          <p className="mt-1.5 text-body-small text-text-primary/50">
             Average positions across all matches, attacking left to right. Counts cover passes between the{" "}
             {net.nodes.length} players shown.
           </p>
@@ -649,16 +649,16 @@ function PairsLedger({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/45">
+        <p className="text-eyebrow text-text-primary/45">
           Strongest pairs · who gives more
         </p>
-        <p className="text-[13px] leading-snug text-text-primary/55">
+        <p className="text-body-medium text-text-primary/55">
           Bar length is the pair&apos;s total. <span className={swatch} style={{ background: colour }} /> left player to
           right player, <span className={swatch} style={{ background: ink(0.55) }} /> right to left.
         </p>
       </div>
       {pairs.length === 0 ? (
-        <p className="text-[13px] text-text-primary/55">No pass links to show yet.</p>
+        <p className="text-body-medium text-text-primary/55">No pass links to show yet.</p>
       ) : (
         <div className="-mx-2 flex flex-col gap-0.5">
           {pairs.map((p) => (
@@ -669,12 +669,12 @@ function PairsLedger({
               aria-label={`${p.a.name} to ${p.b.name}: ${p.ab}. ${p.b.name} to ${p.a.name}: ${p.ba}. Show ${p.a.name}.`}
               className={`grid cursor-pointer grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_minmax(0,5.5rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors duration-150 hover:bg-text-primary/[0.04] ${FOCUS_RING}`}
             >
-              <span className="truncate text-[13px] font-semibold text-text-primary/85">{p.a.name}</span>
+              <span className="truncate text-label-medium text-text-primary/85">{p.a.name}</span>
               <span
                 className="mx-auto flex min-w-[84px] flex-col gap-1"
                 style={{ width: `${Math.max(38, (p.total / maxTotal) * 100)}%` }}
               >
-                <span className="flex justify-between gap-2 whitespace-nowrap font-mono text-[12px] font-bold tabular-nums">
+                <span className="flex justify-between gap-2 whitespace-nowrap text-stat-xs">
                   <span style={{ color: givenText }}>{p.ab} →</span>
                   <span style={{ color: ink(0.75) }}>← {p.ba}</span>
                 </span>
@@ -683,7 +683,7 @@ function PairsLedger({
                   <span className="rounded-sm" style={{ background: ink(0.55), width: `${(p.ba / p.total) * 100}%` }} />
                 </span>
               </span>
-              <span className="truncate text-right text-[13px] font-semibold text-text-primary/85">{p.b.name}</span>
+              <span className="truncate text-right text-label-medium text-text-primary/85">{p.b.name}</span>
             </button>
           ))}
         </div>
@@ -733,15 +733,15 @@ function PlayerLedger({
       <div className="flex items-center gap-3">
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: colour }} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[20px] font-extrabold leading-tight text-text-primary/90">{focus.fullName}</p>
-          <p className="text-[12px] text-text-primary/55">
+          <p className="truncate text-title-medium text-text-primary/90">{focus.fullName}</p>
+          <p className="text-body-small text-text-primary/55">
             {partners} passing {partners === 1 ? "partner" : "partners"} in the network
           </p>
         </div>
         <button
           type="button"
           onClick={onClear}
-          className={`flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/60 transition-colors duration-150 hover:text-text-primary/90 ${FOCUS_RING}`}
+          className={`flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-eyebrow text-text-primary/60 transition-colors duration-150 hover:text-text-primary/90 ${FOCUS_RING}`}
           style={{ background: ink(0.03), border: `1px solid ${ink(0.08)}` }}
         >
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>
@@ -765,7 +765,7 @@ function PlayerLedger({
               type="button"
               aria-pressed={on}
               onClick={() => setDir(d.value)}
-              className={`flex min-h-8 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-2.5 font-mono text-[11px] uppercase tracking-[1px] transition-colors duration-200 ${FOCUS_RING}`}
+              className={`flex min-h-8 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-2.5 text-eyebrow transition-colors duration-200 ${FOCUS_RING}`}
               style={{ background: on ? ink(0.09) : "transparent", color: on ? ink(0.95) : ink(0.5) }}
             >
               <span className="h-[3px] w-3.5 rounded-sm" style={{ background: swatchFor(d.value) }} />
@@ -783,8 +783,8 @@ function PlayerLedger({
           className={`flex cursor-pointer flex-col items-end gap-1 rounded-lg transition-opacity duration-200 ${FOCUS_RING}`}
           style={{ opacity: dir === "given" ? 0.35 : 1 }}
         >
-          <span className="font-mono text-[26px] font-black leading-none tabular-nums text-text-primary">{focus.received}</span>
-          <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/50">
+          <span className="text-stat-large text-text-primary">{focus.received}</span>
+          <span className="text-eyebrow text-text-primary/50">
             ← Received<span className="hidden @md:inline"> from</span>
           </span>
         </button>
@@ -796,10 +796,10 @@ function PlayerLedger({
           className={`flex cursor-pointer flex-col items-start gap-1 rounded-lg transition-opacity duration-200 ${FOCUS_RING}`}
           style={{ opacity: dir === "rec" ? 0.35 : 1 }}
         >
-          <span className="font-mono text-[26px] font-black leading-none tabular-nums" style={{ color: givenText }}>
+          <span className="text-stat-large" style={{ color: givenText }}>
             {focus.given}
           </span>
-          <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/50">
+          <span className="text-eyebrow text-text-primary/50">
             Given<span className="hidden @md:inline"> to</span> →
           </span>
         </button>
@@ -808,7 +808,7 @@ function PlayerLedger({
       <div className="h-px" style={{ background: ink(0.05) }} />
 
       {rows.length === 0 ? (
-        <p className="text-[13px] text-text-primary/55">No partners at this threshold.</p>
+        <p className="text-body-medium text-text-primary/55">No partners at this threshold.</p>
       ) : (
         <div className="flex flex-col gap-0.5">
           {rows.map((l) => (
@@ -823,18 +823,18 @@ function PlayerLedger({
                 className="flex items-center justify-end gap-2 transition-opacity duration-200"
                 style={{ opacity: dir === "given" ? 0.15 : 1 }}
               >
-                <span className="font-mono text-[12px] font-bold tabular-nums" style={{ color: ink(0.75) }}>
+                <span className="text-stat-xs" style={{ color: ink(0.75) }}>
                   {l.inn}
                 </span>
                 <span className="h-2.5 rounded-l-sm" style={{ background: ink(0.55), width: barWidth(l.inn) }} />
               </span>
-              <span className="truncate px-1 text-center text-[13px] font-semibold text-text-primary/85">{l.other.name}</span>
+              <span className="truncate px-1 text-center text-label-medium text-text-primary/85">{l.other.name}</span>
               <span
                 className="flex items-center gap-2 transition-opacity duration-200"
                 style={{ opacity: dir === "rec" ? 0.15 : 1 }}
               >
                 <span className="h-2.5 rounded-r-sm" style={{ background: colour, width: barWidth(l.out) }} />
-                <span className="font-mono text-[12px] font-bold tabular-nums" style={{ color: givenText }}>
+                <span className="text-stat-xs" style={{ color: givenText }}>
                   {l.out}
                 </span>
               </span>
@@ -843,7 +843,7 @@ function PlayerLedger({
         </div>
       )}
 
-      {read && <p className="text-[13px] leading-snug text-text-primary/60 text-pretty">{read}</p>}
+      {read && <p className="text-body-medium text-text-primary/60 text-pretty">{read}</p>}
     </div>
   );
 }

@@ -60,12 +60,12 @@ export function PressHeightTable({
       />
 
       <div className="relative z-[1] px-5 pt-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
+        <p className="text-eyebrow text-white/35 mb-1.5">
           League Pressing Table · {competitionLabel}
         </p>
         <div className="mb-3.5">
-          <h3 className="text-lg font-extrabold tracking-tight leading-tight">Press Height</h3>
-          <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
+          <h3 className="text-title-small">Press Height</h3>
+          <p className="text-body-small text-white/[0.45] mt-0.5">
             Avg x of successful defensive actions · All {rows.length} teams
           </p>
         </div>
@@ -85,11 +85,11 @@ export function PressHeightTable({
               key={row.team_name}
               className="flex items-center gap-2 px-5 mb-1.5"
             >
-              <span className="font-mono font-bold text-[10px] text-white/30 w-4 text-right shrink-0">
+              <span className="text-stat-xs text-white/30 w-4 text-right shrink-0">
                 {i + 1}
               </span>
               <span
-                className={`font-semibold text-[11px] w-[100px] truncate shrink-0 ${
+                className={`text-label-small w-[100px] truncate shrink-0 ${
                   isCurrent ? "" : "text-white/[0.7]"
                 }`}
                 style={isCurrent ? { color: rowColour } : undefined}
@@ -107,7 +107,7 @@ export function PressHeightTable({
                 />
               </div>
               <span
-                className={`font-mono font-bold text-[10.5px] w-8 text-right shrink-0 ${
+                className={`text-stat-xs w-8 text-right shrink-0 ${
                   isCurrent ? "opacity-90" : "text-white/[0.55]"
                 }`}
                 style={isCurrent ? { color: rowColour } : undefined}

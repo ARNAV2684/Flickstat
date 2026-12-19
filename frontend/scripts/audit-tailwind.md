@@ -18,9 +18,9 @@
 | `components/motion-primitives` | 0 | 0 | Pending |
 | `components/player` | 472 | 35 | Complete |
 | `components/predict` | 62 | 6 | Complete |
-| `components/search` | 48 | 7 | Pending |
-| `components/team` | 1096 | 22 | Pending |
-| `components/ucl` | 141 | 10 | Pending |
+| `components/search` | 25 | 7 | Complete |
+| `components/team` | 428 | 22 | Complete |
+| `components/ucl` | 68 | 10 | Complete |
 | `components/ui` | 5 | 3 | Complete |
 | `components/wc` | 1219 | 64 | Pending |
 | `lib` | 0 | 0 | Pending |

@@ -88,13 +88,13 @@ export function TeamFixtures({
       {/* ─── Header ─── */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Fixtures · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             {teamName}
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             {competitionName} · tap a result for the match story
           </span>
         </div>
@@ -106,10 +106,10 @@ export function TeamFixtures({
       {next && (
         <div className="mx-[14px] mt-[14px] rounded-xl border border-[#3D8BE8]/25 bg-gradient-to-br from-[#3D8BE8]/[0.12] to-[#3D8BE8]/[0.02] p-[14px] @min-[560px]:mx-[18px] @min-[560px]:p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-[5px] bg-[#3D8BE8] px-2 py-1 font-mono text-[9px] font-extrabold uppercase tracking-[0.12em] text-white">
+            <span className="rounded-[5px] bg-[#3D8BE8] px-2 py-1 text-eyebrow text-white">
               Next
             </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/60">
+            <span className="text-eyebrow text-white/60">
               {next.competition ?? competitionName} ·{" "}
               {next.date.toLocaleDateString("en-GB", {
                 weekday: "short",
@@ -130,10 +130,10 @@ export function TeamFixtures({
                 colour={next.homeColour}
                 size={28}
               />
-              <span className="min-w-0 flex-1 truncate text-[16px] font-extrabold leading-tight text-white">
+              <span className="min-w-0 flex-1 truncate text-title-small text-white">
                 {next.homeTeam}
               </span>
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/40">
+              <span className="text-eyebrow text-white/40">
                 Home
               </span>
             </div>
@@ -145,11 +145,11 @@ export function TeamFixtures({
                 colour={next.awayColour}
                 size={28}
               />
-              <span className="min-w-0 flex-1 truncate text-[16px] font-extrabold leading-tight text-white">
+              <span className="min-w-0 flex-1 truncate text-title-small text-white">
                 {next.awayTeam}
               </span>
               {next.kickoff && (
-                <span className="font-mono text-[12px] font-extrabold text-white/70">
+                <span className="text-stat-xs text-white/70">
                   {next.kickoff}
                 </span>
               )}
@@ -159,7 +159,7 @@ export function TeamFixtures({
           {/* Wide: the two clubs face each other across the kickoff time. */}
           <div className="mt-3 hidden items-center gap-3 @min-[560px]:grid @min-[560px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             <div className="flex min-w-0 items-center justify-end gap-2.5">
-              <span className="truncate text-[18px] font-extrabold leading-tight text-white">
+              <span className="truncate text-title-small text-white">
                 {next.homeTeam}
               </span>
               <Crest
@@ -170,7 +170,7 @@ export function TeamFixtures({
               />
             </div>
 
-            <span className="whitespace-nowrap font-mono text-[13px] font-bold text-white/40">
+            <span className="whitespace-nowrap text-stat-xs text-white/40">
               {next.kickoff ?? "v"}
             </span>
 
@@ -181,14 +181,14 @@ export function TeamFixtures({
                 colour={next.awayColour}
                 size={28}
               />
-              <span className="truncate text-[18px] font-extrabold leading-tight text-white">
+              <span className="truncate text-title-small text-white">
                 {next.awayTeam}
               </span>
             </div>
           </div>
 
           {note && (
-            <p className="mt-3 text-[12px] leading-snug text-white/55">{note}</p>
+            <p className="mt-3 text-body-small text-white/55">{note}</p>
           )}
         </div>
       )}
@@ -215,7 +215,7 @@ export function TeamFixtures({
                   type="button"
                   onClick={() => setView(key)}
                   aria-pressed={on}
-                  className={`flex-1 whitespace-nowrap rounded-full px-3 py-[7px] text-[11px] font-semibold transition-colors @min-[560px]:flex-none ${
+                  className={`flex-1 whitespace-nowrap rounded-full px-3 py-[7px] text-label-small transition-colors @min-[560px]:flex-none ${
                     on ? "bg-white/10 text-white" : "text-white/45 hover:text-white/70"
                   }`}
                 >
@@ -230,7 +230,7 @@ export function TeamFixtures({
       {/* ─── List ─── */}
       <div className="flex flex-col px-[6px] pb-4 @min-[560px]:px-[10px]">
         {groups.length === 0 && (
-          <p className="px-3 py-6 text-center text-[13px] text-white/40">
+          <p className="px-3 py-6 text-center text-body-medium text-white/40">
             No fixtures match this filter.
           </p>
         )}
@@ -238,12 +238,12 @@ export function TeamFixtures({
         {groups.map((g) => (
           <div key={g.key}>
             <div className="flex items-center gap-2.5 px-2 pb-2 pt-4">
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+              <span className="text-eyebrow text-white/40">
                 {g.label}
               </span>
               <span className="h-px flex-1 bg-white/[0.05]" />
               {g.record && (
-                <span className="whitespace-nowrap font-mono text-[9.5px] text-white/30">
+                <span className="whitespace-nowrap text-stat-xs text-white/30">
                   {g.record}
                 </span>
               )}
@@ -310,12 +310,12 @@ function SeasonShape({ stats }: { stats: HeaderStats }) {
       </div>
 
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-mono text-[11px] tabular-nums text-white/70">
+        <span className="text-stat-xs text-white/70">
           <span className="text-[#6fd174]">{wins}W</span>{" "}
           <span className="text-white/45">{draws}D</span>{" "}
           <span className="text-[#f2776c]">{losses}L</span>
         </span>
-        <span className="whitespace-nowrap text-[11px] text-white/40">
+        <span className="whitespace-nowrap text-body-small text-white/40">
           {stats.scored} scored · {stats.conceded} conceded
         </span>
       </div>
@@ -382,7 +382,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={`whitespace-nowrap rounded-full border px-3 py-[7px] text-[11px] font-semibold transition-colors ${
+      className={`whitespace-nowrap rounded-full border px-3 py-[7px] text-label-small transition-colors ${
         on
           ? "border-white/[0.16] bg-white/[0.08] text-white"
           : "border-white/[0.06] text-white/55 hover:border-white/[0.18]"
@@ -443,9 +443,9 @@ function FixtureRowCard({
         <div className="grid grid-cols-[minmax(0,1fr)_26px] items-center gap-2.5 @min-[560px]:hidden">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] font-bold text-white/60">{dateLabel}</span>
+              <span className="text-stat-xs text-white/60">{dateLabel}</span>
               <span className="h-[3px] w-[3px] rounded-full bg-white/25" />
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">
+              <span className="text-eyebrow text-white/35">
                 {meta}
               </span>
             </div>
@@ -482,10 +482,10 @@ function FixtureRowCard({
         {/* Wide: date column, the fixture, then the result chip. */}
         <div className="hidden items-center gap-2.5 @min-[560px]:grid @min-[560px]:grid-cols-[96px_minmax(0,1fr)_34px]">
           <div className="flex flex-col gap-1">
-            <span className="whitespace-nowrap font-mono text-[11px] font-bold text-white/75">
+            <span className="whitespace-nowrap text-stat-xs text-white/75">
               {dateLabel}
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">
+            <span className="text-eyebrow text-white/35">
               {meta}
             </span>
           </div>
@@ -493,8 +493,8 @@ function FixtureRowCard({
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_70px_minmax(0,1fr)] items-center gap-3">
             <div className="flex min-w-0 items-center justify-end gap-2.5">
               <span
-                className={`truncate text-[13px] leading-tight ${
-                  row.isHome ? "font-bold text-white" : "font-medium text-white/70"
+                className={`truncate ${
+                  row.isHome ? "text-label-medium text-white" : "text-body-medium text-white/70"
                 }`}
               >
                 {row.homeTeam}
@@ -503,8 +503,8 @@ function FixtureRowCard({
             </div>
 
             <span
-              className={`text-center font-mono font-black ${
-                row.played ? "text-[15px] text-white" : "text-[12px] text-white/40"
+              className={`text-center ${
+                row.played ? "text-stat-small text-white" : "text-stat-xs text-white/40"
               }`}
             >
               {row.played ? `${row.homeScore} – ${row.awayScore}` : (row.kickoff ?? "")}
@@ -513,8 +513,8 @@ function FixtureRowCard({
             <div className="flex min-w-0 items-center gap-2.5">
               <Crest name={row.awayTeam} badge={row.awayBadge} colour={row.awayColour} size={20} />
               <span
-                className={`truncate text-[13px] leading-tight ${
-                  row.isHome ? "font-medium text-white/70" : "font-bold text-white"
+                className={`truncate ${
+                  row.isHome ? "text-body-medium text-white/70" : "text-label-medium text-white"
                 }`}
               >
                 {row.awayTeam}
@@ -544,9 +544,9 @@ function FixtureRowCard({
         <div className="grid grid-cols-[minmax(0,1fr)_26px] items-center gap-2.5 @min-[560px]:hidden">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] font-bold text-white/60">{dateLabel}</span>
+              <span className="text-stat-xs text-white/60">{dateLabel}</span>
               <span className="h-[3px] w-[3px] rounded-full bg-white/25" />
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">
+              <span className="text-eyebrow text-white/35">
                 {meta}
               </span>
             </div>
@@ -583,10 +583,10 @@ function FixtureRowCard({
         {/* Wide: date column, the fixture, then the result chip. */}
         <div className="hidden items-center gap-2.5 @min-[560px]:grid @min-[560px]:grid-cols-[96px_minmax(0,1fr)_34px]">
           <div className="flex flex-col gap-1">
-            <span className="whitespace-nowrap font-mono text-[11px] font-bold text-white/75">
+            <span className="whitespace-nowrap text-stat-xs text-white/75">
               {dateLabel}
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">
+            <span className="text-eyebrow text-white/35">
               {meta}
             </span>
           </div>
@@ -594,8 +594,8 @@ function FixtureRowCard({
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_70px_minmax(0,1fr)] items-center gap-3">
             <div className="flex min-w-0 items-center justify-end gap-2.5">
               <span
-                className={`truncate text-[13px] leading-tight ${
-                  row.isHome ? "font-bold text-white" : "font-medium text-white/70"
+                className={`truncate ${
+                  row.isHome ? "text-label-medium text-white" : "text-body-medium text-white/70"
                 }`}
               >
                 {row.homeTeam}
@@ -604,8 +604,8 @@ function FixtureRowCard({
             </div>
 
             <span
-              className={`text-center font-mono font-black ${
-                row.played ? "text-[15px] text-white" : "text-[12px] text-white/40"
+              className={`text-center ${
+                row.played ? "text-stat-small text-white" : "text-stat-xs text-white/40"
               }`}
             >
               {row.played ? `${row.homeScore} – ${row.awayScore}` : (row.kickoff ?? "")}
@@ -614,8 +614,8 @@ function FixtureRowCard({
             <div className="flex min-w-0 items-center gap-2.5">
               <Crest name={row.awayTeam} badge={row.awayBadge} colour={row.awayColour} size={20} />
               <span
-                className={`truncate text-[13px] leading-tight ${
-                  row.isHome ? "font-medium text-white/70" : "font-bold text-white"
+                className={`truncate ${
+                  row.isHome ? "text-body-medium text-white/70" : "text-label-medium text-white"
                 }`}
               >
                 {row.awayTeam}
@@ -660,13 +660,13 @@ function ClubLine({
     <div className="flex min-w-0 items-center gap-2">
       <Crest name={name} badge={badge} colour={colour} size={20} />
       <span
-        className={`min-w-0 flex-1 truncate text-[13px] leading-tight ${
-          strong ? "font-bold text-white" : "font-medium text-white/70"
+        className={`min-w-0 flex-1 truncate ${
+          strong ? "text-label-medium text-white" : "text-body-medium text-white/70"
         }`}
       >
         {name}
       </span>
-      <span className="font-mono text-[13px] font-black text-white">
+      <span className="text-stat-small text-white">
         {score !== null ? score : (fallback ?? "")}
       </span>
     </div>
@@ -713,22 +713,22 @@ function FixtureDetail({ row }: { row: FixtureRow }) {
           >
             <span className="flex items-baseline gap-1.5 whitespace-nowrap">
               <span
-                className={`font-mono text-[14px] font-black ${
+                className={`text-stat-small ${
                   row.isHome ? "text-[#3D8BE8]" : "text-white/75"
                 }`}
               >
                 {t.home}
               </span>
-              <span className="font-mono text-[10px] text-white/25">–</span>
+              <span className="text-stat-xs text-white/25">–</span>
               <span
-                className={`font-mono text-[14px] font-black ${
+                className={`text-stat-small ${
                   row.isHome ? "text-white/75" : "text-[#3D8BE8]"
                 }`}
               >
                 {t.away}
               </span>
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">
+            <span className="text-eyebrow text-white/35">
               {t.label}
             </span>
           </div>
@@ -737,7 +737,7 @@ function FixtureDetail({ row }: { row: FixtureRow }) {
 
       <Link
         href={`/match/${matchSlug(row)}`}
-        className="self-start font-mono text-[10px] uppercase tracking-[0.12em] text-orange-500 hover:underline"
+        className="self-start text-eyebrow text-orange-500 hover:underline"
       >
         Full match story
       </Link>
@@ -755,7 +755,7 @@ function GoalList({
   return (
     <div className={`flex flex-col gap-1.5 ${align === "right" ? "items-end text-right" : ""}`}>
       {goals.map((g, i) => (
-        <span key={i} className="text-[12px] font-medium leading-snug text-white/75">
+        <span key={i} className="text-body-small text-white/75">
           {g.player_name ?? "Unknown"} {g.minute}&apos;
           {g.is_own_goal && <span className="text-white/40"> (OG)</span>}
         </span>

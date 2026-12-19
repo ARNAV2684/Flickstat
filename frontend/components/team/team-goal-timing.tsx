@@ -93,13 +93,13 @@ export function TeamGoalTiming({
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Goal timing · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             When {teamName} score
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             Goals per 15 minute window · {competitionName}
           </span>
         </div>
@@ -143,7 +143,7 @@ export function TeamGoalTiming({
                   }}
                 />
                 <span
-                  className={`whitespace-nowrap text-[11px] font-semibold ${
+                  className={`whitespace-nowrap text-label-small ${
                     on ? "text-white" : "text-white/45"
                   }`}
                 >
@@ -153,7 +153,7 @@ export function TeamGoalTiming({
             );
           })}
         </div>
-        <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+        <span className="ml-auto text-eyebrow text-white/30">
           Tap a window
         </span>
       </div>
@@ -180,7 +180,7 @@ export function TeamGoalTiming({
                 {showFor && (
                   <span className="flex h-[128px] flex-col items-center justify-end gap-1.5">
                     <span
-                      className="font-mono text-[12px] font-extrabold leading-none"
+                      className="text-stat-xs leading-none"
                       style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
                     >
                       {b.scored}
@@ -207,7 +207,7 @@ export function TeamGoalTiming({
                       }}
                     />
                     <span
-                      className="font-mono text-[12px] font-extrabold leading-none"
+                      className="text-stat-xs leading-none"
                       style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
                     >
                       {b.conceded}
@@ -216,7 +216,7 @@ export function TeamGoalTiming({
                 )}
 
                 <span
-                  className={`mt-2 text-center font-mono text-[9.5px] ${
+                  className={`mt-2 text-center text-stat-xs ${
                     on ? "text-white" : "text-white/40"
                   }`}
                 >
@@ -274,10 +274,10 @@ export function TeamGoalTiming({
                 className="pointer-events-none absolute bottom-[34px] z-10 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-white/[0.1] bg-[rgba(12,12,18,0.95)] px-2.5 py-1.5"
                 style={{ left: `${clampTip(timelinePercent(hover))}%` }}
               >
-                <span className="font-mono text-[10.5px] font-extrabold text-white">
+                <span className="text-stat-xs text-white">
                   {minuteLabel(hover)}
                 </span>
-                <span className="text-[11px] font-semibold text-white/80">
+                <span className="text-label-small text-white/80">
                   {hover.scorer ?? "Unknown"}
                   {hover.is_own_goal ? " (OG)" : ""}
                 </span>
@@ -285,7 +285,7 @@ export function TeamGoalTiming({
             )}
           </div>
 
-          <div className="flex justify-between font-mono text-[9px] text-white/30">
+          <div className="flex justify-between text-stat-xs text-white/30">
             <span>0&apos;</span>
             <span>HT</span>
             <span>90&apos;+</span>
@@ -296,15 +296,15 @@ export function TeamGoalTiming({
         {/* The goals in the selected window */}
         <div className="m-[14px] mt-2.5 flex flex-col gap-3 rounded-[10px] border border-white/[0.05] bg-white/[0.02] p-3.5 @min-[560px]:m-[18px] @min-[560px]:mt-2.5">
           <div className="flex flex-wrap items-baseline gap-2.5">
-            <span className="text-[15px] font-extrabold leading-none text-white">
+            <span className="text-title-xs text-white">
               {all[band].label} min
             </span>
-            <span className="font-mono text-[10.5px] text-white/45">
+            <span className="text-stat-xs text-white/45">
               {all[band].scored} scored · {all[band].conceded} conceded
             </span>
             <span className="flex-1" />
             {note && (
-              <span className="text-[11px] font-medium leading-tight text-white/45">
+              <span className="text-body-small text-white/45">
                 {note}
               </span>
             )}
@@ -312,7 +312,7 @@ export function TeamGoalTiming({
 
           <div className="flex flex-col gap-0.5">
             {listed.length === 0 && (
-              <span className="p-1.5 text-[12px] leading-snug text-white/40">
+              <span className="p-1.5 text-body-small text-white/40">
                 No goals in this window.
               </span>
             )}
@@ -323,7 +323,7 @@ export function TeamGoalTiming({
                 href={`/match/${g.match_slug}`}
                 className="grid grid-cols-[46px_10px_minmax(0,1fr)] items-center gap-2.5 rounded-md px-1.5 py-2 transition-colors hover:bg-white/[0.04]"
               >
-                <span className="font-mono text-[12px] font-extrabold text-white">
+                <span className="text-stat-xs text-white">
                   {minuteLabel(g)}
                 </span>
                 <span
@@ -331,11 +331,11 @@ export function TeamGoalTiming({
                   style={{ background: g.is_for ? teamColour : AGAINST }}
                 />
                 <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="whitespace-nowrap text-[12.5px] font-semibold leading-tight text-white/90">
+                  <span className="whitespace-nowrap text-label-small text-white/90">
                     {g.scorer ?? "Unknown"}
                     {g.is_own_goal && <span className="text-white/40"> (OG)</span>}
                   </span>
-                  <span className="truncate text-[11.5px] leading-tight text-white/45">
+                  <span className="truncate text-body-small text-white/45">
                     {g.is_home ? "v" : "away to"} {g.opponent}
                   </span>
                 </span>
@@ -366,12 +366,12 @@ function Stat({
   return (
     <div className="flex flex-col items-end gap-[5px]">
       <span
-        className="font-mono text-[18px] font-black leading-none"
+        className="text-stat-small"
         style={{ color: colour ?? "#fff" }}
       >
         {value}
       </span>
-      <span className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="whitespace-nowrap text-eyebrow text-white/35">
         {label}
       </span>
     </div>

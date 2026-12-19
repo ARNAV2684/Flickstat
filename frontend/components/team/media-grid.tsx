@@ -61,7 +61,7 @@ export function MediaGrid({ media, teamColour }: Props) {
   if (media.length === 0) {
     return (
       <div className="rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.02] py-12 text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/30">
+        <p className="text-eyebrow text-text-primary/30">
           No media yet
         </p>
       </div>
@@ -78,7 +78,7 @@ export function MediaGrid({ media, teamColour }: Props) {
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all duration-300 whitespace-nowrap border ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-label-small transition-all duration-300 whitespace-nowrap border ${
                 isActive
                   ? "bg-text-primary/10 text-text-primary border-text-primary/15"
                   : "bg-transparent border-text-primary/5 text-text-primary/30 hover:text-text-primary/50 hover:border-text-primary/10"
@@ -113,20 +113,20 @@ export function MediaGrid({ media, teamColour }: Props) {
                 className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               />
               {/* Duration badge */}
-              <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-primary/90">
+              <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-stat-xs text-text-primary/90">
                 {formatDuration(m.duration_seconds)}
               </span>
               {/* Shorts marker — 9:16 video shown letterboxed in 16:9 frame */}
               {m.aspect === "9:16" && (
-                <span className="absolute top-1.5 left-1.5 rounded bg-orange-400 dark:bg-orange-500/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-black uppercase tracking-wider">
+                <span className="absolute top-1.5 left-1.5 rounded bg-orange-400 dark:bg-orange-500/85 px-1.5 py-0.5 text-eyebrow text-black">
                   Short
                 </span>
               )}
             </div>
-            <p className="mt-2 line-clamp-2 text-[12px] md:text-[13px] font-medium text-text-primary/85 leading-snug">
+            <p className="mt-2 line-clamp-2 text-label-small md:text-label-medium text-text-primary/85">
               {m.title}
             </p>
-            <p className="mt-0.5 text-[10px] md:text-[11px] text-text-primary/35">
+            <p className="mt-0.5 text-body-small text-text-primary/35">
               {formatViews(m.view_count)} views{mounted ? ` · ${relativeTime(m.published_at)}` : ""}
             </p>
           </a>
@@ -135,7 +135,7 @@ export function MediaGrid({ media, teamColour }: Props) {
 
       {filtered.length === 0 && (
         <div className="mt-6 rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.02] py-8 text-center">
-          <p className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/30">
+          <p className="text-eyebrow text-text-primary/30">
             No {FILTER_LABELS.find((f) => f.value === filter)?.label.toLowerCase()} content
           </p>
         </div>

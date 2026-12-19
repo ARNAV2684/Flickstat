@@ -152,7 +152,7 @@ export function TeamHeader({
             />
           ) : (
             <div
-              className="w-[52px] h-[52px] shrink-0 rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-xl font-bold"
+              className="w-[52px] h-[52px] shrink-0 rounded-full bg-white/[0.04] border-2 flex items-center justify-center text-white/40 text-title-large"
               style={{ borderColor: `${colour}50`, boxShadow: `0 0 20px ${colour}30` }}
             >
               {team.name.charAt(0)}
@@ -162,10 +162,10 @@ export function TeamHeader({
           <div className="min-w-0">
             {/* This card's own dark glass overlay (layer 2) always stays dark
                 regardless of site theme, so its text stays literal white. */}
-            <h1 className="text-2xl font-bold text-white whitespace-pre-line leading-tight">
+            <h1 className="text-h1 text-white whitespace-pre-line">
               {team.name}
             </h1>
-            <p className="text-white/55 text-[13px] mt-1">
+            <p className="text-white/55 text-body-medium mt-1">
               {competitionName ?? team.league ?? "League"}
               {` · ${seasonLabel}`}
               {played > 0 ? ` · ${played} ${played === 1 ? "match" : "matches"}` : ""}
@@ -175,7 +175,7 @@ export function TeamHeader({
 
         {/* Key numbers, in the player page's tile language: mono black value
             over a mono caps label, one accent tile for the headline number. */}
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/35 mt-5">
+        <p className="text-eyebrow text-white/35 mt-5">
           Key numbers
         </p>
 
@@ -199,7 +199,7 @@ export function TeamHeader({
               }
             >
               <span
-                className="block font-mono font-black text-[22px] leading-none tabular-nums"
+                className="block text-stat-medium"
                 style={
                   s.accent
                     ? { color: colour, textShadow: `0 0 12px ${colour}60` }
@@ -208,7 +208,7 @@ export function TeamHeader({
               >
                 {s.value}
               </span>
-              <span className="block mt-2 font-mono text-[10px] uppercase tracking-[0.09em] text-white/45 whitespace-nowrap">
+              <span className="block mt-2 text-eyebrow text-white/45 whitespace-nowrap">
                 {s.label}
               </span>
             </div>
@@ -228,19 +228,19 @@ export function TeamHeader({
                 border: "1px solid rgba(var(--fs-ink-rgb),0.06)",
               }}
             >
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/35">
+              <p className="text-eyebrow text-white/35">
                 League position
               </p>
 
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1.5">
                 <span
-                  className="font-mono font-black text-[30px] leading-none tabular-nums"
+                  className="text-stat-large"
                   style={{ color: colour, textShadow: `0 0 14px ${colour}55` }}
                 >
                   {ordinal(pos.position)}
                 </span>
-                <span className="text-white/45 text-[12px] font-semibold">of {pos.fieldSize}</span>
-                <span className="w-full sm:w-auto sm:ml-auto text-white/35 text-[12px] font-mono tabular-nums">
+                <span className="text-white/45 text-label-small">of {pos.fieldSize}</span>
+                <span className="w-full sm:w-auto sm:ml-auto text-white/35 text-stat-xs">
                   {record}
                 </span>
               </div>
@@ -263,7 +263,7 @@ export function TeamHeader({
                 })}
               </div>
 
-              <p className="text-white/45 text-[12px] mt-2.5">
+              <p className="text-white/45 text-body-small mt-2.5">
                 {pos.pointsOffTop === 0
                   ? "Top of the table"
                   : `${pos.pointsOffTop} ${pos.pointsOffTop === 1 ? "point" : "points"} off top`}
@@ -282,7 +282,7 @@ export function TeamHeader({
                 border: "1px solid rgba(var(--fs-ink-rgb),0.06)",
               }}
             >
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/35">
+              <p className="text-eyebrow text-white/35">
                 Last {form.length}
               </p>
 
@@ -317,7 +317,7 @@ export function TeamHeader({
                       )}
                     </span>
 
-                    <span className="block font-mono text-[12px] tabular-nums text-white/80 mt-1.5">
+                    <span className="block text-stat-xs text-white/80 mt-1.5">
                       {m.score}
                     </span>
 
