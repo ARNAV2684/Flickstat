@@ -60,13 +60,13 @@ function MatchCell({ m }: { m: WcFixtureRow }) {
     >
       <span className="flex items-center gap-1.5">
         <TeamBadge url={m.home_badge} colour={m.home_colour} />
-        <span className="font-mono text-[12px] font-semibold uppercase tracking-wide text-text-primary/70 transition-colors group-hover:text-text-primary/90">
+        <span className="text-eyebrow text-text-primary/70 transition-colors group-hover:text-text-primary/90">
           {m.home_fifa ?? m.home_country}
         </span>
       </span>
-      <span className="font-mono text-[10px] uppercase text-text-primary/30">vs</span>
+      <span className="text-eyebrow text-text-primary/30">vs</span>
       <span className="flex items-center gap-1.5">
-        <span className="font-mono text-[12px] font-semibold uppercase tracking-wide text-text-primary/70 transition-colors group-hover:text-text-primary/90">
+        <span className="text-eyebrow text-text-primary/70 transition-colors group-hover:text-text-primary/90">
           {m.away_fifa ?? m.away_country}
         </span>
         <TeamBadge url={m.away_badge} colour={m.away_colour} />
@@ -75,7 +75,7 @@ function MatchCell({ m }: { m: WcFixtureRow }) {
       <KickoffTime
         iso={m.kickoff_utc}
         compact
-        className="font-mono text-[11px] text-text-primary/45 whitespace-nowrap"
+        className="text-stat-xs text-text-primary/45 whitespace-nowrap"
       />
     </Link>
   );

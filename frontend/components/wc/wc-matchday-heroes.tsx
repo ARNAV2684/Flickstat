@@ -185,7 +185,7 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
     >
       <div className="relative p-4">
         {/* Category tag */}
-        <p className="mb-3 font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30">
+        <p className="mb-3 text-eyebrow text-text-primary/30">
           {CATEGORY_TITLE[hero.category]}
         </p>
 
@@ -208,16 +208,16 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
                   // survives the snapshot — same fix the EPL stat cards carry.
                   <Image src={hero.photo_url} alt={hero.full_name} fill sizes="48px" className="object-cover" unoptimized crossOrigin="anonymous" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-lg font-black text-text-primary/20">
+                  <div className="flex h-full w-full items-center justify-center text-title-medium text-text-primary/20">
                     {hero.full_name.charAt(0)}
                   </div>
                 )}
               </div>
               <div className="min-w-0 pt-0.5">
                 {firstName && (
-                  <p className="truncate text-[10px] font-medium tracking-wide text-text-primary/35">{firstName}</p>
+                  <p className="truncate text-label-small text-text-primary/35">{firstName}</p>
                 )}
-                <p className="truncate text-[16px] font-black leading-tight tracking-tight text-text-primary/90">
+                <p className="truncate text-title-small text-text-primary/90">
                   {lastName}
                 </p>
               </div>
@@ -228,21 +228,21 @@ function HeroCard({ hero, data }: { hero: WcHeroCard; data: VizData }) {
                 {hero.nation_badge && (
                   <Image src={hero.nation_badge} alt="" width={13} height={13} className="shrink-0 object-contain" unoptimized crossOrigin="anonymous" />
                 )}
-                <p className="truncate text-[11px] text-text-primary/30">{sub}</p>
+                <p className="truncate text-body-small text-text-primary/30">{sub}</p>
               </div>
             )}
 
             <div className="mt-auto flex gap-5 pt-3">
               <div>
-                <p className="font-mono text-[26px] font-black leading-none" style={{ color: accent }}>
+                <p className="text-stat-large" style={{ color: accent }}>
                   {primary.value}
                 </p>
-                <p className="mt-1 font-mono text-[9.5px] uppercase tracking-wide text-text-primary/35">{primary.label}</p>
+                <p className="mt-1 text-eyebrow text-text-primary/35">{primary.label}</p>
               </div>
               {secondary && (
                 <div>
-                  <p className="font-mono text-[26px] font-black leading-none text-text-primary/55">{secondary.value}</p>
-                  <p className="mt-1 font-mono text-[9.5px] uppercase tracking-wide text-text-primary/35">
+                  <p className="text-stat-large text-text-primary/55">{secondary.value}</p>
+                  <p className="mt-1 text-eyebrow text-text-primary/35">
                     {secondary.label}
                   </p>
                 </div>
@@ -307,7 +307,7 @@ export async function WcMatchdayHeroes({ heroes }: { heroes: WcHeroCard[] }) {
 
   return (
     <section>
-      <p className="mb-3 px-0.5 font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
+      <p className="mb-3 px-0.5 text-eyebrow text-text-primary/25">
         Top Performers
       </p>
       <StatCarousel>

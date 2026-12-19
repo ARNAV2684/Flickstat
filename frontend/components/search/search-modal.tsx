@@ -306,7 +306,7 @@ export function SearchModal({
             }
             autoComplete="off"
             spellCheck={false}
-            className="flex-1 min-w-0 bg-transparent text-[17px] text-text-primary placeholder:text-text-muted focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-body-large text-text-primary placeholder:text-text-muted focus:outline-none"
           />
           {loading && (
             <span
@@ -314,7 +314,7 @@ export function SearchModal({
               aria-label="Searching"
             />
           )}
-          {/* <kbd className="shrink-0 rounded-md border border-text-primary/[0.12] bg-text-primary/[0.06] px-1.5 py-1 font-mono text-[11px] leading-none text-text-secondary">
+          {/* <kbd className="shrink-0 rounded-md border border-text-primary/[0.12] bg-text-primary/[0.06] px-1.5 py-1 text-stat-xs text-text-secondary">
             Esc
           </kbd> */}
         </div>
@@ -332,7 +332,7 @@ export function SearchModal({
                   inputRef.current?.focus();
                 }}
                 aria-pressed={selected}
-                className={`px-4 py-1.5 rounded-full text-[12px] font-semibold transition-colors ${
+                className={`px-4 py-1.5 rounded-full text-label-small transition-colors ${
                   selected
                     ? "bg-text-primary text-bg-primary"
                     : "bg-text-primary/[0.06] text-text-secondary hover:bg-text-primary/[0.1] hover:text-text-primary"
@@ -361,7 +361,7 @@ export function SearchModal({
                   <div
                     className={`flex items-center justify-between px-5 pb-2 ${i > 0 ? "pt-4" : "pt-1"}`}
                   >
-                    <p className="text-[13px] font-semibold text-text-primary">
+                    <p className="text-label-medium text-text-primary">
                       {SECTION_LABEL[section]}
                     </p>
                     {section === "recent" && (
@@ -369,7 +369,7 @@ export function SearchModal({
                         type="button"
                         onClick={clearRecent}
                         tabIndex={-1}
-                        className="text-[12px] text-text-muted hover:text-text-primary transition-colors"
+                        className="text-label-small text-text-muted hover:text-text-primary transition-colors"
                       >
                         Clear
                       </button>
@@ -404,7 +404,7 @@ export function SearchModal({
         </div>
 
         {/* Keyboard hints */}
-        {/* <div className="flex items-center gap-4 px-5 h-10 shrink-0 border-t border-text-primary/[0.08] text-[12px] text-text-muted">
+        {/* <div className="flex items-center gap-4 px-5 h-10 shrink-0 border-t border-text-primary/[0.08] text-body-small text-text-muted">
           <Hint keys={["↑", "↓"]} label="navigate" />
           <Hint keys={["↵"]} label="open" />
           <Hint keys={["Esc"]} label="close" />
@@ -417,7 +417,7 @@ export function SearchModal({
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <p className="h-full flex items-center justify-center px-8 text-center text-sm text-text-muted">
+    <p className="h-full flex items-center justify-center px-8 text-center text-body-medium text-text-muted">
       {message}
     </p>
   );
@@ -429,7 +429,7 @@ function Hint({ keys, label }: { keys: string[]; label: string }) {
       {keys.map((k) => (
         <kbd
           key={k}
-          className="min-w-5 rounded border border-text-primary/[0.12] bg-text-primary/[0.04] px-1 py-0.5 text-center font-mono text-[11px] leading-none text-text-secondary"
+          className="min-w-5 rounded border border-text-primary/[0.12] bg-text-primary/[0.04] px-1 py-0.5 text-center text-stat-xs text-text-secondary"
         >
           {k}
         </kbd>

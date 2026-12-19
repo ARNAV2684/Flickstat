@@ -101,13 +101,13 @@ export async function WcHubContent() {
             />
 
             <div className="relative z-[1]">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-1.5">
+              <p className="text-eyebrow text-text-primary/35 mb-1.5">
                 Player Comparison
               </p>
-              <p className="text-[14px] font-bold text-text-primary/85 mb-1">
+              <p className="text-label-medium text-text-primary/85 mb-1">
                 Explore Every Player&apos;s Numbers
               </p>
-              <p className="text-[12px] font-medium text-text-primary/50">
+              <p className="text-body-small text-text-primary/50">
                 Clinical finishers, line-breakers, duel winners &amp; more — tap to open the scatter plot
               </p>
             </div>

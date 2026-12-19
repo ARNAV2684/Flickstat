@@ -95,7 +95,7 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
             <button
               key={s}
               onClick={() => setSide(s)}
-              className={`flex-1 rounded-lg border px-3 py-2 text-[12px] font-semibold transition ${
+              className={`flex-1 rounded-lg border px-3 py-2 text-label-small transition ${
                 active ? "border-text-primary/25 bg-text-primary/[0.06]" : "border-text-primary/[0.06] text-text-primary/45"
               }`}
               style={active ? { color: t.color } : undefined}
@@ -106,7 +106,7 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
         })}
       </div>
 
-      <p className="mb-2 text-[11px] text-text-primary/40">
+      <p className="mb-2 text-body-small text-text-primary/40">
         Tap to place a shot · tap a shot to make it a goal · tap a goal to remove.
       </p>
 
@@ -164,13 +164,13 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
       {/* Legend — explains the hollow-vs-filled convention */}
       <div className="mt-2 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5 text-[10px] font-medium text-text-primary/45">
+          <span className="flex items-center gap-1.5 text-label-small text-text-primary/45">
             <svg width="11" height="11" viewBox="0 0 11 11">
               <circle cx="5.5" cy="5.5" r="3.8" fill="none" stroke="rgba(var(--fs-ink-rgb),0.6)" strokeWidth="1.4" />
             </svg>
             Shot
           </span>
-          <span className="flex items-center gap-1.5 text-[10px] font-medium text-text-primary/45">
+          <span className="flex items-center gap-1.5 text-label-small text-text-primary/45">
             <svg width="11" height="11" viewBox="0 0 11 11">
               <circle cx="5.5" cy="5.5" r="3.8" fill="rgba(var(--fs-ink-rgb),0.85)" />
             </svg>
@@ -180,7 +180,7 @@ export function ShotMapInput({ value, onChange, home, away }: Props) {
         {dots.length > 0 && (
           <button
             onClick={() => onChange({ ...value, [side]: [] })}
-            className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-primary/40 hover:text-text-primary/70"
+            className="text-label-small text-text-primary/40 hover:text-text-primary/70"
           >
             Clear {side === "home" ? home.name : away.name}
           </button>

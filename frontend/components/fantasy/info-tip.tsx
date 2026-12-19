@@ -41,7 +41,7 @@ import { useId, useRef, useState, type ReactElement, type ReactNode } from "reac
  */
 
 const BUBBLE =
-  "z-50 max-w-[260px] rounded-[8px] border border-text-primary/10 bg-bg-elevated px-2.5 py-1.5 text-left font-sans text-[12px] font-normal normal-case leading-snug tracking-normal text-text-primary shadow-lg shadow-greys-950/30";
+  "z-50 max-w-[260px] rounded-[8px] border border-text-primary/10 bg-bg-elevated px-2.5 py-1.5 text-left text-body-small text-text-primary shadow-lg shadow-greys-950/30";
 
 export function InfoTip({
   tip,

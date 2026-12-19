@@ -343,7 +343,7 @@ export function CompareRadar({
   return (
     <div className={`mx-auto w-full transition-all duration-500 ${isSeparate ? "max-w-6xl" : "lg:max-w-2xl"}`}>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold">
+        <h2 className="text-eyebrow text-text-muted">
           Comparison Radar
         </h2>
 
@@ -351,7 +351,7 @@ export function CompareRadar({
         <div className="flex bg-white/[0.03] border border-white/[0.06] rounded-full p-0.5">
           <button
             onClick={() => setIsSeparate(false)}
-            className={`px-3 py-1 rounded-full text-[9px] font-mono uppercase tracking-wider transition-all ${
+            className={`px-3 py-1 rounded-full text-eyebrow transition-all ${
               !isSeparate
                 ? "bg-white/10 text-white shadow-sm"
                 : "text-white/30 hover:text-white/50"
@@ -361,7 +361,7 @@ export function CompareRadar({
           </button>
           <button
             onClick={() => setIsSeparate(true)}
-            className={`px-3 py-1 rounded-full text-[9px] font-mono uppercase tracking-wider transition-all ${
+            className={`px-3 py-1 rounded-full text-eyebrow transition-all ${
               isSeparate
                 ? "bg-white/10 text-white shadow-sm"
                 : "text-white/30 hover:text-white/50"
@@ -382,7 +382,7 @@ export function CompareRadar({
             <button
               key={p.key}
               onClick={() => setProfile(p.key)}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wide transition-colors ${
+              className={`px-2.5 py-1 rounded-full text-eyebrow transition-colors ${
                 profile === p.key
                   ? "bg-white/10 text-white/90"
                   : "bg-white/[0.03] text-white/30 hover:text-white/50"
@@ -403,11 +403,11 @@ export function CompareRadar({
               <div className="flex items-center justify-center gap-5 mt-4 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="inline-block w-2 h-2 rounded-full" style={{ background: cA }} />
-                  <span className="text-[11px] text-white/70">{nameA}</span>
+                  <span className="text-label-small text-white/70">{nameA}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="inline-block w-2 h-2 rounded-full" style={{ background: cB }} />
-                  <span className="text-[11px] text-white/70">{nameB}</span>
+                  <span className="text-label-small text-white/70">{nameB}</span>
                 </div>
               </div>
             </div>
@@ -420,7 +420,7 @@ export function CompareRadar({
                 <div className="shrink-0 w-full snap-center sm:w-auto space-y-4 flex flex-col">
                   <div className="flex items-center justify-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full" style={{ background: cA }} />
-                    <span className="text-xs font-medium text-white/80">{nameA}</span>
+                    <span className="text-label-small text-white/80">{nameA}</span>
                   </div>
                   <div className="flex-1 flex items-center justify-center aspect-square">
                     <RadarSVG axes={axes} players={[pA]} isCombined={false} />
@@ -429,7 +429,7 @@ export function CompareRadar({
                 <div className="shrink-0 w-full snap-center sm:w-auto space-y-4 flex flex-col">
                   <div className="flex items-center justify-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full" style={{ background: cB }} />
-                    <span className="text-xs font-medium text-white/80">{nameB}</span>
+                    <span className="text-label-small text-white/80">{nameB}</span>
                   </div>
                   <div className="flex-1 flex items-center justify-center aspect-square">
                     <RadarSVG axes={axes} players={[pB]} isCombined={false} />
@@ -458,7 +458,7 @@ export function CompareRadar({
         </div>
 
         {/* Shared Footer */}
-        <p className="text-center text-[10px] font-mono text-white/30 uppercase tracking-widest mt-8">
+        <p className="text-center text-eyebrow text-white/30 mt-8">
           Percentile Rank · Per 90 · vs {compareLabel}
           {isCrossLeague
             ? ` · own league each · ${poolSize(radarA)} vs ${poolSize(radarB)} players`

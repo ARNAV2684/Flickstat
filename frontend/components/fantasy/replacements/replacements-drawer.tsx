@@ -95,11 +95,11 @@ export function FplReplacementsDrawer({
           </button>
 
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-semibold leading-tight text-text-primary">
+            <h2 className="truncate text-title-xs text-text-primary">
               Replacements
             </h2>
             {outgoing && (
-              <p className="mt-0.5 truncate font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/40">
+              <p className="mt-0.5 truncate text-eyebrow text-text-primary/40">
                 {outgoing.position_short} · for {outgoing.web_name}
               </p>
             )}
@@ -110,10 +110,10 @@ export function FplReplacementsDrawer({
             // header rather than in the body, so it survives every scroll
             // position the reader ends up in.
             <div className="shrink-0 text-right">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-text-primary/35">
+              <p className="text-eyebrow text-text-primary/35">
                 Budget
               </p>
-              <p className="font-mono text-[15px] font-bold leading-tight tabular-nums text-text-primary">
+              <p className="text-stat-small text-text-primary">
                 £{replacements.budget.toFixed(1)}m
               </p>
             </div>

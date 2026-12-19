@@ -325,8 +325,8 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
         {activeSeason?.team_name &&
           identity.team_name &&
           activeSeason.team_name !== identity.team_name && (
-            <p className="mt-3 text-[12px] leading-relaxed text-text-primary/45">
-              <span className="text-text-primary/70 font-medium">
+            <p className="mt-3 text-body-small text-text-primary/45">
+              <span className="text-text-primary/70 text-label-small">
                 {activeSeason.season_label} stats are for{" "}
                 {activeSeason.team_name}.
               </span>{" "}
@@ -472,17 +472,17 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             </Shareable>
           ) : (
             <div className="lg:max-w-md lg:flex-1 lg:min-w-0">
-              <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+              <h2 className="text-text-muted text-eyebrow mb-3">
                 Player Radar
               </h2>
               <div
                 className="rounded-[var(--radius-card)] border border-text-primary/[0.06] p-5"
                 style={{ background: "#0a0a0a" }}
               >
-                <p className="text-[#e8e8e8] text-[15px] font-medium mb-1">
+                <p className="text-[#e8e8e8] text-label-medium mb-1">
                   Not enough minutes yet
                 </p>
-                <p className="text-text-primary/45 text-[12px] leading-relaxed">
+                <p className="text-text-primary/45 text-body-small">
                   {player.minutes_us != null ? `${player.minutes_us} minutes played` : "Limited minutes played"} · {minutesFloor != null
                     ? `radar requires at least ${minutesFloor} minutes this season so per-90 percentiles stay honest for low-sample players. That bar rises as the season is played.`
                     : "radar needs more minutes this season so per-90 percentiles stay honest for low-sample players."}

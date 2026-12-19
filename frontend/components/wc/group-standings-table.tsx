@@ -16,15 +16,15 @@ import type { WcStandingRow } from "@/types/wc";
  * structured data instead of guessing column meaning from styled <div>s.
  */
 
-const NUM_TH = "w-10 px-1 py-2.5 text-center font-mono text-[11px] font-normal uppercase tracking-wide text-text-primary/30";
-const NUM_TD = "px-1 py-3 text-center font-mono text-[13px] text-text-primary/50";
+const NUM_TH = "w-10 px-1 py-2.5 text-center text-eyebrow text-text-primary/30";
+const NUM_TD = "px-1 py-3 text-center text-stat-xs text-text-primary/50";
 
 export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
   if (rows.length === 0) return null;
 
   return (
     <section>
-      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-text-primary/25 mb-4">
+      <p className="text-eyebrow text-text-primary/25 mb-4">
         Standings
       </p>
 
@@ -35,7 +35,7 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
               <th scope="col" className="w-6 px-3 py-2.5" aria-label="Rank" />
               <th
                 scope="col"
-                className="min-w-0 pl-1 py-2.5 text-left font-mono text-[12px] font-normal uppercase tracking-wide text-text-primary/30"
+                className="min-w-0 pl-1 py-2.5 text-left text-eyebrow text-text-primary/30"
               >
                 Team
               </th>
@@ -60,7 +60,7 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
                   className="border-b border-text-primary/[0.04] transition-colors last:border-b-0 hover:bg-text-primary/[0.02]"
                   style={{ borderLeft: `3px solid ${accent}` }}
                 >
-                  <td className="relative w-6 px-3 py-3 text-center font-mono text-[13px] font-bold text-text-primary/35">
+                  <td className="relative w-6 px-3 py-3 text-center text-stat-xs text-text-primary/35">
                     {/* Stretched link — fills the whole <tr> visually via
                         absolute positioning, so the entire row stays
                         clickable without nesting an <a> around table markup. */}
@@ -85,7 +85,7 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
                       ) : (
                         <span className="w-[22px] h-[22px] rounded-full bg-text-primary/10 shrink-0" />
                       )}
-                      <span className="text-[14px] font-semibold text-text-primary/90 truncate">
+                      <span className="text-label-medium text-text-primary/90 truncate">
                         {row.country_name}
                       </span>
                     </span>
@@ -98,7 +98,7 @@ export function GroupStandingsTable({ rows }: { rows: WcStandingRow[] }) {
                   <td className={NUM_TD}>{row.gf}</td>
                   <td className={NUM_TD}>{row.ga}</td>
                   <td className={NUM_TD}>{gd}</td>
-                  <td className={`${NUM_TD} pr-3 font-black text-text-primary`}>{row.points}</td>
+                  <td className="pl-1 pr-3 py-3 text-center text-stat-small text-text-primary">{row.points}</td>
                 </tr>
               );
             })}

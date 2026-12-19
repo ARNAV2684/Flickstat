@@ -85,13 +85,13 @@ export function TeamPressingBoard({
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Pressing · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             How {me.name} press
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             Intensity against height · every club in {competitionName}
           </span>
         </div>
@@ -106,7 +106,7 @@ export function TeamPressingBoard({
       </div>
 
       {sentence && (
-        <p className="px-[14px] pt-4 text-[14px] leading-[1.45] text-white/70 text-pretty @min-[560px]:px-[18px]">
+        <p className="px-[14px] pt-4 text-body-medium text-white/70 text-pretty @min-[560px]:px-[18px]">
           {sentence}
         </p>
       )}
@@ -129,31 +129,31 @@ export function TeamPressingBoard({
           />
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+            <span className="text-eyebrow text-white/30">
               Deeper line
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+            <span className="text-eyebrow text-white/30">
               Higher line
             </span>
           </div>
 
           {litRow && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-black/25 px-3 py-2">
-              <span className="text-[12.5px] font-bold text-white">
+              <span className="text-label-small text-white">
                 {litRow.name}
               </span>
-              <span className="font-mono text-[11px] text-white/55">
+              <span className="text-stat-xs text-white/55">
                 {litRow.ppda.toFixed(2)} PPDA ({ordinal(litRow.ppda_rank)})
               </span>
               {litRow.press_height !== null && litRow.height_rank !== null && (
-                <span className="font-mono text-[11px] text-white/55">
+                <span className="text-stat-xs text-white/55">
                   {litRow.press_height.toFixed(1)} m ({ordinal(litRow.height_rank)})
                 </span>
               )}
               <span className="flex-1" />
               {litQuadrant && (
                 <span
-                  className="rounded-[5px] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.1em]"
+                  className="rounded-[5px] px-2 py-1 text-eyebrow"
                   style={{
                     background: `${teamColour}24`,
                     color: "rgba(255,255,255,0.8)",
@@ -180,7 +180,7 @@ export function TeamPressingBoard({
                   type="button"
                   onClick={() => setMetric(m)}
                   aria-pressed={on}
-                  className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-[11px] font-semibold transition-colors ${
+                  className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-label-small transition-colors ${
                     on ? "bg-white/10 text-white" : "text-white/45 hover:text-white/70"
                   }`}
                 >
@@ -189,7 +189,7 @@ export function TeamPressingBoard({
               );
             })}
           </div>
-          <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+          <span className="ml-auto text-eyebrow text-white/30">
             {metric === "ppda" ? "Lower is more intense" : "Metres from own goal"}
           </span>
         </div>
@@ -230,7 +230,7 @@ export function TeamPressingBoard({
                       : "transparent",
                 }}
               >
-                <span className="text-right font-mono text-[10.5px] font-bold text-white/30">
+                <span className="text-right text-stat-xs text-white/30">
                   {rank ?? "–"}
                 </span>
 
@@ -245,7 +245,7 @@ export function TeamPressingBoard({
                     />
                   )}
                   <span
-                    className="truncate text-[12.5px] font-semibold"
+                    className="truncate text-label-small"
                     style={{
                       color: row.is_focus ? teamColour : "rgba(255,255,255,0.72)",
                     }}
@@ -269,7 +269,7 @@ export function TeamPressingBoard({
                 </span>
 
                 <span
-                  className="text-right font-mono text-[12px] font-extrabold"
+                  className="text-right text-stat-xs"
                   style={{
                     color: row.is_focus ? teamColour : "rgba(255,255,255,0.6)",
                   }}
@@ -279,7 +279,7 @@ export function TeamPressingBoard({
 
                 {/* The other measure, so the disagreement is visible in the
                     table too and not only on the chart. */}
-                <span className="hidden text-right font-mono text-[10.5px] text-white/35 @min-[560px]:block">
+                <span className="hidden text-right text-stat-xs text-white/35 @min-[560px]:block">
                   {metric === "ppda"
                     ? row.press_height !== null
                       ? `${row.press_height.toFixed(1)}m`
@@ -308,12 +308,12 @@ function Stat({
   return (
     <div className="flex flex-col items-end gap-[5px]">
       <span
-        className="font-mono text-[18px] font-black leading-none"
+        className="text-stat-small"
         style={{ color: colour ?? "#fff" }}
       >
         {value}
       </span>
-      <span className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="whitespace-nowrap text-eyebrow text-white/35">
         {label}
       </span>
     </div>

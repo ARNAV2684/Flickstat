@@ -27,17 +27,17 @@ export function PlayerSearchCard({ player }: { player: SearchResult }) {
             className="rounded-full object-cover object-top bg-bg-elevated dark:bg-greys-700 shrink-0"
           />
         ) : (
-          <div className="w-10 h-10 rounded-full bg-bg-elevated dark:bg-greys-700 shrink-0 flex items-center justify-center text-text-muted text-sm">
+          <div className="w-10 h-10 rounded-full bg-bg-elevated dark:bg-greys-700 shrink-0 flex items-center justify-center text-text-muted text-label-medium">
             {player.name.charAt(0)}
           </div>
         )}
 
         {/* Name + team */}
         <div className="flex-1 min-w-0">
-          <p className="text-text-primary text-sm font-medium truncate">
+          <p className="text-text-primary text-label-medium truncate">
             {player.name}
           </p>
-          <p className="text-text-muted text-xs truncate">
+          <p className="text-text-muted text-body-small truncate">
             {player.team_name ?? "—"}
             {player.position ? ` · ${player.position}` : ""}
           </p>

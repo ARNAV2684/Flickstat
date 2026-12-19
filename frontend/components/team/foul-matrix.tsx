@@ -80,12 +80,12 @@ export function FoulMatrix({
       />
 
       <div className="relative z-[1] px-5 pt-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
+        <p className="text-eyebrow text-white/35 mb-1.5">
           Foul Character Matrix · {seasonLabel}
         </p>
         <div className="mb-3.5">
-          <h3 className="text-lg font-extrabold tracking-tight leading-tight">Foul DNA</h3>
-          <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
+          <h3 className="text-title-small">Foul DNA</h3>
+          <p className="text-body-small text-white/[0.45] mt-0.5">
             Volume vs height · Every {competitionName} team
           </p>
         </div>
@@ -166,7 +166,7 @@ export function FoulMatrix({
 
       {/* Axis legend ── py-3 → pt-3 pb-12 reserves a 48px strip below
           for the Shareable share button (right) and watermark (left). */}
-      <div className="flex flex-wrap gap-x-3.5 gap-y-1 px-5 pt-3 pb-12 font-mono font-semibold text-[9px] text-white/[0.4]">
+      <div className="flex flex-wrap gap-x-3.5 gap-y-1 px-5 pt-3 pb-12 text-label-small text-white/[0.4]">
         <span>← Fouls deep</span>
         <span>Fouls high →</span>
         <span>↑ More fouls</span>

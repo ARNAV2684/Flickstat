@@ -53,11 +53,11 @@ export default async function WcGroupPage({
       <div className="mb-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-[13px] text-text-primary/50 hover:text-text-primary/80 transition-colors"
+          className="inline-flex items-center gap-1 text-label-medium text-text-primary/50 hover:text-text-primary/80 transition-colors"
         >
           ← World Cup
         </Link>
-        <h1 className="mt-4 text-3xl md:text-4xl font-black tracking-tight text-text-primary">
+        <h1 className="mt-4 text-h1 text-text-primary">
           Group {detail.group_label}
         </h1>
       </div>

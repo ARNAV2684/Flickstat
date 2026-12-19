@@ -37,8 +37,8 @@ export function UclMomentumChart({ momentum, homeTeam, awayTeam }: Props) {
   return (
     <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 overflow-hidden">
       <div className="flex items-center justify-between border-b border-text-primary/10 px-4 py-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/60">Momentum</h3>
-        <div className="flex items-center gap-3 text-[11px] text-text-primary/55">
+        <h3 className="text-eyebrow text-text-primary/60">Momentum</h3>
+        <div className="flex items-center gap-3 text-label-small text-text-primary/55">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full" style={{ backgroundColor: hc }} aria-hidden />
             {homeTeam.short_name ?? homeTeam.name}

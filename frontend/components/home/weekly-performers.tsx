@@ -39,7 +39,7 @@ export function WeeklyPerformers({ liveSlot, gameweekLabel }: Props) {
       {/* Section header - title, gameweek window, league. Wraps onto a second
           line on narrow phones rather than squeezing the title. */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 mb-3 px-0.5">
-        <p className="flex items-center gap-2 font-mono text-[14px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="flex items-center gap-2 text-title-small text-text-primary/25">
           <LeagueTick />
           This Week&apos;s Top Performers
         </p>
@@ -51,7 +51,7 @@ export function WeeklyPerformers({ liveSlot, gameweekLabel }: Props) {
       <LeagueRule className="mb-4" />
 
       {liveSlot ?? (
-        <p className="px-0.5 py-8 text-center font-mono text-[11px] text-text-primary/20">
+        <p className="px-0.5 py-8 text-center text-body-small text-text-primary/20">
           No standout performers this week yet.
         </p>
       )}

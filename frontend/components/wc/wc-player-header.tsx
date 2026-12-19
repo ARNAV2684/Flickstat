@@ -86,7 +86,7 @@ export function WcPlayerHeader({
                   className="object-cover object-top"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-2xl font-black text-white/30">
+                <div className="w-full h-full flex items-center justify-center text-h1 text-white/30">
                   {player.full_name.charAt(0)}
                 </div>
               )}
@@ -108,18 +108,18 @@ export function WcPlayerHeader({
           <div className="flex-1 min-w-0">
             {player.is_legend && (
               <span
-                className="inline-block font-mono text-[10px] uppercase tracking-[1.5px] px-1.5 py-0.5 rounded-md mb-1"
+                className="inline-block text-eyebrow px-1.5 py-0.5 rounded-md mb-1"
                 style={{ color: accent, background: `${accent}1f` }}
               >
                 Legend
               </span>
             )}
-            <h1 className="text-[26px] font-bold text-white leading-tight">
+            <h1 className="text-h1 text-white">
               {player.full_name}
             </h1>
 
             {/* Nation (clickable) · position */}
-            <p className="text-white/60 text-sm mt-1">
+            <p className="text-white/60 text-body-medium mt-1">
               {player.nation ? (
                 <Link
                   href={wcTeamHref(player.nation.normalized_name)}
@@ -134,7 +134,7 @@ export function WcPlayerHeader({
             </p>
 
             {/* Meta line — club · age · height · market value */}
-            <p className="text-[13px] text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <p className="text-body-small text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               {player.club_team && <span>{player.club_team}</span>}
               {player.date_of_birth && (
                 <>
@@ -153,7 +153,7 @@ export function WcPlayerHeader({
               {value && (
                 <>
                   <Dot />
-                  <span className="font-semibold tabular-nums" style={{ color: accent }}>
+                  <span className="text-stat-xs" style={{ color: accent }}>
                     {value}
                   </span>
                 </>
@@ -163,10 +163,10 @@ export function WcPlayerHeader({
             {/* International caps + goals — small but legible */}
             {(player.international_caps != null ||
               player.international_goals != null) && (
-              <p className="text-[13px] text-white/55 mt-2 flex items-center gap-x-2">
+              <p className="text-body-small text-white/55 mt-2 flex items-center gap-x-2">
                 {player.international_caps != null && (
                   <span>
-                    <span className="font-bold text-white/90 tabular-nums">
+                    <span className="text-stat-xs text-white/90">
                       {player.international_caps}
                     </span>{" "}
                     caps
@@ -176,7 +176,7 @@ export function WcPlayerHeader({
                   <>
                     <Dot />
                     <span>
-                      <span className="font-bold text-white/90 tabular-nums">
+                      <span className="text-stat-xs text-white/90">
                         {player.international_goals}
                       </span>{" "}
                       int&apos;l goals

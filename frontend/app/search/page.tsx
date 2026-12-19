@@ -15,7 +15,7 @@ interface PageProps {
 }
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="font-mono text-[9px] uppercase tracking-[2.5px] text-text-primary/15 px-1 mb-1">
+  <p className="text-eyebrow text-text-primary/15 px-1 mb-1">
     {children}
   </p>
 );
@@ -38,7 +38,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
 
   return (
     <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-4">
-      <h1 className="text-lg font-bold text-text-primary mb-4">Search</h1>
+      <h1 className="text-title-medium text-text-primary mb-4">Search</h1>
 
       <Suspense>
         <SearchInput />
@@ -48,7 +48,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
         {active ? (
           totalResults > 0 ? (
             <div className="animate-fade-in">
-              <p className="text-text-muted text-xs mb-2 px-1">
+              <p className="text-text-muted text-body-small mb-2 px-1">
                 {totalResults} result{totalResults !== 1 ? "s" : ""} for &ldquo;{query}&rdquo;
               </p>
 
@@ -75,16 +75,16 @@ export default async function SearchPage({ searchParams }: PageProps) {
               )}
             </div>
           ) : (
-            <p className="text-text-muted text-sm text-center py-8">
+            <p className="text-text-muted text-body-medium text-center py-8">
               No results found for &ldquo;{query}&rdquo;
             </p>
           )
         ) : query.length > 0 ? (
-          <p className="text-text-muted text-sm text-center py-8">
+          <p className="text-text-muted text-body-medium text-center py-8">
             Type at least 2 characters to search
           </p>
         ) : (
-          <p className="text-text-muted text-sm text-center py-8">
+          <p className="text-text-muted text-body-medium text-center py-8">
             Search Premier League players and clubs by name
           </p>
         )}

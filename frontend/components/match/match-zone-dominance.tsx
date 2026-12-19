@@ -222,7 +222,7 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
     <div className="@container relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] shadow-[inset_0_1px_0_rgba(var(--fs-ink-rgb),0.05)]">
       {/* ── Title ── */}
       <div className="flex min-w-0 flex-col gap-[5px] border-b border-text-primary/[0.05] px-[18px] pb-3.5 pt-[18px]">
-        <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/35 @xl:tracking-[2px]">
+        <span className="truncate text-eyebrow text-text-primary/35">
           <span className="@xl:hidden">{home.short} {score.home}–{score.away} {away.short}</span>
           <span className="hidden @xl:inline">{home.name} {score.home}–{score.away} {away.name}</span>
           {matchweek != null && (
@@ -233,8 +233,8 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
             </>
           )}
         </span>
-        <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Zone Dominance</h2>
-        <p className="text-[12px] leading-[1.4] text-text-primary/40">{sub}</p>
+        <h2 className="text-title-medium text-text-primary/90">Zone Dominance</h2>
+        <p className="text-body-small text-text-primary/40">{sub}</p>
       </div>
 
       {/* ── View, time and headline ── */}
@@ -252,7 +252,7 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
                 style={{ background: on ? ink(0.09) : "transparent" }}
               >
                 <span className="h-2 w-2 flex-none rounded-[2px]" style={{ background: v.dot }} />
-                <span className="truncate text-[12px] font-semibold leading-none" style={{ color: on ? ink(1) : ink(0.55) }}>
+                <span className="truncate text-label-small" style={{ color: on ? ink(1) : ink(0.55) }}>
                   <span className="@xl:hidden">{v.short}</span>
                   <span className="hidden @xl:inline">{v.long}</span>
                 </span>
@@ -269,21 +269,21 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
                 type="button"
                 aria-pressed={on}
                 onClick={() => setFilter(f.id)}
-                className="flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-[7px] text-[12px] font-semibold leading-none transition-colors duration-300"
+                className="flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-[7px] text-label-small transition-colors duration-300"
                 style={{ background: on ? ink(0.08) : "transparent", borderColor: on ? ink(0.16) : ink(0.06), color: on ? ink(1) : ink(0.55) }}
               >
                 {f.label}
-                {f.mins !== undefined && <span className="font-mono text-[10px] font-normal text-text-primary/40">{fmtMin(f.mins)}</span>}
+                {f.mins !== undefined && <span className="text-stat-xs text-text-primary/40">{fmtMin(f.mins)}</span>}
               </button>
             );
           })}
         </div>
-        <p className="text-[14px] font-bold leading-[1.3] text-text-primary @xl:text-[16px]">{headline}</p>
+        <p className="text-label-medium @xl:text-title-xs text-text-primary">{headline}</p>
       </div>
 
       {/* ── Pitch ── */}
       <div className="flex flex-col gap-2.5 px-3 pb-3.5 pt-2 @xl:px-[18px] @xl:pb-4 @xl:pt-2.5">
-        <div className="flex items-center justify-between gap-2.5 font-mono text-[10px] uppercase tracking-[1.2px]">
+        <div className="flex items-center justify-between gap-2.5 text-eyebrow">
           <span className="whitespace-nowrap text-text-primary/45">
             <span className="@xl:hidden">▲ {home.short} attack</span>
             <span className="hidden @xl:inline">{home.short} goal</span>
@@ -356,11 +356,11 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
                     } as React.CSSProperties
                   }
                 >
-                  <span className="max-w-full truncate px-1 font-mono text-[9px] leading-none tracking-[1.2px]" style={{ color: thin ? ink(0.35) : ink(0.8) }}>
+                  <span className="max-w-full truncate px-1 text-eyebrow" style={{ color: thin ? ink(0.35) : ink(0.8) }}>
                     {tag}
                   </span>
                   <span
-                    className="font-mono text-[18px] font-black leading-none @xl:text-[26px]"
+                    className="text-stat-small @xl:text-stat-large"
                     style={{ color: thin ? ink(0.4) : ink(1) }}
                   >
                     {value}
@@ -379,7 +379,7 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
 
         {(view === "control" || view === "regains") && (
           <div className="flex items-center gap-2.5">
-            <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold leading-none text-text-primary/70">
+            <span className="flex items-center gap-1.5 whitespace-nowrap text-label-small text-text-primary/70">
               <Crest side={away} size={14} />
               {away.short}
             </span>
@@ -387,23 +387,23 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
               className="h-1.5 flex-1 rounded-[3px]"
               style={{ background: `linear-gradient(90deg, ${away.colour}, ${mix(away.colour, 5)} 50%, ${mix(home.colour, 8)} 50%, ${home.colour})` }}
             />
-            <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold leading-none" style={{ color: home.colour }}>
+            <span className="flex items-center gap-1.5 whitespace-nowrap text-label-small" style={{ color: home.colour }}>
               {home.short}
               <Crest side={home} size={14} />
             </span>
           </div>
         )}
-        {seasonLine && <p className="text-center text-[12px] leading-[1.35] text-text-primary/45">{seasonLine}</p>}
+        {seasonLine && <p className="text-center text-body-small text-text-primary/45">{seasonLine}</p>}
 
         <div className="flex min-h-10 items-center rounded-lg bg-text-primary/[0.03] px-3 py-2.5 dark:bg-black/30">
           {active ? (
             <div className="flex w-full flex-col gap-2">
-              <span className="text-[13px] font-bold leading-tight text-text-primary">{zoneName(active)}</span>
+              <span className="text-label-medium text-text-primary">{zoneName(active)}</span>
               <SplitRow label="On the ball" h={active.h} a={active.a} home={home} away={away} />
               <SplitRow label="Won back" h={active.hd} a={active.ad} home={home} away={away} />
             </div>
           ) : (
-            <span className="text-[12px] leading-[1.3] text-text-primary/40">
+            <span className="text-body-small text-text-primary/40">
               <span className="@xl:hidden">Tap a zone to see both teams&apos; counts. Striped zones had too few actions to call.</span>
               <span className="hidden @xl:inline">Hover a zone to see both teams&apos; counts. Striped zones had too few actions to call.</span>
             </span>
@@ -413,7 +413,7 @@ export function MatchZoneDominance({ data, home, away, score, matchweek }: Props
 
       {/* Footnote. The right padding and minimum height keep a clear strip
           for the Shareable button, which sits in the card's bottom-right. */}
-      <p className="min-h-[60px] border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-[12px] leading-[1.45] text-text-primary/40 @xl:pl-[18px]">
+      <p className="min-h-[60px] border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-body-small text-text-primary/40 @xl:pl-[18px]">
         On the ball counts passes, touches, take-ons and shots; won back counts successful tackles, interceptions and
         recoveries. Goalkeepers are left out. Both teams are drawn in {home.short}&apos;s direction of play.
       </p>
@@ -425,13 +425,13 @@ function SplitRow({ label, h, a, home, away }: { label: string; h: number; a: nu
   const n = h + a;
   return (
     <div className="grid grid-cols-[84px_auto_minmax(0,1fr)_auto] items-center gap-2.5">
-      <span className="whitespace-nowrap text-[12px] leading-none text-text-primary/45">{label}</span>
-      <span className="whitespace-nowrap font-mono text-[12px]" style={{ color: home.colour }}>{h}</span>
+      <span className="whitespace-nowrap text-body-small text-text-primary/45">{label}</span>
+      <span className="whitespace-nowrap text-stat-xs" style={{ color: home.colour }}>{h}</span>
       <div className="flex h-1.5 gap-0.5">
         <div className="rounded-[3px]" style={{ width: `${n ? (h / n) * 100 : 50}%`, background: home.colour }} />
         <div className="flex-1 rounded-[3px]" style={{ background: away.colour }} />
       </div>
-      <span className="whitespace-nowrap font-mono text-[12px] text-text-primary/70">{a}</span>
+      <span className="whitespace-nowrap text-stat-xs text-text-primary/70">{a}</span>
     </div>
   );
 }

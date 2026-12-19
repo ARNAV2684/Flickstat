@@ -42,18 +42,18 @@ export function FplStateNotice({
   return (
     <section className="mx-auto max-w-md px-4 py-10 text-center md:py-16">
       <p
-        className={`mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[2.5px] ${
+        className={`mb-2.5 text-eyebrow ${
           variant === "alert" ? "text-result-loss/80" : "text-orange-400 dark:text-orange-500/70"
         }`}
       >
         {eyebrow}
       </p>
 
-      <h1 className="text-[22px] font-black tracking-tight text-text-primary/90 md:text-[26px]">
+      <h1 className="text-title-large text-text-primary/90">
         {title}
       </h1>
 
-      <p className="mx-auto mt-3 max-w-sm text-[14px] leading-relaxed text-text-primary/45">
+      <p className="mx-auto mt-3 max-w-sm text-body-medium text-text-primary/45">
         {body}
       </p>
 
@@ -62,7 +62,7 @@ export function FplStateNotice({
       {cta && (
         <Link
           href={cta.href}
-          className="mt-6 inline-block cursor-pointer rounded-lg bg-text-primary px-5 py-2.5 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+          className="mt-6 inline-block cursor-pointer rounded-lg bg-text-primary px-5 py-2.5 text-label-medium text-bg-primary transition hover:bg-text-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
         >
           {cta.label}
         </Link>

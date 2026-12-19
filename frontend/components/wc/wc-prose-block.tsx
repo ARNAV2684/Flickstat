@@ -64,7 +64,7 @@ export function WcProseBlock({
         />
       )}
 
-      <p className="relative mb-2 font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/30 md:text-[11px]">
+      <p className="relative mb-2 text-eyebrow text-text-primary/30">
         {label}
       </p>
 
@@ -72,7 +72,7 @@ export function WcProseBlock({
         className="relative overflow-hidden transition-[max-height] duration-500 ease-out"
         style={{ maxHeight: expanded ? "600px" : collapsedHeight }}
       >
-        <p className="text-[13px] leading-relaxed text-text-primary/70 md:text-sm">
+        <p className="text-body-small md:text-body-medium text-text-primary/70">
           {text}
         </p>
         {!expanded && (
@@ -82,7 +82,7 @@ export function WcProseBlock({
 
       <button
         onClick={() => setExpanded((v) => !v)}
-        className="group relative mt-2.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[1.5px] text-orange-400 dark:text-orange-500/75 transition-colors hover:text-orange-500 dark:hover:text-orange-500"
+        className="group relative mt-2.5 inline-flex items-center gap-1 text-eyebrow text-orange-400 dark:text-orange-500/75 transition-colors hover:text-orange-500 dark:hover:text-orange-500"
       >
         {expanded ? "Show less" : expandLabel}
         <svg

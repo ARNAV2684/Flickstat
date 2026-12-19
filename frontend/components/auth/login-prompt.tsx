@@ -114,10 +114,10 @@ function ArtPanel() {
     <div className="relative h-40 shrink-0 overflow-hidden rounded-[22px] bg-greys-950 md:h-auto md:min-h-[540px] md:rounded-none">
       <LoginPromptArt className="absolute inset-0 h-full w-full" />
       <div className="relative flex h-full flex-col justify-between p-5 md:p-8">
-        <p className="max-w-[16ch] text-[24px] font-semibold leading-[1.1] tracking-tight text-greys-50 md:text-[38px]">
+        <p className="max-w-[16ch] text-h1 text-greys-50">
           Stats that hit different.
         </p>
-        <p className="hidden text-[13px] text-greys-50/60 md:block">
+        <p className="hidden text-body-small text-greys-50/60 md:block">
           Live scores · Player ratings · Match predictions
         </p>
       </div>
@@ -142,10 +142,10 @@ function FormPanel({ next }: { next: string }) {
       <Image src="/logo.png" alt="" width={40} height={40} className="hidden dark:block" />
       <Image src="/logo-light.png" alt="" width={40} height={40} className="block dark:hidden" />
 
-      <Dialog.Title className="mt-4 text-[26px] font-semibold tracking-tight text-text-primary md:mt-5 md:text-[32px]">
+      <Dialog.Title className="mt-4 text-h1 text-text-primary md:mt-5">
         Join FlickStat
       </Dialog.Title>
-      <Dialog.Description className="mt-1.5 text-[14px] leading-snug text-text-primary/55">
+      <Dialog.Description className="mt-1.5 text-body-medium text-text-primary/55">
         Sign in or create a free account to follow your teams and make match predictions.
       </Dialog.Description>
 
@@ -156,7 +156,7 @@ function FormPanel({ next }: { next: string }) {
         <button
           type="submit"
           // Raised: a step lighter than the card, lit along the top edge.
-          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-greys-200 bg-bg-card px-4 py-3 text-[14px] font-medium text-text-primary shadow-[0_1px_2px] shadow-greys-200 transition hover:bg-greys-50 dark:border-greys-700 dark:bg-greys-700 dark:shadow-greys-950 dark:inset-shadow-[0_1px_0] dark:inset-shadow-greys-600 dark:hover:border-greys-600 dark:hover:bg-greys-600 dark:hover:inset-shadow-greys-500"
+          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-greys-200 bg-bg-card px-4 py-3 text-label-medium text-text-primary shadow-[0_1px_2px] shadow-greys-200 transition hover:bg-greys-50 dark:border-greys-700 dark:bg-greys-700 dark:shadow-greys-950 dark:inset-shadow-[0_1px_0] dark:inset-shadow-greys-600 dark:hover:border-greys-600 dark:hover:bg-greys-600 dark:hover:inset-shadow-greys-500"
         >
           <GoogleMark />
           Continue with Google
@@ -165,18 +165,18 @@ function FormPanel({ next }: { next: string }) {
 
       <div className="my-4 flex items-center gap-3">
         <span className="h-px flex-1 bg-text-primary/[0.08]" />
-        <span className="text-[12px] uppercase tracking-wide text-text-primary/40">or</span>
+        <span className="text-eyebrow text-text-primary/40">or</span>
         <span className="h-px flex-1 bg-text-primary/[0.08]" />
       </div>
 
       {state.success ? (
-        <p className="rounded-xl border border-orange-500/30 bg-orange-500/[0.06] px-4 py-3 text-[14px] text-text-primary/80">
+        <p className="rounded-xl border border-orange-500/30 bg-orange-500/[0.06] px-4 py-3 text-body-medium text-text-primary/80">
           Check your inbox — we sent you a sign-in link.
         </p>
       ) : (
         <form action={action} className="flex flex-col">
           <input type="hidden" name="next" value={next} />
-          <label htmlFor="login-prompt-email" className="mb-1.5 text-[13px] text-text-primary/55">
+          <label htmlFor="login-prompt-email" className="mb-1.5 text-label-small text-text-primary/55">
             Your email
           </label>
           <input
@@ -187,24 +187,24 @@ function FormPanel({ next }: { next: string }) {
             autoComplete="email"
             placeholder="you@email.com"
             // Sunk: a step darker than the card, shaded along the top edge.
-            className="w-full rounded-xl border border-greys-200 bg-greys-100 px-4 py-3 text-[15px] text-text-primary inset-shadow-[0_1px_2px] inset-shadow-greys-300 placeholder:text-greys-400 transition focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15 dark:border-greys-950 dark:bg-greys-900 dark:inset-shadow-greys-950 dark:placeholder:text-greys-500"
+            className="w-full rounded-xl border border-greys-200 bg-greys-100 px-4 py-3 text-body-large text-text-primary inset-shadow-[0_1px_2px] inset-shadow-greys-300 placeholder:text-greys-400 transition focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15 dark:border-greys-950 dark:bg-greys-900 dark:inset-shadow-greys-950 dark:placeholder:text-greys-500"
           />
           <button
             type="submit"
             disabled={pending}
             // Raised and lit: top highlight, a darker bottom edge, and it
             // presses down a pixel.
-            className="mt-4 w-full rounded-xl border-b border-orange-800 bg-linear-to-b from-orange-500 to-orange-600 px-4 py-3 text-[15px] font-semibold text-greys-50 inset-shadow-[0_1px_0] inset-shadow-orange-400 shadow-[0_8px_24px_-8px] shadow-orange-500/70 transition hover:from-orange-600 hover:to-orange-700 active:translate-y-px disabled:opacity-60 disabled:active:translate-y-0"
+            className="mt-4 w-full rounded-xl border-b border-orange-800 bg-linear-to-b from-orange-500 to-orange-600 px-4 py-3 text-label-medium text-greys-50 inset-shadow-[0_1px_0] inset-shadow-orange-400 shadow-[0_8px_24px_-8px] shadow-orange-500/70 transition hover:from-orange-600 hover:to-orange-700 active:translate-y-px disabled:opacity-60 disabled:active:translate-y-0"
           >
             {pending ? "Sending…" : "Continue with email"}
           </button>
-          <p className="mt-3 text-center text-[12px] text-text-primary/45">
+          <p className="mt-3 text-center text-body-small text-text-primary/45">
             No password needed — we&apos;ll email you a sign-in link.
           </p>
         </form>
       )}
 
-      {state.error && <p className="mt-3 text-[13px] text-red-400">{state.error}</p>}
+      {state.error && <p className="mt-3 text-body-small text-red-400">{state.error}</p>}
     </div>
   );
 }

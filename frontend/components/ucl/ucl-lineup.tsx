@@ -51,7 +51,7 @@ function PlayerChip({ p }: { p: UclLineupEntry }) {
             unoptimized
           />
         ) : (
-          <div className="flex size-14 items-center justify-center rounded-full bg-text-primary/10 text-xs font-semibold text-text-primary/70 ring-2 ring-text-primary/20">
+          <div className="flex size-14 items-center justify-center rounded-full bg-text-primary/10 text-label-small text-text-primary/70 ring-2 ring-text-primary/20">
             {initials}
           </div>
         )}
@@ -77,9 +77,9 @@ function PlayerChip({ p }: { p: UclLineupEntry }) {
 function NameLabel({ p }: { p: UclLineupEntry }) {
   const label = surname(p.name);
   if (p.lens_player_id) {
-    return <Link href={`/player/${p.lens_player_id}`} className="text-xs font-medium text-text-primary hover:underline">{label}</Link>;
+    return <Link href={`/player/${p.lens_player_id}`} className="text-label-small text-text-primary hover:underline">{label}</Link>;
   }
-  return <span className="text-xs font-medium text-text-primary">{label}</span>;
+  return <span className="text-label-small text-text-primary">{label}</span>;
 }
 
 function FormationGrid({ players, formation }: { players: UclLineupEntry[]; formation: string | null }) {
@@ -113,20 +113,20 @@ function FormationGrid({ players, formation }: { players: UclLineupEntry[]; form
 }
 
 function BenchList({ subs }: { subs: UclLineupEntry[] }) {
-  if (subs.length === 0) return <div className="px-4 py-3 text-xs text-text-primary/40">No subs listed.</div>;
+  if (subs.length === 0) return <div className="px-4 py-3 text-body-small text-text-primary/40">No subs listed.</div>;
   return (
     <ul className="divide-y divide-text-primary/5">
       {subs.map((p) => (
-        <li key={p.bsd_player_id} className="flex items-center justify-between px-4 py-2 text-sm">
+        <li key={p.bsd_player_id} className="flex items-center justify-between px-4 py-2 text-body-medium">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-6 text-right font-mono text-[11px] tabular-nums text-text-primary/35">{p.jersey_number ?? ""}</span>
+            <span className="w-6 text-right text-stat-xs text-text-primary/35">{p.jersey_number ?? ""}</span>
             {p.lens_player_id ? (
               <Link href={`/player/${p.lens_player_id}`} className="truncate text-text-primary/85 hover:underline">{p.name}</Link>
             ) : (
               <span className="truncate text-text-primary/85">{p.name}</span>
             )}
           </div>
-          {p.sub_in != null && <span className="font-mono text-[10px] tabular-nums text-emerald-300">↑ {p.sub_in}&apos;</span>}
+          {p.sub_in != null && <span className="text-stat-xs text-emerald-300">↑ {p.sub_in}&apos;</span>}
         </li>
       ))}
     </ul>
@@ -141,15 +141,15 @@ function TeamColumn({ team, starters, subs }: { team: UclTeam; starters: UclLine
       <div className="flex items-center justify-between px-4 py-2.5 text-text-primary" style={{ backgroundColor: `${bgColor}` }}>
         <div className="flex items-center gap-2 min-w-0">
           {team.badge_url && <Image src={team.badge_url} alt={team.name} width={20} height={20} unoptimized />}
-          <span className="truncate font-semibold">{team.short_name ?? team.name}</span>
+          <span className="truncate text-title-xs">{team.short_name ?? team.name}</span>
         </div>
-        {formation && <span className="font-mono text-xs tracking-wider text-text-primary/85">{formation}</span>}
+        {formation && <span className="text-stat-xs text-text-primary/85">{formation}</span>}
       </div>
       <div className="bg-gradient-to-b from-emerald-700/40 via-emerald-700/30 to-emerald-800/40">
         <FormationGrid players={starters} formation={formation} />
       </div>
       <div className="border-t border-text-primary/10">
-        <div className="px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-text-primary/45">Bench</div>
+        <div className="px-4 py-2 text-eyebrow text-text-primary/45">Bench</div>
         <BenchList subs={subs} />
       </div>
     </div>
@@ -164,7 +164,7 @@ export function UclLineup({ lineups, homeTeam, awayTeam }: Props) {
 
   if (homeStarters.length === 0 && awayStarters.length === 0) {
     return (
-      <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 p-6 text-center text-sm text-text-primary/50">
+      <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 p-6 text-center text-body-medium text-text-primary/50">
         Lineups not yet announced.
       </div>
     );

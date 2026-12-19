@@ -40,7 +40,7 @@ export function LeagueBadge({ className }: { className?: string }) {
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap",
-        "font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/40",
+        "text-eyebrow text-text-primary/40",
         className,
       )}
     >

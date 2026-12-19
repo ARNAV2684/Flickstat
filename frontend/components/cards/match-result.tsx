@@ -23,7 +23,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
 
   return (
     <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-4 border border-text-primary/[0.06]">
-      <p className="text-text-muted text-[10px] uppercase tracking-wider mb-2">
+      <p className="text-text-muted text-eyebrow mb-2">
         {new Date(match.match_date).toLocaleDateString("en-GB", {
           day: "numeric",
           month: "short",
@@ -36,7 +36,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
             <Link href={`/team/${homeSlug}`} className="flex items-center gap-2 min-w-0 group">
               {homeBadge && <Image src={homeBadge} alt="" width={24} height={24} className="shrink-0" />}
               <span
-                className={`text-sm truncate group-hover:text-orange-500 transition-colors ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+                className={`truncate group-hover:text-orange-500 transition-colors ${homeWin ? "text-label-medium text-text-primary" : "text-body-medium text-text-secondary"}`}
               >
                 {match.home_team}
               </span>
@@ -44,7 +44,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
           ) : (
             <>
               {homeBadge && <Image src={homeBadge} alt="" width={24} height={24} className="shrink-0" />}
-              <span className={`text-sm truncate ${homeWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}>
+              <span className={`truncate ${homeWin ? "text-label-medium text-text-primary" : "text-body-medium text-text-secondary"}`}>
                 {match.home_team}
               </span>
             </>
@@ -56,11 +56,11 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
           href={`/match/${mSlug}`}
           className="flex items-center gap-1 px-3 py-1 rounded-[var(--radius-badge)] bg-bg-elevated dark:bg-greys-700 hover:bg-text-primary/[0.06] dark:hover:bg-text-primary/[0.06] transition-colors"
         >
-          <span className="text-base font-bold tabular-nums text-text-primary">
+          <span className="text-stat-small text-text-primary">
             {match.home_score}
           </span>
-          <span className="text-text-muted text-xs">-</span>
-          <span className="text-base font-bold tabular-nums text-text-primary">
+          <span className="text-text-muted text-body-small">-</span>
+          <span className="text-stat-small text-text-primary">
             {match.away_score}
           </span>
         </Link>
@@ -70,7 +70,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
           {awaySlug ? (
             <Link href={`/team/${awaySlug}`} className="flex items-center gap-2 min-w-0 justify-end group">
               <span
-                className={`text-sm truncate group-hover:text-orange-500 transition-colors ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}
+                className={`truncate group-hover:text-orange-500 transition-colors ${awayWin ? "text-label-medium text-text-primary" : "text-body-medium text-text-secondary"}`}
               >
                 {match.away_team}
               </span>
@@ -78,7 +78,7 @@ export function MatchResult({ card }: { card: MatchResultCard }) {
             </Link>
           ) : (
             <>
-              <span className={`text-sm truncate ${awayWin ? "text-text-primary font-semibold" : "text-text-secondary"}`}>
+              <span className={`truncate ${awayWin ? "text-label-medium text-text-primary" : "text-body-medium text-text-secondary"}`}>
                 {match.away_team}
               </span>
               {awayBadge && <Image src={awayBadge} alt="" width={24} height={24} className="shrink-0" />}

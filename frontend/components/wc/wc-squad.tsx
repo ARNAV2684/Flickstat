@@ -42,7 +42,7 @@ function PlayerCard({
             className="object-cover object-top"
           />
         ) : (
-          <span className="w-full h-full flex items-center justify-center text-[15px] font-black text-text-primary/30">
+          <span className="w-full h-full flex items-center justify-center text-label-medium text-text-primary/30">
             {player.full_name.charAt(0)}
           </span>
         )}
@@ -50,23 +50,23 @@ function PlayerCard({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
-          <span className="text-[14px] font-semibold text-text-primary/90 truncate">
+          <span className="text-label-medium text-text-primary/90 truncate">
             {player.full_name}
           </span>
           {player.is_legend && (
-            <span style={{ color: accent }} title="Legend" className="shrink-0 text-[11px]">
+            <span style={{ color: accent }} title="Legend" className="shrink-0 text-body-small">
               ★
             </span>
           )}
         </div>
-        <span className="block text-[12px] text-text-primary/40 truncate">
+        <span className="block text-body-small text-text-primary/40 truncate">
           {player.position ?? "—"}
           {player.club_team ? ` · ${player.club_team}` : ""}
         </span>
       </div>
 
       {player.shirt_number != null && (
-        <span className="shrink-0 font-mono text-[15px] font-black text-text-primary/35 tabular-nums w-7 text-right">
+        <span className="shrink-0 text-stat-small text-text-primary/35 w-7 text-right">
           {player.shirt_number}
         </span>
       )}
@@ -88,7 +88,7 @@ export function WcSquad({
 
   return (
     <section>
-      <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25 mb-4">
+      <h2 className="text-eyebrow text-text-primary/25 mb-4">
         Squad
       </h2>
       <div className="space-y-6">
@@ -100,7 +100,7 @@ export function WcSquad({
           return (
             <div key={key}>
               <p
-                className="font-mono text-[12px] uppercase tracking-[1.5px] mb-2.5"
+                className="text-eyebrow mb-2.5"
                 style={{ color: `${WC_THEME.gold}` }}
               >
                 {label}

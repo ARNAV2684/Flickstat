@@ -150,7 +150,7 @@ export function PlayerHeader({
                   className="w-20 h-20 rounded-full object-cover bg-white/[0.04] border-2 border-white/20 shadow-[0_0_20px_rgba(255,255,255,)]"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-full bg-white/[0.04] border-2 border-white/20 flex items-center justify-center text-white/40 text-2xl shadow-[0_0_20px_rgba(255,255,255,0.15)]">
+                <div className="w-20 h-20 rounded-full bg-white/[0.04] border-2 border-white/20 flex items-center justify-center text-white/40 text-title-large shadow-[0_0_20px_rgba(255,255,255,0.15)]">
                   {player.name.charAt(0)}
                 </div>
               )}
@@ -173,18 +173,18 @@ export function PlayerHeader({
 
             {/* Name + meta */}
             <div className="flex-1 min-w-0">
-              <h1 className="text-[26px] font-bold text-white truncate leading-tight">
+              <h1 className="text-h1 text-white truncate">
                 {player.name}
               </h1>
               {/* WC UX: nation is the prominent line, club drops to the meta
                   line below (the interchange vs. the club-first EPL header). */}
-              <p className="text-white/60 text-sm mt-1">
+              <p className="text-white/60 text-body-medium mt-1">
                 {player.nationality ?? player.team_name}
                 {player.position ? ` · ${player.position}` : ""}
               </p>
 
               {/* Meta line — club, age, height, market value inline */}
-              <p className="text-[13px] text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <p className="text-body-medium text-white/45 mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 {player.team_name && <span>{player.team_name}</span>}
                 {displayAge(player) != null && (
                   <>
@@ -339,7 +339,7 @@ export function PlayerHeader({
       <div className="relative flex min-w-0 flex-col justify-center border-l border-white/[0.06] px-4 py-[18px] sm:px-6 sm:py-[22px]">
         {/* Club eyebrow — crest and name, above the player's own. */}
         {player.team_name && (
-          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-white/35 sm:mb-2 sm:gap-2 sm:text-[16px] sm:tracking-[2px]">
+          <p className="mb-1.5 flex items-center gap-1.5 text-eyebrow text-white/35 sm:mb-2 sm:gap-2 sm:text-stat-small">
             {player.badge_url && (
               <Image
                 src={player.badge_url}
@@ -365,17 +365,17 @@ export function PlayerHeader({
         {/* Phone sizes sit a step below desktop: the text column is only
             ~200px wide beside the 124px portrait, and desktop sizes wrapped
             the eyebrow, the name and the meta line all at once. */}
-        <h1 className="text-[24px] font-extrabold leading-[1.1] tracking-[-0.01em] text-white sm:text-[30px]">
+        <h1 className="text-h1 text-white">
           {player.name}
         </h1>
         {player.position && (
-          <p className="mt-1 text-[14px] text-white/60 sm:mt-1.5">
+          <p className="mt-1 text-body-medium text-white/60 sm:mt-1.5">
             {player.position}
           </p>
         )}
 
         {/* Meta line — nationality, age, height, market value inline */}
-        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-white/45 sm:mt-2.5 sm:text-[16px]">
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-body-medium text-white/45 sm:mt-2.5 sm:text-body-large">
           {player.nationality && <span>{player.nationality}</span>}
           {displayAge(player) != null && (
             <>

@@ -145,7 +145,7 @@ function PlayerIdentity({
         background: `linear-gradient(${right ? "270deg" : "90deg"}, ${wash}14, transparent)`,
       }}
     >
-      <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.04] text-[14px]">
+      <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.04] text-label-medium">
         <FplPlayerPhoto
           fplCode={player.row.fpl_code}
           ourPhotoUrl={player.row.photo_url}
@@ -153,10 +153,10 @@ function PlayerIdentity({
         />
       </span>
       <div className="min-w-0">
-        <p className="truncate text-[14px] font-semibold leading-tight text-text-primary">
+        <p className="truncate text-label-medium text-text-primary">
           {player.row.web_name}
         </p>
-        <p className="mt-0.5 truncate font-mono text-[11px] uppercase tracking-wide text-text-primary/45">
+        <p className="mt-0.5 truncate text-eyebrow text-text-primary/45">
           {player.position} · {player.club?.shortName ?? player.row.club_short}
         </p>
       </div>
@@ -210,11 +210,11 @@ export async function CompareFplSection({
       <div className="border-b border-white/[0.04] px-3 py-3 sm:px-4">
         <h2
           id="compare-fpl-heading"
-          className="font-mono text-[12px] font-semibold uppercase tracking-widest text-text-primary/70"
+          className="text-eyebrow text-text-primary/70"
         >
           {preview ? "Head to head" : "Fantasy Premier League"}
         </h2>
-        <p className="mt-1 text-[12px] leading-relaxed text-text-primary/45">
+        <p className="mt-1 text-body-small text-text-primary/45">
           {preview
             ? `Which of these two to own, after gameweek ${pair.event}.`
             : `Which of these two to own — after gameweek ${pair.event}.`}

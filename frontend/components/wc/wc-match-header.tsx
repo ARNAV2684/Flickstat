@@ -103,13 +103,13 @@ function EventRow({
   isOwnGoal?: boolean;
 }) {
   const nameEl = (
-    <span className="text-[11px] font-semibold text-text-primary/85 truncate">
+    <span className="text-label-small text-text-primary/85 truncate">
       {name}
-      {isOwnGoal && <span className="ml-0.5 font-medium text-text-primary/40">(OG)</span>}
+      {isOwnGoal && <span className="ml-0.5 text-label-small text-text-primary/40">(OG)</span>}
     </span>
   );
   const detailEl = (
-    <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-text-primary/55">
+    <span className="shrink-0 text-stat-xs text-text-primary/55">
       {detail}
     </span>
   );
@@ -163,11 +163,11 @@ function TeamSide({
           className="object-contain w-12 h-12 md:w-14 md:h-14"
         />
       ) : (
-        <span className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-text-primary/[0.06] flex items-center justify-center text-text-primary/30 text-lg font-black">
+        <span className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-text-primary/[0.06] flex items-center justify-center text-text-primary/30 text-title-medium">
           ?
         </span>
       )}
-      <span className="text-[13px] md:text-[15px] font-semibold text-text-primary/90 text-center leading-tight">
+      <span className="text-label-small md:text-label-medium text-text-primary/90 text-center">
         {name}
       </span>
     </>
@@ -219,19 +219,19 @@ export function WcMatchHeader({
     <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.08] bg-text-primary/[0.02] p-5 md:p-6">
       {/* Stage + group */}
       <div className="flex items-center justify-center gap-2 mb-5">
-        <span className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/40">
+        <span className="text-eyebrow text-text-primary/40">
           {match.stage}
         </span>
         {match.group_label && (
           <Link
             href={wcGroupHref(match.group_label)}
-            className="font-mono text-[11px] uppercase tracking-wide px-2 py-0.5 rounded-md text-text-primary/55 bg-text-primary/[0.05] hover:text-text-primary/80 transition-colors"
+            className="text-eyebrow px-2 py-0.5 rounded-md text-text-primary/55 bg-text-primary/[0.05] hover:text-text-primary/80 transition-colors"
           >
             Group {match.group_label}
           </Link>
         )}
         {live && (
-          <span className="font-mono text-[11px] uppercase tracking-wide px-2 py-0.5 rounded-md text-result-loss bg-result-loss/10">
+          <span className="text-eyebrow px-2 py-0.5 rounded-md text-result-loss bg-result-loss/10">
             Live
           </span>
         )}
@@ -243,13 +243,13 @@ export function WcMatchHeader({
 
         <div className="shrink-0 text-center px-1">
           {finished || live ? (
-            <div className="font-mono text-[30px] md:text-[40px] font-black text-text-primary tabular-nums leading-none">
+            <div className="text-stat-large md:text-stat-hero text-text-primary">
               {match.home_score ?? 0}
               <span className="text-text-primary/30 px-1.5">-</span>
               {match.away_score ?? 0}
             </div>
           ) : (
-            <span className="font-mono text-[16px] font-bold uppercase tracking-wider text-text-primary/30">
+            <span className="text-title-xs text-text-primary/30">
               vs
             </span>
           )}
@@ -263,11 +263,11 @@ export function WcMatchHeader({
       {/* Penalty shootout result, beneath the level scoreline */}
       {hasPens && penWinner && (
         <div className="mt-2.5 flex items-center justify-center gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[2px] text-text-primary/35">
+          <span className="text-eyebrow text-text-primary/35">
             Penalties
           </span>
           <span className="text-text-primary/20">·</span>
-          <span className="text-[13px] font-semibold text-text-primary/85">
+          <span className="text-label-medium text-text-primary/85">
             {penWinner} win {penHi}–{penLo}
           </span>
         </div>
@@ -327,17 +327,17 @@ export function WcMatchHeader({
       {/* Kickoff + venue */}
       <div className="mt-5 flex flex-col items-center gap-1 text-center">
         {finished ? (
-          <span className="font-mono text-[12px] uppercase tracking-wide text-text-primary/40">
+          <span className="text-eyebrow text-text-primary/40">
             {outcome?.aet ? "AET" : "Full time"}
           </span>
         ) : (
           <KickoffTime
             iso={match.kickoff_utc}
-            className="font-mono text-[13px] text-text-primary/55"
+            className="text-stat-xs text-text-primary/55"
           />
         )}
         {match.stadium && (
-          <span className="text-[12px] text-text-primary/35">{match.stadium}</span>
+          <span className="text-body-small text-text-primary/35">{match.stadium}</span>
         )}
       </div>
     </div>

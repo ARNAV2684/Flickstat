@@ -19,7 +19,7 @@ export function WcTrophyList({
 
   return (
     <section>
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-3">
+      <h2 className="text-title-medium text-orange-500 mb-3">
         Honours
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -39,15 +39,15 @@ export function WcTrophyList({
                     className="max-w-full max-h-full object-contain"
                   />
                 ) : (
-                  <span className="text-base">🏆</span>
+                  <span className="text-body-large">🏆</span>
                 )}
               </div>
-              <span className="flex-1 min-w-0 text-[14px] font-semibold text-text-primary/90 truncate">
+              <span className="flex-1 min-w-0 text-label-medium text-text-primary/90 truncate">
                 {t.title}
               </span>
               {t.count > 1 && (
                 <span
-                  className="shrink-0 font-mono text-[12px] font-bold tabular-nums px-1.5 py-0.5 rounded-md"
+                  className="shrink-0 text-stat-xs px-1.5 py-0.5 rounded-md"
                   style={{ color: colour, background: `${colour}1a` }}
                 >
                   ×{t.count}

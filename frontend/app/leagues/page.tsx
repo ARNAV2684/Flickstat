@@ -45,10 +45,10 @@ export default async function LeaguesPage() {
   return (
     <div className="max-w-lg md:max-w-2xl lg:max-w-3xl mx-auto px-4 md:px-8 py-5">
       <div className="text-center mb-6">
-        <h1 className="text-[18px] font-black tracking-tight text-text-primary/90 mb-0.5">
+        <h1 className="text-title-medium text-text-primary/90 mb-0.5">
           Leagues
         </h1>
-        <p className="text-[12px] text-text-primary/30 font-medium">
+        <p className="text-body-small text-text-primary/30">
           {live.length > 0
             ? `${live.length} covered · more on the way`
             : "Coverage expanding across Europe."}
@@ -67,7 +67,7 @@ export default async function LeaguesPage() {
       )}
 
       {competitions.length === 0 && (
-        <p className="text-[13px] text-text-primary/30 text-center py-10">
+        <p className="text-body-medium text-text-primary/30 text-center py-10">
           League list unavailable right now.
         </p>
       )}
@@ -77,7 +77,7 @@ export default async function LeaguesPage() {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/[0.13] mb-3">
+    <p className="text-eyebrow text-text-primary/[0.13] mb-3">
       {children}
     </p>
   );
@@ -101,13 +101,13 @@ function LeagueCard({ competition: c }: { competition: Competition }) {
         <div className="flex-1 min-w-0">
           <p
             className={[
-              "text-[14px] font-bold truncate",
+              "text-label-medium truncate",
               c.has_data ? "text-text-primary/85" : "text-text-primary/70",
             ].join(" ")}
           >
             {c.name}
           </p>
-          <p className="text-[12px] text-text-primary/30 mt-0.5">
+          <p className="text-body-small text-text-primary/30 mt-0.5">
             {c.has_data
               ? `${c.current_season_label ?? ""} · ${c.match_count} matches`
               : c.country ??
@@ -116,7 +116,7 @@ function LeagueCard({ competition: c }: { competition: Competition }) {
         </div>
 
         <span
-          className="font-mono text-[11px] font-semibold shrink-0 px-2 py-1 rounded-md"
+          className="text-label-small shrink-0 px-2 py-1 rounded-md"
           style={{
             color: c.has_data ? `${accent}` : `${accent}99`,
             background: `${accent}${c.has_data ? "1F" : "12"}`,
@@ -171,7 +171,7 @@ function Crest({
       style={{ background: `${accent}1F` }}
     >
       <span
-        className="font-mono text-[9px] font-bold"
+        className="text-stat-xs"
         style={{ color: `${accent}CC` }}
       >
         {c.short_label ?? c.code.slice(0, 3)}

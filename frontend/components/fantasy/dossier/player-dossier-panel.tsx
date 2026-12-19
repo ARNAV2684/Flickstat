@@ -70,7 +70,7 @@ export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
         {/* The words live beside the statuses they describe, so this panel and
             the mobile sheet cannot end up apologising differently for the same
             failure. */}
-        <p className="px-4 py-3.5 text-[13px] leading-relaxed text-text-primary/50">
+        <p className="px-4 py-3.5 text-body-medium text-text-primary/50">
           {DOSSIER_STATUS_COPY[entry.status]}
         </p>
       </Shell>
@@ -157,7 +157,7 @@ function Dossier({
             : undefined
         }
       >
-        <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.04] text-[14px]">
+        <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.04] text-body-medium">
           <FplPlayerPhoto
             fplCode={row.fpl_code}
             ourPhotoUrl={row.photo_url}
@@ -166,10 +166,10 @@ function Dossier({
         </span>
 
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[16px] font-semibold leading-tight text-text-primary">
+          <h2 className="truncate text-title-xs text-text-primary">
             {fullName}
           </h2>
-          <p className="mt-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/40">
+          <p className="mt-0.5 text-eyebrow text-text-primary/40">
             {row.position_short} · {row.club_short} · £{row.price.toFixed(1)}m
             {/* Captaincy is the one thing only the PICK knows — it is not on
                 the candidate row, which is why the dossier carries both. */}
@@ -181,7 +181,7 @@ function Dossier({
         {row.slug && (
           <Link
             href={`/player/${row.slug}`}
-            className="shrink-0 cursor-pointer font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/45 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+            className="shrink-0 cursor-pointer text-eyebrow text-text-primary/45 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
           >
             Profile <span aria-hidden="true">→</span>
           </Link>

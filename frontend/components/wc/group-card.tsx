@@ -15,16 +15,16 @@ export function GroupCard({ group }: { group: WcGroupWithTeams }) {
       <table className="w-full border-collapse">
         <thead>
           <tr className="border-b border-text-primary/[0.05]">
-            <th scope="col" colSpan={2} className="px-3 py-2.5 text-left text-[14px] font-black tracking-wide text-text-primary/90">
+            <th scope="col" colSpan={2} className="px-3 py-2.5 text-left text-title-xs text-text-primary/90">
               Group {group.group_label}
             </th>
-            <th scope="col" className="w-7 text-center font-mono text-[11px] font-normal uppercase tracking-wide text-text-primary/30">
+            <th scope="col" className="w-7 text-center text-eyebrow text-text-primary/30">
               P
             </th>
-            <th scope="col" className="w-9 text-center font-mono text-[11px] font-normal uppercase tracking-wide text-text-primary/30">
+            <th scope="col" className="w-9 text-center text-eyebrow text-text-primary/30">
               GD
             </th>
-            <th scope="col" className="w-7 pr-3 text-right font-mono text-[11px] font-normal uppercase tracking-wide text-text-primary/30">
+            <th scope="col" className="w-7 pr-3 text-right text-eyebrow text-text-primary/30">
               Pts
             </th>
           </tr>
@@ -38,7 +38,7 @@ export function GroupCard({ group }: { group: WcGroupWithTeams }) {
 
       <Link
         href={wcGroupHref(group.group_label)}
-        className="flex items-center justify-center gap-1 py-2.5 text-[12px] font-semibold text-text-primary/40 hover:text-text-primary/70 transition-colors border-t border-text-primary/[0.05]"
+        className="flex items-center justify-center gap-1 py-2.5 text-label-small text-text-primary/40 hover:text-text-primary/70 transition-colors border-t border-text-primary/[0.05]"
       >
         View group <span aria-hidden>→</span>
       </Link>

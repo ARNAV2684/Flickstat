@@ -17,7 +17,7 @@ interface WcHeroProps {
 export function WcHero({ champion }: WcHeroProps) {
   return (
     <header className="mb-10 md:mb-14 text-center">
-      <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.05]">
+      <h1 className="text-h1">
         {champion?.badgeUrl ? (
           <Image
             src={champion.badgeUrl}

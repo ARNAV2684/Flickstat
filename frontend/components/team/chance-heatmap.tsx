@@ -132,12 +132,12 @@ export function ChanceHeatmap({ chances, teamName, teamColour, seasonLabel = "20
       />
 
       <div className="relative z-[1] px-5 pt-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
+        <p className="text-eyebrow text-white/35 mb-1.5">
           Chance Creation Heatmap · {seasonLabel}
         </p>
         <div className="flex justify-between items-start mb-3.5">
           <div>
-            <h3 className="text-lg font-extrabold tracking-tight leading-tight">
+            <h3 className="text-title-small">
               {teamName.split(" ")[0]}
               {teamName.split(" ").slice(1).join(" ") && (
                 <>
@@ -146,18 +146,18 @@ export function ChanceHeatmap({ chances, teamName, teamColour, seasonLabel = "20
                 </>
               )}
             </h3>
-            <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
+            <p className="text-body-small text-white/[0.45] mt-0.5">
               Key passes + shot assists · Season total
             </p>
           </div>
           <div className="flex gap-3 pt-0.5">
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">{totalChances}</p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Chances</p>
+              <p className="text-stat-small">{totalChances}</p>
+              <p className="text-eyebrow text-white/[0.4] mt-0.5">Chances</p>
             </div>
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">{leftPct}%</p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Left Ch.</p>
+              <p className="text-stat-small">{leftPct}%</p>
+              <p className="text-eyebrow text-white/[0.4] mt-0.5">Left Ch.</p>
             </div>
           </div>
         </div>
@@ -167,13 +167,13 @@ export function ChanceHeatmap({ chances, teamName, teamColour, seasonLabel = "20
 
       <div className="mx-2.5 rounded-[10px] overflow-hidden relative bg-white/[0.015] border border-white/[0.04]">
         <canvas ref={canvasRef} className="w-full block" style={{ aspectRatio: "360/240" }} />
-        <p className="text-right pr-3.5 pb-1.5 font-mono font-semibold text-[8.5px] text-white/[0.28] tracking-wider">
+        <p className="text-right pr-3.5 pb-1.5 text-eyebrow text-white/[0.28]">
           Attack →
         </p>
       </div>
 
       {/* Legend ── pb-12 reserves a 48px strip for Shareable share button + watermark. */}
-      <div className="flex gap-3.5 px-5 pt-3 pb-12 font-mono font-semibold text-[9px] text-white/[0.4]">
+      <div className="flex gap-3.5 px-5 pt-3 pb-12 text-label-small text-white/[0.4]">
         <div className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-sm" style={{ background: colour, opacity: 0.2 }} />
           Low

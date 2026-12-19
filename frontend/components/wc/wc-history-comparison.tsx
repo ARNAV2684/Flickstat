@@ -40,13 +40,13 @@ function totalRecord(history: { won: number; drawn: number; lost: number; goals_
 function StatRow({ label, home, away }: { label: string; home: string; away: string }) {
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 py-1.5">
-      <span className="text-right font-mono text-[16px] font-bold tabular-nums text-text-primary/85">
+      <span className="text-right text-stat-small text-text-primary/85">
         {home}
       </span>
-      <span className="text-center font-mono text-[12px] uppercase tracking-wider text-text-primary/30 w-[100px]">
+      <span className="text-center text-eyebrow text-text-primary/30 w-[100px]">
         {label}
       </span>
-      <span className="text-left font-mono text-[16px] font-bold tabular-nums text-text-primary/85">
+      <span className="text-left text-stat-small text-text-primary/85">
         {away}
       </span>
     </div>
@@ -77,26 +77,26 @@ export function WcHistoryComparison({
     <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-5">
       <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-text-primary/[0.012] to-transparent" />
 
-      <p className="relative mb-5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/40">
+      <p className="relative mb-5 text-eyebrow text-text-primary/40">
         World Cup pedigree
       </p>
 
       {/* Team badges as header */}
       <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 mb-4">
         <div className="flex items-center justify-end gap-2">
-          <span className="text-[18px] font-semibold text-text-primary/70 truncate">
+          <span className="text-title-medium text-text-primary/70 truncate">
             {home.country_name}
           </span>
           {home.badge_url && (
             <Image src={home.badge_url} alt="" width={28} height={28} className="object-contain" />
           )}
         </div>
-        <span className="font-mono text-[11px] text-text-primary/20 w-[100px] text-center">vs</span>
+        <span className="text-eyebrow text-text-primary/20 w-[100px] text-center">vs</span>
         <div className="flex items-center gap-2">
           {away.badge_url && (
             <Image src={away.badge_url} alt="" width={28} height={28} className="object-contain" />
           )}
-          <span className="text-[18px] font-semibold text-text-primary/70 truncate">
+          <span className="text-title-medium text-text-primary/70 truncate">
             {away.country_name}
           </span>
         </div>

@@ -36,7 +36,7 @@ export async function WcPlayerRadar({ player }: { player: WcPlayerProfile }) {
 
   return (
     <section className="space-y-6">
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500">
+      <h2 className="text-title-medium text-orange-500">
         Tournament radar
       </h2>
       <Shareable

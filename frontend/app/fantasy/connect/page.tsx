@@ -57,15 +57,15 @@ async function ConnectContent() {
 
       <div className="mx-auto max-w-sm">
         <div className="mb-7">
-          <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[2.5px] text-orange-400 dark:text-orange-500/70">
+          <p className="mb-2 text-eyebrow text-orange-400 dark:text-orange-500/70">
             Fantasy
           </p>
-          <h1 className="text-[24px] font-black tracking-tight text-text-primary/90">
+          <h1 className="text-h1 text-text-primary/90">
             {profile?.fpl_manager_id
               ? "Your FPL team"
               : "Connect your FPL team"}
           </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-text-primary/45">
+          <p className="mt-2 text-body-medium text-text-primary/45">
             {profile?.fpl_manager_id
               ? "Change the team your suggestions are built against, or disconnect it."
               : "Add your team ID and suggestions get made against the players you actually own."}
@@ -77,7 +77,7 @@ async function ConnectContent() {
         <div className="mt-8 text-center">
           <Link
             href="/fantasy"
-            className="text-[13px] text-text-primary/40 transition-colors hover:text-text-primary/70"
+            className="text-body-medium text-text-primary/40 transition-colors hover:text-text-primary/70"
           >
             Back to Fantasy
           </Link>

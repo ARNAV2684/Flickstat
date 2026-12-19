@@ -216,7 +216,7 @@ export function CompareFplDetail({
 
   return (
     <details className="group border-t border-white/[0.04]">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 py-3 font-mono text-[11px] font-semibold uppercase tracking-widest text-text-primary/55 hover:text-text-primary/75 sm:px-4 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 py-3 text-eyebrow text-text-primary/55 hover:text-text-primary/75 sm:px-4 [&::-webkit-details-marker]:hidden">
         <span>More FPL detail</span>
         <span
           aria-hidden

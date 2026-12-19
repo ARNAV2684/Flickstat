@@ -62,7 +62,7 @@ export function CompareGeneral({ playerA, playerB }: Props) {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold">
+      <h2 className="text-eyebrow text-text-muted">
         General Information
       </h2>
       <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] overflow-hidden">
@@ -79,17 +79,17 @@ export function CompareGeneral({ playerA, playerB }: Props) {
               }`}
             >
               <div
-                className={`text-left sm:text-center text-[13px] font-bold tabular-nums leading-tight ${
+                className={`text-left sm:text-center text-label-medium ${
                   isRating ? getRatingColor(ratingA) : "text-text-primary/80"
                 }`}
               >
                 {row.valA}
               </div>
-              <div className="text-[9px] font-mono uppercase tracking-widest text-text-primary/35 text-center leading-tight">
+              <div className="text-eyebrow text-text-primary/35 text-center">
                 {row.label}
               </div>
               <div
-                className={`text-right sm:text-center text-[13px] font-bold tabular-nums leading-tight ${
+                className={`text-right sm:text-center text-label-medium ${
                   isRating ? getRatingColor(ratingB) : "text-text-primary/80"
                 }`}
               >

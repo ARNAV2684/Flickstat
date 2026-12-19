@@ -65,10 +65,10 @@ export function LeaderboardMatchSelect({
         className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-card)] border border-text-primary/[0.08] bg-text-primary/[0.025] px-4 py-2.5 text-left transition hover:border-text-primary/[0.14] hover:bg-text-primary/[0.04]"
       >
         <span className="min-w-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[1.5px] text-text-primary/35">
+          <span className="block text-eyebrow text-text-primary/35">
             {activeGame?.round_label ?? "Match"}
           </span>
-          <span className="mt-0.5 block truncate text-[14px] font-semibold text-text-primary/90">
+          <span className="mt-0.5 block truncate text-label-medium text-text-primary/90">
             {activeGame?.label ?? "Pick a match"}
           </span>
         </span>
@@ -95,7 +95,7 @@ export function LeaderboardMatchSelect({
         >
           {groups.map((grp) => (
             <div key={grp.label} className="mb-1 last:mb-0">
-              <p className="px-2.5 pb-1 pt-1.5 font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-white/30">
+              <p className="px-2.5 pb-1 pt-1.5 text-eyebrow text-white/30">
                 {grp.label}
               </p>
               {grp.games.map((g) => {
@@ -107,14 +107,14 @@ export function LeaderboardMatchSelect({
                     role="option"
                     aria-selected={isActive}
                     onClick={() => pick(g.match_no)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition ${
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-body-small transition ${
                       isActive
-                        ? "bg-amber-300/10 font-medium text-amber-200"
+                        ? "bg-amber-300/10 text-label-medium text-amber-200"
                         : "text-white/80 hover:bg-white/[0.06]"
                     }`}
                   >
                     <span className="truncate">{g.label}</span>
-                    {isActive && <span aria-hidden className="shrink-0 text-[12px]">✓</span>}
+                    {isActive && <span aria-hidden className="shrink-0 text-body-small">✓</span>}
                   </button>
                 );
               })}

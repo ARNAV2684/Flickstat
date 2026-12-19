@@ -30,13 +30,13 @@ export function WcPredictPromo({ nextMatch }: { nextMatch: WcFixtureRow | null }
         className="relative overflow-hidden rounded-[var(--radius-card)] border border-amber-400/20 bg-text-primary/[0.018] p-6 md:p-8"
         style={{ background: "linear-gradient(135deg, rgba(245,197,24,0.06), transparent 55%)" }}
       >
-        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-amber-300/70">
+        <p className="text-eyebrow text-amber-300/70">
           New · Prediction Game
         </p>
-        <h2 className="mt-2 text-[22px] md:text-[26px] font-black text-text-primary">
+        <h2 className="mt-2 text-title-large text-text-primary">
           Think you can read the game?
         </h2>
-        <p className="mt-2 max-w-xl text-[13px] md:text-[14px] text-text-primary/55">
+        <p className="mt-2 max-w-xl text-body-small md:text-body-medium text-text-primary/55">
           Don&apos;t just watch the World Cup — call it. Predict how each match unfolds,
           not just who wins, and see how your tactical read stacks up against everyone else.
         </p>
@@ -44,8 +44,8 @@ export function WcPredictPromo({ nextMatch }: { nextMatch: WcFixtureRow | null }
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           {HOW.map((s) => (
             <div key={s.k} className="rounded-xl border border-text-primary/[0.05] bg-text-primary/[0.02] p-3.5">
-              <p className="text-[12px] font-bold text-text-primary/80">{s.k}</p>
-              <p className="mt-1 text-[12px] leading-relaxed text-text-primary/45">{s.v}</p>
+              <p className="text-label-small text-text-primary/80">{s.k}</p>
+              <p className="mt-1 text-body-small text-text-primary/45">{s.v}</p>
             </div>
           ))}
         </div>
@@ -53,13 +53,13 @@ export function WcPredictPromo({ nextMatch }: { nextMatch: WcFixtureRow | null }
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
             href={ctaHref}
-            className="inline-flex items-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.08] px-4 py-2.5 text-[14px] font-semibold text-amber-100 transition hover:bg-amber-400/[0.16]"
+            className="inline-flex items-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.08] px-4 py-2.5 text-label-medium text-amber-100 transition hover:bg-amber-400/[0.16]"
           >
             <span aria-hidden>▶</span> {ctaLabel}
           </Link>
           <Link
             href="/worldcup/leaderboard"
-            className="text-[13px] font-medium text-text-primary/45 transition-colors hover:text-text-primary/80"
+            className="text-label-medium text-text-primary/45 transition-colors hover:text-text-primary/80"
           >
             View leaderboard →
           </Link>

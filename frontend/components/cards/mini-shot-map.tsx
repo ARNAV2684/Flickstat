@@ -72,7 +72,7 @@ export function MiniShotMap({ card }: { card: ShotMapCard }) {
               className="rounded-full object-cover bg-white/5"
             />
           )}
-          <p className="text-[#e8e8e8] text-sm font-medium">
+          <p className="text-[#e8e8e8] text-label-medium">
             {card.player.name}
           </p>
           {card.player.badge_url && (
@@ -258,7 +258,7 @@ export function MiniShotMap({ card }: { card: ShotMapCard }) {
         </div>
 
         {/* Stats footer */}
-        <div className="flex items-center justify-between mt-2 text-xs text-white/25">
+        <div className="flex items-center justify-between mt-2 text-body-small text-white/25">
           <span>
             {card.shots.length} shots · {onTarget} on target
           </span>

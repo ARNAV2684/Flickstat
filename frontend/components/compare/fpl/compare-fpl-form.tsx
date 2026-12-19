@@ -181,7 +181,7 @@ export function CompareFplForm({
                 <Bar point={pa} max={max} colour={cA} name={a.row.web_name} />
                 <Bar point={pb} max={max} colour={cB} name={b.row.web_name} />
               </div>
-              <span className="mt-1 font-mono text-[10px] leading-none text-text-primary/40">
+              <span className="mt-1 text-stat-xs text-text-primary/40">
                 GW{round}
                 {double && <span className="text-text-primary/60"> ×2</span>}
               </span>

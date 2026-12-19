@@ -27,13 +27,13 @@ function PlayerLink({
 }) {
   if (!slug)
     return (
-      <span className="min-w-0 truncate text-text-primary/75 font-semibold text-[12px]">{name}</span>
+      <span className="min-w-0 truncate text-text-primary/75 text-label-small">{name}</span>
     );
   return (
     // py/-my pads the tap target without moving the row.
     <Link
       href={`${base}${slug}`}
-      className="min-w-0 truncate py-1.5 -my-1.5 rounded-sm text-text-primary/75 font-semibold text-[12px] hover:text-text-primary/95 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-text-primary/50"
+      className="min-w-0 truncate py-1.5 -my-1.5 rounded-sm text-text-primary/75 text-label-small hover:text-text-primary/95 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-text-primary/50"
     >
       {name}
     </Link>
@@ -106,7 +106,7 @@ function EventContent({
       <div className="flex h-[22px] min-w-0 flex flex-col justify-center items-center gap-1">
         <PlayerLink name={event.player_name} slug={event.player_slug} base={base} />
         {event.is_own_goal && (
-          <span className="shrink-0 text-[10px] font-mono font-bold text-red-400/85">(OG)</span>
+          <span className="shrink-0 text-eyebrow text-red-400/85">(OG)</span>
         )}
       </div>
     );
@@ -123,12 +123,12 @@ function EventContent({
   // perfectly between the two stacked rows regardless of glyph metrics.
   // Mirror across the centre: home shows [name  ▲], away shows [▲  name].
   const onArrow = (
-    <span className="inline-block w-3 shrink-0 text-center text-[#4ADE80]/85 text-[10px] font-mono font-bold leading-none">
+    <span className="inline-block w-3 shrink-0 text-center text-[#4ADE80]/85 text-stat-xs">
       ▲
     </span>
   );
   const offArrow = (
-    <span className="inline-block w-3 shrink-0 text-center text-[#F87171]/85 text-[10px] font-mono font-bold leading-none">
+    <span className="inline-block w-3 shrink-0 text-center text-[#F87171]/85 text-stat-xs">
       ▼
     </span>
   );
@@ -256,7 +256,7 @@ export function KeyEventsTimeline({
               }}
             />
           </div>
-          <span className="font-mono text-[12px] leading-none font-semibold text-text-primary/50 whitespace-nowrap">
+          <span className="text-stat-xs text-text-primary/50 whitespace-nowrap">
             {minuteLabel}
           </span>
         </div>
@@ -280,7 +280,7 @@ export function KeyEventsTimeline({
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
       <div className="relative mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="font-mono text-[12px] font-bold uppercase tracking-[2px] text-text-primary/35">
+        <p className="text-eyebrow text-text-primary/35">
           Key Events
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -291,7 +291,7 @@ export function KeyEventsTimeline({
               className="inline-flex items-center gap-1.5 rounded-full border border-text-primary/[0.05] bg-text-primary/[0.03] py-0.5 pl-1.5 pr-2"
             >
               <span aria-hidden className="flex h-[22px] items-center justify-center [&>div]:scale-[0.8]">{icon}</span>
-              <span className="font-mono text-[12px] font-semibold tabular-nums text-text-primary/60">
+              <span className="text-stat-xs text-text-primary/60">
                 {count}
               </span>
               <span className="sr-only">{label}</span>
@@ -311,12 +311,12 @@ export function KeyEventsTimeline({
             {/* Full Time → Extra Time boundary */}
             <div className="relative my-3 flex items-center gap-3">
               <div className="h-px flex-1 bg-text-primary/[0.07]" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/40">
+              <span className="text-eyebrow text-text-primary/40">
                 Full Time
               </span>
               <div className="h-px flex-1 bg-text-primary/[0.07]" />
             </div>
-            <p className="relative mb-2 text-center font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/30">
+            <p className="relative mb-2 text-center text-eyebrow text-text-primary/30">
               Extra Time
             </p>
             <div className="flex flex-col gap-1">

@@ -24,12 +24,12 @@ function SummaryTile({
       className={`rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.03] px-4 py-3 text-center ${className ?? ""}`}
     >
       <div
-        className="font-mono text-[20px] font-black leading-tight"
+        className="text-stat-medium"
         style={accent ? { color: accent } : { color: "var(--color-text-primary)" }}
       >
         {value}
       </div>
-      <div className="font-mono text-[11px] uppercase tracking-wide text-text-primary/40 mt-1.5">
+      <div className="text-eyebrow text-text-primary/40 mt-1.5">
         {label}
       </div>
     </div>
@@ -69,19 +69,19 @@ export function WcTeamHeader({
             />
           )}
           <div className="min-w-0">
-            <h1 className="text-3xl md:text-4xl font-black tracking-tight text-text-primary leading-tight">
+            <h1 className="text-h1 text-text-primary">
               {team.country_name}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {team.fifa_code && (
-                <span className="font-mono text-[12px] tracking-wide text-text-primary/45">
+                <span className="text-eyebrow text-text-primary/45">
                   {team.fifa_code}
                 </span>
               )}
               {team.group_label && (
                 <Link
                   href={wcGroupHref(team.group_label)}
-                  className="text-[12px] font-semibold px-2.5 py-1 rounded-md transition-colors hover:brightness-125"
+                  className="text-label-small px-2.5 py-1 rounded-md transition-colors hover:brightness-125"
                   style={{ color: accent, background: `${accent}1f` }}
                 >
                   Group {team.group_label}

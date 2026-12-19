@@ -64,24 +64,24 @@ async function AccountContent() {
             className="ring-2 ring-text-primary/10"
           />
           <div className="min-w-0">
-            <h1 className="truncate text-[21px] font-bold leading-tight text-text-primary">
+            <h1 className="truncate text-title-large text-text-primary">
               {displayName}
             </h1>
-            <p className="mt-0.5 truncate text-[13px] text-text-primary/50">
+            <p className="mt-0.5 truncate text-body-medium text-text-primary/50">
               {profile?.username ? `@${profile.username}` : user.email}
             </p>
             {profile?.username && (
-              <p className="truncate text-[12px] text-text-primary/35">{user.email}</p>
+              <p className="truncate text-body-small text-text-primary/35">{user.email}</p>
             )}
           </div>
         </div>
 
         {hasPlayed && stats.rank && (
           <div className="relative mt-5 flex items-center gap-2">
-            <span className="rounded-full bg-orange-100 dark:bg-orange-500/15 px-2.5 py-1 font-mono text-[12px] font-bold text-orange-500">
+            <span className="rounded-full bg-orange-100 dark:bg-orange-500/15 px-2.5 py-1 text-stat-xs text-orange-500">
               #{stats.rank}
             </span>
-            <span className="text-[13px] text-text-primary/55">
+            <span className="text-body-medium text-text-primary/55">
               on the global leaderboard
             </span>
           </div>
@@ -90,7 +90,7 @@ async function AccountContent() {
 
       {/* Tactical CV */}
       <section>
-        <p className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/35">
+        <p className="mb-2.5 text-eyebrow text-text-primary/35">
           Tactical CV
         </p>
         {hasPlayed ? (
@@ -129,7 +129,7 @@ async function AccountContent() {
             )}
           </>
         ) : (
-          <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5 text-[14px] text-text-primary/55">
+          <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5 text-body-medium text-text-primary/55">
             No scored matches yet. Predict a match — your accuracy, rank, and
             titles build up here as results come in.
           </div>
@@ -139,7 +139,7 @@ async function AccountContent() {
       {/* Your predictions — tap any to see prediction vs what happened */}
       {predictions.length > 0 && (
         <section>
-          <p className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/35">
+          <p className="mb-2.5 text-eyebrow text-text-primary/35">
             Your predictions
           </p>
           <div className="flex flex-col gap-2">
@@ -159,7 +159,7 @@ async function AccountContent() {
       <div className="flex flex-col gap-3">
         <Link
           href="/worldcup/leaderboard"
-          className="flex items-center justify-between rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-5 py-4 text-[14px] font-medium text-text-primary/85 transition hover:bg-text-primary/[0.03]"
+          className="flex items-center justify-between rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-5 py-4 text-label-medium text-text-primary/85 transition hover:bg-text-primary/[0.03]"
         >
           <span>View leaderboard</span>
           <span aria-hidden className="text-text-primary/40">
@@ -170,7 +170,7 @@ async function AccountContent() {
         <form action={signOut}>
           <button
             type="submit"
-            className="w-full rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-5 py-3.5 text-[14px] font-medium text-text-primary/70 transition hover:border-red-500/30 hover:bg-red-500/[0.06] hover:text-red-300"
+            className="w-full rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-5 py-3.5 text-label-medium text-text-primary/70 transition hover:border-red-500/30 hover:bg-red-500/[0.06] hover:text-red-300"
           >
             Sign out
           </button>
@@ -183,10 +183,10 @@ async function AccountContent() {
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.018] p-4">
-      <div className="font-mono text-[24px] font-extrabold leading-none text-text-primary">
+      <div className="text-stat-medium text-text-primary">
         {value}
       </div>
-      <div className="mt-1.5 text-[11px] uppercase tracking-wide text-text-primary/40">
+      <div className="mt-1.5 text-eyebrow text-text-primary/40">
         {label}
       </div>
     </div>
@@ -202,15 +202,15 @@ function PredictionRow({ p }: { p: MyPrediction }) {
   let right: React.ReactNode;
   if (scored) {
     right = (
-      <span className="font-mono text-[14px] font-bold text-text-primary">
+      <span className="text-stat-small text-text-primary">
         {p.total_score == null ? "—" : Math.round(p.total_score)}
-        <span className="ml-1 text-[11px] font-normal text-text-primary/40">pts</span>
+        <span className="ml-1 text-body-small text-text-primary/40">pts</span>
       </span>
     );
   } else if (kickedOff) {
-    right = <span className="text-[12px] text-text-primary/40">Awaiting results</span>;
+    right = <span className="text-body-small text-text-primary/40">Awaiting results</span>;
   } else {
-    right = <span className="text-[12px] text-amber-300/80">Open · editable</span>;
+    right = <span className="text-body-small text-amber-300/80">Open · editable</span>;
   }
 
   return (
@@ -219,8 +219,8 @@ function PredictionRow({ p }: { p: MyPrediction }) {
       className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-4 py-3 transition hover:bg-text-primary/[0.03]"
     >
       <span className="min-w-0">
-        <span className="block truncate text-[14px] text-text-primary/90">{p.label}</span>
-        <span className="font-mono text-[11px] uppercase tracking-wide text-text-primary/35">
+        <span className="block truncate text-body-medium text-text-primary/90">{p.label}</span>
+        <span className="text-eyebrow text-text-primary/35">
           {scored ? "Tap to see your prediction vs actual" : `Match ${p.match_no}`}
         </span>
       </span>
@@ -234,7 +234,7 @@ function PredictionRow({ p }: { p: MyPrediction }) {
 
 function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-full border border-amber-400/30 bg-amber-400/[0.08] px-3 py-1 text-[12px] font-semibold text-amber-200">
+    <span className="rounded-full border border-amber-400/30 bg-amber-400/[0.08] px-3 py-1 text-label-small text-amber-200">
       {children}
     </span>
   );

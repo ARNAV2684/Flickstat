@@ -125,20 +125,20 @@ export function CompareFplRow({
     >
       <div className="text-center" aria-hidden>
         <div
-          className={`text-[14px] font-black leading-tight tabular-nums ${aClass}`}
+          className={`text-stat-small ${aClass}`}
           style={aIsWinner ? { color: cA } : undefined}
         >
           {row.aDisplay}
         </div>
         {row.aSub && (
-          <div className="mt-0.5 font-mono text-[10px] leading-tight text-text-primary/35">
+          <div className="mt-0.5 text-stat-xs text-text-primary/35">
             {row.aSub}
           </div>
         )}
       </div>
 
       <div
-        className="text-center font-mono text-[10px] uppercase leading-tight tracking-wide text-text-primary/45"
+        className="text-center text-eyebrow text-text-primary/45"
         aria-hidden
       >
         {row.label}
@@ -146,13 +146,13 @@ export function CompareFplRow({
 
       <div className="text-center" aria-hidden>
         <div
-          className={`text-[14px] font-black leading-tight tabular-nums ${bClass}`}
+          className={`text-stat-small ${bClass}`}
           style={bIsWinner ? { color: cB } : undefined}
         >
           {row.bDisplay}
         </div>
         {row.bSub && (
-          <div className="mt-0.5 font-mono text-[10px] leading-tight text-text-primary/35">
+          <div className="mt-0.5 text-stat-xs text-text-primary/35">
             {row.bSub}
           </div>
         )}
@@ -171,11 +171,11 @@ export function CompareFplBlockHeading({
 }) {
   return (
     <div className="border-t border-white/[0.04] bg-white/[0.012] px-3 py-2.5 sm:px-4">
-      <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-text-primary/55">
+      <h3 className="text-eyebrow text-text-primary/55">
         {title}
       </h3>
       {blurb && (
-        <p className="mt-1 text-[12px] leading-relaxed text-text-primary/40">
+        <p className="mt-1 text-body-small text-text-primary/40">
           {blurb}
         </p>
       )}

@@ -64,7 +64,7 @@ export default function FplPage() {
             className="border border-black/10 bg-white/60 backdrop-blur-md dark:border-white/10 dark:bg-neutral-900/50"
           />
 
-          <p className="max-w-xl text-base leading-relaxed text-text-secondary md:text-lg">
+          <p className="max-w-xl text-body-large text-text-secondary">
             Let Flickstat find the moves your team is missing.
           </p>
 
@@ -77,7 +77,7 @@ export default function FplPage() {
             // Neon mint ripple on the purple/violet fill — the third PL colour,
             // and the only one with enough contrast to show inside the button.
             rippleColor="#00ff85"
-            className="border-transparent bg-league-primary px-8 py-3.5 text-base font-semibold tracking-tight text-white shadow-lg shadow-league-primary/25 transition-transform hover:scale-[1.02] active:scale-[0.99]"
+            className="border-transparent bg-league-primary px-8 py-3.5 text-title-xs text-white shadow-lg shadow-league-primary/25 transition-transform hover:scale-[1.02] active:scale-[0.99]"
           >
             Analyse My Team
           </RippleButton>

@@ -154,7 +154,7 @@ export function WcSeasonTotals({ totals }: { totals: WcSeasonTotals }) {
 
   return (
     <section className="overflow-visible">
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-4">
+      <h2 className="text-title-medium text-orange-500 mb-4">
         Season totals
       </h2>
       <div className="space-y-5 overflow-visible">
@@ -164,7 +164,7 @@ export function WcSeasonTotals({ totals }: { totals: WcSeasonTotals }) {
         <TileGroup heading="Defensive Actions" tiles={defensive} />
         <TileGroup heading="Discipline & Duels" tiles={discipline} />
       </div>
-      <p className="mt-3 font-mono text-[11px] text-text-primary/25">
+      <p className="mt-3 text-body-small text-text-primary/25">
         Long balls &amp; crosses read accurate / attempted
       </p>
     </section>

@@ -55,7 +55,7 @@ export function TrendingRail({ media }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3 px-0.5">
+      <p className="text-title-small text-text-primary/25 mb-3 px-0.5">
         Trending This Week
       </p>
 
@@ -87,15 +87,15 @@ export function TrendingRail({ media }: Props) {
                   }`}
                 />
                 {/* Duration bottom-right */}
-                <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-primary/90">
+                <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-stat-xs text-text-primary/90">
                   {formatDuration(m.duration_seconds)}
                 </span>
               </div>
 
-              <p className="mt-2 line-clamp-2 text-[12px] md:text-[13px] font-medium text-text-primary/85 leading-snug">
+              <p className="mt-2 line-clamp-2 text-label-small text-text-primary/85">
                 {m.title}
               </p>
-              <p className="mt-0.5 text-[10px] md:text-[11px] text-text-primary/35">
+              <p className="mt-0.5 text-body-small text-text-primary/35">
                 {m.team_name} · {formatViews(m.view_count)} views
               </p>
             </a>

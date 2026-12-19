@@ -616,7 +616,7 @@ function CardChips({ count, kind }: { count: number; kind: "yellow" | "red" }) {
         />
       ))}
       {overflow > 0 && (
-        <span className="text-[9px] text-text-primary/40 ml-0.5 tabular-nums">
+        <span className="text-stat-xs text-text-primary/40 ml-0.5">
           +{overflow}
         </span>
       )}
@@ -713,7 +713,7 @@ export function AdvancedStats({
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         {sectionTitle}
       </h2>
 
@@ -733,11 +733,11 @@ export function AdvancedStats({
           <div key={section.title}>
             {/* Subtle section subheading */}
             <div className="mb-1.5 px-1 flex items-baseline justify-between gap-3">
-              <p className="text-[9px] uppercase tracking-[0.15em] text-text-primary/30 font-semibold">
+              <p className="shrink-0 text-eyebrow text-text-primary/30">
                 {section.title}
               </p>
               {sectionCaption && (
-                <p className="text-[9px] text-text-primary/30 normal-case tracking-normal font-normal text-right">
+                <p className="text-body-small text-text-primary/30 text-right">
                   {sectionCaption}
                 </p>
               )}
@@ -766,7 +766,7 @@ export function AdvancedStats({
                     key={r.label}
                     className="flex items-center justify-between gap-3 px-4 py-3"
                   >
-                    <span className="text-text-secondary text-sm shrink-0">
+                    <span className="text-text-secondary text-body-medium shrink-0">
                       {r.label}
                     </span>
 
@@ -782,7 +782,7 @@ export function AdvancedStats({
                               pct={percentile!}
                               teamColour={colour}
                             />
-                            <span className="text-[10px] font-mono text-text-primary/35 tabular-nums w-[22px] text-right whitespace-nowrap">
+                            <span className="text-stat-xs text-text-primary/35 w-[22px] text-right whitespace-nowrap">
                               {Math.round(percentile!)}
                             </span>
                           </>
@@ -797,7 +797,7 @@ export function AdvancedStats({
                           />
                         )}
                       </div>
-                      <span className="text-sm font-medium tabular-nums text-text-primary min-w-[52px] text-right whitespace-nowrap">
+                      <span className="text-stat-small text-text-primary min-w-[52px] text-right whitespace-nowrap">
                         {r.value}
                       </span>
                     </div>
@@ -813,7 +813,7 @@ export function AdvancedStats({
       {/* One-line caption — matches the radar chart caption style. Was the
           literal "Premier League 2025/26", which captioned a Real Madrid
           player's numbers with the wrong league. */}
-      <p className="text-center text-[10px] font-mono text-text-primary/45 uppercase tracking-widest mt-3">
+      <p className="text-center text-eyebrow text-text-primary/45 mt-3">
         {competitionLabel}
       </p>
     </div>

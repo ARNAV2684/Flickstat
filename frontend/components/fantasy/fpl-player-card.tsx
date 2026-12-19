@@ -1,4 +1,5 @@
 import Link from "next/link";
+import sizing from "./pitch-type.module.css";
 import type { CSSProperties } from "react";
 import type { FplSquadPlayer } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
@@ -95,7 +96,7 @@ const FLAG_FILL: Record<FplFlagLevel, string> = {
 };
 
 const FLAG_CLASS =
-  "absolute right-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full px-1.5 font-mono text-[12px] font-black leading-none tabular-nums text-greys-950 ring-1 ring-bg-card";
+  "absolute right-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full px-1.5 text-stat-xs text-greys-950 ring-1 ring-bg-card";
 
 /**
  * What this player has scored, as a full-width band between the name and the
@@ -189,7 +190,7 @@ const FLAG_CLASS =
    bigger share of the card, so the padding halves there to keep the card
    inside its row gap. */
 const BAND_BASE =
-  "flex w-full items-center justify-center py-[0.3em] @max-[470px]:py-[0.15em] font-mono text-[12px] font-black leading-none tabular-nums";
+  `flex w-full items-center justify-center py-[0.3em] @max-[470px]:py-[0.15em] text-stat-xs ${sizing.points}`;
 
 function PointsBand({ player }: { player: FplSquadPlayer }) {
   const live = player.live;
@@ -275,7 +276,7 @@ function armbandFor(player: FplSquadPlayer): { text: string; title: string } | n
    flip to near-white in light mode. White on this orange is 3.3:1, under the
    4.5:1 floor for 12px text; the fixed near-black is 6.4:1 in both themes. */
 const ARMBAND_CLASS =
-  "absolute left-[0.35em] top-[0.35em] z-10 flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 font-mono text-[12px] font-black leading-none tracking-tight text-[#1A1819]";
+  "absolute left-[0.35em] top-[0.35em] z-10 flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-stat-xs text-[#1A1819]";
 
 export function FplPlayerCard({
   player,
@@ -322,7 +323,7 @@ export function FplPlayerCard({
       // From a 570px pitch up (the desktop team page) the floor is the house
       // 12px: `1.9cqw` was 10.45px at the old 550px pitch. Below 570 the pitch
       // is a phone's or a thumbnail's and keeps scaling down with it.
-      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 text-[clamp(7px,1.9cqw,12.5px)] @min-[570px]:text-[clamp(12px,2.1cqw,14px)] shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
+      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 ${sizing.card} shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
       style={club ? ({ "--fpl-club": club } as CSSProperties) : undefined}
     >
       {club && (
@@ -384,7 +385,7 @@ export function FplPlayerCard({
 
         </div>
 
-        <div className="truncate px-[0.4em] py-[0.45em] text-center font-semibold leading-none text-text-primary/85">
+        <div className={`truncate px-[0.4em] py-[0.45em] text-center text-label-small text-text-primary/85 ${sizing.name}`}>
           {player.web_name}
         </div>
 

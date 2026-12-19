@@ -95,13 +95,13 @@ export function TeamFoulBoard({
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Foul DNA · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             How {me.name} foul
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             Fouls committed against where they happen · {competitionName}
           </span>
         </div>
@@ -141,13 +141,13 @@ export function TeamFoulBoard({
                 }`}
               >
                 <span
-                  className={`text-[11px] font-semibold ${
+                  className={`text-label-small ${
                     on ? "text-white" : "text-white/55"
                   }`}
                 >
                   {label}
                 </span>
-                <span className="font-mono text-[10px] text-white/35">{n}</span>
+                <span className="text-eyebrow text-white/35">{n}</span>
               </button>
             );
           })}
@@ -166,15 +166,15 @@ export function TeamFoulBoard({
           />
 
           <div className="mt-2 flex items-center justify-between">
-            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+            <span className="text-eyebrow text-white/30">
               Fouls deeper
             </span>
             {average !== null && (
-              <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/25">
+              <span className="text-eyebrow text-white/25">
                 League average {average.toFixed(1)} per match
               </span>
             )}
-            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+            <span className="text-eyebrow text-white/30">
               Fouls higher
             </span>
           </div>
@@ -194,13 +194,13 @@ export function TeamFoulBoard({
               />
             )}
             <span
-              className="text-[14px] font-extrabold leading-none"
+              className="text-label-medium"
               style={{ color: shown.is_focus ? teamColour : "#fff" }}
             >
               {shown.name}
             </span>
             <span
-              className="rounded-[5px] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-white/80"
+              className="rounded-[5px] px-2 py-1 text-eyebrow text-white/80"
               style={{ background: `${teamColour}24` }}
             >
               {FOUL_QUADRANT[quad].label}
@@ -209,7 +209,7 @@ export function TeamFoulBoard({
               <button
                 type="button"
                 onClick={() => setPicked(null)}
-                className="ml-auto text-[11px] font-semibold"
+                className="ml-auto text-label-small"
                 style={{ color: teamColour }}
               >
                 Back to {me.name}
@@ -217,7 +217,7 @@ export function TeamFoulBoard({
             )}
           </div>
 
-          <p className="text-[12.5px] leading-[1.45] text-white/60">
+          <p className="text-body-small text-white/60">
             {FOUL_QUADRANT[quad].blurb}
             {versus ? ` ${versus}` : ""}
           </p>
@@ -236,7 +236,7 @@ export function TeamFoulBoard({
           </div>
 
           <div className="flex flex-col gap-1 border-t border-white/[0.05] pt-3">
-            <span className="pb-1 font-mono text-[9px] uppercase tracking-[0.15em] text-white/30">
+            <span className="pb-1 text-eyebrow text-white/30">
               Closest profiles
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -256,7 +256,7 @@ export function TeamFoulBoard({
                       className="h-3.5 w-3.5 shrink-0 object-contain"
                     />
                   )}
-                  <span className="text-[11px] font-semibold text-white/70">
+                  <span className="text-label-small text-white/70">
                     {n.name}
                   </span>
                 </button>
@@ -268,7 +268,7 @@ export function TeamFoulBoard({
           {!shown.is_focus && (
             <Link
               href={`/team/${shown.normalized_name.replace(/ /g, "-")}`}
-              className="self-start font-mono text-[9.5px] uppercase tracking-[0.12em] text-orange-500 hover:underline"
+              className="self-start text-eyebrow text-orange-500 hover:underline"
             >
               Open {shown.name}
             </Link>
@@ -310,7 +310,7 @@ export function TeamFoulBoard({
                   opacity: muted ? 0.3 : 1,
                 }}
               >
-                <span className="text-right font-mono text-[10.5px] font-bold text-white/30">
+                <span className="text-right text-stat-xs text-white/30">
                   {row.fouls_rank}
                 </span>
 
@@ -325,7 +325,7 @@ export function TeamFoulBoard({
                     />
                   )}
                   <span
-                    className="truncate text-[12.5px] font-semibold"
+                    className="truncate text-label-small"
                     style={{
                       color: row.is_focus ? teamColour : "rgba(255,255,255,0.72)",
                     }}
@@ -351,7 +351,7 @@ export function TeamFoulBoard({
                 </span>
 
                 <span
-                  className="text-right font-mono text-[12px] font-extrabold"
+                  className="text-right text-stat-xs"
                   style={{
                     color: row.is_focus ? teamColour : "rgba(255,255,255,0.6)",
                   }}
@@ -361,7 +361,7 @@ export function TeamFoulBoard({
 
                 {/* Height alongside, so the two measures of the chart are both
                     in the table and not only on it. */}
-                <span className="hidden text-right font-mono text-[10.5px] text-white/35 @min-[560px]:block">
+                <span className="hidden text-right text-stat-xs text-white/35 @min-[560px]:block">
                   {row.foul_height.toFixed(1)}m
                 </span>
               </button>
@@ -387,12 +387,12 @@ function Stat({
   return (
     <div className="flex flex-col items-end gap-[5px]">
       <span
-        className="font-mono text-[18px] font-black leading-none"
+        className="text-stat-small"
         style={{ color: colour ?? "#fff" }}
       >
         {value}
       </span>
-      <span className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="whitespace-nowrap text-eyebrow text-white/35">
         {label}
       </span>
     </div>
@@ -410,13 +410,13 @@ function Tile({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg bg-black/30 p-2.5">
-      <span className="truncate font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="truncate text-eyebrow text-white/35">
         {label}
       </span>
-      <span className="font-mono text-[18px] font-black leading-none text-white">
+      <span className="text-stat-small text-white">
         {value}
       </span>
-      <span className="truncate font-mono text-[9px] text-white/35">{note}</span>
+      <span className="truncate text-stat-xs text-white/35">{note}</span>
     </div>
   );
 }

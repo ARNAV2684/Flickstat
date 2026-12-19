@@ -184,11 +184,11 @@ export function ShotReader({
               border: "1.5px solid rgba(var(--fs-ink-rgb),0.2)",
             }}
           />
-          <span className="text-[13px] font-extrabold" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
+          <span className="text-label-medium" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
             {emptyTitle}
           </span>
         </div>
-        <span className="text-[12px]" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
+        <span className="text-body-small" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
           Details appear here — nothing covers the pitch.
         </span>
       </div>
@@ -218,11 +218,11 @@ export function ShotReader({
           className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ background: outcomeFill(o, accent), border: `1.5px solid ${outcomeStroke(o)}` }}
         />
-        <span className="text-[13px] font-extrabold" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
+        <span className="text-label-medium" style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}>
           {o === "own" ? "Own goal" : resultLabel(shot.result)}
         </span>
         <div className="flex-1" />
-        <span className="font-mono text-[11px] tabular-nums" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
+        <span className="text-stat-xs" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
           {shot.minute}&apos;
         </span>
       </div>
@@ -241,7 +241,7 @@ export function ShotReader({
             className="object-contain shrink-0"
           />
         )}
-        <span className="text-[12px] truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
+        <span className="text-body-small truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.4)" }}>
           {match
             ? `${match.opponent}${neutralVenue ? "" : ` (${match.venue})`} · ${match.dateLabel}`
             : `${shot.home_team} v ${shot.away_team}`}
@@ -252,13 +252,13 @@ export function ShotReader({
         {rows.map((r) => (
           <div key={r.k} className="flex items-baseline justify-between gap-2">
             <span
-              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+              className="text-eyebrow"
               style={{ color: "rgba(var(--fs-ink-rgb),0.28)" }}
             >
               {r.k}
             </span>
             <span
-              className="text-[12px] font-semibold text-right truncate"
+              className="text-label-small text-right truncate"
               style={{ color: "rgba(var(--fs-ink-rgb),0.8)" }}
             >
               {r.v}
@@ -293,7 +293,7 @@ export function ZoneRows({ model }: { model: ShotMapModel }) {
             onClick={() => setPinnedZone(pinnedZone === z.zone ? null : z.zone)}
           >
             <span
-              className="text-[12px] font-semibold truncate"
+              className="text-label-small truncate"
               style={{ color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.62)" }}
             >
               {z.zone}
@@ -309,7 +309,7 @@ export function ZoneRows({ model }: { model: ShotMapModel }) {
               />
             </div>
             <span
-              className="font-mono text-[11px] text-right tabular-nums"
+              className="text-stat-xs text-right"
               style={{ color: "rgba(var(--fs-ink-rgb),0.5)" }}
             >
               <span style={{ color: z.goals > 0 ? "#4CAF50" : "rgba(var(--fs-ink-rgb),0.28)" }}>{z.goals}</span>
@@ -338,7 +338,7 @@ export function SeasonSelect({
     <div className="flex items-center gap-2.5 shrink-0">
       <label
         htmlFor={id}
-        className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+        className="text-eyebrow"
         style={{ color: "rgba(var(--fs-ink-rgb),0.25)" }}
       >
         Season
@@ -355,7 +355,7 @@ export function SeasonSelect({
           setMatchSel("all");
           clearSelection();
         }}
-        className="native-select font-mono text-[12px] font-bold tracking-[0.05em] rounded-[9px] px-2.5 py-1.5 cursor-pointer"
+        className="native-select text-label-small rounded-[9px] px-2.5 py-1.5 cursor-pointer"
         style={{ border: "1px solid rgba(var(--fs-ink-rgb),0.12)" }}
       >
         <option value="all">All seasons</option>
@@ -396,13 +396,13 @@ export function OutcomeLegend({ model, chip }: { model: ShotMapModel; chip: bool
             {/* Baseline-aligned pair; the dot stays centred on the row. */}
             <span className="flex items-baseline gap-1.5">
               <span
-                className="font-mono text-[12px] uppercase tracking-[0.08em]"
+                className="text-label-small"
                 style={{ color: on ? "rgba(var(--fs-ink-rgb),0.8)" : "rgba(var(--fs-ink-rgb),0.4)" }}
               >
                 {l.label}
               </span>
               <span
-                className="font-mono font-extrabold text-[10px] tabular-nums"
+                className="text-eyebrow"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.55)" }}
               >
                 {l.n}
@@ -431,7 +431,7 @@ export function FilterPills({ model }: { model: ShotMapModel }) {
               setFilter(f);
               clearSelection();
             }}
-            className="shrink-0 font-mono text-[12px] font-bold uppercase tracking-[0.12em] px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap"
+            className="shrink-0 text-label-small px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap"
             style={{
               color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.35)",
               background: on ? "rgba(var(--fs-ink-rgb),0.1)" : "transparent",
@@ -497,7 +497,7 @@ export function MatchChips({
               />
             )}
             <span
-              className="text-[12px] font-semibold whitespace-nowrap"
+              className="text-label-small whitespace-nowrap"
               style={{ color: on ? "rgba(var(--fs-ink-rgb),0.95)" : "rgba(var(--fs-ink-rgb),0.6)" }}
             >
               {m.opponentShort}
@@ -505,7 +505,7 @@ export function MatchChips({
             {/* Neutral fixtures (World Cup) have no home side to mark. */}
             {!neutralVenue && <VenueIcon venue={m.venue} on={on} size={16} />}
             <span
-              className="font-mono text-[10px] whitespace-nowrap"
+              className="text-eyebrow whitespace-nowrap"
               style={{ color: on ? accent : "rgba(var(--fs-ink-rgb),0.3)" }}
             >
               {m.dateLabel}
@@ -535,7 +535,7 @@ export function ClearMatch({
       className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full cursor-pointer"
       style={{ background: `${accent}1a`, border: `1px solid ${accent}4d` }}
     >
-      <span className="text-[12px] font-semibold whitespace-nowrap" style={{ color: "rgba(var(--fs-ink-rgb),0.95)" }}>
+      <span className="text-label-small whitespace-nowrap" style={{ color: "rgba(var(--fs-ink-rgb),0.95)" }}>
         Clear
       </span>
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round">
@@ -567,7 +567,7 @@ export function XgSizeKey({
   return (
     <div className="flex items-center gap-2">
       <span
-        className={`font-mono text-[10px] uppercase tracking-[0.12em] whitespace-nowrap ${labelClassName}`}
+        className={`text-eyebrow whitespace-nowrap ${labelClassName}`}
         style={{ color: "rgba(var(--fs-ink-rgb),0.25)" }}
       >
         {uniformSize ? "Uniform dots" : "Dot size = xG"}

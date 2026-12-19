@@ -118,16 +118,16 @@ function HeadlineStat({
     // without moving them; the grid gap is wide enough that neighbours touch
     // at most.
     <StatTip tip={tip} className="-m-1.5 min-w-0 rounded-[var(--radius-badge)] p-1.5">
-      <dt className={`font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 ${tip ? TIP_CUE : ""}`}>
+      <dt className={`text-eyebrow text-text-primary/55 ${tip ? TIP_CUE : ""}`}>
         {label}
       </dt>
       <dd className="m-0 mt-1">
-        <span className="block whitespace-nowrap font-mono text-[22px] font-bold leading-none tabular-nums text-text-primary @sm:text-[26px]">
+        <span className="block whitespace-nowrap text-stat-medium text-text-primary">
           {unitBefore && <span className="text-[0.7em] font-semibold text-text-primary/70">{unitBefore}</span>}
           {value}
           {unitAfter && <span className="text-[0.7em] font-semibold text-text-primary/70">{unitAfter}</span>}
         </span>
-        <span className="mt-1 block truncate text-[12px] leading-tight text-text-primary/55">
+        <span className="mt-1 block truncate text-body-small text-text-primary/55">
           {sub}
         </span>
       </dd>
@@ -187,7 +187,7 @@ function SignalChips({ items }: { items: Signal[] }) {
           key={s.key}
           tip={s.tip}
           slop
-          className={`flex items-center gap-1 rounded-[var(--radius-pill)] px-2 py-1 text-[12px] font-semibold leading-none ${
+          className={`flex items-center gap-1 rounded-[var(--radius-pill)] px-2 py-1 text-label-small ${
             s.tone === "up"
               ? "bg-league-secondary/[0.12] text-league-secondary"
               : "bg-result-loss/15 text-orange-300"
@@ -216,14 +216,14 @@ function PositionLensBlock({ profile }: { profile: FplProfileCurrent }) {
             tip={s.tip}
             className="min-w-0 rounded-[var(--radius-badge)] bg-text-primary/[0.035] px-2.5 py-2.5 @sm:px-3"
           >
-            <dt className={`truncate font-mono text-[11px] font-bold uppercase tracking-normal text-text-primary/55 ${s.tip ? TIP_CUE : ""}`}>
+            <dt className={`truncate text-eyebrow tracking-normal text-text-primary/55 ${s.tip ? TIP_CUE : ""}`}>
               {s.label}
             </dt>
             <dd className="m-0">
-              <span className="mt-1 block font-mono text-[20px] font-bold leading-none tabular-nums text-text-primary">
+              <span className="mt-1 block text-stat-medium text-text-primary">
                 {s.value}
               </span>
-              <span className="mt-1 block truncate text-[12px] leading-tight text-text-primary/55">
+              <span className="mt-1 block truncate text-body-small text-text-primary/55">
                 {s.sub}
               </span>
             </dd>
@@ -308,10 +308,10 @@ function PastSeasonBody({ profile }: { profile: FplProfilePast }) {
             key={f.label}
             className="flex items-baseline justify-between gap-3 border-b border-text-primary/5 py-2"
           >
-            <dt className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+            <dt className="text-eyebrow text-text-primary/55">
               {f.label}
             </dt>
-            <dd className="m-0 font-mono text-[14px] font-semibold tabular-nums text-text-primary/85">
+            <dd className="m-0 text-stat-small text-text-primary/85">
               {f.value}
             </dd>
           </div>
@@ -320,7 +320,7 @@ function PastSeasonBody({ profile }: { profile: FplProfilePast }) {
       {/* THE ABSENCE, STATED ONCE. FPL publishes no xG, xA, xGC or defensive
           contribution in its past-season history. Twelve dashes would imply we
           lost them. */}
-      <p className="mb-0 mt-4 text-[12px] leading-relaxed text-text-primary/55">
+      <p className="mb-0 mt-4 text-body-small text-text-primary/55">
         FPL publishes season totals only for completed seasons — no expected
         goals, and no defensive contribution, which the game did not score at
         the time.
@@ -341,12 +341,12 @@ function StatusLine({ profile }: { profile: FplProfileCurrent | FplProfilePast }
             PositionCard below the radar — a converted wing-back is a DEF in
             the game however far forward he plays. */}
         <span
-          className="rounded-[var(--radius-badge)] bg-league-primary px-2 py-1 font-mono text-[12px] font-bold tracking-[1px] text-league-contrast"
+          className="rounded-[var(--radius-badge)] bg-league-primary px-2 py-1 text-eyebrow text-league-contrast"
           title="The position FPL has him registered in — which is what the game pays him by"
         >
           {profile.position}
         </span>
-        <span className="font-mono text-[12px] uppercase tracking-[1px] text-text-primary/55">
+        <span className="text-eyebrow text-text-primary/55">
           {profile.seasonLabel}
           {profile.mode === "past" && " · Completed season"}
         </span>
@@ -354,7 +354,7 @@ function StatusLine({ profile }: { profile: FplProfileCurrent | FplProfilePast }
             is prior to every number below it, so it sits on the first line. */}
         {flag && (
           <span
-            className={`ml-auto rounded-[var(--radius-pill)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] ${flag.className}`}
+            className={`ml-auto rounded-[var(--radius-pill)] px-2.5 py-1 text-eyebrow ${flag.className}`}
           >
             {flag.label}
             {chance != null && ` · ${chance}%`}
@@ -362,7 +362,7 @@ function StatusLine({ profile }: { profile: FplProfileCurrent | FplProfilePast }
         )}
       </div>
       {flag && news && (
-        <p className="m-0 line-clamp-2 text-[13px] leading-snug text-text-primary/70">
+        <p className="m-0 line-clamp-2 text-body-medium text-text-primary/70">
           {news}
         </p>
       )}
@@ -395,7 +395,7 @@ function Breakdown({ profile }: { profile: FplProfileCurrent }) {
           ))}
       </div>
       {row.minutes < MIN_MINUTES_FOR_PER_90 && (
-        <p className="m-0 text-[12px] leading-relaxed text-text-primary/55">
+        <p className="m-0 text-body-small text-text-primary/55">
           Per-90 rates appear once he has played {MIN_MINUTES_FOR_PER_90}{" "}
           minutes — three full matches — so a small sample cannot print the
           loudest number on the page.
@@ -408,7 +408,7 @@ function Breakdown({ profile }: { profile: FplProfileCurrent }) {
 function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
   return (
     <details className="group mt-3 overflow-hidden rounded-[var(--radius-card)] border border-(--league-hairline) bg-(--league-wash)">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-[13px] font-semibold text-text-primary/80 transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-league-secondary sm:px-5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-label-medium text-text-primary/80 transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-league-secondary sm:px-5 [&::-webkit-details-marker]:hidden">
         {summary}
         <ChevronDown
           size={16}
@@ -465,7 +465,7 @@ export async function FplPanel({
           </>
         }
       >
-        <h1 className="mb-3 text-[12px] font-semibold uppercase tracking-widest text-text-muted">
+        <h1 className="mb-3 text-eyebrow text-text-muted">
           Fantasy Premier League
         </h1>
 
@@ -486,12 +486,12 @@ export async function FplPanel({
                 screen) and the export watermark's (bottom-left, in the image)
                 — neither may sit on data. The stamp says how fresh the image
                 is, which a screenshot shared on a Tuesday needs. */}
-            <div className="flex h-12 flex-col items-center justify-center gap-1 font-mono text-[11px] uppercase tracking-[1px] text-text-primary/45">
+            <div className="flex h-12 flex-col items-center justify-center gap-1 text-eyebrow text-text-primary/45">
               {/* How to get at the explanations, said once and on screen only:
                   in a posted image there is nothing to tap. Worded for the
                   reader's own pointer. */}
               {profile.mode === "current" && (
-                <span className="font-sans text-[12px] normal-case tracking-normal text-text-primary/55 [[data-shareable-capture]_&]:hidden">
+                <span className="text-body-small normal-case text-text-primary/55 [[data-shareable-capture]_&]:hidden">
                   <span className="pointer-coarse:hidden">Hover</span>
                   <span className="hidden pointer-coarse:inline">Tap</span> an underlined stat to see what it means
                 </span>

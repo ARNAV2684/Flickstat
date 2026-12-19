@@ -19,7 +19,7 @@ import { TextLoop } from "@/components/motion-primitives/text-loop";
 /** Bold the number without giving it the accent colour — same weight as a
  *  name, so a line reads as a sentence rather than a stat block. */
 function Num({ children }: { children: React.ReactNode }) {
-  return <span className="text-text-primary font-semibold">{children}</span>;
+  return <span className="text-text-primary text-label-small">{children}</span>;
 }
 
 export interface HeroFact {
@@ -47,7 +47,7 @@ export function LeagueHeroFacts({ facts }: { facts: HeroFact[] }) {
           lines tidy and centred under the wordmark. */}
       <TextLoop
         interval={5}
-        className="block whitespace-normal max-w-[32rem] mx-auto text-[12px] md:text-[13px] leading-snug text-text-primary/45"
+        className="block whitespace-normal max-w-[32rem] mx-auto text-body-small text-text-primary/45"
       >
         {items}
       </TextLoop>

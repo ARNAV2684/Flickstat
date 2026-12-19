@@ -33,7 +33,7 @@ export function XgBar({
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3 relative">
+      <p className="text-eyebrow text-text-primary/35 mb-3 relative">
         Expected Goals
       </p>
 
@@ -43,17 +43,17 @@ export function XgBar({
         <div className="flex items-center justify-between mb-2">
           <div className="text-left">
             <span
-              className="font-mono font-bold text-[20px] leading-none"
+              className="text-stat-medium"
               style={{ color: `${homeColour}CC` }}
             >
               {homeXg.toFixed(2)}
             </span>
-            <span className="text-text-primary/45 text-[10px] font-mono font-bold ml-1.5">xG</span>
+            <span className="text-text-primary/45 text-stat-xs ml-1.5">xG</span>
           </div>
           <div className="text-right">
-            <span className="text-text-primary/45 text-[10px] font-mono font-bold mr-1.5">xG</span>
+            <span className="text-text-primary/45 text-stat-xs mr-1.5">xG</span>
             <span
-              className="font-mono font-bold text-[20px] leading-none"
+              className="text-stat-medium"
               style={{ color: `${awayColour}CC` }}
             >
               {awayXg.toFixed(2)}
@@ -81,8 +81,8 @@ export function XgBar({
 
         {/* Team names below bar */}
         <div className="flex items-center justify-between mt-2">
-          <span className="text-[10px] text-text-primary/55 font-semibold">{homeTeam}</span>
-          <span className="text-[10px] text-text-primary/55 font-semibold">{awayTeam}</span>
+          <span className="text-label-small text-text-primary/55">{homeTeam}</span>
+          <span className="text-label-small text-text-primary/55">{awayTeam}</span>
         </div>
       </div>
     </div>

@@ -96,20 +96,20 @@ export function WcTournamentStatsClient({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/2026_FIFA_World_Cup.svg" alt="world cup logo" className="h-5 w-5 w-auto opacity-90" />
             <span
-              className="font-mono text-[18px] font-bold uppercase tracking-[2.5px]"
+              className="text-title-medium"
               style={{ color: WC_THEME.gold }}
             >
               World Cup 2026
             </span>
-            <span className="font-mono text-[18px] uppercase tracking-wide text-text-primary/25 hidden sm:inline">
+            <span className="text-title-medium text-text-primary/25 hidden sm:inline">
               · {player.full_name}
             </span>
-            <span className="font-mono text-[18px] uppercase tracking-wide text-text-primary/25 hidden sm:inline">
+            <span className="text-title-medium text-text-primary/25 hidden sm:inline">
               · {player.nation?.country_name ?? "Tournament"}
             </span>
 
             <div className="ml-auto flex items-center gap-2">
-              <span className="text-xs font-mono font-medium text-text-primary/60">Per 90</span>
+              <span className="text-label-small text-text-primary/60">Per 90</span>
               <button
                 type="button"
                 role="switch"
@@ -133,19 +133,19 @@ export function WcTournamentStatsClient({
           <div className="flex flex-col gap-6">
             {groups.map((g) => (
               <div key={g.title}>
-                <h3 className="mb-3 font-mono text-[16px] uppercase tracking-widest text-text-primary/70">
+                <h3 className="mb-3 text-title-small text-text-primary/70">
                   {g.title}
                 </h3>
                 <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 lg:grid-cols-6">
                   {g.cells.map((c) => (
                     <div key={c.label}>
                       <div
-                        className="font-mono text-[19px] md:text-[20px] font-bold leading-none tabular-nums"
+                        className="text-stat-medium"
                         style={{ color: c.accent ? WC_THEME.gold : "rgba(var(--fs-ink-rgb),0.92)" }}
                       >
                         {c.value}
                       </div>
-                      <div className="mt-1.5 font-mono text-[9.5px] md:text-[12px] uppercase tracking-wide text-text-primary/35">
+                      <div className="mt-1.5 text-eyebrow text-text-primary/35">
                         {c.label}
                       </div>
                     </div>

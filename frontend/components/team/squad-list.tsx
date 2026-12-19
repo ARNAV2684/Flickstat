@@ -89,7 +89,7 @@ export function SquadList({ players, teamColour }: Props) {
   return (
     <div>
       {/* Section label — updates with active sort */}
-      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-3">
+      <p className="text-eyebrow text-text-primary/45 mb-3">
         Squad &middot; {headerLabel}
       </p>
 
@@ -99,7 +99,7 @@ export function SquadList({ players, teamColour }: Props) {
           <button
             key={opt.key}
             onClick={() => setSortKey(opt.key)}
-            className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
+            className={`shrink-0 px-3 py-1 rounded-full text-label-small border transition-all ${
               sortKey === opt.key
                 ? "bg-text-primary/[0.07] border-text-primary/20 text-text-primary/70"
                 : "bg-transparent border-text-primary/[0.08] text-text-primary/25"
@@ -136,7 +136,7 @@ export function SquadList({ players, teamColour }: Props) {
                   />
                 ) : (
                   <span
-                    className="text-[11px] font-bold"
+                    className="text-label-small"
                     style={{ color: colour }}
                   >
                     {p.name.charAt(0)}
@@ -148,11 +148,11 @@ export function SquadList({ players, teamColour }: Props) {
               <div className="flex flex-col min-w-0 flex-1">
                 <Link
                   href={href}
-                  className="text-[11px] font-semibold text-text-primary/65 truncate hover:text-text-primary/90 transition-colors"
+                  className="text-label-small text-text-primary/65 truncate hover:text-text-primary/90 transition-colors"
                 >
                   {p.name}
                 </Link>
-                <span className="text-[8px] font-mono text-text-primary/18">
+                <span className="text-eyebrow text-text-primary/18">
                   {p.position ?? "Unknown"}
                 </span>
               </div>
@@ -169,7 +169,7 @@ export function SquadList({ players, teamColour }: Props) {
                       }`}
                     >
                       <p
-                        className="text-[11px] font-mono font-bold leading-none tabular-nums"
+                        className="text-stat-xs"
                         style={
                           isActive
                             ? {
@@ -182,7 +182,7 @@ export function SquadList({ players, teamColour }: Props) {
                         {formatValue(p, colKey)}
                       </p>
                       <p
-                        className={`text-[6px] uppercase mt-0.5 ${
+                        className={`text-eyebrow mt-0.5 ${
                           isActive ? "text-text-primary/35" : "text-text-primary/12"
                         }`}
                       >

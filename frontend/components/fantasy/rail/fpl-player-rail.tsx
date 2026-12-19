@@ -127,10 +127,10 @@ function RailEmpty({
       <div className="flex flex-1 flex-col justify-center gap-8 py-4">
         <div className="flex flex-col items-center gap-3 text-center">
           <GhostCards />
-          <h2 className="mt-2 text-[19px] font-bold tracking-tight text-text-primary">
+          <h2 className="mt-2 text-title-medium text-text-primary">
             Pick a player
           </h2>
-          <p className="max-w-[290px] text-[13px] leading-relaxed text-text-primary/60">
+          <p className="max-w-[290px] text-body-medium text-text-primary/60">
             Tap anyone on the pitch or bench to see his numbers, his next
             fixtures and who could replace him.
           </p>
@@ -138,7 +138,7 @@ function RailEmpty({
   
         {suggestions.length > 0 && (
           <div className="flex flex-col gap-2">
-            <p className="font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+            <p className="text-eyebrow text-text-primary/55">
               Worth a look first
             </p>
             <ul className="flex flex-col gap-2">
@@ -155,14 +155,14 @@ function RailEmpty({
                       <SuggestionAvatar suggestion={s} colour={colour} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-1.5">
-                          <span className="truncate text-[13px] font-semibold text-text-primary/90">
+                          <span className="truncate text-label-medium text-text-primary/90">
                             {s.name}
                           </span>
-                          <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/45">
+                          <span className="shrink-0 text-eyebrow text-text-primary/45">
                             {s.clubShort}
                           </span>
                         </span>
-                        <span className={`block truncate text-[12px] ${REASON_TONE[s.reason]}`}>
+                        <span className={`block truncate text-body-small ${REASON_TONE[s.reason]}`}>
                           {s.detail}
                         </span>
                       </span>
@@ -179,7 +179,7 @@ function RailEmpty({
         )}
       </div>
 
-      <p className="mt-auto border-t border-text-primary/[0.06] pt-3 font-mono text-[12px] tabular-nums text-text-primary/60">
+      <p className="mt-auto border-t border-text-primary/[0.06] pt-3 text-stat-xs text-text-primary/60">
         Bank £{bank.toFixed(1)}m
       </p>
     </div>
@@ -224,7 +224,7 @@ function SuggestionAvatar({
   return (
     <span aria-hidden="true" className="relative shrink-0">
       <span
-        className="relative block size-11 overflow-hidden rounded-full bg-text-primary/[0.06] text-[13px] ring-1 ring-text-primary/[0.1]"
+        className="relative block size-11 overflow-hidden rounded-full bg-text-primary/[0.06] text-body-medium ring-1 ring-text-primary/[0.1]"
         style={
           colour
             ? { background: `linear-gradient(180deg, ${colour}66, ${colour}1a)` }
@@ -331,7 +331,7 @@ function RailSelected({
   if (entry.status !== "ok") {
     return (
       <div className="flex items-start justify-between gap-3 px-5 py-4">
-        <p className="text-[13px] leading-relaxed text-text-primary/60">
+        <p className="text-body-medium text-text-primary/60">
           {DOSSIER_STATUS_COPY[entry.status]}
         </p>
         <CloseButton elementId={elementId} />
@@ -411,7 +411,7 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
       <header className="flex flex-col gap-4 px-5 pb-5 pt-5">
         <div className="flex items-center gap-4">
           <span
-            className="relative size-14 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.06] text-[15px]"
+            className="relative size-14 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.06] text-body-large"
             style={colour ? { background: `${colour}33` } : undefined}
           >
             <FplPlayerPhoto
@@ -421,10 +421,10 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
             />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[22px] font-bold leading-tight tracking-tight text-text-primary">
+            <h2 className="truncate text-title-large text-text-primary">
               {fullName}
             </h2>
-            <p className="mt-1 truncate font-mono text-[13px] tabular-nums text-text-primary/65">
+            <p className="mt-1 truncate text-stat-xs text-text-primary/65">
               {row.position_short} · {row.club_short} · £{row.price.toFixed(1)}m
               {player.isCaptain && " · Captain"}
               {player.isViceCaptain && " · Vice"}
@@ -549,11 +549,11 @@ function RailCompare({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-[8px] font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+        className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-[8px] text-text-primary/60 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
       >
         <ArrowLeft aria-hidden="true" className="size-3.5" />
-        Replacements
-        <kbd className="ml-1 rounded-[4px] border border-text-primary/15 px-1 font-mono text-[11px] font-bold normal-case tracking-normal text-text-primary/50">
+        <span className="text-eyebrow">Replacements</span>
+        <kbd className="ml-1 rounded-[4px] border border-text-primary/15 px-1 text-stat-xs text-text-primary/50">
           Esc
         </kbd>
       </button>
@@ -571,7 +571,7 @@ function RailCompare({
 
       <p
         aria-live="polite"
-        className="flex items-start gap-2 text-[12px] leading-snug text-text-primary/60"
+        className="flex items-start gap-2 text-body-small text-text-primary/60"
       >
         <span
           aria-hidden="true"
@@ -648,7 +648,7 @@ function RailReplacements({
             Suggested in
           </h3>
           {ok && (
-            <span className="font-mono text-[14px] font-semibold tabular-nums text-text-primary/80">
+            <span className="text-stat-small text-text-primary/80">
               budget £{ok.budget.toFixed(1)}m
             </span>
           )}
@@ -675,10 +675,10 @@ function RailReplacements({
           className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-orange-500 px-4 py-3.5 text-left text-greys-950 transition-colors duration-150 hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
         >
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-[15px] font-bold">
+            <span className="truncate text-title-xs">
               See all replacement options
             </span>
-            <span className="truncate text-[13px] text-greys-950/80">
+            <span className="truncate text-body-medium text-greys-950/80">
               {ok ? `${ok.band.total} ${plural} in budget · ` : ""}
               compare, sort and filter
             </span>
@@ -693,7 +693,7 @@ function RailReplacements({
         {slug && (
           <Link
             href={`/player/${slug}`}
-            className="cursor-pointer text-[14px] font-semibold text-text-primary/75 underline decoration-text-primary/35 underline-offset-4 transition-colors duration-150 hover:text-orange-500 hover:decoration-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+            className="cursor-pointer text-label-medium text-text-primary/75 underline decoration-text-primary/35 underline-offset-4 transition-colors duration-150 hover:text-orange-500 hover:decoration-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
           >
             Full profile
           </Link>

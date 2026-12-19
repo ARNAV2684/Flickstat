@@ -99,10 +99,10 @@ async function WelcomeContent({
         >
           <Image src="/logo.png" alt="FlickStat" width={56} height={56} priority />
         </Link>
-        <h1 className="text-[22px] font-semibold text-text-primary">
+        <h1 className="text-title-large text-text-primary">
           Make it yours
         </h1>
-        <p className="mt-1.5 text-[13px] text-text-primary/45">
+        <p className="mt-1.5 text-body-medium text-text-primary/45">
           We&apos;ll open FlickStat on your league every time.
         </p>
       </div>

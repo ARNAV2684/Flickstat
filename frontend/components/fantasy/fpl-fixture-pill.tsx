@@ -1,4 +1,5 @@
 import type { FplPillFixture } from "@/lib/utils/fpl-fixtures";
+import sizing from "./pitch-type.module.css";
 
 /**
  * The next few fixtures for a player's club, as FPL's own difficulty strip.
@@ -80,16 +81,6 @@ function describe(f: FplPillFixture): string {
 /** See the docblock. `card` scales with its parent and trims on a narrow pitch. */
 export type FplFixturePillFit = "card" | "strip";
 
-/**
- * `card` type size. 399px is the pitch width below which the third code is
- * dropped (see the docblock); with two left, each gets the card's full 1em.
- * From a 570px pitch up (the desktop team page) the card's own type has a 12px
- * floor and the strip takes the full 1em too, so codes are never under 12px
- * there — a third of a ~110px card still holds three mono capitals at 14px.
- */
-const CARD_TEXT =
-  "text-[length:min(10px,0.85em)] @max-[399px]:text-[length:min(10px,1em)] @min-[570px]:text-[length:1em]";
-
 export function FplFixturePill({
   fixtures,
   fit = "card",
@@ -112,8 +103,8 @@ export function FplFixturePill({
           // Sized in `em` off the card's own font-size rather than clamping
           // again here, so the strip scales with the card as one object. See
           // the note in fpl-player-card.tsx and the docblock above.
-          className={`flex-1 py-[0.45em] text-center font-mono font-bold leading-none tracking-[0.03em] ${
-            isCard ? CARD_TEXT : "text-[10px]"
+          className={`flex-1 py-[0.45em] text-center text-stat-xs ${
+            isCard ? sizing.cardFixture : sizing.stripFixture
           } ${isCard && i >= 2 ? "@max-[399px]:hidden" : ""} ${difficultyStyle(
             f.difficulty,
           )} ${f.finished ? "opacity-45" : ""}`}

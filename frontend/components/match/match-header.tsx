@@ -101,7 +101,7 @@ function Crest({ url, name, colour }: { url: string | null; name: string; colour
           className="h-full w-full object-contain transition-transform hover:scale-105"
           style={{ filter: `drop-shadow(0 6px 14px ${colour}55)` }} />
       ) : (
-        <span className="flex h-full w-full items-center justify-center rounded-full text-sm font-extrabold text-text-primary/80"
+        <span className="flex h-full w-full items-center justify-center rounded-full text-label-medium text-text-primary/80"
           style={{ background: `${colour}55`, boxShadow: `0 0 0 1px ${ink(0.12)}` }}>
           {name.slice(0, 3).toUpperCase()}
         </span>
@@ -115,8 +115,8 @@ function FormChip({ item, colour }: { item: MatchHeaderFormItem; colour: string 
   const title = `${item.r} ${item.score} ${item.is_home ? "v" : "at"} ${displayTeamName(item.opponent)}`;
   return (
     <span title={title}
-      className="flex h-[7px] w-[7px] items-center justify-center rounded-[3px] font-mono text-[8px] font-bold leading-none text-white @xl:h-3.5 @xl:w-3.5"
-      style={{ background: bg }}>
+      className="flex h-[7px] w-[7px] items-center justify-center rounded-[3px] text-stat-xs text-white @xl:h-3.5 @xl:w-3.5"
+      style={{ background: bg, fontSize: 8, lineHeight: 1 }}>
       <span className="hidden @xl:inline">{item.r}</span>
     </span>
   );
@@ -133,7 +133,7 @@ function TeamBlock({
     <div className={`row-start-1 flex min-w-0 flex-col gap-2 @xl:gap-2.5 ${end ? "col-start-3 items-end text-right" : "col-start-1 items-start text-left"}`}>
       <Link href={`/team/${slug}`} aria-label={name}><Crest url={badge} name={name} colour={colour} /></Link>
       <Link href={`/team/${slug}`}
-        className="text-balance text-[15px] font-extrabold leading-[1.1] hover:text-text-primary @xl:text-[22px]"
+        className="text-balance text-title-xs @xl:text-title-large hover:text-text-primary"
         style={{ color: side === "home" ? ink(1) : ink(0.85) }}>
         <span className="@xl:hidden">{short}</span>
         <span className="hidden @xl:inline">{name}</span>
@@ -141,7 +141,7 @@ function TeamBlock({
       {info && (info.position_after || info.form.length > 0) && (
         <div className={`flex items-center gap-1.5 ${end ? "flex-row-reverse" : ""}`}>
           {info.position_after && (
-            <span className="font-mono text-[9.5px] tracking-[1px] text-text-primary/45">{ordinal(info.position_after)}</span>
+            <span className="text-stat-xs text-text-primary/45">{ordinal(info.position_after)}</span>
           )}
           <div className={`flex gap-[3px] ${end ? "flex-row-reverse" : ""}`}>
             {/* Oldest first, so the latest result sits nearest the score on both sides. */}
@@ -212,18 +212,18 @@ export function MatchHeader({ match, header }: Props) {
           <div className="flex min-w-0 flex-col gap-[3px]">
             {/* Truncates rather than running into the status chip, should a
                 competition name ever be too long for a phone. */}
-            <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/55 @xl:tracking-[2px]">
+            <span className="truncate text-eyebrow text-text-primary/55">
               {comp?.name ?? match.competition ?? "League"}
               {mw != null && <span className="hidden @xl:inline"> · Matchweek {mw}</span>}
             </span>
-            <span className="truncate text-[11px] leading-tight text-text-primary/35">
+            <span className="truncate text-body-small text-text-primary/35">
               <span className="@xl:hidden">{metaShort}</span>
               <span className="hidden @xl:inline">{metaLong}</span>
             </span>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-text-primary/[0.08] bg-text-primary/[0.06] px-2.5 py-[5px] font-mono text-[9.5px] tracking-[1.2px] text-text-primary/80">
+          <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-text-primary/[0.08] bg-text-primary/[0.06] px-2.5 py-[5px] text-eyebrow text-text-primary/80">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: played ? ink(0.45) : "var(--color-accent)" }} />
             <span className="@xl:hidden">{played ? "FT" : when.time ?? "UPCOMING"}</span>
             <span className="hidden @xl:inline">{played ? "FULL TIME" : when.time ? `KICK-OFF ${when.time}` : "UPCOMING"}</span>
@@ -238,21 +238,21 @@ export function MatchHeader({ match, header }: Props) {
         <div className="col-start-2 row-start-1 flex flex-col items-center gap-2 pt-1 @xl:pt-0.5">
           {played ? (
             <>
-              <div className="flex items-center gap-2 font-mono text-[46px] font-black leading-[0.9] tracking-[-1px] tabular-nums @xl:gap-3.5 @xl:text-[72px]">
+              <div className="flex items-center gap-2 text-stat-hero @xl:gap-3.5">
                 <span style={{ color: awayWon ? ink(0.5) : ink(1) }}>{match.home_score}</span>
-                <span className="font-normal" style={{ color: ink(0.18) }}>–</span>
+                <span style={{ color: ink(0.18) }}>–</span>
                 <span style={{ color: homeWon ? ink(0.5) : ink(1) }}>{match.away_score}</span>
               </div>
               {header?.ht && (
-                <span className="whitespace-nowrap font-mono text-[9.5px] tracking-[1.2px] text-text-primary/35">
+                <span className="whitespace-nowrap text-stat-xs text-text-primary/35">
                   HT {header.ht.home}–{header.ht.away}
                 </span>
               )}
             </>
           ) : (
             <>
-              <span className="font-mono text-[28px] font-black leading-none text-text-primary/30 @xl:text-[40px]">vs</span>
-              {when.time && <span className="font-mono text-[10px] tracking-[1.2px] text-text-primary/45">{when.short}</span>}
+              <span className="text-stat-large @xl:text-stat-hero text-text-primary/30">vs</span>
+              {when.time && <span className="text-stat-xs text-text-primary/45">{when.short}</span>}
             </>
           )}
         </div>
@@ -270,11 +270,11 @@ export function MatchHeader({ match, header }: Props) {
         <div className="relative flex flex-wrap gap-1.5 border-t border-text-primary/[0.05] px-3.5 pb-3.5 pt-3 @xl:px-7 @xl:pb-4">
           {impacts.map((im, i) => (
             <div key={i} className="flex items-center gap-2 rounded-full border border-text-primary/[0.06] px-3 py-[7px]">
-              <span className="whitespace-nowrap font-mono text-[10px]"
+              <span className="whitespace-nowrap text-stat-xs"
                 style={{ color: im.up === true ? (im.side === "home" ? stripHome : stripAway) : im.up === false ? "rgba(229,72,77,0.9)" : ink(0.5) }}>
                 {im.badge}
               </span>
-              <span className="text-[11px] font-medium leading-tight text-text-primary/70">
+              <span className="text-label-small text-text-primary/70">
                 <span className="@xl:hidden">{im.short}</span>
                 <span className="hidden @xl:inline">{im.long}</span>
               </span>

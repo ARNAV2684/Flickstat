@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import styles from "./about.module.css";
 
 export const metadata: Metadata = {
   title: "About Us | FlickStat",
@@ -34,20 +35,17 @@ function CreatorCard({
           {/* Photo placeholder — replace src with real photos later */}
           <div className="w-16 h-16 shrink-0 rounded-xl bg-bg-elevated dark:bg-greys-700 border border-text-primary/[0.06] flex items-center justify-center overflow-hidden">
             {/* TODO: Replace with <img> once profile photos are provided */}
-            {/* text-xl + tracking-tight: chosen to fit 2-letter initials
-                (e.g. "MA", "AG", "VN") comfortably in the 64px box without
-                looking cramped at 24px+. */}
-            <span className="text-xl font-black tracking-tight text-orange-300 dark:text-orange-500/60">
+            <span className="text-title-medium text-orange-300 dark:text-orange-500/60">
               {initial}
             </span>
           </div>
 
           <div className="min-w-0 flex-1">
-            <h3 className="text-text-primary text-base font-bold tracking-tight">
+            <h3 className="text-text-primary text-title-xs">
               {name}
             </h3>
-            <p className="text-orange-500 text-xs font-medium mt-0.5">{role}</p>
-            <p className="text-text-muted text-xs leading-relaxed mt-2">
+            <p className="text-orange-500 text-label-small mt-0.5">{role}</p>
+            <p className="text-text-muted text-body-small mt-2">
               {bio}
             </p>
           </div>
@@ -74,7 +72,7 @@ export default function AboutPage() {
         {/* Back */}
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-text-muted text-sm mb-6 hover:text-orange-500 transition-colors"
+          className="inline-flex items-center gap-1 text-text-muted text-label-medium mb-6 hover:text-orange-500 transition-colors"
         >
           <svg
             width="16"
@@ -96,18 +94,18 @@ export default function AboutPage() {
 
         {/* Hero */}
         <div className="mb-10">
-          <div className="flex items-center gap-1.5 mb-3">
-            <span className="text-orange-500 font-black text-2xl tracking-tight">
+          <div className={`flex items-center gap-1.5 mb-3 ${styles.wordmark}`}>
+            <span className="text-orange-500">
               flick
             </span>
-            <span className="text-text-primary font-black text-2xl tracking-tight -ml-1.5">
+            <span className="text-text-primary -ml-1.5">
               stat
             </span>
           </div>
-          <h1 className="text-text-primary text-xl font-bold tracking-tight leading-snug">
+          <h1 className="text-text-primary text-title-large">
             Stats that hit different.
           </h1>
-          <p className="text-text-secondary text-sm leading-relaxed mt-3 max-w-[380px]">
+          <p className="text-text-secondary text-body-medium mt-3 max-w-[380px]">
             We&apos;re a small team of football obsessives who got tired of
             staring at spreadsheets when all we wanted was to <em>feel</em> the
             data.
@@ -116,10 +114,10 @@ export default function AboutPage() {
 
         {/* The story */}
         <section className="mb-10">
-          <h2 className="text-text-primary text-sm font-bold uppercase tracking-wider mb-4">
+          <h2 className="text-text-primary text-eyebrow mb-4">
             Why we built this
           </h2>
-          <div className="space-y-4 text-text-secondary text-sm leading-relaxed">
+          <div className="space-y-4 text-text-secondary text-body-medium">
             <p>
               We grew up arguing over football stats at lunch breaks, poring
               over xG charts at 2 a.m., and wishing someone would make the
@@ -155,7 +153,7 @@ export default function AboutPage() {
 
         {/* Creators */}
         <section className="mb-10">
-          <h2 className="text-text-primary text-sm font-bold uppercase tracking-wider mb-4">
+          <h2 className="text-text-primary text-eyebrow mb-4">
             The team
           </h2>
           <div className="space-y-3">
@@ -182,17 +180,17 @@ export default function AboutPage() {
 
         {/* Data accuracy pledge */}
         <section className="mb-8">
-          <h2 className="text-text-primary text-sm font-bold uppercase tracking-wider mb-4">
+          <h2 className="text-text-primary text-eyebrow mb-4">
             Data accuracy
           </h2>
           <div className="rounded-[var(--radius-card)] border border-text-primary/[0.05] bg-text-primary/[0.02] p-5">
-            <p className="text-text-secondary text-sm leading-relaxed">
+            <p className="text-text-secondary text-body-medium">
               We aggregate data from Transfermarkt, WhoScored, Understat, BSD
               and TheSportsDB through automated pipelines with multiple
               validation layers. But football data is messy &mdash; name
               mismatches, late corrections, and source disagreements happen.
             </p>
-            <p className="text-text-secondary text-sm leading-relaxed mt-3">
+            <p className="text-text-secondary text-body-medium mt-3">
               If you spot anything that looks off &mdash; a wrong stat, a
               misattributed goal, or a missing player photo &mdash; we
               genuinely want to hear about it. Every correction makes
@@ -200,7 +198,7 @@ export default function AboutPage() {
             </p>
             <a
               href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
-              className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-[var(--radius-badge)] bg-orange-50 dark:bg-orange-500/10 text-orange-500 text-sm font-medium hover:bg-orange-100 dark:hover:bg-orange-500/20 transition-colors"
+              className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-[var(--radius-badge)] bg-orange-50 dark:bg-orange-500/10 text-orange-500 text-label-medium hover:bg-orange-100 dark:hover:bg-orange-500/20 transition-colors"
             >
               <svg
                 width="16"

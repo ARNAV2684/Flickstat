@@ -66,9 +66,9 @@ function TeamHeader({
       {badge && (
         <Image src={badge} alt={name} width={20} height={20} className="object-contain" />
       )}
-      <span className="text-[13px] font-semibold text-text-primary/85">{name}</span>
+      <span className="text-label-medium text-text-primary/85">{name}</span>
       {formation && (
-        <span className="font-mono text-[10px] font-bold text-text-primary/45">{formation}</span>
+        <span className="text-stat-xs text-text-primary/45">{formation}</span>
       )}
     </div>
   );
@@ -108,14 +108,14 @@ function PitchRows({
           {row.map((p) => (
             <div key={p.id} className="flex w-[54px] shrink-0 flex-col items-center">
               <div
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-label-small ${
                   isWhiteColour(colour) ? "text-black/60" : "text-text-primary/90"
                 }`}
                 style={{ background: `${colour}CC`, boxShadow: `0 0 8px ${colour}40` }}
               >
                 {p.jersey ?? ""}
               </div>
-              <span className="mt-1 w-full truncate text-center text-[10px] font-medium text-text-primary/60">
+              <span className="mt-1 w-full truncate text-center text-label-small text-text-primary/60">
                 {surname(p.name)}
               </span>
             </div>
@@ -162,7 +162,7 @@ export function WcPrematchLineups({
       {/* Glass sheen */}
       <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-text-primary/[0.012] to-transparent" />
 
-      <p className="relative mb-4 font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+      <p className="relative mb-4 text-eyebrow text-text-primary/35">
         Confirmed Lineups
       </p>
 

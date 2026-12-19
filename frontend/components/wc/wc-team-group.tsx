@@ -22,12 +22,12 @@ export function WcTeamGroup({
   return (
     <section>
       <div className="flex items-baseline justify-between mb-3">
-        <h2 className="font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+        <h2 className="text-eyebrow text-text-primary/25">
           Group {groupLabel}
         </h2>
         <Link
           href={wcGroupHref(groupLabel)}
-          className="text-[12px] font-semibold text-text-primary/40 hover:text-orange-500 transition-colors"
+          className="text-label-small text-text-primary/40 hover:text-orange-500 transition-colors"
         >
           View group →
         </Link>
@@ -38,12 +38,12 @@ export function WcTeamGroup({
           <thead>
             <tr className="border-b border-text-primary/[0.05]">
               <th scope="col" className="w-6 py-2.5" aria-label="Rank" />
-              <th scope="col" className="py-2.5 pl-1 text-left font-mono text-[11px] font-normal uppercase tracking-wide text-text-primary/30">
+              <th scope="col" className="py-2.5 pl-1 text-left text-eyebrow text-text-primary/30">
                 Team
               </th>
-              <th scope="col" className="w-7 py-2.5 text-center font-mono text-[11px] font-normal uppercase text-text-primary/30">P</th>
-              <th scope="col" className="w-9 py-2.5 text-center font-mono text-[11px] font-normal uppercase text-text-primary/30">GD</th>
-              <th scope="col" className="w-7 py-2.5 text-right font-mono text-[11px] font-normal uppercase text-text-primary/30">Pts</th>
+              <th scope="col" className="w-7 py-2.5 text-center text-eyebrow text-text-primary/30">P</th>
+              <th scope="col" className="w-9 py-2.5 text-center text-eyebrow text-text-primary/30">GD</th>
+              <th scope="col" className="w-7 py-2.5 text-right text-eyebrow text-text-primary/30">Pts</th>
             </tr>
           </thead>
           <tbody className="[&>tr]:border-b [&>tr]:border-text-primary/[0.04] [&>tr:last-child]:border-b-0">
@@ -59,7 +59,7 @@ export function WcTeamGroup({
                     background: row.isThis ? `${accent}14` : undefined,
                   }}
                 >
-                  <td className="relative py-2.5 text-center font-mono text-[13px] font-bold text-text-primary/35">
+                  <td className="relative py-2.5 text-center text-stat-xs text-text-primary/35">
                     <Link
                       href={wcTeamHref(row.normalized_name)}
                       className="absolute inset-0"
@@ -73,15 +73,15 @@ export function WcTeamGroup({
                         <Image src={row.badge_url} alt="" width={20} height={20} className="object-contain shrink-0" />
                       )}
                       <span
-                        className={`text-[14px] truncate ${row.isThis ? "font-bold text-text-primary" : "font-semibold text-text-primary/85"}`}
+                        className={`truncate ${row.isThis ? "text-label-medium text-text-primary" : "text-body-medium text-text-primary/85"}`}
                       >
                         {row.country_name}
                       </span>
                     </span>
                   </td>
-                  <td className="py-2.5 text-center font-mono text-[13px] text-text-primary/45">{row.played}</td>
-                  <td className="py-2.5 text-center font-mono text-[13px] text-text-primary/45">{gd}</td>
-                  <td className="py-2.5 text-right font-mono text-[15px] font-black text-text-primary">{row.points}</td>
+                  <td className="py-2.5 text-center text-stat-xs text-text-primary/45">{row.played}</td>
+                  <td className="py-2.5 text-center text-stat-xs text-text-primary/45">{gd}</td>
+                  <td className="py-2.5 text-right text-stat-small text-text-primary">{row.points}</td>
                 </tr>
               );
             })}

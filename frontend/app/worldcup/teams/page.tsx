@@ -43,7 +43,7 @@ export default function WorldCupTeamsPage() {
       <div className="mb-6 flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-orange-500"
+          className="inline-flex items-center gap-1 text-label-medium text-text-muted transition-colors hover:text-orange-500"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
             <path
@@ -62,7 +62,7 @@ export default function WorldCupTeamsPage() {
             alt="FIFA World Cup 2026"
             className="h-8 w-auto opacity-80"
           />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-text-primary/50">
+          <span className="text-eyebrow text-text-primary/50">
             World Cup 2026
           </span>
         </div>
@@ -70,10 +70,10 @@ export default function WorldCupTeamsPage() {
 
       {/* Page heading */}
       <header className="mb-6 md:mb-8">
-        <p className="mb-2 font-mono text-[11px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="mb-2 text-eyebrow text-text-primary/25">
           Teams
         </p>
-        <h1 className="text-[26px] font-black tracking-tight text-text-primary/90 md:text-[32px]">
+        <h1 className="text-h1 text-text-primary/90">
           All 48 Nations
         </h1>
       </header>

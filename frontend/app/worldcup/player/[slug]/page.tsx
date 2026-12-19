@@ -117,7 +117,7 @@ export default async function WcPlayerPage({ params }: PageProps) {
       <div className="relative max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-4">
         {/* Back + WC banner */}
         <div className="flex items-center justify-between mb-4">
-          <BackLink className="inline-flex items-center gap-1 text-text-muted text-sm hover:text-orange-500 transition-colors" />
+          <BackLink className="inline-flex items-center gap-1 text-text-muted text-label-medium hover:text-orange-500 transition-colors" />
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -125,7 +125,7 @@ export default async function WcPlayerPage({ params }: PageProps) {
               alt="FIFA World Cup 2026"
               className="h-8 w-auto opacity-80"
             />
-            <span className="text-[11px] font-bold tracking-wider text-text-primary/50 uppercase">
+            <span className="text-eyebrow text-text-primary/50">
               World Cup 2026
             </span>
           </div>
@@ -155,12 +155,12 @@ export default async function WcPlayerPage({ params }: PageProps) {
               data-cursor="wrap"
               className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-[var(--radius-card)] border border-text-primary/[0.07] bg-text-primary/[0.02] px-4 py-3 hover:bg-text-primary/[0.04] transition-colors"
             >
-              <span className="text-[13px] leading-snug text-text-primary/70">
+              <span className="text-body-medium text-text-primary/70">
                 Also in the Premier League — see club shot maps, xG &amp; advanced
                 stats
               </span>
               <span
-                className="shrink-0 text-[13px] font-semibold whitespace-nowrap"
+                className="shrink-0 text-label-medium whitespace-nowrap"
                 style={{ color: accent }}
               >
                 Club profile →

@@ -63,8 +63,8 @@ function impliedPct(values: (number | undefined | null)[]): (number | null)[] {
 
 /** ▼ shortening (price firming) / ▲ drifting (price lengthening). */
 function Movement({ m }: { m?: string | null }) {
-  if (m === "SHORTENING") return <span className="text-[10px] text-emerald-400/80">▼</span>;
-  if (m === "DRIFTING") return <span className="text-[10px] text-rose-400/70">▲</span>;
+  if (m === "SHORTENING") return <span className="text-body-small text-emerald-400/80">▼</span>;
+  if (m === "DRIFTING") return <span className="text-body-small text-rose-400/70">▲</span>;
   return null;
 }
 
@@ -73,10 +73,10 @@ function OutcomeCell({ label, o }: { label: string; o?: Outcome }) {
   const price = o?.consensus ?? o?.best ?? null;
   return (
     <div className="flex flex-col items-center rounded-lg border border-text-primary/[0.06] bg-text-primary/[0.02] px-2 py-2">
-      <span className="max-w-full truncate font-mono text-[10px] uppercase tracking-wide text-text-primary/35">
+      <span className="max-w-full truncate text-eyebrow text-text-primary/35">
         {label}
       </span>
-      <span className="mt-0.5 flex items-center gap-1 tabular-nums text-[15px] font-semibold text-text-primary/90">
+      <span className="mt-0.5 flex items-center gap-1 text-stat-small text-text-primary/90">
         {fmt(price)} <Movement m={o?.movement} />
       </span>
     </div>
@@ -86,7 +86,7 @@ function OutcomeCell({ label, o }: { label: string; o?: Outcome }) {
 function MarketBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mb-5">
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-[2px] text-text-primary/30">{title}</p>
+      <p className="mb-2 text-eyebrow text-text-primary/30">{title}</p>
       {children}
     </div>
   );
@@ -132,10 +132,10 @@ export function WcMatchOdds({
     return (
       <section className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5">
         <div className="mb-4 flex items-center justify-between">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/45">
+          <span className="text-eyebrow text-text-primary/45">
             Match Odds
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-wide text-text-primary/25">
+          <span className="text-eyebrow text-text-primary/25">
             {detailed?.bookmaker_count ? `market avg · ${detailed.bookmaker_count} books` : "Market avg"}
           </span>
         </div>
@@ -160,16 +160,16 @@ export function WcMatchOdds({
         {goalsRows.length > 0 && (
           <MarketBlock title="Total goals">
             <div className="overflow-hidden rounded-lg border border-text-primary/[0.06]">
-              <div className="grid grid-cols-3 bg-text-primary/[0.02] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wide text-text-primary/30">
+              <div className="grid grid-cols-3 bg-text-primary/[0.02] px-3 py-1.5 text-eyebrow text-text-primary/30">
                 <span>Line</span><span className="text-center">Over</span><span className="text-right">Under</span>
               </div>
               {goalsRows.map(({ l, mk }) => (
-                <div key={l} className="grid grid-cols-3 items-center border-t border-text-primary/[0.04] px-3 py-2 text-[13px]">
-                  <span className="font-semibold text-text-primary/70">{l}</span>
-                  <span className="flex items-center justify-center gap-1 tabular-nums font-semibold text-text-primary/90">
+                <div key={l} className="grid grid-cols-3 items-center border-t border-text-primary/[0.04] px-3 py-2 text-body-small">
+                  <span className="text-label-small text-text-primary/70">{l}</span>
+                  <span className="flex items-center justify-center gap-1 text-stat-xs text-text-primary/90">
                     {fmt(mk[`over@${l}`]?.consensus ?? mk[`over@${l}`]?.best)} <Movement m={mk[`over@${l}`]?.movement} />
                   </span>
-                  <span className="flex items-center justify-end gap-1 tabular-nums font-semibold text-text-primary/90">
+                  <span className="flex items-center justify-end gap-1 text-stat-xs text-text-primary/90">
                     {fmt(mk[`under@${l}`]?.consensus ?? mk[`under@${l}`]?.best)} <Movement m={mk[`under@${l}`]?.movement} />
                   </span>
                 </div>
@@ -222,7 +222,7 @@ export function WcMatchOdds({
             )}
             <button
               onClick={() => setShowMore((v) => !v)}
-              className="w-full rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.012] py-2 font-mono text-[11px] uppercase tracking-[2px] text-text-primary/45 transition-colors hover:border-text-primary/[0.12] hover:text-text-primary/70"
+              className="w-full rounded-xl border border-text-primary/[0.06] bg-text-primary/[0.012] py-2 text-eyebrow text-text-primary/45 transition-colors hover:border-text-primary/[0.12] hover:text-text-primary/70"
             >
               {showMore ? "Show less" : "More markets"}
             </button>
@@ -247,8 +247,8 @@ export function WcMatchOdds({
   return (
     <section className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5">
       <div className="mb-4 flex items-center justify-between">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/45">Match Odds</span>
-        <span className="font-mono text-[10px] uppercase tracking-wide text-text-primary/25">Decimal odds</span>
+        <span className="text-eyebrow text-text-primary/45">Match Odds</span>
+        <span className="text-eyebrow text-text-primary/25">Decimal odds</span>
       </div>
 
       {has1x2 && (
@@ -271,14 +271,14 @@ export function WcMatchOdds({
       {goals.length > 0 && (
         <MarketBlock title="Total goals">
           <div className="overflow-hidden rounded-lg border border-text-primary/[0.06]">
-            <div className="grid grid-cols-3 bg-text-primary/[0.02] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wide text-text-primary/30">
+            <div className="grid grid-cols-3 bg-text-primary/[0.02] px-3 py-1.5 text-eyebrow text-text-primary/30">
               <span>Line</span><span className="text-center">Over</span><span className="text-right">Under</span>
             </div>
             {goals.map((g) => (
-              <div key={g.l} className="grid grid-cols-3 items-center border-t border-text-primary/[0.04] px-3 py-2 text-[13px]">
-                <span className="font-semibold text-text-primary/70">{g.l}</span>
-                <span className="text-center tabular-nums font-semibold text-text-primary/90">{fmt(g.o)}</span>
-                <span className="text-right tabular-nums font-semibold text-text-primary/90">{fmt(g.u)}</span>
+              <div key={g.l} className="grid grid-cols-3 items-center border-t border-text-primary/[0.04] px-3 py-2 text-body-small">
+                <span className="text-label-small text-text-primary/70">{g.l}</span>
+                <span className="text-center text-stat-xs text-text-primary/90">{fmt(g.o)}</span>
+                <span className="text-right text-stat-xs text-text-primary/90">{fmt(g.u)}</span>
               </div>
             ))}
           </div>

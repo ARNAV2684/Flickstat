@@ -70,6 +70,9 @@ function ClubBadge({ url, colour }: { url: string | null; colour: string | null 
   );
 }
 
+const TEAM_NAME_CLASS =
+  "text-label-small text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary";
+
 function FixtureCell({ m }: { m: MatchWithTeams }) {
   return (
     <Link
@@ -79,17 +82,13 @@ function FixtureCell({ m }: { m: MatchWithTeams }) {
     >
       <span className="flex items-center gap-1.5">
         <ClubBadge url={m.home_badge} colour={m.home_colour} />
-        <span className="text-[12px] font-semibold text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary">
-          {m.home_team}
-        </span>
+        <span className={TEAM_NAME_CLASS}>{m.home_team}</span>
       </span>
 
-      <span className="font-mono text-[10px] uppercase text-text-primary/30">vs</span>
+      <span className="text-eyebrow text-text-primary/30">vs</span>
 
       <span className="flex items-center gap-1.5">
-        <span className="text-[12px] font-semibold text-text-primary/80 whitespace-nowrap transition-colors group-hover:text-text-primary">
-          {m.away_team}
-        </span>
+        <span className={TEAM_NAME_CLASS}>{m.away_team}</span>
         <ClubBadge url={m.away_badge} colour={m.away_colour} />
       </span>
 
@@ -101,7 +100,7 @@ function FixtureCell({ m }: { m: MatchWithTeams }) {
           <KickoffTime
             iso={m.kickoff_utc}
             compact
-            className="font-mono text-[11px] text-text-primary/45 whitespace-nowrap"
+            className="text-stat-xs text-text-primary/45 whitespace-nowrap"
           />
         </>
       )}
@@ -153,7 +152,7 @@ export async function LeaguesTicker() {
 
       {/* Lead label pinned to the left, height = the bar */}
       <div className="absolute left-0 top-0 bottom-0 z-20 flex items-center pl-3 pr-3 pointer-events-none">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[2px] text-text-primary/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+        <span className="text-eyebrow text-text-primary/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
           Fixtures
         </span>
       </div>

@@ -5,6 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import type { LineupMoment, LineupPlayer, LineupSide, MatchLineups as MatchLineupsData } from "@/types/match";
 import { minuteLabel } from "@/lib/utils/match-minute";
+import sizing from "./lineup-labels.module.css";
+
+// These badges sit on a 30px player photo. Keep their type inside the marker.
+const MARKER_TYPE = { fontSize: 8, lineHeight: 1 };
 
 /* The club match page's Lineups card: both starting XIs on one pitch, badged
    with goals, cards and substitutions, a detail strip for the player you
@@ -169,7 +173,7 @@ export function MatchLineups({ lineups, home, away, score, matchweek }: Props) {
     <div className="@container relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] shadow-[inset_0_1px_0_rgba(var(--fs-ink-rgb),0.05)]">
       {/* ── Title ── */}
       <div className="flex min-w-0 flex-col gap-[5px] border-b border-text-primary/[0.05] px-[18px] pb-3.5 pt-[18px]">
-        <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/35 @xl:tracking-[2px]">
+        <span className="truncate text-eyebrow text-text-primary/35">
           <span className="@xl:hidden">{home.short} {score.home}–{score.away} {away.short}</span>
           <span className="hidden @xl:inline">{home.name} {score.home}–{score.away} {away.name}</span>
           {matchweek != null && (
@@ -180,14 +184,14 @@ export function MatchLineups({ lineups, home, away, score, matchweek }: Props) {
             </>
           )}
         </span>
-        <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Lineups</h2>
-        <p className="text-[12px] leading-[1.3] text-text-primary/40">Starting XIs, who scored, who was booked and who came off</p>
+        <h2 className="text-title-medium text-text-primary/90">Lineups</h2>
+        <p className="text-body-small text-text-primary/40">Starting XIs, who scored, who was booked and who came off</p>
       </div>
 
       {/* ── Teams ── */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 px-3.5 pb-2.5 pt-3 @xl:px-[18px] @xl:pt-3.5">
         <TeamTitle side={home} formation={squads.home.formation} align="start" />
-        <span className="font-mono text-[9px] tracking-[1.5px] text-text-primary/30">VS</span>
+        <span className="text-eyebrow text-text-primary/30">VS</span>
         <TeamTitle side={away} formation={squads.away.formation} align="end" />
       </div>
 
@@ -223,12 +227,12 @@ export function MatchLineups({ lineups, home, away, score, matchweek }: Props) {
             );
           })}
           <span
-            className="pointer-events-none absolute left-1/2 top-[4%] hidden -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[9px] uppercase tracking-[1.2px] @xl:block"
+            className="pointer-events-none absolute left-1/2 top-[4%] hidden -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-eyebrow @xl:block"
             style={{ color: `color-mix(in srgb, ${home.colour} 70%, transparent)` }}
           >
             {home.name} attack →
           </span>
-          <span className="pointer-events-none absolute left-1/2 top-[96%] hidden -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[9px] uppercase tracking-[1.2px] text-text-primary/35 @xl:block">
+          <span className="pointer-events-none absolute left-1/2 top-[96%] hidden -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-eyebrow text-text-primary/35 @xl:block">
             ← {away.name} attack
           </span>
         </div>
@@ -238,7 +242,7 @@ export function MatchLineups({ lineups, home, away, score, matchweek }: Props) {
           {act && activePlayer ? (
             <PlayerDetail player={act.sub ?? activePlayer} side={sideOf(act.side)} incoming={!!act.sub} />
           ) : (
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12px] leading-tight text-text-primary/45">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-body-small text-text-primary/45">
               <Legend swatch={<span className="h-[9px] w-[9px] rounded-full" style={{ background: ink(1) }} />}>Goal</Legend>
               <Legend swatch={<CardSwatch colour={YELLOW} />}>Yellow card</Legend>
               <Legend swatch={<CardSwatch colour={RED} />}>Red card</Legend>
@@ -261,14 +265,14 @@ export function MatchLineups({ lineups, home, away, score, matchweek }: Props) {
           return (
             <div key={k} className="flex min-w-0 flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-[10px] uppercase tracking-[1.5px] text-text-primary/35">
+                <span className="truncate text-eyebrow text-text-primary/35">
                   <span className="@xl:hidden">{sideOf(k).short}</span>
                   <span className="hidden @xl:inline">{sideOf(k).name}</span> substitutions
                 </span>
-                <span className="font-mono text-[10px] text-text-primary/30">{subs.length} of 5</span>
+                <span className="text-stat-xs text-text-primary/30">{subs.length} of 5</span>
               </div>
               {subs.length === 0 ? (
-                <p className="text-[12px] text-text-primary/35">No substitutions</p>
+                <p className="text-body-small text-text-primary/35">No substitutions</p>
               ) : (
                 <div className="flex flex-col gap-1">
                   {subs.map((s) => {
@@ -308,12 +312,12 @@ function TeamTitle({ side, formation, align }: { side: Side; formation: string |
         <span className="h-7 w-7 shrink-0 rounded-full" style={{ background: side.colour }} />
       )}
       <div className={`flex min-w-0 flex-col gap-1 ${align === "end" ? "items-end" : "items-start"}`}>
-        <span className="max-w-full truncate text-[14px] font-extrabold leading-none text-text-primary">
+        <span className="max-w-full truncate text-label-medium text-text-primary">
           <span className="@xl:hidden">{side.short}</span>
           <span className="hidden @xl:inline">{side.name}</span>
         </span>
         {formation && (
-          <span className="font-mono text-[10px] leading-none tracking-[1px]" style={{ color: side.colour }}>{formation}</span>
+          <span className="text-stat-xs" style={{ color: side.colour }}>{formation}</span>
         )}
       </div>
     </div>
@@ -384,15 +388,15 @@ function PitchPlayer({
         {p.photo_url ? (
           <Image src={p.photo_url} alt="" width={36} height={36} className="h-full w-full rounded-full object-cover object-top" />
         ) : (
-          <span className="font-mono text-[11px] font-black leading-none text-text-primary @xl:text-[12px]">{p.shirt ?? ""}</span>
+          <span className="text-stat-xs text-text-primary">{p.shirt ?? ""}</span>
         )}
         {goals > 0 && (
-          <span className="absolute -left-[7px] -top-[5px] flex h-[15px] min-w-[15px] items-center justify-center rounded-full border-2 border-bg-card bg-greys-50 px-[3px] font-mono text-[8px] font-black leading-none text-greys-950">
+          <span className="absolute -left-[7px] -top-[5px] flex h-[15px] min-w-[15px] items-center justify-center rounded-full border-2 border-bg-card bg-greys-50 px-[3px] text-stat-xs text-greys-950" style={MARKER_TYPE}>
             {goals > 1 ? goals : ""}
           </span>
         )}
         {p.own_goals.length > 0 && (
-          <span className="absolute -bottom-[5px] -left-[9px] rounded-[4px] border border-bg-card px-[3px] py-px font-mono text-[8px] font-bold leading-none text-greys-50" style={{ background: RED }}>
+          <span className="absolute -bottom-[5px] -left-[9px] rounded-[4px] border border-bg-card px-[3px] py-px text-eyebrow text-greys-50" style={{ background: RED, ...MARKER_TYPE }}>
             OG
           </span>
         )}
@@ -403,17 +407,17 @@ function PitchPlayer({
           />
         )}
         {p.sub_off && (
-          <span className="absolute -bottom-1.5 -right-5 flex items-center gap-0.5 whitespace-nowrap rounded border border-red-500/50 bg-bg-card px-1 py-0.5 font-mono text-[8px] font-bold leading-none text-red-400">
+          <span className="absolute -bottom-1.5 -right-5 flex items-center gap-0.5 whitespace-nowrap rounded border border-red-500/50 bg-bg-card px-1 py-0.5 text-stat-xs text-red-400" style={MARKER_TYPE}>
             <Triangle down size={6} />
             {at(p.sub_off)}
           </span>
         )}
       </span>
       <span
-        className="flex max-w-[64px] items-baseline gap-1 whitespace-nowrap text-[10px] font-semibold leading-none @xl:max-w-[96px] @xl:text-[11.5px]"
+        className={`flex max-w-[64px] items-baseline gap-1 whitespace-nowrap text-label-small @xl:max-w-[96px] ${sizing.player}`}
         style={{ color: on ? ink(1) : ink(0.82), textShadow: "0 0 4px var(--color-bg-primary), 0 0 4px var(--color-bg-primary)" }}
       >
-        {p.shirt != null && <span className="font-mono text-[9px] text-text-primary/45 @xl:text-[10px]">{p.shirt}</span>}
+        {p.shirt != null && <span className={`text-stat-xs text-text-primary/45 ${sizing.number}`}>{p.shirt}</span>}
         <span className="truncate">{placed.label}</span>
       </span>
     </button>
@@ -449,14 +453,14 @@ function PlayerDetail({ player, side, incoming }: { player: LineupPlayer; side: 
             style={{ background: `color-mix(in srgb, ${side.colour} 20%, transparent)`, boxShadow: `0 0 0 1px ${side.colour}` }}
           />
         )}
-        <span className="truncate text-[13px] font-bold leading-tight text-text-primary">{name}</span>
-        {player.shirt != null && <span className="font-mono text-[11px] text-text-primary/40">#{player.shirt}</span>}
+        <span className="truncate text-label-medium text-text-primary">{name}</span>
+        {player.shirt != null && <span className="text-stat-xs text-text-primary/40">#{player.shirt}</span>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-[5px]">
         {facts.map((f) => (
           <span
             key={f.label}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-text-primary/[0.07] bg-text-primary/[0.05] px-2 py-[5px] text-[12px] font-medium leading-none text-text-primary/75"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-text-primary/[0.07] bg-text-primary/[0.05] px-2 py-[5px] text-label-small text-text-primary/75"
           >
             {f.swatch}
             {f.label}
@@ -482,7 +486,7 @@ function SubRow({
       className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors duration-200 hover:border-text-primary/[0.14]"
       style={{ background: on ? ink(0.05) : ink(0.015), borderColor: on ? ink(0.16) : ink(0.05) }}
     >
-      <span className="font-mono text-[11px] text-text-primary/55">{sub.sub_on ? at(sub.sub_on) : ""}</span>
+      <span className="text-stat-xs text-text-primary/55">{sub.sub_on ? at(sub.sub_on) : ""}</span>
       <div className="flex min-w-0 items-center gap-2.5">
         {sub.photo_url && (
           <Image
@@ -497,13 +501,13 @@ function SubRow({
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex min-w-0 items-center gap-[7px]">
             <Triangle />
-            <span className="truncate text-[13px] font-semibold leading-tight text-text-primary">{sub.name}</span>
+            <span className="truncate text-label-medium text-text-primary">{sub.name}</span>
             {sub.goals.length > 0 && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: ink(1) }} />}
             {(sub.red || sub.yellow) && <CardSwatch colour={sub.red ? RED : YELLOW} />}
           </div>
           <div className="flex min-w-0 items-center gap-[7px]">
             <Triangle down />
-            <span className="truncate text-[12px] leading-tight text-text-primary/45">{sub.sub_on?.for}</span>
+            <span className="truncate text-body-small text-text-primary/45">{sub.sub_on?.for}</span>
           </div>
         </div>
       </div>

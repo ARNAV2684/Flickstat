@@ -84,11 +84,11 @@ export function SearchResultRow({
       <RowImage item={item} />
 
       <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-medium text-text-primary truncate">
+        <p className="text-text-small text-text-primary truncate">
           {item.name}
         </p>
         {parts.length > 0 && (
-          <div className="mt-0.5 flex items-center gap-2 text-[13px] text-text-muted min-w-0">
+          <div className="mt-0.5 flex items-center gap-2 text-body-small text-text-muted min-w-0">
             {item.badge && (
               <Image
                 src={item.badge}
@@ -144,7 +144,7 @@ function RowImage({ item }: { item: SearchRowItem }) {
         className="w-12 h-12 rounded-full object-cover object-top bg-bg-elevated dark:bg-greys-700 border border-text-primary/[0.08] shrink-0"
       />
     ) : (
-      <div className="w-12 h-12 rounded-full bg-bg-elevated dark:bg-greys-700 shrink-0 flex items-center justify-center text-text-muted text-base font-medium">
+      <div className="w-12 h-12 rounded-full bg-bg-elevated dark:bg-greys-700 shrink-0 flex items-center justify-center text-text-muted text-title-xs">
         {item.name.charAt(0)}
       </div>
     );
@@ -160,7 +160,7 @@ function RowImage({ item }: { item: SearchRowItem }) {
     />
   ) : (
     <div
-      className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center text-white text-base font-bold"
+      className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center text-white text-title-xs"
       style={{ background: item.colour ?? "#333" }}
     >
       {item.name.charAt(0)}

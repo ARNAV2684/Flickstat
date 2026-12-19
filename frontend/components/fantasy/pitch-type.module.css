@@ -1,0 +1,49 @@
+/* The pitch uses em for the whole card, including padding and badge offsets.
+   Override only the sizing that depends on pitch geometry. The Tailwind
+   presets supply the typefaces, weights, tracking and numeric features. */
+.card,
+.preview {
+  font-size: clamp(7px, 1.9cqw, 12.5px);
+}
+
+.name {
+  font-size: inherit;
+}
+
+.position,
+.previewLabel {
+  font-size: 0.85em;
+}
+
+.name,
+.previewLabel,
+.points,
+.cardFixture,
+.stripFixture {
+  line-height: 1;
+}
+
+.stripFixture {
+  font-size: 10px;
+}
+
+.cardFixture {
+  font-size: min(10px, 0.85em);
+}
+
+/* Two codes fit below 399px. The wider pitch shows all three at full size. */
+@container (width < 399px) {
+  .cardFixture {
+    font-size: min(10px, 1em);
+  }
+}
+
+@container (width >= 570px) {
+  .card {
+    font-size: clamp(12px, 2.1cqw, 14px);
+  }
+
+  .cardFixture {
+    font-size: 1em;
+  }
+}

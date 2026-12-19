@@ -86,7 +86,7 @@ export function SectionSkeleton({
   return (
     <section role="status" aria-label={`Loading ${title}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
-        <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25">
+        <p className="text-title-small text-text-primary/25">
           {title}
         </p>
         {filterPills > 0 && (

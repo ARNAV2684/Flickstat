@@ -118,7 +118,7 @@ export function ContractCard({
 
   return (
     <div className={className}>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Contract
       </h2>
       <div
@@ -127,15 +127,15 @@ export function ContractCard({
       >
         <div className="flex items-baseline justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-white/30 text-[11px] font-mono uppercase tracking-wider font-semibold">
+            <p className="text-white/30 text-eyebrow">
               Expires
             </p>
-            <p className="text-[#e8e8e8] text-[15px] font-medium mt-1 tabular-nums">
+            <p className="text-[#e8e8e8] text-label-medium mt-1">
               {formatExpiry(contractExpires)}
             </p>
           </div>
           <p
-            className="font-mono text-[15px] font-semibold tabular-nums shrink-0"
+            className="text-stat-small shrink-0"
             style={{ color: colour, textShadow: `0 0 12px ${colour}55` }}
           >
             {formatRemaining(months)}
@@ -159,13 +159,13 @@ export function ContractCard({
           />
         </div>
         <div className="flex justify-between mt-1.5">
-          <span className="text-white/25 text-[10px] font-mono">now</span>
-          <span className="text-white/25 text-[10px] font-mono">
+          <span className="text-white/25 text-stat-xs">now</span>
+          <span className="text-white/25 text-stat-xs">
             {SCALE_MONTHS / 12} yrs+
           </span>
         </div>
 
-        <p className="text-text-primary/40 text-[12px] leading-relaxed mt-2.5">
+        <p className="text-text-primary/40 text-body-small mt-2.5">
           {status}
         </p>
       </div>

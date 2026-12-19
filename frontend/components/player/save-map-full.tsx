@@ -38,7 +38,7 @@ export function SaveMapFull({
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Save Map
       </h2>
 

@@ -39,7 +39,7 @@ export function MatchMomentum({
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3 relative">
+      <p className="text-eyebrow text-text-primary/35 mb-3 relative">
         Match Momentum
       </p>
 
@@ -48,14 +48,14 @@ export function MatchMomentum({
         {homeBadge ? (
           <Image src={homeBadge} alt={homeTeam} width={20} height={20} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
-          <span className="text-[10px] font-semibold" style={{ color: `${homeColour}DD` }}>
+          <span className="text-label-small" style={{ color: `${homeColour}DD` }}>
             {homeTeam}
           </span>
         )}
         {awayBadge ? (
           <Image src={awayBadge} alt={awayTeam} width={20} height={20} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
-          <span className="text-[10px] font-semibold" style={{ color: `${awayColour}DD` }}>
+          <span className="text-label-small" style={{ color: `${awayColour}DD` }}>
             {awayTeam}
           </span>
         )}
@@ -83,7 +83,7 @@ export function MatchMomentum({
 
               {/* Center minute label */}
               <div className="w-[34px] shrink-0 text-center">
-                <span className="font-mono text-[8.5px] font-semibold text-text-primary/45">
+                <span className="text-stat-xs text-text-primary/45">
                   {bucket.label}
                 </span>
               </div>

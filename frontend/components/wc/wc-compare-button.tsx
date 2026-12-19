@@ -83,7 +83,7 @@ export function WcCompareButton({
           <path d="M16 21l4-4-4-4" />
           <path d="M20 17H4" />
         </svg>
-        <span className="text-[13px] font-semibold text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
+        <span className="text-label-medium text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
           Compare Player
         </span>
       </button>
@@ -100,10 +100,10 @@ export function WcCompareButton({
           >
             <div className="px-4 pt-4 pb-3 border-b border-text-primary/[0.06] flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-mono uppercase tracking-[2px] text-text-primary/35">
+                <p className="text-eyebrow text-text-primary/35">
                   Compare {currentPlayerName} with…
                 </p>
-                <p className="text-[12px] text-text-primary/55 mt-0.5">
+                <p className="text-body-small text-text-primary/55 mt-0.5">
                   Same position · this World Cup
                 </p>
               </div>
@@ -126,19 +126,19 @@ export function WcCompareButton({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search players…"
                 autoFocus
-                className="w-full px-3 py-2 rounded-lg bg-text-primary/[0.04] border border-text-primary/[0.06] focus:border-text-primary/15 outline-none text-sm text-text-primary/85 placeholder:text-text-primary/30 transition-colors"
+                className="w-full px-3 py-2 rounded-lg bg-text-primary/[0.04] border border-text-primary/[0.06] focus:border-text-primary/15 outline-none text-body-medium text-text-primary/85 placeholder:text-text-primary/30 transition-colors"
               />
             </div>
 
             {query.trim().length === 0 && (
-              <p className="px-4 py-1 text-[10px] font-mono uppercase tracking-[2px] text-text-primary/30">
+              <p className="px-4 py-1 text-eyebrow text-text-primary/30">
                 Suggested · most-played
               </p>
             )}
 
             <div className="flex-1 overflow-y-auto">
               {visible.length === 0 ? (
-                <p className="px-4 py-6 text-sm text-text-primary/40 text-center">
+                <p className="px-4 py-6 text-body-medium text-text-primary/40 text-center">
                   No player match &ldquo;{query}&rdquo;
                 </p>
               ) : (
@@ -160,13 +160,13 @@ export function WcCompareButton({
                               className="w-9 h-9 rounded-full object-cover bg-text-primary/[0.04] border border-text-primary/[0.06]"
                             />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-text-primary/[0.04] border border-text-primary/[0.06] flex items-center justify-center text-text-primary/40 text-sm">
+                            <div className="w-9 h-9 rounded-full bg-text-primary/[0.04] border border-text-primary/[0.06] flex items-center justify-center text-text-primary/40 text-body-medium">
                               {c.name.charAt(0)}
                             </div>
                           )}
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13px] font-semibold text-text-primary/85 truncate">{c.name}</p>
-                            <p className="text-[10px] text-text-primary/40 truncate flex items-center gap-1.5">
+                            <p className="text-label-medium text-text-primary/85 truncate">{c.name}</p>
+                            <p className="text-body-small text-text-primary/40 truncate flex items-center gap-1.5">
                               {c.badge_url && (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={c.badge_url} alt="" className="w-3 h-3 inline-block shrink-0" />
@@ -174,7 +174,7 @@ export function WcCompareButton({
                               <span style={{ color: `${colourC}cc` }}>{c.team_name}</span>
                             </p>
                           </div>
-                          <span className="font-mono text-[10px] text-text-primary/30 tabular-nums shrink-0">
+                          <span className="text-stat-xs text-text-primary/30 shrink-0">
                             {c.apps} {c.apps === 1 ? "match" : "matches"}
                           </span>
                         </Link>

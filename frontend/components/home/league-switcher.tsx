@@ -233,17 +233,17 @@ export function LeagueSwitcher({
                       }}
                     />
 
-                    <span className="relative flex min-w-0 flex-col leading-tight">
+                    <span className="relative flex min-w-0 flex-col">
                       <motion.span
                         layoutId={active && shared ? "hub-league-name" : undefined}
                         layout="position"
                         transition={transition}
-                        className="truncate text-[15px] font-bold"
+                        className="truncate text-label-medium"
                       >
                         {l.name}
                       </motion.span>
                       {l.season && (
-                        <span className="font-mono text-[12px] text-text-primary/35">
+                        <span className="text-stat-xs text-text-primary/35">
                           {l.season}
                         </span>
                       )}

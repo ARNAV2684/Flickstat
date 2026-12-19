@@ -67,7 +67,7 @@ function Side({
       ) : null}
       <span
         className={`min-w-0 flex-1 truncate ${
-          slot.resolved ? "font-semibold text-text-primary/90" : "font-medium text-text-primary/45"
+          slot.resolved ? "text-label-small text-text-primary/90" : "text-body-small text-text-primary/45"
         }`}
         style={{ fontSize: cfg.fontPx }}
       >
@@ -92,7 +92,7 @@ export function MatchNode({
   return (
     <div className="relative" style={{ height: cfg.nodeHeight }}>
       {date && (
-        <span className="absolute -top-[14px] left-0 truncate font-mono text-[10px] text-text-primary/30">
+        <span className="absolute -top-[14px] left-0 truncate text-stat-xs text-text-primary/30">
           {date}
         </span>
       )}

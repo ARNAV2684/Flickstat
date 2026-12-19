@@ -310,7 +310,7 @@ export function Shareable({
                 type="button"
                 role="menuitem"
                 onClick={handleSendLink}
-                className="flex min-h-[44px] w-full items-center gap-2.5 px-4 text-left text-sm text-text-primary hover:bg-text-primary/10"
+                className="flex min-h-[44px] w-full items-center gap-2.5 px-4 text-left text-label-medium text-text-primary hover:bg-text-primary/10"
               >
                 <Link2 size={15} strokeWidth={2} aria-hidden="true" />
                 Send link
@@ -322,7 +322,7 @@ export function Shareable({
                   setMenuOpen(false);
                   void handleSaveImage();
                 }}
-                className="flex min-h-[44px] w-full items-center gap-2.5 border-t border-text-primary/10 px-4 text-left text-sm text-text-primary/80 hover:bg-text-primary/10"
+                className="flex min-h-[44px] w-full items-center gap-2.5 border-t border-text-primary/10 px-4 text-left text-label-medium text-text-primary/80 hover:bg-text-primary/10"
               >
                 <Download size={15} strokeWidth={2} aria-hidden="true" />
                 Save image
@@ -333,7 +333,7 @@ export function Shareable({
           {copied ? (
             // The clipboard branch is the only one that needs telling. The
             // native sheet speaks for itself.
-            <div className="absolute bottom-14 right-3 z-30 whitespace-nowrap rounded-lg bg-black/85 px-3 py-2 text-xs text-text-primary backdrop-blur-sm">
+            <div className="absolute bottom-14 right-3 z-30 whitespace-nowrap rounded-lg bg-black/85 px-3 py-2 text-body-small text-text-primary backdrop-blur-sm">
               Link copied
             </div>
           ) : null}

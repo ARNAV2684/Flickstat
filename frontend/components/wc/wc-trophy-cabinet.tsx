@@ -44,7 +44,7 @@ export function WcTrophyCabinet({
 
   return (
     <div>
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-3">
+      <h2 className="text-title-medium text-orange-500 mb-3">
         Trophy Cabinet
       </h2>
 
@@ -53,7 +53,7 @@ export function WcTrophyCabinet({
           const items = byCategory.get(category)!;
           return (
             <div key={category}>
-              <p className="font-mono text-[16px] uppercase tracking-wider text-text-primary/40 font-semibold mb-2">
+              <p className="text-title-small text-text-primary/40 mb-2">
                 {CATEGORY_LABEL[category]}
               </p>
 
@@ -73,17 +73,17 @@ export function WcTrophyCabinet({
                           className="max-w-full max-h-full object-contain"
                         />
                       ) : (
-                        <span className="text-lg">🏆</span>
+                        <span className="text-title-medium">🏆</span>
                       )}
                     </div>
 
                     {/* Name + count + seasons */}
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-text-primary/90 leading-tight truncate">
+                      <p className="text-label-medium text-text-primary/90 truncate">
                         {h.honour}
                       </p>
                       {h.seasons && (
-                        <p className="text-[11px] text-text-primary/40 mt-0.5 truncate">
+                        <p className="text-body-small text-text-primary/40 mt-0.5 truncate">
                           {h.seasons}
                         </p>
                       )}
@@ -92,7 +92,7 @@ export function WcTrophyCabinet({
                     {/* Win count badge (only when > 1) */}
                     {h.times_won > 1 && (
                       <span
-                        className="shrink-0 text-[12px] font-bold tabular-nums px-1.5 py-0.5 rounded-md"
+                        className="shrink-0 text-stat-xs px-1.5 py-0.5 rounded-md"
                         style={{ color: colour, background: `${colour}1a` }}
                       >
                         ×{h.times_won}

@@ -32,12 +32,12 @@ function StatCell({
   return (
     <div className="shrink-0 text-center min-w-[46px]">
       <span
-        className="inline-block rounded-lg px-2 py-1 font-mono text-[15px] font-black tabular-nums"
+        className="inline-block rounded-lg px-2 py-1 text-stat-small"
         style={{ background: `${colour}18`, color: colour }}
       >
         {value}
       </span>
-      <p className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-text-primary/35">
+      <p className="mt-0.5 text-eyebrow text-text-primary/35">
         {label}
       </p>
     </div>
@@ -78,7 +78,7 @@ function PlayerCard({
             className="object-cover h-full w-full"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-[14px] font-bold text-text-primary/30">
+          <div className="flex h-full w-full items-center justify-center text-label-medium text-text-primary/30">
             {star.shirt_number ?? "?"}
           </div>
         )}
@@ -86,10 +86,10 @@ function PlayerCard({
 
       {/* Name + secondary line */}
       <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-semibold text-text-primary/85 truncate">
+        <p className="text-label-medium text-text-primary/85 truncate">
           {star.full_name}
         </p>
-        <p className="text-[11px] text-text-primary/40 truncate">{subtitle}</p>
+        <p className="text-body-small text-text-primary/40 truncate">{subtitle}</p>
       </div>
 
       {/* Rating + Flickstat grade (or the value fallback pre-tournament) */}
@@ -137,7 +137,7 @@ function TeamStars({
         {badgeUrl && (
           <Image src={badgeUrl} alt="" width={18} height={18} className="object-contain" />
         )}
-        <span className="text-[18px] font-semibold text-text-primary/70 truncate">
+        <span className="text-title-medium text-text-primary/70 truncate">
           {teamName}
         </span>
       </div>
@@ -175,7 +175,7 @@ export function WcPlayersToWatch({
     <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-5">
       <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-text-primary/[0.012] to-transparent" />
 
-      <p className="relative mb-4 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/40">
+      <p className="relative mb-4 text-eyebrow text-text-primary/40">
         Players to watch
       </p>
 

@@ -96,13 +96,13 @@ export function TeamPressingZones({
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Pressing zones · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             {teamName}
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             Where {teamName} win the ball back · {competitionName}
           </span>
         </div>
@@ -134,13 +134,13 @@ export function TeamPressingZones({
                 }`}
               >
                 <span
-                  className={`whitespace-nowrap text-[11px] font-semibold ${
+                  className={`whitespace-nowrap text-label-small ${
                     on ? "text-white" : "text-white/55"
                   }`}
                 >
                   {ACTION_LABEL[t]}
                 </span>
-                <span className="font-mono text-[10px] text-white/35">
+                <span className="text-eyebrow text-white/35">
                   {total(cells, t)}
                 </span>
               </button>
@@ -158,7 +158,7 @@ export function TeamPressingZones({
                   type="button"
                   onClick={() => setMode(key)}
                   aria-pressed={on}
-                  className={`max-w-[130px] truncate rounded-full px-[13px] py-[7px] text-[11px] font-semibold transition-colors ${
+                  className={`max-w-[130px] truncate rounded-full px-[13px] py-[7px] text-label-small transition-colors ${
                     on ? "bg-white/10 text-white" : "text-white/45 hover:text-white/70"
                   }`}
                 >
@@ -194,10 +194,10 @@ export function TeamPressingZones({
                   }}
                   className="flex min-w-[70px] flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-left transition-colors"
                 >
-                  <span className="font-mono text-[15px] font-black leading-none text-white">
+                  <span className="text-stat-small text-white">
                     {t.pct}%
                   </span>
-                  <span className="whitespace-nowrap text-[10.5px] font-medium text-white/50">
+                  <span className="whitespace-nowrap text-body-small text-white/50">
                     {t.label}
                   </span>
                 </button>
@@ -220,7 +220,7 @@ export function TeamPressingZones({
           />
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[10.5px] font-medium text-white/45">
+            <span className="text-label-small text-white/45">
               {mode === "diff" ? "Below average" : "Fewer"}
             </span>
             <span
@@ -232,7 +232,7 @@ export function TeamPressingZones({
                     : `linear-gradient(90deg, ${teamColour}14, ${teamColour})`,
               }}
             />
-            <span className="text-[10.5px] font-medium text-white/45">
+            <span className="text-label-small text-white/45">
               {mode === "diff" ? "Above average" : "More"}
             </span>
           </div>
@@ -253,14 +253,14 @@ export function TeamPressingZones({
           ) : (
             <>
               {sentence && (
-                <p className="text-[13px] leading-[1.5] text-white/75 text-pretty">
+                <p className="text-body-medium text-white/75 text-pretty">
                   {sentence}
                 </p>
               )}
 
               {hot.length > 0 && (
                 <div className="flex flex-col gap-1 border-t border-white/[0.05] pt-3">
-                  <span className="pb-1 font-mono text-[9px] uppercase tracking-[0.15em] text-white/30">
+                  <span className="pb-1 text-eyebrow text-white/30">
                     Busiest zones · tap to open
                   </span>
                   {hot.map((z, i) => (
@@ -270,13 +270,13 @@ export function TeamPressingZones({
                       onClick={() => setZone(z.cell)}
                       className="flex items-center gap-2.5 rounded-md p-2 text-left transition-colors hover:bg-white/[0.04]"
                     >
-                      <span className="w-3 font-mono text-[10px] text-white/30">
+                      <span className="w-3 text-stat-xs text-white/30">
                         {i + 1}
                       </span>
-                      <span className="flex-1 text-[12px] font-semibold leading-tight text-white/85">
+                      <span className="flex-1 text-label-small text-white/85">
                         {z.name}
                       </span>
-                      <span className="font-mono text-[12px] font-extrabold text-white">
+                      <span className="text-stat-xs text-white">
                         {z.count}
                       </span>
                     </button>
@@ -284,7 +284,7 @@ export function TeamPressingZones({
                 </div>
               )}
 
-              <p className="text-[10.5px] leading-[1.4] text-white/35">
+              <p className="text-body-small text-white/35">
                 Tap a third to isolate it, or a zone for its detail. The league
                 average is the mean across all {data.league_teams} clubs, on the
                 same filters.
@@ -309,12 +309,12 @@ function Stat({
   return (
     <div className="flex flex-col items-end gap-[5px]">
       <span
-        className="font-mono text-[18px] font-black leading-none"
+        className="text-stat-small"
         style={{ color: colour ?? "#fff" }}
       >
         {value}
       </span>
-      <span className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="whitespace-nowrap text-eyebrow text-white/35">
         {label}
       </span>
     </div>
@@ -459,16 +459,16 @@ function Pitch({
           className="pointer-events-none absolute bottom-2.5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.15] bg-[rgba(12,12,18,0.92)] px-2 py-1"
           style={{ left: `${Math.min(88, Math.max(12, pressPct))}%` }}
         >
-          <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/45">
+          <span className="text-eyebrow text-white/45">
             Press line
           </span>
-          <span className="font-mono text-[11px] font-extrabold leading-none text-white">
+          <span className="text-stat-xs text-white">
             {height.toFixed(1)} m
           </span>
         </div>
       )}
 
-      <span className="pointer-events-none absolute right-2.5 top-2 font-mono text-[8.5px] uppercase tracking-[0.12em] text-white/30">
+      <span className="pointer-events-none absolute right-2.5 top-2 text-eyebrow text-white/30">
         Attack &#9656;
       </span>
     </div>
@@ -503,7 +503,7 @@ function ZoneDetail({
       <button
         type="button"
         onClick={onBack}
-        className="flex items-center gap-1.5 self-start font-mono text-[9.5px] uppercase tracking-[0.2em] text-white/40 transition-colors hover:text-white/70"
+        className="flex items-center gap-1.5 self-start text-eyebrow text-white/40 transition-colors hover:text-white/70"
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden>
           <path
@@ -518,28 +518,28 @@ function ZoneDetail({
       </button>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-extrabold leading-tight text-white">
+        <span className="text-title-xs text-white">
           {zoneName(cell)}
         </span>
         <div className="flex items-baseline gap-2">
-          <span className="font-mono text-[32px] font-black leading-none text-white">
+          <span className="text-stat-large text-white">
             {v}
           </span>
-          <span className="text-[12px] font-medium text-white/50">
+          <span className="text-body-small text-white/50">
             actions · {Math.round(share * 100)}% of total
           </span>
         </div>
         {/* The average is a mean per club, so it has decimals. Showing it
             rounded would make a club on 3 look level with an average of 3.4. */}
         <span
-          className="text-[12px] font-semibold leading-[1.4]"
+          className="text-label-small"
           style={{ color: diff >= 0 ? teamColour : "#f59a90" }}
         >
           {diff === 0
             ? "Level with the league average"
             : `${signed(Math.round(diff * 10) / 10)} against a league average of ${avg.toFixed(1)}`}
         </span>
-        <span className="text-[10px] text-white/30">
+        <span className="text-body-small text-white/30">
           Average across {leagueTeams} clubs
         </span>
       </div>
@@ -559,10 +559,10 @@ function ZoneDetail({
               }}
               className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-2.5 text-left transition-colors"
             >
-              <span className="font-mono text-[17px] font-black leading-none text-white">
+              <span className="text-stat-small text-white">
                 {cell[t]}
               </span>
-              <span className="truncate font-mono text-[8px] uppercase tracking-[0.08em] text-white/40">
+              <span className="truncate text-eyebrow text-white/40">
                 {ACTION_LABEL[t]}
               </span>
             </button>

@@ -55,7 +55,7 @@ export function FplDossierSection({
             of the ~180px of empty cell beside them. */}
         <h3
           title={section.blurb}
-          className="font-mono text-[14px] font-bold uppercase tracking-[1.5px] text-text-primary"
+          className="text-eyebrow text-text-primary"
         >
           {section.label}
         </h3>
@@ -63,7 +63,7 @@ export function FplDossierSection({
             whether this cell is worth their eyes before they read any of it. */}
         <span
           aria-hidden="true"
-          className="font-mono text-[11px] tabular-nums text-text-primary/20"
+          className="text-stat-xs text-text-primary/20"
         >
           {section.metrics.length}
         </span>

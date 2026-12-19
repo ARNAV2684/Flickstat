@@ -267,7 +267,7 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
     >
       {/* ── Title + size key ── */}
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">Shot Map</p>
+        <p className="text-eyebrow text-text-primary/35">Shot Map</p>
       </div>
 
       {/* ── Team blocks: the headline numbers, and the team filter ── */}
@@ -369,12 +369,12 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
                       key can never be mistaken for one team's dots. */}
                   <Glyph kind={l.k} colours={l.k === "own" ? [OWN_GOAL_COL] : [homeColour, awayColour]} />
                   <span
-                    className="font-mono text-[11px] uppercase tracking-normal @md/legend:tracking-[0.08em]"
+                    className="text-eyebrow"
                     style={{ color: on ? ink(0.85) : ink(0.55) }}
                   >
                     {LEGEND_LABEL[l.k]}
                   </span>
-                  <span className="font-mono text-[12px] font-extrabold tabular-nums" style={{ color: ink(0.7) }}>
+                  <span className="text-stat-xs" style={{ color: ink(0.7) }}>
                     {l.n}
                   </span>
                 </button>
@@ -390,7 +390,7 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
                   border: `1px solid ${tint(team === "h" ? homeColour : awayColour, 30)}`,
                 }}
               >
-                <span className="whitespace-nowrap text-[12px] font-semibold text-text-primary/90">Both teams</span>
+                <span className="whitespace-nowrap text-label-small text-text-primary/90">Both teams</span>
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="text-text-primary/60" aria-hidden>
                   <path d="M18 6 6 18M6 6l12 12" />
                 </svg>
@@ -408,7 +408,7 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
           {/* BSD and Understat use different xG models, so a match drawn from
               BSD says so: its xG would read differently from Understat's. */}
           {fromBsd && (
-            <p className="mt-2 text-[12px] text-text-primary/55">
+            <p className="mt-2 text-body-small text-text-primary/55">
               Shots and xG from BSD for this match.
             </p>
           )}
@@ -427,10 +427,10 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
 
             <div className="hidden min-h-0 flex-1 flex-col gap-1 @2xl:flex">
               <div className="flex items-baseline justify-between px-2">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-text-primary/50">
+                <span className="text-eyebrow text-text-primary/50">
                   Every shot
                 </span>
-                <span className="font-mono text-[11px] tabular-nums text-text-primary/50">xG</span>
+                <span className="text-stat-xs text-text-primary/50">xG</span>
               </div>
               <div
                 ref={listRef}
@@ -450,10 +450,10 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
                       className="grid w-full cursor-pointer grid-cols-[30px_12px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-[7px] text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-primary/30"
                       style={{ background: on ? ink(0.06) : "transparent" }}
                     >
-                      <span className="font-mono text-[12px] tabular-nums text-text-primary/55">{e.s.minute}&apos;</span>
+                      <span className="text-stat-xs text-text-primary/55">{e.s.minute}&apos;</span>
                       <Glyph kind={e.kind} colours={[e.kind === "own" ? OWN_GOAL_COL : e.colour]} />
                       <span
-                        className="truncate text-[12.5px] font-semibold"
+                        className="truncate text-label-small"
                         style={{ color: on ? ink(0.95) : ink(0.75) }}
                       >
                         {e.s.player_name || "Unknown player"}
@@ -462,7 +462,7 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
                         </span>
                       </span>
                       <span
-                        className="font-mono text-[12px] tabular-nums"
+                        className="text-stat-xs"
                         style={{ color: e.kind === "goal" ? ink(0.9) : ink(0.6) }}
                       >
                         {e.xg.toFixed(2)}
@@ -471,7 +471,7 @@ export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lin
                   );
                 })}
                 {visible.length === 0 && (
-                  <p className="px-2 py-3 text-[12px] text-text-primary/55">No shots in this selection.</p>
+                  <p className="px-2 py-3 text-body-small text-text-primary/55">No shots in this selection.</p>
                 )}
               </div>
             </div>
@@ -552,7 +552,7 @@ function TeamBlock({
     >
       <span className={`flex w-full min-w-0 items-center gap-2 ${away ? "flex-row-reverse" : ""}`}>
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour }} />
-        <span className="truncate text-[13px] font-extrabold text-text-primary/90">{name}</span>
+        <span className="truncate text-label-medium text-text-primary/90">{name}</span>
         {on && (
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-text-primary/70" aria-hidden>
             <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -560,12 +560,12 @@ function TeamBlock({
         )}
       </span>
       <span className="flex items-baseline gap-1.5">
-        <span className="font-mono text-[22px] font-black leading-none tabular-nums text-text-primary/90">
+        <span className="text-stat-medium text-text-primary/90">
           {totals.xg.toFixed(2)}
         </span>
-        <span className="text-[12px] text-text-primary/60">xG</span>
+        <span className="text-body-small text-text-primary/60">xG</span>
       </span>
-      <span className="text-[12px] tabular-nums text-text-primary/60">
+      <span className="text-stat-xs text-text-primary/60">
         {totals.shots} {totals.shots === 1 ? "shot" : "shots"} · {totals.onTarget} on target
       </span>
       <span className="sr-only">{on ? ", showing only this team" : ", show only this team's shots"}</span>

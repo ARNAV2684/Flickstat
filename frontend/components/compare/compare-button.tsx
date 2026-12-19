@@ -83,7 +83,7 @@ export function CompareButton({
           <path d="M16 21l4-4-4-4" />
           <path d="M20 17H4" />
         </svg>
-        <span className="text-[16px] font-semibold text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
+        <span className="text-label-medium text-text-primary/75 group-hover:text-text-primary/95 transition-colors">
           Compare Player
         </span>
       </button>

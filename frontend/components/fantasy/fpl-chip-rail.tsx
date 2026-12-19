@@ -157,15 +157,15 @@ function ChipTile({ chip, isActive }: { chip: FplChipState; isActive: boolean })
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span
-          className={`truncate text-[13px] font-semibold leading-tight ${
+          className={`truncate text-label-medium ${
             isActive ? "" : "text-text-primary/90"
           }`}
         >
           {chip.label}
         </span>
         <span
-          className={`truncate text-[12px] leading-tight ${
-            isActive ? "font-semibold opacity-90" : "text-text-primary/60"
+          className={`truncate ${
+            isActive ? "text-label-small opacity-90" : "text-body-small text-text-primary/60"
           }`}
         >
           {statusNote(chip, isActive)}
@@ -210,7 +210,7 @@ function ChipList({
       aria-label="Chips"
       className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
     >
-      <h2 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <h2 className="text-eyebrow text-text-primary/55">
         Chips · {halfLabel(half)}
       </h2>
       <ul className="mt-1">
@@ -235,16 +235,16 @@ function ChipList({
                 }`}
                 strokeWidth={2.25}
               />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary/90">
+              <span className="min-w-0 flex-1 truncate text-label-medium text-text-primary/90">
                 {chip.label}
               </span>
               <span
-                className={`shrink-0 font-mono text-[12px] tabular-nums ${
+                className={`shrink-0 ${
                   isActive
-                    ? "font-bold text-orange-700 dark:text-orange-400"
+                    ? "text-label-small text-orange-700 dark:text-orange-400"
                     : available
-                      ? "text-emerald-700 dark:text-result-win"
-                      : "text-text-primary/50"
+                      ? "text-stat-xs text-emerald-700 dark:text-result-win"
+                      : "text-stat-xs text-text-primary/50"
                 }`}
               >
                 {isActive
@@ -294,7 +294,7 @@ export function FplChipRail({
       aria-label="Chips"
       className="@container rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
     >
-      <h2 className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <h2 className="mb-2 text-eyebrow text-text-primary/55">
         Chips
       </h2>
 
@@ -304,7 +304,7 @@ export function FplChipRail({
           if (inHalf.length === 0) return null;
           return (
             <div key={half}>
-              <p className="mb-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-text-primary/50">
+              <p className="mb-1.5 text-eyebrow text-text-primary/50">
                 {halfLabel(half)}
               </p>
               <ul className="grid grid-cols-2 gap-2 @[560px]:grid-cols-4">

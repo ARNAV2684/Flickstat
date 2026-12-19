@@ -126,7 +126,7 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
     group: "price",
     align: "right",
     value: (r) => r.price,
-    render: (r) => <span className="font-semibold">{r.price.toFixed(1)}</span>,
+    render: (r) => <span className="text-stat-xs">{r.price.toFixed(1)}</span>,
     // Cheapest first: this is a list of things you are deciding whether to
     // afford, so the affordable end is the useful end.
     higherIsBetter: false,
@@ -254,7 +254,7 @@ export const REPLACEMENT_COLUMNS: ReplacementColumn[] = [
     group: "returns",
     align: "right",
     value: (r) => r.total_points,
-    render: (r) => <span className="font-semibold">{r.total_points}</span>,
+    render: (r) => <span className="text-stat-xs">{r.total_points}</span>,
     higherIsBetter: true,
   },
   {

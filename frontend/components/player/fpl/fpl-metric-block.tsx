@@ -41,11 +41,11 @@ export function FplMetricBlock({
 }) {
   return (
     <section aria-label={section.label} className="min-w-0">
-      <h4 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/70">
+      <h4 className="text-eyebrow text-text-primary/70">
         {section.label}
       </h4>
       {section.blurb && (
-        <p className="mt-1 max-w-prose text-[12px] leading-relaxed text-text-primary/45">
+        <p className="mt-1 max-w-prose text-body-small text-text-primary/45">
           {section.blurb}
         </p>
       )}

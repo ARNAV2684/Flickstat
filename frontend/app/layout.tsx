@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit, Geist } from "next/font/google";
+import { Outfit, Geist, Space_Grotesk, DM_Sans } from "next/font/google";
 import { Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
@@ -30,6 +30,24 @@ const outfit = Outfit({
 const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
+  display: "swap",
+});
+
+/* The typography system's display and body faces (the `text-*` presets in
+   globals.css; Geist Mono above is its data face). No `weight`: both are
+   variable fonts, so one file covers every weight the presets use (Space
+   Grotesk 600–700, DM Sans 400–700).
+
+   The login prompt uses Space Grotesk for headings and DM Sans for its form. */
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
   display: "swap",
 });
 
@@ -84,7 +102,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn("h-full", outfit.variable, geistMono.variable, "font-sans", geist.variable)}
+      className={cn(
+        "h-full",
+        outfit.variable,
+        geistMono.variable,
+        "font-sans",
+        geist.variable,
+        spaceGrotesk.variable,
+        dmSans.variable,
+      )}
       // Some browser extensions (screen-recorder/step-recorder tools) inject
       // attributes like `data-scribe-recorder-ready` onto <html> before React
       // hydrates, which trips React's hydration-mismatch warning. That's not

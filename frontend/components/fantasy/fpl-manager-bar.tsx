@@ -86,10 +86,10 @@ function Stat({
     // otherwise be squeezed until "Overall rank" wraps mid-word. Grid items
     // ignore `flex-shrink`, so it is inert at `lg` and needs no variant.
     <div className="flex shrink-0 flex-col gap-1.5" title={title}>
-      <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <span className="text-eyebrow text-text-primary/55">
         {label}
       </span>
-      <span className="flex items-baseline font-mono text-[14px] font-semibold leading-none tabular-nums text-text-primary/90">
+      <span className="flex items-baseline text-stat-small text-text-primary/90">
         {children ?? value}
       </span>
     </div>
@@ -103,7 +103,7 @@ function ValueDelta({ delta }: { delta: number | null }) {
   const Icon = flat ? ArrowRight : rising ? ArrowUp : ArrowDown;
   return (
     <span
-      className={`ml-1.5 inline-flex items-center gap-0.5 text-[12px] font-bold ${
+      className={`ml-1.5 inline-flex items-center gap-0.5 text-stat-xs ${
         flat ? FLAT : rising ? UP : DOWN
       }`}
       title={
@@ -143,7 +143,7 @@ function RankMove({
     return (
       <span
         title="Same overall rank as last gameweek"
-        className={`ml-2 inline-flex items-center gap-0.5 rounded-full bg-text-primary/[0.06] px-1.5 py-0.5 text-[12px] font-bold ${FLAT}`}
+        className={`ml-2 inline-flex items-center gap-0.5 rounded-full bg-text-primary/[0.06] px-1.5 py-0.5 text-stat-xs ${FLAT}`}
       >
         <ArrowRight aria-hidden="true" className="size-3" strokeWidth={2.75} />
         <span>0</span>
@@ -158,7 +158,7 @@ function RankMove({
     <span
       title={`${up ? "Up" : "Down"} ${places.toLocaleString("en-GB")} places since last gameweek (was ${previous.toLocaleString("en-GB")})`}
       aria-label={`${up ? "Up" : "Down"} ${places.toLocaleString("en-GB")} places`}
-      className={`ml-2 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[12px] font-bold ${
+      className={`ml-2 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-stat-xs ${
         up ? `bg-result-win/12 ${UP}` : `bg-result-loss/12 ${DOWN}`
       }`}
     >
@@ -208,13 +208,13 @@ export function FplManagerBar({
       }`}
     >
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-[21px] font-black tracking-tight text-text-primary/90 md:text-[24px]">
+        <h1 className="text-title-large text-text-primary/90">
           {entry.name}
         </h1>
-        <span className="text-[13px] text-text-primary/60">
+        <span className="text-body-medium text-text-primary/60">
           {entry.player_first_name} {entry.player_last_name}
         </span>
-        <span className="ml-auto flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60">
+        <span className="ml-auto flex items-center gap-2 text-eyebrow text-text-primary/60">
           {live && (
             // A pulsing dot is the one place animation earns its keep here: it
             // says the numbers below will change on their own, which is the
@@ -254,17 +254,17 @@ export function FplManagerBar({
             .filter(Boolean)
             .join(". ") || undefined}
         >
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+          <span className="text-eyebrow text-text-primary/55">
             {live ? "Live points" : "GW points"}
           </span>
           <div className="mt-1.5 flex items-baseline gap-2.5">
             <FplLiveFigure
               value={summary.gameweekPoints}
               live={live}
-              className="font-mono text-[36px] font-black leading-none tracking-tight text-text-primary"
+              className="text-text-primary"
             />
             {hit && (
-              <span className={`font-mono text-[12px] font-bold ${DOWN}`}>
+              <span className={`text-stat-xs ${DOWN}`}>
                 −{summary.transfersCost} hit
               </span>
             )}
@@ -274,15 +274,15 @@ export function FplManagerBar({
                 visible cause. Shown beside it, in the accent, with the word,
                 as the thing still to come. */}
             {pending > 0 && (
-              <span className="font-mono text-[12px] font-bold text-orange-700 dark:text-orange-400">
+              <span className="text-stat-xs text-orange-700 dark:text-orange-400">
                 +{pending} bonus
               </span>
             )}
           </div>
           {vsAverage !== null && (
-            <p className="mt-1.5 text-[13px] text-text-primary/60">
+            <p className="mt-1.5 text-body-medium text-text-primary/60">
               <span
-                className={`font-mono font-bold tabular-nums ${
+                className={`text-stat-small ${
                   vsAverage > 0 ? UP : vsAverage < 0 ? DOWN : FLAT
                 }`}
               >
@@ -292,7 +292,7 @@ export function FplManagerBar({
                 {Math.abs(vsAverage)}
               </span>{" "}
               vs average{" "}
-              <span className="font-mono tabular-nums">({average})</span>
+              <span className="text-stat-xs">({average})</span>
             </p>
           )}
         </div>

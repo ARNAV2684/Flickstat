@@ -119,7 +119,7 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
     >
       {/* ── Title ── */}
       <div className="flex min-w-0 flex-col gap-[5px] border-b border-text-primary/[0.05] px-[18px] pb-3.5 pt-[18px]">
-        <span className="truncate font-mono text-[10px] uppercase tracking-[1px] text-text-primary/35 @xl:tracking-[2px]">
+        <span className="truncate text-eyebrow text-text-primary/35">
           <span className="@xl:hidden">{home.short} {score.home}–{score.away} {away.short}</span>
           <span className="hidden @xl:inline">{home.name} {score.home}–{score.away} {away.name}</span>
           {matchweek != null && (
@@ -131,7 +131,7 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
           )}
         </span>
         <div className="flex items-center gap-2">
-          <h2 className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">How They Attacked</h2>
+          <h2 className="text-title-medium text-text-primary/90">How They Attacked</h2>
           {/* A standard info glyph: no ring of its own, a 28px tap target. */}
           <button
             ref={infoBtn}
@@ -146,7 +146,7 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
             <Info size={16} strokeWidth={2} aria-hidden />
           </button>
         </div>
-        <p className="text-[12px] leading-[1.4] text-text-primary/40">
+        <p className="text-body-small text-text-primary/40">
           <span className="@xl:hidden">Where each attack started. Shots and xG are credited to the route, not the shot spot.</span>
           <span className="hidden @xl:inline">
             Where each attack started: one of three channels into the final third, or the ball won up there. Shots and xG are
@@ -166,7 +166,7 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
                 type="button"
                 aria-pressed={on}
                 onClick={() => setMetric(m.id)}
-                className="flex-none whitespace-nowrap rounded-full border px-3 py-2 text-[12px] @xl:px-3.5 font-semibold leading-none transition-colors duration-300"
+                className="flex-none whitespace-nowrap rounded-full border px-3 py-2 text-label-small @xl:px-3.5 transition-colors duration-300"
                 style={{ background: on ? ink(0.08) : "transparent", borderColor: on ? ink(0.16) : ink(0.06), color: on ? ink(1) : ink(0.55) }}
               >
                 <span className="hidden @xl:inline">Share of </span>
@@ -189,7 +189,7 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
                 style={{ background: on ? ink(0.08) : "transparent" }}
               >
                 <Crest side={sides[k]} size={16} />
-                <span className="text-[12px] font-bold leading-none" style={{ color: on ? ink(1) : ink(0.5) }}>{sides[k].short}</span>
+                <span className="text-label-small" style={{ color: on ? ink(1) : ink(0.5) }}>{sides[k].short}</span>
               </button>
             );
           })}
@@ -215,7 +215,7 @@ export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Prop
       {/* ── Footnote ── */}
       {/* The right padding and minimum height keep a clear strip for the
           Shareable button, which sits in the card's bottom-right corner. */}
-      <div className="flex min-h-[60px] flex-wrap content-center gap-x-4 gap-y-1.5 border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-[12px] leading-[1.4] text-text-primary/40 @xl:pl-[18px]">
+      <div className="flex min-h-[60px] flex-wrap content-center gap-x-4 gap-y-1.5 border-t border-text-primary/[0.05] py-3 pl-3.5 pr-[60px] text-body-small text-text-primary/40 @xl:pl-[18px]">
         <span>Open play only. Set pieces and penalties are left out.</span>
         <span>Set pieces and penalties: {setPiece("home")} · {setPiece("away")}</span>
       </div>
@@ -243,7 +243,7 @@ function InfoOverlay({
       body: "The attack began with the ball already in the final third: a tackle, an interception or a loose ball won near the opponent's box. It is what pressing produces.",
     },
     {
-      glyph: <span className="font-mono text-[11px] font-black leading-none text-text-primary/80">xG</span>,
+      glyph: <span className="text-stat-xs text-text-primary/80">xG</span>,
       title: "Shots and xG follow the attack",
       body: "Each open-play shot is credited to the route its attack came in by, not to where it was taken. A shot after a run down the left counts for the left, even if it was hit from the middle.",
     },
@@ -253,7 +253,7 @@ function InfoOverlay({
       body: "How the ball got in: passed over the line, or carried over it by a player running with it.",
     },
     {
-      glyph: <span className="font-mono text-[11px] leading-none text-green-400">▲</span>,
+      glyph: <span className="text-stat-xs text-green-400">▲</span>,
       title: "Against the season",
       body: "The change, in percentage points, from the team's share in its earlier matches this season. Green and red mark moves of 3 points or more.",
     },
@@ -272,7 +272,7 @@ function InfoOverlay({
       className="absolute inset-0 z-20 flex flex-col overflow-y-auto bg-bg-card/95 backdrop-blur-sm"
     >
       <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-text-primary/[0.06] bg-bg-card/95 px-[18px] py-3.5">
-        <h3 id="attack-routes-info-title" className="text-[15px] font-extrabold leading-tight text-text-primary/90">Reading this card</h3>
+        <h3 id="attack-routes-info-title" className="text-title-xs text-text-primary/90">Reading this card</h3>
         <button
           ref={closeRef}
           type="button"
@@ -290,8 +290,8 @@ function InfoOverlay({
           <div key={it.title} className="flex gap-3">
             <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center">{it.glyph}</span>
             <div className="flex min-w-0 flex-col gap-1">
-              <dt className="text-[13px] font-bold leading-tight text-text-primary/90">{it.title}</dt>
-              <dd className="text-[12px] leading-[1.5] text-text-primary/60">{it.body}</dd>
+              <dt className="text-label-medium text-text-primary/90">{it.title}</dt>
+              <dd className="text-body-small text-text-primary/60">{it.body}</dd>
             </div>
           </div>
         ))}
@@ -334,12 +334,12 @@ function SidePanel({
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Crest side={side} size={22} />
-          <span className="truncate text-[14px] font-extrabold leading-none text-text-primary">
+          <span className="truncate text-label-medium text-text-primary">
             <span className="@xl:hidden">{side.short}</span>
             <span className="hidden @xl:inline">{side.name}</span>
           </span>
         </div>
-        <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.5px] text-text-primary/40">
+        <span className="whitespace-nowrap text-stat-xs text-text-primary/40">
           {totalAttacks} attacks · {totalShots} shots · {totalXg.toFixed(2)} xG
         </span>
       </div>
@@ -361,7 +361,7 @@ function SidePanel({
             <line x1="453.3" y1="350" x2="453.3" y2="521" />
           </g>
         </svg>
-        <span className="absolute left-2 top-[calc(66.7%+6px)] whitespace-nowrap font-mono text-[9px] tracking-[1.2px] text-text-primary/35">FINAL THIRD</span>
+        <span className="absolute left-2 top-[calc(66.7%+6px)] whitespace-nowrap text-eyebrow text-text-primary/35">FINAL THIRD</span>
 
         {(["left", "centre", "right"] as const).map((k, i) => {
           const dim = hov != null && hov !== k;
@@ -390,7 +390,7 @@ function SidePanel({
                 style={{ left: `${16.67 + i * 33.33}%`, opacity: dim ? 0.3 : 1 }}
               >
                 <span
-                  className="font-mono text-[17px] font-black leading-none @xl:text-[20px]"
+                  className="text-stat-small @xl:text-stat-medium"
                   style={{ color: share === top ? ink(1) : ink(0.8) }}
                 >
                   {Math.round(share)}%
@@ -422,7 +422,7 @@ function SidePanel({
                 className="flex h-[var(--s)] w-[var(--s)] items-center justify-center rounded-full border-[1.5px] border-dashed transition-all duration-700 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none @xl:h-[var(--l)] @xl:w-[var(--l)]"
                 style={{ ...sizes, background: mix(side.colour, share === top ? 28 : 14), borderColor: mix(side.colour, 70) }}
               >
-                <span className="font-mono text-[17px] font-black leading-none text-text-primary @xl:text-[20px]">{Math.round(share)}%</span>
+                <span className="text-stat-small @xl:text-stat-medium text-text-primary">{Math.round(share)}%</span>
               </div>
               {dl && <DeltaChip v={dl.v} text={dl.text} />}
             </div>
@@ -449,13 +449,13 @@ function SidePanel({
                   className={channel ? "h-[7px] w-[7px] flex-none rounded-[2px]" : "h-[7px] w-[7px] flex-none rounded-full border border-dashed"}
                   style={channel ? { background: mix(side.colour, 85) } : { borderColor: mix(side.colour, 85) }}
                 />
-                <span className="truncate font-mono text-[10px] uppercase tracking-[1.2px] text-text-primary/60">{ROUTE_NAME[k]}</span>
+                <span className="truncate text-eyebrow text-text-primary/60">{ROUTE_NAME[k]}</span>
               </div>
               {METRICS.map((m) => (
                 <div key={m.id} className="flex items-baseline justify-between gap-1">
-                  <span className="whitespace-nowrap text-[12px] leading-none text-text-primary/40">{m.row}</span>
+                  <span className="whitespace-nowrap text-body-small text-text-primary/40">{m.row}</span>
                   <span
-                    className="whitespace-nowrap font-mono text-[12px] leading-none"
+                    className="whitespace-nowrap text-stat-xs"
                     style={{ fontWeight: m.id === metric ? 800 : 500, color: m.id === metric ? ink(1) : ink(0.55) }}
                   >
                     {m.id === "xg" ? v.xg.toFixed(2) : v[m.id]}
@@ -473,7 +473,7 @@ function SidePanel({
                     <div className="flex-1 rounded-sm" style={{ background: "rgba(245,197,66,0.6)" }} />
                   )}
                 </div>
-                <span className="truncate text-[11px] leading-[1.2] text-text-primary/35">
+                <span className="truncate text-body-small text-text-primary/35">
                   {channel ? `${v.by_pass} pass · ${v.by_carry} carry` : "High regains, loose balls"}
                 </span>
               </div>
@@ -484,7 +484,7 @@ function SidePanel({
 
       <ChanceMaking d={d} />
 
-      <p className="flex items-start gap-2 px-0.5 text-[12px] leading-[1.45] text-text-primary/70">
+      <p className="flex items-start gap-2 px-0.5 text-body-small text-text-primary/70">
         <span className="mt-[5px] h-1.5 w-1.5 flex-none rounded-full" style={{ background: side.colour }} />
         <span>{insight(side, d)}</span>
       </p>
@@ -498,7 +498,7 @@ function DeltaChip({ v, text }: { v: number; text: string }) {
   return (
     <span
       title="Points against this side's share in its earlier matches this season"
-      className={`whitespace-nowrap rounded-full px-[5px] py-0.5 font-mono text-[10px] leading-none ${up ? "text-green-400" : down ? "text-red-400" : "text-text-primary/60"}`}
+      className={`whitespace-nowrap rounded-full px-[5px] py-0.5 text-stat-xs ${up ? "text-green-400" : down ? "text-red-400" : "text-text-primary/60"}`}
       style={{ background: up ? "rgba(61,190,116,0.16)" : down ? "rgba(229,72,77,0.16)" : ink(0.08) }}
     >
       {text}
@@ -510,8 +510,8 @@ function DeltaChip({ v, text }: { v: number; text: string }) {
 function ChanceMaking({ d }: { d: AttackRoutesSide }) {
   const head = (right: string) => (
     <div className="flex items-baseline justify-between gap-2">
-      <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[1.4px] text-text-primary/45">How the chances were made</span>
-      <span className="whitespace-nowrap font-mono text-[10px] text-text-primary/30">{right}</span>
+      <span className="whitespace-nowrap text-eyebrow text-text-primary/45">How the chances were made</span>
+      <span className="whitespace-nowrap text-stat-xs text-text-primary/30">{right}</span>
     </div>
   );
   const box = "flex flex-col gap-2 rounded-lg bg-text-primary/[0.03] px-3 py-[11px] dark:bg-black/30";
@@ -520,7 +520,7 @@ function ChanceMaking({ d }: { d: AttackRoutesSide }) {
     return (
       <div className={box}>
         {head("")}
-        <p className="text-[12px] leading-[1.4] text-text-primary/40">Not recorded for this match: its shots come from our backup shot feed, which does not log the action before each shot.</p>
+        <p className="text-body-small text-text-primary/40">Not recorded for this match: its shots come from our backup shot feed, which does not log the action before each shot.</p>
       </div>
     );
   }
@@ -534,7 +534,7 @@ function ChanceMaking({ d }: { d: AttackRoutesSide }) {
     <div className={box}>
       {head(`${total} open-play ${total === 1 ? "shot" : "shots"}`)}
       {total === 0 ? (
-        <p className="text-[12px] text-text-primary/40">No open-play shots.</p>
+        <p className="text-body-small text-text-primary/40">No open-play shots.</p>
       ) : (
         <>
           <div className="flex h-2 gap-0.5">
@@ -544,9 +544,9 @@ function ChanceMaking({ d }: { d: AttackRoutesSide }) {
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1.5">
             {parts.map((p) => (
-              <span key={p.label} className="flex items-center gap-[5px] whitespace-nowrap text-[12px] leading-none text-text-primary/55">
+              <span key={p.label} className="flex items-center gap-[5px] whitespace-nowrap text-body-small text-text-primary/55">
                 <span className="h-[7px] w-[7px] rounded-sm" style={{ background: p.colour }} />
-                {p.label} <span className="font-mono text-text-primary/80">{p.n}</span>
+                {p.label} <span className="text-stat-xs text-text-primary/80">{p.n}</span>
               </span>
             ))}
           </div>

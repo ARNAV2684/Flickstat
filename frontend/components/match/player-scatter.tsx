@@ -105,7 +105,7 @@ function PlayerAvatar({ name, photo, colour }: { name: string; photo: string | n
   if (!photo || failed) {
     return (
       <div
-        className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[12px] font-extrabold text-white"
+        className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-label-small text-white"
         style={{ background: colour }}
       >
         {initials(name)}
@@ -273,13 +273,13 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
     >
       {/* ── Header ── */}
       <div className="px-[18px] pt-[18px] pb-3.5 flex flex-col gap-[5px] border-b border-text-primary/5">
-        <span className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/35 truncate">
+        <span className="text-eyebrow text-text-primary/35 truncate">
           {homeScore != null && awayScore != null
             ? `${homeTeam} ${homeScore}–${awayScore} ${awayTeam}`
             : "Player Comparison · Match Analysis"}
         </span>
-        <span className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Player Comparison</span>
-        <span className="text-[12px] leading-[1.3] text-text-primary/40">
+        <span className="text-title-medium text-text-primary/90">Player Comparison</span>
+        <span className="text-body-small text-text-primary/40">
           Every player who featured, plotted on two stats from this match
         </span>
       </div>
@@ -299,7 +299,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
                   setYKey(p.y);
                   setSelected(null);
                 }}
-                className={`shrink-0 px-[13px] py-2 rounded-full border text-[12px] font-semibold leading-none whitespace-nowrap transition-colors duration-300 ${
+                className={`shrink-0 px-[13px] py-2 rounded-full border text-label-small whitespace-nowrap transition-colors duration-300 ${
                   on
                     ? "bg-text-primary/[0.08] border-text-primary/[0.16] text-text-primary"
                     : "border-text-primary/[0.06] text-text-primary/55 hover:text-text-primary/75"
@@ -319,12 +319,12 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
             ] as const
           ).map(([axis, label, value]) => (
             <label key={axis} className="flex flex-col gap-1.5 min-w-0">
-              <span className="font-mono text-[11px] uppercase tracking-[1.4px] text-text-primary/40">{label}</span>
+              <span className="text-eyebrow text-text-primary/40">{label}</span>
               <span className="relative">
                 <select
                   value={value}
                   onChange={(e) => pickAxis(axis, e.target.value as StatKey)}
-                  className="w-full appearance-none pl-3 pr-8 py-[9px] rounded-lg bg-text-primary/[0.04] dark:bg-black/35 border border-text-primary/[0.08] text-[12px] font-semibold text-text-primary cursor-pointer outline-none focus-visible:border-text-primary/25"
+                  className="w-full appearance-none pl-3 pr-8 py-[9px] rounded-lg bg-text-primary/[0.04] dark:bg-black/35 border border-text-primary/[0.08] text-label-small text-text-primary cursor-pointer outline-none focus-visible:border-text-primary/25"
                 >
                   {METRICS.map((m) => (
                     <option key={m.key} value={m.key} className="bg-bg-elevated text-text-primary">
@@ -374,7 +374,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
                   }`}
                 >
                   <span className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: dot }} />
-                  <span className="text-[12px] font-semibold leading-none truncate">{label}</span>
+                  <span className="text-label-small truncate">{label}</span>
                 </button>
               );
             })}
@@ -385,7 +385,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
       {/* ── Body ── */}
       <div className="px-3 pt-3.5 pb-4 @min-[560px]:px-[18px] @min-[560px]:pt-4 flex flex-wrap gap-4">
         <div className="flex-[1_1_480px] min-w-0 flex flex-col gap-2.5">
-          <span className="text-[14px] @min-[560px]:text-[16px] font-bold leading-[1.3] text-text-primary text-pretty">
+          <span className="text-label-medium @min-[560px]:text-title-xs text-text-primary text-pretty">
             {preset ? preset.question : `${METRIC_LABEL[xKey]} vs ${METRIC_LABEL[yKey].toLowerCase()}`}
           </span>
 
@@ -477,7 +477,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
             {xTicks.map((v) => (
               <span
                 key={`tx-${v}`}
-                className="absolute -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] leading-none text-text-primary/35 pointer-events-none"
+                className="absolute -translate-x-1/2 -translate-y-1/2 text-stat-xs text-text-primary/35 pointer-events-none"
                 style={{ left: pct(X(v), VW), top: pct(PB + 12, VH) }}
               >
                 {xs.step < 1 ? v.toFixed(2) : Math.round(v)}
@@ -486,7 +486,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
             {yTicks.map((v) => (
               <span
                 key={`ty-${v}`}
-                className="absolute -translate-x-full -translate-y-1/2 font-mono text-[11px] leading-none text-text-primary/35 pointer-events-none"
+                className="absolute -translate-x-full -translate-y-1/2 text-stat-xs text-text-primary/35 pointer-events-none"
                 style={{ left: pct(PL - 6, VW), top: pct(Y(v), VH) }}
               >
                 {ys.step < 1 ? v.toFixed(2) : Math.round(v)}
@@ -495,19 +495,19 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
 
             {/* Quadrant + axis titles */}
             <span
-              className="absolute -translate-x-full -translate-y-1/2 font-mono text-[11px] font-semibold uppercase tracking-[1px] leading-none text-text-primary/45 pointer-events-none whitespace-nowrap"
+              className="absolute -translate-x-full -translate-y-1/2 text-eyebrow text-text-primary/45 pointer-events-none whitespace-nowrap"
               style={{ left: pct(PR - 6, VW), top: pct(PT + 12, VH) }}
             >
               {preset ? preset.quadrant : "Above average on both"}
             </span>
             <span
-              className="absolute -translate-x-full -translate-y-1/2 font-mono text-[11px] font-semibold uppercase tracking-[1px] leading-none text-text-primary/50 pointer-events-none whitespace-nowrap"
+              className="absolute -translate-x-full -translate-y-1/2 text-eyebrow text-text-primary/50 pointer-events-none whitespace-nowrap"
               style={{ left: pct(PR, VW), top: pct(VH - 11, VH) }}
             >
               {METRIC_LABEL[xKey]} →
             </span>
             <span
-              className="absolute -translate-y-1/2 font-mono text-[11px] font-semibold uppercase tracking-[1px] leading-none text-text-primary/50 pointer-events-none whitespace-nowrap"
+              className="absolute -translate-y-1/2 text-eyebrow text-text-primary/50 pointer-events-none whitespace-nowrap"
               style={{ left: pct(PL + 4, VW), top: pct(13, VH) }}
             >
               ↑ {METRIC_LABEL[yKey]}
@@ -523,13 +523,14 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
               return (
                 <span
                   key={`lb-${p.side}-${p.name}-${i}`}
-                  className={`absolute -translate-y-1/2 font-semibold leading-none whitespace-nowrap pointer-events-none [text-shadow:0_0_3px_var(--sc-bg),0_0_3px_var(--sc-bg),0_0_3px_var(--sc-bg)] motion-reduce:!transition-none ${
+                  className={`absolute -translate-y-1/2 text-label-small whitespace-nowrap pointer-events-none [text-shadow:0_0_3px_var(--sc-bg),0_0_3px_var(--sc-bg),0_0_3px_var(--sc-bg)] motion-reduce:!transition-none ${
                     l.right ? "-translate-x-full" : ""
                   } ${lit ? "text-text-primary" : "text-text-primary/75"}`}
                   style={{
                     left: pct(l.x, VW),
                     top: pct(l.y, VH),
                     fontSize: labelPx,
+                    lineHeight: 1,
                     opacity: show ? 1 : 0,
                     transition: `left ${MOVE_MS}ms ${EASE}, top ${MOVE_MS}ms ${EASE}, opacity 300ms ease`,
                   }}
@@ -540,7 +541,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
             })}
           </div>
 
-          <div className="flex items-center gap-x-3.5 gap-y-1.5 flex-wrap text-[12px] text-text-primary/45">
+          <div className="flex items-center gap-x-3.5 gap-y-1.5 flex-wrap text-body-small text-text-primary/45">
             <span className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="w-[9px] h-[9px] rounded-full" style={{ background: home }} />
               {homeTeam}
@@ -565,7 +566,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
         <div className="flex-[1_1_260px] min-w-0 self-start flex flex-col gap-2.5">
           {cardPlayer && (
             <div className="flex flex-col gap-3 p-3.5 rounded-[10px] bg-text-primary/[0.02] border border-text-primary/[0.06]">
-              <span className="font-mono text-[11px] uppercase tracking-[1.2px] text-text-primary/35">
+              <span className="text-eyebrow text-text-primary/35">
                 {selected === null ? "Top on these two stats" : "Selected player"}
               </span>
               <div className="flex items-center gap-2.5 min-w-0">
@@ -576,10 +577,10 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
                   colour={colourOf(cardPlayer)}
                 />
                 <div className="flex flex-col gap-1 min-w-0">
-                  <span className="text-[15px] font-extrabold leading-[1.1] text-text-primary truncate">
+                  <span className="text-title-xs text-text-primary truncate">
                     {cardPlayer.name}
                   </span>
-                  <span className="font-mono text-[11px] uppercase tracking-[1px] text-text-primary/40 truncate">
+                  <span className="text-eyebrow text-text-primary/40 truncate">
                     {cardPlayer.team} · {cardPlayer.minutes_played}&apos;
                   </span>
                 </div>
@@ -592,14 +593,14 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
                       key={`${k}-${j}`}
                       className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-text-primary/[0.04] dark:bg-black/30 min-w-0"
                     >
-                      <span className="font-mono text-[11px] uppercase tracking-[1px] text-text-primary/40 truncate">
+                      <span className="text-eyebrow text-text-primary/40 truncate">
                         {METRIC_SHORT[k]}
                       </span>
-                      <span className="font-mono font-black text-[20px] leading-none text-text-primary">
+                      <span className="text-stat-medium text-text-primary">
                         {fmt(cardPlayer[k])}
                       </span>
                       <span
-                        className={`text-[12px] leading-none ${r <= 3 ? "" : "text-text-primary/40"}`}
+                        className={`text-body-small ${r <= 3 ? "" : "text-text-primary/40"}`}
                         style={r <= 3 ? { color: colourOf(cardPlayer) } : undefined}
                       >
                         {ordinal(r)} of {players.length} in match
@@ -617,7 +618,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
                 key={`${b.key}-${j}`}
                 className="flex flex-col gap-1 p-3 rounded-[10px] bg-text-primary/[0.02] border border-text-primary/5 min-w-0"
               >
-                <span className="font-mono text-[11px] uppercase tracking-[1.2px] leading-[1.3] text-text-primary/40 pb-1">
+                <span className="text-eyebrow text-text-primary/40 pb-1">
                   Top {METRIC_SHORT[b.key]}
                 </span>
                 {b.rows.map((i) => {
@@ -630,10 +631,10 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
                       className="flex items-center gap-[7px] px-1 py-[5px] rounded-[5px] text-left hover:bg-text-primary/[0.04] transition-colors"
                     >
                       <span className="w-[7px] h-[7px] shrink-0 rounded-full" style={{ background: colourOf(p) }} />
-                      <span className="flex-1 min-w-0 text-[12px] font-semibold leading-none text-text-primary/85 truncate">
+                      <span className="flex-1 min-w-0 text-label-small text-text-primary/85 truncate">
                         {surname(p.name)}
                       </span>
-                      <span className="font-mono text-[12px] font-extrabold text-text-primary">{fmt(p[b.key])}</span>
+                      <span className="text-stat-xs text-text-primary">{fmt(p[b.key])}</span>
                     </button>
                   );
                 })}
@@ -645,7 +646,7 @@ function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, home
 
       {/* ── Footnote ── pb-12 reserves the strip for the Shareable share button
           (bottom-right) and the export watermark (bottom-left). */}
-      <p className="px-3 @min-[560px]:px-[18px] pb-12 text-[12px] leading-[1.45] text-text-primary/40 text-pretty">
+      <p className="px-3 @min-[560px]:px-[18px] pb-12 text-body-small text-text-primary/40 text-pretty">
         Tap a dot to see that player&apos;s numbers. Ranks are out of every player who featured in the match.
       </p>
     </div>

@@ -44,7 +44,7 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
           {p.photo_url ? (
             <Image src={p.photo_url} alt={p.full_name} fill sizes="48px" className="object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-lg font-bold">
+            <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-title-medium">
               {p.full_name.charAt(0)}
             </div>
           )}
@@ -52,24 +52,24 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
 
         {/* Identity */}
         <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-bold text-text-primary/90 truncate">{p.full_name}</p>
+          <p className="text-label-medium text-text-primary/90 truncate">{p.full_name}</p>
           <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
             {p.nation_badge && (
               <Image src={p.nation_badge} alt="" width={13} height={13} className="object-contain shrink-0" />
             )}
-            <span className="text-[11px] text-text-primary/30 truncate">{metaBits.join(" · ")}</span>
+            <span className="text-body-small text-text-primary/30 truncate">{metaBits.join(" · ")}</span>
           </div>
         </div>
 
         {/* The last-dance stat: which World Cup this is for them */}
         <div className="text-right shrink-0 pl-1">
           <p
-            className="font-mono text-[22px] font-black leading-none"
+            className="text-stat-medium"
             style={{ color: WC_THEME.gold }}
           >
             {ordinal(p.tournament_no)}
           </p>
-          <p className="font-mono text-[9px] uppercase tracking-[1.5px] text-text-primary/25 mt-1">
+          <p className="text-eyebrow text-text-primary/25 mt-1">
             World Cup
           </p>
         </div>
@@ -78,7 +78,7 @@ function LegendCard({ p, lead }: { p: WcLegendCard; lead: boolean }) {
       {/* The hook (marquee honour) gets its own full-width line — in the
           squeezed middle column it overflowed the card on narrow phones. */}
       {p.hook && (
-        <p className="mt-2 text-[12px] leading-snug text-amber-200/70 line-clamp-2">
+        <p className="mt-2 text-body-small text-amber-200/70 line-clamp-2">
           {p.hook}
         </p>
       )}
@@ -101,10 +101,10 @@ export function WcLastDance({ legends }: { legends: WcLegendCard[] }) {
     <section>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <div>
-          <h2 className="text-[18px] font-black tracking-tight text-text-primary">
+          <h2 className="text-title-medium text-text-primary">
             The Icons
           </h2>
-          <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mt-1">
+          <p className="text-eyebrow text-text-primary/25 mt-1">
             legends chasing one final World Cup
           </p>
         </div>

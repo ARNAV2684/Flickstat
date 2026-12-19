@@ -63,7 +63,7 @@ export function FavouritesForm({
 
       {/* ── League ── */}
       <fieldset>
-        <legend className="mb-3 text-[13px] font-semibold text-text-primary/80">
+        <legend className="mb-3 text-label-medium text-text-primary/80">
           Which league do you follow?
         </legend>
         <div className="grid grid-cols-2 gap-2">
@@ -122,12 +122,11 @@ export function FavouritesForm({
                   />
                 ) : null}
                 <span
-                  className={[
-                    "text-[12px]",
+                  className={
                     active
-                      ? "font-bold text-text-primary"
-                      : "font-medium text-text-primary/50",
-                  ].join(" ")}
+                      ? "text-label-small text-text-primary"
+                      : "text-body-small text-text-primary/50"
+                  }
                 >
                   {c.name}
                 </span>
@@ -139,10 +138,10 @@ export function FavouritesForm({
 
       {/* ── Club ── */}
       <fieldset>
-        <legend className="mb-1 text-[13px] font-semibold text-text-primary/80">
+        <legend className="mb-1 text-label-medium text-text-primary/80">
           And your club?
         </legend>
-        <p className="mb-3 text-[12px] text-text-primary/35">
+        <p className="mb-3 text-body-small text-text-primary/35">
           Optional — you can skip this.
         </p>
         <div className="grid max-h-64 grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-5">
@@ -176,7 +175,7 @@ export function FavouritesForm({
                     ].join(" ")}
                   />
                 ) : (
-                  <span className="px-1 text-center text-[9px] font-semibold leading-tight text-text-primary/45">
+                  <span className="px-1 text-center text-label-small break-all text-text-primary/45">
                     {t.name.slice(0, 10)}
                   </span>
                 )}
@@ -187,7 +186,7 @@ export function FavouritesForm({
       </fieldset>
 
       {state.error ? (
-        <p role="alert" className="text-[13px] text-red-400">
+        <p role="alert" className="text-body-small text-red-400">
           {state.error}
         </p>
       ) : null}
@@ -195,7 +194,7 @@ export function FavouritesForm({
       <button
         type="submit"
         disabled={pending || !competitionId}
-        className="w-full rounded-lg bg-orange-500 px-4 py-2.5 text-[14px] font-semibold text-white transition-opacity disabled:opacity-50"
+        className="w-full rounded-lg bg-orange-500 px-4 py-2.5 text-label-medium text-white transition-opacity disabled:opacity-50"
       >
         {pending ? "Saving…" : "Continue"}
       </button>

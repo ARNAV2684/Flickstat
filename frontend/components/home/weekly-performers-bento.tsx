@@ -107,7 +107,7 @@ function Avatar({
 
   return (
     <div
-      className="shrink-0 rounded-full flex items-center justify-center font-mono font-black"
+      className="shrink-0 rounded-full flex items-center justify-center text-stat-xs"
       style={{
         width: size,
         height: size,
@@ -163,7 +163,7 @@ export function FeatureCard({ card }: { card: BentoCardData }) {
   return (
     <CardShell colour={colour} className="min-h-[240px] md:min-h-0">
       <div className="flex items-center justify-between gap-2 px-4 pt-4">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-orange-500">
+        <p className="text-eyebrow text-orange-500">
           {VARIANT_CONFIG[variant].tag}
         </p>
       </div>
@@ -175,14 +175,14 @@ export function FeatureCard({ card }: { card: BentoCardData }) {
       <div className="flex items-center gap-3 px-4 pt-3">
         <Avatar photoUrl={player.photo_url} name={player.name} colour={colour} size={48} />
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-black tracking-tight text-text-primary/92 leading-tight truncate">
+          <p className="text-title-small text-text-primary/92 truncate">
             {player.name}
           </p>
-          <p className="text-[11px] text-text-primary/35 truncate">
+          <p className="text-body-small text-text-primary/35 truncate">
             {metaLine(player.position, player.team_name)}
           </p>
           {matchContext && (
-            <p className="text-[10px] font-medium truncate" style={{ color: `${colour}cc` }}>
+            <p className="text-label-small truncate" style={{ color: `${colour}cc` }}>
               {matchContext}
             </p>
           )}
@@ -194,10 +194,10 @@ export function FeatureCard({ card }: { card: BentoCardData }) {
       <div className="flex items-end gap-6 px-4 py-3.5">
         {stats.map((s, i) => (
           <div key={i} className="flex flex-col gap-1">
-            <span className="font-mono text-[26px] font-black leading-none text-text-primary/95 tabular-nums">
+            <span className="text-stat-large text-text-primary/95">
               {s.value}
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[1px] text-text-primary/30 whitespace-nowrap">
+            <span className="text-eyebrow text-text-primary/30 whitespace-nowrap">
               {s.label}
             </span>
           </div>
@@ -222,16 +222,16 @@ export function WideCard({ card }: { card: BentoCardData }) {
       <div className="flex-1 flex min-h-0">
         <div className="flex-1 min-w-0 flex flex-col justify-between px-3.5 py-3">
           <div className="flex flex-col gap-2">
-            <p className="font-mono text-[9px] font-bold uppercase tracking-[1.6px] text-text-primary/30">
+            <p className="text-eyebrow text-text-primary/30">
               {VARIANT_CONFIG[variant].tag}
             </p>
             <div className="flex items-center gap-2.5 min-w-0">
               <Avatar photoUrl={player.photo_url} name={player.name} colour={colour} size={30} />
               <div className="min-w-0">
-                <p className="text-[14px] font-black tracking-tight text-text-primary/92 leading-tight truncate">
+                <p className="text-title-small text-text-primary/92 truncate">
                   {player.name}
                 </p>
-                <p className="text-[10px] text-text-primary/35 truncate">
+                <p className="text-body-small text-text-primary/35 truncate">
                   {metaLine(player.position, player.team_name)}
                 </p>
               </div>
@@ -241,10 +241,10 @@ export function WideCard({ card }: { card: BentoCardData }) {
           <div className="flex items-end gap-4">
             {stats.map((s, i) => (
               <div key={i} className="flex flex-col gap-0.5">
-                <span className="font-mono text-[20px] font-black leading-none text-text-primary/92 tabular-nums">
+                <span className="text-stat-medium text-text-primary/92">
                   {s.value}
                 </span>
-                <span className="font-mono text-[9px] uppercase tracking-[1px] text-text-primary/28 whitespace-nowrap">
+                <span className="text-eyebrow text-text-primary/28 whitespace-nowrap">
                   {s.label}
                 </span>
               </div>
@@ -274,7 +274,7 @@ export function SquareCard({ card }: { card: BentoCardData }) {
   return (
     <CardShell colour={colour} className="min-h-[190px] md:min-h-0">
       <div className="flex flex-col flex-1 min-h-0 p-3">
-        <p className="font-mono text-[9px] font-bold uppercase tracking-[1.6px] text-text-primary/30 truncate">
+        <p className="text-eyebrow text-text-primary/30 truncate">
           {VARIANT_CONFIG[variant].tag}
         </p>
 
@@ -282,19 +282,19 @@ export function SquareCard({ card }: { card: BentoCardData }) {
 
         <div className="flex items-end justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[12px] font-black tracking-tight text-text-primary/90 leading-tight truncate">
+            <p className="text-title-small text-text-primary/90 truncate">
               {player.name}
             </p>
             {player.team_name && (
-              <p className="text-[10px] text-text-primary/35 truncate">{player.team_name}</p>
+              <p className="text-body-small text-text-primary/35 truncate">{player.team_name}</p>
             )}
           </div>
           {primaryStat && (
             <div className="flex flex-col items-end gap-0.5 shrink-0">
-              <span className="font-mono text-[19px] font-black leading-none text-text-primary/92 tabular-nums">
+              <span className="text-stat-small text-text-primary/92">
                 {primaryStat.value}
               </span>
-              <span className="font-mono text-[9px] uppercase tracking-[1px] text-text-primary/28 whitespace-nowrap">
+              <span className="text-eyebrow text-text-primary/28 whitespace-nowrap">
                 {primaryStat.label}
               </span>
             </div>
