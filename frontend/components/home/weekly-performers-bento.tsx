@@ -228,7 +228,7 @@ export function WideCard({ card }: { card: BentoCardData }) {
             <div className="flex items-center gap-2.5 min-w-0">
               <Avatar photoUrl={player.photo_url} name={player.name} colour={colour} size={30} />
               <div className="min-w-0">
-                <p className="text-label-medium text-text-primary/92 truncate">
+                <p className="text-title-small text-text-primary/92 truncate">
                   {player.name}
                 </p>
                 <p className="text-body-small text-text-primary/35 truncate">
@@ -282,7 +282,7 @@ export function SquareCard({ card }: { card: BentoCardData }) {
 
         <div className="flex items-end justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-label-small text-text-primary/90 truncate">
+            <p className="text-title-small text-text-primary/90 truncate">
               {player.name}
             </p>
             {player.team_name && (
