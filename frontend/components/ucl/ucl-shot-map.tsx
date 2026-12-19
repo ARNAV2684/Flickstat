@@ -58,7 +58,7 @@ export function UclShotMap({ shots, homeTeam, awayTeam }: Props) {
 
   if (projected.length === 0) {
     return (
-      <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 p-6 text-center text-sm text-text-primary/50">
+      <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 p-6 text-center text-body-medium text-text-primary/50">
         No shots recorded.
       </div>
     );
@@ -67,8 +67,8 @@ export function UclShotMap({ shots, homeTeam, awayTeam }: Props) {
   return (
     <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 overflow-hidden">
       <div className="flex items-center justify-between border-b border-text-primary/10 px-4 py-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/60">Shot map</h3>
-        <div className="flex items-center gap-3 text-[11px] text-text-primary/55">
+        <h3 className="text-eyebrow text-text-primary/60">Shot map</h3>
+        <div className="flex items-center gap-3 text-label-small text-text-primary/55">
           <Legend colour={hc} label={homeTeam.short_name ?? homeTeam.name} />
           <Legend colour={ac} label={awayTeam.short_name ?? awayTeam.name} />
           <span className="text-text-primary/30">·</span>
@@ -91,14 +91,14 @@ export function UclShotMap({ shots, homeTeam, awayTeam }: Props) {
             })}
           </svg>
           {hovered && (
-            <div className="pointer-events-none absolute left-3 top-3 max-w-sm rounded-lg bg-black/85 px-3 py-2 text-xs text-text-primary shadow-lg ring-1 ring-text-primary/20">
-              <div className="font-semibold">{hovered.shot.player_name ?? "—"}</div>
+            <div className="pointer-events-none absolute left-3 top-3 max-w-sm rounded-lg bg-black/85 px-3 py-2 text-body-small text-text-primary shadow-lg ring-1 ring-text-primary/20">
+              <div className="text-label-small">{hovered.shot.player_name ?? "—"}</div>
               <div className="mt-0.5 text-text-primary/70">
                 {hovered.shot.minute}&apos; · {hovered.isGoal ? "Goal" : cap(hovered.shot.shot_type)}
                 {hovered.shot.body_part && ` · ${fmt(hovered.shot.body_part)}`}
                 {hovered.shot.situation && ` · ${fmt(hovered.shot.situation)}`}
               </div>
-              <div className="mt-0.5 font-mono tabular-nums text-text-primary/55">
+              <div className="mt-0.5 text-stat-xs text-text-primary/55">
                 xG {(hovered.shot.xg ?? 0).toFixed(2)}{hovered.shot.xgot != null && ` · xGOT ${hovered.shot.xgot.toFixed(2)}`}
               </div>
             </div>

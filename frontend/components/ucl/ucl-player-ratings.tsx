@@ -40,24 +40,24 @@ function TeamTable({ team, stats }: { team: UclTeam; stats: UclPlayerStat[] }) {
   return (
     <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 overflow-hidden">
       <div className="flex items-center justify-between border-b border-text-primary/10 px-4 py-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/60">
+        <h3 className="text-eyebrow text-text-primary/60">
           {team.short_name ?? team.name} — ratings
         </h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full">
           <thead>
-            <tr className="text-[10px] uppercase tracking-[0.15em] text-text-primary/40">
+            <tr className="text-eyebrow text-text-primary/40">
               <th className="px-3 py-2 text-left">Player</th>
-              {COLS.map((c) => <th key={c.key} className="px-2 py-2 text-right tabular-nums">{c.label}</th>)}
+              {COLS.map((c) => <th key={c.key} className="px-2 py-2 text-right">{c.label}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-text-primary/5">
             {sorted.map((p) => (
               <tr key={p.bsd_player_stat_id} className={(p.minutes_played ?? 0) === 0 ? "text-text-primary/35" : "text-text-primary/85"}>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2 text-body-medium">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 text-right font-mono text-[10px] tabular-nums text-text-primary/35">{p.jersey_number ?? ""}</span>
+                    <span className="w-5 text-right text-stat-xs text-text-primary/35">{p.jersey_number ?? ""}</span>
                     {p.lens_player_id ? (
                       <Link href={`/player/${p.lens_player_id}`} className="truncate text-text-primary hover:underline">{p.name}</Link>
                     ) : (
@@ -66,7 +66,7 @@ function TeamTable({ team, stats }: { team: UclTeam; stats: UclPlayerStat[] }) {
                   </div>
                 </td>
                 {COLS.map((c) => (
-                  <td key={c.key} className="px-2 py-2 text-right font-mono tabular-nums">
+                  <td key={c.key} className="px-2 py-2 text-right text-stat-xs">
                     {c.key === "rating" && p.rating != null ? (
                       <span className="rounded bg-emerald-500/90 px-1.5 py-0.5 text-black">{p.rating.toFixed(1)}</span>
                     ) : (
