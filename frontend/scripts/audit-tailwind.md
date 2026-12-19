@@ -23,7 +23,7 @@
 | `components/ucl` | 68 | 10 | Complete |
 | `components/ui` | 5 | 3 | Complete |
 | `components/wc` | 1219 | 64 | Pending |
-| `lib` | 0 | 0 | Pending |
+| `lib` | 0 | 0 | Complete |
 
 Total typography occurrences: 3651
 Total files affected: 314
