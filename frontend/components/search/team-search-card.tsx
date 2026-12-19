@@ -18,7 +18,7 @@ export function TeamSearchCard({ team }: { team: TeamSearchResult }) {
           />
         ) : (
           <div
-            className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-text-primary text-sm font-bold"
+            className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-text-primary text-label-medium"
             style={{ background: team.colour_primary ?? "#333" }}
           >
             {team.name.charAt(0)}
@@ -26,11 +26,11 @@ export function TeamSearchCard({ team }: { team: TeamSearchResult }) {
         )}
 
         <div className="flex-1 min-w-0">
-          <p className="text-text-primary text-sm font-medium truncate">
+          <p className="text-text-primary text-label-medium truncate">
             {team.name}
           </p>
           {team.league && (
-            <p className="text-text-muted text-xs truncate">{team.league}</p>
+            <p className="text-text-muted text-body-small truncate">{team.league}</p>
           )}
         </div>
       </div>

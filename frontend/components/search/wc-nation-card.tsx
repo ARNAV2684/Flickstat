@@ -24,11 +24,11 @@ export function WcNationCard({ team }: { team: WcTeamSearchResult }) {
           style={{ background: team.colour_primary ?? WC_THEME.neutralAccent }}
         />
       )}
-      <span className="text-[14px] font-semibold text-text-primary truncate">
+      <span className="text-label-medium text-text-primary truncate">
         {team.country_name}
       </span>
       {team.fifa_code && (
-        <span className="ml-auto font-mono text-[10px] uppercase tracking-wide text-text-primary/30">
+        <span className="ml-auto text-eyebrow text-text-primary/30">
           {team.fifa_code}
         </span>
       )}

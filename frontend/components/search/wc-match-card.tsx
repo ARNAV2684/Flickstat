@@ -33,7 +33,7 @@ export function WcMatchCard({ match: m }: { match: WcFixtureRow }) {
       {/* status / kickoff */}
       {showScore ? (
         <span
-          className={`font-mono text-[10px] uppercase tracking-wide w-[88px] shrink-0 ${
+          className={`text-eyebrow w-[88px] shrink-0 ${
             live ? "text-emerald-300" : "text-text-primary/25"
           }`}
         >
@@ -43,33 +43,33 @@ export function WcMatchCard({ match: m }: { match: WcFixtureRow }) {
         <KickoffTime
           iso={m.kickoff_utc}
           compact
-          className="font-mono text-[10px] text-text-primary/30 w-[88px] shrink-0 whitespace-nowrap"
+          className="text-stat-xs text-text-primary/30 w-[88px] shrink-0 whitespace-normal"
         />
       )}
 
       {/* Home */}
       <div className="flex-1 flex items-center justify-end gap-1.5 min-w-0">
-        <span className="text-[12px] font-semibold text-text-primary/70 truncate">
+        <span className="text-label-small text-text-primary/70 truncate">
           {side(m.home_country, m.home_slot_label)}
         </span>
         <Badge url={m.home_badge} colour={m.home_colour} />
       </div>
 
       {/* Score / vs */}
-      <div className="font-mono text-[13px] font-black w-[46px] text-center shrink-0 tracking-wider whitespace-nowrap">
+      <div className="w-[46px] text-center shrink-0 whitespace-nowrap">
         {showScore ? (
-          <span className="text-text-primary/70">
+          <span className="text-stat-small text-text-primary/70">
             {m.home_score ?? 0}-{m.away_score ?? 0}
           </span>
         ) : (
-          <span className="text-text-primary/25 uppercase">vs</span>
+          <span className="text-text-primary/25 text-eyebrow">vs</span>
         )}
       </div>
 
       {/* Away */}
       <div className="flex-1 flex items-center gap-1.5 min-w-0">
         <Badge url={m.away_badge} colour={m.away_colour} />
-        <span className="text-[12px] font-semibold text-text-primary/70 truncate">
+        <span className="text-label-small text-text-primary/70 truncate">
           {side(m.away_country, m.away_slot_label)}
         </span>
       </div>
