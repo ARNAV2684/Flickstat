@@ -885,10 +885,7 @@ WCAG ratios, computed:
 
 ## 12. Typography
 
-> **A new type system is defined but not yet adopted (December 2026).** The
-> sixteen presets in [the typography system](#the-typography-system) below are
-> the target. Everything after that subsection describes what the product
-> ships *today*, which is still Geist and Geist Mono.
+> See the [migration tracker](scripts/audit-tailwind.md) for progress across the frontend.
 
 ### The typography system
 
@@ -948,17 +945,14 @@ Sizes are px, written in the CSS as rem.
   pitch markers, shirt numbers, heatmap and pass-network labels, W/D/L chips,
   and the wordmark keep their own sizing.
 
-**Phase 1 state.** No production component uses the presets yet. Space
-Grotesk and DM Sans load with `preload: false`, so nobody downloads them until
-text uses them. Turn the preload on when the first production component
-adopts them. Generic families are on interim names: `font-grotesk` (Space
+**Font loading.** The root layout preloads DM Sans for interface text and Space Grotesk for display headings. Generic families are on interim names: `font-grotesk` (Space
 Grotesk) and `font-body` (DM Sans). `font-display` and a DM Sans `font-sans`
 would restyle live text today: `font-display` already sits, as a no-op, on
 the "Standout Players" heading in `components/wc/wc-standout-grades-client.tsx`,
 and `font-sans` is the site default. The specimen page is `/dev/typography`,
 which runs in dev only and returns 404 in production.
 
-### What ships today
+### Typography before migration
 
 | Role | Typeface | Notes |
 |---|---|---|
