@@ -11,7 +11,7 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
 
   return (
     <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06]">
-      <p className="text-text-muted text-xs uppercase tracking-wider mb-4 text-center">
+      <p className="text-text-muted text-eyebrow mb-4 text-center">
         {card.stat} &middot; Head to Head
       </p>
       <div className="flex items-center justify-between">
@@ -29,17 +29,17 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
               className="w-12 h-12 rounded-full object-cover bg-bg-elevated dark:bg-greys-700"
             />
           )}
-          <p className="text-text-primary text-xs font-medium text-center">
+          <p className="text-text-primary text-label-small text-center">
             {card.playerA.name}
           </p>
           <p
-            className={`text-2xl font-bold tabular-nums ${aWins ? "text-text-primary" : "text-text-secondary"}`}
+            className={`text-stat-medium ${aWins ? "text-text-primary" : "text-text-secondary"}`}
           >
             {card.valueA}
           </p>
         </Link>
 
-        <span className="text-text-muted text-sm font-medium">vs</span>
+        <span className="text-text-muted text-label-medium">vs</span>
 
         {/* Player B */}
         <Link
@@ -55,11 +55,11 @@ export function HeadToHead({ card }: { card: HeadToHeadCard }) {
               className="w-12 h-12 rounded-full object-cover bg-bg-elevated dark:bg-greys-700"
             />
           )}
-          <p className="text-text-primary text-xs font-medium text-center">
+          <p className="text-text-primary text-label-small text-center">
             {card.playerB.name}
           </p>
           <p
-            className={`text-2xl font-bold tabular-nums ${bWins ? "text-text-primary" : "text-text-secondary"}`}
+            className={`text-stat-medium ${bWins ? "text-text-primary" : "text-text-secondary"}`}
           >
             {card.valueB}
           </p>

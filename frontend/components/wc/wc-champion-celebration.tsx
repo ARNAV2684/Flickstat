@@ -194,13 +194,13 @@ export function WcChampionCelebration({ champion }: { champion: WcChampion }) {
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+                  <p className="text-eyebrow text-text-primary/35">
                     World Cup 2026 Final
                   </p>
-                  <p className="mt-0.5 text-[16px] font-black leading-tight text-text-primary/95">
+                  <p className="mt-0.5 text-title-small text-text-primary/95">
                     {champion.countryName} are champions
                   </p>
-                  <p className="mt-1 text-[12px] leading-snug text-text-primary/50">
+                  <p className="mt-1 text-body-small text-text-primary/50">
                     Beat {champion.runnerUpName} {champion.scoreLine}
                     {champion.decidedBy !== "regulation" ? " in extra time" : ""} ·{" "}
                     {champion.titleCount === 1

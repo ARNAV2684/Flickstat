@@ -33,10 +33,10 @@ export default function LoginPage({
               priority
             />
           </Link>
-          <h1 className="text-[22px] font-semibold text-text-primary">
+          <h1 className="text-title-large text-text-primary">
             Sign in to FlickStat
           </h1>
-          <p className="mt-2 text-[14px] text-text-primary/55">
+          <p className="mt-2 text-body-medium text-text-primary/55">
             Make your pre-match predictions and climb the leaderboard.
           </p>
         </div>

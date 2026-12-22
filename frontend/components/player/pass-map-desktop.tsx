@@ -33,8 +33,6 @@ import { ScrollFade } from "@/components/ui/scroll-fade";
    Selecting never covers the pitch: details land in the right rail.
    ═══════════════════════════════════════════════════════════ */
 
-const outfit = { fontFamily: "var(--font-outfit)" };
-
 export function PassMapDesktop(props: PassMapCardProps) {
   const m = usePassMapModel({ ...props, variant: "desktop" });
   const { accent } = m;
@@ -95,12 +93,12 @@ export function PassMapDesktop(props: PassMapCardProps) {
       <div className="px-[18px] pt-4 pb-3.5 border-b border-white/[0.05] flex flex-wrap items-end gap-x-5 gap-y-3">
         <div className="flex flex-col gap-[3px] min-w-0">
           <span
-            className="text-[17px] font-extrabold leading-[1.1] text-white/[0.92] truncate"
-            style={outfit}
+            className="text-title-small text-white/[0.92] truncate"
+           
           >
             {props.playerName}
           </span>
-          <span className="text-[11px] leading-none text-white/35" style={outfit}>
+          <span className="text-body-small text-white/35">
             Pass map · {m.meta}
           </span>
         </div>
@@ -108,10 +106,10 @@ export function PassMapDesktop(props: PassMapCardProps) {
         <div className="flex gap-5 justify-between">
           {m.stats.map((h) => (
             <div key={h.k} className="flex flex-col items-end gap-[3px]">
-              <span className="font-mono font-black text-[19px] leading-none text-white/[0.88] tabular-nums">
+              <span className="text-stat-small text-white/[0.88]">
                 {h.v}
               </span>
-              <span className="font-mono text-[10px] tracking-[1.2px] uppercase text-white/30">
+              <span className="text-eyebrow text-white/30">
                 {h.k}
               </span>
             </div>
@@ -133,15 +131,15 @@ export function PassMapDesktop(props: PassMapCardProps) {
               >
                 {/* Label and count share a baseline — centred boxes left the
                     10px mono digits riding above the 12px label. The label's
-                    15px line keeps the pill the height it was. */}
+                    16px line sets the pill's height. */}
                 <span
-                  className="text-[12px] font-semibold leading-[15px] whitespace-nowrap"
-                  style={{ ...outfit, color: on ? "#fff" : "rgba(255,255,255,0.4)" }}
+                  className="text-label-small whitespace-nowrap"
+                  style={{ color: on ? "#fff" : "rgba(255,255,255,0.4)" }}
                 >
                   {f.label}
                 </span>
                 <span
-                  className="font-mono text-[10px] font-extrabold leading-none"
+                  className="text-eyebrow"
                   style={{ color: on ? KEY_COL : "rgba(255,255,255,0.25)" }}
                 >
                   {f.n}
@@ -206,14 +204,14 @@ export function PassMapDesktop(props: PassMapCardProps) {
                       </span>
                     ) : null}
                     <span
-                      className="text-[12px] font-semibold leading-none whitespace-nowrap"
-                      style={{ ...outfit, color: on ? "#fff" : "rgba(255,255,255,0.6)" }}
+                      className="text-label-small whitespace-nowrap"
+                      style={{ color: on ? "#fff" : "rgba(255,255,255,0.6)" }}
                     >
                       {o.label}
                     </span>
                     {o.venue && <VenueIcon venue={o.venue} on={on} size={16} />}
                     <span
-                      className="font-mono text-[10px] whitespace-nowrap"
+                      className="text-eyebrow whitespace-nowrap"
                       style={{ color: on ? KEY_COL : "rgba(255,255,255,0.3)" }}
                     >
                       {o.sub}
@@ -332,7 +330,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
 
           {/* ── Mode bar ── */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
-            <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-white/35 flex-1 basis-[200px] min-w-0">
+            <span className="text-eyebrow text-white/35 flex-1 basis-[200px] min-w-0">
               {modeLabel}
             </span>
 
@@ -352,7 +350,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
                 />
               </span>
               <span
-                className="font-mono text-[9px] font-bold tracking-[1.2px] uppercase whitespace-nowrap"
+                className="text-eyebrow whitespace-nowrap"
                 style={{ color: m.zonesOn ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.4)" }}
               >
                 Zones {m.zonesOn ? "on" : "off"}
@@ -367,13 +365,13 @@ export function PassMapDesktop(props: PassMapCardProps) {
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={KEY_COL} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                   <path d="m15 18-6-6 6-6" />
                 </svg>
-                <span className="text-[10.5px] font-semibold leading-none text-white whitespace-nowrap" style={outfit}>
+                <span className="text-label-small text-white whitespace-nowrap">
                   Back to flow
                 </span>
               </button>
             )}
 
-            <span className="font-mono text-[12px] tracking-[1.2px] uppercase text-white/25 whitespace-nowrap">
+            <span className="text-eyebrow text-white/25 whitespace-nowrap">
               Attack ▸
             </span>
           </div>
@@ -413,25 +411,25 @@ export function PassMapDesktop(props: PassMapCardProps) {
                     : "rgba(255,255,255,0.15)",
                 }}
               />
-              <span className="text-[13px] font-extrabold leading-none text-white/90" style={outfit}>
+              <span className="text-label-medium text-white/90">
                 {m.selTitle}
               </span>
               <div className="flex-1" />
               {m.selected && (
-                <span className="font-mono text-[10px] text-white/40">
+                <span className="text-stat-xs text-white/40">
                   {m.selected.raw.minute}&apos;
                 </span>
               )}
             </div>
 
-            <span className="text-[11px] leading-[1.4] text-white/40" style={outfit}>
+            <span className="text-body-small text-white/40">
               {m.selected ? m.selFixture : selPrompt}
             </span>
 
             {m.selected && (
               <>
                 <div className="flex items-center gap-2 px-2.5 py-2 rounded-lg" style={{ background: "rgba(0,0,0,0.25)" }}>
-                  <span className="text-[11px] font-semibold leading-[1.2] text-white/75" style={outfit}>
+                  <span className="text-label-small text-white/75">
                     {m.selected.from}
                   </span>
                   <span
@@ -442,19 +440,19 @@ export function PassMapDesktop(props: PassMapCardProps) {
                   >
                     →
                   </span>
-                  <span className="text-[11px] font-semibold leading-[1.2] text-white/75" style={outfit}>
+                  <span className="text-label-small text-white/75">
                     {m.selected.to}
                   </span>
                 </div>
 
                 {m.selReceiver && (
                   <div className="flex items-baseline justify-between gap-3 px-0.5">
-                    <span className="font-mono text-[10px] tracking-[1px] uppercase text-white/[0.28] whitespace-nowrap">
+                    <span className="text-eyebrow text-white/[0.28] whitespace-nowrap">
                       Received by
                     </span>
                     <span
-                      className="min-w-0 truncate text-[12px] font-bold leading-none text-white/90"
-                      style={outfit}
+                      className="min-w-0 truncate text-label-small text-white/90"
+                     
                       title={m.selReceiver}
                     >
                       {m.selReceiver}
@@ -465,10 +463,10 @@ export function PassMapDesktop(props: PassMapCardProps) {
                 <div className="grid grid-cols-2 gap-x-3.5 gap-y-2">
                   {m.selRows.map((r) => (
                     <div key={r.k} className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono text-[9px] tracking-[1px] uppercase text-white/[0.28]">
+                      <span className="text-eyebrow text-white/[0.28]">
                         {r.k}
                       </span>
-                      <span className="text-[12px] font-semibold leading-none" style={{ ...outfit, color: r.fg }}>
+                      <span className="text-label-small" style={{ color: r.fg }}>
                         {r.v}
                       </span>
                     </div>
@@ -485,7 +483,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
                       <path d="m15 18-6-6 6-6" />
                     </svg>
                   </button>
-                  <span className="font-mono text-[10px] text-white/40 min-w-[44px] text-center">
+                  <span className="text-stat-xs text-white/40 min-w-[44px] text-center">
                     {m.navIndex + 1} / {m.shown.length}
                   </span>
                   <button
@@ -506,10 +504,10 @@ export function PassMapDesktop(props: PassMapCardProps) {
           {m.inZone && m.zoneInfo && (
             <div className="flex flex-col gap-3 min-w-0">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono text-[9.5px] font-bold tracking-[2px] uppercase text-white/30">
+                <span className="text-eyebrow text-white/30">
                   From {m.zoneInfo.name}
                 </span>
-                <span className="font-mono text-[10px] text-white/45 whitespace-nowrap">
+                <span className="text-stat-xs text-white/45 whitespace-nowrap">
                   {m.zoneInfo.summary}
                 </span>
               </div>
@@ -531,9 +529,8 @@ export function PassMapDesktop(props: PassMapCardProps) {
                       }}
                     >
                       <span
-                        className="text-[20px] font-extrabold leading-none"
+                        className="text-stat-medium"
                         style={{
-                          ...outfit,
                           color: on ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.28)",
                         }}
                       >
@@ -542,8 +539,8 @@ export function PassMapDesktop(props: PassMapCardProps) {
                       <span className="flex items-center gap-[5px] min-w-0">
                         <span className="w-1.5 h-1.5 rounded-full flex-none" style={{ background: col }} />
                         <span
-                          className="text-[10px] font-semibold leading-none truncate"
-                          style={{ ...outfit, color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
+                          className="text-label-small truncate"
+                          style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}
                         >
                           {label}
                         </span>
@@ -555,15 +552,15 @@ export function PassMapDesktop(props: PassMapCardProps) {
 
               {m.zoneInfo.dest.length > 0 && (
                 <div className="flex flex-col gap-1.5 pt-3 border-t border-white/[0.05]">
-                  <span className="font-mono text-[9.5px] font-bold tracking-[2px] uppercase text-white/30">
+                  <span className="text-eyebrow text-white/30">
                     Mostly to
                   </span>
                   {m.zoneInfo.dest.map((d) => (
                     <div key={d.name} className="flex items-baseline justify-between gap-2.5">
-                      <span className="text-[11.5px] font-semibold leading-[1.3] text-white/80" style={outfit}>
+                      <span className="text-label-small text-white/80">
                         {d.name}
                       </span>
-                      <span className="font-mono text-[10.5px] font-bold" style={{ color: accent }}>
+                      <span className="text-stat-xs" style={{ color: accent }}>
                         {d.pct}
                       </span>
                     </div>
@@ -577,7 +574,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
           {!m.inZone && (
             <>
               <div className="flex flex-col gap-2.5">
-                <span className="font-mono text-[9.5px] font-bold tracking-[2px] uppercase text-white/30">
+                <span className="text-eyebrow text-white/30">
                   Pass direction
                 </span>
                 <div className="flex h-2 rounded-lg overflow-hidden gap-0.5">
@@ -592,10 +589,10 @@ export function PassMapDesktop(props: PassMapCardProps) {
                 <div className="flex justify-between gap-2">
                   {m.dirSplit.map((d) => (
                     <div key={d.k} className="flex flex-col gap-[3px]">
-                      <span className="font-mono font-extrabold text-[13px] text-white/85 tabular-nums">
+                      <span className="text-stat-small text-white/85">
                         {d.v}
                       </span>
-                      <span className="font-mono text-[8.5px] tracking-[1px] uppercase text-white/30">
+                      <span className="text-eyebrow text-white/30">
                         {d.k}
                       </span>
                     </div>
@@ -604,14 +601,14 @@ export function PassMapDesktop(props: PassMapCardProps) {
               </div>
 
               <div className="flex flex-col gap-[9px] pt-3 border-t border-white/[0.05]">
-                <span className="font-mono text-[9.5px] font-bold tracking-[2px] uppercase text-white/30">
+                <span className="text-eyebrow text-white/30">
                   Reading the flow
                 </span>
                 <div className="flex items-center gap-2.5">
                   <svg width="34" height="14" viewBox="0 0 34 14" className="flex-none">
                     <polygon points="2,6.5 28,3 28,11 2,7.5" fill={accent} />
                   </svg>
-                  <span className="text-[11px] leading-[1.3] text-white/50" style={outfit}>
+                  <span className="text-body-small text-white/50">
                     Direction of passes from that zone
                   </span>
                 </div>
@@ -620,7 +617,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
                     <polygon points="2,6.5 16,5.5 16,8.5 2,7.5" fill={accent} />
                     <polygon points="18,6.5 32,1 32,13 18,7.5" fill={accent} />
                   </svg>
-                  <span className="text-[11px] leading-[1.3] text-white/50" style={outfit}>
+                  <span className="text-body-small text-white/50">
                     Thicker = more passes
                   </span>
                 </div>
@@ -629,7 +626,7 @@ export function PassMapDesktop(props: PassMapCardProps) {
                     <polygon points="2,6.5 16,3.5 16,10.5 2,7.5" fill={accent} opacity="0.35" />
                     <polygon points="18,6.5 32,3.5 32,10.5 18,7.5" fill={accent} />
                   </svg>
-                  <span className="text-[11px] leading-[1.3] text-white/50" style={outfit}>
+                  <span className="text-body-small text-white/50">
                     Fainter = less accurate
                   </span>
                 </div>

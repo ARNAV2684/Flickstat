@@ -36,7 +36,7 @@ export function FplDeadlineCard({
       aria-label="Before the deadline"
       className="flex flex-col gap-3 rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
     >
-      <h2 className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <h2 className="text-eyebrow text-text-primary/55">
         Before the deadline
       </h2>
 
@@ -64,13 +64,13 @@ export function FplDeadlineCard({
                     className={`size-2 shrink-0 rounded-full ${out ? "bg-result-loss" : "bg-result-draw"}`}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-text-primary/90">
+                    <span className="block truncate text-label-medium text-text-primary/90">
                       {f.name}{" "}
-                      <span className="font-normal text-text-primary/70">
+                      <span className="text-body-medium text-text-primary/70">
                         {out ? "is out" : "is a doubt"}
                       </span>
                     </span>
-                    <span className="block truncate text-[12px] text-text-primary/60">
+                    <span className="block truncate text-body-small text-text-primary/60">
                       {f.flag.text === "Out" || f.flag.text === "Doubt"
                         ? f.flag.label
                         : `${f.flag.text} chance of playing`}
@@ -91,10 +91,10 @@ export function FplDeadlineCard({
         className="rounded-[10px] bg-text-primary/[0.04] px-3 py-2"
         title="Money in the bank, available for transfers"
       >
-        <span className="block font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        <span className="block text-eyebrow text-text-primary/55">
           Bank
         </span>
-        <span className="mt-1 block font-mono text-[17px] font-semibold leading-none tabular-nums text-text-primary/90">
+        <span className="mt-1 block text-stat-small text-text-primary/90">
           £{bank.toFixed(1)}m
         </span>
       </div>

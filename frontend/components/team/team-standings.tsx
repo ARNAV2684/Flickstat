@@ -90,13 +90,13 @@ export function TeamStandings({
       {/* Header */}
       <div className="flex flex-col gap-3.5 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Standings · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             League table
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             {competitionName}
             {progress ? ` · ${progress}` : ""} · tap a club for its form
           </span>
@@ -114,7 +114,7 @@ export function TeamStandings({
                   setOpen(null);
                 }}
                 aria-pressed={on}
-                className={`flex-1 whitespace-nowrap rounded-full px-3 py-[7px] text-[11px] font-semibold transition-colors @min-[560px]:flex-none ${
+                className={`flex-1 whitespace-nowrap rounded-full px-3 py-[7px] text-label-small transition-colors @min-[560px]:flex-none ${
                   on ? "bg-white/10 text-white" : "text-white/45 hover:text-white/70"
                 }`}
               >
@@ -140,13 +140,13 @@ export function TeamStandings({
       {/* Column heads */}
       <div className="flex items-center gap-2 border-b border-white/[0.04] px-[10px] py-2 @min-[560px]:px-[14px]">
         <span className="w-[22px] shrink-0" />
-        <span className="min-w-0 flex-1 font-mono text-[9px] uppercase tracking-[0.18em] text-white/25">
+        <span className="min-w-0 flex-1 text-eyebrow text-white/25">
           Club
         </span>
         {columns.map((c) => (
           <span
             key={c.key}
-            className={`${NUM_W} shrink-0 text-right font-mono text-[9px] uppercase tracking-[0.1em] text-white/25 ${
+            className={`${NUM_W} shrink-0 text-right text-eyebrow text-white/25 ${
               c.narrow ? "" : "hidden @min-[560px]:block"
             }`}
           >
@@ -155,7 +155,7 @@ export function TeamStandings({
         ))}
         {view === "form" && (
           <span
-            className={`${FORM_W} shrink-0 text-right font-mono text-[9px] uppercase tracking-[0.1em] text-white/25`}
+            className={`${FORM_W} shrink-0 text-right text-eyebrow text-white/25`}
           >
             Last 5
           </span>
@@ -189,13 +189,13 @@ export function TeamStandings({
                 className="h-[7px] w-[7px] rounded-full"
                 style={{ background: ZONE_COLOUR[l.zone] }}
               />
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-white/35">
+              <span className="text-eyebrow text-white/35">
                 {l.label}
               </span>
             </span>
           ))}
         </div>
-        <p className="text-[10.5px] leading-snug text-white/30">
+        <p className="text-body-small text-white/30">
           Fifth is a Champions League place only when the league takes one of
           UEFA&apos;s two performance spots, as England and Spain both did for
           2026/27. That is settled in May.
@@ -342,7 +342,7 @@ function Row({
         />
 
         <span
-          className={`w-[22px] shrink-0 pl-[7px] font-mono text-[11px] font-bold tabular-nums ${
+          className={`w-[22px] shrink-0 pl-[7px] text-stat-xs ${
             row.isFocus ? "text-white/80" : "text-white/40"
           }`}
         >
@@ -352,7 +352,7 @@ function Row({
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <Crest name={row.name} badge={row.badge} colour={row.colour} />
           <span
-            className={`min-w-0 truncate text-[13px] font-semibold ${
+            className={`min-w-0 truncate text-label-medium ${
               row.isFocus ? "text-white" : "text-white/80"
             }`}
           >
@@ -363,14 +363,14 @@ function Row({
         {columns.map((c) => (
           <span
             key={c.key}
-            className={`${NUM_W} shrink-0 text-right font-mono tabular-nums ${
+            className={`${NUM_W} shrink-0 text-right text-stat-xs ${
               c.narrow ? "" : "hidden @min-[560px]:block"
             } ${
               c.key === "pts"
-                ? "text-[12.5px] font-black text-white"
+                ? "font-bold text-white"
                 : c.key === "gd" && row.gd < 0
-                  ? "text-[11.5px] text-[rgba(242,119,108,0.85)]"
-                  : "text-[11.5px] text-white/55"
+                  ? "text-[rgba(242,119,108,0.85)]"
+                  : "text-white/55"
             }`}
           >
             {cellValue(row, c.key)}
@@ -382,7 +382,7 @@ function Row({
             {row.form.length > 0 ? (
               row.form.map((r, i) => <FormChip key={i} letter={r} size={16} />)
             ) : (
-              <span className="font-mono text-[10px] text-white/20">no form</span>
+              <span className="text-stat-xs text-white/20">no form</span>
             )}
           </span>
         )}
@@ -422,7 +422,7 @@ function Expansion({
             className="flex min-w-0 flex-[1_1_90px] flex-col items-center gap-1.5 overflow-hidden rounded-[7px] bg-black/30 px-1.5 py-2.5"
           >
             <span
-              className={`whitespace-nowrap font-mono text-[14px] font-black ${
+              className={`whitespace-nowrap text-stat-small ${
                 t.accent ? "text-[#3D8BE8]" : "text-white/85"
               }`}
             >
@@ -430,7 +430,7 @@ function Expansion({
             </span>
             {/* Wraps rather than truncates: "Gap to FC Barcelona" is the
                 whole point of the tile, and "Gap to FC Ba..." is not. */}
-            <span className="max-w-full text-balance text-center font-mono text-[9px] uppercase leading-tight tracking-[0.1em] text-white/35">
+            <span className="max-w-full text-balance text-center text-eyebrow text-white/35">
               {t.label}
             </span>
           </div>
@@ -439,7 +439,7 @@ function Expansion({
 
       {row.form.length > 0 && (
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+          <span className="text-eyebrow text-white/30">
             Last {row.form.length} · oldest to newest
           </span>
           <span className="flex gap-[4px]">
@@ -452,7 +452,7 @@ function Expansion({
 
       <Link
         href={row.href}
-        className="flex items-center gap-2 self-start rounded-full border border-white/[0.08] bg-white/[0.04] py-1.5 pl-1.5 pr-3 font-mono text-[10px] uppercase tracking-[0.12em] text-white/75 transition-colors hover:border-white/20 hover:text-white"
+        className="flex items-center gap-2 self-start rounded-full border border-white/[0.08] bg-white/[0.04] py-1.5 pl-1.5 pr-3 text-eyebrow text-white/75 transition-colors hover:border-white/20 hover:text-white"
       >
         <Crest name={row.name} badge={row.badge} colour={row.colour} />
         View {row.name}

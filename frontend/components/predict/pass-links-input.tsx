@@ -45,7 +45,7 @@ export function PassLinksInput({
 
   if (!haveLineups) {
     return (
-      <p className="rounded-lg border border-dashed border-text-primary/[0.08] bg-text-primary/[0.01] p-3 text-[12px] text-text-primary/45">
+      <p className="rounded-lg border border-dashed border-text-primary/[0.08] bg-text-primary/[0.01] p-3 text-body-small text-text-primary/45">
         The starting XIs aren&apos;t announced yet. This opens once lineups drop
         (about an hour before kickoff).
       </p>
@@ -54,7 +54,7 @@ export function PassLinksInput({
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-[12px] text-text-primary/50">
+      <p className="text-body-small text-text-primary/50">
         Tap two players to draw a passing link — pick up to {MAX_PAIRS} per team.
       </p>
       <TeamPitch
@@ -126,16 +126,16 @@ function TeamPitch({
       />
 
       <div className="relative mb-2 flex items-center justify-between">
-        <span className="text-[13px] font-semibold" style={{ color: c }}>
+        <span className="text-label-medium" style={{ color: c }}>
           {team.name}
         </span>
         <div className="flex items-center gap-2">
           {team.formation && (
-            <span className="rounded-full border border-text-primary/[0.08] bg-text-primary/[0.02] px-2 py-0.5 font-mono text-[10px] tracking-wider text-text-primary/45">
+            <span className="rounded-full border border-text-primary/[0.08] bg-text-primary/[0.02] px-2 py-0.5 text-stat-xs text-text-primary/45">
               {team.formation}
             </span>
           )}
-          <span className="font-mono text-[11px] text-text-primary/40">{pairs.length}/{MAX_PAIRS}</span>
+          <span className="text-stat-xs text-text-primary/40">{pairs.length}/{MAX_PAIRS}</span>
         </div>
       </div>
 
@@ -203,7 +203,7 @@ function TeamPitch({
       {/* picked pairs as removable chips */}
       <div className="relative mt-2 flex flex-wrap gap-1.5">
         {pairs.length === 0 ? (
-          <span className="text-[12px] text-text-primary/35">
+          <span className="text-body-small text-text-primary/35">
             {armedName ? `${surname(armedName)} selected — tap a partner` : "No links picked yet"}
           </span>
         ) : (
@@ -212,7 +212,7 @@ function TeamPitch({
               key={i}
               type="button"
               onClick={() => removePair(pr)}
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] text-text-primary/75 transition hover:border-red-400/40 hover:text-red-300"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-label-small text-text-primary/75 transition hover:border-red-400/40 hover:text-red-300"
               style={{ borderColor: `${c}44`, background: `${c}12` }}
             >
               {surname(pr[0])} <span style={{ color: c }}>↔</span> {surname(pr[1])}

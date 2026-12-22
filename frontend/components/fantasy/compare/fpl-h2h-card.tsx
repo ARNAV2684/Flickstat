@@ -155,10 +155,10 @@ function Face({ row, align }: { row: FplCandidate; align: "left" | "right" }) {
         />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[14px] font-bold leading-tight text-text-primary">
+        <span className="block truncate text-label-medium text-text-primary">
           {row.web_name}
         </span>
-        <span className="block truncate font-mono text-[12px] tabular-nums text-text-primary/60">
+        <span className="block truncate text-stat-xs text-text-primary/60">
           {row.club_short} · {money(row.price)}
         </span>
       </span>
@@ -181,23 +181,23 @@ function CandidateTags({
   return (
     <div className="flex flex-wrap justify-end gap-1.5">
       {over <= 0 ? (
-        <span className="rounded-full bg-result-win/10 px-2 py-0.5 font-mono text-[12px] font-bold text-emerald-700 dark:text-result-win">
+        <span className="rounded-full bg-result-win/10 px-2 py-0.5 text-stat-xs text-emerald-700 dark:text-result-win">
           In budget
         </span>
       ) : (
-        <span className="rounded-full bg-text-primary/[0.06] px-2 py-0.5 font-mono text-[12px] font-bold tabular-nums text-text-primary/75">
+        <span className="rounded-full bg-text-primary/[0.06] px-2 py-0.5 text-stat-xs text-text-primary/75">
           Needs +{money(over)}
         </span>
       )}
       {candidate.isClubBlocked && (
-        <span className="rounded-full bg-result-loss/15 px-2 py-0.5 font-mono text-[12px] font-bold text-red-700 dark:text-result-loss">
+        <span className="rounded-full bg-result-loss/15 px-2 py-0.5 text-stat-xs text-red-700 dark:text-result-loss">
           Would be 4th {candidate.club_short}
         </span>
       )}
       {flag && (
         <span
           title={candidate.news ?? flag.label}
-          className={`rounded-full px-2 py-0.5 font-mono text-[12px] font-bold text-greys-950 ${
+          className={`rounded-full px-2 py-0.5 text-stat-xs text-greys-950 ${
             flag.level === "out" ? "bg-result-loss" : "bg-result-draw"
           }`}
         >
@@ -269,7 +269,7 @@ export function FplH2hCard({
         <Face row={outgoing} align="left" />
         <span
           aria-hidden="true"
-          className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/40"
+          className="text-eyebrow text-text-primary/40"
         >
           vs
         </span>
@@ -281,14 +281,14 @@ export function FplH2hCard({
       <dl className="flex flex-col gap-2.5 border-t border-text-primary/[0.06] pt-3">
         {rows.map(({ m, a, b, win, widths }) => (
           <div key={m.key} className="flex flex-col gap-1">
-            <dt className="text-center text-[12px] text-text-primary/60">
+            <dt className="text-center text-body-small text-text-primary/60">
               {m.label}
             </dt>
             <dd className="grid grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem] items-center gap-1.5">
               <span
-                className={`font-mono text-[13px] tabular-nums ${
+                className={`text-stat-xs ${
                   win === "left"
-                    ? "font-bold text-text-primary"
+                    ? "text-text-primary"
                     : "text-text-primary/55"
                 }`}
               >
@@ -317,9 +317,9 @@ export function FplH2hCard({
                 />
               </span>
               <span
-                className={`text-right font-mono text-[13px] tabular-nums ${
+                className={`text-right text-stat-xs ${
                   win === "right"
-                    ? "font-bold text-text-primary"
+                    ? "text-text-primary"
                     : "text-text-primary/55"
                 }`}
               >
@@ -332,12 +332,12 @@ export function FplH2hCard({
         ))}
       </dl>
 
-      <p className="border-t border-text-primary/[0.06] pt-3 text-center text-[13px] text-text-primary/80">
-        <span className="font-semibold text-text-primary">
+      <p className="border-t border-text-primary/[0.06] pt-3 text-center text-body-medium text-text-primary/80">
+        <span className="text-label-medium text-text-primary">
           {candidate.web_name}
         </span>{" "}
         is ahead on{" "}
-        <span className="font-mono font-bold tabular-nums">
+        <span className="text-stat-small">
           {ahead} of {counted}
         </span>{" "}
         · {priceText}
@@ -348,7 +348,7 @@ export function FplH2hCard({
           {compareHref ? (
             <Link
               href={compareHref}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border border-orange-200 bg-orange-50 px-3 py-2.5 text-[13px] font-semibold text-orange-500 transition-colors duration-150 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
+              className="flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border border-orange-200 bg-orange-50 px-3 py-2.5 text-label-medium text-orange-500 transition-colors duration-150 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
             >
               See full comparison
             </Link>
@@ -356,7 +356,7 @@ export function FplH2hCard({
             <span
               aria-disabled="true"
               title="We don't hold a full profile for one of these two players, so there is no full comparison."
-              className="flex min-h-11 cursor-not-allowed items-center justify-center rounded-[10px] border border-text-primary/[0.08] px-3 py-2.5 text-[13px] font-semibold text-text-primary/40"
+              className="flex min-h-11 cursor-not-allowed items-center justify-center rounded-[10px] border border-text-primary/[0.08] px-3 py-2.5 text-label-medium text-text-primary/40"
             >
               No full comparison
             </span>
@@ -370,7 +370,7 @@ export function FplH2hCard({
                 ? `Next candidate (${position.index} of ${position.total})`
                 : "Next candidate"
             }
-            className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-[10px] border border-text-primary/10 bg-text-primary/[0.03] px-3 py-2.5 text-[13px] font-semibold text-text-primary/80 transition-colors duration-150 hover:bg-text-primary/[0.08] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-[10px] border border-text-primary/10 bg-text-primary/[0.03] px-3 py-2.5 text-label-medium text-text-primary/80 transition-colors duration-150 hover:bg-text-primary/[0.08] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
           >
             Next candidate
             <ChevronRight aria-hidden="true" className="size-4" />
@@ -378,7 +378,7 @@ export function FplH2hCard({
         </div>
         <div className="flex items-center justify-between gap-2">
           {position ? (
-            <span className="font-mono text-[12px] tabular-nums text-text-primary/50">
+            <span className="text-stat-xs text-text-primary/50">
               {position.index} of {position.total}
             </span>
           ) : (
@@ -388,7 +388,7 @@ export function FplH2hCard({
             href={FPL_TRANSFERS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-text-primary/60 underline lg:min-h-0 decoration-text-primary/25 underline-offset-2 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+            className="inline-flex min-h-11 items-center gap-1 text-label-small text-text-primary/60 underline lg:min-h-0 decoration-text-primary/25 underline-offset-2 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
           >
             Transfer in FPL
             <ArrowUpRight aria-hidden="true" className="size-3.5" />

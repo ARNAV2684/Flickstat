@@ -200,7 +200,7 @@ export function RadarChart({
 
   return (
     <div className="lg:max-w-md">
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Player Radar
       </h2>
       <div
@@ -213,8 +213,8 @@ export function RadarChart({
         {/* Header */}
         <div className="flex justify-between items-start mb-2">
           <div>
-            <p className="text-[#e8e8e8] text-[15px] font-medium">{playerName}</p>
-            <p className="text-white/20 text-xs mt-0.5">
+            <p className="text-[#e8e8e8] text-title-xs">{playerName}</p>
+            <p className="text-white/20 text-body-small mt-0.5">
               {seasonLabel} · vs {compareLabel} · {compareCount} players
             </p>
           </div>
@@ -226,7 +226,7 @@ export function RadarChart({
             <button
               key={p.key}
               onClick={() => setProfile(p.key)}
-              className={`px-2.5 py-1 rounded-full text-[12px] font-mono font-semibold uppercase tracking-wide transition-all ${
+              className={`px-2.5 py-1 rounded-full text-eyebrow transition-all ${
                 profile === p.key
                   ? "text-white/80"
                   : "bg-white/[0.03] text-white/25 hover:text-white/40"
@@ -405,7 +405,7 @@ export function RadarChart({
                 opacity="0.85"
               />
             </svg>
-            <p className="text-[12px] leading-snug text-white/40 text-pretty">
+            <p className="text-body-small text-white/40 text-pretty">
               The median {positionCategory.toLowerCase()}, on this same
               all-outfield scale
             </p>
@@ -413,7 +413,7 @@ export function RadarChart({
         )}
 
         {/* Percentile legend */}
-        <p className="text-center text-[10px] font-mono text-white/45 uppercase tracking-widest mt-2">
+        <p className="text-center text-eyebrow text-white/45 mt-2">
           Percentile Rank · Per 90 · {competitionLabel}
         </p>
       </div>

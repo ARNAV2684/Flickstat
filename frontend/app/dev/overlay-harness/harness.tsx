@@ -29,7 +29,7 @@ function useScrollY(): number {
 
 function Check({ children }: { children: React.ReactNode }) {
   return (
-    <li className="text-[13px] leading-relaxed text-text-primary/60">
+    <li className="text-body-medium text-text-primary/60">
       {children}
     </li>
   );
@@ -48,7 +48,7 @@ function DemoButton({
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-[44px] cursor-pointer rounded-[10px] border px-4 py-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
+      className={`min-h-[44px] cursor-pointer rounded-[10px] border px-4 py-2.5 text-label-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none ${
         tone === "accent"
           ? "border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/[0.08] text-orange-500 hover:bg-orange-100 dark:hover:bg-orange-500/[0.14]"
           : "border-text-primary/[0.08] text-text-primary/60 hover:border-text-primary/[0.16] hover:text-text-primary/90"
@@ -72,10 +72,10 @@ export function OverlayHarness() {
 
   return (
     <div className="mx-auto w-full max-w-lg px-4 py-8 md:max-w-3xl md:px-8">
-      <h1 className="text-[21px] font-black tracking-tight text-text-primary/90">
+      <h1 className="text-title-large text-text-primary/90">
         Overlay harness
       </h1>
-      <p className="mt-1 text-[13px] text-text-primary/50">
+      <p className="mt-1 text-body-medium text-text-primary/50">
         Phase 1 of the mobile fantasy flow. Dev-only route.
       </p>
 
@@ -88,10 +88,10 @@ export function OverlayHarness() {
           ["open panels", `${Number(sheetOpen) + Number(drawerOpen)}`],
         ].map(([label, value]) => (
           <div key={label}>
-            <dt className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+            <dt className="text-eyebrow text-text-primary/35">
               {label}
             </dt>
-            <dd className="mt-1 font-mono text-[15px] font-semibold tabular-nums text-text-primary/90">
+            <dd className="mt-1 text-stat-small text-text-primary/90">
               {value}
             </dd>
           </div>
@@ -107,7 +107,7 @@ export function OverlayHarness() {
         </DemoButton>
       </div>
 
-      <h2 className="mt-8 text-[15px] font-semibold text-text-primary/90">
+      <h2 className="mt-8 text-title-xs text-text-primary/90">
         What to check, on a real phone
       </h2>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5">
@@ -154,7 +154,7 @@ export function OverlayHarness() {
         {Array.from({ length: 40 }, (_, i) => (
           <p
             key={i}
-            className="rounded-[10px] border border-text-primary/[0.05] px-4 py-3 text-[13px] text-text-primary/40"
+            className="rounded-[10px] border border-text-primary/[0.05] px-4 py-3 text-body-medium text-text-primary/40"
           >
             Filler row {i + 1} — scroll past me, then open a panel.
           </p>
@@ -177,10 +177,10 @@ export function OverlayHarness() {
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-          <h2 className="text-[16px] font-semibold text-text-primary">
+          <h2 className="text-title-xs text-text-primary">
             Bottom sheet (layer 0)
           </h2>
-          <p className="mt-1 text-[13px] text-text-primary/50">
+          <p className="mt-1 text-body-medium text-text-primary/50">
             Scrolls internally. The page behind must not.
           </p>
 
@@ -197,7 +197,7 @@ export function OverlayHarness() {
             {Array.from({ length: 15 }, (_, i) => (
               <p
                 key={i}
-                className="rounded-[8px] bg-text-primary/[0.02] px-3 py-2 text-[12.5px] text-text-primary/40"
+                className="rounded-[8px] bg-text-primary/[0.02] px-3 py-2 text-body-small text-text-primary/40"
               >
                 Sheet content {i + 1}
               </p>
@@ -223,13 +223,13 @@ export function OverlayHarness() {
           >
             <span aria-hidden="true">←</span>
           </button>
-          <h2 className="text-[15px] font-semibold text-text-primary">
+          <h2 className="text-title-xs text-text-primary">
             Drawer (layer 1)
           </h2>
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
-          <p className="text-[13px] text-text-primary/50">
+          <p className="text-body-medium text-text-primary/50">
             Closing this returns to the sheet, still open, with the page still
             locked.
           </p>
@@ -241,7 +241,7 @@ export function OverlayHarness() {
             {Array.from({ length: 25 }, (_, i) => (
               <p
                 key={i}
-                className="rounded-[8px] bg-text-primary/[0.02] px-3 py-2 text-[12.5px] text-text-primary/40"
+                className="rounded-[8px] bg-text-primary/[0.02] px-3 py-2 text-body-small text-text-primary/40"
               >
                 Drawer content {i + 1}
               </p>

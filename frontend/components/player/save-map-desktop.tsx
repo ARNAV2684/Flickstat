@@ -39,12 +39,12 @@ export function SaveMapDesktop(props: SaveMapModelInput & { playerName: string }
       >
         <div className="flex flex-col gap-[3px] min-w-0">
           <span
-            className="text-[17px] font-extrabold leading-tight truncate"
+            className="text-title-small truncate"
             style={{ color: "rgba(var(--fs-ink-rgb),0.92)" }}
           >
             {props.playerName}
           </span>
-          <span className="text-[12px] truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
+          <span className="text-body-small truncate" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
             Save map · {meta}
           </span>
         </div>
@@ -56,28 +56,28 @@ export function SaveMapDesktop(props: SaveMapModelInput & { playerName: string }
           style={{ background: `${accent}12`, border: `1px solid ${accent}38` }}
           title={summary.preventedTitle}
         >
-          <span className="font-mono font-black text-[22px] leading-none tabular-nums" style={{ color: accent }}>
+          <span className="text-stat-medium" style={{ color: accent }}>
             {summary.saves}
           </span>
-          <span className="text-[12px]" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
+          <span className="text-body-small" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
             {summary.saveWord}
           </span>
           <span
-            className="font-mono font-black text-[22px] leading-none tabular-nums"
+            className="text-stat-medium"
             style={{ color: "rgba(var(--fs-ink-rgb),0.9)" }}
           >
             {summary.faced}
           </span>
-          <span className="text-[12px]" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
+          <span className="text-body-small" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
             on target · {summary.savePct}%
           </span>
           <span
-            className="font-mono font-extrabold text-[12px] tabular-nums"
+            className="text-stat-xs"
             style={{ color: summary.preventedColour }}
           >
             {summary.preventedLabel}
           </span>
-          <span className="text-[12px]" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
+          <span className="text-body-small" style={{ color: "rgba(var(--fs-ink-rgb),0.45)" }}>
             vs {summary.preventedBase}
           </span>
         </div>
@@ -86,13 +86,13 @@ export function SaveMapDesktop(props: SaveMapModelInput & { playerName: string }
           {summary.headStats.map((h) => (
             <div key={h.k} className="flex flex-col items-end gap-[3px]">
               <span
-                className="font-mono font-black text-[19px] leading-none tabular-nums"
+                className="text-stat-small"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.85)" }}
               >
                 {h.v}
               </span>
               <span
-                className="font-mono text-[10px] uppercase tracking-[0.12em] whitespace-nowrap"
+                className="text-eyebrow whitespace-nowrap"
                 style={{ color: "rgba(var(--fs-ink-rgb),0.3)" }}
               >
                 {h.k}
@@ -138,7 +138,7 @@ export function SaveMapDesktop(props: SaveMapModelInput & { playerName: string }
 
           <div className="flex flex-col gap-2">
             <span
-              className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
+              className="text-eyebrow"
               style={{ color: "rgba(var(--fs-ink-rgb),0.3)" }}
             >
               Shots faced by zone · saved/faced
@@ -168,7 +168,7 @@ export function SaveMapDesktop(props: SaveMapModelInput & { playerName: string }
         )}
 
         {list.length === 0 && (
-          <span className="text-[12px] shrink-0" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
+          <span className="text-body-small shrink-0" style={{ color: "rgba(var(--fs-ink-rgb),0.35)" }}>
             No shots faced in this selection
           </span>
         )}

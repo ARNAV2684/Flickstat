@@ -132,10 +132,29 @@
   --radius-badge: 8px;
   --radius-pill: 999px;
 
-  /* Fonts — Outfit (headings/body) + Geist Mono (data labels) */
+  /* Fonts. Every family is loaded with next/font in app/layout.tsx, which
+     puts its CSS variable on <html>.
+       font-sans     Geist — the site default (<html>, body)
+       font-mono     Geist Mono — data, and the typography system's data face
+       font-grotesk  Space Grotesk — the typography system's display face
+       font-body     DM Sans — the typography system's body face
+     Outfit (--font-outfit) is still read by three components through var();
+     it has no utility and should not get one.
+
+     font-grotesk and font-body are interim names. The system is meant to end
+     as font-display / font-sans / font-mono, but both of those would restyle
+     production text today: font-sans is the site default, and `font-display`
+     already sits — currently a no-op — on the "Standout Players" heading in
+     components/wc/wc-standout-grades-client.tsx. Rename these once that
+     heading is migrated and the default face moves to DM Sans.
+
+     The typography presets themselves (text-h1 … text-eyebrow) name their
+     families directly, so they do not depend on any of these mappings. */
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono), "SF Mono", "Fira Code", "Cascadia Code", monospace;
   --font-heading: var(--font-sans);
+  --font-grotesk: var(--font-space-grotesk), sans-serif;
+  --font-body: var(--font-dm-sans), sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -183,6 +202,249 @@
     opacity: 0;
     }
   }
+}
+
+/* ==========================================================
+   FLICKSTAT TYPOGRAPHY SYSTEM
+
+   Display: Space Grotesk
+   Body: DM Sans
+   Data: Geist Mono
+
+   Sixteen presets. Each one sets family, size, line height, weight and
+   tracking, so one class is the whole recipe: `text-h1`, not
+   `font-x text-2xl leading-y font-bold tracking-z`. Colour, spacing and
+   layout are deliberately left to the caller.
+
+   - Mobile first. A preset with a desktop size switches at `md` (768px)
+     by itself; there are no separate mobile class names.
+   - Overriding one property is safe in any class order. Tailwind emits
+     single-property utilities (font-bold, tracking-tight, leading-none,
+     font-mono, normal-case, …) after these presets, so
+     `font-bold text-stat-xs` and `text-stat-xs font-bold` are both bold.
+   - Variants work as usual: `text-title-small md:text-title-large`.
+   - cn() knows these names (lib/utils.ts). A colour beside a preset keeps
+     both; a later preset or font size replaces an earlier one. A new preset
+     here must be added to that list too, or cn() will treat it as a colour
+     and drop it beside one.
+   - Families are named directly rather than through font-* theme tokens, so
+     the presets look the same whatever the site default face is.
+   - Not for spatially constrained viz text (SVG/canvas labels, pitch
+     markers, shirt numbers, the wordmark); those keep their own sizing.
+
+   Track preset adoption in scripts/audit-tailwind.md.
+   ========================================================== */
+
+
+/* ----------------------------------------------------------
+   01. DISPLAY TYPOGRAPHY — SPACE GROTESK
+   ---------------------------------------------------------- */
+
+/* Player and team profile names, main page headings. 24/30 → 32/36 */
+@utility text-h1 {
+  font-family: var(--font-space-grotesk), sans-serif;
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+
+  @variant md {
+    font-size: 2rem;
+    line-height: 2.25rem;
+  }
+}
+
+/* Large card titles, match-header team names, secondary page headings.
+   20/26 → 24/30 */
+@utility text-title-large {
+  font-family: var(--font-space-grotesk), sans-serif;
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+
+  @variant md {
+    font-size: 1.5rem;
+    line-height: 1.875rem;
+  }
+}
+
+/* Major section headings: shot map, results and fixtures, match stats.
+   18/24 → 20/26 */
+@utility text-title-medium {
+  font-family: var(--font-space-grotesk), sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+
+  @variant md {
+    font-size: 1.25rem;
+    line-height: 1.625rem;
+  }
+}
+
+/* Top-performer names, secondary card titles, smaller section headings.
+   16/22 → 18/24 */
+@utility text-title-small {
+  font-family: var(--font-space-grotesk), sans-serif;
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+
+  @variant md {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+}
+
+/* Compact card titles, comparison headings, prominent team names. 16/22 */
+@utility text-title-xs {
+  font-family: var(--font-space-grotesk), sans-serif;
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+
+/* ----------------------------------------------------------
+   02. BODY AND INTERFACE TYPOGRAPHY — DM SANS
+   One size at every breakpoint.
+   ---------------------------------------------------------- */
+
+/* Biographies, long-form explanations, analytical summaries. 16/24 */
+@utility text-body-large {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 0em;
+}
+
+/* General body text; nationality, position, age and height. 14/20 */
+@utility text-body-medium {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0em;
+}
+
+/* Secondary info: club under a player name, metadata, tooltips, captions.
+   12/18 */
+@utility text-body-small {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 400;
+  letter-spacing: 0em;
+}
+
+/* Navigation, primary buttons, names in lists and table rows, main tabs.
+   14/20 */
+@utility text-label-medium {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Filter buttons, compact tabs, legends, match-stat descriptions,
+   secondary buttons. 12/16 */
+@utility text-label-small {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0em;
+}
+
+
+/* ----------------------------------------------------------
+   03. STATISTICAL TYPOGRAPHY — GEIST MONO
+   Every numeric preset sets tabular-nums, so columns of figures line up.
+   ---------------------------------------------------------- */
+
+/* Main match score, hero grades, the one big number on a page.
+   40/40 → 56/56 */
+@utility text-stat-hero {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 2.5rem;
+  line-height: 2.5rem;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+
+  @variant md {
+    font-size: 3.5rem;
+    line-height: 3.5rem;
+  }
+}
+
+/* League position, headline goals / assists / xG. 26/30 → 32/36 */
+@utility text-stat-large {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 1.625rem;
+  line-height: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+
+  @variant md {
+    font-size: 2rem;
+    line-height: 2.25rem;
+  }
+}
+
+/* Key-number and stat cards, shot-map totals, points scored / conceded.
+   22/26 → 24/28 */
+@utility text-stat-medium {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 1.375rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+
+  @variant md {
+    font-size: 1.5rem;
+    line-height: 1.75rem;
+  }
+}
+
+/* Grades, match-stat values, percentiles, xG / xA, possession. 16/20 */
+@utility text-stat-small {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 1rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Standings numbers, appearances, compact tables, event minutes, chart
+   axes. 12/16 */
+@utility text-stat-xs {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Section identifiers, competition names, metric and card labels. The only
+   preset that uppercases. 10/14 */
+@utility text-eyebrow {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 /* The click ripple is decorative — suppress it for reduced-motion users.

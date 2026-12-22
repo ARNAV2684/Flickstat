@@ -104,16 +104,16 @@ export function FplGwForm({
               key={gw.round}
               className={`relative flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${TILE[tier]}`}
             >
-              <span className="font-mono text-[11px] font-semibold leading-none opacity-70">
+              <span className="text-stat-xs leading-none opacity-70">
                 GW{gw.round}
               </span>
               {tier === "pending" ? (
                 // Not a score: the sweep has not brought this round in yet.
-                <span aria-hidden="true" className="mt-1.5 font-mono text-[12px] leading-none">
+                <span aria-hidden="true" className="mt-1.5 text-stat-xs leading-none">
                   pending
                 </span>
               ) : (
-                <span className="mt-1 font-mono text-[20px] font-bold leading-none tabular-nums">
+                <span className="mt-1 text-stat-medium leading-none">
                   {tier === "dnp" ? "–" : gw.totalPoints}
                 </span>
               )}
@@ -149,7 +149,7 @@ export function FplGwForm({
         className="-mx-1.5 -mb-1.5 mt-1.5 rounded-[var(--radius-badge)] p-1.5"
       >
         <div className="flex items-baseline justify-between gap-3">
-          <p className="m-0 text-[13px] leading-snug text-text-primary/80">
+          <p className="m-0 text-body-medium text-text-primary/80">
             {c.played === 0 ? (
               "Hasn't played yet this season."
             ) : (
@@ -169,7 +169,7 @@ export function FplGwForm({
             )}
           </p>
           {c.returnRate != null && (
-            <span className="font-mono text-[13px] font-bold tabular-nums text-text-primary/80">
+            <span className="text-stat-small text-text-primary/80">
               {Math.round(c.returnRate * 100)}%
             </span>
           )}
@@ -185,7 +185,7 @@ export function FplGwForm({
         {/* The key. Colour is never the only carrier — the tiles print the
             numbers and the sentence above says the count — but the strip is
             colour alone, so it gets a legend. */}
-        <ul className="mt-2 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 font-mono text-[11px] text-text-primary/50">
+        <ul className="mt-2 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-stat-xs text-text-primary/50">
           <li className="flex items-center gap-1.5">
             <span className={`block size-2 rounded-[2px] ${CELL.haul}`} />
             {HAUL_AT}+

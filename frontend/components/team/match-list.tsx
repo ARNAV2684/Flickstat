@@ -80,7 +80,7 @@ export function MatchList({ matches, teamName, teamMatchNames, timelineLabel }: 
 
   return (
     <div ref={containerRef} className="space-y-1">
-      <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-4">
+      <p className="text-eyebrow text-text-primary/45 mb-4">
         {timelineLabel ?? "Premier League · 2025/26 Timeline"}
       </p>
 
@@ -108,7 +108,7 @@ export function MatchList({ matches, teamName, teamMatchNames, timelineLabel }: 
               {isFocus && !isUpcoming && idx < allMatches.length - 1 && (
                 <div className="py-4 flex items-center gap-4 opacity-50">
                   <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-text-primary/5 to-transparent" />
-                  <span className="font-mono text-[9px] font-black text-text-primary/20 tracking-[4px] uppercase">
+                  <span className="text-eyebrow text-text-primary/20">
                     Upcoming Fixtures
                   </span>
                   <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-text-primary/5 to-transparent" />
@@ -143,7 +143,7 @@ function MatchRow({
           "29 Aug 20:00" does not fit. Row height is set by the 20px badges,
           not this cell, so a row that gains a second line does not stand out
           from the 2025/26 rows that have no kickoff recorded. */}
-      <span className="font-mono text-[9px] text-text-primary/20 w-[60px] shrink-0 flex flex-col leading-[1.15]">
+      <span className="text-eyebrow text-text-primary/20 w-[60px] shrink-0 flex flex-col leading-[1.15]">
         <KickoffStamp
           matchDate={match.match_date}
           kickoffUtc={match.kickoff_utc}
@@ -161,7 +161,7 @@ function MatchRow({
           pins both crests to a fixed distance from the centre and lets the
           names grow outward instead. */}
       <div className="flex items-center gap-1.5 min-w-0 flex-1 justify-end">
-        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] text-right line-clamp-2">
+        <span className="text-body-small leading-[1.15] text-text-primary/50 max-w-[110px] text-right line-clamp-2">
           {homeName}
         </span>
         {match.home_badge && (
@@ -178,11 +178,11 @@ function MatchRow({
       {/* Score */}
       <div className="w-[52px] text-center shrink-0">
         {played ? (
-          <span className="font-mono font-bold text-[11px] text-text-primary/70 whitespace-nowrap">
+          <span className="text-stat-xs text-text-primary/70 whitespace-nowrap">
             {match.home_score} - {match.away_score}
           </span>
         ) : (
-          <span className="font-mono text-[10px] text-text-primary/20">vs</span>
+          <span className="text-stat-xs text-text-primary/20">vs</span>
         )}
       </div>
 
@@ -197,7 +197,7 @@ function MatchRow({
             className="w-[20px] h-[20px] shrink-0 object-contain"
           />
         )}
-        <span className="text-[10px] leading-[1.15] text-text-primary/50 max-w-[110px] line-clamp-2">
+        <span className="text-body-small leading-[1.15] text-text-primary/50 max-w-[110px] line-clamp-2">
           {awayName}
         </span>
       </div>

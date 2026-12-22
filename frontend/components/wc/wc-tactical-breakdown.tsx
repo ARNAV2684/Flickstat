@@ -46,7 +46,7 @@ export async function WcTacticalBreakdown({
 
   return (
     <section className="space-y-6">
-      <p className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/40">
+      <p className="text-eyebrow text-text-primary/40">
         Tactical preview
       </p>
 

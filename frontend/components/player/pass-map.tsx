@@ -544,7 +544,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Pass Map
       </h2>
       <div
@@ -554,10 +554,10 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
         {/* ── Header ── */}
         <div className="flex justify-between items-start mb-3">
           <div>
-            <p className="text-[#e8e8e8] text-[15px] font-medium">
+            <p className="text-[#e8e8e8] text-title-xs">
               {playerName}
             </p>
-            <p className="text-white/20 text-xs mt-0.5">
+            <p className="text-white/20 text-body-small mt-0.5">
               {subtitleText}
               {/* {!isCornerView && activeFilter !== "key" && showCornerTab && (
                 <span className="text-white/15"> · excl. corners</span>
@@ -566,39 +566,39 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
           </div>
           <div className="flex gap-4">
             <div className="text-center">
-              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
+              <p className="text-[#e8e8e8] text-stat-small">
                 {totalPasses}
               </p>
-              <p className="text-white/25 text-[12px]">
+              <p className="text-white/25 text-body-small">
                 {isCornerView ? "corners" : "passes"}
               </p>
             </div>
             <div className="text-center">
-              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
+              <p className="text-[#e8e8e8] text-stat-small">
                 {accuracy}%
               </p>
-              <p className="text-white/25 text-[12px]">accuracy</p>
+              <p className="text-white/25 text-body-small">accuracy</p>
             </div>
             {isCornerView ? (
               <div className="text-center">
-                <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
+                <p className="text-[#e8e8e8] text-stat-small">
                   {toBoxCount}
                 </p>
-                <p className="text-white/25 text-[12px]">to box</p>
+                <p className="text-white/25 text-body-small">to box</p>
               </div>
             ) : (
               <div className="text-center">
-                <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
+                <p className="text-[#e8e8e8] text-stat-small">
                   {progressiveCount}
                 </p>
-                <p className="text-white/25 text-[12px]">prog.</p>
+                <p className="text-white/25 text-body-small">prog.</p>
               </div>
             )}
             <div className="text-center">
-              <p className="text-[#e8e8e8] text-lg font-medium tabular-nums">
+              <p className="text-[#e8e8e8] text-stat-small">
                 {keyPassCount}
               </p>
-              <p className="text-white/25 text-[12px]">key</p>
+              <p className="text-white/25 text-body-small">key</p>
             </div>
           </div>
         </div>
@@ -611,12 +611,12 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
                 setT(IDENTITY);
                 setSelectedPass(null);
               }}
-              className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/55 hover:text-white/85 px-2 py-0.5 rounded border border-white/10 hover:border-white/25 transition-colors"
+              className="text-eyebrow text-white/55 hover:text-white/85 px-2 py-0.5 rounded border border-white/10 hover:border-white/25 transition-colors"
             >
               Reset · {transform.scale.toFixed(1)}×
             </button>
           ) : (
-            <span className="font-mono text-[9px] font-medium text-white/25 tracking-wide">
+            <span className="text-eyebrow text-white/25">
               Pinch or Ctrl + scroll to zoom
             </span>
           )}
@@ -909,7 +909,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
                 setActiveFilter(f.key);
                 setSelectedPass(null);
               }}
-              className={`shrink-0 px-3 py-1 rounded-full text-[12px] border transition-all ${
+              className={`shrink-0 px-3 py-1 rounded-full text-label-small border transition-all ${
                 activeFilter === f.key
                   ? "bg-white/[0.07] border-white/20 text-white/70"
                   : "bg-transparent border-white/[0.08] text-white/25"
@@ -923,43 +923,43 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
         {/* ── Info bar (on tap) ── */}
         {selectedPass && (
           <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-[10px] px-3.5 py-2.5">
-            <p className="text-white/80 text-[13px] font-medium mb-1.5">
+            <p className="text-white/80 text-label-medium mb-1.5">
               {isCorner(selectedPass) ? "Corner" : "Pass"} · {selectedPass.minute}&apos;
-              <span className="text-white/35 font-normal ml-1.5">
+              <span className="text-white/35 text-body-medium ml-1.5">
                 {formatMatchLabel(selectedPass.home_team, selectedPass.away_team, selectedPass.match_date, teamName)}
               </span>
             </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">From</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">From</span>
+                <span className="text-white/60 text-label-small">
                   {classifyZone(selectedPass.x, selectedPass.y)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">To</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">To</span>
+                <span className="text-white/60 text-label-small">
                   {classifyZone(selectedPass.end_x, selectedPass.end_y)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Outcome</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">Outcome</span>
+                <span className="text-white/60 text-label-small">
                   {selectedPass.outcome}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/25 text-xs">Minute</span>
-                <span className="text-white/60 text-xs font-medium">
+                <span className="text-white/25 text-body-small">Minute</span>
+                <span className="text-white/60 text-label-small">
                   {selectedPass.minute}&apos;
                 </span>
               </div>
               {selectedPass.is_key_pass && activeFilter !== "key" && (
                 <div className="flex justify-between col-span-2">
-                  <span className="text-white/25 text-xs">Key pass</span>
+                  <span className="text-white/25 text-body-small">Key pass</span>
                   <span
                     style={{ color: colour }}
-                    className="text-xs font-medium"
+                    className="text-label-small"
                   >
                     Yes
                   </span>
@@ -967,10 +967,10 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
               )}
               {selectedPass.is_progressive && activeFilter !== "progressive" && (
                 <div className="flex justify-between col-span-2">
-                  <span className="text-white/25 text-xs">Progressive</span>
+                  <span className="text-white/25 text-body-small">Progressive</span>
                   <span
                     style={{ color: colour }}
-                    className="text-xs font-medium"
+                    className="text-label-small"
                   >
                     Yes
                   </span>
@@ -995,7 +995,7 @@ export function PassMap({ passes, playerName, teamColour, teamName, teams = [], 
             card bottom). pr-14 reserves right-edge space for the button
             on the same horizontal row as the indicator, with ~20px
             clearance between the arrow and the button. */}
-        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-[12px] pr-14">
+        <div className="flex items-center justify-end mt-8 gap-1.5 text-white/15 text-label-small pr-14">
           <span>Attack</span>
           <div className="flex items-center gap-0.5">
             <div className="w-8 h-[1.5px] bg-white/15" />

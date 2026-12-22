@@ -39,7 +39,7 @@ export function FormationInput({
         const t = side === "home" ? home : away;
         return (
           <div key={side}>
-            <p className="mb-2 text-center text-[12px] font-semibold" style={{ color: t.color }}>
+            <p className="mb-2 text-center text-label-small" style={{ color: t.color }}>
               {t.name}
             </p>
             <FormationSelect
@@ -104,7 +104,7 @@ function FormationSelect({
         aria-label={`${team.name} formation`}
         className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-card)] border border-text-primary/[0.08] bg-text-primary/[0.025] px-4 py-2.5 text-left transition hover:border-text-primary/[0.14] hover:bg-text-primary/[0.04]"
       >
-        <span className="font-mono text-[15px] font-semibold tracking-wide text-text-primary/90">
+        <span className="text-stat-small text-text-primary/90">
           {value}
         </span>
         <svg
@@ -142,12 +142,12 @@ function FormationSelect({
                     ? { background: `${team.color}1f`, color: team.color }
                     : undefined
                 }
-                className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left font-mono text-[14px] tracking-wide transition ${
-                  isActive ? "font-semibold" : "text-white/80 hover:bg-white/[0.06]"
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stat-small transition ${
+                  isActive ? "" : "text-white/80 hover:bg-white/[0.06]"
                 }`}
               >
                 <span>{f}</span>
-                {isActive && <span aria-hidden className="shrink-0 text-[12px]">✓</span>}
+                {isActive && <span aria-hidden className="shrink-0 text-label-small">✓</span>}
               </button>
             );
           })}

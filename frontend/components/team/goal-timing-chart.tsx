@@ -37,28 +37,28 @@ export function GoalTimingChart({ bands, teamName, teamColour, seasonLabel = "20
       />
 
       <div className="relative z-[1] px-5 pt-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
+        <p className="text-eyebrow text-white/35 mb-1.5">
           Goal Timing · {seasonLabel}
         </p>
         <div className="flex justify-between items-start mb-3.5">
           <div>
-            <h3 className="text-lg font-extrabold tracking-tight leading-tight">
+            <h3 className="text-title-small">
               When {teamName.split(" ")[0]}
               <br />
               Score
             </h3>
-            <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
+            <p className="text-body-small text-white/[0.45] mt-0.5">
               Goals per 15-minute band · All competitions
             </p>
           </div>
           <div className="flex gap-3 pt-0.5">
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">{totalFor}</p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Total</p>
+              <p className="text-stat-small">{totalFor}</p>
+              <p className="text-eyebrow text-white/[0.4] mt-0.5">Total</p>
             </div>
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">{peakBand.band}</p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Peak</p>
+              <p className="text-stat-small">{peakBand.band}</p>
+              <p className="text-eyebrow text-white/[0.4] mt-0.5">Peak</p>
             </div>
           </div>
         </div>
@@ -74,7 +74,7 @@ export function GoalTimingChart({ bands, teamName, teamColour, seasonLabel = "20
           const h = (b.goals_for / maxGoals) * 100;
           return (
             <div key={b.band} className="flex-1 flex flex-col items-center gap-1">
-              <span className="font-mono font-bold text-[10px] text-white/65">{b.goals_for}</span>
+              <span className="text-stat-xs text-white/65">{b.goals_for}</span>
               <div
                 className="w-full rounded-t transition-all duration-500"
                 style={{
@@ -84,7 +84,7 @@ export function GoalTimingChart({ bands, teamName, teamColour, seasonLabel = "20
                   boxShadow: isPeak ? `0 0 16px ${colour}44` : "none",
                 }}
               />
-              <span className="font-mono font-semibold text-[8.5px] text-white/40 tracking-wider mt-1">
+              <span className="text-stat-xs text-white/40 mt-1">
                 {b.band}
               </span>
             </div>

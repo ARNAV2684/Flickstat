@@ -119,13 +119,13 @@ export function TeamChanceCreation({
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Chance creation · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             {teamName}
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             Where key passes come from · {competitionName}
           </span>
         </div>
@@ -160,7 +160,7 @@ export function TeamChanceCreation({
                   setPicked(null);
                 }}
                 aria-pressed={on}
-                className={`whitespace-nowrap rounded-full border px-3 py-[7px] text-[11px] font-semibold transition-colors ${
+                className={`whitespace-nowrap rounded-full border px-3 py-[7px] text-label-small transition-colors ${
                   on
                     ? "border-white/[0.16] bg-white/[0.08] text-white"
                     : "border-white/[0.06] text-white/55 hover:border-white/[0.18]"
@@ -189,7 +189,7 @@ export function TeamChanceCreation({
                   setPicked(null);
                 }}
                 aria-pressed={on}
-                className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-[11px] font-semibold transition-colors ${
+                className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-label-small transition-colors ${
                   on ? "bg-white/10 text-white" : "text-white/45 hover:text-white/70"
                 }`}
               >
@@ -220,7 +220,7 @@ export function TeamChanceCreation({
 
           {/* Channel split */}
           <div className="flex flex-col gap-1.5">
-            <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-white/30">
+            <span className="text-eyebrow text-white/30">
               Channel split · tap to isolate
             </span>
             <div className="flex gap-[3px]">
@@ -243,10 +243,10 @@ export function TeamChanceCreation({
                     }}
                     className="flex min-w-[62px] flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-left transition-colors"
                   >
-                    <span className="font-mono text-[15px] font-black leading-none text-white">
+                    <span className="text-stat-small text-white">
                       {l.pct}%
                     </span>
-                    <span className="whitespace-nowrap text-[10.5px] font-medium text-white/50">
+                    <span className="whitespace-nowrap text-body-small text-white/50">
                       {l.label}
                     </span>
                   </button>
@@ -267,27 +267,27 @@ export function TeamChanceCreation({
               }}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-bold leading-none text-white">
+                <span className="text-label-medium text-white">
                   {picked.c !== null ? data.creators[picked.c] : "Unknown"}
                 </span>
-                <span className="font-mono text-[11px] font-extrabold text-white/60">
+                <span className="text-stat-xs text-white/60">
                   {picked.minute}&apos;
                 </span>
                 <span className="flex-1" />
                 {picked.outcome && (
-                  <span className="rounded-[5px] bg-black/40 px-[7px] py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-white/70">
+                  <span className="rounded-[5px] bg-black/40 px-[7px] py-1 text-eyebrow text-white/70">
                     {OUTCOME_LABEL[picked.outcome]}
                   </span>
                 )}
               </div>
-              <span className="text-[11.5px] leading-[1.4] text-white/60">
+              <span className="text-body-small text-white/60">
                 {situationLabel(picked.situation)} · {matchLabel(data, picked)} ·{" "}
                 {COL_LABEL[colOf(picked)]}
                 {picked.xg !== null && ` · ${picked.xg.toFixed(2)} xG`}
               </span>
               <Link
                 href={`/match/${data.matches[picked.m]?.match_slug ?? ""}`}
-                className="self-start font-mono text-[9.5px] uppercase tracking-[0.12em] text-orange-500 hover:underline"
+                className="self-start text-eyebrow text-orange-500 hover:underline"
               >
                 Match story
               </Link>
@@ -296,7 +296,7 @@ export function TeamChanceCreation({
 
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2">
-              <span className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.15em] text-white/35">
+              <span className="min-w-0 truncate text-eyebrow text-white/35">
                 {title}
               </span>
               <span className="flex-1" />
@@ -304,7 +304,7 @@ export function TeamChanceCreation({
                 <button
                   type="button"
                   onClick={reset}
-                  className="text-[11px] font-semibold"
+                  className="text-label-small"
                   style={{ color: teamColour }}
                 >
                   Reset
@@ -312,10 +312,10 @@ export function TeamChanceCreation({
               )}
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="font-mono text-[32px] font-black leading-none text-white">
+              <span className="text-stat-large text-white">
                 {summary.count}
               </span>
-              <span className="text-[12px] font-medium text-white/50">
+              <span className="text-body-small text-white/50">
                 chances ·{" "}
                 {seasonTotal > 0
                   ? Math.round((summary.count / seasonTotal) * 100)
@@ -344,7 +344,7 @@ export function TeamChanceCreation({
 
           {creators.length > 0 && (
             <div className="flex flex-col gap-1 border-t border-white/[0.05] pt-3">
-              <span className="pb-1 font-mono text-[9px] uppercase tracking-[0.15em] text-white/30">
+              <span className="pb-1 text-eyebrow text-white/30">
                 Creators · tap to filter
               </span>
               {creators.map((c, i) => {
@@ -361,18 +361,18 @@ export function TeamChanceCreation({
                     style={{ background: on ? `${teamColour}29` : undefined }}
                     className="flex items-center gap-2.5 rounded-md px-2 py-[7px] text-left transition-colors hover:bg-white/[0.04]"
                   >
-                    <span className="w-3 font-mono text-[10px] text-white/30">
+                    <span className="w-3 text-stat-xs text-white/30">
                       {i + 1}
                     </span>
                     <span
-                      className={`flex-1 truncate text-[12px] font-semibold ${
+                      className={`flex-1 truncate text-label-small ${
                         on ? "text-white" : "text-white/75"
                       }`}
                     >
                       {c.name}
                     </span>
                     <span
-                      className={`font-mono text-[12px] font-extrabold ${
+                      className={`text-stat-xs ${
                         on ? "text-white" : "text-white/75"
                       }`}
                     >
@@ -384,7 +384,7 @@ export function TeamChanceCreation({
             </div>
           )}
 
-          <p className="text-[10.5px] leading-[1.4] text-white/35">
+          <p className="text-body-small text-white/35">
             Tap a zone or a channel to narrow it down, or switch to Chances to
             see each one on the pitch.
           </p>
@@ -406,12 +406,12 @@ function Stat({
   return (
     <div className="flex flex-col items-end gap-[5px]">
       <span
-        className="font-mono text-[18px] font-black leading-none"
+        className="text-stat-small"
         style={{ color: colour ?? "#fff" }}
       >
         {value}
       </span>
-      <span className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="whitespace-nowrap text-eyebrow text-white/35">
         {label}
       </span>
     </div>
@@ -421,10 +421,10 @@ function Stat({
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg bg-black/30 p-2.5">
-      <span className="truncate font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="truncate text-eyebrow text-white/35">
         {label}
       </span>
-      <span className="font-mono text-[18px] font-black leading-none text-white">
+      <span className="text-stat-small text-white">
         {value}
       </span>
     </div>
@@ -571,7 +571,7 @@ function Pitch({
             </span>
           ))}
 
-      <span className="pointer-events-none absolute right-2.5 top-2.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-white/25">
+      <span className="pointer-events-none absolute right-2.5 top-2.5 text-eyebrow text-white/25">
         Attack &#9650;
       </span>
     </div>

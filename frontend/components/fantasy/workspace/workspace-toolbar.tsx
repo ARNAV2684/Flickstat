@@ -32,7 +32,7 @@ export interface ClubOption {
 }
 
 const SEGMENT =
-  "min-h-11 flex-1 cursor-pointer lg:min-h-0 px-3 py-1.5 text-center font-mono text-[12px] font-bold tracking-[0.06em] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
+  "min-h-11 flex-1 cursor-pointer lg:min-h-0 px-3 py-1.5 text-center text-label-small transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none";
 
 export function FplWorkspaceToolbar({
   query,
@@ -78,7 +78,7 @@ export function FplWorkspaceToolbar({
             onChange={(e) => onQuery(e.target.value)}
             placeholder={`Search ${positionPlural} or clubs`}
             autoComplete="off"
-            className="h-11 w-full rounded-[10px] lg:h-10 border border-text-primary/10 bg-text-primary/[0.03] pl-9 pr-9 text-[14px] text-text-primary placeholder:text-text-primary/40 focus-visible:border-orange-500/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-orange-500/40 [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-[10px] lg:h-10 border border-text-primary/10 bg-text-primary/[0.03] pl-9 pr-9 text-body-medium text-text-primary placeholder:text-text-primary/40 focus-visible:border-orange-500/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-orange-500/40 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
@@ -96,7 +96,7 @@ export function FplWorkspaceToolbar({
         <div className="flex items-center gap-2">
           <label
             htmlFor={clubId}
-            className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55"
+            className="text-eyebrow text-text-primary/55"
           >
             Team
           </label>
@@ -106,7 +106,7 @@ export function FplWorkspaceToolbar({
             onChange={(e) =>
               onClub(e.target.value === "" ? null : Number(e.target.value))
             }
-            className="h-11 max-w-[220px] cursor-pointer lg:h-10 rounded-[10px] border border-text-primary/10 bg-bg-primary px-3 text-[13px] text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:bg-greys-900"
+            className="h-11 max-w-[220px] cursor-pointer lg:h-10 rounded-[10px] border border-text-primary/10 bg-bg-primary px-3 text-body-medium text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:bg-greys-900"
           >
             <option value="">All clubs</option>
             {clubs.map((c) => (
@@ -124,7 +124,7 @@ export function FplWorkspaceToolbar({
           <FplTermTrigger
             tips={tips}
             term="stretch"
-            className="font-mono text-[11px] font-bold uppercase tracking-[1.5px]"
+            className="text-eyebrow"
           >
             <span id={reachLabelId}>Stretch</span>
           </FplTermTrigger>

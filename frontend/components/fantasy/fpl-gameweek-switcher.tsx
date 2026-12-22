@@ -188,7 +188,7 @@ export function FplGameweekSwitcher({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="menu"
-          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 py-1.5 font-mono text-[15px] font-bold leading-none tracking-tight text-text-primary transition-colors hover:bg-text-primary/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 py-1.5 text-stat-small text-text-primary transition-colors hover:bg-text-primary/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
         >
           <span className="truncate">Gameweek {current}</span>
           <ChevronDown />
@@ -222,7 +222,7 @@ export function FplGameweekSwitcher({
                     key={gw}
                     aria-disabled="true"
                     title={`Gameweek ${gw} hasn't started`}
-                    className="flex h-8 items-center justify-center rounded-[8px] font-mono text-[13px] font-semibold text-text-primary/15"
+                    className="flex h-8 items-center justify-center rounded-[8px] text-stat-xs text-text-primary/15"
                   >
                     {gw}
                   </span>
@@ -237,7 +237,7 @@ export function FplGameweekSwitcher({
                   role="menuitem"
                   onClick={() => setOpen(false)}
                   aria-current={isCurrent ? "true" : undefined}
-                  className={`flex h-8 items-center justify-center rounded-[8px] font-mono text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
+                  className={`flex h-8 items-center justify-center rounded-[8px] text-stat-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
                     isCurrent
                       ? "bg-orange-500 text-greys-950"
                       : "text-text-primary/70 hover:bg-text-primary/[0.06] hover:text-text-primary"

@@ -17,7 +17,7 @@ export function DesktopNavLinks() {
             key={item.label}
             href={item.href}
             data-cursor="wrap"
-            className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors ${
+            className={`px-3.5 py-1.5 rounded-full text-label-medium transition-colors ${
               isActive
                 ? "text-orange-500 bg-orange-50 dark:bg-orange-500/[0.08]"
                 : "text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.04]"

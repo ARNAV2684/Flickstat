@@ -9,10 +9,10 @@ export function DidYouKnow({ card }: { card: DidYouKnowCard }) {
   return (
     <Link href={`/player/${slug}`}>
       <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06] hover:border-text-primary/[0.12] transition-colors">
-        <p className="text-text-muted text-[10px] uppercase tracking-widest font-semibold mb-2">
+        <p className="text-text-muted text-eyebrow mb-2">
           Did you know?
         </p>
-        <p className="text-text-primary text-sm leading-relaxed">
+        <p className="text-text-primary text-body-medium">
           {card.fact}
         </p>
         <div className="flex items-center gap-2 mt-3">
@@ -25,7 +25,7 @@ export function DidYouKnow({ card }: { card: DidYouKnowCard }) {
               className="w-6 h-6 rounded-full object-cover bg-bg-elevated dark:bg-greys-700"
             />
           )}
-          <p className="text-text-muted text-xs">
+          <p className="text-text-muted text-body-small">
             {card.player.team_name ?? card.player.team_name_ws}
           </p>
         </div>

@@ -161,8 +161,8 @@ function StatsStrip({ shots, colour }: { shots: Shot[]; colour: string }) {
     <div className="flex justify-center gap-2 sm:gap-3">
       {items.map(item => (
         <div key={item.l} className="text-center">
-          <p className="text-[13px] sm:text-[15px] font-medium tabular-nums" style={{ color: colour }}>{item.v}</p>
-          <p className="text-white/25 text-[9px] sm:text-[10px]">{item.l}</p>
+          <p className="text-stat-small" style={{ color: colour }}>{item.v}</p>
+          <p className="text-body-small text-white/25">{item.l}</p>
         </div>
       ))}
     </div>
@@ -282,7 +282,7 @@ export function CompareShotMap({
     <div className="space-y-3">
       {/* Header + dropdown */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold">
+        <h2 className="text-eyebrow text-text-muted">
           Shot Map
         </h2>
         <div className="flex items-center gap-2">
@@ -290,7 +290,7 @@ export function CompareShotMap({
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setIsOpponentMenuOpen(!isOpponentMenuOpen)}
-              className="flex items-center gap-2 bg-white/[0.03] border border-white/10 rounded-md py-1.5 pl-2.5 pr-8 text-xs text-white/80 focus:outline-none hover:bg-white/[0.05] transition-colors min-w-[160px]"
+              className="flex items-center gap-2 bg-white/[0.03] border border-white/10 rounded-md py-1.5 pl-2.5 pr-8 text-label-small text-white/80 focus:outline-none hover:bg-white/[0.05] transition-colors min-w-[160px]"
             >
               {opponentFilter === "all" ? (
                 <div className="w-4 h-4 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
@@ -311,7 +311,7 @@ export function CompareShotMap({
               <div className="absolute top-full left-0 mt-1 w-full max-h-[240px] overflow-y-auto bg-[#0b1015] border border-white/10 rounded-md shadow-2xl z-[50] scrollbar-thin scrollbar-thumb-white/10">
                 <button
                   onClick={() => { setOpponentFilter("all"); setIsOpponentMenuOpen(false); }}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-xs transition-colors hover:bg-white/5 ${opponentFilter === "all" ? "bg-white/[0.04] text-white" : "text-white/60"}`}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-label-small transition-colors hover:bg-white/5 ${opponentFilter === "all" ? "bg-white/[0.04] text-white" : "text-white/60"}`}
                 >
                   <div className="w-4 h-4 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
                     <div className="w-1.5 h-1.5 rounded-full bg-white/20" />
@@ -322,7 +322,7 @@ export function CompareShotMap({
                   <button
                     key={opp}
                     onClick={() => { setOpponentFilter(opp); setIsOpponentMenuOpen(false); }}
-                    className={`w-full flex items-center gap-2 px-3 py-2 text-xs transition-colors hover:bg-white/5 ${opponentFilter === opp ? "bg-white/[0.04] text-white" : "text-white/60"}`}
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-label-small transition-colors hover:bg-white/5 ${opponentFilter === opp ? "bg-white/[0.04] text-white" : "text-white/60"}`}
                   >
                     <img src={teamBadges[opp]} alt={opp} className="w-4 h-4 object-contain" onError={e => (e.currentTarget.style.display = "none")} />
                     <span className="truncate">{opp}</span>
@@ -341,7 +341,7 @@ export function CompareShotMap({
             <button
               key={f.key}
               onClick={() => setActiveFilter(f.key)}
-              className={`shrink-0 px-3 py-1 rounded-full text-[11px] border transition-all ${
+              className={`shrink-0 px-3 py-1 rounded-full text-label-small border transition-all ${
                 activeFilter === f.key
                   ? "bg-white/[0.07] border-white/20 text-white/70"
                   : "bg-transparent border-white/[0.08] text-white/25"
@@ -355,12 +355,12 @@ export function CompareShotMap({
         {/* Desktop: side-by-side horizontal */}
         <div className="hidden sm:grid grid-cols-2 gap-6 items-start">
           <div className="space-y-3">
-            <p className="text-center text-xs font-medium text-white/40 uppercase tracking-wider">{playerA.name}</p>
+            <p className="text-center text-eyebrow text-white/40">{playerA.name}</p>
             <StatsStrip shots={oppFilteredA} colour={colourA} />
             <ShotPitch shots={filteredA} goalColour={colourA} />
           </div>
           <div className="space-y-3">
-            <p className="text-center text-xs font-medium text-white/40 uppercase tracking-wider">{playerB.name}</p>
+            <p className="text-center text-eyebrow text-white/40">{playerB.name}</p>
             <StatsStrip shots={oppFilteredB} colour={colourB} />
             <ShotPitch shots={filteredB} goalColour={colourB} />
           </div>
@@ -369,12 +369,12 @@ export function CompareShotMap({
         {/* Mobile: stacked */}
         <div className="flex sm:hidden flex-col gap-6">
           <div className="space-y-3">
-            <p className="text-center text-[10px] font-medium text-white/40 uppercase tracking-wider">{playerA.name}</p>
+            <p className="text-center text-eyebrow text-white/40">{playerA.name}</p>
             <StatsStrip shots={oppFilteredA} colour={colourA} />
             <ShotPitch shots={filteredA} goalColour={colourA} />
           </div>
           <div className="space-y-3">
-            <p className="text-center text-[10px] font-medium text-white/40 uppercase tracking-wider">{playerB.name}</p>
+            <p className="text-center text-eyebrow text-white/40">{playerB.name}</p>
             <StatsStrip shots={oppFilteredB} colour={colourB} />
             <ShotPitch shots={filteredB} goalColour={colourB} />
           </div>
@@ -404,15 +404,15 @@ export function CompareShotMap({
                   <circle cx="6" cy="6" r="3.5" fill={l.colour} opacity="0.5" />
                 )}
               </svg>
-              <span className="text-white/25 text-[10px]">
-                {l.label} <span className="text-white/50 font-medium">{l.count}</span>
+              <span className="text-label-small text-white/25">
+                {l.label} <span className="text-white/50">{l.count}</span>
               </span>
             </div>
           ))}
         </div>
 
         {/* Direction indicator */}
-        <div className="flex items-center justify-end mt-6 gap-1.5 text-white/15 text-[11px] pr-2">
+        <div className="flex items-center justify-end mt-6 gap-1.5 text-eyebrow text-white/15 pr-2">
           <span>Attack</span>
           <div className="flex items-center gap-0.5">
             <div className="w-8 h-[1.5px] bg-white/15" />

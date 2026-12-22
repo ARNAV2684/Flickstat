@@ -23,11 +23,11 @@ export default function LeaderboardPage({ searchParams }: { searchParams: SP }) 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
       <header className="mb-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35">
+        <p className="text-eyebrow text-text-primary/35">
           World Cup 2026 · Predictions
         </p>
-        <h1 className="mt-1 text-[24px] font-bold text-text-primary">Leaderboard</h1>
-        <p className="mt-1 text-[13px] text-text-primary/50">
+        <h1 className="mt-1 text-h1 text-text-primary">Leaderboard</h1>
+        <p className="mt-1 text-body-medium text-text-primary/50">
           Total points across scored matches — overall, by round, or by a single match.
         </p>
       </header>
@@ -70,7 +70,7 @@ function Tabs({ active }: { active: Scope }) {
         <Link
           key={t.key}
           href={t.href}
-          className={`flex-1 rounded-full px-3 py-1.5 text-center text-[13px] font-medium transition ${
+          className={`flex-1 rounded-full px-3 py-1.5 text-center text-label-medium transition ${
             active === t.key
               ? "bg-text-primary/[0.08] text-text-primary"
               : "text-text-primary/55 hover:text-text-primary/80"
@@ -159,7 +159,7 @@ function Pills({
         <Link
           key={it.key}
           href={href(it.key)}
-          className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12.5px] transition ${
+          className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-label-small transition ${
             it.key === activeKey
               ? "border-amber-300/40 bg-amber-300/10 text-amber-200"
               : "border-text-primary/[0.08] bg-text-primary/[0.02] text-text-primary/60 hover:text-text-primary/85"
@@ -175,7 +175,7 @@ function Pills({
 function Table({ rows, showPlayed }: { rows: LeaderboardRow[]; showPlayed: boolean }) {
   return (
     <div className="overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018]">
-      <div className="flex items-center gap-3 border-b border-text-primary/[0.06] px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-primary/35">
+      <div className="flex items-center gap-3 border-b border-text-primary/[0.06] px-4 py-2.5 text-eyebrow text-text-primary/35">
         <span className="w-8">#</span>
         <span className="flex-1">Player</span>
         <span className="w-16 text-right">Acc %</span>
@@ -187,17 +187,17 @@ function Table({ rows, showPlayed }: { rows: LeaderboardRow[]; showPlayed: boole
           key={r.user_id}
           className="flex items-center gap-3 border-b border-text-primary/[0.03] px-4 py-3 last:border-0"
         >
-          <span className="w-8 font-mono text-[14px] font-bold text-text-primary/70">{r.rank}</span>
-          <span className="flex-1 truncate text-[14px] text-text-primary/90">{r.name}</span>
-          <span className="w-16 text-right font-mono text-[13px] text-text-primary/60">
+          <span className="w-8 text-stat-small text-text-primary/70">{r.rank}</span>
+          <span className="flex-1 truncate text-label-medium text-text-primary/90">{r.name}</span>
+          <span className="w-16 text-right text-stat-xs text-text-primary/60">
             {r.tactical_accuracy == null ? "—" : `${r.tactical_accuracy.toFixed(0)}%`}
           </span>
           {showPlayed && (
-            <span className="w-14 text-right font-mono text-[13px] text-text-primary/60">
+            <span className="w-14 text-right text-stat-xs text-text-primary/60">
               {r.matches_played}
             </span>
           )}
-          <span className="w-20 text-right font-mono text-[14px] font-bold text-text-primary">
+          <span className="w-20 text-right text-stat-small text-text-primary">
             {r.total_points.toFixed(0)}
           </span>
         </div>
@@ -208,7 +208,7 @@ function Table({ rows, showPlayed }: { rows: LeaderboardRow[]; showPlayed: boole
 
 function Empty({ msg }: { msg: string }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-6 text-center text-[14px] text-text-primary/55">
+    <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-6 text-center text-body-medium text-text-primary/55">
       {msg}
     </div>
   );

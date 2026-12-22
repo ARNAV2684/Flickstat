@@ -354,11 +354,11 @@ function PassNetworkCard({
       {/* ── Header ── */}
       <div className="px-[18px] pt-[18px] pb-3.5 flex items-start gap-4 border-b border-text-primary/5">
         <div className="flex flex-col gap-[5px] min-w-0 flex-1">
-          <span className="font-mono text-[11px] uppercase tracking-[2px] text-text-primary/35 truncate">
+          <span className="text-eyebrow text-text-primary/35 truncate">
             {hasScore ? `${homeTeam} ${homeScore}–${awayScore} ${awayTeam}` : "Pass Networks · Match Analysis"}
           </span>
-          <span className="text-[18px] font-extrabold leading-[1.1] text-text-primary/90">Passing Connections</span>
-          <span className="text-[12px] leading-[1.3] text-text-primary/40">
+          <span className="text-title-medium text-text-primary/90">Passing Connections</span>
+          <span className="text-body-small text-text-primary/40">
             Average positions · lines show passes between each pair
           </span>
         </div>
@@ -385,14 +385,14 @@ function PassNetworkCard({
                 }`}
               >
                 <TeamCrest badge={t.badge} name={t.name} colour={t.colour} />
-                <span className="text-[12px] font-bold truncate">{t.name}</span>
+                <span className="text-label-small truncate">{t.name}</span>
               </button>
             );
           })}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/35 whitespace-nowrap">
+          <span className="text-eyebrow text-text-primary/35 whitespace-nowrap">
             Min passes
           </span>
           <div className="flex p-[3px] rounded-full bg-text-primary/[0.04] dark:bg-black/35 border border-text-primary/[0.08]">
@@ -405,7 +405,7 @@ function PassNetworkCard({
                   setEdgeKey(null);
                 }}
                 aria-pressed={minIdx === i}
-                className={`px-3 py-[7px] rounded-full text-[12px] font-semibold leading-none whitespace-nowrap transition-colors duration-300 ${
+                className={`px-3 py-[7px] rounded-full text-label-small whitespace-nowrap transition-colors duration-300 ${
                   minIdx === i ? "bg-text-primary/10 text-text-primary" : "text-text-primary/45 hover:text-text-primary/65"
                 }`}
               >
@@ -415,7 +415,7 @@ function PassNetworkCard({
           </div>
         </div>
 
-        <span className="ml-auto font-mono text-[11px] uppercase tracking-[1.2px] text-text-primary/30 whitespace-nowrap">
+        <span className="ml-auto text-eyebrow text-text-primary/30 whitespace-nowrap">
           Tap a player or a pair
         </span>
       </div>
@@ -543,13 +543,14 @@ function PassNetworkCard({
               return (
                 <span
                   key={`lb-${p.player_id}`}
-                  className={`absolute -translate-x-1/2 font-semibold leading-[1.15] whitespace-nowrap pointer-events-none [text-shadow:0_0_3px_var(--pn-pitch),0_0_3px_var(--pn-pitch),0_0_2px_var(--pn-pitch)] transition-opacity duration-300 ${
+                  className={`absolute -translate-x-1/2 text-label-small whitespace-nowrap pointer-events-none [text-shadow:0_0_3px_var(--pn-pitch),0_0_3px_var(--pn-pitch),0_0_2px_var(--pn-pitch)] transition-opacity duration-300 ${
                     isFocus ? "text-text-primary" : "text-text-primary/80"
                   }`}
                   style={{
                     left: `${(l.x / VB_W) * 100}%`,
                     top: `${(l.y / VB_H) * 100}%`,
                     fontSize: labelPx,
+                    lineHeight: 1.15,
                     opacity: isDimmed(p.player_id) ? 0.25 : 1,
                   }}
                 >
@@ -558,7 +559,7 @@ function PassNetworkCard({
               );
             })}
 
-            <span className="absolute right-2.5 bottom-2 font-mono text-[11px] uppercase tracking-[1.2px] text-text-primary/25 pointer-events-none whitespace-nowrap">
+            <span className="absolute right-2.5 bottom-2 text-eyebrow text-text-primary/25 pointer-events-none whitespace-nowrap">
               Attack &#9656;
             </span>
           </div>
@@ -566,11 +567,11 @@ function PassNetworkCard({
           <div className="flex items-center gap-x-3.5 gap-y-1.5 flex-wrap">
             <div className="flex items-center gap-1.5">
               <span className="w-[18px] h-1 rounded-sm" style={{ background: colour }} />
-              <span className="text-[12px] font-medium text-text-primary/50 whitespace-nowrap">Thicker = more passes</span>
+              <span className="text-body-small text-text-primary/50 whitespace-nowrap">Thicker = more passes</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full" style={{ background: colour }} />
-              <span className="text-[12px] font-medium text-text-primary/50 whitespace-nowrap">
+              <span className="text-body-small text-text-primary/50 whitespace-nowrap">
                 Bigger = more passes made
               </span>
             </div>
@@ -589,21 +590,21 @@ function PassNetworkCard({
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m15 18-6-6 6-6" />
                 </svg>
-                <span className="font-mono text-[11px] uppercase tracking-[2px]">All pairs</span>
+                <span className="text-eyebrow">All pairs</span>
               </button>
 
               <div className="flex items-center gap-2.5 min-w-0">
                 <div
-                  className="w-[34px] h-[34px] rounded-full shrink-0 flex items-center justify-center font-mono font-black text-[12px] text-white"
+                  className="w-[34px] h-[34px] rounded-full shrink-0 flex items-center justify-center text-stat-xs text-white"
                   style={{ background: colour }}
                 >
                   {initials(selectedPlayer.name)}
                 </div>
                 <div className="flex flex-col gap-1 min-w-0">
-                  <span className="text-[16px] font-extrabold leading-none text-text-primary truncate">
+                  <span className="text-title-xs text-text-primary truncate">
                     {selectedPlayer.name}
                   </span>
-                  <span className="font-mono text-[11px] uppercase tracking-[1px] text-text-primary/40">
+                  <span className="text-eyebrow text-text-primary/40">
                     {Math.round((selectedPlayer.passes / Math.max(totalPasses, 1)) * 100)}% of team passes
                   </span>
                 </div>
@@ -615,13 +616,13 @@ function PassNetworkCard({
               </div>
 
               <div className="flex flex-col gap-0.5">
-                <div className="grid grid-cols-[minmax(0,1fr)_40px_40px] gap-2 px-2 pb-1.5 font-mono text-[11px] uppercase tracking-[1.2px] text-text-primary/30">
+                <div className="grid grid-cols-[minmax(0,1fr)_40px_40px] gap-2 px-2 pb-1.5 text-eyebrow text-text-primary/30">
                   <span>Top partners</span>
                   <span className="text-right">To</span>
                   <span className="text-right">From</span>
                 </div>
                 {partners.length === 0 && (
-                  <p className="px-2 text-[12px] text-text-primary/40">No regular passing partners.</p>
+                  <p className="px-2 text-body-small text-text-primary/40">No regular passing partners.</p>
                 )}
                 {partners.map((q) => {
                   const partner = byId.get(q.id);
@@ -633,9 +634,9 @@ function PassNetworkCard({
                       onClick={() => setSelected(q.id)}
                       className="grid grid-cols-[minmax(0,1fr)_40px_40px] gap-2 items-center p-2 rounded-md text-left hover:bg-text-primary/[0.04] transition-colors"
                     >
-                      <span className="text-[12px] font-semibold text-text-primary/85 truncate">{displayName(partner)}</span>
-                      <span className="font-mono text-[12px] font-extrabold text-text-primary text-right">{q.to}</span>
-                      <span className="font-mono text-[12px] text-text-primary/50 text-right">{q.from}</span>
+                      <span className="text-label-small text-text-primary/85 truncate">{displayName(partner)}</span>
+                      <span className="text-stat-xs text-text-primary text-right">{q.to}</span>
+                      <span className="text-stat-xs text-text-primary/50 text-right">{q.from}</span>
                     </button>
                   );
                 })}
@@ -643,10 +644,10 @@ function PassNetworkCard({
             </div>
           ) : (
             <div className="flex flex-col gap-1">
-              <span className="font-mono text-[11px] uppercase tracking-[1.5px] text-text-primary/35">
+              <span className="text-eyebrow text-text-primary/35">
                 Strongest pairs · who gives more
               </span>
-              <div className="flex items-center gap-2.5 pt-1 pb-2 text-[12px] text-text-primary/40">
+              <div className="flex items-center gap-2.5 pt-1 pb-2 text-body-small text-text-primary/40">
                 <span className="flex items-center gap-[5px] whitespace-nowrap">
                   <span className="w-3 h-1 rounded-sm" style={{ background: colour }} />
                   left → right
@@ -657,7 +658,7 @@ function PassNetworkCard({
                 </span>
               </div>
               {topPairs.length === 0 && (
-                <p className="text-[12px] text-text-primary/40">No pairs at this threshold.</p>
+                <p className="text-body-small text-text-primary/40">No pairs at this threshold.</p>
               )}
               {topPairs.map((p) => {
                 const on = edgeKey === p.key;
@@ -672,12 +673,12 @@ function PassNetworkCard({
                       on ? "bg-text-primary/5 border-text-primary/[0.14]" : "border-transparent hover:bg-text-primary/[0.04]"
                     }`}
                   >
-                    <span className="text-[12px] font-semibold text-text-primary/90 truncate">
+                    <span className="text-label-small text-text-primary/90 truncate">
                       {displayName(byId.get(p.a)!)}
                     </span>
                     <span className="flex flex-col items-center gap-[5px]">
                       <span
-                        className="flex justify-between gap-1.5 font-mono text-[12px] leading-none whitespace-nowrap"
+                        className="flex justify-between gap-1.5 text-stat-xs whitespace-nowrap"
                         style={{ width: barW, minWidth: "4.75rem" }}
                       >
                         <span style={{ color: colour }}>{p.ab}&nbsp;→</span>
@@ -688,7 +689,7 @@ function PassNetworkCard({
                         <span className={`flex-1 rounded-sm ${reverseBar}`} />
                       </span>
                     </span>
-                    <span className="text-[12px] font-semibold text-text-primary/90 text-right truncate">
+                    <span className="text-label-small text-text-primary/90 text-right truncate">
                       {displayName(byId.get(p.b)!)}
                     </span>
                   </button>
@@ -701,7 +702,7 @@ function PassNetworkCard({
 
       {/* ── Footnote ── pb-12 reserves the strip for the Shareable share button
           (bottom-right) and the export watermark (bottom-left). */}
-      <p className="px-[18px] pb-12 text-[12px] leading-[1.45] text-text-primary/40 text-pretty">
+      <p className="px-[18px] pb-12 text-body-small text-text-primary/40 text-pretty">
         Average positions of players with 5+ passes, attacking left to right. Pair counts are completed passes
         between teammates; only pairs with 2+ passes are included.
       </p>
@@ -722,12 +723,12 @@ function HeaderStat({ value, label, colour }: { value: number; label: string; co
   return (
     <div className="flex flex-col items-end gap-[5px]">
       <span
-        className={`font-mono font-black text-[18px] leading-none ${colour ? "" : "text-text-primary"}`}
+        className={`text-stat-small ${colour ? "" : "text-text-primary"}`}
         style={colour ? { color: colour } : undefined}
       >
         {value}
       </span>
-      <span className="font-mono text-[11px] uppercase tracking-[1px] text-text-primary/35 whitespace-nowrap">
+      <span className="text-eyebrow text-text-primary/35 whitespace-nowrap">
         {label}
       </span>
     </div>
@@ -737,8 +738,8 @@ function HeaderStat({ value, label, colour }: { value: number; label: string; co
 function PanelStat({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-text-primary/[0.04] dark:bg-black/30">
-      <span className="font-mono text-[11px] uppercase tracking-[1px] text-text-primary/35">{label}</span>
-      <span className="font-mono font-black text-[20px] leading-none text-text-primary">{value}</span>
+      <span className="text-eyebrow text-text-primary/35">{label}</span>
+      <span className="text-stat-medium text-text-primary">{value}</span>
     </div>
   );
 }

@@ -127,10 +127,10 @@ export function TopperMostMobile({ slides }: Props) {
             <ChevronButton dir="prev" disabled={atStart} onClick={() => goTo(active - 1)} />
 
             <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5" aria-live="polite">
-              <span className="truncate font-mono text-[12px] font-bold uppercase tracking-[1.6px] text-text-primary/75">
+              <span className="truncate text-eyebrow text-text-primary/75">
                 {slides[active].label}
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-text-primary/35">
+              <span className="text-stat-xs text-text-primary/35">
                 {active + 1} of {count}
               </span>
             </div>

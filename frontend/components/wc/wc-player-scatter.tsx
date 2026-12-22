@@ -676,13 +676,13 @@ export function WcPlayerScatter({ players }: Props) {
 
       {/* ── Header ── */}
       <div className="px-5 pt-5 relative z-[1]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3.5">
+        <p className="text-eyebrow text-text-primary/35 mb-3.5">
           Player Comparison &middot; FIFA World Cup 2026
         </p>
-        <p className="text-[12.5px] text-text-primary/55 font-medium leading-snug mb-1">
+        <p className="text-label-medium text-text-primary/55 mb-1">
           Compare tournament players on any two metrics. Tap a story preset to jump to a narrative, or pick your own axes.
         </p>
-        <p className="font-mono text-[10px] text-text-primary/25 font-medium tracking-[1px] mb-2">
+        <p className="text-eyebrow text-text-primary/25 mb-2">
           {filtered.length} of {players.length} players &middot; min {minMinutes}&apos;
           {teamFilter ? ` · ${teamFilter} only` : ""}
           {positionFilter !== "ALL" ? ` · ${positionFilter}` : ""}
@@ -698,7 +698,7 @@ export function WcPlayerScatter({ players }: Props) {
             <button
               key={preset.label}
               onClick={() => handlePreset(preset)}
-              className="px-2.5 py-1.5 rounded-full text-[9.5px] font-bold uppercase tracking-[1px] border transition-all"
+              className="px-2.5 py-1.5 rounded-full text-eyebrow border transition-all"
               style={{
                 background: isActive ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
                 borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.06)",
@@ -714,11 +714,11 @@ export function WcPlayerScatter({ players }: Props) {
       {/* ── Axis selectors ── */}
       <div className="flex gap-2 px-5 pb-2.5 relative z-10">
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">X Axis</span>
+          <span className="text-eyebrow text-text-primary/45">X Axis</span>
           <select
             value={xKey}
             onChange={(e) => handleAxisChange("x", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
+            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-label-small appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
             style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
           >
             {STAT_OPTIONS.map((o) => (
@@ -727,11 +727,11 @@ export function WcPlayerScatter({ players }: Props) {
           </select>
         </div>
         <div className="flex-1 flex flex-col gap-1">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Y Axis</span>
+          <span className="text-eyebrow text-text-primary/45">Y Axis</span>
           <select
             value={yKey}
             onChange={(e) => handleAxisChange("y", e.target.value as StatKey)}
-            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-[10.5px] font-semibold appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
+            className="w-full px-2.5 py-2 rounded-[10px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-text-primary/75 text-label-small appearance-none cursor-pointer focus:outline-none focus:border-text-primary/[0.1] transition-all"
             style={{ backgroundImage: SELECT_ARROW, backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center" }}
           >
             {STAT_OPTIONS.map((o) => (
@@ -745,7 +745,7 @@ export function WcPlayerScatter({ players }: Props) {
       <div className="flex gap-2 px-5 pb-2.5 relative z-10">
         <button
           onClick={() => { setPer90((p) => !p); setActivePreset(null); }}
-          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
+          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-label-small border transition-all"
           style={{
             background: per90 ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
             borderColor: per90 ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.05)",
@@ -756,7 +756,7 @@ export function WcPlayerScatter({ players }: Props) {
         </button>
         <button
           onClick={toggleCompareMode}
-          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-[10px] font-bold border transition-all"
+          className="flex-1 px-2.5 py-1.5 rounded-[8px] text-label-small border transition-all"
           style={{
             background: compareMode ? "rgba(var(--fs-ink-rgb),0.08)" : "rgba(var(--fs-ink-rgb),0.02)",
             borderColor: compareMode ? "rgba(var(--fs-ink-rgb),0.18)" : "rgba(var(--fs-ink-rgb),0.05)",
@@ -775,7 +775,7 @@ export function WcPlayerScatter({ players }: Props) {
             <button
               key={opt.value}
               onClick={() => { setPositionFilter(opt.value); setSelected(null); }}
-              className="flex-1 py-1.5 rounded-[7px] text-[10px] font-bold border transition-all"
+              className="flex-1 py-1.5 rounded-[7px] text-label-small border transition-all"
               style={{
                 background: isActive ? "rgba(var(--fs-ink-rgb),0.07)" : "rgba(var(--fs-ink-rgb),0.02)",
                 borderColor: isActive ? "rgba(var(--fs-ink-rgb),0.14)" : "rgba(var(--fs-ink-rgb),0.05)",
@@ -791,11 +791,11 @@ export function WcPlayerScatter({ players }: Props) {
       {/* ── Nation filter rail (horizontally scrollable) ── */}
       <div className="pb-2.5 relative z-10">
         <div className="flex items-center justify-between px-5 mb-1.5">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Nation</span>
+          <span className="text-eyebrow text-text-primary/45">Nation</span>
           {teamFilter && (
             <button
               onClick={() => handleTeamSelect(null)}
-              className="font-mono text-[10px] font-bold tracking-[1px] text-text-primary/55 hover:text-text-primary/85 transition-colors uppercase"
+              className="text-eyebrow text-text-primary/55 hover:text-text-primary/85 transition-colors"
             >
               clear
             </button>
@@ -807,7 +807,7 @@ export function WcPlayerScatter({ players }: Props) {
         >
           <button
             onClick={() => handleTeamSelect(null)}
-            className="shrink-0 h-9 px-3 rounded-[9px] border text-[10px] font-bold uppercase tracking-[1px] transition-all flex items-center justify-center"
+            className="shrink-0 h-9 px-3 rounded-[9px] border text-eyebrow transition-all flex items-center justify-center"
             style={{
               background: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.07)" : "rgba(var(--fs-ink-rgb),0.02)",
               borderColor: teamFilter === null ? "rgba(var(--fs-ink-rgb),0.16)" : "rgba(var(--fs-ink-rgb),0.05)",
@@ -841,7 +841,7 @@ export function WcPlayerScatter({ players }: Props) {
                     style={{ opacity: isActive ? 1 : 0.72, filter: isActive ? "none" : "saturate(0.85)" }}
                   />
                 ) : (
-                  <span className="font-mono text-[10px] font-extrabold text-text-primary/70">
+                  <span className="text-stat-xs text-text-primary/70">
                     {t.name.slice(0, 3).toUpperCase()}
                   </span>
                 )}
@@ -854,8 +854,8 @@ export function WcPlayerScatter({ players }: Props) {
       {/* ── Min minutes slider — WC-scaled (0-900, ~10 matches for a finalist) ── */}
       <div className="px-5 pb-3.5 relative z-10">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="font-mono text-[10px] font-bold tracking-[1.5px] text-text-primary/45 uppercase">Min Minutes</span>
-          <span className="font-mono text-[10px] font-extrabold text-text-primary/70">{minMinutes}&apos;</span>
+          <span className="text-eyebrow text-text-primary/45">Min Minutes</span>
+          <span className="text-stat-xs text-text-primary/70">{minMinutes}&apos;</span>
         </div>
         <input
           type="range"
@@ -875,7 +875,7 @@ export function WcPlayerScatter({ players }: Props) {
           the best players tend to cluster for most presets); moving it
           out removes that whole class of overlap instead of dodging it. */}
       <div className="flex items-center justify-end gap-1.5 mx-3 sm:mx-2.5 mb-2 sm:mb-1.5">
-        <span className="font-mono text-[10px] font-bold text-text-primary/45 mr-1">{zoom}×</span>
+        <span className="text-stat-xs text-text-primary/45 mr-1">{zoom}×</span>
         <button
           onClick={zoomOut}
           disabled={!canZoomOut}
@@ -1123,29 +1123,29 @@ export function WcPlayerScatter({ players }: Props) {
             className="absolute pointer-events-none z-50 px-3.5 py-2.5 rounded-[11px] border border-text-primary/[0.07] w-[210px]"
             style={{ left: tipPos.left, top: tipPos.top, background: "rgba(8,8,12,0.94)", backdropFilter: "blur(14px)", boxShadow: "0 8px 28px rgba(0,0,0,0.6)" }}
           >
-            <p className="text-[12px] font-extrabold text-text-primary/90 mb-0.5 truncate">{hoveredPlayer.full_name}</p>
+            <p className="text-label-small text-text-primary/90 mb-0.5 truncate">{hoveredPlayer.full_name}</p>
             <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="font-mono text-[9.5px] font-bold" style={{ color: lightenIfVisible(hoveredPlayer.nation_colour ?? WC_THEME.neutralAccent) + "ee" }}>
+              <span className="text-body-small" style={{ color: lightenIfVisible(hoveredPlayer.nation_colour ?? WC_THEME.neutralAccent) + "ee" }}>
                 {hoveredPlayer.country_name ?? ""}
               </span>
-              <span className="font-mono text-[10px] font-semibold text-text-primary/45">
+              <span className="text-stat-xs text-text-primary/45">
                 {hoveredPlayer.pos_cat} &middot; {hoveredPlayer.minutes}&apos;
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">
+                <p className="text-stat-xs text-text-primary/85">
                   {fmtValue(statValue(hoveredPlayer, xKey, per90), xKey, per90)}
                 </p>
-                <p className="text-[10px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">
+                <p className="text-eyebrow text-text-primary/55 mt-0.5">
                   {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
                 </p>
               </div>
               <div className="text-center">
-                <p className="font-mono text-[13px] font-extrabold text-text-primary/85">
+                <p className="text-stat-xs text-text-primary/85">
                   {fmtValue(statValue(hoveredPlayer, yKey, per90), yKey, per90)}
                 </p>
-                <p className="text-[10px] font-semibold text-text-primary/55 uppercase tracking-wide mt-0.5">
+                <p className="text-eyebrow text-text-primary/55 mt-0.5">
                   {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
                 </p>
               </div>
@@ -1174,25 +1174,25 @@ export function WcPlayerScatter({ players }: Props) {
                   <div key={p.lens_wc_player_id} className="flex flex-col">
                     <div className="flex items-center gap-1.5 mb-1.5">
                       <div className="w-2 h-2 rounded-full shrink-0" style={{ background: lightenIfVisible(p.nation_colour ?? WC_THEME.neutralAccent) }} />
-                      <p className="text-[11px] font-extrabold text-text-primary/90 truncate">{p.full_name}</p>
+                      <p className="text-label-small text-text-primary/90 truncate">{p.full_name}</p>
                     </div>
-                    <p className="font-mono text-[8.5px] font-semibold text-text-primary/40 mb-1.5 truncate">
+                    <p className="text-body-small text-text-primary/40 mb-1.5 truncate">
                       {p.country_name} &middot; {p.pos_cat}
                     </p>
                     <div className="flex gap-2">
                       <div className="flex-1">
-                        <p className="text-[10px] uppercase tracking-wide font-semibold text-text-primary/45 mb-0.5">
+                        <p className="text-eyebrow text-text-primary/45 mb-0.5">
                           {LABELS[xKey]}{per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? " /90" : ""}
                         </p>
-                        <p className={`font-mono text-[13px] font-extrabold ${xW ? "text-text-primary/95" : "text-text-primary/50"}`}>
+                        <p className={`text-stat-xs ${xW ? "text-text-primary/95" : "text-text-primary/50"}`}>
                           {xW && "▲ "}{fmtValue(idx === 0 ? ax : bx, xKey, per90)}
                         </p>
                       </div>
                       <div className="flex-1">
-                        <p className="text-[10px] uppercase tracking-wide font-semibold text-text-primary/45 mb-0.5">
+                        <p className="text-eyebrow text-text-primary/45 mb-0.5">
                           {LABELS[yKey]}{per90 && STAT_OPTIONS.find((o) => o.value === yKey)?.per90 ? " /90" : ""}
                         </p>
-                        <p className={`font-mono text-[13px] font-extrabold ${yW ? "text-text-primary/95" : "text-text-primary/50"}`}>
+                        <p className={`text-stat-xs ${yW ? "text-text-primary/95" : "text-text-primary/50"}`}>
                           {yW && "▲ "}{fmtValue(idx === 0 ? ay : by, yKey, per90)}
                         </p>
                       </div>
@@ -1206,7 +1206,7 @@ export function WcPlayerScatter({ players }: Props) {
       })()}
 
       {compareMode && pinnedPlayers.length < 2 && (
-        <div className="mx-5 mt-3 mb-1 rounded-[10px] border border-dashed border-text-primary/[0.08] bg-text-primary/[0.015] px-3 py-2 text-[10px] font-medium text-text-primary/45 text-center relative z-[1]">
+        <div className="mx-5 mt-3 mb-1 rounded-[10px] border border-dashed border-text-primary/[0.08] bg-text-primary/[0.015] px-3 py-2 text-label-small text-text-primary/45 text-center relative z-[1]">
           {pinnedPlayers.length === 0
             ? "Tap any two players to compare them head-to-head."
             : `1 player pinned — pick one more to compare (currently: ${pinnedPlayers[0].full_name}).`}
@@ -1215,38 +1215,38 @@ export function WcPlayerScatter({ players }: Props) {
 
       {/* ── Legend ── */}
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center px-5 pt-3 pb-1.5 relative z-[1]">
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+        <div className="flex items-center gap-1.5 text-stat-xs text-text-primary/60">
           <div className="w-2.5 h-2.5 rounded-full bg-text-primary/50" />
           Player (nation badge)
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+        <div className="flex items-center gap-1.5 text-stat-xs text-text-primary/60">
           <svg width="22" height="12"><circle cx="6" cy="6" r="2.5" fill="rgba(var(--fs-ink-rgb),0.5)" /><circle cx="16" cy="6" r="5" fill="rgba(var(--fs-ink-rgb),0.5)" /></svg>
           Size = Minutes
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+        <div className="flex items-center gap-1.5 text-stat-xs text-text-primary/60">
           <div className="w-3 h-3 rounded-full border border-white/40" />
           Name tag = Standout
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary/60">
+        <div className="flex items-center gap-1.5 text-stat-xs text-text-primary/60">
           <svg width="16" height="8"><line x1="0" y1="7" x2="16" y2="1" stroke="rgba(255,255,255,0.4)" strokeWidth="1" /></svg>
           Trend line (R&sup2;)
         </div>
       </div>
 
       {/* ── Insight bar ── */}
-      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-[10px] font-medium text-text-primary/60 leading-relaxed relative z-[1]">
+      <div className="mx-5 mb-14 px-3 py-2.5 rounded-[9px] bg-text-primary/[0.025] border border-text-primary/[0.05] text-label-small text-text-primary/60 relative z-[1]">
         {insightPlayer ? (
           <span>
-            <strong className="text-text-primary/85 font-extrabold">{insightPlayer.full_name}</strong>
+            <strong className="text-text-primary/85 text-label-small">{insightPlayer.full_name}</strong>
             {" "}
             ({insightPlayer.country_name ?? ""}, {insightPlayer.minutes}&apos;) &mdash;{" "}
-            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">
+            <span className="text-stat-xs text-text-primary/85">
               {fmtValue(statValue(insightPlayer, xKey, per90), xKey, per90)}
             </span>{" "}
             {LABELS[xKey]}
             {per90 && STAT_OPTIONS.find((o) => o.value === xKey)?.per90 ? "/90" : ""}
             ,{" "}
-            <span className="font-mono font-bold text-[10.5px] text-text-primary/85">
+            <span className="text-stat-xs text-text-primary/85">
               {fmtValue(statValue(insightPlayer, yKey, per90), yKey, per90)}
             </span>{" "}
             {LABELS[yKey]}

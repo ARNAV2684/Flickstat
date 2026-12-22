@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import sizing from "../pitch-type.module.css";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { FplFixturePill } from "../fpl-fixture-pill";
@@ -31,7 +32,7 @@ export function FplPreviewCard({ candidate }: { candidate: FplCandidate }) {
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 overflow-hidden rounded-[0.55em] border-2 border-dashed border-result-win bg-bg-card dark:bg-greys-800 text-[clamp(7px,1.9cqw,12.5px)] shadow-sm animate-fade-in motion-reduce:animate-none ${club ? CLUB_WASH : ""}`}
+      className={`absolute inset-0 overflow-hidden rounded-[0.55em] border-2 border-dashed border-result-win bg-bg-card dark:bg-greys-800 ${sizing.preview} shadow-sm animate-fade-in motion-reduce:animate-none ${club ? CLUB_WASH : ""}`}
       style={club ? ({ "--fpl-club": club } as CSSProperties) : undefined}
     >
       {club && (
@@ -58,18 +59,18 @@ export function FplPreviewCard({ candidate }: { candidate: FplCandidate }) {
           {/* His price where the armband would sit — the number the swap is
               about. Fixed px like the card's badges, so it never drops under
               12px at the pitch's floor. */}
-          <span className="absolute left-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full bg-bg-primary/85 px-1.5 font-mono text-[12px] font-bold leading-none tabular-nums text-text-primary">
+          <span className="absolute left-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full bg-bg-primary/85 px-1.5 text-stat-xs text-text-primary">
             £{candidate.price.toFixed(1)}
           </span>
           {/* ON THE PHOTO, NOT A BAND OF ITS OWN. The real card under this one
               may or may not carry a points band, and an extra row here would
               push the fixtures out of a card that has none. */}
-          <span className="absolute inset-x-0 bottom-0 z-10 bg-result-win py-[0.3em] text-center font-mono text-[0.85em] font-black uppercase leading-none tracking-[0.08em] text-greys-950">
+          <span className={`absolute inset-x-0 bottom-0 z-10 bg-result-win py-[0.3em] text-center text-eyebrow text-greys-950 ${sizing.previewLabel}`}>
             Preview
           </span>
         </div>
 
-        <div className="truncate px-[0.4em] py-[0.45em] text-center font-semibold leading-none text-text-primary/85">
+        <div className={`truncate px-[0.4em] py-[0.45em] text-center text-label-small text-text-primary/85 ${sizing.name}`}>
           {candidate.web_name}
         </div>
 

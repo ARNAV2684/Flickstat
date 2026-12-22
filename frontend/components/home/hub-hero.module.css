@@ -1,0 +1,13 @@
+/* The hub and its loading state share the Geist wordmark (frontend.md, section 10). */
+.wordmark {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
+@media (min-width: 48rem) {
+  .wordmark {
+    font-size: 28px;
+  }
+}

@@ -48,10 +48,10 @@ const pad = (n: number) => n.toString().padStart(2, "0");
 function Cell({ value, label }: { value: string; label: string }) {
   return (
     <div className="min-w-[54px] rounded-[10px] border border-text-primary/[0.07] bg-text-primary/[0.02] px-3 py-2.5 text-center">
-      <div className="font-mono text-[22px] font-black leading-none tabular-nums text-text-primary/90">
+      <div className="text-stat-medium text-text-primary/90">
         {value}
       </div>
-      <div className="mt-1.5 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <div className="mt-1.5 text-eyebrow text-text-primary/55">
         {label}
       </div>
     </div>
@@ -120,7 +120,7 @@ export function FplDeadline({ deadline }: { deadline: string }) {
   // down from zero — the squad is one refresh away and the user should know.
   if (view && t === null) {
     return (
-      <p className="text-[14px] font-semibold text-orange-500">
+      <p className="text-label-medium text-orange-500">
         The deadline has passed — refresh to see your team.
       </p>
     );
@@ -135,7 +135,7 @@ export function FplDeadline({ deadline }: { deadline: string }) {
         <Cell value={t ? pad(t.secs) : "--"} label="Sec" />
       </div>
       {/* Reserved height even before it fills, so the card does not jump. */}
-      <p className="mt-3 h-[18px] font-mono text-[12px] font-bold uppercase tracking-[1.2px] text-text-primary/55">
+      <p className="mt-3 h-[18px] text-eyebrow text-text-primary/55">
         {view?.absolute ?? ""}
       </p>
     </div>

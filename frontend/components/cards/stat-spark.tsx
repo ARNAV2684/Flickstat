@@ -10,13 +10,13 @@ export function StatSpark({ card }: { card: StatSparkCard }) {
   return (
     <Link href={`/player/${slug}`}>
       <div className="bg-bg-card dark:bg-greys-800 rounded-[var(--radius-card)] p-5 border border-text-primary/[0.06] hover:border-text-primary/[0.12] transition-colors">
-        <p className="text-text-muted text-xs uppercase tracking-wider mb-1">
+        <p className="text-text-muted text-eyebrow mb-1">
           #{card.rank} in EPL
         </p>
-        <p className="text-text-primary text-4xl font-bold tabular-nums">
+        <p className="text-text-primary text-stat-large">
           {card.stat === "rating" ? card.value.toFixed(2) : card.value}
         </p>
-        <p className="text-text-secondary text-sm mt-1">{card.label}</p>
+        <p className="text-text-secondary text-body-medium mt-1">{card.label}</p>
         <div className="flex items-center gap-2 mt-3">
           {card.player.photo_url && (
             <Image
@@ -28,10 +28,10 @@ export function StatSpark({ card }: { card: StatSparkCard }) {
             />
           )}
           <div>
-            <p className="text-text-primary text-sm font-medium">
+            <p className="text-text-primary text-label-medium">
               {card.player.name}
             </p>
-            <p className="text-text-muted text-xs">
+            <p className="text-text-muted text-body-small">
               {card.player.team_name ?? card.player.team_name_ws}
             </p>
           </div>

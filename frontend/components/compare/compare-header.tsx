@@ -51,7 +51,7 @@ function PlayerChip({ player, leagueName }: PlayerChipProps) {
           />
         ) : (
           <div
-            className="w-14 h-14 rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-xl"
+            className="w-14 h-14 rounded-full bg-text-primary/[0.04] border-2 flex items-center justify-center text-text-primary/40 text-title-medium"
             style={{ borderColor: `${colour}50` }}
           >
             {player.name.charAt(0)}
@@ -69,7 +69,7 @@ function PlayerChip({ player, leagueName }: PlayerChipProps) {
       </div>
 
       {/* Name */}
-      <p className="text-[14px] md:text-[15px] font-bold text-text-primary leading-tight mt-1.5">
+      <p className="text-title-xs text-text-primary mt-1.5">
         {player.team_slug ? (
           <Link
             href={`/player/${player.normalized_name?.replace(/ /g, "-") ?? ""}`}
@@ -83,7 +83,7 @@ function PlayerChip({ player, leagueName }: PlayerChipProps) {
       </p>
 
       {/* Position · Team */}
-      <p className="text-[10px] text-text-primary/45 leading-tight">
+      <p className="text-body-small text-text-primary/45">
         {player.position}
         {player.team_name ? (
           <>
@@ -103,7 +103,7 @@ function PlayerChip({ player, leagueName }: PlayerChipProps) {
       </p>
 
       {leagueName && (
-        <p className="mt-0.5 inline-flex w-fit items-center rounded-full border border-text-primary/[0.08] bg-text-primary/[0.03] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[1.5px] text-text-primary/45">
+        <p className="mt-0.5 inline-flex w-fit items-center rounded-full border border-text-primary/[0.08] bg-text-primary/[0.03] px-1.5 py-0.5 text-eyebrow text-text-primary/45">
           {leagueName}
         </p>
       )}

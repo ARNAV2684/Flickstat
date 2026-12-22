@@ -575,7 +575,9 @@ anything that writes to FPL.
 5. **Every signed number carries a word.** Three different red minus numbers
    can sit near each other (hit, below average, rank drop); each is labelled
    ("−4 hit", "vs average", arrow chip). A bare "−4" was a real misreading bug.
-6. **No tiny text:** data ≥12px; 11px only for decorative mono micro-labels.
+6. **No tiny text:** data ≥12px. The one exception is the `text-eyebrow`
+   preset (Geist Mono 10px, 600, uppercase, 0.12em) for section and metric
+   labels; use it rather than hand-rolling a 10–11px label.
 7. **Orange/coral = "active or important / do this"** (selection ring,
    active chip, armband, primary CTA, urgent deadline). Don't spend it on
    decoration. FPL green/purple is reserved for the points band.

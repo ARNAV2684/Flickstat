@@ -20,7 +20,7 @@ export function WcTopScorers({ scorers }: { scorers: WcScorerRow[] }) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
+      <p className="text-eyebrow text-text-primary/25 mb-3">
         Golden Boot Race
       </p>
 
@@ -42,7 +42,7 @@ export function WcTopScorers({ scorers }: { scorers: WcScorerRow[] }) {
               }
             >
               <div className="flex items-center gap-2.5">
-                <span className="w-4 font-mono text-[10px] font-bold text-text-primary/25 text-center shrink-0">
+                <span className="w-4 text-stat-xs text-text-primary/25 text-center shrink-0">
                   {i + 1}
                 </span>
 
@@ -51,7 +51,7 @@ export function WcTopScorers({ scorers }: { scorers: WcScorerRow[] }) {
                   {p.photo_url ? (
                     <Image src={p.photo_url} alt={p.full_name} fill sizes="32px" className="object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-sm font-bold">
+                    <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-label-medium">
                       {p.full_name.charAt(0)}
                     </div>
                   )}
@@ -59,19 +59,19 @@ export function WcTopScorers({ scorers }: { scorers: WcScorerRow[] }) {
 
                 {/* Name + nation */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-[12px] font-semibold text-text-primary/75 truncate">{p.full_name}</p>
+                  <p className="text-label-small text-text-primary/75 truncate">{p.full_name}</p>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     {p.nation_badge && (
                       <Image src={p.nation_badge} alt="" width={12} height={12} className="object-contain" />
                     )}
-                    <span className="text-[10px] text-text-primary/25 truncate">{p.country_name}</span>
+                    <span className="text-body-small text-text-primary/25 truncate">{p.country_name}</span>
                   </div>
                 </div>
 
                 {/* Goals + assists */}
                 <div className="text-right shrink-0">
-                  <p className="font-mono text-[16px] font-black text-text-primary/80 leading-none">{p.goals}</p>
-                  <p className="font-mono text-[10px] text-text-primary/20 mt-0.5">{p.assists} ast</p>
+                  <p className="text-stat-small text-text-primary/80">{p.goals}</p>
+                  <p className="text-stat-xs text-text-primary/20 mt-0.5">{p.assists} ast</p>
                 </div>
               </div>
 

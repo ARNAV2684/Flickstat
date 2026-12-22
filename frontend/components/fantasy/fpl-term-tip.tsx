@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { FPL_GLOSSARY, type FplGlossaryKey } from "@/lib/utils/fpl-glossary";
 
 /**
@@ -99,9 +100,11 @@ export function FplTermTrigger({
       onClick={() => tips.toggle(term)}
       aria-expanded={expanded}
       aria-controls={tips.noteId}
-      className={`inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] font-bold uppercase tracking-[1.5px] underline decoration-dotted decoration-epl-violet/50 underline-offset-[3px] transition-colors duration-150 ease-out hover:text-epl-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-epl-violet motion-reduce:transition-none ${
-        expanded ? "text-epl-violet" : "text-text-primary/70"
-      } ${className}`}
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap text-eyebrow underline decoration-dotted decoration-epl-violet/50 underline-offset-[3px] transition-colors duration-150 ease-out hover:text-epl-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-epl-violet motion-reduce:transition-none",
+        expanded ? "text-epl-violet" : "text-text-primary/70",
+        className,
+      )}
     >
       {children ?? FPL_GLOSSARY[term].term}
       <QuestionGlyph />
@@ -126,14 +129,14 @@ export function FplTermNote({
       {entry && (
         <div className="flex items-start gap-2.5 rounded-[10px] border border-epl-violet/25 bg-epl-violet/[0.08] px-3 py-2.5 animate-fade-in motion-reduce:animate-none">
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-bold text-epl-violet">
+            <p className="text-label-medium text-epl-violet">
               {entry.term}
-              <span className="font-medium text-text-primary/55">
+              <span className="text-body-medium text-text-primary/55">
                 {" "}
                 · {entry.full}
               </span>
             </p>
-            <p className="mt-1 max-w-[72ch] text-[12.5px] leading-relaxed text-text-primary/75">
+            <p className="mt-1 max-w-[72ch] text-body-small text-text-primary/75">
               {entry.body}
             </p>
           </div>
@@ -141,7 +144,7 @@ export function FplTermNote({
             type="button"
             onClick={tips.close}
             aria-label="Close explanation"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-epl-violet/10 text-[14px] leading-none text-epl-violet transition-colors hover:bg-epl-violet/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-epl-violet"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-epl-violet/10 text-body-medium text-epl-violet transition-colors hover:bg-epl-violet/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-epl-violet"
           >
             ×
           </button>

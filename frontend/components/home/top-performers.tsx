@@ -23,7 +23,7 @@ function PerformerCard({ label, tag, player, statValue, statLabel, secondaryValu
 
         <div className="relative p-3.5">
           {/* Tag */}
-          <p className="font-mono text-[9px] uppercase tracking-[2px] text-text-primary/[0.1] mb-2.5">{tag}</p>
+          <p className="text-eyebrow text-text-primary/[0.1] mb-2.5">{tag}</p>
 
           <div className="flex items-center gap-3">
             {/* Photo */}
@@ -31,7 +31,7 @@ function PerformerCard({ label, tag, player, statValue, statLabel, secondaryValu
               {player.photo_url ? (
                 <Image src={player.photo_url} alt={player.name} fill sizes="44px" className="object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-lg font-bold">
+                <div className="w-full h-full flex items-center justify-center text-text-primary/15 text-title-small">
                   {player.name.charAt(0)}
                 </div>
               )}
@@ -39,17 +39,17 @@ function PerformerCard({ label, tag, player, statValue, statLabel, secondaryValu
 
             {/* Info */}
             <div className="flex-1 min-w-0">
-              <p className="text-[12px] font-bold text-text-primary/70 truncate">{player.name}</p>
-              <p className="text-[10px] text-text-primary/25 mt-0.5">{player.position} · {player.team_name}</p>
+              <p className="text-label-small text-text-primary/70 truncate">{player.name}</p>
+              <p className="text-body-small text-text-primary/25 mt-0.5">{player.position} · {player.team_name}</p>
             </div>
 
             {/* Stat */}
             <div className="text-right shrink-0">
-              <p className="font-mono text-[18px] font-black text-text-primary/70 leading-none">{statValue}</p>
-              <p className="font-mono text-[9px] uppercase tracking-[1px] text-text-primary/15 mt-0.5">{statLabel}</p>
+              <p className="text-stat-small text-text-primary/70">{statValue}</p>
+              <p className="text-eyebrow text-text-primary/15 mt-0.5">{statLabel}</p>
               {secondaryValue && (
-                <p className="font-mono text-[10px] text-text-primary/25 mt-0.5">
-                  {secondaryValue} <span className="text-[9px] text-text-primary/12">{secondaryLabel}</span>
+                <p className="text-stat-xs text-text-primary/25 mt-0.5">
+                  {secondaryValue} <span className="text-body-small text-text-primary/12">{secondaryLabel}</span>
                 </p>
               )}
             </div>
@@ -125,7 +125,7 @@ export function TopPerformers({ scorers, creators }: Props) {
 
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-[2.5px] text-text-primary/25 mb-3">
+      <p className="text-eyebrow text-text-primary/25 mb-3">
         Top Performers &middot; By Position
       </p>
       <div className="space-y-2">

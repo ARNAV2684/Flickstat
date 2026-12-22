@@ -54,7 +54,7 @@ function ResultRow({ r }: { r: PrematchResult }) {
       className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 hover:bg-text-primary/[0.03] transition-colors"
     >
       <span
-        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-black text-white ${OUTCOME_COLOUR[outcome]}`}
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-label-small text-white ${OUTCOME_COLOUR[outcome]}`}
       >
         {outcome}
       </span>
@@ -69,19 +69,19 @@ function ResultRow({ r }: { r: PrematchResult }) {
       ) : (
         <span className="h-5 w-5 shrink-0 rounded-full bg-text-primary/[0.08]" />
       )}
-      <span className="flex-1 truncate text-[13px] font-medium text-text-primary/70">vs {oppName}
+      <span className="flex-1 truncate text-label-medium text-text-primary/70">vs {oppName}
       </span>
-      <span className={`font-mono text-[14px] font-bold tabular-nums ${OUTCOME_TEXT[outcome]}`}>
+      <span className={`text-stat-small ${OUTCOME_TEXT[outcome]}`}>
         {scored ?? 0}
         {r.penalty_shootout && (
-          <span className="text-[10px] font-semibold text-text-primary/35 tracking-normal">
+          <span className="text-label-small text-text-primary/35">
             ({scoredPens})
           </span>
         )}
         –
         {conceded ?? 0}
         {r.penalty_shootout && (
-          <span className="text-[10px] font-semibold text-text-primary/35 tracking-normal">
+          <span className="text-label-small text-text-primary/35">
             ({concededPens})
           </span>
         )}
@@ -105,22 +105,22 @@ function TeamColumn({
         {team.badge_url && (
           <Image src={team.badge_url} alt="" width={22} height={22} className="object-contain" />
         )}
-        <span className="text-[14px] font-semibold text-text-primary/90 truncate">
+        <span className="text-label-medium text-text-primary/90 truncate">
           {team.country_name}
         </span>
       </div>
 
       {/* Group form summary */}
       {/* <div className="flex items-center gap-3 mb-3 px-1">
-        <span className="font-mono text-[11px] uppercase tracking-wide text-white/35">
+        <span className="text-eyebrow text-white/35">
           {form.won}W {form.drawn}D {form.lost}L
         </span>
-        <span className="font-mono text-[11px] text-white/25">·</span>
-        <span className="font-mono text-[11px] text-white/45 tabular-nums">
+        <span className="text-body-small text-white/25">·</span>
+        <span className="text-stat-xs text-white/45">
           {form.gf}:{form.ga}
         </span>
         <span
-          className="ml-auto rounded-md px-2 py-0.5 font-mono text-[11px] font-bold"
+          className="ml-auto rounded-md px-2 py-0.5 text-stat-xs"
           style={{ background: `${accent}18`, color: accent }}
         >
           {form.points} pts
@@ -133,7 +133,7 @@ function TeamColumn({
           <ResultRow key={r.match_no} r={r} />
         ))}
         {team.recent_results.length === 0 && (
-          <p className="px-3 py-2 text-[12px] text-text-primary/30 italic">No results yet</p>
+          <p className="px-3 py-2 text-body-small text-text-primary/30">No results yet</p>
         )}
       </div>
     </div>
@@ -159,7 +159,7 @@ export function WcRoadToHere({
     <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] p-5">
       <div className="pointer-events-none absolute bottom-1/2 left-0 right-1/2 top-0 rounded-tl-[var(--radius-card)] bg-gradient-to-br from-text-primary/[0.012] to-transparent" />
 
-      <p className="relative mb-4 font-mono text-[11px] font-bold uppercase tracking-[2px] text-text-primary/40">
+      <p className="relative mb-4 text-eyebrow text-text-primary/40">
         Recent form
       </p>
 

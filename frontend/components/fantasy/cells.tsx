@@ -111,12 +111,12 @@ export function StatRow({
   semantic?: boolean;
 }) {
   const labelClass =
-    "font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60";
+    "text-eyebrow text-text-primary/60";
   const valueClass =
-    "font-mono text-[14px] font-semibold tabular-nums text-text-primary/85";
+    "text-stat-small text-text-primary/85";
 
   const term = title ? (
-    <InfoTip tip={title} className="uppercase">
+    <InfoTip tip={title} className="text-eyebrow">
       {label}
     </InfoTip>
   ) : (

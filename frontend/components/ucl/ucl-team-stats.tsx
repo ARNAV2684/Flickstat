@@ -57,7 +57,7 @@ export function UclTeamStats({ match, homeTeam, awayTeam }: Props) {
   return (
     <div className="rounded-xl bg-text-primary/[0.04] backdrop-blur-md ring-1 ring-text-primary/10 overflow-hidden">
       <div className="border-b border-text-primary/10 px-4 py-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-text-primary/60">Team stats</h3>
+        <h3 className="text-eyebrow text-text-primary/60">Team stats</h3>
       </div>
       <ul className="divide-y divide-text-primary/5">
         {rows.map((r) => (
@@ -75,11 +75,11 @@ function Bar({ row, hc, ac }: { row: Row; hc: string; ac: string }) {
   const awayPct = total > 0 ? Math.max(2, (row.away / total) * 100) : 50;
   return (
     <li className="px-4 py-2.5">
-      <div className="grid grid-cols-[3rem_1fr_3rem] items-center gap-2 text-[11px] tabular-nums text-text-primary/85 sm:grid-cols-[3.5rem_1fr_3.5rem]">
-        <span className="text-right font-mono">{fmt(row.home)}</span>
+      <div className="grid grid-cols-[3rem_1fr_3rem] items-center gap-2 text-text-primary/85 sm:grid-cols-[3.5rem_1fr_3.5rem]">
+        <span className="text-right text-stat-xs">{fmt(row.home)}</span>
         {/* Inner 3-col grid pins the label to a fixed width so bar
             lengths don't expand or contract with label text. */}
-        <div className="grid grid-cols-[1fr_9rem_1fr] items-center gap-2 text-[10px] uppercase tracking-[0.15em] text-text-primary/55 sm:grid-cols-[1fr_10rem_1fr]">
+        <div className="grid grid-cols-[1fr_9rem_1fr] items-center gap-2 text-eyebrow text-text-primary/55 sm:grid-cols-[1fr_10rem_1fr]">
           <div className="flex h-1.5 justify-end overflow-hidden rounded-l bg-text-primary/5">
             <div className="h-full transition-all" style={{ width: `${homePct}%`, backgroundColor: hc }} />
           </div>
@@ -88,7 +88,7 @@ function Bar({ row, hc, ac }: { row: Row; hc: string; ac: string }) {
             <div className="h-full transition-all" style={{ width: `${awayPct}%`, backgroundColor: ac }} />
           </div>
         </div>
-        <span className="text-left font-mono">{fmt(row.away)}</span>
+        <span className="text-left text-stat-xs">{fmt(row.away)}</span>
       </div>
     </li>
   );

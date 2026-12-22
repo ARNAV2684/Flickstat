@@ -11,7 +11,7 @@ export function WcJourney({ journey }: { journey: WcPlayerJourney[] }) {
 
   return (
     <section>
-      <h2 className="font-mono text-[18px] uppercase tracking-[2.5px] text-orange-500 mb-3">
+      <h2 className="text-title-medium text-orange-500 mb-3">
         World Cup journey
       </h2>
 
@@ -30,16 +30,16 @@ export function WcJourney({ journey }: { journey: WcPlayerJourney[] }) {
               key={j.tournament_year}
               className="flex items-center gap-4 px-4 py-3.5"
             >
-              <span className="font-mono text-[15px] font-black text-text-primary shrink-0 w-12">
+              <span className="text-stat-small text-text-primary shrink-0 w-12">
                 {j.tournament_year}
               </span>
               <div className="flex-1 min-w-0">
                 {j.finish_with_team && (
-                  <p className="text-[14px] font-semibold text-text-primary/90 truncate">
+                  <p className="text-label-medium text-text-primary/90 truncate">
                     {j.finish_with_team}
                   </p>
                 )}
-                <p className="text-[12px] text-text-primary/45 truncate">
+                <p className="text-body-small text-text-primary/45 truncate">
                   {[tally, j.notable_note].filter(Boolean).join(" · ") || "—"}
                 </p>
               </div>

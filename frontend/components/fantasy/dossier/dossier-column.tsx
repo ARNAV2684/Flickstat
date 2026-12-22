@@ -137,7 +137,7 @@ export function FplDossierColumn({
           any `?gw=` step puts this subtree through. */}
       <details className="group mt-4 lg:hidden">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 [&::-webkit-details-marker]:hidden">
-          <span className="font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/70">
+          <span className="text-eyebrow text-text-primary/70">
             Gameweek &amp; transfers
           </span>
           <ChevronDown

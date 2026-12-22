@@ -139,14 +139,14 @@ export function MatchFilterStrip({
 
   return (
     <div className="mt-3">
-      <p className="text-text-primary/20 text-[9px] uppercase tracking-wider mb-1.5 px-0.5">
+      <p className="text-text-primary/20 text-eyebrow mb-1.5 px-0.5">
         Tap to view a single match
       </p>
       <div className="flex gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
         {/* ALL pill */}
         <button
           onClick={() => onChange("all")}
-          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-all ${
+          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-small border transition-all ${
             selected === "all"
               ? "bg-text-primary/[0.07] border-text-primary/[0.14] text-text-primary/65"
               : "bg-transparent border-text-primary/[0.06] text-text-primary/25 hover:text-text-primary/40"
@@ -162,7 +162,7 @@ export function MatchFilterStrip({
             <button
               key={m.key}
               onClick={() => onChange(isActive ? "all" : m.key)}
-              className={`shrink-0 inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full text-[12px] font-semibold border transition-all ${
+              className={`shrink-0 inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full text-label-small border transition-all ${
                 isActive
                   ? "bg-text-primary/[0.07] border-text-primary/[0.14] text-text-primary/65"
                   : "bg-transparent border-text-primary/[0.06] text-text-primary/25 hover:text-text-primary/40"
@@ -191,13 +191,13 @@ export function MatchFilterStrip({
                 </span>
               )}
               {/* Opponent short name + date */}
-              <span className="flex flex-col items-start leading-tight">
+              <span className="flex flex-col items-start">
                 <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   {m.opponentShort}
                   {/* Neutral fixtures (World Cup) have no home side to mark. */}
                   {!neutralVenue && <VenueIcon venue={m.venue} on={isActive} size={16} />}
                 </span>
-                <span className="text-[10px] text-text-primary/15 font-normal">{m.dateLabel}</span>
+                <span className="text-eyebrow text-text-primary/15">{m.dateLabel}</span>
               </span>
             </button>
           );

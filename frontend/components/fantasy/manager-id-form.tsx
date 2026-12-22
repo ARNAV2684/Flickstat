@@ -89,7 +89,7 @@ export function ManagerIdForm({ current }: { current: number | null }) {
     <form action={save} className="flex flex-col gap-3">
       <label
         htmlFor="manager_id"
-        className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/35"
+        className="text-eyebrow text-text-primary/35"
       >
         FPL team ID
       </label>
@@ -105,23 +105,23 @@ export function ManagerIdForm({ current }: { current: number | null }) {
         maxLength={60}
         placeholder="1234567"
         aria-describedby="manager_id_help"
-        className="w-full rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.02] px-3.5 py-3 text-[15px] text-text-primary placeholder:text-text-primary/30 focus:border-text-primary/20 focus:outline-none"
+        className="w-full rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.02] px-3.5 py-3 text-body-large text-text-primary placeholder:text-text-primary/30 focus:border-text-primary/20 focus:outline-none"
       />
 
-      <p id="manager_id_help" className="text-[13px] leading-relaxed text-text-primary/40">
+      <p id="manager_id_help" className="text-body-medium text-text-primary/40">
         Open your team on the FPL site and look at the address:{" "}
-        <span className="font-mono text-text-primary/60">
+        <span className="text-stat-xs text-text-primary/60">
           /entry/<span className="text-orange-500">1234567</span>/
         </span>{" "}
         — that number. Pasting the whole link works too.
       </p>
 
-      {error && <p className="text-[13px] text-red-400">{error}</p>}
+      {error && <p className="text-body-medium text-red-400">{error}</p>}
 
       <button
         type="submit"
         disabled={isPending || value.trim().length === 0}
-        className="mt-1 w-full rounded-lg bg-text-primary px-4 py-3 text-[14px] font-semibold text-bg-primary transition hover:bg-text-primary/90 disabled:opacity-50"
+        className="mt-1 w-full rounded-lg bg-text-primary px-4 py-3 text-label-medium text-bg-primary transition hover:bg-text-primary/90 disabled:opacity-50"
       >
         {navigating
           ? "Opening your team…"
@@ -137,7 +137,7 @@ export function ManagerIdForm({ current }: { current: number | null }) {
           type="button"
           onClick={unlink}
           disabled={isPending}
-          className="text-[13px] text-text-primary/40 transition hover:text-red-400 disabled:opacity-50"
+          className="text-body-medium text-text-primary/40 transition hover:text-red-400 disabled:opacity-50"
         >
           Disconnect this team
         </button>
@@ -150,12 +150,12 @@ export function ManagerIdForm({ current }: { current: number | null }) {
           aria-hidden
           className="mt-0.5 h-4 w-4 shrink-0 text-text-primary/40"
         />
-        <p className="text-[13px] leading-relaxed text-text-primary/45">
+        <p className="text-body-medium text-text-primary/45">
           Your team ID is public: it&rsquo;s the number in your own FPL
           address. We never ask for your FPL password.{" "}
           <Link
             href="/fantasy/fpl-team-id"
-            className="font-semibold text-text-primary/80 underline underline-offset-2 transition-colors hover:text-orange-500"
+            className="text-label-medium text-text-primary/80 underline underline-offset-2 transition-colors hover:text-orange-500"
           >
             Where do I find my ID?
           </Link>

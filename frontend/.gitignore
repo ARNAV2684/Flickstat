@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Regenerate local detail and autocomplete lists with npm run audit:tailwind
+/scripts/audit-tailwind.json
+/scripts/tailwind-catalog.txt

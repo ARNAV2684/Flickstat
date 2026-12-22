@@ -62,7 +62,7 @@ export function ScopeNote({
   if (!liveLabel) return null;
   return (
     <p
-      className={`font-mono text-[12px] whitespace-nowrap text-text-primary/20 ${className}`}
+      className={`text-body-small whitespace-nowrap text-text-primary/20 ${className}`}
     >
       {liveLabel}
     </p>

@@ -40,7 +40,7 @@ function TeamRow({
   bold: boolean;
 }) {
   return (
-    <div className={`flex items-center gap-2.5 ${bold ? "font-semibold text-text-primary" : "text-text-primary/85"}`}>
+    <div className={`flex items-center gap-2.5 ${bold ? "text-text-primary" : "text-text-primary/85"}`}>
       <div className="size-6 shrink-0">
         {badge ? (
           <Image src={badge} alt={name ?? ""} width={24} height={24} unoptimized className="object-contain" />
@@ -48,8 +48,8 @@ function TeamRow({
           <div className="size-6 rounded-full bg-text-primary/10" />
         )}
       </div>
-      <span className="truncate text-sm">{name ?? "—"}</span>
-      <span className="ml-auto font-mono tabular-nums text-base">
+      <span className={`truncate ${bold ? "text-label-medium" : "text-body-medium"}`}>{name ?? "—"}</span>
+      <span className={`ml-auto text-stat-small ${bold ? "" : "font-normal"}`}>
         {score !== null ? score : ""}
       </span>
     </div>
@@ -78,7 +78,7 @@ export function UclMatchCard({ fixture, season }: Props) {
           score={fixture.away_score}
           bold={awayWon}
         />
-        <div className="pt-1.5 text-[11px] uppercase tracking-wider text-text-primary/50">
+        <div className="pt-1.5 text-eyebrow text-text-primary/50">
           {finished ? (
             <span>FT{fixture.period && fixture.period !== "FT" ? ` · ${fixture.period}` : ""}</span>
           ) : live ? (

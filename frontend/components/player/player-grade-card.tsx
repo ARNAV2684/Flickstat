@@ -77,7 +77,7 @@ export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
           aria-label="Overall grade"
           className="flex flex-col px-5 pt-5 pb-6 md:px-7 md:pt-6 md:pb-7"
         >
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-text-primary/45">
+          <p className="text-eyebrow text-text-primary/45">
             Flickstat Grade
           </p>
 
@@ -90,25 +90,25 @@ export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
             </span>
             <div className="flex flex-col items-start gap-2 pb-1">
               <span
-                className="rounded-full border px-2.5 py-0.75 font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-(--ink)"
+                className="rounded-full border px-2.5 py-0.75 text-eyebrow text-(--ink)"
                 style={{ borderColor: `${colour}59`, background: `${colour}1f` }}
               >
                 {grades.tier}
               </span>
-              <span className="text-[13px] font-semibold text-text-primary/75">
+              <span className="text-label-medium text-text-primary/75">
                 {role}
               </span>
             </div>
           </div>
 
-          <p className="mt-5 text-[13px] leading-snug text-text-primary/60">
+          <p className="mt-5 text-body-medium text-text-primary/60">
             Measured against{" "}
             <span className="font-semibold text-text-primary/90">
               {roleSize} {peerLabel}
             </span>{" "}
             in the same competition.
           </p>
-          <p className="mt-1 text-[12px] tabular-nums text-text-primary/45">
+          <p className="mt-1 text-body-small text-text-primary/45">
             {minutes.toLocaleString()} minutes played
           </p>
 
@@ -121,10 +121,10 @@ export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
           className="border-t border-text-primary/[0.07] px-5 pt-5 pb-5 md:border-t-0 md:border-l md:px-7 md:pt-6"
         >
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h3 className="font-mono text-[11px] font-normal uppercase tracking-[0.22em] text-text-primary/45">
+            <h3 className="text-eyebrow text-text-primary/45">
               Built from
             </h3>
-            <p className="flex items-center gap-3 text-[12px] text-text-primary/45">
+            <p className="flex items-center gap-3 text-body-small text-text-primary/45">
               <span>Percentile vs {peerLabel}</span>
               <span className="flex items-center gap-1.5">
                 <span aria-hidden className="h-3 w-px bg-text-primary/35" />
@@ -142,7 +142,7 @@ export function PlayerGradeCard({ grade }: { grade: PlayerRoleGrade }) {
 
       {/* Right padding keeps the copy clear of Shareable's share button,
           which is absolutely placed in this corner. */}
-      <p className="relative border-t border-text-primary/[0.07] px-5 py-4 pr-16 text-[12px] leading-relaxed text-text-primary/45 md:px-7 md:pr-16">
+      <p className="relative border-t border-text-primary/[0.07] px-5 py-4 pr-16 text-body-small text-text-primary/45 md:px-7 md:pr-16">
         Each aspect is a weighted blend of per-90 percentiles against players
         in the same role — strikers against strikers, centre-backs against
         centre-backs. The overall weights those aspects by what the role is
@@ -198,7 +198,7 @@ function TierScale({ overall }: { overall: number }) {
         />
       </div>
 
-      <div className="relative mt-2 h-4 font-mono text-[11px] tabular-nums text-text-primary/35" aria-hidden>
+      <div className="relative mt-2 h-4 text-stat-xs text-text-primary/35" aria-hidden>
         {bands.slice(1).map((b) => (
           <span key={b.tier} className="absolute -translate-x-1/2" style={{ left: `${b.min}%` }}>
             {b.min}
@@ -206,7 +206,7 @@ function TierScale({ overall }: { overall: number }) {
         ))}
       </div>
 
-      <p className="mt-1.5 text-[12px] text-text-primary/55">
+      <p className="mt-1.5 text-body-small text-text-primary/55">
         {next ? (
           <>
             <span className="font-mono font-semibold tabular-nums text-text-primary/85">
@@ -246,7 +246,7 @@ function AspectBar({
       style={{ "--c": colour } as CSSVars}
     >
       <span
-        className={`text-[13px] ${lead ? "font-semibold text-text-primary/90" : "text-text-primary/60"}`}
+        className={lead ? "text-label-small text-text-primary/90" : "text-body-small text-text-primary/60"}
       >
         {label}
       </span>
@@ -258,7 +258,7 @@ function AspectBar({
         {/* Role median. Percentiles put it at 50 by definition. */}
         <span aria-hidden className="absolute -top-0.75 left-1/2 h-3.5 w-px bg-text-primary/30" />
       </div>
-      <span className="text-right font-mono text-[14px] font-bold tabular-nums text-(--ink)">
+      <span className="text-right text-stat-small text-(--ink)">
         {score}
       </span>
     </div>
@@ -306,10 +306,10 @@ export function PlayerGradeUnavailable({
 
   return (
     <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.015] px-4 py-5">
-      <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-text-primary/45 mb-1.5">
+      <p className="text-eyebrow text-text-primary/45 mb-1.5">
         Flickstat Grade
       </p>
-      <p className="text-[13px] text-text-primary/60 leading-relaxed">
+      <p className="text-body-medium text-text-primary/60">
         {shortOfMinutes ? (
           <>
             Not enough minutes yet — {minutes} of {minutesFloor} this season. A

@@ -263,7 +263,7 @@ Those two RGB values are the World Cup accent pair, defined as hex in `frontend/
 | Data labels, stats, micro-labels | **Geist Mono** | Stack falls back to SF Mono, Fira Code, Cascadia Code |
 | Occasional display | **Outfit** | Loaded and used in a few spots |
 
-Typographic style: heavy weights with tight tracking for the wordmark and big numbers, and small uppercase mono labels for data. The site has a rule against tiny text: content stays at **12px or larger**, and 11px is reserved for decorative mono micro-labels.
+Typographic style: heavy weights with tight tracking for the wordmark and big numbers, and small uppercase mono labels for data. The site has a rule against tiny text: content stays at **12px or larger**. The one exception is the `text-eyebrow` preset (Geist Mono 10px, semibold, uppercase, 0.12em tracking) for section, competition and metric labels; its weight, caps and tracking keep it legible at that size.
 
 ---
 

@@ -20,11 +20,11 @@ export function FplWorkspaceBack() {
     <button
       type="button"
       onClick={closeWorkspace}
-      className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-[8px] font-mono text-[12px] font-bold uppercase tracking-[1.5px] text-text-primary/65 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+      className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-[8px] text-text-primary/65 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
-      Back to team
-      <kbd className="rounded-[4px] border border-text-primary/15 px-1 font-mono text-[11px] font-bold normal-case tracking-normal text-text-primary/50">
+      <span className="text-eyebrow">Back to team</span>
+      <kbd className="rounded-[4px] border border-text-primary/15 px-1 text-stat-xs text-text-primary/50">
         Esc
       </kbd>
     </button>
@@ -95,7 +95,7 @@ export function FplMiniDot({
         {isCaptain && (
           <span
             aria-hidden="true"
-            className="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full bg-orange-500 font-mono text-[11px] font-black leading-none text-greys-950"
+            className="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full bg-orange-500 text-stat-xs text-greys-950"
           >
             C
           </span>
@@ -103,7 +103,7 @@ export function FplMiniDot({
         {flagText && (
           <span
             aria-hidden="true"
-            className={`absolute -right-2 -top-1 rounded-full px-1 font-mono text-[12px] font-black leading-[15px] text-greys-950 ${
+            className={`absolute -right-2 -top-1 rounded-full px-1 text-stat-xs text-greys-950 ${
               flagOut ? "bg-result-loss" : "bg-result-draw"
             }`}
           >
@@ -112,7 +112,7 @@ export function FplMiniDot({
         )}
       </span>
       <span
-        className={`max-w-full truncate rounded-[4px] px-1 text-[12px] font-semibold leading-tight ${
+        className={`max-w-full truncate rounded-[4px] px-1 text-label-small ${
           preview
             ? "bg-result-win/15 text-text-primary"
             : selected
@@ -151,7 +151,7 @@ export function FplWorkspaceBench({
         type="button"
         onClick={() => setChoice(!open)}
         aria-expanded={open}
-        className="flex w-full cursor-pointer items-center justify-between px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/60 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+        className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-eyebrow text-text-primary/60 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
       >
         Bench · {count}
         <ChevronDown
@@ -185,8 +185,8 @@ export function FplWorkspaceCompare() {
 
   if (!compare || !ok || !outgoing) {
     return (
-      <p className="rounded-[12px] border border-dashed border-text-primary/[0.12] px-3 py-4 text-center text-[12px] leading-relaxed text-text-primary/55">
-        Press <span className="font-semibold text-text-primary/80">Compare</span>{" "}
+      <p className="rounded-[12px] border border-dashed border-text-primary/[0.12] px-3 py-4 text-center text-body-small text-text-primary/55">
+        Press <span className="text-label-small text-text-primary/80">Compare</span>{" "}
         on any row to put him head-to-head with your player here.
       </p>
     );
@@ -195,7 +195,7 @@ export function FplWorkspaceCompare() {
   return (
     <div className="flex flex-col gap-2 animate-fade-in motion-reduce:animate-none">
       <div className="flex items-center justify-between">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        <p className="text-eyebrow text-text-primary/55">
           Head to head
         </p>
         <button
@@ -214,7 +214,7 @@ export function FplWorkspaceCompare() {
         onNext={next ? () => setCompare(next) : undefined}
         position={position}
       />
-      <p aria-live="polite" className="text-[12px] text-text-primary/55">
+      <p aria-live="polite" className="text-body-small text-text-primary/55">
         The mini pitch shows {compare.web_name} in your player’s place as a
         preview.
       </p>

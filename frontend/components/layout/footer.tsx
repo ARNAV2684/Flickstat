@@ -31,65 +31,74 @@ export function Footer() {
         <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-greys-950 to-transparent" />
       </div>
 
-      <div className="relative z-20 mx-auto grid max-w-400 gap-8 px-6 pt-10 sm:grid-cols-[1fr_auto] sm:gap-x-8 lg:px-14 lg:pt-12">
-        <div>
-          <p className="font-(family-name:--font-outfit) text-4xl font-bold leading-none tracking-tight lg:text-5xl">
-            <span className="text-orange-500">flick</span>stat
-          </p>
-          <p className="mt-3 text-base text-greys-400 lg:text-xl">
-            Stats that hit different.
-          </p>
-        </div>
-
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 lg:gap-x-24">
-          <div>
-            <h2 className={footerHeadingClass}>Flickstat</h2>
-            <ul>
-              <li>
-                <Link href="/about" className={footerLinkClass}>About Us</Link>
-              </li>
-              <li>
-                <Link href="/privacy" className={footerLinkClass}>Privacy Policy</Link>
-              </li>
-            </ul>
+      <div className="max-w-lg md:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 md:px-8 py-8">
+        <div className="md:flex md:justify-between md:gap-12">
+          {/* Brand + tagline */}
+          <div className="md:flex-1">
+            <div className="flex items-center gap-1.5 mb-4">
+              <span className="text-orange-500 font-black text-sm tracking-tight">
+                flick
+              </span>
+              <span className="text-text-primary font-black text-sm tracking-tight -ml-1.5">
+                stat
+              </span>
+            </div>
+            <p className="text-text-muted text-body-small max-w-[280px]">
+              Stats that hit different. Advanced Premier League data
+              visualisations and storytelling.
+            </p>
           </div>
-          <div>
-            <h2 className={footerHeadingClass}>Support</h2>
-            <ul>
-              <li>
-                <ContactButton className={footerLinkClass} />
-              </li>
-              <li>
+
+          {/* Links + correction */}
+          <div className="md:flex-1">
+            {/* Links row */}
+            <div className="flex flex-wrap gap-x-6 gap-y-2 mt-6 md:mt-0">
+              <Link
+                href="/about"
+                className="text-text-secondary text-body-small hover:text-orange-500 transition-colors"
+              >
+                About Us
+              </Link>
+              <Link
+                href="/privacy"
+                className="text-text-secondary text-body-small hover:text-orange-500 transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              <a
+                href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
+                className="text-text-secondary text-body-small hover:text-orange-500 transition-colors"
+              >
+                Report a Data Issue
+              </a>
+              <ContactButton className="text-text-secondary text-body-small hover:text-orange-500 transition-colors" />
+            </div>
+
+            {/* Data correction callout */}
+            <div className="mt-6 p-3 rounded-[var(--radius-card)] bg-text-primary/[0.02] border border-text-primary/[0.04]">
+              <p className="text-text-secondary text-body-small">
+                Spotted a mistake? We take data accuracy seriously.
+                If you find any discrepancies in player stats, match data, or profiles,{" "}
                 <a
                   href="mailto:flickstat@gmail.com?subject=Data%20Correction%20%E2%80%93%20FlickStat&body=Hi%20FlickStat%20team%2C%0A%0AI%20noticed%20a%20data%20issue%3A%0A%0APlayer%2FMatch%3A%0AWhat%E2%80%99s%20wrong%3A%0AWhat%20it%20should%20be%3A%0A%0AThanks!"
-                  className={footerLinkClass}
+                  className="text-orange-500 hover:underline"
                 >
-                  Report a Data Issue
-                </a>
-              </li>
-            </ul>
+                  let us know
+                </a>{" "}
+                and we&apos;ll fix it.
+              </p>
+            </div>
           </div>
-        </nav>
-      </div>
+        </div>
 
-      <div aria-hidden="true" className="mx-auto mt-8 max-w-400 px-4 lg:mt-[3vw] lg:px-8">
-        <TextHoverEffect text="flickstat" fontClassName={`${wordmarkFont.className} font-semibold`} />
-      </div>
-
-      {/* Room for the pitch under the wordmark. */}
-      <div className="h-[clamp(2rem,5vw,5rem)]" />
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 [mask-image:url(/footer-floodlight-mask.svg)] [mask-position:80%_bottom] [mask-repeat:no-repeat] [mask-size:cover] md:[mask-position:center_72%]"
-      >
-        <Image src="/footer-football-night.webp" alt="" fill sizes="100vw" className={stadiumCrop} />
-      </div>
-
-      <div className="relative z-20 border-t border-greys-700/60 bg-greys-950/80">
-        <div className="mx-auto flex max-w-400 flex-col gap-1 px-6 py-4 text-xs leading-relaxed text-greys-300 sm:text-sm md:flex-row md:justify-between lg:px-14">
-          <p>&copy; 2026 FlickStat</p>
-          <p className="text-greys-500">Data from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>
+        {/* Source attribution */}
+        <div className="mt-6 pt-4 border-t border-text-primary/[0.03]">
+          <p className="text-eyebrow text-text-primary/[0.08]">
+            Data sourced from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB
+          </p>
+          <p className="text-eyebrow text-text-primary/[0.06] mt-1.5">
+            &copy; 2026 FlickStat. Not affiliated with the Premier League.
+          </p>
         </div>
       </div>
       {/* A TRAP FOR SCRAPERS, NOT A LINK FOR PEOPLE. Hidden, out of the tab

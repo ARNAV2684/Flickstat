@@ -323,7 +323,7 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
   return (
     <div className="space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 className="text-text-muted text-[10px] uppercase tracking-widest font-semibold">
+        <h2 className="text-eyebrow text-text-muted">
           Season Heatmap
         </h2>
         
@@ -333,7 +333,7 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setIsOpponentMenuOpen(!isOpponentMenuOpen)}
-              className="flex items-center gap-2 bg-white/[0.03] border border-white/10 rounded-md py-1.5 pl-2.5 pr-8 text-xs text-white/80 focus:outline-none hover:bg-white/[0.05] transition-colors min-w-[160px]"
+              className="flex items-center gap-2 bg-white/[0.03] border border-white/10 rounded-md py-1.5 pl-2.5 pr-8 text-label-small text-white/80 focus:outline-none hover:bg-white/[0.05] transition-colors min-w-[160px]"
             >
               {opponentFilter === "all" ? (
                 <div className="w-4 h-4 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
@@ -362,7 +362,7 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
                     setOpponentFilter("all");
                     setIsOpponentMenuOpen(false);
                   }}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-xs transition-colors hover:bg-white/5 ${opponentFilter === "all" ? 'bg-white/[0.04] text-white' : 'text-white/60'}`}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-label-small transition-colors hover:bg-white/5 ${opponentFilter === "all" ? 'bg-white/[0.04] text-white' : 'text-white/60'}`}
                 >
                   <div className="w-4 h-4 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
                     <div className="w-1.5 h-1.5 rounded-full bg-white/20" />
@@ -376,7 +376,7 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
                       setOpponentFilter(opp);
                       setIsOpponentMenuOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2 px-3 py-2 text-xs transition-colors hover:bg-white/5 ${opponentFilter === opp ? 'bg-white/[0.04] text-white' : 'text-white/60'}`}
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-label-small transition-colors hover:bg-white/5 ${opponentFilter === opp ? 'bg-white/[0.04] text-white' : 'text-white/60'}`}
                   >
                     <img 
                       src={teamBadges[opp]} 
@@ -398,20 +398,20 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
         {/* Desktop View (Horizontal) */}
         <div className="hidden sm:grid grid-cols-2 gap-8 items-center">
           <div className="space-y-3">
-            <p className="text-center text-xs font-medium text-white/40 uppercase tracking-wider">{playerA.name}</p>
+            <p className="text-center text-eyebrow text-white/40">{playerA.name}</p>
             <HeatmapPitch events={filteredEventsA} />
             {opponentFilter !== "all" && (
-              <p className="text-center text-[10px] text-white/25 uppercase tracking-widest font-medium">
-                Featured in <span className="text-white/50 font-bold">{matchCountA}</span> {matchCountA === 1 ? 'match' : 'matches'}
+              <p className="text-center text-eyebrow text-white/25">
+                Featured in <span className="text-white/50">{matchCountA}</span> {matchCountA === 1 ? 'match' : 'matches'}
               </p>
             )}
           </div>
           <div className="space-y-3">
-            <p className="text-center text-xs font-medium text-white/40 uppercase tracking-wider">{playerB.name}</p>
+            <p className="text-center text-eyebrow text-white/40">{playerB.name}</p>
             <HeatmapPitch events={filteredEventsB} />
             {opponentFilter !== "all" && (
-              <p className="text-center text-[10px] text-white/25 uppercase tracking-widest font-medium">
-                Featured in <span className="text-white/50 font-bold">{matchCountB}</span> {matchCountB === 1 ? 'match' : 'matches'}
+              <p className="text-center text-eyebrow text-white/25">
+                Featured in <span className="text-white/50">{matchCountB}</span> {matchCountB === 1 ? 'match' : 'matches'}
               </p>
             )}
           </div>
@@ -421,7 +421,7 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
         <div className="flex sm:hidden flex-col gap-6">
           <div className="flex items-stretch justify-center gap-2">
             <div className="flex-1 space-y-2">
-              <p className="text-center text-[10px] font-medium text-white/40 uppercase tracking-tight truncate">{playerA.name.split(' ').pop()}</p>
+              <p className="text-center text-eyebrow text-white/40 truncate">{playerA.name.split(' ').pop()}</p>
               <HeatmapPitch events={filteredEventsA} isVertical />
             </div>
 
@@ -431,12 +431,12 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 19V5M12 5l-7 7m7-7l7 7" />
                 </svg>
-                <span className="[writing-mode:vertical-lr] text-[8px] uppercase tracking-[0.2em] font-bold text-white">Attack</span>
+                <span className="[writing-mode:vertical-lr] text-eyebrow text-white">Attack</span>
               </div>
             </div>
 
             <div className="flex-1 space-y-2">
-              <p className="text-center text-[10px] font-medium text-white/40 uppercase tracking-tight truncate">{playerB.name.split(' ').pop()}</p>
+              <p className="text-center text-eyebrow text-white/40 truncate">{playerB.name.split(' ').pop()}</p>
               <HeatmapPitch events={filteredEventsB} isVertical />
             </div>
           </div>
@@ -444,15 +444,15 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
           {opponentFilter !== "all" && (
             <div className="grid grid-cols-2 gap-4">
               <div className="text-center">
-                <p className="text-[9px] text-white/25 uppercase tracking-widest leading-tight">
+                <p className="text-eyebrow text-white/25">
                   {playerA.name.split(' ').pop()} <br/>
-                  <span className="text-white/50 font-bold text-[10px]">{matchCountA}</span> {matchCountA === 1 ? 'match' : 'matches'}
+                  <span className="text-white/50">{matchCountA}</span> {matchCountA === 1 ? 'match' : 'matches'}
                 </p>
               </div>
               <div className="text-center">
-                <p className="text-[9px] text-white/25 uppercase tracking-widest leading-tight">
+                <p className="text-eyebrow text-white/25">
                   {playerB.name.split(' ').pop()} <br/>
-                  <span className="text-white/50 font-bold text-[10px]">{matchCountB}</span> {matchCountB === 1 ? 'match' : 'matches'}
+                  <span className="text-white/50">{matchCountB}</span> {matchCountB === 1 ? 'match' : 'matches'}
                 </p>
               </div>
             </div>
@@ -461,14 +461,14 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
 
         {/* Footer: Legend */}
         <div className="mt-8 flex items-center justify-center gap-4">
-          <span className="text-white/20 text-[10px] uppercase tracking-widest font-medium">Low</span>
+          <span className="text-eyebrow text-white/20">Low</span>
           <div 
             className="w-32 h-1.5 rounded-full border border-white/[0.05]"
             style={{
               background: "linear-gradient(to right, rgba(30,60,20,0.4), rgba(170,200,40,0.7), rgba(235,220,55,0.85), rgba(245,170,45,0.9), rgba(235,90,35,0.95), rgb(195,25,25))"
             }}
           />
-          <span className="text-white/20 text-[10px] uppercase tracking-widest font-medium">High</span>
+          <span className="text-eyebrow text-white/20">High</span>
         </div>
       </div>
     </div>

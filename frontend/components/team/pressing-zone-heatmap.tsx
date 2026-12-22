@@ -90,12 +90,12 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, 
 
       {/* Header */}
       <div className="relative z-[1] px-5 pt-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-white/35 mb-1.5">
+        <p className="text-eyebrow text-white/35 mb-1.5">
           Pressing Zone Heatmap · {seasonLabel}
         </p>
         <div className="flex justify-between items-start mb-1">
           <div>
-            <h3 className="text-lg font-extrabold tracking-tight leading-tight">
+            <h3 className="text-title-small">
               {teamName.split(" ")[0]}
               {teamName.split(" ").slice(1).join(" ") && (
                 <>
@@ -104,24 +104,24 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, 
                 </>
               )}
             </h3>
-            <p className="text-[10px] text-white/[0.45] font-medium mt-0.5">
+            <p className="text-body-small text-white/[0.45] mt-0.5">
               Successful defensive actions · All matches
             </p>
           </div>
           <div className="flex gap-3 pt-0.5">
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">{total}</p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Actions</p>
+              <p className="text-stat-small">{total}</p>
+              <p className="text-eyebrow text-white/[0.4] mt-0.5">Actions</p>
             </div>
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">{avgX.toFixed(1)}</p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">Press Ht.</p>
+              <p className="text-stat-small">{avgX.toFixed(1)}</p>
+              <p className="text-eyebrow text-white/[0.4] mt-0.5">Press Ht.</p>
             </div>
             <div className="text-center">
-              <p className="font-mono font-extrabold text-[15px]">
+              <p className="text-stat-small">
                 {pressRank}{rankSuffix(pressRank)}
               </p>
-              <p className="text-[8px] text-white/[0.4] font-semibold uppercase tracking-wider mt-0.5">League</p>
+              <p className="text-eyebrow text-white/[0.4] mt-0.5">League</p>
             </div>
           </div>
         </div>
@@ -131,7 +131,7 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, 
 
       {/* Zone distribution bar */}
       <div className="relative z-[1] px-5 pb-3.5">
-        <p className="font-mono text-[8.5px] font-semibold uppercase tracking-[1.5px] text-white/35 mb-1.5">
+        <p className="text-eyebrow text-white/35 mb-1.5">
           Defensive third distribution
         </p>
         <div className="flex h-2 rounded gap-[1px] overflow-hidden">
@@ -140,13 +140,13 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, 
           <div className="rounded-sm transition-all duration-400" style={{ flex: high || 1, background: colour, opacity: 0.5 }} />
         </div>
         <div className="flex justify-between mt-1.5">
-          <span className="font-mono text-[9px] text-white/40">
+          <span className="text-stat-xs text-white/40">
             Own third <span className="text-white/65 font-bold">{lowPct}%</span>
           </span>
-          <span className="font-mono text-[9px] text-white/40">
+          <span className="text-stat-xs text-white/40">
             Mid third <span className="text-white/65 font-bold">{midPct}%</span>
           </span>
-          <span className="font-mono text-[9px] text-white/40">
+          <span className="text-stat-xs text-white/40">
             Opp. third <span className="text-white/65 font-bold">{highPct}%</span>
           </span>
         </div>
@@ -257,7 +257,7 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, 
             </>
           )}
         </svg>
-        <p className="text-right pr-3.5 pb-1.5 font-mono font-semibold text-[8.5px] text-white/[0.28] tracking-wider">
+        <p className="text-right pr-3.5 pb-1.5 text-eyebrow text-white/[0.28]">
           Attack →
         </p>
       </div>
@@ -268,7 +268,7 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, 
           <button
             key={p.filter}
             onClick={() => setFilter(p.filter)}
-            className={`inline-flex items-center gap-[5px] px-[11px] py-[5px] rounded-full text-[10px] font-semibold tracking-wider transition-all border ${
+            className={`inline-flex items-center gap-[5px] px-[11px] py-[5px] rounded-full text-label-small transition-all border ${
               filter === p.filter
                 ? "bg-white/5 border-white/[0.08] text-white/75"
                 : "bg-transparent border-white/5 text-white/40 hover:border-white/[0.08] hover:text-white/55"
@@ -280,7 +280,7 @@ export function PressingZoneHeatmap({ actions, teamName, teamColour, pressRank, 
       </div>
 
       {/* Legend ── pb-12 reserves a 48px strip for Shareable share button + watermark. */}
-      <div className="flex gap-2.5 items-center px-5 pt-2 pb-12 font-mono font-semibold text-[9px] text-white/[0.4]">
+      <div className="flex gap-2.5 items-center px-5 pt-2 pb-12 text-label-small text-white/[0.4]">
         <span>Cold</span>
         <div className="w-[60px] h-2 rounded-sm" style={{ background: `linear-gradient(90deg, ${colour}1A, ${colour})` }} />
         <span>Hot</span>

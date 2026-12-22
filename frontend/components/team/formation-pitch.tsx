@@ -307,7 +307,7 @@ export function FormationPitch({
     <div className="bg-text-primary/[0.015] border border-text-primary/[0.04] rounded-[14px] overflow-hidden relative md:max-w-md md:mx-auto">
       {/* Formation label */}
       <div className="absolute top-2.5 right-3 z-20">
-        <span className="font-mono text-[10px] font-bold tracking-[1px] text-text-primary/25">
+        <span className="text-stat-xs text-text-primary/25">
           {formation}
         </span>
       </div>

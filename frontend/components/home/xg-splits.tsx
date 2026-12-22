@@ -68,7 +68,7 @@ const COL = {
    of hardcoding a hex. Dropped at md, where nothing sticks. */
 const STICKY_BG = "bg-bg-primary dark:bg-greys-900 md:bg-transparent dark:md:bg-transparent";
 
-const LABEL = "font-mono text-[10px] uppercase tracking-[1px] text-text-primary/25";
+const LABEL = "text-eyebrow text-text-primary/25";
 
 /* Rules dividing the three zones. `self-stretch` is what gives them height —
    every row is `items-center`, so a plain border on a cell would only be as
@@ -163,17 +163,17 @@ export function XgSplits({ xgTable }: Props) {
       {/* Header — title + league. Wraps to two lines on narrow phones rather
           than squeezing the badge. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-1.5">
-        <p className="flex items-center gap-2 font-mono text-[14px] font-bold uppercase tracking-[2.5px] text-text-primary/35">
+        <p className="flex items-center gap-2 text-title-small text-text-primary/35">
           <LeagueTick />
           xG Performance
         </p>
         <LeagueBadge />
       </div>
 
-      <p className="text-[12px] leading-[1.6] text-text-primary/45 mb-3 max-w-[68ch]">
-        <span className="font-semibold text-text-primary/60">xG Diff</span> ranks
+      <p className="text-body-small text-text-primary/45 mb-3 max-w-[68ch]">
+        <span className="text-label-small text-text-primary/60">xG Diff</span> ranks
         underlying quality — chances created minus chances conceded.{" "}
-        <span className="font-semibold text-text-primary/60">±</span> is finishing
+        <span className="text-label-small text-text-primary/60">±</span> is finishing
         and goalkeeping: actual goals minus expected.
       </p>
 
@@ -192,10 +192,10 @@ export function XgSplits({ xgTable }: Props) {
                 type="button"
                 aria-pressed={perMatch === mode}
                 onClick={() => setPerMatch(mode)}
-                className={`cursor-pointer rounded-full px-3 h-7 font-mono text-[11px] uppercase tracking-[1px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30 ${
+                className={`cursor-pointer rounded-full px-3 h-7 text-eyebrow transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30 ${
                   perMatch === mode
-                    ? "font-extrabold text-text-primary bg-text-primary/[0.07]"
-                    : "font-semibold text-text-primary/35 hover:text-text-primary/65"
+                    ? "text-text-primary bg-text-primary/[0.07]"
+                    : "text-text-primary/35 hover:text-text-primary/65"
                 }`}
               >
                 {mode ? "Per match" : "Totals"}
@@ -203,10 +203,10 @@ export function XgSplits({ xgTable }: Props) {
             ))}
           </div>
 
-          <p className="font-mono text-[11px] text-text-primary/35">
-            <span className={`font-bold ${GOOD}`}>▲</span> better than expected{" "}
+          <p className="text-body-small text-text-primary/35">
+            <span className={GOOD}>▲</span> better than expected{" "}
             <span className="text-text-primary/20">·</span>{" "}
-            <span className={`font-bold ${BAD}`}>▼</span> worse
+            <span className={BAD}>▼</span> worse
           </p>
         </div>
 
@@ -219,11 +219,11 @@ export function XgSplits({ xgTable }: Props) {
           <div className="flex items-center pt-2.5 pb-1">
             <span className={`${COL.team} ${STICKY_BG}`} style={{ borderLeft: "3px solid transparent" }} />
             {/* w-42 (168px) = xgf 56 + gf 44 + ± 68 — each label centres on its triple. */}
-            <span className="shrink-0 w-42 text-center font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+            <span className="shrink-0 w-42 text-center text-eyebrow text-text-primary/35">
               Attack
             </span>
             <span className={`${RULE_STRONG} ${INSET_GROUP}`} />
-            <span className="shrink-0 w-42 text-center font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-text-primary/35">
+            <span className="shrink-0 w-42 text-center text-eyebrow text-text-primary/35">
               Defence
             </span>
             <span className={`${RULE_SOFT} ${INSET_GROUP}`} />
@@ -267,7 +267,7 @@ export function XgSplits({ xgTable }: Props) {
         {hasMore && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="w-full py-2.5 cursor-pointer font-mono text-[11px] font-semibold text-text-primary/35 hover:text-text-primary/60 transition-colors border-t border-text-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-primary/30"
+            className="w-full py-2.5 cursor-pointer text-label-small text-text-primary/35 hover:text-text-primary/60 transition-colors border-t border-text-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-primary/30"
           >
             {expanded ? "Show Less" : `Show All ${sorted.length} Teams`}
           </button>
@@ -303,14 +303,14 @@ function SortHeader({
         aria-label={`Sort by ${title}`}
         aria-pressed={active}
         onClick={() => onSort(k)}
-        className={`cursor-pointer font-mono text-[10px] uppercase tracking-[1px] transition-colors rounded-sm px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30 ${
+        className={`cursor-pointer text-eyebrow transition-colors rounded-sm px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/30 ${
           active
-            ? "font-extrabold text-text-primary/70"
-            : "font-semibold text-text-primary/25 hover:text-text-primary/55"
+            ? "text-text-primary/70"
+            : "text-text-primary/25 hover:text-text-primary/55"
         }`}
       >
         {label}
-        <span className="ml-0.5 inline-block w-1.5 text-[8px] align-middle">
+        <span className="ml-0.5 inline-block w-1.5 origin-left scale-75 align-middle">
           {active ? (sort.dir === "desc" ? "▼" : "▲") : ""}
         </span>
       </button>
@@ -322,8 +322,8 @@ function SortHeader({
  *  which flips between the attacking and defensive columns. */
 function Delta({ value, good, digits }: { value: number; good: boolean; digits: number }) {
   return (
-    <span className={`font-mono text-[12px] font-bold tabular-nums ${good ? GOOD : BAD}`}>
-      <span className="text-[9px] align-middle mr-0.5">{good ? "▲" : "▼"}</span>
+    <span className={`text-stat-xs ${good ? GOOD : BAD}`}>
+      <span className="mr-0.5 inline-block scale-75 align-middle">{good ? "▲" : "▼"}</span>
       {value >= 0 ? "+" : "−"}
       {Math.abs(value).toFixed(digits)}
     </span>
@@ -363,22 +363,22 @@ function XgRow({
           className={`${COL.team} ${STICKY_BG} flex items-center gap-2.5`}
           style={{ borderLeft: `3px solid ${colour}` }}
         >
-          <span className="w-5 shrink-0 text-center font-mono text-[12px] font-black text-text-primary/35 tabular-nums">
+          <span className="w-5 shrink-0 text-center text-stat-xs text-text-primary/35">
             {rank}
           </span>
           {row.badge_url && (
             <Image src={row.badge_url} alt="" width={20} height={20} className="object-contain shrink-0" />
           )}
-          <span className="text-[13px] font-bold text-text-primary/85 truncate">
+          <span className="text-label-medium text-text-primary/85 truncate">
             {row.team_name}
           </span>
         </div>
 
         {/* Attack */}
-        <span className={`${COL.xgf} font-mono text-[12px] font-semibold text-text-primary/50 tabular-nums`}>
+        <span className={`${COL.xgf} text-stat-xs text-text-primary/50`}>
           {m.xgf.toFixed(xgDigits)}
         </span>
-        <span className={`${COL.gf} font-mono text-[13px] font-bold text-text-primary/80 tabular-nums`}>
+        <span className={`${COL.gf} text-stat-xs text-text-primary/80`}>
           {m.gf.toFixed(goalDigits)}
         </span>
         <span className={COL.dfor}>
@@ -389,10 +389,10 @@ function XgRow({
 
         {/* Defence — the sign convention inverts here: conceding fewer than
             expected (a negative ±) is the good outcome. */}
-        <span className={`${COL.xga} font-mono text-[12px] font-semibold text-text-primary/50 tabular-nums`}>
+        <span className={`${COL.xga} text-stat-xs text-text-primary/50`}>
           {m.xga.toFixed(xgDigits)}
         </span>
-        <span className={`${COL.ga} font-mono text-[13px] font-bold text-text-primary/80 tabular-nums`}>
+        <span className={`${COL.ga} text-stat-xs text-text-primary/80`}>
           {m.ga.toFixed(goalDigits)}
         </span>
         <span className={COL.dag}>
@@ -403,7 +403,7 @@ function XgRow({
 
         {/* xG Diff — the ranking metric */}
         <span
-          className={`${COL.diff} font-mono text-[14px] font-black tabular-nums ${
+          className={`${COL.diff} text-stat-small ${
             positive ? GOOD : BAD
           }`}
         >

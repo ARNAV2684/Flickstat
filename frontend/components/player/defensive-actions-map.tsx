@@ -44,7 +44,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
 
   return (
     <div>
-      <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold mb-3">
+      <h2 className="text-eyebrow text-text-muted mb-3">
         Defensive Actions Map
       </h2>
 
@@ -60,10 +60,10 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
       >
         {/* ── Header ── */}
         <div className="px-[18px] pt-[18px] pb-3.5 flex flex-col gap-[5px]" style={{ borderBottom: rule }}>
-          <span className="text-[18px] font-extrabold leading-tight truncate" style={{ color: ink(0.92) }}>
+          <span className="text-title-small truncate" style={{ color: ink(0.92) }}>
             {props.playerName}
           </span>
-          <span className="text-[11px] leading-none truncate" style={{ color: ink(0.35) }}>
+          <span className="text-body-small truncate" style={{ color: ink(0.35) }}>
             {meta}
           </span>
         </div>
@@ -73,7 +73,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
             edge fade is a mask, and on the same element it would fade the
             ends of the rule too. */}
         <div style={{ borderBottom: rule }}>
-        <ScrollFade className="px-[18px] py-3 my-0 grid grid-flow-col auto-cols-[112px] gap-2 overflow-x-auto hide-scrollbar lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-[repeat(auto-fit,minmax(128px,1fr))]">
+        <ScrollFade className="px-[18px] py-3 my-0 grid grid-flow-col auto-cols-[144px] gap-2 overflow-x-auto hide-scrollbar lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-[repeat(auto-fit,minmax(128px,1fr))]">
           {tiles.map((t) => {
             const dim = model.type !== "all" && !t.on;
             return (
@@ -99,7 +99,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
                     strokeWidth={0.8}
                   />
                   <span
-                    className="font-mono text-[8.5px] tracking-[0.07em] uppercase whitespace-nowrap truncate"
+                    className="text-eyebrow whitespace-nowrap truncate"
                     style={{ color: t.on ? ink(0.75) : ink(0.4) }}
                   >
                     {t.label}
@@ -107,12 +107,12 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
                 </div>
                 <div className="flex items-baseline gap-1.5">
                   <span
-                    className="font-mono font-black text-[22px] leading-none tabular-nums"
+                    className="text-stat-medium"
                     style={{ color: t.on ? ink(1) : ink(0.85) }}
                   >
                     {t.n}
                   </span>
-                  <span className="font-mono text-[9.5px]" style={{ color: ink(0.35) }}>
+                  <span className="text-stat-xs" style={{ color: ink(0.35) }}>
                     {t.rate}
                   </span>
                 </div>
@@ -150,11 +150,11 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
                 )}
                 {/* Baseline-aligned pair; the dot stays centred on the pill. */}
                 <span className="flex items-baseline gap-[7px]">
-                  <span className="text-[12px] font-bold leading-none" style={{ color: o.on ? ink(1) : ink(0.45) }}>
+                  <span className="text-label-small" style={{ color: o.on ? ink(1) : ink(0.45) }}>
                     {o.label}
                   </span>
                   <span
-                    className="font-mono font-extrabold text-[10px] leading-none tabular-nums"
+                    className="text-eyebrow"
                     style={{ color: o.on ? ink(0.75) : ink(0.3) }}
                   >
                     {o.n}
@@ -179,7 +179,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
           <div className="p-3 pb-2.5 lg:pl-3.5 lg:pr-2.5 lg:py-3.5 flex flex-col gap-2.5 min-w-0">
             <DefensivePitch model={model} />
 
-            <div className="flex items-center gap-3.5 px-1 flex-wrap text-[10.5px] font-medium leading-none">
+            <div className="flex items-center gap-3.5 px-1 flex-wrap text-label-small">
               <div className="flex items-center gap-1.5">
                 <ActionSymbol path="M0,-7L7,0L0,7L-7,0Z" rot="" size={12} fill={ink(0.8)} />
                 <span style={{ color: ink(0.5) }}>Filled = won</span>
@@ -195,13 +195,13 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
                 Shape = action type · click any symbol for details
               </span>
               <div className="flex-1" />
-              <span className="font-mono text-[12px] tracking-[0.12em] uppercase" style={{ color: ink(0.25) }}>
+              <span className="text-eyebrow" style={{ color: ink(0.25) }}>
                 Attack ▸
               </span>
             </div>
 
             {list.length === 0 && (
-              <span className="px-1 text-[12px]" style={{ color: ink(0.35) }}>
+              <span className="px-1 text-body-small" style={{ color: ink(0.35) }}>
                 No actions in this selection
               </span>
             )}
@@ -215,7 +215,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
               <ActionDetail model={model} action={selected} />
             ) : (
               <>
-                <span className="font-mono text-[9.5px] tracking-[0.2em] uppercase" style={{ color: ink(0.3) }}>
+                <span className="text-eyebrow" style={{ color: ink(0.3) }}>
                   Symbol key · win rate
                 </span>
                 <KeyRings model={model} />

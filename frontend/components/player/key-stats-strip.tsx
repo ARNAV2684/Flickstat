@@ -285,11 +285,11 @@ export function KeyStatsStrip({ player, positionCategory, eventStats, teamColour
   return (
     <div>
       <div className="flex items-baseline gap-2.5 mb-3 flex-wrap">
-        <h2 className="text-text-muted text-[12px] uppercase tracking-widest font-semibold">
+        <h2 className="text-eyebrow text-text-muted">
           {title ?? "Key Numbers"}
         </h2>
         {hasRadar && (
-          <p className="text-[11px] text-text-primary/25">
+          <p className="text-body-small text-text-primary/25">
             Click a stat for its percentile
           </p>
         )}

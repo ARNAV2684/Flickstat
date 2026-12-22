@@ -134,13 +134,13 @@ export function SeasonTrajectory({
       {/* Header */}
       <div className="flex flex-wrap items-start gap-4 border-b border-white/[0.05] px-[14px] py-4 @min-[560px]:px-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
+          <span className="text-eyebrow text-white/35">
             Season story · {seasonLabel}
           </span>
-          <span className="text-[18px] font-extrabold leading-tight text-white/90">
+          <span className="text-title-small text-white/90">
             {teamName}
           </span>
-          <span className="text-[12px] text-white/40">
+          <span className="text-body-small text-white/40">
             {competitionName} · {played}
             {total ? ` of ${total}` : ""} played
           </span>
@@ -156,7 +156,7 @@ export function SeasonTrajectory({
       {/* The sentence, and the facts behind it */}
       <div className="flex flex-col gap-2 px-[14px] pt-4 @min-[560px]:px-[18px]">
         {sentence && (
-          <p className="text-[20px] font-extrabold leading-[1.15] tracking-[-0.3px] text-white @min-[560px]:text-[26px]">
+          <p className="text-title-large text-white">
             {sentence}
           </p>
         )}
@@ -164,7 +164,7 @@ export function SeasonTrajectory({
           {tags.map((t) => (
             <span
               key={t}
-              className="whitespace-nowrap rounded-full border border-white/[0.06] bg-white/[0.04] px-[9px] py-[5px] text-[11px] font-medium text-white/65"
+              className="whitespace-nowrap rounded-full border border-white/[0.06] bg-white/[0.04] px-[9px] py-[5px] text-label-small text-white/65"
             >
               {t}
             </span>
@@ -188,7 +188,7 @@ export function SeasonTrajectory({
                     setHoverTeam(null);
                   }}
                   aria-pressed={on}
-                  className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-[11px] font-semibold transition-colors ${
+                  className={`whitespace-nowrap rounded-full px-[13px] py-[7px] text-label-small transition-colors ${
                     on ? "bg-white/10 text-white" : "text-white/45 hover:text-white/70"
                   }`}
                 >
@@ -202,16 +202,16 @@ export function SeasonTrajectory({
             highlighted this line says which one and where it stands. Without
             it you can follow a line without knowing whose it is. */}
         {highlighted ? (
-          <span className="ml-auto flex items-center gap-2 text-[11px]">
-            <span className="font-semibold text-white">{highlighted.name}</span>
-            <span className="font-mono text-[10px] text-white/45">
+          <span className="ml-auto flex items-center gap-2">
+            <span className="text-label-small text-white">{highlighted.name}</span>
+            <span className="text-stat-xs text-white/45">
               {view === "race"
                 ? `${ordinal(highlighted.last)} · ${highlighted.points} pts`
                 : `${highlighted.last} pts`}
             </span>
           </span>
         ) : (
-          <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+          <span className="ml-auto text-eyebrow text-white/30">
             {view === "race" ? "Tap a club to follow it" : "Points after each game"}
           </span>
         )}
@@ -259,7 +259,7 @@ export function SeasonTrajectory({
 
       {snapshot && snapshot.top.length > 0 && (
         <div className="mx-[14px] mb-[14px] flex flex-wrap items-center gap-3 rounded-[10px] border border-white/[0.05] bg-white/[0.02] px-3.5 py-3 @min-[560px]:mx-[18px] @min-[560px]:mb-[18px]">
-          <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.15em] text-white/35">
+          <span className="whitespace-nowrap text-eyebrow text-white/35">
             {selected > played
               ? "Top four going in"
               : `Top four after game ${snapshot.game_no}`}
@@ -274,11 +274,11 @@ export function SeasonTrajectory({
                   background: t.is_focus ? `${teamColour}1f` : "rgba(0,0,0,0.25)",
                 }}
               >
-                <span className="font-mono text-[10.5px] font-extrabold text-white/40">
+                <span className="text-stat-xs text-white/40">
                   {ordinal(t.position)}
                 </span>
                 <span
-                  className="whitespace-nowrap text-[11.5px] font-semibold"
+                  className="whitespace-nowrap text-label-small"
                   style={{ color: t.is_focus ? teamColour : "rgba(255,255,255,0.75)" }}
                 >
                   {t.name} · {t.points} pts
@@ -304,12 +304,12 @@ function Stat({
   return (
     <div className="flex flex-col items-end gap-[5px]">
       <span
-        className="font-mono text-[18px] font-black leading-none"
+        className="text-stat-small"
         style={{ color: colour ?? "#fff" }}
       >
         {value}
       </span>
-      <span className="whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/35">
+      <span className="whitespace-nowrap text-eyebrow text-white/35">
         {label}
       </span>
     </div>
@@ -761,10 +761,10 @@ function CardStrip({
                 />
 
                 <span className="flex items-center justify-between pt-0.5">
-                  <span className="font-mono text-[9px] tracking-[0.1em] text-white/40">
+                  <span className="text-stat-xs text-white/40">
                     Game {c.gameNo}
                   </span>
-                  <span className="font-mono text-[9px] text-white/30">
+                  <span className="text-stat-xs text-white/30">
                     {c.date.toLocaleDateString("en-GB", {
                       day: "numeric",
                       month: "short",
@@ -784,29 +784,29 @@ function CardStrip({
                   ) : (
                     <span className="h-4 w-4 shrink-0 rounded-full bg-white/10" />
                   )}
-                  <span className="truncate text-[12px] font-semibold text-white/85">
+                  <span className="truncate text-label-small text-white/85">
                     {c.opponent}
                   </span>
                 </span>
 
                 {c.kind === "played" ? (
-                  <span className="font-mono text-[22px] font-black leading-none text-white">
+                  <span className="text-stat-medium text-white">
                     {c.score}
                   </span>
                 ) : (
-                  <span className="font-mono text-[22px] font-black leading-none text-white/25">
+                  <span className="text-stat-medium text-white/25">
                     {c.kickoff ?? "vs"}
                   </span>
                 )}
 
                 <span className="flex items-center gap-1.5 border-t border-white/[0.05] pt-2">
-                  <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/30">
+                  <span className="text-eyebrow text-white/30">
                     {c.kind === "played" ? (c.isHome ? "Home" : "Away") : "Upcoming"}
                   </span>
                   <span className="flex-1" />
                   {c.kind === "played" && (
                     <span
-                      className="font-mono text-[11px] font-extrabold"
+                      className="text-stat-xs"
                       style={{ color: c.position === 1 ? teamColour : "#fff" }}
                     >
                       {ordinal(c.position)}
@@ -828,7 +828,7 @@ function CardStrip({
                     ? { borderColor: `${teamColour}66`, background: `${teamColour}1f` }
                     : undefined
                 }
-                className={`mt-1.5 flex items-center justify-center gap-1.5 rounded-[7px] border py-[7px] font-mono text-[9.5px] uppercase tracking-[0.12em] transition-colors ${
+                className={`mt-1.5 flex items-center justify-center gap-1.5 rounded-[7px] border py-[7px] text-eyebrow transition-colors ${
                   on
                     ? "text-white"
                     : "border-white/[0.08] bg-white/[0.03] text-white/55 hover:border-white/20 hover:text-white"

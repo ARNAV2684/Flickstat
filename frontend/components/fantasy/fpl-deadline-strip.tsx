@@ -85,10 +85,10 @@ function Fact({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" title={title}>
-      <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <span className="text-eyebrow text-text-primary/55">
         {label}
       </span>
-      <span className="font-mono text-[14px] font-semibold leading-none tabular-nums text-text-primary/90">
+      <span className="text-stat-small text-text-primary/90">
         {children}
       </span>
     </div>
@@ -114,7 +114,7 @@ function Countdown({
     return (
       <div className="flex items-center gap-2.5">
         <Clock aria-hidden="true" className="size-4 shrink-0 text-orange-500" />
-        <p className="text-[14px] font-semibold text-orange-700 dark:text-orange-400">
+        <p className="text-label-medium text-orange-700 dark:text-orange-400">
           {name} deadline has passed — refresh for the new squad.
         </p>
       </div>
@@ -136,7 +136,7 @@ function Countdown({
         className={`size-5 shrink-0 ${urgency === "calm" ? "text-text-primary/55" : FIGURE[urgency]}`}
       />
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+        <span className="text-eyebrow text-text-primary/55">
           {name} deadline
           {words && <span className={`ml-2 ${FIGURE[urgency]}`}>· {words}</span>}
         </span>
@@ -144,13 +144,13 @@ function Countdown({
           {/* Fixed min-width in `ch`, so the line does not shuffle sideways
               as "--" fills in or a digit narrows. */}
           <span
-            className={`min-w-[11ch] font-mono text-[17px] font-bold leading-none tabular-nums transition-colors duration-200 ease-out motion-reduce:transition-none ${FIGURE[urgency]}`}
+            className={`min-w-[11ch] text-stat-small transition-colors duration-200 ease-out motion-reduce:transition-none ${FIGURE[urgency]}`}
           >
             {figure}
           </span>
           {/* The VIEWER's local time — see `FplDeadline` for why a countdown
               alone does not survive the page being left open. */}
-          <span className="font-mono text-[12px] tabular-nums text-text-primary/60">
+          <span className="text-stat-xs text-text-primary/60">
             {view?.absolute ?? ""}
           </span>
         </span>
@@ -258,14 +258,14 @@ export function FplDeadlineStrip({
             type="button"
             onClick={openNextFlagged}
             title={flagged.map((f) => f.name).join(", ")}
-            className="group inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] border border-amber-500/35 bg-amber-500/[0.08] px-3 text-[14px] font-semibold text-text-primary/90 transition-colors duration-150 ease-out hover:border-amber-500/60 hover:bg-amber-500/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none sm:ml-auto"
+            className="group inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] border border-amber-500/35 bg-amber-500/[0.08] px-3 text-label-medium text-text-primary/90 transition-colors duration-150 ease-out hover:border-amber-500/60 hover:bg-amber-500/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none sm:ml-auto"
           >
             <TriangleAlert
               aria-hidden="true"
               className="size-4 shrink-0 text-amber-700 dark:text-amber-300"
             />
             <span>
-              <span className="font-mono tabular-nums">{flagged.length}</span>{" "}
+              <span className="text-stat-small">{flagged.length}</span>{" "}
               flagged in your XI
             </span>
             <ArrowRight

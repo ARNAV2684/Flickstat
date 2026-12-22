@@ -239,7 +239,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
         {/* Back link */}
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-text-muted text-sm mb-4 hover:text-orange-500 transition-colors"
+          className="inline-flex items-center gap-1 text-text-muted text-label-medium mb-4 hover:text-orange-500 transition-colors"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
             <path
@@ -282,7 +282,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                 {/* Formation pitch */}
                 {formation && formation.players.length > 0 && (
                   <div>
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[2px] text-text-primary/45 mb-3.5">
+                    <p className="text-eyebrow text-text-primary/45 mb-3.5">
                       Latest Match Formation
                     </p>
                     <FormationPitch

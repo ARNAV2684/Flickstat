@@ -29,11 +29,11 @@ export function SectionLabel({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <h4 className="m-0 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+      <h4 className="m-0 text-eyebrow text-text-primary/55">
         {children}
       </h4>
       {aside && (
-        <span className="font-mono text-[11px] tabular-nums text-text-primary/50">
+        <span className="text-stat-xs text-text-primary/50">
           {aside}
         </span>
       )}

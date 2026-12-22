@@ -30,7 +30,7 @@ function Sample({ children }: { children: string }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex min-w-[2.6em] justify-center rounded-[3px] bg-text-primary/[0.06] px-1 py-[3px] font-mono text-[11px] font-bold leading-none tracking-[0.03em] text-text-primary/80"
+      className="inline-flex min-w-[2.6em] justify-center rounded-[3px] bg-text-primary/[0.06] px-1 py-[3px] text-stat-xs text-text-primary/80"
     >
       {children}
     </span>
@@ -49,7 +49,7 @@ export function FplPitchLegend() {
     <div
       role="note"
       aria-label="How to read the fixtures on each card"
-      className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] leading-none text-text-primary/60"
+      className="flex flex-wrap items-center gap-x-5 gap-y-2 text-body-small text-text-primary/60"
     >
       <span className="inline-flex items-center gap-1.5">
         {/* The samples are pictures of the convention; a screen reader gets

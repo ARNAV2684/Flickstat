@@ -88,10 +88,10 @@ export function DefensivePitch({ model }: { model: DefensiveMapModel }) {
           stroke={t.col}
           strokeWidth={a.ok ? 0 : 1.6}
         />
-        <span className="text-[11.5px] font-bold leading-none text-white/[0.92]">{t.one}</span>
-        <span className="font-mono font-extrabold text-[11px] leading-none text-white/60">{a.minute}&apos;</span>
+        <span className="text-label-small text-white/[0.92]">{t.one}</span>
+        <span className="text-stat-xs text-white/60">{a.minute}&apos;</span>
         {hint && (
-          <span className="text-[10.5px] font-medium leading-none text-white/40 pl-2 border-l border-white/10">
+          <span className="text-body-small text-white/40 pl-2 border-l border-white/10">
             {hint}
           </span>
         )}
@@ -221,18 +221,18 @@ export function KeyRings({ model }: { model: DefensiveMapModel }) {
                 />
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
-                <span className="font-mono font-black text-[14px]" style={{ color: ink(0.95) }}>
+                <span className="text-stat-small" style={{ color: ink(0.95) }}>
                   {k.pct}
                 </span>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
               <ActionSymbol path={k.path} rot={k.rot} fill={k.col} size={10} />
-              <span className="text-[11.5px] font-semibold leading-none" style={{ color: ink(0.85) }}>
+              <span className="text-label-small" style={{ color: ink(0.85) }}>
                 {k.label}
               </span>
             </div>
-            <span className="font-mono text-[9.5px]" style={{ color: ink(0.4) }}>
+            <span className="text-stat-xs" style={{ color: ink(0.4) }}>
               {k.n ? `${k.won}/${k.n} won` : "none"}
             </span>
           </button>
@@ -247,18 +247,18 @@ export function KeyRings({ model }: { model: DefensiveMapModel }) {
             key={k.id}
             type="button"
             onClick={() => setType(k.on ? "all" : k.id)}
-            className="flex flex-col items-center gap-1.5 pt-2.5 pb-2 px-1.5 lg:flex-row lg:justify-between lg:gap-2 lg:px-3 lg:py-2 rounded-[10px] min-w-0 cursor-pointer transition-all duration-300 hover:bg-[rgba(var(--fs-ink-rgb),0.03)]"
+            className="flex flex-col items-center gap-1.5 pt-2.5 pb-2 px-1 lg:flex-row lg:justify-between lg:gap-2 lg:px-3 lg:py-2 rounded-[10px] min-w-0 cursor-pointer transition-all duration-300 hover:bg-[rgba(var(--fs-ink-rgb),0.03)]"
             style={{
               background: k.on ? ink(0.05) : "transparent",
               border: `1px solid ${k.on ? `${k.col}60` : ink(0.04)}`,
             }}
           >
-            <span className="font-mono font-black text-[16px] lg:text-[14px] leading-none tabular-nums lg:order-last" style={{ color: ink(0.95) }}>
+            <span className="text-stat-small lg:order-last" style={{ color: ink(0.95) }}>
               {k.n}
             </span>
             <span className="flex items-center gap-1 max-w-full min-w-0">
               <ActionSymbol path={k.path} rot={k.rot} fill={k.col} size={10} />
-              <span className="text-[11px] font-semibold leading-none truncate" style={{ color: ink(0.85) }}>
+              <span className="text-label-small truncate" style={{ color: ink(0.85) }}>
                 {k.label}
               </span>
             </span>
@@ -266,7 +266,7 @@ export function KeyRings({ model }: { model: DefensiveMapModel }) {
         ))}
       </div>
 
-      <span className="text-[10px] leading-snug" style={{ color: ink(0.35) }}>
+      <span className="text-body-small" style={{ color: ink(0.35) }}>
         Interceptions, clearances and recoveries always count as won, so they show a count, not a win rate.
       </span>
     </div>
@@ -278,7 +278,7 @@ export function ThirdsBar({ model }: { model: DefensiveMapModel }) {
   const shades = [0.06, 0.11, 0.18];
   return (
     <div className="flex flex-col gap-2 pt-3" style={{ borderTop: `1px solid ${ink(0.05)}` }}>
-      <span className="font-mono text-[9.5px] tracking-[0.2em] uppercase" style={{ color: ink(0.3) }}>
+      <span className="text-eyebrow" style={{ color: ink(0.3) }}>
         By third
       </span>
       <div className="flex h-[22px] rounded-md overflow-hidden gap-0.5">
@@ -288,13 +288,13 @@ export function ThirdsBar({ model }: { model: DefensiveMapModel }) {
             className="grow-0 shrink-0 min-w-7 flex items-center justify-center transition-all duration-500"
             style={{ flexBasis: z.w, background: ink(shades[i]) }}
           >
-            <span className="font-mono font-extrabold text-[10px]" style={{ color: ink(0.85) }}>
+            <span className="text-stat-xs" style={{ color: ink(0.85) }}>
               {z.n}
             </span>
           </div>
         ))}
       </div>
-      <div className="flex justify-between text-[10px] leading-none" style={{ color: ink(0.35) }}>
+      <div className="flex justify-between text-body-small" style={{ color: ink(0.35) }}>
         <span>Defensive</span>
         <span>Middle</span>
         <span>Attacking</span>
@@ -329,11 +329,11 @@ export function ActionDetail({ model, action }: { model: DefensiveMapModel; acti
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={ink(0.5)} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="m15 18-6-6 6-6" />
           </svg>
-          <span className="font-mono text-[9.5px] tracking-[0.2em] uppercase" style={{ color: ink(0.4) }}>
+          <span className="text-eyebrow" style={{ color: ink(0.4) }}>
             Symbol key
           </span>
         </button>
-        <span className="font-mono text-[10px]" style={{ color: ink(0.4) }}>
+        <span className="text-stat-xs" style={{ color: ink(0.4) }}>
           {list.indexOf(action) + 1} of {list.length}
         </span>
       </div>
@@ -361,17 +361,17 @@ export function ActionDetail({ model, action }: { model: DefensiveMapModel; acti
             />
           </div>
           <div className="flex-1 min-w-0 flex flex-col gap-[5px]">
-            <span className="text-[16px] font-extrabold leading-none" style={{ color: ink(0.94) }}>
+            <span className="text-title-xs" style={{ color: ink(0.94) }}>
               {t.one}
             </span>
             <span
-              className="self-start px-[7px] py-[3px] rounded-full font-mono font-bold text-[9.5px] leading-none tracking-[0.1em] uppercase"
+              className="self-start px-[7px] py-[3px] rounded-full text-eyebrow"
               style={{ color: action.ok ? WON : LOST, background: `${action.ok ? WON : LOST}1f` }}
             >
               {action.ok ? "Won" : "Lost"}
             </span>
           </div>
-          <span className="font-mono font-black text-[22px]" style={{ color: ink(0.9) }}>
+          <span className="text-stat-medium" style={{ color: ink(0.9) }}>
             {action.minute}&apos;
           </span>
         </div>
@@ -384,7 +384,7 @@ export function ActionDetail({ model, action }: { model: DefensiveMapModel; acti
             ) : (
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ink(0.2) }} />
             )}
-            <span className="flex-1 min-w-0 text-[11.5px] truncate" style={{ color: ink(0.55) }}>
+            <span className="flex-1 min-w-0 text-body-small truncate" style={{ color: ink(0.55) }}>
               {matchLabel(match)} · {match.dateLabel}
             </span>
           </div>
@@ -393,10 +393,10 @@ export function ActionDetail({ model, action }: { model: DefensiveMapModel; acti
         <div className="grid grid-cols-2 gap-x-3.5 gap-y-3 pt-[11px]" style={{ borderTop: `1px solid ${ink(0.06)}` }}>
           {rows.map((r) => (
             <div key={r.k} className="flex flex-col gap-1 min-w-0">
-              <span className="font-mono text-[8.5px] tracking-[0.12em] uppercase" style={{ color: ink(0.3) }}>
+              <span className="text-eyebrow" style={{ color: ink(0.3) }}>
                 {r.k}
               </span>
-              <span className="text-[12px] font-semibold leading-tight" style={{ color: ink(0.86) }}>
+              <span className="text-label-small" style={{ color: ink(0.86) }}>
                 {r.v}
               </span>
             </div>
@@ -405,7 +405,7 @@ export function ActionDetail({ model, action }: { model: DefensiveMapModel; acti
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="font-mono text-[9.5px] tracking-[0.2em] uppercase" style={{ color: ink(0.3) }}>
+        <span className="text-eyebrow" style={{ color: ink(0.3) }}>
           Same match{match ? ` · vs ${match.opponentShort}` : ""}
         </span>
         <div className="relative h-[34px] rounded-lg" style={{ background: ink(0.025), border: `1px solid ${ink(0.05)}` }}>
@@ -432,7 +432,7 @@ export function ActionDetail({ model, action }: { model: DefensiveMapModel; acti
             );
           })}
         </div>
-        <div className="flex justify-between font-mono text-[9px]" style={{ color: ink(0.3) }}>
+        <div className="flex justify-between text-stat-xs" style={{ color: ink(0.3) }}>
           <span>0&apos;</span>
           <span>HT</span>
           <span>90&apos;</span>
@@ -444,10 +444,10 @@ export function ActionDetail({ model, action }: { model: DefensiveMapModel; acti
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m15 18-6-6 6-6" />
           </svg>
-          <span className="text-[11px] font-semibold leading-none">Previous</span>
+          <span className="text-label-small">Previous</span>
         </button>
         <button type="button" onClick={() => step(1)} className={navBtn} style={{ border: `1px solid ${ink(0.08)}` }}>
-          <span className="text-[11px] font-semibold leading-none">Next</span>
+          <span className="text-label-small">Next</span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m9 18 6-6-6-6" />
           </svg>
@@ -474,7 +474,7 @@ export function MatchChips({ model }: { model: DefensiveMapModel }) {
         className="shrink-0 flex items-center px-2.5 py-1.5 rounded-full cursor-pointer transition-all duration-300"
         style={chip(matchSel === "all")}
       >
-        <span className="text-[12px] font-semibold whitespace-nowrap" style={{ color: matchSel === "all" ? ink(0.95) : ink(0.5) }}>
+        <span className="text-label-small whitespace-nowrap" style={{ color: matchSel === "all" ? ink(0.95) : ink(0.5) }}>
           All matches
         </span>
       </button>
@@ -495,11 +495,11 @@ export function MatchChips({ model }: { model: DefensiveMapModel }) {
             ) : (
               <span className="w-5 h-5 rounded-full shrink-0" style={{ background: ink(0.1) }} />
             )}
-            <span className="text-[12px] font-semibold whitespace-nowrap" style={{ color: on ? ink(0.95) : ink(0.6) }}>
+            <span className="text-label-small whitespace-nowrap" style={{ color: on ? ink(0.95) : ink(0.6) }}>
               {m.opponentShort}
             </span>
             {!neutralVenue && <VenueIcon venue={m.venue} on={on} size={16} />}
-            <span className="font-mono text-[10px] whitespace-nowrap" style={{ color: ink(0.3) }}>
+            <span className="text-eyebrow whitespace-nowrap" style={{ color: ink(0.3) }}>
               {m.dateLabel}
             </span>
           </button>

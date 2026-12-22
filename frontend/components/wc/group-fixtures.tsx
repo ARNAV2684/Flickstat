@@ -31,7 +31,7 @@ function TeamSide({
   );
 
   const name = (
-    <span className="text-[14px] font-semibold text-text-primary/90 truncate">
+    <span className="text-label-medium text-text-primary/90 truncate">
       {team?.country_name ?? "TBD"}
     </span>
   );
@@ -90,17 +90,17 @@ function FixtureRow({ fixture }: { fixture: WcGroupFixture }) {
       {/* Meta line: kickoff (or status) + stadium */}
       <div className="flex items-center justify-between mb-4">
         {finished ? (
-          <span className="font-mono text-[12px] uppercase tracking-wide text-text-primary/40">
+          <span className="text-eyebrow text-text-primary/40">
             Full time
           </span>
         ) : (
           <KickoffTime
             iso={fixture.kickoff_utc}
-            className="font-mono text-[12px] text-text-primary/40"
+            className="text-stat-xs text-text-primary/40"
           />
         )}
         {fixture.stadium && (
-          <span className="text-[12px] text-text-primary/30 truncate pl-3">
+          <span className="text-body-small text-text-primary/30 truncate pl-3">
             {fixture.stadium}
           </span>
         )}
@@ -112,11 +112,11 @@ function FixtureRow({ fixture }: { fixture: WcGroupFixture }) {
 
         <div className="shrink-0 w-[58px] text-center">
           {finished ? (
-            <span className="font-mono text-[16px] font-black text-text-primary tracking-wider">
+            <span className="text-stat-small text-text-primary">
               {fixture.home_score}-{fixture.away_score}
             </span>
           ) : (
-            <span className="font-mono text-[13px] font-bold uppercase tracking-wider text-text-primary/30">
+            <span className="text-eyebrow text-text-primary/30">
               vs
             </span>
           )}
@@ -133,7 +133,7 @@ export function GroupFixtures({ fixtures }: { fixtures: WcGroupFixture[] }) {
 
   return (
     <section>
-      <p className="font-mono text-[12px] uppercase tracking-[2.5px] text-text-primary/25 mb-4">
+      <p className="text-eyebrow text-text-primary/25 mb-4">
         Fixtures
       </p>
       <div className="rounded-[var(--radius-card)] border border-text-primary/[0.04] bg-text-primary/[0.018] overflow-hidden divide-y divide-text-primary/[0.04]">

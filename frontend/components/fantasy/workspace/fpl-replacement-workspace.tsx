@@ -184,30 +184,30 @@ export function FplReplacementWorkspace({
         className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2"
       >
         <div className="min-w-0">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+          <p className="text-eyebrow text-text-primary/55">
             Replacements
           </p>
           <h2
             id="workspace-heading"
             data-workspace-heading
             tabIndex={-1}
-            className="mt-1 text-[22px] font-bold leading-tight tracking-tight text-text-primary focus:outline-none"
+            className="mt-1 text-title-large text-text-primary focus:outline-none"
           >
             Replace {fullName}
           </h2>
-          <p className="mt-0.5 font-mono text-[12px] tabular-nums text-text-primary/60">
+          <p className="mt-0.5 text-stat-xs text-text-primary/60">
             {outgoing.position_short} · {outgoing.club_short} ·{" "}
             {money(outgoing.price)}
           </p>
         </div>
         <div className="text-right">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55">
+          <p className="text-eyebrow text-text-primary/55">
             Budget
           </p>
-          <p className="mt-1 font-mono text-[22px] font-bold leading-tight tabular-nums text-text-primary">
+          <p className="mt-1 text-stat-medium text-text-primary">
             {money(budget)}
           </p>
-          <p className="mt-0.5 font-mono text-[12px] tabular-nums text-text-primary/55">
+          <p className="mt-0.5 text-stat-xs text-text-primary/55">
             {money(outgoing.price)} + {money(bank)} in the bank
           </p>
         </div>
@@ -219,7 +219,7 @@ export function FplReplacementWorkspace({
           today's price — exact unless he has risen. An unconditional
           disclaimer on a usually-exact number trains people to ignore it. */}
       {budgetIsOptimistic && (
-        <p className="rounded-[10px] border border-text-primary/[0.07] bg-text-primary/[0.02] px-3 py-2 text-[12.5px] leading-relaxed text-text-primary/60">
+        <p className="rounded-[10px] border border-text-primary/[0.07] bg-text-primary/[0.02] px-3 py-2 text-body-small text-text-primary/60">
           This assumes he sells at {money(outgoing.price)}. He has risen since
           the season started and FPL only returns half a rise, so your real
           budget may be up to £0.2m lower — a stretch of +0.2 covers the gap.
@@ -238,7 +238,7 @@ export function FplReplacementWorkspace({
       />
 
       {stretch.failed && reach !== 0 && (
-        <p role="status" className="text-[12px] text-text-primary/60">
+        <p role="status" className="text-body-small text-text-primary/60">
           We couldn’t load the players up to {money(reach)} over budget just
           now. Pick the stretch again in a moment.
         </p>
@@ -252,7 +252,7 @@ export function FplReplacementWorkspace({
       >
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-text-primary/[0.12] px-4 py-8 text-center">
-            <p className="max-w-[56ch] text-[13px] leading-relaxed text-text-primary/65">
+            <p className="max-w-[56ch] text-body-medium text-text-primary/65">
               No {plural}
               {clubName ? ` at ${clubName}` : ""}
               {needle ? ` matching “${query.trim()}”` : ""} within{" "}
@@ -266,7 +266,7 @@ export function FplReplacementWorkspace({
                 <button
                   type="button"
                   onClick={() => changeReach(0.5)}
-                  className="cursor-pointer rounded-[10px] border border-orange-200 bg-orange-50 px-3 py-2 text-[13px] font-semibold text-orange-500 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
+                  className="cursor-pointer rounded-[10px] border border-orange-200 bg-orange-50 px-3 py-2 text-label-medium text-orange-500 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
                 >
                   Show up to £0.5m over budget
                 </button>
@@ -278,7 +278,7 @@ export function FplReplacementWorkspace({
                     setQuery("");
                     setClub(null);
                   }}
-                  className="cursor-pointer rounded-[10px] border border-text-primary/15 px-3 py-2 text-[13px] font-semibold text-text-primary/75 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+                  className="cursor-pointer rounded-[10px] border border-text-primary/15 px-3 py-2 text-label-medium text-text-primary/75 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
                 >
                   Clear search and club
                 </button>
@@ -307,7 +307,7 @@ export function FplReplacementWorkspace({
       </div>
 
       {/* ── The footer counts ── */}
-      <p className="font-mono text-[12px] tabular-nums text-text-primary/55">
+      <p className="text-stat-xs text-text-primary/55">
         {inBudget} in budget
         {reach !== 0 && ` · ${overBudget} up to ${money(reach)} over`}
         {hiddenByFilters > 0 && ` · ${hiddenByFilters} hidden by search or club`}
@@ -318,7 +318,7 @@ export function FplReplacementWorkspace({
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-[12px] border border-dashed border-text-primary/[0.12] px-4 py-8 text-center text-[13px] text-text-primary/60">
+    <p className="rounded-[12px] border border-dashed border-text-primary/[0.12] px-4 py-8 text-center text-body-medium text-text-primary/60">
       {children}
     </p>
   );

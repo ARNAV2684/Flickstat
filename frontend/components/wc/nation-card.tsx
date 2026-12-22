@@ -61,11 +61,11 @@ export function NationCard({ nation }: { nation: NationCardData }) {
         <span className="relative h-12 w-12 shrink-0 rounded-full bg-text-primary/10" />
       )}
 
-      <span className="relative min-h-[2.5em] text-center text-[14px] font-semibold leading-tight text-text-primary/90">
+      <span className="relative min-h-[2.5em] text-center text-label-medium text-text-primary/90">
         {nation.country_name}
       </span>
 
-      <span className="relative flex items-center gap-1.5 font-mono text-[11px] tracking-wide text-text-primary/35">
+      <span className="relative flex items-center gap-1.5 text-eyebrow text-text-primary/35">
         {nation.fifa_code && <span>{nation.fifa_code}</span>}
         {nation.fifa_code && <span className="text-text-primary/15">·</span>}
         <span>Group {nation.group_label}</span>

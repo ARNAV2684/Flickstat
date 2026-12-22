@@ -79,7 +79,7 @@ export function StatBars({
       {/* Glass sheen */}
       <div className="absolute top-0 left-0 right-1/2 bottom-1/2 bg-gradient-to-br from-text-primary/[0.012] to-transparent pointer-events-none rounded-tl-[var(--radius-card)]" />
 
-      <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-4 relative">
+      <p className="text-eyebrow text-text-primary/35 mb-4 relative">
         {heading}
       </p>
 
@@ -88,14 +88,14 @@ export function StatBars({
         {homeBadge ? (
           <Image src={homeBadge} alt={homeTeam} width={24} height={24} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
-          <span className="text-[10px] font-medium" style={{ color: `${homeColour}CC` }}>
+          <span className="text-label-small" style={{ color: `${homeColour}CC` }}>
             {homeTeam}
           </span>
         )}
         {awayBadge ? (
           <Image src={awayBadge} alt={awayTeam} width={24} height={24} className="object-contain" unoptimized crossOrigin="anonymous" />
         ) : (
-          <span className="text-[10px] font-medium" style={{ color: `${awayColour}CC` }}>
+          <span className="text-label-small" style={{ color: `${awayColour}CC` }}>
             {awayTeam}
           </span>
         )}
@@ -116,18 +116,18 @@ export function StatBars({
               {/* Values + label */}
               <div className="flex items-center justify-between mb-1">
                 <span
-                  className={`font-mono text-[12px] ${
-                    homeHigher ? "text-text-primary/70 font-bold" : "text-text-primary/35"
+                  className={`text-stat-xs ${
+                    homeHigher ? "text-text-primary/70" : "text-text-primary/35"
                   }`}
                 >
                   {formatVal(row.home, row.isPercent)}
                 </span>
-                <span className="text-[10px] text-text-primary/50 font-semibold uppercase tracking-wide">
+                <span className="text-eyebrow text-text-primary/50">
                   {row.label}
                 </span>
                 <span
-                  className={`font-mono text-[12px] ${
-                    awayHigher ? "text-text-primary/70 font-bold" : "text-text-primary/35"
+                  className={`text-stat-xs ${
+                    awayHigher ? "text-text-primary/70" : "text-text-primary/35"
                   }`}
                 >
                   {formatVal(row.away, row.isPercent)}

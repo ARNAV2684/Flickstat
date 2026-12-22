@@ -108,7 +108,7 @@ function Badge({ url, colour }: { url: string | null; colour: string | null }) {
 function StatusPill({ status, clock }: { status: EffStatus; clock: string | null }) {
   if (status === "live") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-eyebrow text-emerald-300">
         <span className="relative flex h-1.5 w-1.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -119,7 +119,7 @@ function StatusPill({ status, clock }: { status: EffStatus; clock: string | null
   }
   const label = status === "finished" ? "Full time" : "Up next";
   return (
-    <span className="rounded-full bg-text-primary/[0.06] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-text-primary/45">
+    <span className="rounded-full bg-text-primary/[0.06] px-2.5 py-1 text-eyebrow text-text-primary/45">
       {label}
     </span>
   );
@@ -136,7 +136,7 @@ function PredictBar({
     return (
       <Link
         href="/worldcup/leaderboard"
-        className="flex items-center justify-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.06] px-4 py-2.5 text-[13px] font-semibold text-amber-200 transition hover:bg-amber-400/[0.12]"
+        className="flex items-center justify-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.06] px-4 py-2.5 text-label-medium text-amber-200 transition hover:bg-amber-400/[0.12]"
       >
         See the prediction leaderboard →
       </Link>
@@ -153,7 +153,7 @@ function PredictBar({
   return (
     <Link
       href={`${wcMatchHref(target.match_no)}/predict`}
-      className="flex items-center justify-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.06] px-4 py-2.5 text-[13px] font-semibold text-amber-200 transition hover:bg-amber-400/[0.12]"
+      className="flex items-center justify-center gap-2 rounded-[var(--radius-card)] border border-amber-400/30 bg-amber-400/[0.06] px-4 py-2.5 text-label-medium text-amber-200 transition hover:bg-amber-400/[0.12]"
     >
       <span aria-hidden>▶</span> {label}
     </Link>
@@ -314,7 +314,7 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
           {/* status + stage */}
           <div className="mb-4 flex items-center justify-between">
             <StatusPill status={effStatus} clock={clock} />
-            <span className="font-mono text-[10px] uppercase tracking-wide text-text-primary/35 truncate pl-3">
+            <span className="text-eyebrow text-text-primary/35 truncate pl-3">
               {m.stage ?? "World Cup 2026"}
             </span>
           </div>
@@ -327,7 +327,7 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
             <div className="flex min-w-0 flex-col items-center gap-2">
               <Badge url={m.home_badge} colour={m.home_colour} />
               <span className="flex items-center justify-center gap-1.5 min-w-0">
-                <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight truncate ${dim(homeWin)}`}>
+                <span className={`text-center text-label-medium truncate ${dim(homeWin)}`}>
                   {side(m.home_country, m.home_slot_label)}
                 </span>
                 {isFinal && homeWin && (
@@ -345,12 +345,12 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
             <div className="shrink-0 px-1 text-center">
               {showScore ? (
                 <>
-                  <span className="font-mono text-[26px] md:text-[30px] font-black tracking-wider text-text-primary whitespace-nowrap tabular-nums">
+                  <span className="text-stat-large text-text-primary whitespace-nowrap">
                     {homeScore}<span className="text-text-primary/30">–</span>{awayScore}
                   </span>
                   {/* Shootout tally */}
                   {pens && (
-                    <p className="mt-0.5 font-mono text-[12px] font-semibold text-text-primary/45 whitespace-nowrap tabular-nums">
+                    <p className="mt-0.5 text-stat-xs text-text-primary/45 whitespace-nowrap">
                       {pens.home}–{pens.away} pens
                     </p>
                   )}
@@ -359,7 +359,7 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
                 <KickoffTime
                   iso={m.kickoff_utc}
                   compact
-                  className="font-mono text-[12px] text-text-primary/55 whitespace-nowrap"
+                  className="text-stat-xs text-text-primary/55 whitespace-nowrap"
                 />
               )}
             </div>
@@ -376,7 +376,7 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
                     className="h-4 w-auto shrink-0 md:h-[18px]"
                   />
                 )}
-                <span className={`text-center text-[14px] md:text-[15px] font-bold leading-tight truncate ${dim(awayWin)}`}>
+                <span className={`text-center text-label-medium truncate ${dim(awayWin)}`}>
                   {side(m.away_country, m.away_slot_label)}
                 </span>
               </span>
@@ -390,10 +390,10 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
             <div className="mt-3 flex items-start justify-center gap-3">
               <div className="flex flex-1 min-w-0 flex-col items-end gap-[3px]">
                 {homeScorers.map((s, i) => (
-                  <p key={`hs-${i}`} className="max-w-full truncate text-right text-[12px] text-text-primary/60">
-                    <span className="font-semibold text-text-primary/80">{s.player}</span>
+                  <p key={`hs-${i}`} className="max-w-full truncate text-right text-body-small text-text-primary/60">
+                    <span className="text-label-small text-text-primary/80">{s.player}</span>
                     {s.isOwnGoal && <span className="text-text-primary/40"> (OG)</span>}{" "}
-                    <span className="font-mono text-[11px] tabular-nums text-text-primary/45">
+                    <span className="text-stat-xs text-text-primary/45">
                       {s.minutes.join(", ")}
                     </span>
                   </p>
@@ -402,10 +402,10 @@ export function WcFeaturedMatch({ featured }: { featured: WcFeatured }) {
               <div className="w-[52px] shrink-0" />
               <div className="flex flex-1 min-w-0 flex-col items-start gap-[3px]">
                 {awayScorers.map((s, i) => (
-                  <p key={`as-${i}`} className="max-w-full truncate text-left text-[12px] text-text-primary/60">
-                    <span className="font-semibold text-text-primary/80">{s.player}</span>
+                  <p key={`as-${i}`} className="max-w-full truncate text-left text-body-small text-text-primary/60">
+                    <span className="text-label-small text-text-primary/80">{s.player}</span>
                     {s.isOwnGoal && <span className="text-text-primary/40"> (OG)</span>}{" "}
-                    <span className="font-mono text-[11px] tabular-nums text-text-primary/45">
+                    <span className="text-stat-xs text-text-primary/45">
                       {s.minutes.join(", ")}
                     </span>
                   </p>

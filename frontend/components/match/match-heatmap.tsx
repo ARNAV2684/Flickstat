@@ -158,7 +158,7 @@ function TeamTerritorial({ zones, colour }: { zones: TerritorialZone[]; colour: 
       </svg>
 
       {/* Direction label */}
-      <p className="absolute bottom-1 right-2 z-[3] font-mono font-bold text-[8.5px] text-text-primary/40 tracking-wider">
+      <p className="absolute bottom-1 right-2 z-[3] text-eyebrow text-text-primary/40">
         Attack &rarr;
       </p>
     </div>
@@ -171,7 +171,7 @@ function ZoneLabels() {
     <div className="flex px-2.5 pt-2 relative z-[1]">
       <div className="flex-1 flex justify-around">
         {["Def", "Mid", "Att"].map((l) => (
-          <span key={`h-${l}`} className="font-mono text-[9px] font-bold text-text-primary/45 tracking-wider uppercase flex-1 text-center">
+          <span key={`h-${l}`} className="text-eyebrow text-text-primary/45 flex-1 text-center">
             {l}
           </span>
         ))}
@@ -179,7 +179,7 @@ function ZoneLabels() {
       <div className="w-2" />
       <div className="flex-1 flex justify-around">
         {["Def", "Mid", "Att"].map((l) => (
-          <span key={`a-${l}`} className="font-mono text-[9px] font-bold text-text-primary/45 tracking-wider uppercase flex-1 text-center">
+          <span key={`a-${l}`} className="text-eyebrow text-text-primary/45 flex-1 text-center">
             {l}
           </span>
         ))}
@@ -234,30 +234,30 @@ function MatchHeatmapInner({
 
       {/* Header */}
       <div className="px-5 pt-5 relative z-[1]">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-text-primary/35 mb-3">
+        <p className="text-eyebrow text-text-primary/35 mb-3">
           Territorial Control &middot; Match Analysis
         </p>
         <div className="flex justify-between items-start mb-1">
           <div>
-            <p className="text-[18px] font-extrabold tracking-tight">
+            <p className="text-title-medium">
               Zone Dominance
             </p>
-            <p className="text-[10px] text-text-primary/55 font-medium mt-0.5">
+            <p className="text-body-small text-text-primary/55 mt-0.5">
               On-ball actions per zone &middot; Brighter = higher share
             </p>
           </div>
           <div className="flex gap-4 pt-0.5">
             <div className="text-center">
-              <p className="font-mono text-[14px] font-extrabold" style={{ color: homeColour }}>
+              <p className="text-stat-small" style={{ color: homeColour }}>
                 {homeAttPct.toFixed(0)}%
               </p>
-              <p className="text-[9px] font-semibold uppercase tracking-wide text-text-primary/45 mt-0.5">att. third</p>
+              <p className="text-eyebrow text-text-primary/45 mt-0.5">att. third</p>
             </div>
             <div className="text-center">
-              <p className="font-mono text-[14px] font-extrabold" style={{ color: awayColour }}>
+              <p className="text-stat-small" style={{ color: awayColour }}>
                 {awayAttPct.toFixed(0)}%
               </p>
-              <p className="text-[9px] font-semibold uppercase tracking-wide text-text-primary/45 mt-0.5">att. third</p>
+              <p className="text-eyebrow text-text-primary/45 mt-0.5">att. third</p>
             </div>
           </div>
         </div>
@@ -271,10 +271,10 @@ function MatchHeatmapInner({
           ) : (
             <div className="w-2 h-2 rounded-full opacity-90" style={{ background: homeColour }} />
           )}
-          <span className="text-[12px] font-extrabold" style={{ color: `${homeColour}E6` }}>
+          <span className="text-label-small" style={{ color: `${homeColour}E6` }}>
             {homeTeam}
           </span>
-          <span className="font-mono text-[10px] font-bold text-text-primary/55 ml-1">{homeTouches}</span>
+          <span className="text-stat-xs text-text-primary/55 ml-1">{homeTouches}</span>
         </div>
         <div className="flex items-center gap-1.5">
           {awayBadge ? (
@@ -282,10 +282,10 @@ function MatchHeatmapInner({
           ) : (
             <div className="w-2 h-2 rounded-full opacity-90" style={{ background: awayColour }} />
           )}
-          <span className="text-[12px] font-extrabold" style={{ color: `${awayColour}E6` }}>
+          <span className="text-label-small" style={{ color: `${awayColour}E6` }}>
             {awayTeam}
           </span>
-          <span className="font-mono text-[10px] font-bold text-text-primary/55 ml-1">{awayTouches}</span>
+          <span className="text-stat-xs text-text-primary/55 ml-1">{awayTouches}</span>
         </div>
       </div>
 
@@ -301,23 +301,23 @@ function MatchHeatmapInner({
       {/* Side labels */}
       <div className="flex px-2.5 pt-0.5 relative z-[1]">
         <div className="flex-1 flex justify-between px-1">
-          <span className="font-mono text-[8px] font-bold text-text-primary/35">L</span>
-          <span className="font-mono text-[8px] font-bold text-text-primary/35">R</span>
+          <span className="text-eyebrow text-text-primary/35">L</span>
+          <span className="text-eyebrow text-text-primary/35">R</span>
         </div>
         <div className="w-2" />
         <div className="flex-1 flex justify-between px-1">
-          <span className="font-mono text-[8px] font-bold text-text-primary/35">L</span>
-          <span className="font-mono text-[8px] font-bold text-text-primary/35">R</span>
+          <span className="text-eyebrow text-text-primary/35">L</span>
+          <span className="text-eyebrow text-text-primary/35">R</span>
         </div>
       </div>
 
       {/* Info row ── pb-12 reserves a 48px strip for the Shareable share
           button / watermark, above the bottom accent line. */}
       <div className="flex justify-between items-center gap-3 px-5 pt-3 pb-12 relative z-[1]">
-        <p className="text-[9.5px] font-medium text-text-primary/55 max-w-[220px] leading-relaxed">
+        <p className="text-body-small text-text-primary/55 max-w-[220px]">
           On-ball actions (passes, carries, dribbles, shots) across six pitch zones. Top row = left channel, bottom row = right channel.
         </p>
-        <div className="flex gap-2 font-mono text-[9px] font-semibold text-text-primary/55 shrink-0">
+        <div className="flex gap-2 text-stat-xs text-text-primary/55 shrink-0">
           <span className="flex items-center gap-1">
             <span className="inline-block w-3 h-3 rounded-sm bg-text-primary/[0.12]" />
             Low

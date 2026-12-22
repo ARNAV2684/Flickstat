@@ -101,26 +101,26 @@ export function FplDefconTracker({
       {/* Header carries the rule on the left and the supporting rates on the
           right, so the body is one sentence and one strip. */}
       <div className="flex items-baseline justify-between gap-3">
-        <h4 className={`m-0 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-text-primary/55 ${TIP_CUE}`}>
+        <h4 className={`m-0 text-eyebrow text-text-primary/55 ${TIP_CUE}`}>
           DefCon · {defcon.threshold}+ {measure}
         </h4>
         {defcon.apps > 0 && (
-          <span className="font-mono text-[11px] tabular-nums text-text-primary/55">
+          <span className="text-stat-xs text-text-primary/55">
             {rate != null && <>{rate.toFixed(1)}/90 · </>}best {defcon.best}
           </span>
         )}
       </div>
 
       {defcon.apps === 0 ? (
-        <p className="mb-0 mt-2 text-[13px] leading-relaxed text-text-primary/60">
+        <p className="mb-0 mt-2 text-body-medium text-text-primary/60">
           Hasn&apos;t played yet this season, so there is nothing to measure.
         </p>
       ) : (
         <>
-          <p className="mb-0 mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[14px] text-text-primary/75">
+          <p className="mb-0 mt-1.5 flex flex-wrap items-baseline gap-x-2 text-body-medium text-text-primary/75">
             Hit in
             <span
-              className={`font-mono text-[24px] font-bold leading-none tabular-nums ${
+              className={`text-stat-medium ${
                 paid ? "text-league-secondary" : "text-text-primary/85"
               }`}
             >
@@ -131,12 +131,12 @@ export function FplDefconTracker({
                 dressed as a return. Otherwise how close he came, because
                 "0 of 12, best 9" is one clearance a week from a new income. */}
             {paid ? (
-              <span className="ml-auto self-center rounded-[var(--radius-pill)] bg-league-secondary/15 px-2 py-0.5 font-mono text-[12px] font-bold tabular-nums text-league-secondary">
+              <span className="ml-auto self-center rounded-[var(--radius-pill)] bg-league-secondary/15 px-2 py-0.5 text-stat-xs text-league-secondary">
                 +{defcon.points} pts
               </span>
             ) : (
               defcon.best < defcon.threshold && (
-                <span className="ml-auto font-mono text-[12px] tabular-nums text-text-primary/60">
+                <span className="ml-auto text-stat-xs text-text-primary/60">
                   {defcon.threshold - defcon.best} short at best
                 </span>
               )

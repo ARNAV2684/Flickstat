@@ -35,20 +35,20 @@ export function MatchHighlightCard({ media }: Props) {
           className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
         {/* Duration badge */}
-        <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-primary/90">
+        <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-stat-xs text-text-primary/90">
           {formatDuration(media.duration_seconds)}
         </span>
       </div>
 
       {/* Right: label + meta */}
       <div className="min-w-0 flex-1">
-        <p className="font-mono text-[10px] uppercase tracking-[2px] text-orange-300 dark:text-orange-500/80">
+        <p className="text-eyebrow text-orange-300 dark:text-orange-500/80">
           Watch Highlights ▸
         </p>
-        <p className="mt-1 line-clamp-2 text-[13px] font-medium text-text-primary/85 md:text-sm">
+        <p className="mt-1 line-clamp-2 text-label-medium text-text-primary/85">
           {media.title}
         </p>
-        <p className="mt-1 text-[11px] text-text-primary/35 md:text-xs">
+        <p className="mt-1 text-body-small text-text-primary/35">
           {formatViews(media.view_count)}
         </p>
       </div>
