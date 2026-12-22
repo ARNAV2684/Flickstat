@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" color="#ff4f38" fill="currentColor">
+<title>FlickStat — High Press</title>
+<path d="M16 64H80V120H16Z M96 40H160V93A49 49 0 0 0 96 93Z M176 16H240V120H176Z M16 140H80A49 49 0 0 0 176 140H240V216Q240 240 216 240H192V194H64V240H40Q16 240 16 216Z M84 214H172V240H84Z"/>
+<circle cx="128" cy="130" r="28"/>
+</svg>

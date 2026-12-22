@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" color="#ff4f38" fill="currentColor">
+<title>FlickStat — Passing Triangle</title>
+<path d="M26 112V46Q26 28 44 28H212Q230 28 230 46V112M82 28V70H174V28" fill="none" stroke="currentColor" stroke-width="26"/>
+<path d="M36 206 128 138 220 206Z" fill="none" stroke="currentColor" stroke-width="22" stroke-linejoin="round"/>
+<circle cx="36" cy="206" r="26"/><circle cx="128" cy="138" r="32"/><circle cx="220" cy="206" r="22"/>
+</svg>

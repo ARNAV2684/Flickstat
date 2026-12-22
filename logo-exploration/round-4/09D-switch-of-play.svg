@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" color="#ff4f38" fill="currentColor">
+<title>FlickStat — Switch of Play</title>
+<path d="M26 146V46Q26 28 44 28H212Q230 28 230 46V68M82 28V71H174V28" fill="none" stroke="currentColor" stroke-width="26"/>
+<path d="M35 206Q162 206 211 125" fill="none" stroke="currentColor" stroke-width="23"/>
+<circle cx="35" cy="206" r="21"/><circle cx="130" cy="190" r="28"/><circle cx="211" cy="125" r="35"/>
+</svg>

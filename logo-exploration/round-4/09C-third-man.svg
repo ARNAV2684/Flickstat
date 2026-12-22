@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" color="#ff4f38" fill="currentColor">
+<title>FlickStat — Third Man</title>
+<path d="M44 213V34H236M100 34V75H190V34" fill="none" stroke="currentColor" stroke-width="28"/>
+<path d="M44 211 112 143H192" fill="none" stroke="currentColor" stroke-width="24"/>
+<circle cx="44" cy="211" r="32"/><circle cx="112" cy="143" r="23"/><circle cx="192" cy="143" r="30"/>
+</svg>
