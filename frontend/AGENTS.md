@@ -8,6 +8,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Typography — read `TYPOGRAPHY.md` first
+
+**Before any UI change that adds, edits or restyles text, read
+[`TYPOGRAPHY.md`](TYPOGRAPHY.md) in this folder, and follow it.** This is
+mandatory, not a suggestion, and it applies to every change, however small.
+
+- Set text with the typography presets (`text-h1`, `text-title-*`,
+  `text-body-*`, `text-label-*`, `text-stat-*`, `text-eyebrow`). Do not
+  hand-roll family, size, line height, weight or tracking with raw Tailwind
+  utilities, arbitrary values or inline styles.
+- Do not add, load or switch fonts, and do not use Outfit in new text.
+- If no preset fits, stop and ask. Do not invent sizes.
+
 ## League colors
 
 League brand colors (Premier League, LaLiga, Serie A, Bundesliga, …) live in
