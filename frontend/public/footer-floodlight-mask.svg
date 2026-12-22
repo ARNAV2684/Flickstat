@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1774" height="887" viewBox="0 0 600 300">
+  <defs>
+    <radialGradient id="beam">
+      <stop offset="0" stop-color="white"/>
+      <stop offset=".38" stop-color="white" stop-opacity=".92"/>
+      <stop offset=".74" stop-color="white" stop-opacity=".48"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Overlapping pools of light widen from the lamp toward the player. -->
+  <g fill="url(#beam)">
+    <ellipse cx="520" cy="111" rx="53" ry="13" transform="rotate(-29 520 111)"/>
+    <ellipse cx="465" cy="144" rx="94" ry="24" transform="rotate(-30 465 144)"/>
+    <ellipse cx="401" cy="186" rx="90" ry="37" transform="rotate(-32 401 186)" opacity=".8"/>
+  </g>
+</svg>
