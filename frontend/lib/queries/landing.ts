@@ -441,6 +441,24 @@ export async function getFeaturedMatchSlug(): Promise<string | null> {
    previous round.
    ══════════════════════════════════════════════════════════════════════ */
 
+/** The leader row with a guaranteed `name`, or null if it has none to show.
+ *
+ *  The RPCs can return a player whose `name` is NULL (seen in La Liga),
+ *  though the type says string. Every card calls `name.charAt` / `.split`,
+ *  so one such row failed the whole /leagues/la-liga prerender. Fall back to
+ *  the title-cased `normalized_name`; with neither, drop the leader, which
+ *  the hub already handles (the slot gets its fallback card). */
+function withLeaderName<T extends { name: string | null; normalized_name: string | null }>(
+  row: T | undefined,
+): (T & { name: string }) | null {
+  if (!row) return null;
+  const name =
+    row.name?.trim() ||
+    row.normalized_name?.trim().replace(/\b\w/g, (c) => c.toUpperCase()) ||
+    null;
+  return name ? { ...row, name } : null;
+}
+
 async function _getGameweekTopShooterCached(
   lookbackDays = 7,
   competitionCode = "EPL",
@@ -454,7 +472,7 @@ async function _getGameweekTopShooterCached(
     p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopShooter RPC failed: ${error.message}`);
-  return data?.[0] ?? null;
+  return withLeaderName(data?.[0]);
 }
 
 export async function getGameweekTopShooter(
@@ -481,7 +499,7 @@ async function _getGameweekTopCreatorCached(
     p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopCreator RPC failed: ${error.message}`);
-  return data?.[0] ?? null;
+  return withLeaderName(data?.[0]);
 }
 
 export async function getGameweekTopCreator(
@@ -508,7 +526,7 @@ async function _getGameweekTopDribblerCached(
     p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopDribbler RPC failed: ${error.message}`);
-  return data?.[0] ?? null;
+  return withLeaderName(data?.[0]);
 }
 
 export async function getGameweekTopDribbler(
@@ -535,7 +553,7 @@ async function _getGameweekTopGoalkeeperCached(
     p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopGoalkeeper RPC failed: ${error.message}`);
-  return data?.[0] ?? null;
+  return withLeaderName(data?.[0]);
 }
 
 export async function getGameweekTopGoalkeeper(
@@ -562,7 +580,7 @@ async function _getGameweekTopDefenderCached(
     p_competition_code: competitionCode,
   });
   if (error) throw new Error(`getGameweekTopDefender RPC failed: ${error.message}`);
-  return data?.[0] ?? null;
+  return withLeaderName(data?.[0]);
 }
 
 export async function getGameweekTopDefender(
