@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" color="#ff4f38" fill="currentColor">
+<title>FlickStat — Build Up</title>
+<path d="M26 208V46Q26 28 44 28H212Q230 28 230 46V70M82 28V71H174V28" fill="none" stroke="currentColor" stroke-width="26"/>
+<path d="M26 208 98 136 151 189 218 122" fill="none" stroke="currentColor" stroke-width="22"/>
+<circle cx="26" cy="208" r="22"/><circle cx="98" cy="136" r="27"/><circle cx="151" cy="189" r="22"/><circle cx="218" cy="122" r="32"/>
+</svg>

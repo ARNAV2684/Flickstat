@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" color="#ff4f38" fill="currentColor">
+<title>FlickStat — Corner Count</title>
+<path d="M28 20H72A44 44 0 0 1 28 64Z M92 20H236L222.6 70H84V106H160L146.6 156H84V221L28 236V84A64 64 0 0 0 92 20Z"/>
+<circle cx="200" cy="131" r="27"/>
+</svg>

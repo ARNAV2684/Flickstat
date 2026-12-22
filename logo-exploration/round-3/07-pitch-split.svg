@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" color="#ff4f38" fill="currentColor">
+<title>FlickStat — Pitch Split</title>
+<path d="M16 120V40Q16 16 40 16H64V64H192V16H216Q240 16 240 40V120H176A49 49 0 0 0 80 120Z" fill-rule="evenodd"/>
+<path d="M84 16H172V44H84Z M16 140H80V192H16Z M96 167A49 49 0 0 0 160 167V216H96Z M176 140H240V240H176Z"/>
+<circle cx="128" cy="130" r="28"/>
+</svg>
