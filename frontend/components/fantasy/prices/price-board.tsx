@@ -231,7 +231,9 @@ export function PriceBoard({
         </label>
       </div>
 
-      <ScrollFade className="mt-3 flex gap-2 overflow-x-auto hide-scrollbar">
+      {/* 4px of padding, cancelled by the margins: the scroller clips, and a
+          chip's focus ring reaches 4px past its edge. */}
+      <ScrollFade className="-mx-1 mt-2 -mb-1 flex gap-2 overflow-x-auto p-1 hide-scrollbar">
         {(
           [
             ["all", "All"],
@@ -388,7 +390,22 @@ function FilterSelect({
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(className, "appearance-none bg-transparent pr-9", value && "bg-text-primary")}
+        // A browser can leave the focus ring on a select after a mouse pick,
+        // unlike a button. Marked here so only keyboard focus draws it.
+        onPointerDown={(e) => {
+          e.currentTarget.dataset.pointer = "";
+        }}
+        onKeyDown={(e) => {
+          delete e.currentTarget.dataset.pointer;
+        }}
+        onBlur={(e) => {
+          delete e.currentTarget.dataset.pointer;
+        }}
+        className={cn(
+          className,
+          "appearance-none bg-transparent pr-9 data-pointer:focus-visible:outline-none",
+          value && "bg-text-primary",
+        )}
       >
         {/* The open list is drawn by the browser and does not inherit the
             chip's colours, so each option states its own. */}

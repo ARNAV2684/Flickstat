@@ -84,6 +84,7 @@ async function getLivePrices(): Promise<FplPriceSnapshot | null> {
 
   try {
     const snapshot = await getPricePredictions();
+    // console.log("Live price snapshot:", snapshot);
     // An empty list is a broken payload, not a night with no movement.
     if (snapshot.players.length === 0) throw new Error("FPL returned no players");
     return snapshot;
