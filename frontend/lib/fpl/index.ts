@@ -77,3 +77,5 @@ export {
   getPicksOrNull,
   startingEleven,
 } from "./services/picks";
+
+export { getPricePredictions } from "./services/prices";
