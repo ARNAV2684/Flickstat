@@ -55,6 +55,7 @@ Nav "Fantasy" (mobile bottom nav + desktop header)  →  /fantasy
    signed in, team linked  → redirect /fantasy/team
 
 "Where do I find it?" (landing CTA caption, connect form)  →  /fantasy/fpl-team-id
+"Price changes" links (landing, connect, team page)        →  /fantasy/fpl-price-changes
 ```
 
 | Route | Who sees it | What it is |
@@ -62,6 +63,7 @@ Nav "Fantasy" (mobile bottom nav + desktop header)  →  /fantasy
 | `/fantasy` | Signed-out only | Landing. Eyebrow "FANTASY", H1 "Fantasy, decided by data", one paragraph, **"Connect your team"** CTA (caption "Takes a sign-in and your team ID. **Where do I find it?**", the last part a link to the guide), showcase carousel, CTA again, "Back to the leagues". No game brand name anywhere, by decision. |
 | `/fantasy/connect` | Signed in (else → `/login?next=…`) | Eyebrow "FANTASY", H1 "Connect your FPL team" (or "Your FPL team" when linked), one line, then the one-field form and "Back to Fantasy". If no team linked, the showcase carousel sits above it. noindex. |
 | `/fantasy/fpl-team-id` | Anyone (public, indexed, in the sitemap) | **Team-ID guide**: where the number is and whether it's safe to give. See below. |
+| `/fantasy/fpl-price-changes` | Anyone (public, indexed, in the sitemap) | **Price changes.** Countdown to the next update, FPL's own forecast per player (four labels only: Set to / Very likely to, rise / fall), filters and search. Watchlist and My squad need a sign-in; with no linked team it offers "Link your team", which returns here. Nothing past the next update is mentioned, by decision. A "Confirmed changes" tab is deferred. |
 | `/fantasy/team` | Signed in | **The product.** Everything in §3–§6. |
 | `/compare/[a]/[b]` | Anyone | Reached from a replacement row's **Compare** button (outgoing vs candidate). Has an FPL head-to-head band. "Back" returns to the team page with `gw`/`st` intact. |
 | `/player/[slug]` | Anyone | Full player profile with an FPL panel. Reached via "Profile →" / "View profile →" links. |
@@ -655,6 +657,7 @@ From the November 2026 design critique
 | Kept for other pages | `dossier/player-dossier-panel.tsx` (`FplDossierBody`, used by the showcase) with its parts `dossier-section.tsx`, `dossier-slots.tsx`, `dossier-where.tsx` and the metric registry `metrics.tsx` (also read by the compare page); `dossier/dossier-column.tsx`'s desktop branch and `dossier-suggestions.tsx` |
 | Not on screen | `fpl-squad-notes.tsx` (flagged / carrying-the-squad column): its import and render in `team/page.tsx` are commented out; the facts chips and "Before the deadline" cover it |
 | Removed in the revamp | `replacements/replacement-panel.tsx`, `replacement-band.tsx`, `stretch-step-toggle.tsx`: the old two-band table and its `+0.1/+0.2/+0.5` links, replaced by the workspace's one table and toolbar stretch control. Older plans and comments may still name them. |
+| Price changes | `app/fantasy/fpl-price-changes/page.tsx`, `prices/price-board.tsx`, `price-row.tsx`, `price-summary.tsx`, `lib/utils/fpl-prices.ts`, `lib/queries/fpl-prices.ts`, `lib/actions/fpl-watchlist.ts`, `lib/fpl/services/prices.ts`, `supabase/migrations/0173_fpl_price_board.sql` |
 | States / shared | `fpl-state-notice.tsx`, `fpl-deadline.tsx`, `fpl-retry-button.tsx`, `cells.tsx`, `info-tip.tsx` |
 | Entry | `manager-id-form.tsx`, `showcase/fantasy-showcase.tsx`, `showcase/showcase-carousel.tsx` |
 | Design reference | `docs/design/fantasy-flow-revamp.html` — the bundled prototype this layout came from. Layout and flow only; its colours were never used. |
