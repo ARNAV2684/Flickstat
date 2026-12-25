@@ -11,7 +11,7 @@ import { clearFplManagerId, saveFplManagerId } from "@/lib/actions/fantasy";
  *
  * Same shape as the username editor on the account page — a transition around
  * a Server Action that returns a result object, with the error rendered inline
- * rather than thrown. On success it navigates to /fantasy/team, which is a
+ * rather than thrown. On success it navigates to `returnTo`, which is a
  * fresh server render and so reads the newly linked id without any cache being
  * busted — `getProfile` is memoized per render pass, not across requests.
  *
@@ -21,7 +21,15 @@ import { clearFplManagerId, saveFplManagerId } from "@/lib/actions/fantasy";
  * quantity — type="number" would bring spinners and scroll-to-change with it,
  * and it also rejects a pasted URL before our own parser gets a look at it.
  */
-export function ManagerIdForm({ current }: { current: number | null }) {
+export function ManagerIdForm({
+  current,
+  returnTo = "/fantasy/team",
+}: {
+  current: number | null;
+  /** Where a successful save goes. A path the page chose, never one read
+   *  straight from the URL. */
+  returnTo?: string;
+}) {
   const router = useRouter();
   const [value, setValue] = useState(current ? String(current) : "");
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +76,7 @@ export function ManagerIdForm({ current }: { current: number | null }) {
       // `refresh()` in `unlink` below is a different case and stays: that one
       // does not navigate, so re-rendering the current route is the point.
       setNavigating(true);
-      router.push("/fantasy/team");
+      router.push(returnTo);
     });
   }
 

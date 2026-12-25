@@ -3,7 +3,6 @@ import { getPricePredictions, type FplPriceSnapshot } from "@/lib/fpl";
 import { createClient } from "@/lib/supabase/server";
 import { supabase } from "@/lib/supabase/client";
 import type { FplPriceRow } from "@/lib/utils/fpl-prices";
-import { safeFallback } from "./safe-cache";
 
 /**
  * The price-change board: FPL's live predictor laid over our own player rows.
@@ -17,6 +16,12 @@ import { safeFallback } from "./safe-cache";
  * THE TWO HALVES FAIL SEPARATELY. No FPL: last night's numbers from our
  * tables, with their own "updated" time. No database: FPL's numbers with no
  * photos or links. Both: null, and the page says so.
+ *
+ * WHY NOT `safeFallback`, which the other query files use. An error thrown
+ * inside a "use cache" function fails the page rebuild even when the caller
+ * catches it: with FPL down and no older copy of the page to serve, visitors
+ * got a 500 instead of last night's numbers. So each half catches its own
+ * error and returns null, cached for minutes so that a failure cannot stick.
  */
 
 export interface FplPriceBoard {
@@ -51,21 +56,20 @@ interface StoredBoard {
   deadlines: string[];
 }
 
-async function _getStoredBoardCached(): Promise<StoredBoard> {
+async function getStoredBoard(): Promise<StoredBoard | null> {
   "use cache";
-  cacheLife("max");
   cacheTag("fpl");
 
   const [board, clock] = await Promise.all([
     supabase.rpc("get_fpl_price_board").range(0, 1999),
     supabase.rpc("get_fpl_price_clock"),
   ]);
-  if (board.error) {
-    throw new Error(`get_fpl_price_board RPC failed: ${board.error.message}`);
+  if (board.error || clock.error) {
+    console.error("getFplPriceBoard (stored) error:", board.error ?? clock.error);
+    cacheLife("minutes");
+    return null;
   }
-  if (clock.error) {
-    throw new Error(`get_fpl_price_clock RPC failed: ${clock.error.message}`);
-  }
+  cacheLife("max");
   return {
     rows: board.data ?? [],
     updatedAt: clock.data?.[0]?.updated_at ?? null,
@@ -73,22 +77,24 @@ async function _getStoredBoardCached(): Promise<StoredBoard> {
   };
 }
 
-async function _getLivePricesCached(): Promise<FplPriceSnapshot> {
+async function getLivePrices(): Promise<FplPriceSnapshot | null> {
   "use cache";
   cacheLife("minutes");
   cacheTag("fpl-prices");
 
-  const snapshot = await getPricePredictions();
-  // Thrown rather than cached: an empty list is a broken payload.
-  if (snapshot.players.length === 0) throw new Error("FPL returned no players");
-  return snapshot;
+  try {
+    const snapshot = await getPricePredictions();
+    // An empty list is a broken payload, not a night with no movement.
+    if (snapshot.players.length === 0) throw new Error("FPL returned no players");
+    return snapshot;
+  } catch (e) {
+    console.error("getFplPriceBoard (live) error:", e);
+    return null;
+  }
 }
 
 export async function getFplPriceBoard(): Promise<FplPriceBoard | null> {
-  const [stored, live] = await Promise.all([
-    safeFallback(_getStoredBoardCached, null, "getFplPriceBoard (stored)"),
-    safeFallback(_getLivePricesCached, null, "getFplPriceBoard (live)"),
-  ]);
+  const [stored, live] = await Promise.all([getStoredBoard(), getLivePrices()]);
 
   if (live) {
     const byCode = new Map((stored?.rows ?? []).map((r) => [r.fpl_code, r]));
