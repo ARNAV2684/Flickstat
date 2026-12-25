@@ -44,7 +44,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
 
   return (
     <div>
-      <h2 className="text-eyebrow text-text-muted mb-3">
+      <h2 className="text-title-small text-text-muted mb-3">
         Defensive Actions Map
       </h2>
 
