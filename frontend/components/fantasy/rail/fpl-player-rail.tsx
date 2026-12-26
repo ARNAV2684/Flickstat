@@ -22,6 +22,7 @@ import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { DOSSIER_STATUS_COPY, useDossierEntry } from "../dossier/dossier-context";
 import { FplH2hCard } from "../compare/fpl-h2h-card";
 import { FplDossierSignals } from "../dossier/dossier-signals";
+import { FplFace } from "../fpl-face";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 import type { FplDossierSuggestion } from "../fpl-squad-signals";
 import { useAffordableBand } from "../replacements/affordable-cache";
@@ -143,7 +144,6 @@ function RailEmpty({
             </p>
             <ul className="flex flex-col gap-2">
               {suggestions.map((s) => {
-                const colour = s.teamColour ? lightenIfVisible(s.teamColour) : null;
                 return (
                   <li key={s.elementId}>
                     <button
@@ -152,7 +152,7 @@ function RailEmpty({
                       aria-label={`${s.name}. ${s.reason}: ${s.detail}`}
                       className="group flex w-full cursor-pointer items-center gap-3 rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:border-text-primary/20 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
                     >
-                      <SuggestionAvatar suggestion={s} colour={colour} />
+                      <SuggestionAvatar suggestion={s} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-1.5">
                           <span className="truncate text-label-medium text-text-primary/90">
@@ -193,11 +193,8 @@ function RailEmpty({
  * the club twice (the wash already does) and never said who. The photo
  * answers "which one" before the name is read.
  *
- * CROPPED TO THE FACE SO IT DOES NOT ECHO THE PITCH. The cards on the left
- * show head and shoulders on a rectangle; the same framing at 44px beside
- * them reads as a sixteenth card. Scaled up from the top, it becomes a
- * portrait instead: the round, face-only avatar the rest of this rail
- * already uses ("Suggested in", the selected header).
+ * The face crop itself is `FplFace`, shared with the left column's flagged
+ * starters.
  *
  * THE BADGE IS THE REASON, AS A GLYPH, in the colour the detail line below
  * already uses for it. So the three rows can be scanned by why they are there
@@ -213,41 +210,21 @@ const REASON_BADGE: Record<
   Form: { Icon: Activity, fill: "bg-result-loss text-greys-950" },
 };
 
-function SuggestionAvatar({
-  suggestion: s,
-  colour,
-}: {
-  suggestion: FplDossierSuggestion;
-  colour: string | null;
-}) {
+function SuggestionAvatar({ suggestion: s }: { suggestion: FplDossierSuggestion }) {
   const { Icon, fill } = REASON_BADGE[s.reason];
   return (
-    <span aria-hidden="true" className="relative shrink-0">
-      <span
-        className="relative block size-11 overflow-hidden rounded-full bg-text-primary/[0.06] text-body-medium ring-1 ring-text-primary/[0.1]"
-        style={
-          colour
-            ? { background: `linear-gradient(180deg, ${colour}66, ${colour}1a)` }
-            : undefined
-        }
-      >
-        {/* The face crop. `fill` images size to this box, so scaling the box
-            from just above the head zooms in on the face; the circle above
-            clips the shoulders away. */}
-        <span className="absolute inset-0 origin-[50%_12%] scale-[1.45]">
-          <FplPlayerPhoto
-            fplCode={s.fplCode}
-            ourPhotoUrl={s.photoUrl}
-            positionShort={s.positionShort}
-          />
-        </span>
-      </span>
+    <FplFace
+      fplCode={s.fplCode}
+      photoUrl={s.photoUrl}
+      positionShort={s.positionShort}
+      teamColour={s.teamColour}
+    >
       <span
         className={`absolute -bottom-0.5 -right-1 flex size-[18px] items-center justify-center rounded-full ring-2 ring-bg-primary ${fill}`}
       >
         <Icon className="size-[11px]" strokeWidth={2.5} />
       </span>
-    </span>
+    </FplFace>
   );
 }
 

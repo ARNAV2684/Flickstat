@@ -135,6 +135,8 @@ export const RAIL_HEADING =
  * 360px rail is 45px a tile, and "Mins / start" does not fit in that. So the
  * grid is driven by the rail's own width (`@container` on the rail), not the
  * viewport: one group per row when narrow, two side by side from 560px.
+ * Under 360px (a 1280px screen) the four columns take their widest label's
+ * share instead of a quarter each, or "Chance next" is cut.
  *
  * The phone sheet keeps `FplRailStats`, the label/value rows.
  */
@@ -148,7 +150,7 @@ export function FplRailStatTiles({ dossier }: { dossier: FplPlayerDossier }) {
         {groups.map((g) => (
           <section key={g.title} aria-label={g.title} className="min-w-0">
             <p className={RAIL_HEADING}>{g.title}</p>
-            <dl className="mt-2 grid grid-cols-4 gap-x-3">
+            <dl className="mt-2 grid grid-cols-4 gap-x-3 @max-[360px]:grid-cols-[1.17fr_0.85fr_0.97fr_1.08fr]">
               {g.rows.map((r) => (
                 <div key={r.label} className="flex min-w-0 flex-col-reverse">
                   <dt className="mt-0.5 min-w-0 truncate text-body-small text-text-primary/55">

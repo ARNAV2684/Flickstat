@@ -170,16 +170,16 @@ the same in both.
 │                                                    │ 2d 04h 11m  Sat 11:00 │ │
 ├──────────────┬─────────────────────────┬───────────┴───────────────────────┤
 │ LEFT ASIDE   │ Squad-as-of note (only  │ PLAYER RAIL (sticky)              │
-│ (xl only)    │ when it applies)        │                                   │
-│              │ [‹] Gameweek 12 ▾ [›]   │ nothing selected:                 │
-│ Before the   │ ┌─────────────────────┐ │   "No player selected"            │
-│ deadline     │ │       PITCH         │ │   Worth a look first (≤3)         │
-│  flagged ×N  │ │  GKP / DEF / MID /  │ │   Bank                            │
-│  Bank        │ │  FWD rows           │ │                                   │
-│ Chips · 1st  │ │ ── Bench ────────── │ │ player selected:                  │
-│  half (list) │ │ GK   1st  2nd  3rd  │ │   header · facts chips            │
-│ GW recap     │ └─────────────────────┘ │   4 stat groups + Next five       │
-│ Transfers    │ 3-4-3 · tap a player…   │   Suggested in (5 avatars)        │
+│ Before the   │ when it applies)        │                                   │
+│ deadline     │ [‹] Gameweek 12 ▾ [›]   │ nothing selected:                 │
+│  flagged ×N  │ ┌─────────────────────┐ │   "No player selected"            │
+│  Bank        │ │       PITCH         │ │   Worth a look first (≤3)         │
+│  Prices →    │ │  GKP / DEF / MID /  │ │   Bank                            │
+│  Chips       │ │  FWD rows           │ │                                   │
+│ ──────────── │ │ ── Bench ────────── │ │ player selected:                  │
+│ Gameweek 12  │ │ GK   1st  2nd  3rd  │ │   header · facts chips            │
+│  avg/high/bn │ └─────────────────────┘ │   4 stat groups + Next five       │
+│  Transfers   │ 3-4-3 · tap a player…   │   Suggested in (5 avatars)        │
 │              │ How subs work · legend  │   See all replacement options →   │
 │              │                         │                                   │
 │              │                         │ comparing: head-to-head card      │
@@ -187,16 +187,16 @@ the same in both.
 ```
 
 From 1024 to 1279px there is no left column: the pitch and the rail sit side
-by side, and the left aside's four cards wrap into a row beneath them.
+by side, and the left aside's two panels sit side by side beneath them.
 
 **Sizing facts that drive the layout:**
 - The pitch (with its bench) is a fixed **400:468 portrait**. Its width is
-  `max(580px, min(720px, 100vw − 710px, (100dvh − 14rem) × 400/468))` — sized by
+  `max(580px, min(720px, 100vw − 470px − aside, (100dvh − 14rem) × 400/468))` — sized by
   viewport **height**, floored at 580px so everything on a card is 12px or more.
   On a 900px-tall laptop the whole pitch, bench included, just fits.
 - The pitch track is exactly the pitch's width (`PITCH_W` in `page.tsx`, the
-  single definition). The rail gets everything else, floored at 360px; the
-  left aside is 220px.
+  single definition). The left aside is `clamp(264px, 20.5vw, 336px)`
+  (`ASIDE_W`). The rail gets everything else, floored at 320px.
 - The rail is **sticky** under the site header and scrolls inside itself when
   it is taller than the screen.
 - Everything about the squad comes from one load, so the page appears at once
@@ -212,17 +212,27 @@ the separate deadline strip carries it instead.
 
 ### 4.2 Left aside (`aside/`, `xl` only)
 
-1. **Before the deadline** (`aside/fpl-deadline-card.tsx`) — one button per
-   flagged starter ("Pedro is a doubt · 75% chance of playing"); pressing one
-   selects him (pressed state when he is already open). Then **Bank**. No free
-   transfers — FPL does not give us that number (§10).
-2. **Chips · 1st half / 2nd half** (`FplChipRail variant="list"`) — the current
-   half only, one line per chip: Active · Until GW19 · Played GW4 · From GW20 ·
-   Expired GW19.
-3. **GW recap** (`FplGameweekPanel variant="recap"`) — Average · Highest · On the
-   bench · Transfers (with "−N hit").
-4. **Transfers** (`fpl-transfers-panel.tsx`, full) — each move an OUT row over
-   an IN row, prices at the time, "Points hit" footer.
+Two panels, split by tense: what can still be done, then what happened.
+
+1. **Before the deadline** (`aside/fpl-deadline-card.tsx`), in order of urgency:
+   - One button per **flagged starter**: his face, his name and FPL's own news
+     ("Knock - 75% chance of playing"). Pressing it selects him. With nobody
+     flagged it says so.
+   - **In the bank**, then a link to tonight's **price changes** (at `xl`;
+     below that the link sits under the summary bar).
+   - **Chips** (`FplChipRail variant="list"`): the current half only, one line
+     per chip: Active · Until GW19 · Played GW4 · From GW20 · Expired GW19.
+   - No free transfers: FPL does not give us that number (§10).
+2. **Gameweek N** (`FplGameweekPanel variant="recap"`): Average · Highest ·
+   Bench across the top, then **Transfers** (`fpl-transfers-panel.tsx`), which
+   has two layouts:
+   - **Ordinary week**: one row per move, who left beside who came in, with
+     club and price at the time. Four show, the rest behind "Show all".
+   - **Wildcard or Free Hit**: two lists, Out and In, dearest first, one line
+     per player. Five show, the rest behind "Show all". It lists who actually
+     changed: somebody bought and sold again in the same week is left out, and
+     the line above gives both counts when they differ.
+   - "−N hit" or "no points hit" sits under the heading in both.
 
 ### 4.3 Pitch column
 
@@ -483,7 +493,7 @@ Container: house widths (max 512px phone, 768px md).
 ```
 
 Open, the "Gameweek & transfers" disclosure shows the **same recap card as
-the desktop aside** (Average · Highest · On the bench · Transfers), not the
+the desktop aside** (Average · Highest · Bench · Transfers), not the
 full gameweek panel. The summary bar above already carries the score, rank
 and value the full panel repeated.
 
@@ -666,7 +676,7 @@ From the November 2026 design critique
 |---|---|
 | Routes | `app/fantasy/page.tsx`, `app/fantasy/connect/page.tsx`, `app/fantasy/fpl-team-id/page.tsx` (guide), `app/fantasy/team/page.tsx`, `app/fantasy/team/layout.tsx` |
 | Header | `components/fantasy/fpl-manager-bar.tsx`, `fpl-live-figure.tsx` (the bar's GW points, the only number that counts up when it changes), `fpl-deadline-strip.tsx` (strip + `FplDeadlineBox`), `fpl-chip-rail.tsx` |
-| Left aside | `aside/fpl-deadline-card.tsx`, `fpl-chip-rail.tsx` (`variant="list"`), `fpl-gameweek-panel.tsx` (`variant="recap"`), `fpl-transfers-panel.tsx` |
+| Left aside | `aside/fpl-deadline-card.tsx`, `fpl-chip-rail.tsx` (`variant="list"`, and `FplChipBadge`), `fpl-gameweek-panel.tsx` (`variant="recap"`), `fpl-transfers-panel.tsx`, `fpl-show-more.tsx` ("Show all"), `fpl-face.tsx` (round face, shared with the rail) |
 | Pitch | `fpl-gameweek-switcher.tsx`, `fpl-pitch.tsx`, `fpl-squad-layout.tsx`, `fpl-player-card.tsx`, `fpl-pitch-player.tsx` (figure, badges, plate and cells, shared with the preview card), `pitch-type.module.css` (card type sizes), `fpl-fixture-pill.tsx`, `fpl-pitch-legend.tsx`, `fpl-pitch-notes.tsx`, `fpl-player-photo.tsx`, `replacements/fpl-card-select.tsx`, `replacements/fpl-preview-card.tsx` |
 | Player rail | `rail/fpl-player-rail.tsx`, `rail/rail-stats.tsx`, `rail/suggested-in.tsx` (`FplSuggestedIn` avatars + `FplSuggestedInBox`, shared with the phone sheet) |
 | Compare | `compare/fpl-h2h-card.tsx`, `compare/use-compare-walk.ts`, `compare/fpl-mobile-compare.tsx` |

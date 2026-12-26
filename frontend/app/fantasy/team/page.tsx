@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { TrendingUp } from "lucide-react";
 import { FplDeadlineCard } from "@/components/fantasy/aside/fpl-deadline-card";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
@@ -109,6 +109,14 @@ interface SearchParams {
 }
 
 /**
+ * The left column's width at `xl`. It was a flat 220px, which left a transfer
+ * row 26px for a name ("H…") while the rail beside it had 500 to spare. 264 is
+ * where "Calvert-Lewin" and his price fit in half of it; 336 is where more room
+ * stops buying anything.
+ */
+const ASIDE_W = "clamp(264px, 20.5vw, 336px)";
+
+/**
  * The pitch's own width, as a CSS expression — used TWICE, and that is the
  * point.
  *
@@ -127,11 +135,12 @@ interface SearchParams {
  *
  *   720px            protects the PLAYER RAIL: this column is subtracted from
  *                    the page before the rail beside it gets anything.
- *   100vw − 710px    keeps the three `xl` columns inside the page: the aside
- *                    (220), the rail's floor (340), two gaps (48), the page
- *                    padding (64) and ~17px for a classic scrollbar. Without
- *                    it a 1280×900 screen asked for 220 + 614 + 340 and ran
- *                    off the right edge. At `lg` the floor wins anyway.
+ *   100vw − aside    keeps the three `xl` columns inside the page. The 470px
+ *     − 470px        is the rail's floor (320), two gaps (48), the page
+ *                    padding (64), ~17px for a classic scrollbar and some
+ *                    slack. Without it a 1280×900 screen asked for more than
+ *                    it had and ran off the right edge. At `lg` the floor wins
+ *                    anyway.
  *
  * The floor is applied LAST, so neither cap can take the type under 12px.
  *
@@ -159,7 +168,13 @@ interface SearchParams {
  * collapsed into one implicit column with the pitch full width and the panels
  * stacked below it.
  */
-const PITCH_W = `max(580px, min(720px, calc(100vw - 710px), calc((100dvh - 14rem) * ${FPL_PITCH_RATIO.toFixed(4)})))`;
+const PITCH_W = `max(580px, min(720px, calc(100vw - 470px - ${ASIDE_W}), calc((100dvh - 14rem) * ${FPL_PITCH_RATIO.toFixed(4)})))`;
+
+/** Both track widths, for the real grid and for its skeleton. */
+const GRID_TRACKS = {
+  "--fpl-pitch-w": PITCH_W,
+  "--fpl-aside-w": ASIDE_W,
+} as CSSProperties;
 
 /**
  * Below `lg` the tracks stack and the pitch is capped and centred like any
@@ -288,9 +303,10 @@ async function Squad({
         deadline={<FplDeadlineBox nextDeadline={squad.nextDeadline} />}
       />
 
+      {/* At `xl` the same link sits in "Before the deadline", beside the bank. */}
       <Link
         href="/fantasy/fpl-price-changes?view=squad"
-        className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-label-small text-text-primary/70 transition-colors hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:min-h-9"
+        className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-label-small text-text-primary/70 transition-colors hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:min-h-9 xl:hidden"
       >
         <TrendingUp aria-hidden="true" className="size-4" />
         Price changes: who in your squad could rise or fall tonight
@@ -325,15 +341,15 @@ async function Squad({
         team={
       /* THREE COLUMNS AT `xl`, TWO AT `lg`, ONE BELOW.
 
-            xl   aside 220px │ pitch PITCH_W │ rail minmax(340px, 1fr)
-            lg   pitch PITCH_W │ rail — the aside's cards wrap below both
+            xl   aside ASIDE_W │ pitch PITCH_W │ rail minmax(320px, 1fr)
+            lg   pitch PITCH_W │ rail — the aside's two panels sit below both
             <lg  pitch, then the mobile "Gameweek & transfers" disclosure
 
           THE PITCH TRACK IS STILL THE PITCH'S OWN WIDTH (`PITCH_W`), never a
           fraction: the pitch is sized by viewport HEIGHT and its own
           aspect is load-bearing, so the track must fit it exactly. Every
-          remaining pixel goes to the rail, floored at 340px — its stat tiles
-          pair up or stack by the rail's own width, so 340 still reads.
+          remaining pixel goes to the rail, floored at 320px — its stat tiles
+          pair up or stack by the rail's own width, so 320 still reads.
 
           SOURCE ORDER IS PITCH, RAIL, ASIDE — the reading order on a phone and
           for a screen reader. The xl columns are placed explicitly
@@ -348,12 +364,12 @@ async function Squad({
           marks on this grid, the pitch column and the pitch. */
       <div
         data-fpl-team-grid
-        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(340px,1fr)]"
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[var(--fpl-aside-w)_var(--fpl-pitch-w)_minmax(320px,1fr)] xl:gap-4 min-[1400px]:gap-6"
         // Through a custom property rather than inlined into the arbitrary
         // class: the expression carries commas and nested functions, and
         // Tailwind's bracket syntax would need every space escaped. This also
         // keeps `PITCH_W` the single definition, shared with the pitch itself.
-        style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
+        style={GRID_TRACKS}
       >
         <div data-fpl-pitch-col className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
           {/* "Why isn't my transfer here?" — answered above the squad, and
@@ -421,11 +437,12 @@ async function Squad({
             desktop={false}
             gameweek={squad.gameweek.id}
             // The phone's "Gameweek & transfers" disclosure shows the same
-            // recap card as the desktop aside: the bar above it already
-            // carries the score, rank and value the full panel repeated.
+            // recap panel as the desktop aside, transfers included: the bar
+            // above it already carries the score, rank and value the full
+            // panel repeated.
             gameweekFull={<FplGameweekPanel squad={squad} variant="recap" />}
             gameweekCompact={<FplGameweekPanel squad={squad} variant="compact" />}
-            transfersFull={<FplTransfersPanel squad={squad} />}
+            transfersFull={null}
             transfersCompact={
               <FplTransfersPanel squad={squad} variant="compact" />
             }
@@ -440,21 +457,26 @@ async function Squad({
           {/* <FplSquadNotes players={allPlayers} /> */}
         </div>
 
-        {/* THE LEFT ASIDE, desktop only. At `xl` it is the first column; from
-            `lg` to `xl` there is no room beside the pitch, so its cards wrap
-            into an auto-fit row under the pitch and the rail. The transfers
-            panel brings its own `mt-4` for its old column; zeroed here so the
-            gap is the grid's. */}
-        <div className="hidden items-start gap-4 lg:col-span-2 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(240px,1fr))] xl:col-span-1 xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col xl:items-stretch [&>section]:mt-0">
-          <FplDeadlineCard flagged={flagged} bank={squad.summary.bank} />
-          <FplChipRail
-            chips={squad.chips}
-            activeChip={squad.activeChip}
-            gameweek={squad.gameweek.id}
-            variant="list"
+        {/* THE LEFT ASIDE, desktop only: two panels, split by tense. What can
+            still be done before the deadline, then what happened this week. At
+            `xl` it is the first column; from `lg` to `xl` there is no room
+            beside the pitch, so the two sit side by side under it. */}
+        <div className="hidden gap-4 lg:col-span-2 lg:grid lg:grid-cols-2 xl:col-span-1 xl:col-start-1 xl:row-start-1 xl:grid-cols-1">
+          <FplDeadlineCard
+            flagged={flagged}
+            bank={squad.summary.bank}
+            chips={
+              squad.chips.length > 0 ? (
+                <FplChipRail
+                  chips={squad.chips}
+                  activeChip={squad.activeChip}
+                  gameweek={squad.gameweek.id}
+                  variant="list"
+                />
+              ) : null
+            }
           />
           <FplGameweekPanel squad={squad} variant="recap" />
-          <FplTransfersPanel squad={squad} />
         </div>
       </div>
         }
@@ -485,8 +507,8 @@ function SquadFallback() {
       {/* Tracks must match the real grid above, or the pitch jumps sideways
           the moment the squad resolves. */}
       <div
-        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_var(--fpl-pitch-w)_minmax(340px,1fr)]"
-        style={{ ["--fpl-pitch-w" as string]: PITCH_W }}
+        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[var(--fpl-aside-w)_var(--fpl-pitch-w)_minmax(320px,1fr)] xl:gap-4 min-[1400px]:gap-6"
+        style={GRID_TRACKS}
       >
         <div className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
           <div
@@ -498,8 +520,8 @@ function SquadFallback() {
           <div className="h-[420px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
         </div>
         <div className="hidden xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col xl:gap-4">
-          <div className="h-[150px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-          <div className="h-[200px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+          <div className="h-[360px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+          <div className="h-[260px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
         </div>
       </div>
     </div>
