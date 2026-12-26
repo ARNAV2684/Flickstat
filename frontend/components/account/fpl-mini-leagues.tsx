@@ -83,11 +83,9 @@ function LeagueList({ leagues }: { leagues: JourneyLeague[] }) {
           className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-center gap-x-2 py-3"
         >
           <div>
-            {/* Two lines, not one: a phone has no hover to reveal a cut name. */}
-            <p
-              title={league.name}
-              className="line-clamp-2 text-label-medium wrap-anywhere text-text-primary/90"
-            >
+            {/* Wraps rather than truncates: a phone has no hover to reveal a
+                cut name. */}
+            <p className="text-label-medium wrap-anywhere text-text-primary/90">
               {league.name}
             </p>
             {league.headToHead && (
