@@ -372,7 +372,13 @@ async function Squad({
         // keeps `PITCH_W` the single definition, shared with the pitch itself.
         style={GRID_TRACKS}
       >
-        <div data-fpl-pitch-col className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
+        {/* STUCK UNDER THE SITE HEADER, OR HIGHER IF THE SCREEN IS TOO SHORT
+            for the whole pitch: then the bench's edge is what stays on screen,
+            and the gameweek switcher goes under the header. */}
+        <div
+          data-fpl-pitch-col
+          className={`${PITCH_WIDTH} lg:data-stick:sticky lg:data-stick:top-[min(var(--spacing-header-desktop)+1rem,100dvh-var(--fpl-rail-h)-1rem)] xl:col-start-2 xl:row-start-1`}
+        >
           {/* "Why isn't my transfer here?" — answered above the squad, and
               only in the week it applies. */}
           <FplSquadAsOfNote
@@ -420,10 +426,10 @@ async function Squad({
         </div>
 
         <div className={`${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>
-          {/* Desktop: the player rail, the pitch's height. The resolved
-              gameweek, so the rail describes the same week as the pitch even
-              for `?gw=99`. */}
-          <FplMatchPitchHeight className="hidden lg:block lg:h-[var(--fpl-rail-h)]">
+          {/* Desktop: the player rail, the pitch's height or taller. The
+              resolved gameweek, so the rail describes the same week as the
+              pitch even for `?gw=99`. */}
+          <FplMatchPitchHeight className="hidden lg:flex lg:min-h-[var(--fpl-rail-h)] lg:flex-col">
             <FplPlayerRail
               gameweek={squad.gameweek.id}
               suggestions={suggestions}

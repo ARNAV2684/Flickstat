@@ -169,7 +169,7 @@ the same in both.
 │                                                    ┌ GW13 deadline ────────┐ │
 │                                                    │ 2d 04h 11m  Sat 11:00 │ │
 ├──────────────┬─────────────────────────┬───────────┴───────────────────────┤
-│ LEFT ASIDE   │ Squad-as-of note (only  │ PLAYER RAIL (sticky)              │
+│ LEFT ASIDE   │ Squad-as-of note (only  │ PLAYER RAIL                       │
 │ Before the   │ when it applies)        │                                   │
 │ deadline     │ [‹] Gameweek 12 ▾ [›]   │ nothing selected:                 │
 │  flagged ×N  │ ┌─────────────────────┐ │   "No player selected"            │
@@ -197,8 +197,13 @@ by side, and the left aside's two panels sit side by side beneath them.
 - The pitch track is exactly the pitch's width (`PITCH_W` in `page.tsx`, the
   single definition). The left aside is `clamp(264px, 20.5vw, 336px)`
   (`ASIDE_W`). The rail gets everything else, floored at 320px.
-- The rail is **sticky** under the site header and scrolls inside itself when
-  it is taller than the screen.
+- **The page is the only thing that scrolls.** The rail is at least as tall as
+  the pitch, so their bottom edges line up, and grows when a player needs more
+  room; it has no scrollbar of its own. While it is the longer of the two, the
+  pitch column sticks under the site header so the squad stays in view
+  (`rail/match-pitch-height.tsx`).
+- Opening a head-to-head scrolls the page up to the top of the card if that
+  would be under the site header.
 - Everything about the squad comes from one load, so the page appears at once
   rather than in stages.
 
@@ -499,7 +504,8 @@ and value the full panel repeated.
 
 Three stacked overlays (`components/ui/overlay-panel.tsx`), each closing by
 backdrop tap, Escape, system Back, or its own back control; closing one lands
-on the one beneath, exactly as it was left.
+on the one beneath, exactly as it was left. All three slide in over 360ms and
+out over 260ms; with reduced motion they appear and vanish.
 
 1. **Layer 0 — player sheet** (`dossier/player-dossier-sheet.tsx`), on tapping
    a card. Opens at 60dvh, grows to 92dvh (grabber or scroll), swipe down to
