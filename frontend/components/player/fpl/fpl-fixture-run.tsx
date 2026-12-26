@@ -14,7 +14,8 @@ import { TermTip } from "./fpl-stat-tip";
  * a reader who has never played FPL should not have to decode capitalisation.
  *
  * The WASH is still FPL's own difficulty, through the same `difficultyStyle`
- * the pill uses, so a fixture is the same colour on every surface of the site.
+ * the pill uses, on its three-step scale: green, amber, red. The fantasy team
+ * page uses the four-step one, where medium is grey.
  */
 export function FplFixtureRun({ fixtures }: { fixtures: FplPillFixture[] }) {
   // No fixtures means the club did not resolve, not that it has no games.
@@ -56,7 +57,7 @@ export function FplFixtureRun({ fixtures }: { fixtures: FplPillFixture[] }) {
           return (
             <li
               key={`${f.eventId}-${f.opponentShort ?? "blank"}-${i}`}
-              className={`flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${difficultyStyle(f.difficulty)}`}
+              className={`flex h-[54px] flex-col items-center justify-center rounded-[var(--radius-badge)] ${difficultyStyle(f.difficulty, "three-step")}`}
             >
               <span aria-hidden="true" className="text-stat-xs leading-none opacity-70">
                 GW{f.eventId}

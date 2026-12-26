@@ -139,10 +139,10 @@ export function CompareFplFixtures({
 
       <div className="grid grid-cols-2 gap-3 px-3 py-3 sm:px-4">
         <div className="min-w-0 text-[13px]">
-          <FplFixturePill fixtures={a.row.fixtures} />
+          <FplFixturePill fixtures={a.row.fixtures} scale="three-step" />
         </div>
         <div className="min-w-0 text-[13px]">
-          <FplFixturePill fixtures={b.row.fixtures} />
+          <FplFixturePill fixtures={b.row.fixtures} scale="three-step" />
         </div>
       </div>
 

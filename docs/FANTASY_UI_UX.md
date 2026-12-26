@@ -34,7 +34,7 @@ players do in real matches.
 | **Transfers** | Swaps between gameweeks. Beyond the free ones each costs **−4 points ("hit")**. We cannot see how many free transfers a manager has (public API doesn't say), so we never show that number. |
 | **Chips** | One-off boosts, each available **once per half-season** (GW1–19 and GW20–38): Wildcard, Free Hit, Bench Boost, Triple Captain. States: available / used / upcoming / expired. |
 | **Flags** | FPL marks injured/doubtful players with a status and a % chance of playing (75/50/25/0) plus a news string ("Knock – 75% chance"). |
-| **Fixture difficulty (FDR)** | FPL rates each fixture 1–5 (lower = easier). Fixture strips show the opponent's short code, **UPPERCASE = home, lowercase = away**, tinted easy/medium/hard. |
+| **Fixture difficulty (FDR)** | FPL rates each fixture 1–5 (lower = easier). Fixture strips show the opponent's short code, **UPPERCASE = home, lowercase = away**, tinted green for easy (1–2), grey for medium (3), red for hard (4) and a deeper red for the hardest (5) under `/fantasy/team`. The compare and player pages keep the older green/amber/red. |
 | **Live / bonus** | While a gameweek is in play points update. Bonus (1–3 pts) is decided from **BPS**; before it's confirmed we show it as *provisional*. |
 | **Ranks** | Overall rank (among ~11M managers) and gameweek rank. Lower is better; "up" means the number fell. |
 | **Ownership** | % of all managers who own a player; transfers in/out this GW predict price moves. |
@@ -177,7 +177,7 @@ the same in both.
 │  flagged ×N  │ │  GKP / DEF / MID /  │ │   Bank                            │
 │  Bank        │ │  FWD rows           │ │                                   │
 │ Chips · 1st  │ │ ── Bench ────────── │ │ player selected:                  │
-│  half (list) │ │ Sub GK 1st 2nd 3rd  │ │   header · facts chips            │
+│  half (list) │ │ GK   1st  2nd  3rd  │ │   header · facts chips            │
 │ GW recap     │ └─────────────────────┘ │   4 stat groups + Next five       │
 │ Transfers    │ 3-4-3 · tap a player…   │   Suggested in (5 avatars)        │
 │              │ How subs work · legend  │   See all replacement options →   │
@@ -190,10 +190,10 @@ From 1024 to 1279px there is no left column: the pitch and the rail sit side
 by side, and the left aside's four cards wrap into a row beneath them.
 
 **Sizing facts that drive the layout:**
-- The pitch (with its bench band) is a fixed **400:734 portrait**. Its width is
-  `min(720px, max(550px, (100dvh − 14rem) × 0.545))` — sized by viewport
-  **height**, floored at 550px so a five-card row stays legible. On a typical
-  laptop the bench is below the fold.
+- The pitch (with its bench) is a fixed **400:468 portrait**. Its width is
+  `max(580px, min(720px, 100vw − 710px, (100dvh − 14rem) × 400/468))` — sized by
+  viewport **height**, floored at 580px so everything on a card is 12px or more.
+  On a 900px-tall laptop the whole pitch, bench included, just fits.
 - The pitch track is exactly the pitch's width (`PITCH_W` in `page.tsx`, the
   single definition). The rail gets everything else, floored at 360px; the
   left aside is 220px.
@@ -234,23 +234,43 @@ before the next deadline: transfers made now appear after it.
 `?st=`. Escape closes the grid (and only the grid).
 
 **Pitch** (`fpl-pitch.tsx`, `fpl-squad-layout.tsx`) — half pitch, goal at the
-**top**, rows GKP → DEF → MID → FWD downward. The **bench** is a band inside the
-same frame, in FPL's order and **labelled by sub order**: "Sub GK", "1st · DEF",
-"2nd · MID", "3rd · …". "How subs work" under the pitch explains it.
+**top**, rows GKP → DEF → MID → FWD downward. Each row stands on its own mown
+stripe, and the penalty box ends between the keeper and the defence so no line
+runs behind a name. The **bench** is a darker strip inside the same frame, in
+FPL's order and **labelled by sub order** beside each head: "GK", "1st", "2nd",
+"3rd". "How subs work" under the pitch explains it.
 
-**Player card** (`fpl-player-card.tsx`) — unchanged by the revamp: club-colour
-wash, photo, armband (C/V/3C), flag badge (`75%` / `Out`), short name, points
-band once the GW has kicked off, fixture strip.
+**Player card** (`fpl-player-card.tsx`, drawn from the parts in
+`fpl-pitch-player.tsx`) — there is no box behind the player:
+- **Cut-out on the grass**, club crest beside his head. No photo → a disc with
+  his position code.
+- **Badges at shoulder height**: armband on the left (C and 3C orange, V grey),
+  flag on the right (`75%` / `Out`).
+- **Solid plate** under him: short name, then one row of cells. A flagged player's
+  whole name bar turns amber (doubt) or red (out).
+- **The first cell is this gameweek**: his opponent until kick-off, his score
+  after it. Then the next two fixtures (one on a phone). In a double gameweek
+  the match still to play stays beside the score.
+- **Score colours**: plain under 5, green on purple from 5, purple on green from
+  10. Judged on his own points before the armband doubles them. Bench scores
+  stay plain unless they count (Bench Boost). An orange ring means provisional
+  bonus is included.
+
+On a phone the card's text is 10px, growing with the pitch and reaching 12px at
+a pitch about 430px wide (§10, rule 6).
 
 **Selection** (`replacements/fpl-card-select.tsx`) — each card is a toggle
-button (`aria-pressed`). Click → orange ring, the other 14 dim. Click again →
-deselect. **While a candidate is being compared or a "Suggested in" avatar is
-hovered, the selected slot shows that candidate instead** (§5.3): his photo,
-name, price and fixtures, a dashed green border and a "Preview" label — the
-real card stays underneath so nothing on the pitch moves.
+button (`aria-pressed`). Click → orange ring round his plate, the other 14
+darken and lose colour (not opacity: the pitch lines would show through their
+faces). Click again → deselect. **While a candidate is being compared or a "Suggested in" avatar is
+hovered, the selected slot shows that candidate instead** (§5.3): his photo and
+crest, his price in the first cell and his fixtures after it, a dashed green
+outline and a "Preview" label across his chest — the real card stays underneath
+so nothing on the pitch moves.
 
 Under the pitch: "3-4-3 · tap a player for his numbers" (12px), "How subs
-work", and the fixture legend.
+work", and the legend: home/away, the four difficulty colours, "already played"
+and the 5+ / 10+ score colours.
 
 ---
 
@@ -524,8 +544,9 @@ land on the guide first.
 The selection, an open comparison (re-pointed at that week's numbers, or
 closed if he is no longer in budget) and `?st=` are kept.
 
-**D. Live gameweek** — summary bar goes green with "Live"; card points bands
-fill as matches kick off; provisional bonus shown in orange. The workspace's
+**D. Live gameweek** — summary bar goes green with "Live"; on each card the
+opponent gives way to the score as his match kicks off; provisional bonus is
+ringed in orange. The workspace's
 **GW** column reads the same live numbers.
 
 **E. Change or remove team** — `/fantasy/connect` → "Update team" or
@@ -579,10 +600,11 @@ anything that writes to FPL.
    ("−4 hit", "vs average", arrow chip). A bare "−4" was a real misreading bug.
 6. **No tiny text:** data ≥12px. The one exception is the `text-eyebrow`
    preset (Geist Mono 10px, 600, uppercase, 0.12em) for section and metric
-   labels; use it rather than hand-rolling a 10–11px label.
+   labels; use it rather than hand-rolling a 10–11px label. **Known gap:** the
+   pitch cards on a phone are 10px, because five of them share one row.
 7. **Orange/coral = "active or important / do this"** (selection ring,
    active chip, armband, primary CTA, urgent deadline). Don't spend it on
-   decoration. FPL green/purple is reserved for the points band.
+   decoration. FPL green/purple is reserved for scores of 5 or more.
 8. **Empty means absent, with a sentence where a slot would look broken.**
    Strips/boxes with nothing to say disappear; fixed slots (transfers, empty
    bands) say so in words.
@@ -645,7 +667,7 @@ From the November 2026 design critique
 | Routes | `app/fantasy/page.tsx`, `app/fantasy/connect/page.tsx`, `app/fantasy/fpl-team-id/page.tsx` (guide), `app/fantasy/team/page.tsx`, `app/fantasy/team/layout.tsx` |
 | Header | `components/fantasy/fpl-manager-bar.tsx`, `fpl-live-figure.tsx` (the bar's GW points, the only number that counts up when it changes), `fpl-deadline-strip.tsx` (strip + `FplDeadlineBox`), `fpl-chip-rail.tsx` |
 | Left aside | `aside/fpl-deadline-card.tsx`, `fpl-chip-rail.tsx` (`variant="list"`), `fpl-gameweek-panel.tsx` (`variant="recap"`), `fpl-transfers-panel.tsx` |
-| Pitch | `fpl-gameweek-switcher.tsx`, `fpl-pitch.tsx`, `fpl-squad-layout.tsx`, `fpl-player-card.tsx`, `fpl-fixture-pill.tsx`, `fpl-pitch-legend.tsx`, `fpl-pitch-notes.tsx`, `fpl-player-photo.tsx`, `replacements/fpl-card-select.tsx`, `replacements/fpl-preview-card.tsx` |
+| Pitch | `fpl-gameweek-switcher.tsx`, `fpl-pitch.tsx`, `fpl-squad-layout.tsx`, `fpl-player-card.tsx`, `fpl-pitch-player.tsx` (figure, badges, plate and cells, shared with the preview card), `pitch-type.module.css` (card type sizes), `fpl-fixture-pill.tsx`, `fpl-pitch-legend.tsx`, `fpl-pitch-notes.tsx`, `fpl-player-photo.tsx`, `replacements/fpl-card-select.tsx`, `replacements/fpl-preview-card.tsx` |
 | Player rail | `rail/fpl-player-rail.tsx`, `rail/rail-stats.tsx`, `rail/suggested-in.tsx` (`FplSuggestedIn` avatars + `FplSuggestedInBox`, shared with the phone sheet) |
 | Compare | `compare/fpl-h2h-card.tsx`, `compare/use-compare-walk.ts`, `compare/fpl-mobile-compare.tsx` |
 | Workspace | `workspace/fpl-team-views.tsx`, `fpl-workspace.tsx`, `fpl-mini-pitch.tsx`, `workspace-controls.tsx`, `fpl-replacement-workspace.tsx`, `workspace-toolbar.tsx`, `use-stretch-band.ts` |

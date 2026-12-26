@@ -1,23 +1,74 @@
-/* The pitch uses em for the whole card, including padding and badge offsets.
-   Override only the sizing that depends on pitch geometry. The Tailwind
-   presets supply the typefaces, weights, tracking and numeric features. */
-.card,
-.preview {
-  font-size: clamp(7px, 1.9cqw, 12.5px);
+/* Type drawn into a fixed space: the pitch cards and the fixture strips.
+   The Tailwind presets supply the typefaces, weights, tracking and numeric
+   features; this file overrides only the sizes that depend on geometry. */
+
+/* ── The pitch card ──
+   One font size drives the whole card: every dimension inside it is in `em`,
+   so the card scales with the pitch as one object. The pitch is the container.
+
+   under 300px  a thumbnail (the /fantasy carousel): scales freely
+   300 to 539   a phone: 10px floor, wider cards, one fixture instead of two
+   540 and up   the desktop page: everything on the card is 12px or more */
+.card {
+  font-size: 2.8cqw;
 }
 
+@container (width >= 300px) {
+  .card {
+    font-size: clamp(10px, 2.8cqw, 12.4px);
+  }
+}
+
+@container (width >= 540px) {
+  .card {
+    font-size: clamp(12.4px, 2.15cqw, 15px);
+  }
+}
+
+/* Tightened a hair on a phone, where "Calvert-Lewin" only just fits. */
 .name {
-  font-size: inherit;
+  font-size: 1em;
+  line-height: 1.7;
+  letter-spacing: -0.015em;
 }
 
-.position,
+.cell,
+.chip,
+.position {
+  font-size: 1em;
+  line-height: 1;
+}
+
+.score {
+  font-size: 1.3em;
+  line-height: 1;
+}
+
 .previewLabel {
   font-size: 0.85em;
+  line-height: 1;
 }
 
-.name,
-.previewLabel,
-.points,
+/* A 360px or 375px phone: the 10px floor holds while the card keeps shrinking,
+   and this is what keeps "Calvert-Lewin" whole. */
+@container (300px <= width < 350px) {
+  .name {
+    letter-spacing: -0.05em;
+  }
+}
+
+@container (width >= 540px) {
+  .name {
+    letter-spacing: normal;
+  }
+
+  .cell,
+  .chip {
+    font-size: 0.97em;
+  }
+}
+
+/* ── The fixture strip (tables, dossier, compare) ── */
 .cardFixture,
 .stripFixture {
   line-height: 1;
@@ -31,7 +82,6 @@
   font-size: min(10px, 0.85em);
 }
 
-/* Two codes fit below 399px. The wider pitch shows all three at full size. */
 @container (width < 399px) {
   .cardFixture {
     font-size: min(10px, 1em);
@@ -39,10 +89,6 @@
 }
 
 @container (width >= 570px) {
-  .card {
-    font-size: clamp(12px, 2.1cqw, 14px);
-  }
-
   .cardFixture {
     font-size: 1em;
   }

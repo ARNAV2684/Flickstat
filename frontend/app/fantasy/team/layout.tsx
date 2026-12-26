@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  * different rather than opting out of everything: there is no layout surgery
  * here and nothing else on the site is affected.
  *
- * WHY WIDER. A pitch is a fixed 400:734 portrait, and beside it sit a player
+ * WHY WIDER. A pitch is a fixed 400:468 portrait, and beside it sit a player
  * rail and, at `xl`, a column of deadline and gameweek cards. Squeezed into the 1152px
  * `xl:max-w-6xl` container the pitch either shrinks until the player cards
  * cannot hold a name and three fixtures, or it eats the full column and pushes

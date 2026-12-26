@@ -175,11 +175,12 @@ export function FplRailStatTiles({ dossier }: { dossier: FplPlayerDossier }) {
   );
 }
 
-/** 1–2 kind, 3 neutral, 4–5 hard — the same three-way split as the pill. */
+/** 1–2 kind, 3 neutral, 4–5 hard. Neutral is grey, as on the pitch: amber on
+ *  this page means a doubtful player. The number tells a 4 from a 5. */
 function difficultyBadge(difficulty: number | null): string {
   if (difficulty === null) return "bg-text-primary/15 text-text-primary/70";
   if (difficulty <= 2) return "bg-result-win text-greys-950";
-  if (difficulty === 3) return "bg-result-draw text-greys-950";
+  if (difficulty === 3) return "bg-greys-300 text-greys-950";
   return "bg-result-loss text-greys-950";
 }
 

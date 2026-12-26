@@ -18,16 +18,21 @@ import sizing from "./pitch-type.module.css";
  * against colour-as-sole-indicator, so the wash sits behind text that never
  * drops below full contrast, and the 1–5 value is in the tooltip.
  *
- * The three result tokens are reused rather than a new palette invented:
- * `--color-result-win/draw/loss` already mean good/neutral/bad on this site,
- * which is exactly the axis difficulty runs along.
+ * TWO SCALES. `"four-step"`, the default, is the fantasy team page's: medium
+ * is grey, so amber there only ever means a doubtful player, and a 5 is deeper
+ * than a 4. `"three-step"` is the older green/amber/red, which the player page
+ * and the compare page still ask for by name.
+ *
+ * THE PITCH CARD DOES NOT USE THIS STRIP. Its fixtures are cells of its own
+ * plate (`FplPlateFixtures` in fpl-pitch-player.tsx), built from the
+ * `fixtureLabel` and `describeFixture` below so the two read the same.
  *
  *
- * TWO FITS, AND THE DEFAULT IS THE PITCH CARD'S.
+ * TWO FITS, AND THE DEFAULT IS `"card"`.
  *
- * `"card"` — what the pitch card gets by calling this with no props. The text
- * is sized in `em` off the CARD's own `cqw`-based font-size, so the strip
- * scales with the card as one object (see the note in fpl-player-card.tsx).
+ * `"card"` — the default. The text
+ * is sized in `em` off its parent, so the strip scales with whatever it sits
+ * in.
  * It used to be a flat 10px, which is exactly right on a 12px card and about
  * 1.4 times the card's own type at its 7px floor — and that overshoot is what
  * clipped the third opponent into "HUL newM" and "nfo FUL a" on small pitches.
@@ -52,26 +57,41 @@ import sizing from "./pitch-type.module.css";
  * 12px or more.
  */
 
+/** See "TWO SCALES" in the docblock. */
+export type FplDifficultyScale = "four-step" | "three-step";
+
 /**
- * 1–2 easy, 3 neutral, 4–5 hard. Deliberately a three-way split of a five-way
- * scale: at the size these render, five tints are five shades of nothing.
+ * FPL's 1–5 as a wash. 1 and 2 share a step on both scales: at the size these
+ * render, five tints are five shades of nothing.
  *
- * Exported for `FplPitchLegend`, so the key under the pitch is drawn from the
- * same three classes as the pills it explains and cannot drift from them.
+ * The pitch plate has its own, stronger mixes of the same four steps
+ * (`plateDifficulty`), because it is opaque and sits on green.
  */
-export function difficultyStyle(difficulty: number | null): string {
+export function difficultyStyle(
+  difficulty: number | null,
+  scale: FplDifficultyScale = "four-step",
+): string {
   if (difficulty === null) return "bg-text-primary/[0.04] text-text-primary/30";
   if (difficulty <= 2) return "bg-result-win/20 text-text-primary/80";
-  if (difficulty === 3) return "bg-result-draw/20 text-text-primary/75";
-  return "bg-result-loss/20 text-text-primary/80";
+  if (difficulty === 3) {
+    return scale === "three-step"
+      ? "bg-result-draw/20 text-text-primary/75"
+      : "bg-text-primary/[0.1] text-text-primary/75";
+  }
+  if (difficulty === 4 || scale === "three-step") {
+    return "bg-result-loss/20 text-text-primary/80";
+  }
+  return "bg-result-loss/40 text-text-primary/90";
 }
 
-function label(f: FplPillFixture): string {
+/** The opponent's code: upper case at home, lower case away, a dash for none. */
+export function fixtureLabel(f: FplPillFixture): string {
   if (f.opponentShort === null) return "—";
   return f.isHome ? f.opponentShort.toUpperCase() : f.opponentShort.toLowerCase();
 }
 
-function describe(f: FplPillFixture): string {
+/** The fixture as a sentence, for a `title` and for a screen reader. */
+export function describeFixture(f: FplPillFixture): string {
   if (f.opponentShort === null) return `Gameweek ${f.eventId}: no fixture (blank)`;
   const venue = f.isHome ? "home to" : "away at";
   const diff = f.difficulty === null ? "" : ` · difficulty ${f.difficulty}/5`;
@@ -84,9 +104,11 @@ export type FplFixturePillFit = "card" | "strip";
 export function FplFixturePill({
   fixtures,
   fit = "card",
+  scale = "four-step",
 }: {
   fixtures: FplPillFixture[];
   fit?: FplFixturePillFit;
+  scale?: FplDifficultyScale;
 }) {
   // No fixtures at all means we could not resolve the club, not that it has no
   // games. Render nothing rather than a row of dashes claiming three blanks.
@@ -99,18 +121,18 @@ export function FplFixturePill({
       {fixtures.map((f, i) => (
         <li
           key={`${f.eventId}-${f.opponentShort ?? "blank"}-${i}`}
-          title={describe(f)}
-          // Sized in `em` off the card's own font-size rather than clamping
-          // again here, so the strip scales with the card as one object. See
-          // the note in fpl-player-card.tsx and the docblock above.
+          title={describeFixture(f)}
+          // Sized in `em` off its parent rather than clamping again here. See
+          // the docblock above.
           className={`flex-1 py-[0.45em] text-center text-stat-xs ${
             isCard ? sizing.cardFixture : sizing.stripFixture
           } ${isCard && i >= 2 ? "@max-[399px]:hidden" : ""} ${difficultyStyle(
             f.difficulty,
+            scale,
           )} ${f.finished ? "opacity-45" : ""}`}
         >
-          <span aria-hidden="true">{label(f)}</span>
-          <span className="sr-only">{describe(f)}</span>
+          <span aria-hidden="true">{fixtureLabel(f)}</span>
+          <span className="sr-only">{describeFixture(f)}</span>
         </li>
       ))}
     </ul>

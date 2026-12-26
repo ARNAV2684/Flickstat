@@ -285,7 +285,7 @@ function GhostCards() {
         <div className="mx-auto mt-2 h-[6px] w-[44px] rounded-full bg-text-primary/20" />
         <div className="absolute inset-x-0 bottom-0 flex gap-px">
           <span className="h-[14px] flex-1 bg-result-win/30" />
-          <span className="h-[14px] flex-1 bg-result-draw/30" />
+          <span className="h-[14px] flex-1 bg-text-primary/15" />
           <span className="h-[14px] flex-1 bg-result-loss/30" />
         </div>
       </div>

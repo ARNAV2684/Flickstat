@@ -1,14 +1,19 @@
 import Link from "next/link";
-import sizing from "./pitch-type.module.css";
-import type { CSSProperties } from "react";
 import type { FplSquadPlayer } from "@/lib/queries/fpl-team";
-import { lightenIfVisible } from "@/lib/utils/match-colors";
-import { FplFixturePill } from "./fpl-fixture-pill";
-import { FplPlayerPhoto } from "./fpl-player-photo";
+import type { FplPillFixture } from "@/lib/utils/fpl-fixtures";
+import {
+  FplPitchChip,
+  FplPitchFigure,
+  FplPitchPlate,
+  FplPlateCell,
+  FplPlateFixtures,
+} from "./fpl-pitch-player";
 import { fplFlag, type FplFlagLevel } from "./fpl-squad-signals";
+import sizing from "./pitch-type.module.css";
 
 /**
- * One player on the pitch: club-colour wash, photo, name, fixture strip.
+ * One player on the pitch: his cut-out and crest standing on the grass, and a
+ * plate under him with his name, this gameweek, and the next two.
  *
  * NO TRANSFER OR REMOVE CONTROLS, deliberately. FPL's own card carries a swap
  * arrow and a cross; ours cannot, because this view is a read-only mirror of a
@@ -16,14 +21,9 @@ import { fplFlag, type FplFlagLevel } from "./fpl-squad-signals";
  * Rendering controls that cannot act would be a lie about what the page does —
  * worse than the buttons being absent.
  *
- * ONE FONT SIZE DRIVES THE WHOLE CARD. The root sets a `cqw`-based font-size
- * and every dimension inside is in `em`, so the card scales as a single object
- * with the pitch. That matters because the pitch is capped by viewport height
- * on this page, so its width swings between roughly 370px and 560px across
- * screens — a card fixed in px would be cramped at one end and stranded at the
- * other. `cqw` resolves against the PITCH (it declares `@container`), not the
- * viewport, so the card tracks the thing it sits on. The `clamp()` puts a floor
- * and a ceiling on it so text never falls below legibility or grows comic.
+ * ONE FONT SIZE DRIVES THE WHOLE CARD (`sizing.card`, in `cqw`), and every
+ * dimension inside is in `em` or `%`, so it scales with the pitch as a single
+ * object. `cqw` resolves against the PITCH, which declares `@container`.
  *
  * THE WHOLE CARD IS A LINK where identity resolved. That is the reason FPL was
  * bridged onto canonical players at all: an FPL row that opens our own player
@@ -34,139 +34,62 @@ import { fplFlag, type FplFlagLevel } from "./fpl-squad-signals";
  * actually owns is worse than one showing a name without a link.
  *
  * ...EXCEPT IN `interaction="select"` MODE, where the click SELECTS instead.
- * `/fantasy/team` uses that mode so a click picks the player whose replacements
- * the table below lists, and the profile link moves to that table's header. See
- * the `interaction` prop, and §0.2 of FPL_REPLACEMENT_SUGGESTIONS_PLAN.md for
- * why this is a mode rather than a change of destination.
+ * See the `interaction` prop, and §0.2 of FPL_REPLACEMENT_SUGGESTIONS_PLAN.md
+ * for why this is a mode rather than a change of destination.
  */
 
-/* ── The club-colour wash ──
-   Fifteen cards on one pitch is the first place on this site where club colour
-   does real work: it is what lets you find your Arsenal defender without
-   reading four names. The gradient is strongest at the top, behind the head,
-   and gone before the fixture strip — which is not only taste. The strip's own
-   difficulty washes are red/amber/green and carry meaning; a club colour still
-   running underneath them would shift those hues and break the one thing on
-   the card that must stay readable at a glance.
-
-   CORRECTED THROUGH lightenIfVisible(), NOT USED RAW. Four PL clubs ship
-   `#FFFFFF` as their primary (Fulham, Leeds, Newcastle, Spurs) and Coventry is
-   `#77bbff`: raw, those are a glare in dark mode and invisible in light. That
-   helper clamps luminance into a band that survives both themes while keeping
-   hue and saturation, so Spurs reads as a dimmed white and Arsenal is still
-   Arsenal red. It costs Man City's sky blue some brightness — its ceiling is
-   set for text contrast and a wash could afford more — and that is accepted
-   rather than fixed here, because a second luminance policy on the same site
-   is worse than one slightly conservative colour.
-
-   ALPHA VARIES BY THEME, THE COLOUR DOES NOT. The card sits on a near-white
-   surface in light mode and a near-black one in dark, and the same alpha does
-   not read the same on both — the dark card needs more to register at all.
-   Same technique as the pitch's `--fpl-bench`. */
-export const CLUB_WASH =
-  "[--fpl-club-a1:0.42] [--fpl-club-a2:0.15] dark:[--fpl-club-a1:0.60] dark:[--fpl-club-a2:0.22]";
-
-/** `#RRGGBB` → `"239 1 7"`, for `rgb(var(--x) / <alpha>)`. Null-safe. */
-export function rgbTriple(hex: string | null): string | null {
-  if (!hex) return null;
-  const h = hex.replace(/^#/, "");
-  const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
-  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)).join(" ");
-}
-
-/* ── The flag badge ──
+/* ── The flag ──
    WHAT IS FLAGGED IS DECIDED IN `fpl-squad-signals.ts`, not here. The deadline
    strip counts "N flagged in your XI" and the dossier suggests the first
-   flagged player off the same `fplFlag`; this badge used to keep its own list
-   (any status but `a`), which missed the player who is `a` with a 75% chance —
-   so the strip could count a player whose card showed nothing.
+   flagged player off the same `fplFlag`, so none of the three can disagree.
 
-   IT PRINTS THE CHANCE, NOT JUST A COLOUR. A dot said "something is wrong";
-   "75%" says how wrong, which is the thing a manager decides on. "Out" when FPL
-   gives a 0% chance or no chance at all.
-
-   FIXED PIXELS, LIKE THE ARMBAND, for the same reason: a badge sized off the
-   card's `cqw` root would fall below 12px at the pitch's floor. Dark ink on
-   both fills — they are theme-invariant, so the text on them has to be too,
-   and near-black clears 4.5:1 on the amber and the red where white does not. */
+   IT TAKES THE WHOLE NAME BAR, AND A CHIP PRINTS THE CHANCE. A flag is the one
+   thing on this pitch a manager has to act on. The chip says how bad: "75%",
+   or "Out". Dark ink on both fills, which are the same in both themes: it
+   clears 4.5:1 on the amber and the red, and white does not. */
 const FLAG_FILL: Record<FplFlagLevel, string> = {
-  doubt: "bg-result-draw",
-  out: "bg-result-loss",
+  doubt: "bg-result-draw text-greys-950",
+  out: "bg-result-loss text-greys-950",
 };
 
-const FLAG_CLASS =
-  "absolute right-[0.35em] top-[0.35em] z-10 inline-flex h-5 items-center rounded-full px-1.5 text-stat-xs text-greys-950 ring-1 ring-bg-card";
+/** A return is a goal, an assist, a clean sheet: more than turning up. */
+const RETURN = 5;
+/** What FPL managers call a haul. */
+const HAUL = 10;
 
 /**
- * What this player has scored, as a full-width band between the name and the
- * fixture strip.
+ * How loud a score is.
  *
- * A BAND AGAIN, NOT A BADGE (November 2026). For a while the score sat as a
- * small badge on the photo's bottom-right corner, after the 10:11 pitch in
- * `docs/design/fantasy-sharp-mock.html`. It was moved back to a band on
- * request: a corner badge competed with the photo and read as decoration, and
- * the score is the number a manager scans the pitch for. The reasoning below
- * was written for the band and applies to it as-is.
+ * THREE LEVELS, IN FPL'S OWN LIVERY. Every score used to sit on the same bright
+ * green, so a 1 shouted as loudly as a 15 and the colour said nothing. Plain
+ * under 5, green on purple from 5, purple on green from 10. Purple and green
+ * appear nowhere else on the card, so a score is never mistaken for an easy
+ * fixture beside it.
  *
- * IN FPL'S OWN LIVERY — `--color-epl-green` under `--color-epl-purple`. This is
- * the only place on the card that uses those two, and that exclusivity is the
- * point: the strip directly below it is a red/amber/green difficulty wash, and
- * a points readout has to be distinguishable from a fixture code at a glance,
- * on a card that can be 80px wide. Green-and-purple is the pairing every FPL
- * manager already reads as "score", so it does that work without a label —
- * which matters, because a "PTS" caption at this scale would land near 5px and
- * break the house floor on legible text. The tooltip carries the word instead.
+ * ON WHAT HE SCORED, BEFORE THE ARMBAND. A captain's 3 prints as 6 and is still
+ * a poor week.
  *
- * Both tokens are fixed rather than theme-resolved (see the note in
- * `globals.css`), so the band looks identical in light and dark. That is the
- * same reasoning as the armband's hardcoded ink: a theme-invariant background
- * needs theme-invariant text on it. Purple on this green is 13:1.
- *
- * A FULL-WIDTH RECTANGLE, NOT A CENTRED CAPSULE. An inset pill was the earlier
- * version and it sat in its own padded row, which cost vertical space twice —
- * once for the pill and once for the gap holding it off the card edges. Edge to
- * edge, the same number reads larger at the same font size, the card gains back
- * a few pixels of photo, and the score now matches the fixture strip's own
- * full-bleed geometry instead of floating above it in a different idiom.
- *
- * ABOVE THE FIXTURE STRIP, NOT BELOW IT. The card reads top-down as identity
- * then state — photo, name, score, what is coming next — so the number a
- * manager is scanning for sits directly under the name rather than beneath a
- * row of opponents. Two full-width bands now stack, which is exactly why the
- * colours have to stay far apart: the strip's `result-win` wash for an easy
- * fixture is a muted green, and only the brand green's saturation keeps the
- * two from reading as one block.
- *
- * TWO STATES, AND THE SECOND ONE IS A DASH RATHER THAN A ZERO. "0" was two
- * facts wearing one face: a player who came on and did nothing, and a player
- * whose match is on Monday. `hasKickedOff` separates them, and the pending one
- * shows an em dash on a neutral grey band — not a faded green "0", which would
- * put the ambiguity straight back and merely whisper it.
- *
- * IT IS A BAND AND NOT AN ABSENCE, WHICH IS THE WHOLE REASON IT EXISTS. The
- * first version of this simply rendered nothing while a player waited. That is
- * honest and it looks broken: mid-gameweek, some fixtures have kicked off and
- * some have not, so a pitch row ends up with cards of two different heights and
- * reads as a layout bug rather than as a gameweek in progress. The dash holds
- * the space open. Before the first kick-off of the week nothing is rendered at
- * all — `showPoints` is false squad-wide there, so all fifteen are short
- * together and the pitch stays even.
- *
- * What the uniform treatment drops is the finer split between an unused sub on
- * a real 0 and a starter on a real 0, both of whose matches are under way; the
- * tooltip still says which.
+ * A SCORE THAT DOES NOT COUNT STAYS PLAIN. `multiplier` 0 is a benched player,
+ * and it is 1 for all four of them under Bench Boost, when they do count.
+ */
+function scoreStyle(raw: number, counts: boolean): string {
+  if (!counts) return "text-greys-950/70 dark:text-greys-50/75";
+  if (raw >= HAUL) return "bg-epl-green text-epl-purple";
+  if (raw >= RETURN) return "bg-epl-purple text-epl-green";
+  return "text-greys-950 dark:text-greys-50";
+}
+
+/**
+ * What he has scored, in the cell his opponent held until kick-off.
  *
  * PROVISIONAL BONUS IS INCLUDED AND FLAGGED. FPL leaves `bonus` at 0 until a
  * fixture settles, so a player on 61 BPS shows their 3 bonus here before the
- * FPL app does. That is the point of a live view — but it is a projection, so
- * the band takes an accent ring and the title says so. See `services/live.ts`
- * for the tie rules it follows.
+ * FPL app does. That is a projection, so the cell takes an accent ring and the
+ * title says so. See `services/live.ts` for the tie rules it follows.
  *
  * THE ARMBAND'S MULTIPLIER IS APPLIED — a captain shows what they contributed,
- * not what they scored. This matches the FPL app, which doubles the number on
- * the captain's own card, and it makes the fifteen bands add up to the squad
- * total in the bar above instead of falling short by the captain's score.
+ * not what they scored. This matches the FPL app, and it makes the cards add up
+ * to the squad total in the bar above.
  *
  * `multiplier`, NOT `isCaptain`, is what does the doubling, for two reasons a
  * literal `isCaptain ? 2 : 1` would get wrong: Triple Captain is 3, not 2, and
@@ -175,43 +98,20 @@ const FLAG_CLASS =
  * multiplier 0 and are floored at 1 — their points are real, they just are not
  * counted, and rendering a bench full of zeroes would say the wrong thing.
  */
-/* ── The band's geometry ──
-   SHARED BY BOTH STATES, so a scored card and a pending one are the same height
-   and a pitch row never goes ragged mid-gameweek. Edge to edge, matching the
-   fixture strip's full-bleed geometry directly below it. The TEXT is fixed
-   pixels, like the armband and the flag, for their reason: sized off the
-   card's `cqw` root it would fall under the house 12px floor on a small pitch.
-   A band has the card's whole width to sit in, so unlike the old corner badge
-   it never has to shrink below that.
-
-   THE PITCH IS SIZED AROUND THIS BAND. `fpl-pitch.tsx` (PITCH_H, BAND_H) and
-   `fpl-squad-layout.tsx` (ROW_DEPTH) leave room for it, so a taller band needs
-   those changed too. On a narrow pitch (a phone's) the fixed 12px is already a
-   bigger share of the card, so the padding halves there to keep the card
-   inside its row gap. */
-const BAND_BASE =
-  `flex w-full items-center justify-center py-[0.3em] @max-[470px]:py-[0.15em] text-stat-xs ${sizing.points}`;
-
-function PointsBand({ player }: { player: FplSquadPlayer }) {
+function ScoreCell({ player }: { player: FplSquadPlayer }) {
   const live = player.live;
+  const base = `flex-[1.15] text-stat-small font-bold ${sizing.score}`;
 
-  // TWO DIFFERENT PENDINGS, ONE APPEARANCE. Either this player's match has not
-  // kicked off, or FPL has no live row for the pick at all (a transfer it has
-  // only just created, which our nightly ingest has not seen — see
-  // `placeholderFor`). Both mean the same thing to a reader: there is no score
-  // to show yet. They keep separate tooltips because they are not the same
-  // fact, and "no score from FPL" is worth being able to tell apart from
-  // "he plays on Monday" when something looks wrong.
-  if (!live || !player.hasKickedOff) {
+  // His match has started and FPL has sent no row for him (a player it created
+  // after our nightly ingest). Not a zero, so it does not print one.
+  if (!live) {
     return (
-      <span
-        title={live ? "Match hasn't kicked off" : "No score from FPL yet"}
-        className={`${BAND_BASE} bg-text-primary/[0.06] text-text-primary/45`}
+      <FplPlateCell
+        title="No score from FPL yet"
+        className={`${base} text-greys-950/60 dark:text-greys-50/60`}
       >
-        {/* The em dash matches `fpl-fixture-pill`'s blank-gameweek cell — one
-            "nothing here" glyph on one card. The tooltip carries which. */}
         —
-      </span>
+      </FplPlateCell>
     );
   }
 
@@ -226,7 +126,7 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
     .join(", ");
 
   return (
-    <span
+    <FplPlateCell
       title={
         !live.played
           ? "Yet to play"
@@ -241,42 +141,107 @@ function PointsBand({ player }: { player: FplSquadPlayer }) {
               .filter(Boolean)
               .join(" · ")
       }
-      // The projected ring is INSET: the card clips its overflow, so an outer
-      // ring on a full-bleed band would be cut off at both edges.
-      className={`${BAND_BASE} bg-epl-green text-epl-purple ${
+      // The projected ring is INSET: the plate clips its overflow.
+      className={`${base} ${scoreStyle(raw, player.multiplier > 0)} ${
         projected ? "ring-1 ring-inset ring-orange-500" : ""
       }`}
     >
       {total}
-    </span>
+    </FplPlateCell>
   );
 }
 
-function armbandFor(player: FplSquadPlayer): { text: string; title: string } | null {
-  // multiplier, not is_captain: under Triple Captain it is 3, and when a
-  // captain does not play FPL moves the armband to the vice while `is_captain`
-  // still points at the original pick. The multiplier is what actually scored.
-  if (player.multiplier >= 3) return { text: "3C", title: "Triple Captain" };
-  if (player.multiplier === 2) return { text: "C", title: "Captain" };
-  if (player.isViceCaptain) return { text: "V", title: "Vice-captain" };
-  return null;
+/** Three gameweeks fit on a plate at a readable size. */
+const MAX_CELLS = 3;
+
+/**
+ * The fixtures still worth printing once his score is on the card.
+ *
+ * IN A DOUBLE GAMEWEEK HIS SECOND MATCH STAYS. The score replaces the match it
+ * came from, not the whole week: with one of two played, the other is the most
+ * useful thing on the card. The legs arrive in no particular order, so the one
+ * that has started is found by its result, or failing that by its kick-off.
+ */
+function fixturesBesideScore(
+  fixtures: FplPillFixture[],
+  current: number,
+): FplPillFixture[] {
+  const legs = fixtures
+    .filter((f) => f.eventId === current)
+    .sort((a, b) => (a.kickoffTime ?? "9").localeCompare(b.kickoffTime ?? "9"));
+  const unfinished = legs.filter((f) => !f.finished);
+  const left =
+    unfinished.length < legs.length ? unfinished : unfinished.slice(1);
+  return [...left, ...fixtures.filter((f) => f.eventId !== current)];
 }
 
-/* ── The armband badge ──
-   THE ONE FIXED-PIXEL THING ON THIS CARD, and it is deliberate rather than an
-   oversight. Everything else is sized in `em` off the card's `cqw` root so it
-   scales with the pitch; this is a flat 24px circle with 12px text, so it holds
-   the same physical size whether the pitch is at its 420px floor or its 560px
-   cap. Worth knowing what that costs: at the floor a card is ~80px wide, so the
-   badge takes about 30% of it and reads as prominent. That is the trade — a
-   legible, consistently-sized armband over one that scales politely.
+/**
+ * The plate's row: this gameweek, then the next two.
+ *
+ * THE FIRST CELL IS HIS OPPONENT UNTIL KICK-OFF AND HIS SCORE AFTER IT. So a
+ * card is the same height all week, and "still to play" is said by naming who
+ * he plays rather than by a dash. `hasKickedOff` is the gate, not
+ * `live.played`: FPL sends a 0 for everyone from the moment a gameweek opens.
+ */
+function GameweekCells({
+  player,
+  showPoints,
+}: {
+  player: FplSquadPlayer;
+  showPoints: boolean;
+}) {
+  // The run always opens on the gameweek being viewed; a club with no match in
+  // it still gets a blank entry there. Empty means the club did not resolve.
+  const current = player.fixtures[0]?.eventId ?? null;
+  const scored = showPoints && player.hasKickedOff && current !== null;
+  const fixtures = (
+    scored ? fixturesBesideScore(player.fixtures, current) : player.fixtures
+  ).slice(0, scored ? MAX_CELLS - 1 : MAX_CELLS);
 
-   DARK TEXT ON THE ORANGE, NOT WHITE. `--color-accent` (#FF4F38) is
-   theme-invariant, so the text on it has to be too — `text-bg-primary` would
-   flip to near-white in light mode. White on this orange is 3.3:1, under the
-   4.5:1 floor for 12px text; the fixed near-black is 6.4:1 in both themes. */
-const ARMBAND_CLASS =
-  "absolute left-[0.35em] top-[0.35em] z-10 flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-stat-xs text-[#1A1819]";
+  if (!scored && fixtures.length === 0) {
+    // Holds the plate's height, so one unresolved player cannot make a row
+    // ragged.
+    return (
+      <FplPlateCell
+        title="No fixtures found for his club"
+        className={`flex-1 text-stat-xs text-greys-950/60 dark:text-greys-50/60 ${sizing.cell}`}
+      >
+        —
+      </FplPlateCell>
+    );
+  }
+
+  return (
+    <>
+      {scored && <ScoreCell player={player} />}
+      <FplPlateFixtures
+        fixtures={fixtures}
+        current={current}
+        offset={scored ? 1 : 0}
+      />
+    </>
+  );
+}
+
+/**
+ * CAPTAIN IN THE ACCENT, VICE IN GREY. The captain's score is doubled and the
+ * vice's is not, so the two do not get the same badge.
+ */
+function armbandFor(
+  player: FplSquadPlayer,
+): { text: string; title: string; fill: string } | null {
+  // multiplier, not is_captain — see `ScoreCell`.
+  if (player.multiplier >= 3) {
+    return { text: "3C", title: "Triple Captain", fill: "bg-orange-500" };
+  }
+  if (player.multiplier === 2) {
+    return { text: "C", title: "Captain", fill: "bg-orange-500" };
+  }
+  if (player.isViceCaptain) {
+    return { text: "V", title: "Vice-captain", fill: "bg-greys-200" };
+  }
+  return null;
+}
 
 export function FplPlayerCard({
   player,
@@ -294,110 +259,74 @@ export function FplPlayerCard({
   /**
    * What a click DOES. `"link"` opens the player's profile — the default, and
    * the reason FPL was bridged onto canonical players at all. `"select"` picks
-   * him as the subject of the replacement table below the pitch, and navigates
-   * nowhere.
+   * him as the subject of the panel beside the pitch, and navigates nowhere.
    *
    * A MODE RATHER THAN A REWRITE. On `/fantasy/team` a click must select, but
    * the profile link is right everywhere else the card appears, and deleting
    * it because one page wants something different is how it gets "fixed" back
-   * six months later. The profile route is not lost on that page either — it
-   * moves into the selected player's header, where it is a deliberate act
-   * rather than something you trigger by trying to select someone.
+   * six months later.
    *
    * `"select"` RENDERS NO LINK OF ITS OWN. It renders the card bare, and
-   * `FplCardSelect` — a client component — supplies the link, the ring and the
-   * dimming from around it. That split is not stylistic: the selected id has
-   * to be read in the browser rather than on the server, or the pitch
-   * re-suspends on every click. The reasoning is written out in that file.
+   * `FplCardSelect` — a client component — supplies the button and the dimming
+   * from around it. That split is not stylistic: the selected id has to be read
+   * in the browser rather than on the server, or the pitch re-suspends on every
+   * click. The reasoning is written out in that file.
    */
   interaction?: "link" | "select";
 }) {
   const flag = fplFlag(player);
   const armband = armbandFor(player);
   const fullName = player.player_name ?? player.web_name;
-  const club = rgbTriple(player.team_colour && lightenIfVisible(player.team_colour));
 
   const card = (
-    <div
-      // The one size everything else is derived from.
-      // From a 570px pitch up (the desktop team page) the floor is the house
-      // 12px: `1.9cqw` was 10.45px at the old 550px pitch. Below 570 the pitch
-      // is a phone's or a thumbnail's and keeps scaling down with it.
-      className={`relative w-full overflow-hidden rounded-[0.55em] border border-text-primary/[0.07] bg-bg-card/80 dark:bg-greys-800/80 ${sizing.card} shadow-sm transition-colors group-hover:border-text-primary/25 ${club ? CLUB_WASH : ""}`}
-      style={club ? ({ "--fpl-club": club } as CSSProperties) : undefined}
-    >
-      {club && (
-        // Behind everything, so the photo's cut-out background is club colour.
-        // Transparent by 82% of the card — see the note on CLUB_WASH.
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0"
-          style={{
-            background:
-              "linear-gradient(to bottom, rgb(var(--fpl-club) / var(--fpl-club-a1)) 0%, rgb(var(--fpl-club) / var(--fpl-club-a2)) 48%, transparent 82%)",
-          }}
-        />
-      )}
+    <div className={`relative w-full ${sizing.card}`}>
+      <FplPitchFigure
+        fplCode={player.fpl_code}
+        photoUrl={player.photo_url}
+        positionShort={player.position_short}
+        badgeUrl={player.badge_url}
+        muted={!player.isStarter}
+      >
+        {armband && (
+          <FplPitchChip
+            side="left"
+            title={armband.title}
+            label={armband.title}
+            className={armband.fill}
+          >
+            {armband.text}
+          </FplPitchChip>
+        )}
+        {flag && (
+          <FplPitchChip
+            side="right"
+            // FPL's own news string is the useful part ("Knock - 75% chance").
+            title={player.news || flag.label}
+            label={
+              flag.text.endsWith("%")
+                ? `${flag.label}, ${flag.text} chance of playing`
+                : flag.label
+            }
+            className={FLAG_FILL[flag.level]}
+          >
+            {flag.text}
+          </FplPitchChip>
+        )}
+      </FplPitchFigure>
 
-      {/* Positioned, so it paints above the absolutely-positioned wash. */}
-      <div className="relative z-10">
-        <div
-          // The grey only appears where there is no club colour to sit on —
-          // over the wash it would mute the very thing it is there to show.
-          className={`relative flex aspect-[16/9.4] w-full items-end justify-center overflow-hidden @max-[470px]:aspect-[16/11] ${
-            club ? "" : "bg-text-primary/[0.05]"
-          }`}
-        >
-          {/* Our headshot first, FPL's cut-out behind it, the position code
-              last. The two sources have complementary gaps — see
-              fpl-player-photo.tsx. */}
-          <FplPlayerPhoto
-            fplCode={player.fpl_code}
-            ourPhotoUrl={player.photo_url}
-            positionShort={player.position_short}
-          />
-
-          {armband && (
-            <span
-              title={armband.title}
-              aria-label={armband.title}
-              className={ARMBAND_CLASS}
-            >
-              {armband.text}
-            </span>
-          )}
-
-          {flag && (
-            // The title carries FPL's own news string, which is the actually
-            // useful part ("Knock - 75% chance").
-            <span
-              title={player.news || flag.label}
-              aria-label={
-                flag.text.endsWith("%")
-                  ? `${flag.label}, ${flag.text} chance of playing`
-                  : flag.label
-              }
-              className={`${FLAG_CLASS} ${FLAG_FILL[flag.level]}`}
-            >
-              {flag.text}
-            </span>
-          )}
-
-        </div>
-
-        <div className={`truncate px-[0.4em] py-[0.45em] text-center text-label-small text-text-primary/85 ${sizing.name}`}>
-          {player.web_name}
-        </div>
-
-        {showPoints && <PointsBand player={player} />}
-
-        <FplFixturePill fixtures={player.fixtures} />
-      </div>
+      <FplPitchPlate
+        name={player.web_name}
+        nameClassName={flag ? FLAG_FILL[flag.level] : undefined}
+        // Both states hang off the wrapper's `group`: the link below, or the
+        // button in `FplCardSelect`, whose `aria-pressed` is the selection.
+        className="transition-shadow duration-150 group-hover:ring-1 group-hover:ring-text-primary/40 group-aria-pressed:ring-2 group-aria-pressed:ring-orange-500 motion-reduce:transition-none"
+      >
+        <GameweekCells player={player} showPoints={showPoints} />
+      </FplPitchPlate>
     </div>
   );
 
-  // Bare. `FplCardSelect` wraps this with the link and the selection styling —
-  // the `group` class it carries is what the card's hover states hang off.
+  // Bare. `FplCardSelect` wraps this with the button and its `group` class.
   if (interaction === "select") return card;
 
   if (!player.slug) {
@@ -412,7 +341,7 @@ export function FplPlayerCard({
     <Link
       href={`/player/${player.slug}`}
       title={fullName}
-      className="group block w-full cursor-pointer rounded-[0.55em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+      className="group block w-full cursor-pointer rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
     >
       {card}
     </Link>

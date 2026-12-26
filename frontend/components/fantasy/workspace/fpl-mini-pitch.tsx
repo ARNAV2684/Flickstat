@@ -1,5 +1,6 @@
 import type { FplSquadPlayer } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
+import { FPL_TURF } from "../fpl-pitch";
 import { fplFlag } from "../fpl-squad-signals";
 import { FplMiniDot, FplWorkspaceBench } from "./workspace-controls";
 
@@ -43,7 +44,7 @@ export function FplMiniPitch({
       <div
         role="group"
         aria-label="Your starting eleven — choose a player to list his replacements"
-        className="flex flex-col justify-between gap-3 rounded-[14px] border border-text-primary/[0.08] bg-(--fpl-turf) px-2 py-4 [--fpl-turf:color-mix(in_oklab,var(--color-bg-pitch)_26%,white)] dark:[--fpl-turf:color-mix(in_oklab,var(--color-bg-pitch)_58%,var(--color-greys-900))]"
+        className={`flex flex-col justify-between gap-3 rounded-[14px] px-2 py-4 ${FPL_TURF}`}
       >
         {ROW_ORDER.map((position) => {
           const row = xi.filter((p) => p.position_short === position);

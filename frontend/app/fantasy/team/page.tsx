@@ -58,14 +58,11 @@ import { getFplSquad } from "@/lib/queries/fpl-team";
  *   unavailable     FPL didn't answer — the only actual error
  *   ok              the pitch
  *
- * THE PITCH IS CAPPED BY HEIGHT, NOT WIDTH. It is a 400:734 portrait now that
- * the bench band is part of it, so width is what makes it tall: a flat 620px
- * cap rendered it over a thousand pixels tall and pushed everything below it
- * off the fold. `(100dvh − 14rem) × 0.545` is the width whose derived height
- * fits what is left after the header, the summary bar and the gaps; the 560px
- * cap stops it growing absurd on a tall monitor and the 420px floor stops the
- * cards becoming illegible on a short one. The 0.545 is 400/734 and MUST be
- * updated if the pitch's aspect ratio changes.
+ * THE PITCH IS CAPPED BY HEIGHT, NOT WIDTH. It is a 400:468 portrait, bench
+ * included, so width is what makes it tall. `PITCH_W` below is the width whose
+ * derived height fits what is left after the header, the summary bar and the
+ * gaps, with a floor for type size and two caps. It reads the ratio from the
+ * pitch itself, so the two cannot disagree.
  *
  * Widening the page does not mean a bigger pitch — the room goes to the player
  * rail beside it and, at `xl`, the deadline/chips/recap column on its left.
@@ -116,21 +113,17 @@ interface SearchParams {
  * point.
  *
  * `(100dvh - 14rem) * FPL_PITCH_RATIO` is the aspect ratio worked backwards:
- * the ratio is W/H of the pitch box (400/517, imported from the pitch so the two
+ * the ratio is W/H of the pitch box (400/468, imported from the pitch so the two
  * cannot drift), so this is the width at which the whole thing — grass plus
  * bench band — fits the viewport without scrolling.
  *
- * 580px IS THE FLOOR AND IT IS ABOUT TYPE SIZE. From a 570px pitch up the
- * cards' type is `clamp(12px, 2.1cqw, 14px)` — the house 12px floor — and 580
- * is where `2.1cqw` itself reaches it, so names, fixture codes and bench labels
- * are all ≥12px without the clamp doing the work. It was 550, where names came
- * out at 10.45px.
+ * 580px IS THE FLOOR AND IT IS ABOUT TYPE SIZE. The cards' type is `2.15cqw`
+ * (`pitch-type.module.css`), and 580 is where that keeps names, scores and
+ * fixture codes all at 12px or more without a clamp doing the work.
  *
- * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. Since
- * the box went to 400/517 (the card's points became a full-width band) that
- * term is ~523px on a 900px-tall laptop, so the floor wins there and the pitch
- * runs a little past the fold. It only rises above the floor on screens about
- * 975px tall or more, and two caps hold it back once it does:
+ * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. That is
+ * ~578px on a 900px-tall laptop, so the whole pitch just fits there at the
+ * floor, and it grows on anything taller. Two caps hold it back:
  *
  *   720px            protects the PLAYER RAIL: this column is subtracted from
  *                    the page before the rail beside it gets anything.
@@ -337,7 +330,7 @@ async function Squad({
             <lg  pitch, then the mobile "Gameweek & transfers" disclosure
 
           THE PITCH TRACK IS STILL THE PITCH'S OWN WIDTH (`PITCH_W`), never a
-          fraction: the pitch is sized by viewport HEIGHT and its 10:11
+          fraction: the pitch is sized by viewport HEIGHT and its own
           aspect is load-bearing, so the track must fit it exactly. Every
           remaining pixel goes to the rail, floored at 340px — its stat tiles
           pair up or stack by the rail's own width, so 340 still reads.
@@ -402,7 +395,7 @@ async function Squad({
             {squad.formation} · tap a player for his numbers
           </p>
           <FplSubsTip />
-          {/* Directly under the fifteen cards whose fixture strips it
+          {/* Directly under the fifteen cards whose cells it
               explains. Centred to match the formation line above it. */}
           <div className="mt-3 flex justify-center">
             <FplPitchLegend />
