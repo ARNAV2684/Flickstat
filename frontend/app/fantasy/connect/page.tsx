@@ -23,23 +23,45 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function ConnectPage() {
+/**
+ * `?from=price-changes` means someone followed "Link your team" from the
+ * price-changes page and should land back there. Matched against this one
+ * value, never used as a path, so the query cannot redirect anywhere else.
+ */
+type SearchParams = Promise<{ from?: string }>;
+
+const PRICE_CHANGES_SQUAD = "/fantasy/fpl-price-changes?view=squad";
+
+export default function ConnectPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   return (
     <main className="mx-auto max-w-sm px-5 py-16 md:max-w-5xl md:px-8">
       <Suspense fallback={<div className="mx-auto h-72 max-w-sm" />}>
-        <ConnectContent />
+        <ConnectContent searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function ConnectContent() {
+async function ConnectContent({ searchParams }: { searchParams: SearchParams }) {
+  const fromPrices = (await searchParams).from === "price-changes";
+
   const user = await getUser();
-  if (!user) redirect("/login?next=/fantasy/connect");
+  if (!user) {
+    const back = `/fantasy/connect${fromPrices ? "?from=price-changes" : ""}`;
+    redirect(`/login?next=${encodeURIComponent(back)}`);
+  }
 
   const profile = await getProfile();
 
   const linked = Boolean(profile?.fpl_manager_id);
+
+  // Signed out when they clicked, and it turns out they already have a team:
+  // there is nothing to do here.
+  if (linked && fromPrices) redirect(PRICE_CHANGES_SQUAD);
 
   return (
     <>
@@ -72,9 +94,20 @@ async function ConnectContent() {
           </p>
         </div>
 
-        <ManagerIdForm current={profile?.fpl_manager_id ?? null} />
+        <ManagerIdForm
+          current={profile?.fpl_manager_id ?? null}
+          returnTo={fromPrices ? PRICE_CHANGES_SQUAD : undefined}
+        />
 
-        <div className="mt-8 text-center">
+        <div className="mt-8 flex flex-col items-center gap-3">
+          {/* A signed-in user with no team never sees /fantasy, so this is
+              their way in. */}
+          <Link
+            href="/fantasy/fpl-price-changes"
+            className="text-body-medium text-text-primary/65 underline underline-offset-2 transition-colors hover:text-orange-500"
+          >
+            See price changes
+          </Link>
           <Link
             href="/fantasy"
             className="text-body-medium text-text-primary/40 transition-colors hover:text-text-primary/70"

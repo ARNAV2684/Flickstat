@@ -58,11 +58,14 @@ export function FplPlayerPhoto({
   fplCode,
   ourPhotoUrl,
   positionShort,
+  sizes = "120px",
 }: {
   /** `fpl_code` — 0 for an unresolved pick, which has no FPL photo either. */
   fplCode: number;
   ourPhotoUrl: string | null;
   positionShort: string;
+  /** The drawn width, for lists that show him smaller than a pitch card. */
+  sizes?: string;
 }) {
   const sources = [ourPhotoUrl, fplCode > 0 ? fplPhotoUrl(fplCode) : null].filter(
     (s): s is string => s !== null,
@@ -89,7 +92,7 @@ export function FplPlayerPhoto({
       fill
       // The pitch is at most ~560px wide and a card is a fifth of that, so
       // these never need more than ~240px even at 2x.
-      sizes="120px"
+      sizes={sizes}
       className="object-cover object-top"
       onError={() => setStep((s) => s + 1)}
       // Decorative: the name sits directly beneath it, so a screen reader
