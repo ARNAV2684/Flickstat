@@ -9,6 +9,7 @@
  * and this keeps a dozen fields of it.
  */
 
+import type { FplRequestOptions } from "../client";
 import type { FplPricePrediction, FplPriceSnapshot } from "../types";
 import { getBootstrap } from "./events";
 
@@ -19,8 +20,10 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function getPricePredictions(): Promise<FplPriceSnapshot> {
-  const boot = await getBootstrap();
+export async function getPricePredictions(
+  options?: FplRequestOptions,
+): Promise<FplPriceSnapshot> {
+  const boot = await getBootstrap(options);
   const teams = new Map(boot.teams.map((t) => [t.code, t]));
   const positions = new Map(
     boot.element_types.map((t) => [t.id, t.singular_name_short]),

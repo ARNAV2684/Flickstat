@@ -5,7 +5,7 @@
  * and vice, bench order, and the chip (if any) that was active.
  */
 
-import { FplApiError, getJson } from "../client";
+import { FplApiError, getJson, type FplRequestOptions } from "../client";
 import { managerPicksUrl } from "../endpoints";
 import type { FplPick, FplPicksResponse } from "../types";
 
@@ -19,8 +19,9 @@ import type { FplPick, FplPicksResponse } from "../types";
 export async function getPicks(
   managerId: number,
   gameweek: number,
+  options?: FplRequestOptions,
 ): Promise<FplPicksResponse> {
-  return getJson<FplPicksResponse>(managerPicksUrl(managerId, gameweek));
+  return getJson<FplPicksResponse>(managerPicksUrl(managerId, gameweek), options);
 }
 
 /**
@@ -38,9 +39,10 @@ export async function getPicks(
 export async function getPicksOrNull(
   managerId: number,
   gameweek: number,
+  options?: FplRequestOptions,
 ): Promise<FplPicksResponse | null> {
   try {
-    return await getPicks(managerId, gameweek);
+    return await getPicks(managerId, gameweek, options);
   } catch (e) {
     if (e instanceof FplApiError && e.isNotFound) return null;
     throw e;

@@ -28,9 +28,16 @@
  * affordable at all.
  */
 
-import { getJson } from "../client";
+import { getJson, type FplRequestOptions } from "../client";
 import { liveGameweekUrl } from "../endpoints";
-import type { FplLiveElement, FplLiveResponse } from "../types";
+import type { FplLiveExplain, FplLiveResponse, FplLiveStats } from "../types";
+
+/** The part of a live element that scoring needs. Our saved rows have it too. */
+export interface FplScoredElement {
+  id: number;
+  stats: Pick<FplLiveStats, "minutes" | "total_points" | "bonus" | "bps">;
+  explain: FplLiveExplain[];
+}
 
 /** What one player scored, reduced to what the pitch renders. */
 export interface FplLivePlayerPoints {
@@ -81,7 +88,7 @@ export function livePoints(p: FplLivePlayerPoints): number {
  * Verified against FPL's own awards on all eight settled fixtures of GW3,
  * including four ties (two for second place, two for third).
  */
-function projectBonus(elements: FplLiveElement[]): Map<number, number> {
+function projectBonus(elements: FplScoredElement[]): Map<number, number> {
   const out = new Map<number, number>();
 
   // A settled fixture already carries real bonus, and projecting over the top
@@ -114,23 +121,32 @@ function projectBonus(elements: FplLiveElement[]): Map<number, number> {
   return out;
 }
 
+/** Live scoring for one gameweek, one entry per element. */
+export async function getLiveGameweek(
+  gameweek: number,
+  options?: FplRequestOptions,
+): Promise<FplLivePlayerPoints[]> {
+  const data = await getJson<FplLiveResponse>(liveGameweekUrl(gameweek), options);
+  return scoreElements(data.elements ?? []);
+}
+
 /**
- * Live scoring for one gameweek, one entry per element.
+ * What the pitch renders, worked out from a whole gameweek's elements.
+ *
+ * Apart from the fetch so that a gameweek read from our own tables
+ * (`lib/queries/fpl-saved.ts`) goes through the same rules as a live one.
  *
  * Returns an ARRAY rather than a Map because the result is cached, and an array
  * of plain objects is unambiguously serialisable across that boundary. The
  * caller indexes it by `element` once.
  */
-export async function getLiveGameweek(
-  gameweek: number,
-): Promise<FplLivePlayerPoints[]> {
-  const data = await getJson<FplLiveResponse>(liveGameweekUrl(gameweek));
-  const elements = data.elements ?? [];
-
+export function scoreElements(
+  elements: FplScoredElement[],
+): FplLivePlayerPoints[] {
   // Grouped on `explain[].fixture`, which is the only place the payload names a
   // fixture. A double gameweek puts a player in two groups, and the projected
   // bonus from each is summed — which is correct: they are two matches.
-  const byFixture = new Map<number, FplLiveElement[]>();
+  const byFixture = new Map<number, FplScoredElement[]>();
   for (const e of elements) {
     for (const x of e.explain ?? []) {
       const list = byFixture.get(x.fixture);
@@ -151,7 +167,9 @@ export async function getLiveGameweek(
     return {
       element: e.id,
       minutes: s.minutes ?? 0,
-      played: s.played ?? (s.minutes ?? 0) > 0,
+      // FPL's own `played` says the same thing: no difference in any player
+      // row of GW1-16.
+      played: (s.minutes ?? 0) > 0,
       points: s.total_points ?? 0,
       bonus: s.bonus ?? 0,
       provisionalBonus: projected.get(e.id) ?? 0,

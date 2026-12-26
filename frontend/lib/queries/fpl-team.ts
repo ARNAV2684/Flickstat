@@ -10,12 +10,15 @@ import {
   livePoints,
   pickCurrentEvent,
   valueDelta,
+  type FplChipPlay,
   type FplEntry,
   type FplEntryHistory,
+  type FplEntryHistoryRow,
   type FplEvent,
   type FplLivePlayerPoints,
   type FplPick,
   type FplPicksResponse,
+  type FplRequestOptions,
   type FplTransfer,
 } from "@/lib/fpl";
 import { DEFAULT_STRETCH, type StretchStep } from "@/lib/utils/fpl-replacements";
@@ -30,6 +33,15 @@ import {
   type FplDefconPoints,
   type FplSquadPlayerRow,
 } from "./fpl";
+import {
+  getSavedGameweeks,
+  getSavedNames,
+  getSavedPlayerPoints,
+  getSavedTeam,
+  UP_TO_A_MINUTE,
+  type SavedGameweek,
+  type SavedTeam,
+} from "./fpl-saved";
 import { safeFallback } from "./safe-cache";
 import {
   groupFixturesByClub,
@@ -45,12 +57,23 @@ import {
  * here rather than in a component.
  *
  *
- * FIVE SOURCES, FIVE CACHE LIFETIMES, AND THAT IS THE WHOLE DESIGN.
+ * FINISHED GAMEWEEKS COME FROM OUR TABLES, THE REST FROM FPL (migration 0174).
  *
- *   gameweek       minutes      flips at a deadline; the key everything else uses
+ *   saved by fpl_managers.py      our tables only; FPL is not called at all
+ *   being played, or not saved    FPL, as described below
+ *   FPL not answering             the newest saved gameweek, and `awaiting` says
+ *                                 which one is missing
+ *   not answering, nothing saved  `unavailable`
+ *
+ * `assemble` makes that choice; `build` turns either source into the squad.
+ *
+ *
+ * WHEN IT IS FPL: FIVE SOURCES, EACH WITH ITS OWN CACHE LIFETIME.
+ *
+ *   gameweek       a minute     flips at a deadline; the key everything else uses
  *   picks          hours        IMMUTABLE once the deadline passes (see below)
- *   entry+history  minutes      points, ranks and value move while matches play
- *   live scoring   minutes/max  per-player points; `max` once `data_checked`
+ *   entry+history  a minute     points, ranks and value move while matches play
+ *   live scoring   a minute/max per-player points; `max` once `data_checked`
  *   our own RPCs   max          player rows, fixtures, chips — the nightly ingest
  *
  * The gameweek list also supplies `nextDeadline`, as a raw ISO timestamp. The
@@ -89,6 +112,9 @@ import {
  * It is also worth being clear that none of this is secret. `entry/{id}/` and
  * its picks are public endpoints — anyone can read any manager's team. The id
  * is the only thing tying it to our user, and it never leaves the key.
+ *
+ * The saved half is different: it is read with the user's own session and is
+ * not cached. See `fpl-saved.ts`.
  */
 
 // ─── View model ─────────────────────────────────────────────────────────────
@@ -256,9 +282,8 @@ export interface FplSquad {
    * `is_next`, whichever gameweek is being viewed. Null once the season is
    * over (no event is next), and the strip hides its countdown then.
    *
-   * A TIMESTAMP, NEVER A COUNTDOWN. This object sits downstream of
-   * `_getEventsCached` (`cacheLife("minutes")`), and "2d 4h left" baked into
-   * any cache entry is wrong a second later. The ISO string is the fact that
+   * A TIMESTAMP, NEVER A COUNTDOWN. "2d 4h left" baked into any cache entry is
+   * wrong a second later. The ISO string is the fact that
    * stays true; `FplDeadlineStrip` turns it into time-remaining in the browser,
    * on the viewer's own clock and in their own timezone.
    *
@@ -267,7 +292,14 @@ export interface FplSquad {
    * over the same array.
    */
   nextDeadline: { id: number; name: string; deadline: string } | null;
-  entry: FplEntry;
+  /**
+   * The gameweek FPL would not give us, e.g. "Gameweek 17", when an older saved
+   * one is shown in its place. Null whenever this is what was asked for.
+   */
+  awaiting: string | null;
+  /** Null only when neither our tables nor FPL could supply it. */
+  teamName: string | null;
+  managerName: string | null;
   /** Outfield only, e.g. `"3-4-3"`. */
   formation: string;
   xi: FplSquadPlayer[];
@@ -338,9 +370,12 @@ const POSITION_BY_TYPE: Record<number, string> = {
 // What does keep moving inside a locked gameweek is points and ranks — so the
 // squad and the scoreboard cannot share a cache lifetime.
 //
-//   gameweek     minutes   flips at the deadline; everything else keys off it
-//   picks        hours     immutable once locked — see below
-//   entry+history minutes  points, ranks and value move while matches play
+//   gameweek      a minute  flips at the deadline; everything else keys off it
+//   picks         hours     immutable once locked — see below
+//   entry+history a minute  points, ranks and value move while matches play
+//
+// "A minute" is `UP_TO_A_MINUTE`, not the `minutes` profile, so that a reload
+// always gets fresh points. Its note says why that profile cannot promise it.
 //
 // PICKS ARE KEYED ON (manager, gameweek), AND THAT KEY IS THE INVALIDATION.
 // When the deadline passes and `is_current` moves to GW4, the key changes, so
@@ -354,17 +389,39 @@ const POSITION_BY_TYPE: Record<number, string> = {
 // finishes and is then filled in once. An hour's lag on that is fine; a
 // month's is not.
 
-async function _getEventsCached(): Promise<FplEvent[]> {
+/**
+ * How long to wait for FPL when there is a saved gameweek to show instead. It
+ * normally answers in well under half a second.
+ */
+const QUICK: FplRequestOptions = { budgetMs: 3_000 };
+
+/**
+ * `quick` is part of each key below: it is true when the caller has a saved
+ * gameweek to fall back on, and false when waiting is all there is.
+ *
+ * Null means FPL did not answer a quick request. That is REMEMBERED for half a
+ * minute, so an outage costs one reader the wait rather than all of them. This
+ * is the first FPL call of every squad, so the rest are not tried either.
+ */
+async function _getEventsCached(quick: boolean): Promise<FplEvent[] | null> {
   "use cache";
-  // Short, because this is what flips at a deadline. Everything downstream
-  // keys off it, so staleness here would propagate into every other cache.
-  cacheLife("minutes");
   cacheTag("fpl-gameweek");
   // The whole list rather than just the current event: the switcher needs
   // every gameweek's name and the season's last id, and one cached bootstrap
   // answers all three questions. `pickCurrentEvent` keeps the "which is now"
   // rule shared with `getCurrentGameweek` instead of restating it here.
-  return getEvents();
+  try {
+    const events = await getEvents(quick ? QUICK : undefined);
+    // Short, because this is what flips at a deadline. Everything downstream
+    // keys off it, so staleness here would propagate into every other cache.
+    cacheLife(UP_TO_A_MINUTE);
+    return events;
+  } catch (e) {
+    if (!quick) throw e;
+    console.error("FPL gameweeks error:", e);
+    cacheLife({ stale: 30, revalidate: 15, expire: 30 });
+    return null;
+  }
 }
 
 /**
@@ -382,22 +439,26 @@ async function _getEventsCached(): Promise<FplEvent[]> {
  * to the end of the list for the UPCOMING gameweek, which this page never
  * renders, so an hour of lag on them is invisible.
  */
-async function _getTransfersCached(managerId: number): Promise<FplTransfer[]> {
+async function _getTransfersCached(
+  managerId: number,
+  quick: boolean,
+): Promise<FplTransfer[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(`fpl-team-${managerId}`);
-  return getEntryTransfers(managerId);
+  return getEntryTransfers(managerId, quick ? QUICK : undefined);
 }
 
 async function _getPicksCached(
   managerId: number,
   gameweek: number,
+  quick: boolean,
 ): Promise<FplPicksResponse | null> {
   "use cache";
   cacheLife("hours");
   cacheTag(`fpl-team-${managerId}`);
   // Null here means the deadline has not passed. Every other failure throws.
-  return getPicksOrNull(managerId, gameweek);
+  return getPicksOrNull(managerId, gameweek, quick ? QUICK : undefined);
 }
 
 /**
@@ -408,19 +469,21 @@ async function _getPicksCached(
  */
 async function _getManagerMetaCached(
   managerId: number,
+  quick: boolean,
 ): Promise<{ entry: FplEntry; history: FplEntryHistory } | null> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife(UP_TO_A_MINUTE);
   cacheTag(`fpl-team-${managerId}`);
 
+  const options = quick ? QUICK : undefined;
   const [entry, history] = await Promise.all([
     // A 404 here is the "wrong manager id" state, not a failure. Every other
     // error still propagates.
-    getEntry(managerId).catch((e: unknown) => {
+    getEntry(managerId, options).catch((e: unknown) => {
       if (e instanceof FplApiError && e.isNotFound) return null;
       throw e;
     }),
-    getEntryHistory(managerId).catch((e: unknown) => {
+    getEntryHistory(managerId, options).catch((e: unknown) => {
       if (e instanceof FplApiError && e.isNotFound) return null;
       throw e;
     }),
@@ -445,8 +508,8 @@ async function _getManagerMetaCached(
  * single short lifetime would re-fetch half a megabyte every minute, for a
  * week, to be told nothing changed.
  *
- * `minutes` (revalidate 60s) rather than `seconds` (revalidate 1s) for the live
- * case: a second-by-second revalidation of a payload this size would hammer a
+ * A minute rather than `seconds` (revalidate 1s) for the live case: a
+ * second-by-second revalidation of a payload this size would hammer a
  * third-party origin for a page whose numbers FPL itself only moves every
  * minute or two.
  */
@@ -455,9 +518,9 @@ async function _getLivePointsInProgress(
   gameweek: number,
 ): Promise<FplLivePlayerPoints[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife(UP_TO_A_MINUTE);
   cacheTag("fpl-live");
-  return getLiveGameweek(gameweek);
+  return getLiveGameweek(gameweek, QUICK);
 }
 
 async function _getLivePointsSettled(
@@ -466,11 +529,12 @@ async function _getLivePointsSettled(
   "use cache";
   cacheLife("max");
   cacheTag("fpl-live");
-  return getLiveGameweek(gameweek);
+  return getLiveGameweek(gameweek, QUICK);
 }
 
 /**
- * Live scoring, or an empty list.
+ * Every player's points for a gameweek: ours once it is final and saved, FPL's
+ * until then, or an empty list.
  *
  * SEPARATELY TOLERANT OF FAILURE, unlike every other input here. A live-points
  * outage must not take the pitch down with it: the squad, its fixtures and its
@@ -479,6 +543,10 @@ async function _getLivePointsSettled(
  * which would turn the whole page into `unavailable`.
  */
 async function getLivePoints(gameweek: FplEvent): Promise<FplLivePlayerPoints[]> {
+  if (gameweek.data_checked) {
+    const saved = await getSavedPlayerPoints(gameweek.id);
+    if (saved.length > 0) return saved;
+  }
   return safeFallback(
     () =>
       gameweek.data_checked
@@ -567,16 +635,18 @@ function placeholderFor(pick: FplPick): FplSquadPlayerRow {
  * grouping keyed on a column with three competing naming conventions is the
  * kind of duplication that ends with one of them joining on `club`.
  */
+type ChipPlay = Pick<FplChipPlay, "name" | "event">;
+
 /** Resolve every chip's state for the gameweek being viewed. */
 function resolveChips(
   definitions: FplChipDefinition[],
-  history: FplEntryHistory,
+  plays: ChipPlay[],
   currentEvent: number,
 ): FplChipState[] {
   return definitions.map((def) => {
     // A chip is spent only within the window it was played in — the same name
     // in the other half is a different, still-available chip.
-    const play = (history.chips ?? []).find(
+    const play = plays.find(
       (c) =>
         c.name === def.name &&
         c.event >= def.start_event &&
@@ -605,13 +675,132 @@ function resolveChips(
 
 // ─── Entry point ────────────────────────────────────────────────────────────
 
+/** One manager-gameweek, wherever it was read from. Input to `build`. */
+interface SquadSource {
+  gameweek: FplEvent;
+  latestGameweekId: number;
+  nextEvent: FplEvent | null;
+  awaiting: string | null;
+  teamName: string | null;
+  managerName: string | null;
+  picks: FplPick[];
+  activeChip: string | null;
+  /** This gameweek's row, and every one the season has so far. */
+  row: FplEntryHistoryRow;
+  history: FplEntryHistoryRow[];
+  chipPlays: ChipPlay[];
+  transfers: FplTransfer[];
+  /** FPL's running score. Null when `row` is already the final word. */
+  scoreboard: Pick<
+    FplEntry,
+    | "summary_event_points"
+    | "summary_overall_points"
+    | "summary_event_rank"
+    | "summary_overall_rank"
+  > | null;
+}
+
+/**
+ * Choose where the gameweek comes from. See the table at the top of the file.
+ */
 async function assemble(
   managerId: number,
   requestedGameweek?: number,
 ): Promise<FplSquadResult> {
+  // The saved team first: it reads the session, which is what allows
+  // `getSavedGameweeks` to look at the clock.
+  const saved = await getSavedTeam(managerId);
+  const events = await getSavedGameweeks();
+  const latest = pickCurrentEvent(events);
+  // No gameweek list of ours, so nothing saved can be placed in the season.
+  if (!latest) return fromFpl(managerId, requestedGameweek, false);
+
+  const target = clampGameweek(requestedGameweek, latest.id);
+  const ours = saved.gameweeks.find((g) => g.event === target);
+  // Both halves, or FPL is asked for the week: a squad without its players'
+  // points is worth showing only when there is nothing better.
+  if (ours && (await getSavedPlayerPoints(target)).length > 0) {
+    return build(await fromSaved(managerId, saved, ours, events, latest));
+  }
+
+  // Only the current gameweek may be replaced by an older one. Someone who
+  // steps back to a particular week has asked for that week.
+  const fallback =
+    ours ?? (target === latest.id ? saved.gameweeks.at(-1) : undefined);
+  if (!fallback) return fromFpl(managerId, requestedGameweek, false);
+
+  try {
+    return await fromFpl(managerId, requestedGameweek, true);
+  } catch (e) {
+    console.error("getFplSquad: showing a saved gameweek instead:", e);
+    const source = await fromSaved(managerId, saved, fallback, events, latest);
+    return build({ ...source, awaiting: fallback === ours ? null : latest.name });
+  }
+}
+
+/**
+ * WHICH GAMEWEEK THIS RENDER IS ABOUT.
+ *
+ * Clamped rather than rejected, and that is deliberate: `?gw=` is in a URL a
+ * user can type, share and mangle. A 99 is a request for the newest squad and
+ * a 0 is a request for the first, so both resolve to something rather than
+ * erroring — and the switcher never generates either, so the clamp only fires
+ * on hand-edited input.
+ *
+ * THE CEILING IS `latest`, NOT 38. FPL will not serve picks for a gameweek
+ * whose deadline has not passed (that squad is still a private draft), so a
+ * request for a future week could only ever produce the `not_locked` state.
+ * Clamping means a stale link from last week lands on this week's team
+ * instead of on a message about a deadline that has already gone.
+ */
+function clampGameweek(requested: number | undefined, latest: number): number {
+  return requested === undefined || !Number.isFinite(requested)
+    ? latest
+    : Math.min(Math.max(Math.trunc(requested), 1), latest);
+}
+
+/** A finished gameweek from our own tables. */
+async function fromSaved(
+  managerId: number,
+  saved: SavedTeam,
+  week: SavedGameweek,
+  events: FplEvent[],
+  latest: FplEvent,
+): Promise<SquadSource> {
+  const names = await getFplNames(managerId);
+  const event = events.find((e) => e.id === week.event) ?? latest;
+  return {
+    // Only final gameweeks are ever saved, but the gameweek list is a nightly
+    // copy and can be a day behind on that.
+    gameweek: { ...event, finished: true, data_checked: true },
+    latestGameweekId: latest.id,
+    nextEvent: events.find((e) => e.is_next) ?? null,
+    awaiting: null,
+    teamName: names?.teams[0]?.teamName ?? null,
+    managerName: names?.managerName ?? null,
+    picks: week.picks,
+    activeChip: week.activeChip,
+    row: week.row,
+    history: saved.gameweeks.map((g) => g.row),
+    chipPlays: saved.gameweeks.flatMap((g) =>
+      g.activeChip ? [{ name: g.activeChip, event: g.event }] : [],
+    ),
+    transfers: saved.transfers,
+    scoreboard: null,
+  };
+}
+
+/** A gameweek from the FPL API. Throws if FPL does not answer. */
+async function fromFpl(
+  managerId: number,
+  requestedGameweek: number | undefined,
+  quick: boolean,
+): Promise<FplSquadResult> {
   // Resolved first and on its own, because it is the key everything else is
-  // cached under. Cheap: its own cache absorbs the bootstrap fetch.
-  const allEvents = await _getEventsCached();
+  // cached under. FPL's own flags rather than our clock: for a while after a
+  // deadline FPL still serves the old gameweek, and only it knows when that ends.
+  const allEvents = await _getEventsCached(quick);
+  if (!allEvents) throw new Error("FPL is not answering");
   const latest = pickCurrentEvent(allEvents);
   if (!latest) {
     // No current and no next event. A broken bootstrap payload rather than a
@@ -619,45 +808,67 @@ async function assemble(
     throw new Error("FPL bootstrap returned no current or next gameweek");
   }
 
-  // WHICH GAMEWEEK THIS RENDER IS ABOUT.
-  //
-  // Clamped rather than rejected, and that is deliberate: `?gw=` is in a URL a
-  // user can type, share and mangle. A 99 is a request for the newest squad and
-  // a 0 is a request for the first, so both resolve to something rather than
-  // erroring — and the switcher never generates either, so the clamp only fires
-  // on hand-edited input.
-  //
-  // THE CEILING IS `latest`, NOT 38. FPL will not serve picks for a gameweek
-  // whose deadline has not passed (that squad is still a private draft), so a
-  // request for a future week could only ever produce the `not_locked` state.
-  // Clamping means a stale link from last week lands on this week's team
-  // instead of on a message about a deadline that has already gone.
-  const target =
-    requestedGameweek === undefined || !Number.isFinite(requestedGameweek)
-      ? latest.id
-      : Math.min(Math.max(Math.trunc(requestedGameweek), 1), latest.id);
-
   // Falls back to `latest` only if bootstrap has no event with that id, which
-  // the clamp above already makes unreachable — belt and braces so a future
-  // change to the clamp cannot produce an undefined gameweek.
+  // the clamp already makes unreachable — belt and braces so a future change
+  // to the clamp cannot produce an undefined gameweek.
+  const target = clampGameweek(requestedGameweek, latest.id);
   const gameweek = allEvents.find((e) => e.id === target) ?? latest;
 
-  const [meta, picks, allTransfers] = await Promise.all([
-    _getManagerMetaCached(managerId),
-    _getPicksCached(managerId, gameweek.id),
-    _getTransfersCached(managerId),
+  const [meta, picks, transfers] = await Promise.all([
+    _getManagerMetaCached(managerId, quick),
+    _getPicksCached(managerId, gameweek.id, quick),
+    _getTransfersCached(managerId, quick),
   ]);
 
   if (!meta) return { state: "unknown_manager" };
   if (!picks) return { state: "not_locked", gameweek };
 
   const { entry, history } = meta;
+  const rows = history.current ?? [];
+
+  return build({
+    gameweek,
+    latestGameweekId: latest.id,
+    // `is_next` straight off the list already in hand. Not derived from the
+    // VIEWED gameweek — stepping back to GW3 does not move the deadline the
+    // manager is up against.
+    nextEvent: allEvents.find((e) => e.is_next) ?? null,
+    awaiting: null,
+    teamName: entry.name,
+    managerName: `${entry.player_first_name} ${entry.player_last_name}`,
+    picks: picks.picks,
+    activeChip: picks.active_chip,
+    // THE SCOREBOARD COMES FROM `history`, NOT FROM `picks.entry_history`.
+    //
+    // The two carry the same shape and the same numbers, but they sit in
+    // caches with very different lifetimes: picks is held for an hour because
+    // the squad cannot change, while history is held for a minute because
+    // points and ranks move as matches are played. Reading points off the
+    // long-cached copy would freeze the scoreboard for an hour mid-gameweek.
+    //
+    // Falls back to the picks copy for one real case: immediately after a
+    // deadline, before `history.current` has a row for the new gameweek. That
+    // copy is freshly fetched at that moment anyway, so the fallback is
+    // accurate rather than merely safe.
+    row: rows.find((r) => r.event === gameweek.id) ?? picks.entry_history,
+    history: rows,
+    chipPlays: history.chips ?? [],
+    transfers,
+    // Only while FPL's running score is about this gameweek: the `summary_*`
+    // fields describe whichever one it considers current.
+    scoreboard: entry.current_event === gameweek.id ? entry : null,
+  });
+}
+
+/** Merge one gameweek with our player rows, fixtures, chips and points. */
+async function build(source: SquadSource): Promise<FplSquadResult> {
+  const { gameweek, picks, row: h, scoreboard } = source;
 
   // Oldest first: FPL returns newest-first, but the panel reads as a list of
   // things that happened, and a reader goes down it in the order they were
   // done. Filtered to the viewed gameweek before sorting so a season of
   // transfers never gets ordered for the sake of two rows.
-  const gwTransfers = allTransfers
+  const gwTransfers = source.transfers
     .filter((t) => t.event === gameweek.id)
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 
@@ -669,7 +880,7 @@ async function assemble(
   // the query for nothing.
   const elementIds = [
     ...new Set([
-      ...picks.picks.map((p) => p.element),
+      ...picks.map((p) => p.element),
       ...gwTransfers.flatMap((t) => [t.element_in, t.element_out]),
     ]),
   ];
@@ -696,7 +907,7 @@ async function assemble(
   // the render's own clock rather than a frozen one — see the cache map above.
   const now = Date.now();
 
-  const players: FplSquadPlayer[] = picks.picks
+  const players: FplSquadPlayer[] = picks
     // FPL's own `position` is the order. Sorting by anything of ours would
     // throw away the bench ordering, which decides who comes on first.
     .slice()
@@ -745,38 +956,19 @@ async function assemble(
     .map((pos) => xi.filter((p) => p.position_short === pos).length)
     .join("-");
 
-  // THE SCOREBOARD COMES FROM `history`, NOT FROM `picks.entry_history`.
-  //
-  // The two carry the same shape and the same numbers, but they now sit in
-  // caches with very different lifetimes: picks is held for an hour because the
-  // squad cannot change, while history is held for a minute because points and
-  // ranks move as matches are played. Reading points off the long-cached copy
-  // would freeze the scoreboard for an hour mid-gameweek — the exact bug the
-  // split exists to avoid.
-  //
-  // Falls back to the picks copy for one real case: immediately after a
-  // deadline, before `history.current` has a row for the new gameweek. That
-  // copy is freshly fetched at that moment anyway, so the fallback is accurate
-  // rather than merely safe.
-  const h =
-    (history.current ?? []).find((r) => r.event === gameweek.id) ??
-    picks.entry_history;
-  const deltaTenths = valueDelta(history, gameweek.id);
+  const deltaTenths = valueDelta(source.history, gameweek.id);
 
   // The newest settled row BEFORE the viewed gameweek, not `gameweek.id - 1`:
   // a manager who joined in GW5 has no GW4 row, and their first comparison is
   // simply absent rather than a lookup that silently misses.
-  const previousRow = (history.current ?? [])
+  const previousRow = source.history
     .filter((r) => r.event < gameweek.id)
-    .reduce<FplEntryHistory["current"][number] | null>(
+    .reduce<FplEntryHistoryRow | null>(
       (best, r) => (best === null || r.event > best.event ? r : best),
       null,
     );
 
-  // `is_next` straight off the list already in hand. Not derived from the
-  // VIEWED gameweek — stepping back to GW3 does not move the deadline the
-  // manager is up against.
-  const nextEvent = allEvents.find((e) => e.is_next) ?? null;
+  const { nextEvent } = source;
 
   // POINTS AND RANKS COME FROM `entry`, NOT FROM `history`, AND THAT IS A FIX.
   //
@@ -787,18 +979,13 @@ async function assemble(
   // The page was showing a number an order of magnitude too small for most of
   // every match day.
   //
-  // Guarded on `current_event` rather than used unconditionally: the `summary_*`
-  // fields describe whichever gameweek FPL considers current, so if that ever
-  // disagreed with the gameweek we are rendering they would be about the wrong
-  // week entirely. History is the correct source then, and the fallback.
+  // Null for any gameweek but the one FPL considers current, where history is
+  // final and correct. It is the fallback for a missing figure too.
   //
   // MONEY, TRANSFERS AND THE VALUE DELTA STAY ON `history`. `entry` has no
   // equivalent for them beyond `last_deadline_*`, which is a different quantity
   // — and those figures were verified to agree between the two sources anyway,
   // because they are fixed at the deadline rather than moving with the matches.
-  const liveScoreboard = entry.current_event === gameweek.id;
-  const pick = <T,>(fresh: T | null | undefined, stale: T): T =>
-    liveScoreboard && fresh !== null && fresh !== undefined ? fresh : stale;
 
   // Bench points recomputed from live data for the same reason, since
   // `h.points_on_bench` lags with the rest of the history row. Ignores the
@@ -832,7 +1019,7 @@ async function assemble(
     state: "ok",
     squad: {
       gameweek,
-      latestGameweekId: latest.id,
+      latestGameweekId: source.latestGameweekId,
       nextDeadline: nextEvent
         ? {
             id: nextEvent.id,
@@ -840,16 +1027,18 @@ async function assemble(
             deadline: nextEvent.deadline_time,
           }
         : null,
-      entry,
+      awaiting: source.awaiting,
+      teamName: source.teamName,
+      managerName: source.managerName,
       formation,
       xi,
       bench,
       transferMoves,
       summary: {
-        gameweekPoints: pick(entry.summary_event_points, h.points),
-        totalPoints: pick(entry.summary_overall_points, h.total_points),
-        gameweekRank: pick(entry.summary_event_rank, h.rank),
-        overallRank: pick(entry.summary_overall_rank, h.overall_rank),
+        gameweekPoints: scoreboard?.summary_event_points ?? h.points,
+        totalPoints: scoreboard?.summary_overall_points ?? h.total_points,
+        gameweekRank: scoreboard?.summary_event_rank ?? h.rank,
+        overallRank: scoreboard?.summary_overall_rank ?? h.overall_rank,
         previousOverallRank: previousRow?.overall_rank ?? null,
         bank: h.bank / 10,
         teamValue: h.value / 10,
@@ -861,9 +1050,62 @@ async function assemble(
         provisionalBonusPoints,
         hasLivePoints: players.some((p) => p.live?.played === true),
       },
-      chips: resolveChips(chipDefs, history, gameweek.id),
-      activeChip: picks.active_chip,
+      chips: resolveChips(chipDefs, source.chipPlays, gameweek.id),
+      activeChip: source.activeChip,
     },
+  };
+}
+
+// ─── Names ──────────────────────────────────────────────────────────────────
+
+export interface FplNames {
+  managerName: string | null;
+  /** Newest season first. `season` is null when only FPL could supply it. */
+  teams: { season: string | null; teamName: string }[];
+}
+
+async function _getNamesFromFpl(
+  managerId: number,
+): Promise<{ managerName: string; teamName: string } | null> {
+  "use cache";
+  cacheTag(`fpl-team-${managerId}`);
+  try {
+    const entry = await getEntry(managerId, QUICK);
+    cacheLife("hours");
+    return {
+      managerName: `${entry.player_first_name} ${entry.player_last_name}`,
+      teamName: entry.name,
+    };
+  } catch (e) {
+    console.error("getFplNames error:", e);
+    cacheLife({ stale: 30, revalidate: 15, expire: 30 });
+    return null;
+  }
+}
+
+/**
+ * The signed-in user's FPL manager name, and their team name each season.
+ *
+ * Ours first. FPL is asked only for what the script has not saved yet: someone
+ * who has just linked, or who disconnected (which clears the manager name) and
+ * came back. Null when neither has anything.
+ */
+export async function getFplNames(managerId: number): Promise<FplNames | null> {
+  const saved = await getSavedNames(managerId);
+  const teams: FplNames["teams"] = saved.teams.map((t) => ({
+    season: `${t.seasonStartYear}/${String((t.seasonStartYear + 1) % 100).padStart(2, "0")}`,
+    teamName: t.teamName,
+  }));
+  if (saved.managerName && teams.length > 0) {
+    return { managerName: saved.managerName, teams };
+  }
+
+  const live = await _getNamesFromFpl(managerId);
+  if (!live && teams.length === 0) return null;
+  return {
+    managerName: saved.managerName ?? live?.managerName ?? null,
+    teams:
+      teams.length > 0 ? teams : [{ season: null, teamName: live!.teamName }],
   };
 }
 
