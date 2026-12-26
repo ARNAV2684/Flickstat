@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+// "Your predictions" is switched off for now. Set to true to bring it back.
+const SHOW_PREDICTIONS: boolean = false;
+
 const SPECIALIST_TITLES: Record<string, string> = {
   shots_on_target: "Clinical Eye",
   possession: "Tempo Reader",
@@ -40,7 +43,7 @@ async function AccountContent() {
   const [profile, stats, predictions] = await Promise.all([
     getProfile(),
     getProfileStats(user.id),
-    getMyPredictions(user.id),
+    SHOW_PREDICTIONS ? getMyPredictions(user.id) : [],
   ]);
 
   const displayName = profile?.display_name ?? profile?.username ?? "You";
@@ -138,7 +141,7 @@ async function AccountContent() {
       </section>
 
       {/* Your predictions — tap any to see prediction vs what happened */}
-      {predictions.length > 0 && (
+      {SHOW_PREDICTIONS && predictions.length > 0 && (
         <section>
           <p className="mb-2.5 text-eyebrow text-text-primary/35">
             Your predictions
