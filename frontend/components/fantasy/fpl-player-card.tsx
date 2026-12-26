@@ -141,9 +141,12 @@ function ScoreCell({ player }: { player: FplSquadPlayer }) {
               .filter(Boolean)
               .join(" · ")
       }
-      // The projected ring is INSET: the plate clips its overflow.
+      // The projected ring is INSET: the plate clips its overflow. It also has
+      // to curve with the plate's corner, or the clip cuts a gap in it.
       className={`${base} ${scoreStyle(raw, player.multiplier > 0)} ${
-        projected ? "ring-1 ring-inset ring-orange-500" : ""
+        projected
+          ? `ring-1 ring-inset ring-orange-500 ${sizing.projected}`
+          : ""
       }`}
     >
       {total}
