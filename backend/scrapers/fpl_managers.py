@@ -1,25 +1,35 @@
 """
 Lens Data Platform — FPL Manager History
 ==========================================
-Saves one linked FPL manager's season into the tables from migration 0151:
+Saves finished gameweeks for /fantasy/team, which reads them from here instead
+of FPL. With no arguments it saves, into the tables from 0151 and 0174:
+
+    fpl_player_gameweeks           every player's points, and how they were earned
+
+and for every manager linked on a profile, new ones included:
 
     fpl_manager_gameweeks          squad, captain, chip, points, rank per gameweek
     fpl_manager_transfers          every transfer this season
-    fpl_manager_seasons            the gameweek they started in
+    fpl_manager_seasons            the gameweek they started in, team and manager name
     fpl_manager_past_seasons       final points and rank in earlier seasons
     fpl_manager_league_standings   mini-league rank, latest gameweek only
     fpl_manager_memberships        opened as 'linked' the first time we see them
     fpl_ingest_runs / _failures    what this run did, and what it could not get
 
-Meant to run WEEKLY. Each run saves every settled gameweek that is not saved
-yet, so the first run backfills the season, later runs add one gameweek, and a
-missed or half-failed run is repaired by the next.
+RUN IT BY HAND, ONCE PER GAMEWEEK, from about a day after the last match and
+BEFORE THE NEXT DEADLINE. It works after the deadline too, but by then FPL no
+longer serves that gameweek's mini-league ranks, and they are lost.
+
+Each run saves every settled gameweek that is not saved yet, so the first run
+backfills the season, later runs add one gameweek, and a missed or half-failed
+run is repaired by the next.
 
 ONLY SETTLED GAMEWEEKS (finished AND data_checked). Before that, points are
 provisional, and rows here are written once and never updated.
 
-NEVER OVERWRITES. Writes are ON CONFLICT DO NOTHING, so re-running is safe (DB5
-in FPL_MANAGER_DATASET_DB_DESIGN.md). Points FPL corrects after data_checked are
+NEVER OVERWRITES, except the two names, which a manager can change. Other writes
+are ON CONFLICT DO NOTHING, so re-running is safe (DB5 in
+FPL_MANAGER_DATASET_DB_DESIGN.md). Points FPL corrects after data_checked are
 therefore not picked up.
 
 MINI-LEAGUE RANKS CANNOT BE BACKFILLED. FPL serves only the rank as it is now,
@@ -29,12 +39,15 @@ gameweek has started. A missed week stays missing.
 PLAYERS ARE STORED BY `code`, NOT `id`. Picks and transfers carry FPL's element
 id, which is reassigned every season.
 
-The team page does not read these tables. It calls FPL directly
-(frontend/lib/fpl), so a user who links today sees their team before this runs.
+A GAMEWEEK THAT IS NOT SAVED STILL SHOWS on the team page: it asks FPL for it
+(frontend/lib/queries/fpl-team.ts). That covers the gameweek being played and
+anyone who linked since the last run. What they lose is the page working while
+FPL is down.
 
 Usage:
-    python -m scrapers.fpl_managers --manager-id 1234567 --dry-run
-    python -m scrapers.fpl_managers --manager-id 1234567
+    python -m scrapers.fpl_managers                          # everyone
+    python -m scrapers.fpl_managers --dry-run                # fetch, write nothing
+    python -m scrapers.fpl_managers --manager-id 1234567     # one manager only
 """
 
 import argparse
@@ -45,6 +58,7 @@ from db.client import supabase
 from fantasy.api.client import FplApiError
 from fantasy.services.master import (
     get_bootstrap,
+    get_live_gameweek,
     get_manager,
     get_manager_history,
     get_manager_transfers,
@@ -56,6 +70,7 @@ from utils.logger import get_logger
 log = get_logger(__name__)
 
 _SQUAD_SIZE = 15
+_PAGE = 1000
 
 
 def _now() -> str:
@@ -107,6 +122,37 @@ def gameweek_row(manager_id: int, season: int, history: dict, picks: dict,
         "multipliers":       [p["multiplier"] for p in squad],
         "autosub_in":        [codes[s["element_in"]] for s in subs] or None,
         "autosub_out":       [codes[s["element_out"]] for s in subs] or None,
+    }
+
+
+def player_rows(season: int, event: int, live: dict,
+                codes: dict[int, int]) -> list[dict]:
+    """fpl_player_gameweeks rows from one event/{gw}/live payload.
+
+    Players who did not play are kept: on the page a 0 and a missing row are
+    different things.
+    """
+    return [{
+        "fpl_code":          codes[e["id"]],
+        "season_start_year": season,
+        "event":             event,
+        "minutes":           e["stats"]["minutes"],
+        "points":            e["stats"]["total_points"],
+        "bonus":             e["stats"]["bonus"],
+        "bps":               e["stats"]["bps"],
+        "explain":           e.get("explain") or [],
+    } for e in live["elements"]]
+
+
+def season_row(manager_id: int, season: int, entry: dict) -> dict:
+    """What fpl_manager_seasons holds. FPL calls the team's name just `name`."""
+    person = f"{entry.get('player_first_name') or ''} {entry.get('player_last_name') or ''}"
+    return {
+        "manager_id":        manager_id,
+        "season_start_year": season,
+        "started_event":     entry.get("started_event"),
+        "team_name":         entry.get("name"),
+        "manager_name":      person.strip() or None,
     }
 
 
@@ -168,6 +214,24 @@ def _is_linked(manager_id: int) -> bool:
                 .eq("fpl_manager_id", manager_id).limit(1).execute().data)
 
 
+def _linked_managers() -> list[int]:
+    ids, start = set(), 0
+    while True:
+        rows = (supabase.table("profiles").select("fpl_manager_id")
+                .gt("fpl_manager_id", 0).order("id")
+                .range(start, start + _PAGE - 1).execute().data)
+        ids.update(r["fpl_manager_id"] for r in rows)
+        if len(rows) < _PAGE:
+            return sorted(ids)
+        start += _PAGE
+
+
+def _player_points_saved(season: int, event: int) -> bool:
+    return bool(supabase.table("fpl_player_gameweeks").select("event")
+                .eq("season_start_year", season).eq("event", event)
+                .limit(1).execute().data)
+
+
 def _saved_events(manager_id: int, season: int) -> set[int]:
     rows = (supabase.table("fpl_manager_gameweeks").select("event")
             .eq("manager_id", manager_id).eq("season_start_year", season)
@@ -178,9 +242,9 @@ def _saved_events(manager_id: int, season: int) -> set[int]:
 def _open_membership(manager_id: int, season: int, event: int) -> None:
     """Record why we track this manager, if no open 'linked' row says so.
 
-    fpl_reconcile_linked_memberships() does this for EVERY linked profile at
-    once, so it is not used while the script covers a single manager. A row
-    closed in this same gameweek is reopened, as that function does.
+    For --manager-id. A full run calls fpl_reconcile_linked_memberships()
+    first, which does this for every linked profile, so it finds nothing to do
+    here. A row closed in this same gameweek is reopened, as that function does.
     """
     table = supabase.table("fpl_manager_memberships")
     if (table.select("manager_id").eq("manager_id", manager_id)
@@ -224,14 +288,88 @@ def _record_failures(manager_id: int, season: int, failed: dict[int, str],
 
 # ─── Run ─────────────────────────────────────────────────────────────
 
-def run(manager_id: int, dry_run: bool = False) -> dict:
+def save_player_points(season: int, settled: list[int], codes: dict[int, int],
+                       dry_run: bool = False) -> list[int]:
+    """Save every settled gameweek not saved yet. Returns the ones that failed."""
+    missing = [e for e in settled if not _player_points_saved(season, e)]
+    log.info(f"Player points | {len(settled) - len(missing)} gameweeks already "
+             f"saved, {len(missing)} to fetch")
+    failed: list[int] = []
+    for event in missing:
+        try:
+            rows = player_rows(season, event, get_live_gameweek(event), codes)
+            if not rows:
+                raise ValueError("FPL returned no players")
+            # ONE REQUEST, NOT CHUNKS. It is one transaction, so a gameweek is
+            # either complete or absent, which is what the check above and the
+            # team page both rely on.
+            if not dry_run:
+                _insert_new("fpl_player_gameweeks", rows,
+                            "season_start_year,event,fpl_code")
+        except Exception as e:  # noqa: BLE001 - reported, and retried next run
+            log.warning(f"  GW{event} player points failed: {e!r}")
+            failed.append(event)
+            continue
+        log.info(f"  GW{event}: {len(rows)} players")
+    return failed
+
+
+def run_all(dry_run: bool = False) -> dict:
+    """Player points, then every linked manager. One failure stops nothing else."""
+    bootstrap = get_bootstrap()
+    season = _season_start_year(bootstrap["events"])
+    settled = settled_events(bootstrap["events"])
+    if not settled:
+        log.info("No settled gameweek yet this season — nothing to save")
+        return {"managers": 0, "saved": 0, "failed": 0, "written": False}
+    codes = {p["id"]: p["code"] for p in bootstrap["elements"]}
+
+    failed_points = save_player_points(season, settled, codes, dry_run)
+
+    if not dry_run:
+        # Opens a membership for each newly linked manager and closes those of
+        # anyone who has disconnected since the last run.
+        supabase.rpc("fpl_reconcile_linked_memberships", {
+            "p_season": season, "p_event": settled[-1],
+        }).execute()
+
+    managers = _linked_managers()
+    saved, failed = 0, len(failed_points)
+    failed_managers: list[int] = []
+    for i, manager_id in enumerate(managers, 1):
+        log.info(f"[{i}/{len(managers)}]")
+        try:
+            result = run(manager_id, dry_run, bootstrap)
+        except Exception as e:  # noqa: BLE001 - one manager must not stop the rest
+            log.warning(f"Manager {manager_id} failed: {e!r}")
+            failed_managers.append(manager_id)
+            failed += 1
+            continue
+        saved += result["saved"]
+        failed += result["failed"]
+        if result["failed"]:
+            failed_managers.append(manager_id)
+
+    log.info(f"Done | {len(managers)} managers | {saved} gameweeks "
+             f"{'found' if dry_run else 'saved'} | {failed} failed")
+    if failed:
+        log.warning(f"  player points failed for gameweeks: {failed_points or 'none'}")
+        log.warning(f"  managers to look at: {failed_managers or 'none'}")
+        log.warning("  running this again retries whatever is missing")
+    return {"managers": len(managers), "saved": saved, "failed": failed,
+            "written": not dry_run}
+
+
+def run(manager_id: int, dry_run: bool = False,
+        bootstrap: dict | None = None) -> dict:
+    """One manager's season. `bootstrap` is passed in when it is already in hand."""
     if not _is_linked(manager_id):
         raise RuntimeError(
             f"Manager {manager_id} is not linked on any profile. Only linked "
             f"managers are stored."
         )
 
-    bootstrap = get_bootstrap()
+    bootstrap = bootstrap or get_bootstrap()
     season = _season_start_year(bootstrap["events"])
     settled = settled_events(bootstrap["events"])
     if not settled:
@@ -242,8 +380,12 @@ def run(manager_id: int, dry_run: bool = False) -> dict:
 
     entry = get_manager(manager_id)
     history = get_manager_history(manager_id)
+    # Only gameweeks that have locked: until then a team is still being changed,
+    # and these rows are never corrected.
+    locked = entry.get("current_event") or 0
     transfers = [transfer_row(manager_id, season, t, codes)
-                 for t in get_manager_transfers(manager_id)]
+                 for t in get_manager_transfers(manager_id)
+                 if t["event"] <= locked]
     past = [past_season_row(manager_id, p) for p in history.get("past", [])]
     leagues = league_rows(manager_id, season, latest, entry)
 
@@ -284,11 +426,11 @@ def run(manager_id: int, dry_run: bool = False) -> dict:
         return result
 
     _open_membership(manager_id, season, latest)
-    _insert_new("fpl_manager_seasons", [{
-        "manager_id":        manager_id,
-        "season_start_year": season,
-        "started_event":     entry.get("started_event"),
-    }], "manager_id,season_start_year")
+    # The one overwrite: a manager can rename their team at any time.
+    supabase.table("fpl_manager_seasons").upsert(
+        season_row(manager_id, season, entry),
+        on_conflict="manager_id,season_start_year",
+    ).execute()
     _insert_new("fpl_manager_past_seasons", past, "manager_id,season_name")
     _insert_new("fpl_manager_transfers", transfers,
                 "manager_id,season_start_year,transfer_time,code_in")
@@ -318,13 +460,17 @@ def run(manager_id: int, dry_run: bool = False) -> dict:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Save one linked FPL manager's season")
-    ap.add_argument("--manager-id", type=int, required=True, help="FPL team id")
+    ap = argparse.ArgumentParser(
+        description="Save finished FPL gameweeks: player points and linked managers")
+    ap.add_argument("--manager-id", type=int,
+                    help="Only this FPL team id, and no player points")
     ap.add_argument("--dry-run", action="store_true", help="Fetch, write nothing")
     args = ap.parse_args()
-    result = run(args.manager_id, dry_run=args.dry_run)
-    # Everything that could be saved has been. The exit code is so that a
-    # scheduled run with a gap shows up red.
+    if args.manager_id:
+        result = run(args.manager_id, dry_run=args.dry_run)
+    else:
+        result = run_all(dry_run=args.dry_run)
+    # Everything that could be saved has been. The exit code says there is a gap.
     if result["failed"]:
         sys.exit(1)
 

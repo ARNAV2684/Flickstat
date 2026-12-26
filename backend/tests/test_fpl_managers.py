@@ -63,6 +63,18 @@ class FakeQuery:
         self.filters.append(lambda r: r.get(col) is None)
         return self
 
+    def gt(self, col, val):
+        self.filters.append(lambda r: (r.get(col) or 0) > val)
+        return self
+
+    def order(self, _col):
+        return self
+
+    def range(self, start, end):
+        select = self.op
+        self.op = lambda hits: select(hits)[start:end + 1]
+        return self
+
     def limit(self, _n):
         return self
 
@@ -100,9 +112,14 @@ class FakeQuery:
 class FakeDb:
     def __init__(self):
         self.tables = {"profiles": [{"fpl_manager_id": MANAGER}]}
+        self.rpcs = []
 
     def table(self, name):
         return FakeQuery(self, name)
+
+    def rpc(self, name, params):
+        self.rpcs.append((name, params))
+        return SimpleNamespace(execute=lambda: None)
 
 
 @pytest.fixture
@@ -110,8 +127,11 @@ def world(monkeypatch):
     """A linked manager with GW1-3 settled and GW4 not started."""
     w = SimpleNamespace(
         db=FakeDb(), broken=set(), fetched=[],
+        broken_managers=set(), broken_points=set(), points_fetched=[],
         events=[_event(1), _event(2), _event(3), _event(4, False, False)],
-        entry={"started_event": 1, "current_event": 3, "leagues": {"classic": [
+        entry={"started_event": 1, "current_event": 3, "name": "Test FC",
+               "player_first_name": "Ann", "player_last_name": "Example",
+               "leagues": {"classic": [
             {"id": 1, "league_type": "s", "entry_rank": 9, "entry_last_rank": 9},
             {"id": 2, "league_type": "x", "entry_rank": 4, "entry_last_rank": 5},
         ]}},
@@ -127,11 +147,28 @@ def world(monkeypatch):
             raise FplApiError("boom")
         return _picks()
 
+    def manager(m):
+        if m in w.broken_managers:
+            raise FplApiError("boom")
+        return w.entry
+
+    def live(event):
+        w.points_fetched.append(event)
+        if event in w.broken_points:
+            raise FplApiError("boom")
+        return {"elements": [
+            {"id": 1, "stats": {"minutes": 90, "total_points": 8, "bonus": 3, "bps": 40},
+             "explain": [{"fixture": 7, "stats": [
+                 {"identifier": "minutes", "points": 2, "value": 90}]}]},
+            {"id": 2, "stats": {"minutes": 0, "total_points": 0, "bonus": 0, "bps": 0},
+             "explain": []}]}
+
     monkeypatch.setattr(fm, "supabase", w.db)
+    monkeypatch.setattr(fm, "get_live_gameweek", live)
     monkeypatch.setattr(fm, "get_bootstrap", lambda: {
         "events": w.events,
         "elements": [{"id": i, "code": c} for i, c in CODES.items()]})
-    monkeypatch.setattr(fm, "get_manager", lambda _m: w.entry)
+    monkeypatch.setattr(fm, "get_manager", manager)
     monkeypatch.setattr(fm, "get_manager_history", lambda _m: w.history)
     monkeypatch.setattr(fm, "get_manager_transfers", lambda _m: w.transfers)
     monkeypatch.setattr(fm, "get_picks", picks)
@@ -250,3 +287,107 @@ def test_an_unlinked_manager_is_refused(world):
     with pytest.raises(RuntimeError, match="not linked"):
         fm.run(999)
     assert world.fetched == []
+
+
+def test_names_are_saved_and_follow_a_rename(world):
+    fm.run(MANAGER)
+    row, = world.db.tables["fpl_manager_seasons"]
+    assert (row["team_name"], row["manager_name"], row["started_event"]) == (
+        "Test FC", "Ann Example", 1)
+    world.entry["name"] = "Renamed FC"
+    fm.run(MANAGER)
+    row, = world.db.tables["fpl_manager_seasons"]
+    assert row["team_name"] == "Renamed FC"
+
+
+def test_a_missing_name_is_stored_as_nothing():
+    row = fm.season_row(MANAGER, 2026, {"name": "Test FC"})
+    assert row["manager_name"] is None
+
+
+def test_transfers_wait_for_their_gameweek_to_lock(world):
+    world.transfers.append(world.transfers[0] | {
+        "event": 4, "time": "2026-09-12T10:00:00Z"})
+    fm.run(MANAGER)
+    assert [r["event"] for r in world.db.tables["fpl_manager_transfers"]] == [2]
+
+
+# ─── Everyone at once ───
+
+def _link(w, *managers):
+    w.db.tables["profiles"] += [{"fpl_manager_id": m} for m in managers]
+
+
+def _managers_saved(w):
+    return sorted({r["manager_id"] for r in w.db.tables["fpl_manager_gameweeks"]})
+
+
+def test_player_rows_keep_the_breakdown_and_the_unused():
+    rows = fm.player_rows(2026, 1, {"elements": [
+        {"id": 1, "stats": {"minutes": 90, "total_points": 8, "bonus": 3, "bps": 40},
+         "explain": [{"fixture": 7, "stats": []}]},
+        {"id": 2, "stats": {"minutes": 0, "total_points": 0, "bonus": 0, "bps": 0}},
+    ]}, CODES)
+    assert [(r["fpl_code"], r["points"], r["explain"]) for r in rows] == [
+        (1001, 8, [{"fixture": 7, "stats": []}]), (1002, 0, [])]
+
+
+def test_run_all_covers_every_linked_manager_once(world):
+    _link(world, 777, MANAGER, None)
+    result = fm.run_all()
+    assert _managers_saved(world) == [MANAGER, 777]
+    assert (result["managers"], result["saved"], result["failed"]) == (2, 6, 0)
+    assert world.points_fetched == [1, 2, 3]
+    assert len(world.db.tables["fpl_player_gameweeks"]) == 6
+    assert world.db.rpcs == [("fpl_reconcile_linked_memberships",
+                              {"p_season": 2026, "p_event": 3})]
+
+
+def test_run_all_again_adds_nothing(world):
+    fm.run_all()
+    before = {t: len(rows) for t, rows in world.db.tables.items()}
+    world.points_fetched.clear()
+    world.fetched.clear()
+    fm.run_all()
+    assert (world.points_fetched, world.fetched) == ([], [])
+    assert {t: len(rows) for t, rows in world.db.tables.items()} == before
+
+
+def test_run_all_picks_up_someone_who_linked_since(world):
+    fm.run_all()
+    _link(world, 777)
+    fm.run_all()
+    assert _managers_saved(world) == [MANAGER, 777]
+
+
+def test_one_broken_manager_does_not_stop_the_others(world):
+    _link(world, 111, 999)
+    world.broken_managers = {MANAGER}
+    assert fm.run_all()["failed"] == 1
+    assert _managers_saved(world) == [111, 999]
+
+
+def test_failed_player_points_are_retried_and_do_not_stop_managers(world):
+    world.broken_points = {2}
+    assert fm.run_all()["failed"] == 1
+    assert _managers_saved(world) == [MANAGER]
+    world.broken_points = set()
+    world.points_fetched.clear()
+    assert fm.run_all()["failed"] == 0
+    assert world.points_fetched == [2]
+
+
+def test_run_all_dry_run_writes_nothing(world):
+    assert fm.run_all(dry_run=True)["saved"] == 3
+    assert [t for t, rows in world.db.tables.items() if rows] == ["profiles"]
+    assert world.db.rpcs == []
+
+
+def test_a_gap_ends_with_an_error_code(world, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["fpl_managers"])
+    fm.main()
+    world.broken_points = {4}
+    world.events[3] = _event(4)
+    with pytest.raises(SystemExit) as stop:
+        fm.main()
+    assert stop.value.code == 1
