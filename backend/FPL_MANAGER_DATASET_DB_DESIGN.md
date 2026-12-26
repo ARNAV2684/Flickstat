@@ -172,7 +172,7 @@ Caveats are in §7.
 | DB6 | The ledger stores **failures only**; "done" means the fact row exists | Saves ~266k rows a season and a second source of truth; the missing-set query is a 2.6 ms anti-join |
 | DB7 | A small `fpl_player_deadline` snapshot, taken by one call just after each deadline | Rebuilding "as of the deadline" from the nightly change logs gets late news wrong |
 | DB8 | Season retrofit: `season_start_year smallint`, added with a default that is **dropped in the same migration** | Metadata-only (filenode unchanged, no rewrite); a scraper that forgets the season then fails loudly instead of stamping 2026 forever |
-| DB9 | Narrow types: `smallint` for season, GW, slots and money in tenths; `bigint` ids per house convention; no manager names | Every byte is paid ~1.6M times by year 3; names serve no model in scope |
+| DB9 | Narrow types: `smallint` for season, GW, slots and money in tenths; `bigint` ids per house convention; ~~no manager names~~ (names added in 0174, D19) | Every byte is paid ~1.6M times by year 3 |
 | DB10 | Raw payloads in Storage, not `jsonb` (confirms D12) | Never queried; would sit in every backup and PITR window |
 | DB11 | **No partitioning** yet, with a stated trigger | Largest table is 1.6M rows / 437 MB at year 3; partitioning costs more than it saves below ~10M rows |
 | DB12 | Parquet export uses `COPY` over a direct connection, not PostgREST paging | PostgREST's 8 s limit already killed one pipeline query (0145); paging 800k rows with `OFFSET` is quadratic |
@@ -600,9 +600,15 @@ is finished.
   to an 8-byte boundary, so a `smallint, bigint, smallint, bigint` order wastes
   12 bytes a row. That is small on 1.6M rows but free to avoid. This is why
   the columns in 0151 look out of their "natural" order.
-- **No manager or team names.** `entry/{id}` serves `player_first_name` and
-  `player_last_name`. None of the three model families needs them, and not
-  storing them keeps the D15 notice honest about what is held.
+- **Names: superseded by D19.** This used to say no manager or team names,
+  because no model needs them. The team page does, so 0174 adds `team_name` and
+  `manager_name` to `fpl_manager_seasons`: one row per manager-season, not on
+  the per-gameweek rows. They are the one exception to DB5, updated in place
+  because a manager can change them. A trigger on `profiles` clears
+  `manager_name` once no profile links the team.
+- **`fpl_player_gameweeks`** (0174) is keyed `(season_start_year, event,
+  fpl_code)` and keeps FPL's `explain` as `jsonb`: it is shown on the page as it
+  is, never queried by field.
 
 ### DB10 — Raw payloads stay in Storage (confirms D12)
 

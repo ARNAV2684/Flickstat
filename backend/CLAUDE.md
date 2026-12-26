@@ -919,6 +919,20 @@ player two fixtures in one round, and keying on round would silently drop one.
 `history_past` already carries `element_code`. Individual player failures are tolerated
 and reported, but >5% failing raises rather than looking like a thin success.
 
+**MANAGER HISTORY — RUN BY HAND, ONCE PER GAMEWEEK** (0151, 0174).
+`python -m scrapers.fpl_managers` saves every settled gameweek not saved yet, for
+every manager linked in `profiles`: squads, transfers, mini-league ranks, team name
+and manager name, plus every player's points (`fpl_player_gameweeks`). `/fantasy/team`
+reads finished gameweeks from here, so it works while FPL is down. No workflow runs it.
+
+- **Run it before the next deadline**, from about a day after the last match. Later
+  still works, but that gameweek's mini-league ranks are then lost for good.
+- Rows are written once. The two names are the only values it updates.
+- **The manager name is personal data.** It lives only in `fpl_manager_seasons`, never
+  in `profiles` (which anyone can read), and a trigger clears it once no profile links
+  that team. Don't add it to any table or function the public can read.
+- Needs `PL_BASE_URL`, like everything on the `fantasy` package. `--dry-run` writes nothing.
+
 **FIXTURE BRIDGE (resolver phase 3).** `match_external_ids(provider='fpl',
 external_id=fixture_id)` links all 380 FPL fixtures to canonical matches. Without it FPL
 is a parallel silo -- this is what lets a player's gameweek points sit beside his shot

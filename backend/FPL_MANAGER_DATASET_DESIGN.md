@@ -273,6 +273,9 @@ tracking rule that retires inactive managers.
 | D15 | Notice at link time + privacy-policy entry; no opt-out yet | notice + opt-out; none | Q14. The account linkage is what makes this personal data. |
 | D16 | Linked users: league membership + rank/gap per GW; no rivals' squads | rivals' squads; nothing | Q15. Zero extra requests; bounded population. |
 | D17 | Tracked managers are never dropped; each season adds a fresh top + random draw (provisional) | fresh cohort each season; same cohort only | Q16. Maximises longitudinal data. Cost: unbounded budget growth, so sharding is needed by 2027/28. |
+| D18 | **Supersedes D6 and D7.** Deleting a FlickStat account deletes that manager's saved FPL rows too, unless another profile links the same team (2026-12-26) | keep the rows without the link | The privacy policy promises to delete an account "and its data entirely", and an FPL id alone still leads to the manager's public name. Nothing automates this yet: requests come by email. |
+| D19 | Team name (per season) and manager name are now stored. The manager name is private and is cleared once no profile links the team (2026-12-26) | read both from FPL each time | The team page must work when FPL is down, and it shows both. The privacy policy says so. |
+| D20 | `scrapers/fpl_managers.py` is run by hand once per gameweek, for linked managers only, and also saves every player's points (2026-12-26) | nightly or every-five-minutes job | The page reads finished gameweeks from our tables; the current one stays on the FPL API. |
 
 ---
 

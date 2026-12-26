@@ -137,6 +137,28 @@ Text sizes are fixed too:
 - **Category chips** (All passes / All shots / Progressive …): **label 12px,
   count 10px.**
 
+## Fantasy team page — where a gameweek comes from
+
+`/fantasy/team` has to keep working when FPL is down, so finished gameweeks are
+read from our own tables and only the rest from the FPL API.
+
+- **Saved gameweek:** `lib/queries/fpl-saved.ts`, our tables only. They are
+  filled by `backend/scrapers/fpl_managers.py`, run by hand once per gameweek.
+- **Current gameweek, or one not saved yet:** the FPL API, through `lib/fpl`.
+- **FPL not answering:** the newest saved gameweek, with `FplSquad.awaiting`
+  naming the missing one. Nothing saved: the `unavailable` notice.
+
+`assemble()` in `lib/queries/fpl-team.ts` makes that choice. Add a new
+team-page read there, for both sources. Three rules:
+
+- **The `get_my_fpl_*` functions take no manager id.** The database finds the
+  team from the session. Call them with the session client and never cache them
+  across requests.
+- **Work out the current gameweek from the deadlines**, as `getSavedGameweeks`
+  does. The stored flag is copied nightly and is wrong for hours after a deadline.
+- **Pass `budgetMs` to a `lib/fpl` call when there is something else to show.**
+  Without it, an FPL that never replies holds the page for about 25 seconds.
+
 ## Database map — `db-schema.html`
 
 `db-schema.html` in the project root shows every table and view: columns, keys,
