@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlickStat database map</title>
+<!--
+  Every table, view and materialized view in the database, on one canvas.
+  Open this file in a browser; it needs no server and no build.
+
+  Refresh it after any migration that adds, drops or alters a table:
+      node supabase/scripts/update-db-schema.mjs
+  That rewrites the "schema-data" block. Then give each new table a line in the
+  "schema-areas" block, which is written by hand.
+
+  THE REPO IS PUBLIC. Keep row data, exact row counts and access rules out.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Geist+Mono:wght@400..700&family=Space+Grotesk:wght@600..700&display=swap">
+<script>
+  // Before first paint, so the page never flashes the wrong theme.
+  try { document.documentElement.dataset.theme = localStorage.getItem('fs-db-map.theme') || '' } catch {}
+  if (!document.documentElement.dataset.theme) {
+    document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+</script>
+<style>
+/* Tokens copied from frontend/app/globals.css, under the same names. If a value
+   changes there, change it here. Greys and oranges only from the two scales. */
+:root {
+  --greys-200: #e6e6e6; --greys-300: #d3d3d3; --greys-400: #a3a3a3; --greys-500: #727272;
+  --greys-600: #535353; --greys-700: #474747; --greys-800: #272727; --greys-900: #1a1a1a; --greys-950: #0b0b0b;
+  --orange-400: #ff7664; --orange-500: #ff4f38; --orange-700: #c8230d;
+  --shot-saved: #4A90D9;
+  --radius-card: 12px; --radius-badge: 8px; --radius-pill: 999px;
+  --display: "Space Grotesk", system-ui, sans-serif;
+  --body: "DM Sans", system-ui, sans-serif;
+  --data: "Geist Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+}
+:root {
+  color-scheme: light;
+  --bg-primary: #FAF8F5; --bg-card: #FFFFFF; --bg-elevated: #EDEAE3;
+  --text-primary: #17151A; --text-secondary: #6B6875;
+  --ink-rgb: 23, 21, 26;
+  --accent-text: var(--orange-700); --edge: var(--greys-400);
+  --lift: 0 12px 32px rgba(23, 21, 26, .14);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-primary: var(--greys-900); --bg-card: var(--greys-800); --bg-elevated: var(--greys-700);
+  --text-primary: #FFFFFF; --text-secondary: #A0A0B8;
+  --ink-rgb: 255, 255, 255;
+  --accent-text: var(--orange-400); --edge: var(--greys-600);
+  --lift: 0 12px 32px rgba(0, 0, 0, .5);
+}
+:root { --hairline: rgba(var(--ink-rgb), .1); --wash: rgba(var(--ink-rgb), .05); }
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; overflow: hidden; background: var(--bg-primary); color: var(--text-primary);
+  font: 400 14px/20px var(--body); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--orange-500); outline-offset: 2px; }
+.eyebrow { font: 600 10px/14px var(--data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-secondary); }
+
+/* ---------- header ---------- */
+header { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px;
+  background: var(--bg-card); border-bottom: 1px solid var(--hairline); }
+h1 { margin: 0; font: 700 18px/24px var(--display); letter-spacing: -.02em; white-space: nowrap; }
+.flows { display: flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--wash); }
+.flows button { border: 0; background: none; padding: 5px 12px; border-radius: var(--radius-pill); font: 600 12px/16px var(--body);
+  color: var(--text-secondary); white-space: nowrap; }
+.flows button:hover { color: var(--text-primary); }
+.flows button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-card); }
+.flows .n { margin-left: 5px; font: 500 12px/16px var(--data); font-variant-numeric: tabular-nums; }
+.search { position: relative; flex: 1 1 280px; max-width: 460px; }
+.search input { width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--radius-badge);
+  background: var(--bg-primary); }
+.search input::placeholder { color: var(--text-secondary); opacity: 1; }
+.search input:focus { outline: none; border-color: var(--orange-500); }
+#results { position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-height: min(440px, 60vh); overflow: auto; padding: 4px;
+  background: var(--bg-card); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--lift); }
+#results p { margin: 0; padding: 8px 10px; font-size: 12px; line-height: 18px; color: var(--text-secondary); }
+#results button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--radius-badge); background: none; text-align: left; }
+#results button.act, #results button:hover { background: var(--wash); }
+#results b { font: 600 12px/18px var(--data); }
+#results span { display: block; font-size: 12px; line-height: 18px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.btn { height: 32px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--radius-badge); background: var(--bg-card);
+  font: 600 12px/16px var(--body); white-space: nowrap; }
+.btn:hover { background: var(--wash); }
+.btn[aria-pressed="true"] { border-color: var(--orange-500); color: var(--accent-text); }
+.icon { width: 32px; padding: 0; display: grid; place-items: center; }
+
+/* ---------- canvas ---------- */
+#viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+#viewport.panning { cursor: grabbing; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#world.glide { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+#edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.plate { position: absolute; border: 1px solid var(--hairline); border-radius: 20px; background: rgba(var(--ink-rgb), .025); }
+.plate button { position: absolute; left: 4px; bottom: calc(100% + 6px); padding: 0; border: 0; background: none; white-space: nowrap;
+  font-family: var(--display); font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
+.plate button:hover { color: var(--accent-text); }
+.plate.unplaced { border: 2px dashed var(--orange-500); }
+
+/* Row, header and footer heights are also constants in the script (HEAD, ROW, MORE). */
+.tbl { position: absolute; width: 300px; overflow: hidden; background: var(--bg-card); border: 1px solid var(--hairline); border-radius: var(--radius-card);
+  transition: opacity .15s; }
+.tbl.view { border-style: dashed; border-color: rgba(var(--ink-rgb), .32); }
+.th { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--hairline);
+  background: var(--wash); text-align: left; cursor: move; }
+.th b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/18px var(--data); letter-spacing: -.02em; }
+.th span { flex: none; font: 500 12px/16px var(--data); color: var(--text-secondary); }
+.row { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 12px 0 8px; font: 400 12px/16px var(--data); cursor: pointer; }
+.row:hover { background: var(--wash); }
+.row i { flex: none; width: 20px; font: 700 10px/14px var(--data); font-style: normal; color: var(--text-secondary); }
+.row i.PK { color: var(--text-primary); }
+.row i.FK { color: var(--accent-text); }
+.row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.row span { flex: none; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+/* Zoomed out, rows are too small to read, so each table shows just its name. */
+.big { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 8px; background: var(--bg-card);
+  text-align: center; font: 600 40px/1.08 var(--data); letter-spacing: -.04em; pointer-events: none; }
+#world.far .big { display: flex; }
+.far .tbl.hit .big { background: color-mix(in srgb, var(--orange-500) 16%, var(--bg-card)); }
+.far .tbl.hit { border-width: 4px; }
+.more { display: block; width: 100%; height: 28px; padding: 0 12px 0 34px; border: 0; background: none; text-align: left;
+  font: 600 12px/16px var(--body); color: var(--text-secondary); }
+.more:hover { color: var(--accent-text); }
+
+#world.focus .tbl { opacity: .2; }
+#world.focus .tbl.lit { opacity: 1; }
+.tbl.hit { border: 1px solid var(--orange-500); }
+.tbl.picked { border: 1px solid var(--orange-500); box-shadow: 0 0 0 2px var(--orange-500), var(--lift); }
+.row.linked { background: color-mix(in srgb, var(--orange-500) 16%, transparent); }
+.row.same { background: color-mix(in srgb, var(--shot-saved) 24%, transparent); }
+.row.picked, .row.picked:hover { background: var(--orange-500); color: var(--greys-950); }
+.row.picked i, .row.picked span { color: var(--greys-950); }
+
+path { fill: none; stroke: var(--edge); stroke-width: 1.5; opacity: .55; }
+path.reads { stroke-dasharray: 5 5; }
+#world.focus path { opacity: .06; }
+#world.focus path.hot { opacity: 1; stroke: var(--orange-500); stroke-width: 2.5; }
+marker path { stroke: none; fill: context-stroke; opacity: 1 !important; }
+
+/* ---------- on top of the canvas ---------- */
+#legend { position: absolute; left: 16px; bottom: 16px; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px 16px; max-width: calc(100% - 140px);
+  padding: 8px 12px; background: var(--bg-card); border: 1px solid var(--hairline); border-radius: var(--radius-badge);
+  font-size: 12px; line-height: 18px; color: var(--text-secondary); pointer-events: none; }
+#legend b { font: 700 10px/14px var(--data); color: var(--text-primary); margin-right: 4px; }
+#legend u { display: inline-block; width: 22px; margin-right: 6px; border-top: 2px solid var(--greys-500); vertical-align: 4px; text-decoration: none; }
+#legend u.d { border-top-style: dashed; }
+#legend s { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -2px;
+  background: color-mix(in srgb, var(--shot-saved) 40%, transparent); }
+#zoom { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: flex; gap: 6px; }
+#card { position: absolute; top: 16px; right: 16px; z-index: 4; width: 360px; max-width: calc(100% - 32px); max-height: calc(100% - 80px); overflow: auto;
+  padding: 16px; background: var(--bg-card); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--lift);
+  user-select: text; cursor: auto; touch-action: auto; overflow-wrap: anywhere; }
+#card .close { float: right; margin: -4px -4px 0 8px; font-size: 18px; }
+#card h2 { margin: 4px 0 8px; font: 600 16px/22px var(--data); letter-spacing: -.02em; }
+#card p { margin: 0 0 10px; }
+#card .quiet { font-size: 12px; line-height: 18px; color: var(--text-secondary); }
+#card h3 { margin: 18px 0 4px; font: 600 12px/16px var(--body); }
+#card dl { display: grid; grid-template-columns: 88px 1fr; gap: 4px 12px; margin: 12px 0 0; font-size: 12px; line-height: 18px; }
+#card dt { color: var(--text-secondary); }
+#card dd { margin: 0; font-family: var(--data); }
+#card ul { list-style: none; padding: 0; }
+#card ul { margin: 0 -8px; }
+#card li button { width: 100%; padding: 4px 8px; border: 0; border-radius: var(--radius-badge); background: none; text-align: left;
+  font: 400 12px/18px var(--data); }
+#card li button:hover { background: var(--wash); }
+#card li span { display: block; color: var(--text-secondary); font-family: var(--body); }
+[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  .search { order: 3; flex-basis: 100%; max-width: none; }
+  .flows { order: 4; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #legend { display: none; }
+  #card { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-width: none; max-height: 55%; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>FlickStat database</h1>
+  <div class="flows" id="flows" role="group" aria-label="Part of the database"></div>
+  <div class="search">
+    <input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Find a table or column"
+      placeholder="Find tables by name or columns, e.g. player minutes">
+    <div id="results" hidden></div>
+  </div>
+  <div class="tools">
+    <button class="btn" id="allCols" aria-pressed="false">All columns</button>
+    <button class="btn" id="fit" title="Fit everything on screen (F)">Fit</button>
+    <button class="btn" id="reset" title="Put moved tables back and collapse opened ones">Reset layout</button>
+    <button class="btn icon" id="theme" aria-label="Switch between light and dark">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" style="fill:currentColor;stroke:none;opacity:1"/></svg>
+    </button>
+  </div>
+</header>
+<div id="viewport">
+  <div id="world">
+    <div id="plates"></div>
+    <svg id="edges" aria-hidden="true">
+      <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z"/></marker></defs>
+      <g id="paths"></g>
+    </svg>
+    <div id="tables"></div>
+  </div>
+  <div id="legend"></div>
+  <div id="zoom">
+    <button class="btn icon" id="zoomOut" aria-label="Zoom out">−</button>
+    <button class="btn icon" id="zoomIn" aria-label="Zoom in">+</button>
+  </div>
+  <aside id="card" aria-live="polite" hidden></aside>
+</div>
+
+<!-- WRITTEN BY HAND. Which area each table sits in, in reading order, and what it is for.
+     One line per table. A table missing from here is drawn under "Not placed yet". -->
+<script type="application/json" id="schema-areas">
+[
+  {"flow": "Clubs", "label": "Clubs, players and matches", "tables": {
+    "competitions": "The competitions we cover, with the flags that switch hub sections on.",
+    "seasons": "The seasons of each competition, and which one is current.",
+    "team_competition_seasons": "Which clubs played in which competition and season.",
+    "matches": "The one record of each club match. Provider match ids map to it through match_external_ids.",
+    "teams": "The one record of each club: name, badge and colours.",
+    "players": "The one record of each club player: identity, bio, photos and current club.",
+    "match_external_ids": "Maps each provider's match id to our match.",
+    "team_external_ids": "Maps each provider's team id to our club.",
+    "player_external_ids": "Maps each provider's player id to our player.",
+    "player_aliases": "Other spellings of a player's name, used when matching providers.",
+    "club_match_dates": "The date each match was actually played. Read this instead of matches.match_date."
+  }},
+  {"flow": "Clubs", "label": "Club stats we work out", "tables": {
+    "club_shots": "Every club shot, from Understat or the BSD fallback, in one shape. Read this, not the raw shot tables.",
+    "club_match_zones": "Actions in nine pitch zones per match and side, split by half and game state.",
+    "club_match_flanks": "How each side got into the final third in a match, by channel.",
+    "club_player_season_actions": "Progressive passes, progressive carries, tackles won and interceptions per player and season.",
+    "percentile_floor_cache": "The minimum minutes a player needs before we rank them, per competition and season.",
+    "team_analytics_cache": "Ready-made JSON for a club's analytics page.",
+    "mv_player_season_totals": "Season totals per player. Read this instead of the raw Understat profiles.",
+    "mv_player_radar": "Per-90 stats and percentiles per player and season, behind the radar chart.",
+    "mv_player_role_radar": "The radar rates ranked again within a player's detailed role.",
+    "mv_team_press_height": "How high up the pitch each club wins the ball, with its rank.",
+    "mv_team_foul_data": "How often and how high up the pitch each club fouls.",
+    "v_display_matches": "Matches limited to the season each competition is showing.",
+    "v_display_us_profiles": "Understat-shaped player totals limited to the season on display.",
+    "v_display_ws_profiles": "WhoScored player profiles limited to the season on display."
+  }},
+  {"flow": "Clubs", "label": "WhoScored, raw", "tables": {
+    "raw_whoscored_matches": "WhoScored's list of club matches.",
+    "raw_whoscored_events_players": "Every on-ball event in every club match. The largest table we have.",
+    "raw_whoscored_lineups": "Who started and who came on, with formation and shirt number.",
+    "raw_whoscored_player_profiles": "Player bio, season stats, strengths and playing style from WhoScored."
+  }},
+  {"flow": "Clubs", "label": "Understat, raw", "tables": {
+    "raw_understat_matches": "Understat's list of club matches.",
+    "raw_understat_shots_players": "Understat's shots with xG. Read them through club_shots.",
+    "raw_understat_player_profiles": "Understat's season totals per player, including xG chain and buildup."
+  }},
+  {"flow": "Clubs", "label": "Bios and photos, raw", "tables": {
+    "raw_transfermarkt_players": "Player bio, market value and contract. The main source for player identity.",
+    "raw_transfermarkt_teams": "Clubs per competition and season from Transfermarkt.",
+    "raw_thesportsdb_players": "Player photos and cutouts before we store our own copies.",
+    "raw_thesportsdb_teams": "Club badges, logos and colours before we store our own copies."
+  }},
+  {"flow": "Clubs", "label": "BSD leagues, raw", "tables": {
+    "raw_bsd_league_matches": "BSD's league matches, used when Understat has no shots.",
+    "raw_bsd_league_shots": "BSD's league shots exactly as sent. Read them through club_shots.",
+    "raw_bsd_league_players": "BSD's league players, mapped to ours through player_external_ids."
+  }},
+  {"flow": "Clubs", "label": "Champions League archive, raw", "tables": {
+    "raw_bsd_matches": "Champions League matches from BSD. Archive, separate from the league tables.",
+    "raw_bsd_teams": "Clubs in the Champions League archive.",
+    "raw_bsd_players": "Players in the Champions League archive.",
+    "raw_bsd_lineups": "Lineups in the Champions League archive.",
+    "raw_bsd_player_stats": "Per-match player stats in the Champions League archive.",
+    "raw_bsd_shots": "Shots in the Champions League archive.",
+    "raw_bsd_incidents": "Goals, cards and substitutions in the Champions League archive."
+  }},
+  {"flow": "Clubs", "label": "Club videos", "tables": {
+    "media_channels": "The YouTube channels we pull club videos from.",
+    "trending_media": "Club videos, each with its channel, category and match.",
+    "media_teams": "Which clubs a video is about.",
+    "media_players": "Which players a video is about.",
+    "media_ingest_log": "What happened to each video we tried to import, and why."
+  }},
+  {"flow": "Fantasy", "label": "FPL today, raw", "tables": {
+    "raw_fpl_elements": "Every FPL player as they are now. One row each, overwritten on every run.",
+    "raw_fpl_teams": "The Premier League clubs as FPL describes them, with strength ratings.",
+    "raw_fpl_events": "Gameweeks and their deadlines, per season.",
+    "raw_fpl_fixtures": "FPL fixtures with both difficulty ratings, per season.",
+    "raw_fpl_element_types": "What position 1, 2, 3 and 4 mean, with squad limits.",
+    "raw_fpl_chips": "Which chips exist and the gameweeks they can be played in.",
+    "raw_fpl_phases": "FPL's monthly ranking windows.",
+    "raw_fpl_element_history": "FPL points and stats per player per fixture.",
+    "raw_fpl_element_history_past": "Season totals per player for earlier FPL seasons."
+  }},
+  {"flow": "Fantasy", "label": "FPL over time", "tables": {
+    "fpl_price_changes": "One row each time a player's price moved. Append only.",
+    "fpl_status_changes": "One row each time a player's injury status or news changed. Append only.",
+    "fpl_player_daily": "Ownership, form, price and transfers per player per day.",
+    "fpl_game_daily": "Total FPL managers per day, needed to turn ownership into counts.",
+    "fpl_player_deadline": "Each player as managers saw them at a gameweek's deadline."
+  }},
+  {"flow": "Fantasy", "label": "FPL managers", "tables": {
+    "fpl_manager_gameweeks": "One manager's gameweek: squad, captain, chip, points and rank.",
+    "fpl_manager_transfers": "Every transfer a tracked manager made.",
+    "fpl_manager_seasons": "The gameweek a manager started in, per season.",
+    "fpl_manager_past_seasons": "A manager's final points and rank in earlier seasons.",
+    "fpl_manager_memberships": "Why we track a manager: linked account, top ranked or random sample, and for how long.",
+    "fpl_manager_league_standings": "Mini-league rank per gameweek, for linked managers only.",
+    "fpl_ingest_runs": "One row per run of the manager import.",
+    "fpl_ingest_failures": "Manager gameweeks that failed to import and need another try."
+  }},
+  {"flow": "Accounts", "label": "Accounts", "tables": {
+    "profiles": "Public profile of each signed-up user: name, favourites and linked FPL team.",
+    "search_recents": "A user's latest search picks.",
+    "fpl_watchlist": "FPL players a user has starred."
+  }},
+  {"flow": "Accounts", "label": "Prediction game", "tables": {
+    "pg_match_windows": "When predictions open and close for each World Cup match.",
+    "pg_entries": "One user's prediction for one match, and its score.",
+    "pg_items": "The parts of a prediction (possession, formation and so on), each scored alone.",
+    "pg_actuals": "What really happened, used to score predictions.",
+    "pg_leaderboard": "Total points per user.",
+    "pg_match_rounds": "Which tournament round each match belongs to."
+  }},
+  {"flow": "World Cup", "label": "World Cup core", "tables": {
+    "wc_groups": "The twelve groups.",
+    "wc_teams": "The one record of each nation: name, code, badge and colours.",
+    "wc_matches": "All 104 matches, including which match a knockout winner goes into.",
+    "wc_players": "The one record of each World Cup player, legends included.",
+    "wc_group_standings": "The group tables, stored rather than worked out on read.",
+    "wc_team_external_ids": "Maps each provider's team id to our nation.",
+    "wc_match_external_ids": "Maps each provider's match id to our World Cup match.",
+    "wc_player_external_ids": "Maps each provider's player id to our World Cup player.",
+    "wc_player_aliases": "Other spellings of a World Cup player's name.",
+    "wc_team_history": "Each nation's record at earlier World Cups.",
+    "wc_player_history": "Each legend's record at earlier World Cups.",
+    "wc_player_honours": "Trophies won by each legend.",
+    "wc_team_analytics_cache": "Ready-made JSON for a nation's analytics page.",
+    "mv_wc_player_radar": "Stats and percentiles per player, behind the World Cup radar and grades."
+  }},
+  {"flow": "World Cup", "label": "World Cup live", "tables": {
+    "wc_live_snapshots": "Latest live score, stats and momentum for each match.",
+    "wc_live_events": "Goals, cards and substitutions as they happened.",
+    "wc_live_ball": "Latest ball position for each match. Overwritten, no history.",
+    "wc_odds_snapshots": "Latest odds for each match, for display only.",
+    "wc_webhook_events": "Every live update BSD sent us, as received."
+  }},
+  {"flow": "World Cup", "label": "World Cup sources, raw", "tables": {
+    "wc_raw_whoscored_matches": "WhoScored's list of World Cup matches.",
+    "wc_raw_whoscored_events_players": "Every on-ball event in every World Cup match.",
+    "wc_raw_whoscored_lineups": "World Cup lineups from WhoScored.",
+    "wc_raw_whoscored_player_profiles": "World Cup players' club-season form from WhoScored.",
+    "wc_raw_bsd_matches": "World Cup matches from BSD.",
+    "wc_raw_bsd_shots": "World Cup shots with xG from BSD.",
+    "wc_raw_bsd_player_stats": "Per-match player stats from BSD.",
+    "wc_raw_bsd_lineups": "World Cup lineups from BSD.",
+    "wc_raw_bsd_squads": "National player pools from BSD, used to match players before kickoff.",
+    "wc_raw_transfermarkt_teams": "The nations as Transfermarkt lists them.",
+    "wc_raw_transfermarkt_players": "Player bio, caps and trophies from Transfermarkt.",
+    "wc_raw_transfermarkt_squad": "The final squads. Decides who becomes a wc_players row.",
+    "wc_raw_thesportsdb_teams": "Nation badges and colours before we store our own copies.",
+    "wc_raw_thesportsdb_players": "World Cup player photos before we store our own copies."
+  }},
+  {"flow": "World Cup", "label": "World Cup videos", "tables": {
+    "wc_media_channels": "The YouTube channels we pull World Cup videos from.",
+    "wc_trending_media": "World Cup videos, each with its channel, category and match.",
+    "wc_media_teams": "Which nations a video is about.",
+    "wc_media_ingest_log": "What happened to each video we tried to import, and why."
+  }},
+  {"flow": "Clubs", "label": "Leftovers", "tables": {
+    "_snap_0159_floors": "Copy of percentile_floor_cache that looks like a backup from migration 0159. Nothing in the repo uses it.",
+    "_snap_0159_radar": "Copy of mv_player_radar that looks like a backup from migration 0159. Nothing in the repo uses it."
+  }}
+]
+</script>
+
+<!-- WRITTEN BY supabase/scripts/update-db-schema.mjs. Do not edit by hand. -->
+<script type="application/json" id="schema-data">
+{"readAt":"2026-12-26",
+"enums":{"wc_finish_enum":["Winner","Runner-up","Third","Fourth","Semi-final","Quarter-final","Round of 16","Round of 32","Group stage"]},
+"tables":[
+{"name":"_snap_0159_floors","columns":[{"name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"name":"floor_minutes","type":"integer"},{"name":"computed_at","type":"timestamp with time zone"}]},
+{"name":"_snap_0159_radar","size":"under 1K","columns":[{"name":"lens_player_id","type":"uuid"},{"name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"name":"pos_cat","type":"text"},{"name":"minutes","type":"integer"},{"name":"goals_p90","type":"numeric"},{"name":"assists_p90","type":"numeric"},{"name":"npxg_p90","type":"numeric"},{"name":"xa_p90","type":"numeric"},{"name":"key_passes_p90","type":"numeric"},{"name":"xg_chain_p90","type":"numeric"},{"name":"xg_buildup_p90","type":"numeric"},{"name":"shots_p90","type":"numeric"},{"name":"take_ons_p90","type":"numeric"},{"name":"passes_p90","type":"numeric"},{"name":"pass_accuracy","type":"numeric"},{"name":"prog_passes_p90","type":"numeric"},{"name":"tackles_p90","type":"numeric"},{"name":"aerials_p90","type":"numeric"},{"name":"clearances_p90","type":"numeric"},{"name":"interceptions_p90","type":"numeric"},{"name":"recoveries_p90","type":"numeric"},{"name":"saves_p90","type":"numeric"},{"name":"sweeper_p90","type":"numeric"},{"name":"claims_p90","type":"numeric"},{"name":"full_pct_goals","type":"numeric"},{"name":"full_pct_assists","type":"numeric"},{"name":"full_pct_key_passes","type":"numeric"},{"name":"full_pct_prog_passes","type":"numeric"},{"name":"full_pct_shots","type":"numeric"},{"name":"full_pct_tackles","type":"numeric"},{"name":"full_pct_interceptions","type":"numeric"},{"name":"full_pct_recoveries","type":"numeric"},{"name":"pos_pct_goals","type":"numeric(5,1)"},{"name":"pos_pct_npxg","type":"numeric(5,1)"},{"name":"pos_pct_assists","type":"numeric(5,1)"},{"name":"pos_pct_xa","type":"numeric(5,1)"},{"name":"pos_pct_key_passes","type":"numeric(5,1)"},{"name":"pos_pct_xg_chain","type":"numeric(5,1)"},{"name":"pos_pct_xg_buildup","type":"numeric(5,1)"},{"name":"pos_pct_shots","type":"numeric(5,1)"},{"name":"pos_pct_take_ons","type":"numeric(5,1)"},{"name":"pos_pct_passes","type":"numeric(5,1)"},{"name":"pos_pct_pass_accuracy","type":"numeric(5,1)"},{"name":"pos_pct_prog_passes","type":"numeric(5,1)"},{"name":"pos_pct_tackles","type":"numeric(5,1)"},{"name":"pos_pct_aerials","type":"numeric(5,1)"},{"name":"pos_pct_clearances","type":"numeric(5,1)"},{"name":"pos_pct_interceptions","type":"numeric(5,1)"},{"name":"pos_pct_recoveries","type":"numeric(5,1)"},{"name":"pos_pct_saves","type":"numeric(5,1)"},{"name":"pos_pct_sweeper","type":"numeric(5,1)"},{"name":"pos_pct_claims","type":"numeric(5,1)"},{"name":"euro_pct_goals","type":"numeric(5,1)"},{"name":"euro_pct_npxg","type":"numeric(5,1)"},{"name":"euro_pct_assists","type":"numeric(5,1)"},{"name":"euro_pct_xa","type":"numeric(5,1)"},{"name":"euro_pct_key_passes","type":"numeric(5,1)"},{"name":"euro_pct_xg_chain","type":"numeric(5,1)"},{"name":"euro_pct_xg_buildup","type":"numeric(5,1)"},{"name":"euro_pct_shots","type":"numeric(5,1)"},{"name":"euro_pct_take_ons","type":"numeric(5,1)"},{"name":"euro_pct_passes","type":"numeric(5,1)"},{"name":"euro_pct_pass_accuracy","type":"numeric(5,1)"},{"name":"euro_pct_prog_passes","type":"numeric(5,1)"},{"name":"euro_pct_tackles","type":"numeric(5,1)"},{"name":"euro_pct_aerials","type":"numeric(5,1)"},{"name":"euro_pct_clearances","type":"numeric(5,1)"},{"name":"euro_pct_interceptions","type":"numeric(5,1)"},{"name":"euro_pct_recoveries","type":"numeric(5,1)"},{"name":"euro_pct_saves","type":"numeric(5,1)"},{"name":"euro_pct_sweeper","type":"numeric(5,1)"},{"name":"euro_pct_claims","type":"numeric(5,1)"}]},
+{"name":"club_match_dates","kind":"view","comment":"Play date per canonical match: WhoScored's, else matches.match_date (stale for rescheduled fixtures). Read through SECURITY DEFINER functions only.","reads":["match_external_ids","matches","raw_whoscored_matches"],"columns":[{"name":"lens_match_id","type":"uuid"},{"name":"match_date","type":"date"}]},
+{"name":"club_match_flanks","size":"1K+","pk":["lens_match_id","team_name_ws","channel"],"checks":["CHECK ((channel = ANY (ARRAY['left'::text, 'centre'::text, 'right'::text, 'won_high'::text, 'none'::text])))","CHECK ((side = ANY (ARRAY['home'::text, 'away'::text])))"],"fks":[{"cols":["lens_match_id"],"table":"matches","refCols":["lens_match_id"],"onDelete":"cascade"}],"columns":[{"name":"lens_match_id","notNull":true,"type":"uuid"},{"name":"team_name_ws","notNull":true,"type":"text"},{"name":"side","notNull":true,"type":"text"},{"name":"lens_team_id","type":"uuid"},{"name":"channel","notNull":true,"type":"text"},{"default":"0","name":"attacks","notNull":true,"type":"integer"},{"default":"0","name":"by_pass","notNull":true,"type":"integer"},{"default":"0","name":"by_carry","notNull":true,"type":"integer"},{"default":"0","name":"op_shots","notNull":true,"type":"integer"},{"default":"0","name":"op_xg","notNull":true,"type":"numeric"},{"default":"now()","name":"refreshed_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"club_match_zones","size":"10K+","pk":["lens_match_id","team_name_ws","third","lane","half","state"],"checks":["CHECK ((half = ANY (ARRAY[1, 2])))","CHECK (((lane >= 0) AND (lane \u003c= 2)))","CHECK ((side = ANY (ARRAY['home'::text, 'away'::text])))","CHECK ((state = ANY (ARRAY['level'::text, 'ahead'::text, 'behind'::text])))","CHECK (((third >= 0) AND (third \u003c= 2)))"],"fks":[{"cols":["lens_match_id"],"table":"matches","refCols":["lens_match_id"],"onDelete":"cascade"}],"columns":[{"name":"lens_match_id","notNull":true,"type":"uuid"},{"name":"team_name_ws","notNull":true,"type":"text"},{"name":"side","notNull":true,"type":"text"},{"name":"lens_team_id","type":"uuid"},{"name":"third","notNull":true,"type":"smallint"},{"name":"lane","notNull":true,"type":"smallint"},{"name":"half","notNull":true,"type":"smallint"},{"name":"state","notNull":true,"type":"text"},{"default":"0","name":"on_ball","notNull":true,"type":"integer"},{"default":"0","name":"defensive","notNull":true,"type":"integer"},{"default":"now()","name":"refreshed_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"club_player_season_actions","size":"under 1K","pk":["player_id_ws","competition_code","season_start_year"],"columns":[{"name":"player_id_ws","notNull":true,"type":"text"},{"name":"competition_code","notNull":true,"type":"text"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"default":"0","name":"prog_passes","notNull":true,"type":"integer"},{"default":"0","name":"prog_carries","notNull":true,"type":"integer"},{"default":"0","name":"tackles_won","notNull":true,"type":"integer"},{"default":"0","name":"interceptions","notNull":true,"type":"integer"},{"default":"now()","name":"refreshed_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"club_shots","kind":"view","comment":"Shots from Understat and BSD in Understat's column shape, keyed on lens ids. BSD rows appear only for matches with no Understat shots. Read through SECURITY DEFINER functions only. See docs/BSD_SHOTS_FALLBACK_PLAN.md.","reads":["match_external_ids","player_external_ids","raw_bsd_league_players","raw_bsd_league_shots","raw_understat_shots_players"],"columns":[{"name":"shot_id","type":"text"},{"comment":"'understat' or 'bsd'. The two use different xG models; the shot map labels BSD matches.","name":"source","type":"text"},{"name":"lens_match_id","type":"uuid"},{"name":"lens_player_id","type":"uuid"},{"name":"provider_player_id","type":"text"},{"name":"provider_player_name","type":"text"},{"name":"assist_lens_player_id","type":"uuid"},{"name":"minute","type":"integer"},{"name":"x","type":"double precision"},{"name":"y","type":"double precision"},{"name":"xg","type":"double precision"},{"name":"result","type":"text"},{"name":"situation","type":"text"},{"name":"shot_type","type":"text"},{"name":"last_action","type":"text"},{"name":"side","type":"text"},{"name":"is_own_goal","type":"boolean"},{"comment":"Legacy Understat id, null for BSD rows. Exists so readers can move to lens_match_id one at a time.","name":"match_id_us","type":"text"},{"name":"player_id_us","type":"text"},{"comment":"Legacy raw Understat assister id, null for BSD rows. get_player_shots(uuid) still returns it; use assist_lens_player_id otherwise.","name":"assisted_by_id_us","type":"text"}]},
+{"name":"competitions","size":"under 1K","comment":"One row per competition Flickstat covers. Feature flags drive which sections the league hub renders.","pk":["competition_id"],"uniques":[["code"],["slug"]],"checks":["CHECK ((kind = ANY (ARRAY['domestic_league'::text, 'continental_club'::text, 'international'::text])))"],"columns":[{"default":"gen_random_uuid()","name":"competition_id","notNull":true,"type":"uuid"},{"name":"code","notNull":true,"type":"text"},{"name":"name","notNull":true,"type":"text"},{"name":"short_name","type":"text"},{"name":"country","type":"text"},{"name":"tier","type":"smallint"},{"name":"kind","notNull":true,"type":"text"},{"default":"true","name":"has_standings","notNull":true,"type":"boolean"},{"default":"false","name":"has_knockout","notNull":true,"type":"boolean"},{"default":"false","name":"has_fantasy","notNull":true,"type":"boolean"},{"name":"colour_primary","type":"text"},{"name":"colour_secondary","type":"text"},{"name":"badge_url","type":"text"},{"default":"99","name":"display_order","notNull":true,"type":"smallint"},{"default":"true","name":"is_active","notNull":true,"type":"boolean"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"},{"comment":"URL segment (/leagues/\u003cslug>). Distinct from `code`, which is the machine key the scrapers and raw tables key on.","name":"slug","notNull":true,"type":"text"},{"comment":"Compact label for the segmented league filter, where full names would wrap.","name":"short_label","type":"text"}]},
+{"name":"fpl_game_daily","size":"under 1K","pk":["snapshot_date"],"columns":[{"name":"snapshot_date","notNull":true,"type":"date"},{"name":"total_players","type":"integer"},{"name":"current_event","type":"integer"},{"name":"next_event","type":"integer"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"fpl_ingest_failures","pk":["season_start_year","event","manager_id"],"columns":[{"name":"manager_id","notNull":true,"type":"bigint"},{"default":"now()","name":"last_attempt_at","notNull":true,"type":"timestamp with time zone"},{"name":"resolved_at","type":"timestamp with time zone"},{"default":"1","name":"attempts","notNull":true,"type":"integer"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"event","notNull":true,"type":"smallint"},{"name":"last_error","type":"text"}]},
+{"name":"fpl_ingest_runs","pk":["run_id"],"checks":["CHECK ((kind = ANY (ARRAY['weekly'::text, 'backfill'::text, 'retry'::text])))"],"columns":[{"name":"run_id","notNull":true,"type":"bigint"},{"default":"now()","name":"started_at","notNull":true,"type":"timestamp with time zone"},{"name":"finished_at","type":"timestamp with time zone"},{"name":"expected","type":"integer"},{"name":"captured","type":"integer"},{"name":"failed","type":"integer"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"event","notNull":true,"type":"smallint"},{"name":"kind","notNull":true,"type":"text"},{"name":"raw_object_path","type":"text"}]},
+{"name":"fpl_manager_gameweeks","pk":["manager_id","season_start_year","event"],"checks":["CHECK ((((captain_slot >= 1) AND (captain_slot \u003c= 15)) AND ((vice_slot >= 1) AND (vice_slot \u003c= 15)) AND (captain_slot \u003c> vice_slot)))","CHECK (((cardinality(pick_codes) = 15) AND (cardinality(multipliers) = 15)))"],"columns":[{"name":"manager_id","notNull":true,"type":"bigint"},{"name":"run_id","notNull":true,"type":"bigint"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"name":"total_points","type":"integer"},{"name":"overall_rank","type":"integer"},{"name":"gw_rank","type":"integer"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"event","notNull":true,"type":"smallint"},{"name":"points","type":"smallint"},{"name":"points_on_bench","type":"smallint"},{"name":"bank","type":"smallint"},{"name":"team_value","type":"smallint"},{"name":"event_transfers","type":"smallint"},{"name":"transfers_cost","type":"smallint"},{"name":"captain_slot","notNull":true,"type":"smallint"},{"name":"vice_slot","notNull":true,"type":"smallint"},{"name":"active_chip","type":"text"},{"name":"pick_codes","notNull":true,"type":"bigint[]"},{"name":"multipliers","notNull":true,"type":"smallint[]"},{"name":"autosub_in","type":"bigint[]"},{"name":"autosub_out","type":"bigint[]"}]},
+{"name":"fpl_manager_league_standings","pk":["manager_id","season_start_year","event","league_id"],"columns":[{"name":"manager_id","notNull":true,"type":"bigint"},{"name":"league_id","notNull":true,"type":"integer"},{"name":"entry_rank","type":"integer"},{"name":"entry_last_rank","type":"integer"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"event","notNull":true,"type":"smallint"}]},
+{"name":"fpl_manager_memberships","pk":["manager_id","cohort","drawn_season","from_season","from_event"],"checks":["CHECK ((cohort = ANY (ARRAY['linked'::text, 'top'::text, 'random'::text])))","CHECK (((cohort = 'linked'::text) = (frozen_at_event IS NULL)))","CHECK (((to_season IS NULL) = (to_event IS NULL)))"],"columns":[{"name":"manager_id","notNull":true,"type":"bigint"},{"name":"drawn_rank","type":"integer"},{"name":"rank_band_lo","type":"integer"},{"name":"rank_band_hi","type":"integer"},{"name":"sampling_weight","type":"real"},{"name":"drawn_season","notNull":true,"type":"smallint"},{"name":"from_season","notNull":true,"type":"smallint"},{"name":"from_event","notNull":true,"type":"smallint"},{"name":"to_season","type":"smallint"},{"name":"to_event","type":"smallint"},{"name":"frozen_at_event","type":"smallint"},{"name":"cohort","notNull":true,"type":"text"}]},
+{"name":"fpl_manager_past_seasons","pk":["manager_id","season_name"],"columns":[{"name":"manager_id","notNull":true,"type":"bigint"},{"name":"season_name","notNull":true,"type":"text"},{"name":"total_points","type":"integer"},{"name":"overall_rank","type":"integer"}]},
+{"name":"fpl_manager_seasons","pk":["manager_id","season_start_year"],"columns":[{"name":"manager_id","notNull":true,"type":"bigint"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"started_event","type":"smallint"}]},
+{"name":"fpl_manager_transfers","pk":["manager_id","season_start_year","transfer_time","code_in"],"columns":[{"name":"manager_id","notNull":true,"type":"bigint"},{"name":"transfer_time","notNull":true,"type":"timestamp with time zone"},{"name":"code_in","notNull":true,"type":"bigint"},{"name":"code_out","notNull":true,"type":"bigint"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"event","notNull":true,"type":"smallint"},{"name":"price_in","notNull":true,"type":"smallint"},{"name":"price_out","notNull":true,"type":"smallint"}]},
+{"name":"fpl_player_daily","size":"10K+","pk":["fpl_code","snapshot_date"],"columns":[{"name":"fpl_code","notNull":true,"type":"bigint"},{"name":"snapshot_date","notNull":true,"type":"date"},{"name":"now_cost","type":"integer"},{"name":"selected_by_percent","type":"numeric"},{"name":"transfers_in_event","type":"integer"},{"name":"transfers_out_event","type":"integer"},{"name":"transfers_in","type":"integer"},{"name":"transfers_out","type":"integer"},{"name":"total_points","type":"integer"},{"name":"event_points","type":"integer"},{"name":"form","type":"numeric"},{"name":"points_per_game","type":"numeric"},{"name":"minutes","type":"integer"},{"name":"status","type":"text"},{"name":"chance_of_playing_next_round","type":"integer"},{"name":"event_id","type":"integer"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"fpl_player_deadline","pk":["season_start_year","event","fpl_code"],"columns":[{"name":"fpl_code","notNull":true,"type":"bigint"},{"default":"now()","name":"captured_at","notNull":true,"type":"timestamp with time zone"},{"name":"news_added","type":"timestamp with time zone"},{"name":"selected_by_percent","type":"numeric"},{"name":"form","type":"numeric"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"event","notNull":true,"type":"smallint"},{"name":"now_cost","type":"smallint"},{"name":"element_type","type":"smallint"},{"name":"chance_of_playing_next_round","type":"smallint"},{"name":"penalties_order","type":"smallint"},{"name":"direct_freekicks_order","type":"smallint"},{"name":"corners_and_indirect_freekicks_order","type":"smallint"},{"name":"status","type":"text"},{"name":"news","type":"text"}]},
+{"name":"fpl_price_changes","size":"1K+","pk":["id"],"columns":[{"name":"id","notNull":true,"type":"bigint"},{"name":"fpl_code","notNull":true,"type":"bigint"},{"default":"now()","name":"changed_at","notNull":true,"type":"timestamp with time zone"},{"name":"old_cost","notNull":true,"type":"integer"},{"name":"new_cost","notNull":true,"type":"integer"},{"default":"(new_cost - old_cost)","name":"delta","type":"integer"},{"name":"event_id","type":"integer"}]},
+{"name":"fpl_status_changes","size":"1K+","pk":["id"],"columns":[{"name":"id","notNull":true,"type":"bigint"},{"name":"fpl_code","notNull":true,"type":"bigint"},{"default":"now()","name":"changed_at","notNull":true,"type":"timestamp with time zone"},{"name":"old_status","type":"text"},{"name":"new_status","type":"text"},{"name":"old_news","type":"text"},{"name":"new_news","type":"text"},{"name":"chance_of_playing_next_round","type":"integer"},{"name":"news_added","type":"timestamp with time zone"},{"name":"event_id","type":"integer"}]},
+{"name":"fpl_watchlist","comment":"FPL players starred by a signed-in user on /fantasy/fpl-price-changes. Private to the owner.","pk":["user_id","fpl_code"],"fks":[{"cols":["fpl_code"],"table":"raw_fpl_elements","refCols":["fpl_code"],"onDelete":"cascade"},{"cols":["user_id"],"table":"auth.users","refCols":["id"],"onDelete":"cascade"}],"columns":[{"name":"user_id","notNull":true,"type":"uuid"},{"name":"fpl_code","notNull":true,"type":"bigint"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"match_external_ids","size":"1K+","pk":["id"],"uniques":[["provider","external_id"]],"fks":[{"cols":["lens_match_id"],"table":"matches","refCols":["lens_match_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_match_id","type":"uuid"},{"comment":"whoscored | understat | fpl | bsd. bsd external_id = BSD event id (raw_bsd_league_matches.bsd_event_id).","name":"provider","notNull":true,"type":"text"},{"name":"external_id","notNull":true,"type":"text"},{"name":"provider_home","type":"text"},{"name":"provider_away","type":"text"},{"default":"now()","name":"last_synced","type":"timestamp with time zone"}]},
+{"name":"matches","size":"1K+","pk":["lens_match_id"],"fks":[{"cols":["competition_id"],"table":"competitions","refCols":["competition_id"],"onDelete":"no action"},{"cols":["season_id"],"table":"seasons","refCols":["season_id"],"onDelete":"no action"}],"columns":[{"default":"gen_random_uuid()","name":"lens_match_id","notNull":true,"type":"uuid"},{"name":"match_date","type":"date"},{"name":"home_team","type":"text"},{"name":"away_team","type":"text"},{"name":"competition","type":"text"},{"name":"season","type":"text"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"default":"now()","name":"created_at","type":"timestamp with time zone"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"},{"comment":"FK to competitions. Nullable until the match resolver writes it; the legacy `competition` text column remains authoritative meanwhile.","name":"competition_id","type":"uuid"},{"comment":"FK to seasons. Nullable until the match resolver writes it; the legacy `season` text column remains authoritative meanwhile.","name":"season_id","type":"uuid"},{"comment":"Kickoff instant, propagated from raw_whoscored_matches by the match resolver. Null when no WhoScored schedule row supplied one. match_date remains the competition-local matchday and is what queries filter on; this is the exact instant, for display in the viewer's own timezone.","name":"kickoff_utc","type":"timestamp with time zone"}]},
+{"name":"media_channels","pk":["channel_id"],"checks":["CHECK ((kind = ANY (ARRAY['team_official'::text, 'league_official'::text, 'competition_official'::text])))"],"fks":[{"cols":["lens_team_id"],"table":"teams","refCols":["lens_team_id"],"onDelete":"set null"}],"columns":[{"name":"channel_id","notNull":true,"type":"text"},{"name":"display_name","notNull":true,"type":"text"},{"name":"kind","notNull":true,"type":"text"},{"name":"lens_team_id","type":"uuid"},{"default":"true","name":"is_active","notNull":true,"type":"boolean"},{"default":"now()","name":"created_at","type":"timestamp with time zone"}]},
+{"name":"media_ingest_log","size":"10K+","pk":["id"],"checks":["CHECK ((outcome = ANY (ARRAY['upserted'::text, 'skipped_match_ambiguous'::text, 'skipped_no_team'::text, 'skipped_unparseable'::text, 'error'::text])))"],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"youtube_id","notNull":true,"type":"text"},{"name":"channel_id","type":"text"},{"name":"title","type":"text"},{"name":"outcome","notNull":true,"type":"text"},{"name":"reason","type":"text"},{"default":"now()","name":"ingested_at","type":"timestamp with time zone"}]},
+{"name":"media_players","pk":["media_id","lens_player_id"],"fks":[{"cols":["lens_player_id"],"table":"players","refCols":["lens_player_id"],"onDelete":"cascade"},{"cols":["media_id"],"table":"trending_media","refCols":["id"],"onDelete":"cascade"}],"columns":[{"name":"media_id","notNull":true,"type":"uuid"},{"name":"lens_player_id","notNull":true,"type":"uuid"}]},
+{"name":"media_teams","size":"1K+","pk":["media_id","lens_team_id"],"fks":[{"cols":["lens_team_id"],"table":"teams","refCols":["lens_team_id"],"onDelete":"cascade"},{"cols":["media_id"],"table":"trending_media","refCols":["id"],"onDelete":"cascade"}],"columns":[{"name":"media_id","notNull":true,"type":"uuid"},{"name":"lens_team_id","notNull":true,"type":"uuid"}]},
+{"name":"mv_player_radar","kind":"matview","size":"under 1K","uniques":[["lens_player_id","competition_code","season_start_year"]],"reads":["mv_player_season_totals","player_external_ids","players","raw_whoscored_events_players","raw_whoscored_player_profiles"],"columns":[{"name":"lens_player_id","type":"uuid"},{"name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"name":"pos_cat","type":"text"},{"name":"minutes","type":"integer"},{"name":"goals_p90","type":"numeric"},{"name":"assists_p90","type":"numeric"},{"name":"npxg_p90","type":"numeric"},{"name":"xa_p90","type":"numeric"},{"name":"key_passes_p90","type":"numeric"},{"name":"xg_chain_p90","type":"numeric"},{"name":"xg_buildup_p90","type":"numeric"},{"name":"shots_p90","type":"numeric"},{"name":"take_ons_p90","type":"numeric"},{"name":"passes_p90","type":"numeric"},{"name":"pass_accuracy","type":"numeric"},{"name":"prog_passes_p90","type":"numeric"},{"name":"tackles_p90","type":"numeric"},{"name":"aerials_p90","type":"numeric"},{"name":"clearances_p90","type":"numeric"},{"name":"interceptions_p90","type":"numeric"},{"name":"recoveries_p90","type":"numeric"},{"name":"saves_p90","type":"numeric"},{"name":"sweeper_p90","type":"numeric"},{"name":"claims_p90","type":"numeric"},{"name":"full_pct_goals","type":"numeric"},{"name":"full_pct_assists","type":"numeric"},{"name":"full_pct_key_passes","type":"numeric"},{"name":"full_pct_prog_passes","type":"numeric"},{"name":"full_pct_shots","type":"numeric"},{"name":"full_pct_tackles","type":"numeric"},{"name":"full_pct_interceptions","type":"numeric"},{"name":"full_pct_recoveries","type":"numeric"},{"name":"pos_pct_goals","type":"numeric(5,1)"},{"name":"pos_pct_npxg","type":"numeric(5,1)"},{"name":"pos_pct_assists","type":"numeric(5,1)"},{"name":"pos_pct_xa","type":"numeric(5,1)"},{"name":"pos_pct_key_passes","type":"numeric(5,1)"},{"name":"pos_pct_xg_chain","type":"numeric(5,1)"},{"name":"pos_pct_xg_buildup","type":"numeric(5,1)"},{"name":"pos_pct_shots","type":"numeric(5,1)"},{"name":"pos_pct_take_ons","type":"numeric(5,1)"},{"name":"pos_pct_passes","type":"numeric(5,1)"},{"name":"pos_pct_pass_accuracy","type":"numeric(5,1)"},{"name":"pos_pct_prog_passes","type":"numeric(5,1)"},{"name":"pos_pct_tackles","type":"numeric(5,1)"},{"name":"pos_pct_aerials","type":"numeric(5,1)"},{"name":"pos_pct_clearances","type":"numeric(5,1)"},{"name":"pos_pct_interceptions","type":"numeric(5,1)"},{"name":"pos_pct_recoveries","type":"numeric(5,1)"},{"name":"pos_pct_saves","type":"numeric(5,1)"},{"name":"pos_pct_sweeper","type":"numeric(5,1)"},{"name":"pos_pct_claims","type":"numeric(5,1)"},{"name":"euro_pct_goals","type":"numeric(5,1)"},{"name":"euro_pct_npxg","type":"numeric(5,1)"},{"name":"euro_pct_assists","type":"numeric(5,1)"},{"name":"euro_pct_xa","type":"numeric(5,1)"},{"name":"euro_pct_key_passes","type":"numeric(5,1)"},{"name":"euro_pct_xg_chain","type":"numeric(5,1)"},{"name":"euro_pct_xg_buildup","type":"numeric(5,1)"},{"name":"euro_pct_shots","type":"numeric(5,1)"},{"name":"euro_pct_take_ons","type":"numeric(5,1)"},{"name":"euro_pct_passes","type":"numeric(5,1)"},{"name":"euro_pct_pass_accuracy","type":"numeric(5,1)"},{"name":"euro_pct_prog_passes","type":"numeric(5,1)"},{"name":"euro_pct_tackles","type":"numeric(5,1)"},{"name":"euro_pct_aerials","type":"numeric(5,1)"},{"name":"euro_pct_clearances","type":"numeric(5,1)"},{"name":"euro_pct_interceptions","type":"numeric(5,1)"},{"name":"euro_pct_recoveries","type":"numeric(5,1)"},{"name":"euro_pct_saves","type":"numeric(5,1)"},{"name":"euro_pct_sweeper","type":"numeric(5,1)"},{"name":"euro_pct_claims","type":"numeric(5,1)"}]},
+{"name":"mv_player_role_radar","kind":"matview","size":"under 1K","uniques":[["lens_player_id","competition_code","season_start_year"]],"reads":["mv_player_radar","players"],"columns":[{"name":"lens_player_id","type":"uuid"},{"name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"name":"role","type":"text"},{"name":"pos_cat","type":"text"},{"name":"minutes","type":"integer"},{"name":"role_pct_goals","type":"numeric"},{"name":"role_pct_npxg","type":"numeric"},{"name":"role_pct_assists","type":"numeric"},{"name":"role_pct_xa","type":"numeric"},{"name":"role_pct_key_passes","type":"numeric"},{"name":"role_pct_xg_chain","type":"numeric"},{"name":"role_pct_xg_buildup","type":"numeric"},{"name":"role_pct_shots","type":"numeric"},{"name":"role_pct_take_ons","type":"numeric"},{"name":"role_pct_passes","type":"numeric"},{"name":"role_pct_pass_accuracy","type":"numeric"},{"name":"role_pct_prog_passes","type":"numeric"},{"name":"role_pct_tackles","type":"numeric"},{"name":"role_pct_aerials","type":"numeric"},{"name":"role_pct_clearances","type":"numeric"},{"name":"role_pct_interceptions","type":"numeric"},{"name":"role_pct_recoveries","type":"numeric"},{"name":"role_pct_saves","type":"numeric"},{"name":"role_pct_sweeper","type":"numeric"},{"name":"role_pct_claims","type":"numeric"},{"name":"euro_role_pct_goals","type":"numeric"},{"name":"euro_role_pct_npxg","type":"numeric"},{"name":"euro_role_pct_assists","type":"numeric"},{"name":"euro_role_pct_xa","type":"numeric"},{"name":"euro_role_pct_key_passes","type":"numeric"},{"name":"euro_role_pct_xg_chain","type":"numeric"},{"name":"euro_role_pct_xg_buildup","type":"numeric"},{"name":"euro_role_pct_shots","type":"numeric"},{"name":"euro_role_pct_take_ons","type":"numeric"},{"name":"euro_role_pct_passes","type":"numeric"},{"name":"euro_role_pct_pass_accuracy","type":"numeric"},{"name":"euro_role_pct_prog_passes","type":"numeric"},{"name":"euro_role_pct_tackles","type":"numeric"},{"name":"euro_role_pct_aerials","type":"numeric"},{"name":"euro_role_pct_clearances","type":"numeric"},{"name":"euro_role_pct_interceptions","type":"numeric"},{"name":"euro_role_pct_recoveries","type":"numeric"},{"name":"euro_role_pct_saves","type":"numeric"},{"name":"euro_role_pct_sweeper","type":"numeric"},{"name":"euro_role_pct_claims","type":"numeric"}]},
+{"name":"mv_player_season_totals","kind":"matview","size":"1K+","comment":"Player season totals in raw_understat_player_profiles' column shape, keyed on lens_player_id. Before 2026/27: Understat's own. From 2026/27: rebuilt from WhoScored and club_shots, with xGChain/xGBuildup frozen from Understat until it returns. See migration 0159.","uniques":[["lens_player_id","competition_code","season_start_year"]],"reads":["club_shots","competitions","match_external_ids","matches","player_external_ids","raw_understat_player_profiles","raw_whoscored_events_players","raw_whoscored_lineups","seasons"],"columns":[{"name":"lens_player_id","type":"uuid"},{"name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"name":"player_id_us","type":"text"},{"name":"name_us","type":"text"},{"name":"team_name_us","type":"text"},{"name":"position_us","type":"text"},{"name":"games_us","type":"integer"},{"name":"minutes_us","type":"integer"},{"name":"goals_us","type":"integer"},{"name":"assists_us","type":"integer"},{"name":"xa_us","type":"double precision"},{"name":"key_passes_us","type":"integer"},{"name":"yellow_cards_us","type":"integer"},{"name":"red_cards_us","type":"integer"},{"name":"npg_us","type":"integer"},{"name":"npxg_us","type":"double precision"},{"name":"xg_chain_us","type":"double precision"},{"name":"xg_buildup_us","type":"double precision"},{"name":"scraped_at","type":"timestamp with time zone"},{"name":"source","type":"text"}]},
+{"name":"mv_team_foul_data","kind":"matview","size":"under 1K","comment":"Foul volume and average foul height per club, per competition-season. Scoped in 0100 for the same reason as mv_team_press_height: the Foul DNA scatter was captioned \"Every EPL team\" while plotting Barcelona, Sevilla and Real Betis.","uniques":[["lens_team_id","competition_code","season_start_year"]],"reads":["raw_whoscored_events_players","team_external_ids","teams"],"columns":[{"name":"lens_team_id","type":"uuid"},{"name":"team_name","type":"text"},{"name":"badge_url","type":"text"},{"name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"name":"fouls","type":"bigint"},{"name":"avg_x","type":"numeric"}]},
+{"name":"mv_team_press_height","kind":"matview","size":"under 1K","comment":"Average x of successful defensive actions per club, per competition-season, with rank within that competition-season. Scoped in 0100: it previously blended every competition and season into one row per club, so a Premier League page ranked itself against La Liga clubs and relegated sides, and each club's own average mixed seasons together.","uniques":[["lens_team_id","competition_code","season_start_year"]],"reads":["raw_whoscored_events_players","team_external_ids","teams"],"columns":[{"name":"lens_team_id","type":"uuid"},{"name":"team_name","type":"text"},{"name":"badge_url","type":"text"},{"name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"name":"avg_x","type":"numeric"},{"name":"rk","type":"bigint"}]},
+{"name":"mv_wc_player_radar","kind":"matview","size":"under 1K","uniques":[["lens_wc_player_id"]],"reads":["wc_player_external_ids","wc_players","wc_raw_bsd_player_stats","wc_raw_whoscored_events_players"],"columns":[{"name":"lens_wc_player_id","type":"uuid"},{"name":"pos_cat","type":"text"},{"name":"minutes","type":"integer"},{"name":"apps","type":"integer"},{"name":"goals","type":"integer"},{"name":"assists","type":"integer"},{"name":"npxg","type":"numeric"},{"name":"xa","type":"numeric"},{"name":"key_passes","type":"integer"},{"name":"shots","type":"integer"},{"name":"passes","type":"integer"},{"name":"accurate_passes","type":"integer"},{"name":"prog_passes","type":"integer"},{"name":"tackles","type":"integer"},{"name":"interceptions","type":"integer"},{"name":"recoveries","type":"integer"},{"name":"take_ons","type":"integer"},{"name":"aerials","type":"integer"},{"name":"clearances","type":"integer"},{"name":"saves","type":"integer"},{"name":"sweeper","type":"integer"},{"name":"claims","type":"integer"},{"name":"high_press","type":"integer"},{"name":"pass_accuracy","type":"numeric"},{"name":"full_pct_goals","type":"numeric"},{"name":"full_pct_assists","type":"numeric"},{"name":"full_pct_key_passes","type":"numeric"},{"name":"full_pct_prog_passes","type":"numeric"},{"name":"full_pct_shots","type":"numeric"},{"name":"full_pct_tackles","type":"numeric"},{"name":"full_pct_interceptions","type":"numeric"},{"name":"full_pct_recoveries","type":"numeric"},{"name":"pos_pct_goals","type":"numeric"},{"name":"pos_pct_npxg","type":"numeric"},{"name":"pos_pct_assists","type":"numeric"},{"name":"pos_pct_xa","type":"numeric"},{"name":"pos_pct_key_passes","type":"numeric"},{"name":"pos_pct_shots","type":"numeric"},{"name":"pos_pct_take_ons","type":"numeric"},{"name":"pos_pct_passes","type":"numeric"},{"name":"pos_pct_pass_accuracy","type":"numeric"},{"name":"pos_pct_prog_passes","type":"numeric"},{"name":"pos_pct_tackles","type":"numeric"},{"name":"pos_pct_aerials","type":"numeric"},{"name":"pos_pct_clearances","type":"numeric"},{"name":"pos_pct_interceptions","type":"numeric"},{"name":"pos_pct_recoveries","type":"numeric"},{"name":"pos_pct_saves","type":"numeric"},{"name":"pos_pct_sweeper","type":"numeric"},{"name":"pos_pct_claims","type":"numeric"},{"name":"pos_pct_high_press","type":"numeric"}]},
+{"name":"percentile_floor_cache","size":"under 1K","comment":"Precomputed output of percentile_minutes_floor() per competition-season, so the floor is a lookup rather than a per-row aggregate inside mv_player_radar.","pk":["competition_code","season_start_year"],"columns":[{"name":"competition_code","notNull":true,"type":"text"},{"name":"season_start_year","notNull":true,"type":"smallint"},{"name":"floor_minutes","notNull":true,"type":"integer"},{"default":"now()","name":"computed_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"pg_actuals","size":"under 1K","pk":["match_no","dimension"],"fks":[{"cols":["match_no"],"table":"pg_match_windows","refCols":["match_no"],"onDelete":"no action"}],"columns":[{"name":"match_no","notNull":true,"type":"integer"},{"name":"dimension","notNull":true,"type":"text"},{"name":"actual","notNull":true,"type":"jsonb"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"pg_entries","size":"under 1K","pk":["id"],"uniques":[["user_id","match_no"]],"checks":["CHECK ((status = ANY (ARRAY['draft'::text, 'locked'::text, 'scored'::text])))"],"fks":[{"cols":["match_no"],"table":"pg_match_windows","refCols":["match_no"],"onDelete":"no action"},{"cols":["user_id"],"table":"auth.users","refCols":["id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"user_id","notNull":true,"type":"uuid"},{"name":"match_no","notNull":true,"type":"integer"},{"name":"banker_dimension","type":"text"},{"default":"'draft'::text","name":"status","notNull":true,"type":"text"},{"name":"total_score","type":"numeric"},{"name":"submitted_at","type":"timestamp with time zone"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"},{"default":"now()","name":"updated_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"pg_items","size":"under 1K","pk":["id"],"uniques":[["entry_id","dimension"]],"checks":["CHECK ((dimension = ANY (ARRAY['shot_map'::text, 'flanks'::text, 'pass_links'::text, 'possession'::text, 'shots_on_target'::text, 'formation'::text])))"],"fks":[{"cols":["entry_id"],"table":"pg_entries","refCols":["id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"entry_id","notNull":true,"type":"uuid"},{"name":"dimension","notNull":true,"type":"text"},{"name":"payload","notNull":true,"type":"jsonb"},{"name":"score","type":"numeric"},{"name":"max_score","type":"numeric"}]},
+{"name":"pg_leaderboard","kind":"view","reads":["pg_entries","pg_items"],"columns":[{"name":"user_id","type":"uuid"},{"name":"matches_played","type":"bigint"},{"name":"total_points","type":"numeric"},{"name":"tactical_accuracy","type":"numeric"}]},
+{"name":"pg_match_rounds","kind":"view","reads":["wc_matches"],"columns":[{"name":"match_no","type":"integer"},{"name":"round_key","type":"text"},{"name":"round_label","type":"text"},{"name":"round_order","type":"integer"}]},
+{"name":"pg_match_windows","size":"under 1K","pk":["match_no"],"uniques":[["wc_match_id"]],"fks":[{"cols":["wc_match_id"],"table":"wc_matches","refCols":["lens_wc_match_id"],"onDelete":"cascade"}],"columns":[{"name":"match_no","notNull":true,"type":"integer"},{"name":"wc_match_id","notNull":true,"type":"uuid"},{"name":"kickoff_at","notNull":true,"type":"timestamp with time zone"},{"name":"lineups_released_at","type":"timestamp with time zone"},{"default":"true","name":"predictions_open","notNull":true,"type":"boolean"}]},
+{"name":"player_aliases","size":"under 1K","pk":["id"],"fks":[{"cols":["lens_player_id"],"table":"players","refCols":["lens_player_id"],"onDelete":"cascade"}],"columns":[{"default":"extensions.uuid_generate_v4()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_player_id","notNull":true,"type":"uuid"},{"name":"alias","notNull":true,"type":"text"},{"name":"source","type":"text"}]},
+{"name":"player_external_ids","size":"1K+","pk":["id"],"uniques":[["provider","external_id"]],"fks":[{"cols":["lens_player_id"],"table":"players","refCols":["lens_player_id"],"onDelete":"cascade"}],"columns":[{"default":"extensions.uuid_generate_v4()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_player_id","notNull":true,"type":"uuid"},{"comment":"transfermarkt | whoscored | understat | thesportsdb | fpl | bsd. bsd external_id = bsd_api_id, the id BSD shots carry.","name":"provider","notNull":true,"type":"text"},{"name":"external_id","notNull":true,"type":"text"},{"name":"provider_player_name","type":"text"},{"name":"provider_team_name","type":"text"},{"default":"now()","name":"last_synced","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"players","size":"1K+","pk":["lens_player_id"],"fks":[{"cols":["current_team_id"],"table":"teams","refCols":["lens_team_id"],"onDelete":"no action"}],"columns":[{"default":"extensions.uuid_generate_v4()","name":"lens_player_id","notNull":true,"type":"uuid"},{"name":"name","notNull":true,"type":"text"},{"name":"normalized_name","notNull":true,"type":"text"},{"name":"first_name","type":"text"},{"name":"last_name","type":"text"},{"name":"date_of_birth","type":"date"},{"name":"nationality","type":"text"},{"name":"position","type":"text"},{"name":"height","type":"text"},{"name":"current_international","type":"text"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"},{"default":"now()","name":"updated_at","notNull":true,"type":"timestamp with time zone"},{"name":"deleted_at","type":"timestamp with time zone"},{"name":"photo_url","type":"text"},{"name":"cutout_url","type":"text"},{"name":"current_team_id","type":"uuid"},{"name":"cartoon_url","type":"text"},{"comment":"Generated from position via normalize_position_bucket(). Null means the raw position string was unrecognisable — audit and fix the source rather than defaulting it.","default":"normalize_position_bucket(\"position\")","name":"position_bucket","type":"text"}]},
+{"name":"profiles","size":"under 1K","comment":"Public profile per auth user. Auto-created on signup via on_auth_user_created.","pk":["id"],"uniques":[["username"]],"checks":["CHECK (((fpl_manager_id IS NULL) OR (fpl_manager_id > 0)))"],"fks":[{"cols":["favourite_competition_id"],"table":"competitions","refCols":["competition_id"],"onDelete":"set null"},{"cols":["favourite_team_id"],"table":"teams","refCols":["lens_team_id"],"onDelete":"set null"},{"cols":["id"],"table":"auth.users","refCols":["id"],"onDelete":"cascade"}],"columns":[{"name":"id","notNull":true,"type":"uuid"},{"name":"username","type":"text"},{"name":"display_name","type":"text"},{"name":"avatar_url","type":"text"},{"default":"false","name":"is_anonymous","notNull":true,"type":"boolean"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"},{"comment":"Competition the home page opens on for this user. NULL means never chosen - the app falls back to the default competition rather than prompting forever. A FK to competitions, not an enum or a text code, so adding the Bundesliga needs no migration here.","name":"favourite_competition_id","type":"uuid"},{"comment":"The user's club. Not read by anything yet - collected during onboarding because asking once is cheap and asking again later is not. ON DELETE SET NULL so a club leaving the registry blanks the preference rather than blocking the delete.","name":"favourite_team_id","type":"uuid"},{"comment":"Fantasy Premier League entry (manager) id, from fantasy.premierleague.com/entry/\u003cid>/. Null until the user links a team. World-readable via the profiles select policy.","name":"fpl_manager_id","type":"bigint"},{"comment":"True once the user has been seen running the installed PWA (or accepting the install prompt) while signed in. Never reset. World-readable via the profiles select policy.","default":"false","name":"pwa_installed","notNull":true,"type":"boolean"}]},
+{"name":"raw_bsd_incidents","size":"under 1K","pk":["bsd_incident_id"],"uniques":[["bsd_event_id","type","minute","player_id","player_in_id","player_out_id"]],"columns":[{"default":"nextval('raw_bsd_incidents_bsd_incident_id_seq'::regclass)","name":"bsd_incident_id","notNull":true,"type":"bigint"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"type","notNull":true,"type":"text"},{"name":"minute","type":"integer"},{"name":"added_time","type":"integer"},{"name":"is_home","type":"boolean"},{"name":"text","type":"text"},{"name":"player_id","type":"integer"},{"name":"player_in_id","type":"integer"},{"name":"player_out_id","type":"integer"},{"name":"card_type","type":"text"},{"name":"goal_type","type":"text"},{"name":"assist_player_id","type":"integer"},{"name":"decision","type":"text"},{"name":"confirmed","type":"boolean"},{"name":"length","type":"integer"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"name":"sequence","type":"jsonb"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_league_matches","size":"under 1K","comment":"BSD league events (EPL, LALIGA) for the Understat shots fallback. Raw, service-role only. Not the UCL archive (raw_bsd_matches). See docs/BSD_SHOTS_FALLBACK_PLAN.md.","pk":["bsd_event_id"],"columns":[{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"competition_code","notNull":true,"type":"text"},{"name":"season_start_year","notNull":true,"type":"integer"},{"name":"bsd_league_id","type":"integer"},{"name":"bsd_season_id","type":"integer"},{"name":"home_team_id","type":"integer"},{"name":"away_team_id","type":"integer"},{"name":"home_team","type":"text"},{"name":"away_team","type":"text"},{"name":"event_date","type":"timestamp with time zone"},{"name":"status","type":"text"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_league_players","size":"1K+","comment":"BSD players seen in league lineups, keyed on bsd_api_id (the id shots carry). Bridged to canonical players via player_external_ids(provider='bsd'). Service-role only.","pk":["bsd_api_id"],"columns":[{"name":"bsd_api_id","notNull":true,"type":"integer"},{"name":"bsd_player_id","type":"integer"},{"name":"bsd_team_id","type":"integer"},{"name":"name","type":"text"},{"name":"short_name","type":"text"},{"name":"date_of_birth","type":"date"},{"name":"position","type":"text"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_league_shots","size":"1K+","comment":"BSD league shot maps, stored as BSD sends them. Converted to Understat's shape only in the club_shots view. Service-role only.","pk":["bsd_shot_id"],"uniques":[["bsd_event_id","minute","is_home","pos_x","pos_y"]],"columns":[{"name":"bsd_shot_id","notNull":true,"type":"bigint"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"minute","type":"integer"},{"name":"added_time","type":"integer"},{"name":"bsd_api_id","type":"integer"},{"name":"is_home","type":"boolean"},{"name":"xg","type":"numeric"},{"name":"xgot","type":"numeric"},{"name":"shot_type","type":"text"},{"name":"goal_type","type":"text"},{"name":"situation","type":"text"},{"name":"body_part","type":"text"},{"name":"pos_x","type":"numeric"},{"name":"pos_y","type":"numeric"},{"name":"pos_z","type":"numeric"},{"name":"gm_x","type":"numeric"},{"name":"gm_y","type":"numeric"},{"name":"gm_z","type":"numeric"},{"name":"gm_label","type":"text"},{"name":"block_x","type":"numeric"},{"name":"block_y","type":"numeric"},{"name":"block_z","type":"numeric"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_lineups","size":"under 1K","pk":["bsd_lineup_id"],"uniques":[["bsd_event_id","bsd_player_id"]],"columns":[{"default":"nextval('raw_bsd_lineups_bsd_lineup_id_seq'::regclass)","name":"bsd_lineup_id","notNull":true,"type":"bigint"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"bsd_team_id","notNull":true,"type":"integer"},{"name":"is_home","type":"boolean"},{"name":"bsd_player_id","notNull":true,"type":"integer"},{"name":"bsd_api_id","type":"integer"},{"name":"name","type":"text"},{"name":"position","type":"text"},{"name":"jersey_number","type":"text"},{"name":"is_starter","type":"boolean"},{"name":"formation","type":"text"},{"name":"rating","type":"numeric"},{"name":"goals","type":"integer"},{"name":"yellow_card","type":"boolean"},{"name":"red_card","type":"boolean"},{"name":"sub_in","type":"integer"},{"name":"sub_out","type":"integer"},{"name":"replaces_player_id","type":"integer"},{"name":"replaced_by_player_id","type":"integer"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"name":"lineup_index","type":"integer"}]},
+{"name":"raw_bsd_matches","pk":["bsd_event_id"],"columns":[{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"bsd_league_id","type":"integer"},{"name":"bsd_season_id","type":"integer"},{"name":"home_team_id","type":"integer"},{"name":"away_team_id","type":"integer"},{"name":"home_team","type":"text"},{"name":"away_team","type":"text"},{"name":"home_coach_id","type":"integer"},{"name":"away_coach_id","type":"integer"},{"name":"referee_id","type":"integer"},{"name":"venue_id","type":"integer"},{"name":"event_date","type":"timestamp with time zone"},{"name":"status","type":"text"},{"name":"round_number","type":"integer"},{"name":"round_name","type":"text"},{"name":"group_name","type":"text"},{"name":"period","type":"text"},{"name":"current_minute","type":"integer"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"name":"home_score_ht","type":"integer"},{"name":"away_score_ht","type":"integer"},{"name":"extra_time_score","type":"jsonb"},{"name":"penalty_shootout","type":"jsonb"},{"name":"is_local_derby","type":"boolean"},{"name":"is_neutral_ground","type":"boolean"},{"name":"travel_distance_km","type":"integer"},{"name":"weather","type":"jsonb"},{"name":"pitch_condition","type":"integer"},{"name":"attendance","type":"integer"},{"name":"live_websocket","type":"boolean"},{"name":"team_stats_home","type":"jsonb"},{"name":"team_stats_away","type":"jsonb"},{"name":"team_stats_first_half","type":"jsonb"},{"name":"team_stats_second_half","type":"jsonb"},{"name":"momentum","type":"jsonb"},{"name":"average_positions","type":"jsonb"},{"name":"xg_per_minute","type":"jsonb"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_player_stats","size":"under 1K","pk":["bsd_player_stat_id"],"columns":[{"name":"bsd_player_stat_id","notNull":true,"type":"integer"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"bsd_player_id","notNull":true,"type":"integer"},{"name":"bsd_team_id","notNull":true,"type":"integer"},{"name":"minutes_played","type":"integer"},{"name":"rating","type":"numeric"},{"name":"goals","type":"integer"},{"name":"goal_assist","type":"integer"},{"name":"expected_goals","type":"numeric"},{"name":"expected_assists","type":"numeric"},{"name":"total_shots","type":"integer"},{"name":"shots_on_target","type":"integer"},{"name":"total_pass","type":"integer"},{"name":"accurate_pass","type":"integer"},{"name":"key_pass","type":"integer"},{"name":"total_tackle","type":"integer"},{"name":"interception","type":"integer"},{"name":"yellow_card","type":"integer"},{"name":"red_card","type":"integer"},{"name":"saves","type":"integer"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_players","size":"under 1K","pk":["bsd_player_id"],"columns":[{"name":"bsd_player_id","notNull":true,"type":"integer"},{"name":"bsd_api_id","type":"integer"},{"name":"bsd_team_id","type":"integer"},{"name":"name","notNull":true,"type":"text"},{"name":"short_name","type":"text"},{"name":"position","type":"text"},{"name":"jersey_number","type":"text"},{"name":"date_of_birth","type":"date"},{"name":"nationality","type":"text"},{"name":"height_cm","type":"integer"},{"name":"preferred_foot","type":"text"},{"name":"photo_url","type":"text"},{"name":"cutout_url","type":"text"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_shots","size":"under 1K","pk":["bsd_shot_id"],"uniques":[["bsd_event_id","minute","bsd_api_id","pos_x","pos_y"]],"columns":[{"default":"nextval('raw_bsd_shots_bsd_shot_id_seq'::regclass)","name":"bsd_shot_id","notNull":true,"type":"bigint"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"minute","type":"integer"},{"name":"added_time","type":"integer"},{"name":"bsd_api_id","type":"integer"},{"name":"is_home","type":"boolean"},{"name":"xg","type":"numeric"},{"name":"xgot","type":"numeric"},{"name":"shot_type","type":"text"},{"name":"goal_type","type":"text"},{"name":"situation","type":"text"},{"name":"body_part","type":"text"},{"name":"pos_x","type":"numeric"},{"name":"pos_y","type":"numeric"},{"name":"pos_z","type":"numeric"},{"name":"gm_x","type":"numeric"},{"name":"gm_y","type":"numeric"},{"name":"gm_z","type":"numeric"},{"name":"gm_label","type":"text"},{"name":"block_x","type":"numeric"},{"name":"block_y","type":"numeric"},{"name":"block_z","type":"numeric"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_bsd_teams","pk":["bsd_team_id"],"columns":[{"name":"bsd_team_id","notNull":true,"type":"integer"},{"name":"name","notNull":true,"type":"text"},{"name":"short_name","type":"text"},{"name":"country","type":"text"},{"name":"venue_id","type":"integer"},{"name":"badge_url","type":"text"},{"name":"logo_url","type":"text"},{"name":"colour_primary","type":"text"},{"name":"colour_secondary","type":"text"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_fpl_chips","size":"under 1K","pk":["chip_id"],"columns":[{"name":"chip_id","notNull":true,"type":"integer"},{"name":"name","type":"text"},{"name":"number","type":"integer"},{"name":"start_event","type":"integer"},{"name":"stop_event","type":"integer"},{"name":"chip_type","type":"text"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_fpl_element_history","size":"10K+","pk":["fpl_code","season_start_year","fixture_id"],"columns":[{"name":"fpl_code","notNull":true,"type":"bigint"},{"name":"fixture_id","notNull":true,"type":"integer"},{"name":"fpl_element_id","type":"integer"},{"name":"round","type":"integer"},{"name":"opponent_team_id","type":"integer"},{"name":"was_home","type":"boolean"},{"name":"kickoff_time","type":"timestamp with time zone"},{"name":"team_h_score","type":"integer"},{"name":"team_a_score","type":"integer"},{"name":"total_points","type":"integer"},{"name":"minutes","type":"integer"},{"name":"starts","type":"integer"},{"name":"goals_scored","type":"integer"},{"name":"assists","type":"integer"},{"name":"clean_sheets","type":"integer"},{"name":"goals_conceded","type":"integer"},{"name":"own_goals","type":"integer"},{"name":"penalties_saved","type":"integer"},{"name":"penalties_missed","type":"integer"},{"name":"yellow_cards","type":"integer"},{"name":"red_cards","type":"integer"},{"name":"saves","type":"integer"},{"name":"bonus","type":"integer"},{"name":"bps","type":"integer"},{"name":"influence","type":"numeric"},{"name":"creativity","type":"numeric"},{"name":"threat","type":"numeric"},{"name":"ict_index","type":"numeric"},{"name":"expected_goals","type":"numeric"},{"name":"expected_assists","type":"numeric"},{"name":"expected_goal_involvements","type":"numeric"},{"name":"expected_goals_conceded","type":"numeric"},{"name":"defensive_contribution","type":"integer"},{"name":"tackles","type":"integer"},{"name":"recoveries","type":"integer"},{"name":"clearances_blocks_interceptions","type":"integer"},{"name":"value","type":"integer"},{"name":"selected","type":"integer"},{"name":"transfers_in","type":"integer"},{"name":"transfers_out","type":"integer"},{"name":"transfers_balance","type":"integer"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"name":"season_start_year","notNull":true,"type":"smallint"}]},
+{"name":"raw_fpl_element_history_past","size":"1K+","pk":["fpl_code","season_name"],"columns":[{"name":"fpl_code","notNull":true,"type":"bigint"},{"name":"season_name","notNull":true,"type":"text"},{"name":"start_cost","type":"integer"},{"name":"end_cost","type":"integer"},{"name":"total_points","type":"integer"},{"name":"minutes","type":"integer"},{"name":"starts","type":"integer"},{"name":"goals_scored","type":"integer"},{"name":"assists","type":"integer"},{"name":"clean_sheets","type":"integer"},{"name":"goals_conceded","type":"integer"},{"name":"own_goals","type":"integer"},{"name":"penalties_saved","type":"integer"},{"name":"penalties_missed","type":"integer"},{"name":"yellow_cards","type":"integer"},{"name":"red_cards","type":"integer"},{"name":"saves","type":"integer"},{"name":"bonus","type":"integer"},{"name":"bps","type":"integer"},{"name":"influence","type":"numeric"},{"name":"creativity","type":"numeric"},{"name":"threat","type":"numeric"},{"name":"ict_index","type":"numeric"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_fpl_element_types","size":"under 1K","pk":["element_type"],"columns":[{"name":"element_type","notNull":true,"type":"integer"},{"name":"singular_name","type":"text"},{"name":"singular_name_short","type":"text"},{"name":"plural_name","type":"text"},{"name":"plural_name_short","type":"text"},{"name":"squad_select","type":"integer"},{"name":"squad_min_play","type":"integer"},{"name":"squad_max_play","type":"integer"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_fpl_elements","size":"under 1K","pk":["fpl_code"],"columns":[{"name":"fpl_code","notNull":true,"type":"bigint"},{"name":"fpl_element_id","notNull":true,"type":"integer"},{"name":"web_name","type":"text"},{"name":"first_name","type":"text"},{"name":"second_name","type":"text"},{"name":"known_name","type":"text"},{"name":"birth_date","type":"date"},{"name":"fpl_team_code","type":"integer"},{"name":"fpl_team_id","type":"integer"},{"name":"element_type","type":"integer"},{"name":"now_cost","type":"integer"},{"name":"cost_change_event","type":"integer"},{"name":"cost_change_start","type":"integer"},{"name":"status","type":"text"},{"name":"news","type":"text"},{"name":"news_added","type":"timestamp with time zone"},{"name":"chance_of_playing_this_round","type":"integer"},{"name":"chance_of_playing_next_round","type":"integer"},{"name":"selected_by_percent","type":"numeric"},{"name":"transfers_in_event","type":"integer"},{"name":"transfers_out_event","type":"integer"},{"name":"form","type":"numeric"},{"name":"total_points","type":"integer"},{"name":"event_points","type":"integer"},{"name":"points_per_game","type":"numeric"},{"name":"minutes","type":"integer"},{"name":"starts","type":"integer"},{"name":"goals_scored","type":"integer"},{"name":"assists","type":"integer"},{"name":"expected_goals","type":"numeric"},{"name":"expected_assists","type":"numeric"},{"name":"expected_goal_involvements","type":"numeric"},{"name":"defensive_contribution","type":"integer"},{"name":"penalties_order","type":"integer"},{"name":"direct_freekicks_order","type":"integer"},{"name":"corners_and_indirect_freekicks_order","type":"integer"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"name":"influence","type":"numeric"},{"name":"creativity","type":"numeric"},{"name":"threat","type":"numeric"},{"name":"ict_index","type":"numeric"},{"name":"expected_goals_conceded","type":"numeric"},{"name":"clean_sheets","type":"integer"},{"name":"goals_conceded","type":"integer"},{"name":"own_goals","type":"integer"},{"name":"penalties_saved","type":"integer"},{"name":"penalties_missed","type":"integer"},{"name":"yellow_cards","type":"integer"},{"name":"red_cards","type":"integer"},{"name":"saves","type":"integer"},{"name":"bonus","type":"integer"},{"name":"bps","type":"integer"}]},
+{"name":"raw_fpl_events","size":"under 1K","pk":["season_start_year","event_id"],"columns":[{"name":"event_id","notNull":true,"type":"integer"},{"name":"name","type":"text"},{"name":"deadline_time","type":"timestamp with time zone"},{"name":"finished","type":"boolean"},{"name":"data_checked","type":"boolean"},{"name":"is_current","type":"boolean"},{"name":"is_next","type":"boolean"},{"name":"is_previous","type":"boolean"},{"name":"average_entry_score","type":"integer"},{"name":"highest_score","type":"integer"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"name":"season_start_year","notNull":true,"type":"smallint"}]},
+{"name":"raw_fpl_fixtures","size":"under 1K","pk":["season_start_year","fixture_id"],"columns":[{"name":"fixture_id","notNull":true,"type":"integer"},{"name":"event_id","type":"integer"},{"name":"team_h_id","type":"integer"},{"name":"team_a_id","type":"integer"},{"name":"team_h_code","type":"integer"},{"name":"team_a_code","type":"integer"},{"name":"team_h_difficulty","type":"integer"},{"name":"team_a_difficulty","type":"integer"},{"name":"team_h_score","type":"integer"},{"name":"team_a_score","type":"integer"},{"name":"kickoff_time","type":"timestamp with time zone"},{"name":"finished","type":"boolean"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"name":"season_start_year","notNull":true,"type":"smallint"}]},
+{"name":"raw_fpl_phases","size":"under 1K","pk":["phase_id"],"columns":[{"name":"phase_id","notNull":true,"type":"integer"},{"name":"name","type":"text"},{"name":"start_event","type":"integer"},{"name":"stop_event","type":"integer"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_fpl_teams","size":"under 1K","pk":["fpl_team_code"],"columns":[{"name":"fpl_team_code","notNull":true,"type":"integer"},{"name":"fpl_team_id","notNull":true,"type":"integer"},{"name":"name","type":"text"},{"name":"short_name","type":"text"},{"name":"pulse_id","type":"integer"},{"name":"strength","type":"integer"},{"name":"strength_overall_home","type":"integer"},{"name":"strength_overall_away","type":"integer"},{"name":"strength_attack_home","type":"integer"},{"name":"strength_attack_away","type":"integer"},{"name":"strength_defence_home","type":"integer"},{"name":"strength_defence_away","type":"integer"},{"name":"raw_json","notNull":true,"type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_thesportsdb_players","size":"1K+","pk":["thesportsdb_id"],"columns":[{"name":"thesportsdb_id","notNull":true,"type":"text"},{"name":"name_tsdb","notNull":true,"type":"text"},{"name":"team_name_tsdb","type":"text"},{"name":"nationality_tsdb","type":"text"},{"name":"date_born_tsdb","type":"date"},{"name":"position_tsdb","type":"text"},{"name":"original_thumb_url","type":"text"},{"name":"original_cutout_url","type":"text"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"name":"original_cartoon_url","type":"text"},{"name":"creative_commons_tsdb","type":"text"}]},
+{"name":"raw_thesportsdb_teams","size":"under 1K","pk":["thesportsdb_id"],"columns":[{"name":"thesportsdb_id","notNull":true,"type":"text"},{"name":"name_tsdb","notNull":true,"type":"text"},{"name":"league_tsdb","type":"text"},{"name":"country_tsdb","type":"text"},{"name":"colour1_tsdb","type":"text"},{"name":"colour2_tsdb","type":"text"},{"name":"colour3_tsdb","type":"text"},{"name":"badge_url_tsdb","type":"text"},{"name":"logo_url_tsdb","type":"text"},{"name":"equipment_url_tsdb","type":"text"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"},{"comment":"strStadium from TheSportsDB lookupteam. The match header shows the home club's as the venue.","name":"stadium_tsdb","type":"text"}]},
+{"name":"raw_transfermarkt_players","size":"1K+","pk":["player_id_tm"],"fks":[{"cols":["last_seen_competition_code"],"table":"competitions","refCols":["code"],"onDelete":"no action"}],"columns":[{"name":"player_id_tm","notNull":true,"type":"text"},{"name":"name_tm","notNull":true,"type":"text"},{"name":"dob_tm","type":"date"},{"name":"age_tm","type":"integer"},{"name":"market_value_tm","type":"text"},{"name":"position_tm","type":"text"},{"name":"club_id_tm","type":"text"},{"name":"citizenship_tm","type":"text"},{"name":"current_international_tm","type":"text"},{"name":"height_tm","type":"text"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"comment":"Competition whose squad pages last listed this player. Written on every squad scrape.","name":"last_seen_competition_code","type":"text"},{"comment":"Season start year this player was last seen in a squad. A player absent from the current season keeps the older value and must be treated as departed — NOT relabelled to whatever club now owns their stale club_id_tm.","name":"last_seen_season_year","type":"smallint"},{"comment":"Contract expiry from the Transfermarkt profile page. NULL means unknown or none on record — never assume expired. Refreshed only by a full profile scrape, not by --squads-only.","name":"contract_expires_tm","type":"date"}]},
+{"name":"raw_transfermarkt_teams","size":"under 1K","pk":["club_id_tm","competition_code","season_start_year"],"fks":[{"cols":["competition_code"],"table":"competitions","refCols":["code"],"onDelete":"no action"}],"columns":[{"name":"club_id_tm","notNull":true,"type":"text"},{"name":"name_tm","notNull":true,"type":"text"},{"name":"league_tm","notNull":true,"type":"text"},{"default":"'England'::text","name":"country_tm","notNull":true,"type":"text"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"},{"name":"competition_code","notNull":true,"type":"text"},{"comment":"Season this club list was discovered for. Part of the primary key: a relegated club must not linger in next season's lookup.","name":"season_start_year","notNull":true,"type":"smallint"}]},
+{"name":"raw_understat_matches","size":"under 1K","pk":["match_id_us"],"fks":[{"cols":["competition_code"],"table":"competitions","refCols":["code"],"onDelete":"no action"}],"columns":[{"name":"match_id_us","notNull":true,"type":"text"},{"name":"home_team_us","type":"text"},{"name":"away_team_us","type":"text"},{"name":"home_goals_us","type":"integer"},{"name":"away_goals_us","type":"integer"},{"name":"match_date_us","type":"date"},{"name":"season_us","type":"text"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"},{"comment":"Competition whose Understat league page yielded this match. Without it the match resolver cannot scope its orphan pass and mislabels every league it was not invoked for.","name":"competition_code","type":"text"}]},
+{"name":"raw_understat_player_profiles","size":"1K+","pk":["player_id_us","season_start_year","competition_code"],"fks":[{"cols":["competition_code"],"table":"competitions","refCols":["code"],"onDelete":"no action"}],"columns":[{"name":"player_id_us","notNull":true,"type":"text"},{"name":"name_us","notNull":true,"type":"text"},{"name":"team_name_us","type":"text"},{"name":"position_us","type":"text"},{"name":"games_us","type":"integer"},{"name":"minutes_us","type":"integer"},{"name":"goals_us","type":"integer"},{"name":"assists_us","type":"integer"},{"name":"xa_us","type":"double precision"},{"name":"key_passes_us","type":"integer"},{"name":"yellow_cards_us","type":"integer"},{"name":"red_cards_us","type":"integer"},{"name":"npg_us","type":"integer"},{"name":"npxg_us","type":"double precision"},{"name":"xg_chain_us","type":"double precision"},{"name":"xg_buildup_us","type":"double precision"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"},{"comment":"Starting calendar year of the season these aggregates cover (2025 = 2025/26). Part of the primary key.","name":"season_start_year","notNull":true,"type":"smallint"},{"name":"competition_code","notNull":true,"type":"text"}]},
+{"name":"raw_understat_shots_players","size":"10K+","pk":["understat_shot_id"],"columns":[{"name":"understat_shot_id","notNull":true,"type":"text"},{"name":"match_id_us","type":"text"},{"name":"player_id_us","type":"text"},{"name":"assisted_by_id_us","type":"text"},{"name":"minute","type":"integer"},{"name":"x","type":"double precision"},{"name":"y","type":"double precision"},{"name":"xg","type":"double precision"},{"name":"result","type":"text"},{"name":"situation","type":"text"},{"name":"shot_type","type":"text"},{"name":"last_action","type":"text"},{"name":"side","type":"text"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"raw_whoscored_events_players","size":"1M+","pk":["whoscored_event_id"],"columns":[{"name":"whoscored_event_id","notNull":true,"type":"text"},{"name":"match_id_ws","type":"text"},{"name":"player_id_ws","type":"text"},{"name":"team_name_ws","type":"text"},{"name":"minute","type":"integer"},{"name":"second","type":"integer"},{"name":"period","type":"text"},{"name":"event_type","type":"text"},{"name":"outcome","type":"text"},{"name":"x","type":"double precision"},{"name":"y","type":"double precision"},{"name":"end_x","type":"double precision"},{"name":"end_y","type":"double precision"},{"default":"false","name":"is_goal","type":"boolean"},{"name":"card_type","type":"text"},{"default":"false","name":"is_key_pass","type":"boolean"},{"default":"false","name":"is_progressive","type":"boolean"},{"default":"false","name":"is_shot_assist","type":"boolean"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"comment":"Denormalized from the match bridge. Avoids a 3-table join against a multi-million-row table on every visualization query. No FK by design — see migration comment.","name":"competition_code","type":"text"},{"name":"season_start_year","type":"smallint"},{"comment":"True when WhoScored's OwnGoal qualifier is present. The goal event is filed under the team of the player who put it in — the team that CONCEDED — so without this flag the rows say Lindelof scored for Aston Villa in Brighton 4-0 Aston Villa. Defaults false; rows scraped before this column existed are all false, which is correct for every goal except the handful of own goals among them.","default":"false","name":"is_own_goal","notNull":true,"type":"boolean"},{"comment":"WhoScored id of the player who received this pass. Inferred at ingest from the next on-ball event (duels skipped, same team, not the passer). Null for non-passes, unsuccessful passes, and matches ingested before migration 0133. Measured 98.2% (EPL) / 98.9% (LALIGA) against key-pass ground truth.","name":"receiver_player_id_ws","type":"text"}]},
+{"name":"raw_whoscored_lineups","size":"10K+","pk":["id"],"uniques":[["match_id_ws","team_name_ws","player_id_ws"]],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"match_id_ws","notNull":true,"type":"text"},{"name":"team_name_ws","notNull":true,"type":"text"},{"name":"formation_ws","type":"text"},{"name":"player_id_ws","notNull":true,"type":"text"},{"name":"player_name_ws","type":"text"},{"name":"position_ws","type":"text"},{"default":"true","name":"is_starter","type":"boolean"},{"name":"shirt_number_ws","type":"integer"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"}]},
+{"name":"raw_whoscored_matches","size":"1K+","pk":["id"],"uniques":[["whoscored_match_id"]],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"whoscored_match_id","notNull":true,"type":"integer"},{"name":"competition","type":"text"},{"name":"season","type":"text"},{"name":"match_date","type":"date"},{"name":"home_team","type":"text"},{"name":"away_team","type":"text"},{"comment":"Full-time home score straight from WhoScored's match payload (home.scores.fulltime). The master provider's own score, available within minutes of full time, so results no longer wait on Understat.","name":"home_score_ws","type":"smallint"},{"comment":"Full-time away score from WhoScored's match payload (away.scores.fulltime).","name":"away_score_ws","type":"smallint"},{"comment":"Kickoff instant from WhoScored's schedule feed, already converted from Europe/London to UTC by soccerdata (read_schedule()[\"date\"]). Null for rows scraped before this column existed and not yet backfilled.","name":"kickoff_utc","type":"timestamp with time zone"}]},
+{"name":"raw_whoscored_player_profiles","size":"1K+","pk":["player_id_ws","season_start_year","competition_code"],"fks":[{"cols":["competition_code"],"table":"competitions","refCols":["code"],"onDelete":"no action"}],"columns":[{"name":"player_id_ws","notNull":true,"type":"text"},{"name":"name_ws","notNull":true,"type":"text"},{"name":"full_name_ws","type":"text"},{"name":"team_name_ws","type":"text"},{"name":"shirt_number_ws","type":"integer"},{"name":"dob_ws","type":"date"},{"name":"age_ws","type":"integer"},{"name":"height_ws","type":"text"},{"name":"nationality_ws","type":"text"},{"name":"positions_ws","type":"text"},{"name":"season_stats_ws","type":"jsonb"},{"name":"position_stats_ws","type":"jsonb"},{"name":"strengths_ws","type":"jsonb"},{"name":"weaknesses_ws","type":"jsonb"},{"name":"style_of_play_ws","type":"jsonb"},{"name":"overall_rating_ws","type":"double precision"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"},{"comment":"Starting calendar year of the season these aggregates cover (2025 = 2025/26). Part of the primary key.","name":"season_start_year","notNull":true,"type":"smallint"},{"name":"competition_code","notNull":true,"type":"text"},{"comment":"Set when the profile page loaded and was parsed, whether or not bio fields were present. Null means never successfully visited -- the resume check retries those. Do not set it on a blocked or failed visit.","name":"bio_attempted_at","type":"timestamp with time zone"}]},
+{"name":"search_recents","size":"under 1K","comment":"Recent desktop-search picks per signed-in user (newest 7 kept). item is a render snapshot of the search row, not a reference.","pk":["user_id","kind","item_id"],"checks":["CHECK ((((item ->> 'href'::text) ~~ '/%'::text) AND ((item ->> 'href'::text) !~~ '//%'::text)))","CHECK ((kind = ANY (ARRAY['player'::text, 'team'::text])))"],"fks":[{"cols":["user_id"],"table":"auth.users","refCols":["id"],"onDelete":"cascade"}],"columns":[{"name":"user_id","notNull":true,"type":"uuid"},{"name":"kind","notNull":true,"type":"text"},{"name":"item_id","notNull":true,"type":"text"},{"name":"item","notNull":true,"type":"jsonb"},{"default":"now()","name":"searched_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"seasons","comment":"One row per (competition, season). 2025/26 stays browseable alongside 2026/27.","pk":["season_id"],"uniques":[["competition_id","start_year"]],"fks":[{"cols":["competition_id"],"table":"competitions","refCols":["competition_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"season_id","notNull":true,"type":"uuid"},{"name":"competition_id","notNull":true,"type":"uuid"},{"name":"label","notNull":true,"type":"text"},{"name":"start_year","notNull":true,"type":"smallint"},{"name":"start_date","type":"date"},{"name":"end_date","type":"date"},{"default":"false","name":"is_current","notNull":true,"type":"boolean"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"team_analytics_cache","size":"under 1K","comment":"Derived per-team analytics. RLS enabled with NO policy on purpose: the only readers are get_team_analytics() and refresh_all_caches(), both SECURITY DEFINER, which bypass RLS. No client reads this table directly, so a policy would grant access nothing needs. Before this it was the one table in the schema with RLS off, meaning the public anon key could write and delete its contents.","pk":["lens_team_id","competition_code","season_start_year"],"fks":[{"cols":["lens_team_id"],"table":"teams","refCols":["lens_team_id"],"onDelete":"no action"}],"columns":[{"name":"lens_team_id","notNull":true,"type":"uuid"},{"name":"analytics","notNull":true,"type":"jsonb"},{"default":"now()","name":"refreshed_at","type":"timestamp with time zone"},{"name":"competition_code","notNull":true,"type":"text"},{"name":"season_start_year","notNull":true,"type":"integer"}]},
+{"name":"team_competition_seasons","size":"under 1K","comment":"Which clubs competed in which competition-season. A club can appear in several (e.g. Premier League + Champions League in the same year).","pk":["id"],"uniques":[["lens_team_id","season_id"]],"fks":[{"cols":["lens_team_id"],"table":"teams","refCols":["lens_team_id"],"onDelete":"cascade"},{"cols":["season_id"],"table":"seasons","refCols":["season_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_team_id","notNull":true,"type":"uuid"},{"name":"season_id","notNull":true,"type":"uuid"},{"default":"now()","name":"created_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"team_external_ids","size":"under 1K","pk":["id"],"uniques":[["provider","external_id"]],"fks":[{"cols":["lens_team_id"],"table":"teams","refCols":["lens_team_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_team_id","type":"uuid"},{"comment":"transfermarkt | whoscored | understat | thesportsdb | fpl | bsd. bsd external_id = BSD team id.","name":"provider","notNull":true,"type":"text"},{"name":"external_id","notNull":true,"type":"text"},{"name":"provider_name","type":"text"},{"default":"now()","name":"last_synced","type":"timestamp with time zone"}]},
+{"name":"teams","size":"under 1K","pk":["lens_team_id"],"columns":[{"default":"gen_random_uuid()","name":"lens_team_id","notNull":true,"type":"uuid"},{"name":"name","notNull":true,"type":"text"},{"name":"normalized_name","notNull":true,"type":"text"},{"name":"country","type":"text"},{"name":"league","type":"text"},{"name":"badge_url","type":"text"},{"name":"logo_url","type":"text"},{"default":"now()","name":"created_at","type":"timestamp with time zone"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"},{"name":"colour_primary","type":"text"},{"name":"colour_secondary","type":"text"}]},
+{"name":"trending_media","size":"1K+","pk":["id"],"uniques":[["youtube_id"]],"checks":["CHECK ((aspect = ANY (ARRAY['16:9'::text, '9:16'::text])))","CHECK ((category = ANY (ARRAY['highlights'::text, 'interview'::text, 'shorts'::text, 'behind_the_scenes'::text, 'other'::text])))"],"fks":[{"cols":["channel_id"],"table":"media_channels","refCols":["channel_id"],"onDelete":"restrict"},{"cols":["match_id"],"table":"matches","refCols":["lens_match_id"],"onDelete":"set null"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"youtube_id","notNull":true,"type":"text"},{"name":"title","notNull":true,"type":"text"},{"name":"description","type":"text"},{"name":"thumbnail_url","notNull":true,"type":"text"},{"name":"published_at","notNull":true,"type":"timestamp with time zone"},{"name":"duration_seconds","notNull":true,"type":"integer"},{"default":"0","name":"view_count","type":"bigint"},{"name":"channel_id","notNull":true,"type":"text"},{"default":"'other'::text","name":"category","notNull":true,"type":"text"},{"default":"'16:9'::text","name":"aspect","notNull":true,"type":"text"},{"name":"match_id","type":"uuid"},{"default":"now()","name":"created_at","type":"timestamp with time zone"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"}]},
+{"name":"v_display_matches","kind":"view","comment":"public.matches narrowed to each competition's display season, plus competition_code. Hub RPCs read this instead of matches so a new season cannot silently merge with the old one.","reads":["competitions","matches"],"columns":[{"name":"lens_match_id","type":"uuid"},{"name":"match_date","type":"date"},{"name":"home_team","type":"text"},{"name":"away_team","type":"text"},{"name":"competition","type":"text"},{"name":"season","type":"text"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"name":"created_at","type":"timestamp with time zone"},{"name":"updated_at","type":"timestamp with time zone"},{"name":"competition_id","type":"uuid"},{"name":"season_id","type":"uuid"},{"name":"competition_code","type":"text"},{"name":"kickoff_utc","type":"timestamp with time zone"}]},
+{"name":"v_display_us_profiles","kind":"view","comment":"raw_understat_player_profiles narrowed to each competition's display season. Readers must use this, not the table: joining the table on player id alone fans out once a player has more than one season.","reads":["competitions","mv_player_season_totals","seasons"],"columns":[{"name":"player_id_us","type":"text"},{"name":"name_us","type":"text"},{"name":"team_name_us","type":"text"},{"name":"position_us","type":"text"},{"name":"games_us","type":"integer"},{"name":"minutes_us","type":"integer"},{"name":"goals_us","type":"integer"},{"name":"assists_us","type":"integer"},{"name":"xa_us","type":"double precision"},{"name":"key_passes_us","type":"integer"},{"name":"yellow_cards_us","type":"integer"},{"name":"red_cards_us","type":"integer"},{"name":"npg_us","type":"integer"},{"name":"npxg_us","type":"double precision"},{"name":"xg_chain_us","type":"double precision"},{"name":"xg_buildup_us","type":"double precision"},{"name":"scraped_at","type":"timestamp with time zone"},{"name":"season_start_year","type":"smallint"},{"name":"competition_code","type":"text"},{"name":"lens_player_id","type":"uuid"}]},
+{"name":"v_display_ws_profiles","kind":"view","comment":"raw_whoscored_player_profiles narrowed to each competition's display season. Same reason as v_display_us_profiles.","reads":["competitions","raw_whoscored_player_profiles","seasons"],"columns":[{"name":"player_id_ws","type":"text"},{"name":"name_ws","type":"text"},{"name":"full_name_ws","type":"text"},{"name":"team_name_ws","type":"text"},{"name":"shirt_number_ws","type":"integer"},{"name":"dob_ws","type":"date"},{"name":"age_ws","type":"integer"},{"name":"height_ws","type":"text"},{"name":"nationality_ws","type":"text"},{"name":"positions_ws","type":"text"},{"name":"season_stats_ws","type":"jsonb"},{"name":"position_stats_ws","type":"jsonb"},{"name":"strengths_ws","type":"jsonb"},{"name":"weaknesses_ws","type":"jsonb"},{"name":"style_of_play_ws","type":"jsonb"},{"name":"overall_rating_ws","type":"double precision"},{"name":"scraped_at","type":"timestamp with time zone"},{"name":"season_start_year","type":"smallint"},{"name":"competition_code","type":"text"}]},
+{"name":"wc_group_standings","size":"under 1K","pk":["wc_group_id","lens_wc_team_id"],"fks":[{"cols":["lens_wc_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"cascade"},{"cols":["wc_group_id"],"table":"wc_groups","refCols":["wc_group_id"],"onDelete":"cascade"}],"columns":[{"name":"wc_group_id","notNull":true,"type":"uuid"},{"name":"lens_wc_team_id","notNull":true,"type":"uuid"},{"default":"0","name":"played","type":"integer"},{"default":"0","name":"won","type":"integer"},{"default":"0","name":"drawn","type":"integer"},{"default":"0","name":"lost","type":"integer"},{"default":"0","name":"gf","type":"integer"},{"default":"0","name":"ga","type":"integer"},{"default":"0","name":"gd","type":"integer"},{"default":"0","name":"points","type":"integer"},{"name":"rank_in_group","type":"integer"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"}]},
+{"name":"wc_groups","size":"under 1K","pk":["wc_group_id"],"uniques":[["group_label"]],"columns":[{"default":"gen_random_uuid()","name":"wc_group_id","notNull":true,"type":"uuid"},{"name":"group_label","notNull":true,"type":"text"},{"default":"now()","name":"created_at","type":"timestamp with time zone"}]},
+{"name":"wc_live_ball","size":"under 1K","pk":["lens_wc_match_id"],"columns":[{"name":"lens_wc_match_id","notNull":true,"type":"uuid"},{"name":"bsd_event_id","type":"bigint"},{"name":"coordinates","type":"jsonb"},{"name":"side","type":"text"},{"name":"situation","type":"text"},{"name":"commentary","type":"text"},{"name":"minute","type":"integer"},{"default":"now()","name":"updated_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_live_events","size":"1K+","pk":["id"],"columns":[{"name":"id","notNull":true,"type":"bigint"},{"name":"lens_wc_match_id","notNull":true,"type":"uuid"},{"name":"bsd_event_id","type":"bigint"},{"name":"type","notNull":true,"type":"text"},{"name":"minute","type":"integer"},{"name":"added_time","type":"integer"},{"name":"is_home","type":"boolean"},{"name":"player","type":"text"},{"name":"bsd_player_id","type":"bigint"},{"name":"assist","type":"text"},{"name":"card_type","type":"text"},{"name":"goal_type","type":"text"},{"name":"player_in","type":"text"},{"name":"player_out","type":"text"},{"name":"bsd_player_in_id","type":"bigint"},{"name":"bsd_player_out_id","type":"bigint"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"default":"now()","name":"updated_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_live_snapshots","size":"under 1K","pk":["lens_wc_match_id"],"fks":[{"cols":["lens_wc_match_id"],"table":"wc_matches","refCols":["lens_wc_match_id"],"onDelete":"cascade"}],"columns":[{"name":"lens_wc_match_id","notNull":true,"type":"uuid"},{"name":"bsd_event_id","type":"bigint"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"name":"minute","type":"integer"},{"name":"period","type":"text"},{"name":"status","type":"text"},{"name":"stats_home","type":"jsonb"},{"name":"stats_away","type":"jsonb"},{"name":"xg_home","type":"numeric"},{"name":"xg_away","type":"numeric"},{"name":"momentum_json","type":"jsonb"},{"name":"updated_at","type":"timestamp with time zone"},{"name":"penalty_home","type":"integer"},{"name":"penalty_away","type":"integer"}]},
+{"name":"wc_match_external_ids","size":"under 1K","pk":["id"],"uniques":[["provider","external_id"]],"fks":[{"cols":["lens_wc_match_id"],"table":"wc_matches","refCols":["lens_wc_match_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_wc_match_id","notNull":true,"type":"uuid"},{"name":"provider","notNull":true,"type":"text"},{"name":"external_id","notNull":true,"type":"text"},{"name":"provider_home","type":"text"},{"name":"provider_away","type":"text"},{"default":"now()","name":"last_synced","type":"timestamp with time zone"}]},
+{"name":"wc_matches","size":"under 1K","pk":["lens_wc_match_id"],"uniques":[["match_no"]],"fks":[{"cols":["away_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"set null"},{"cols":["feeds_into_match_id"],"table":"wc_matches","refCols":["lens_wc_match_id"],"onDelete":"set null"},{"cols":["home_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"set null"},{"cols":["wc_group_id"],"table":"wc_groups","refCols":["wc_group_id"],"onDelete":"set null"}],"columns":[{"default":"gen_random_uuid()","name":"lens_wc_match_id","notNull":true,"type":"uuid"},{"name":"stage","notNull":true,"type":"text"},{"name":"wc_group_id","type":"uuid"},{"name":"home_team_id","type":"uuid"},{"name":"away_team_id","type":"uuid"},{"name":"home_slot_label","type":"text"},{"name":"away_slot_label","type":"text"},{"name":"kickoff_utc","type":"timestamp with time zone"},{"name":"status","type":"text"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"name":"stadium","type":"text"},{"name":"bsd_event_id","type":"bigint"},{"name":"feeds_into_match_id","type":"uuid"},{"default":"now()","name":"created_at","type":"timestamp with time zone"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"},{"name":"match_no","type":"integer"},{"comment":"Original written recap for a finished match (3-5 paragraphs). Null until manually written for that match. Grounded in wc_live_events, wc_live_snapshots stats, wc_raw_bsd_shots and get_wc_match_flank_stats — not auto-generated from a template.","name":"recap","type":"text"}]},
+{"name":"wc_media_channels","pk":["channel_id"],"fks":[{"cols":["lens_wc_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"no action"}],"columns":[{"name":"channel_id","notNull":true,"type":"text"},{"name":"display_name","notNull":true,"type":"text"},{"name":"kind","notNull":true,"type":"text"},{"name":"lens_wc_team_id","type":"uuid"},{"default":"true","name":"is_active","notNull":true,"type":"boolean"},{"default":"now()","name":"created_at","type":"timestamp with time zone"}]},
+{"name":"wc_media_ingest_log","size":"1K+","pk":["id"],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"youtube_id","notNull":true,"type":"text"},{"name":"channel_id","type":"text"},{"name":"title","type":"text"},{"name":"outcome","notNull":true,"type":"text"},{"name":"reason","type":"text"},{"default":"now()","name":"ingested_at","type":"timestamp with time zone"}]},
+{"name":"wc_media_teams","size":"1K+","pk":["media_id","lens_wc_team_id"],"fks":[{"cols":["lens_wc_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"no action"},{"cols":["media_id"],"table":"wc_trending_media","refCols":["id"],"onDelete":"cascade"}],"columns":[{"name":"media_id","notNull":true,"type":"uuid"},{"name":"lens_wc_team_id","notNull":true,"type":"uuid"}]},
+{"name":"wc_odds_snapshots","size":"under 1K","pk":["lens_wc_match_id"],"fks":[{"cols":["lens_wc_match_id"],"table":"wc_matches","refCols":["lens_wc_match_id"],"onDelete":"cascade"}],"columns":[{"name":"lens_wc_match_id","notNull":true,"type":"uuid"},{"name":"bsd_event_id","type":"bigint"},{"name":"odds_json","type":"jsonb"},{"name":"updated_at","type":"timestamp with time zone"},{"name":"odds_detailed_json","type":"jsonb"}]},
+{"name":"wc_player_aliases","size":"under 1K","pk":["id"],"fks":[{"cols":["lens_wc_player_id"],"table":"wc_players","refCols":["lens_wc_player_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_wc_player_id","notNull":true,"type":"uuid"},{"name":"alias","notNull":true,"type":"text"},{"name":"source","type":"text"}]},
+{"name":"wc_player_external_ids","size":"1K+","pk":["id"],"uniques":[["provider","external_id"]],"fks":[{"cols":["lens_wc_player_id"],"table":"wc_players","refCols":["lens_wc_player_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_wc_player_id","notNull":true,"type":"uuid"},{"name":"provider","notNull":true,"type":"text"},{"name":"external_id","notNull":true,"type":"text"},{"name":"provider_player_name","type":"text"},{"name":"provider_team_name","type":"text"},{"default":"now()","name":"last_synced","type":"timestamp with time zone"}]},
+{"name":"wc_player_history","size":"under 1K","pk":["id"],"fks":[{"cols":["lens_wc_player_id"],"table":"wc_players","refCols":["lens_wc_player_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_wc_player_id","notNull":true,"type":"uuid"},{"name":"tournament_year","type":"integer"},{"name":"appearances","type":"integer"},{"name":"goals","type":"integer"},{"name":"assists","type":"integer"},{"name":"finish_with_team","type":"wc_finish_enum"},{"name":"notable_note","type":"text"}]},
+{"name":"wc_player_honours","size":"under 1K","pk":["id"],"fks":[{"cols":["lens_wc_player_id"],"table":"wc_players","refCols":["lens_wc_player_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_wc_player_id","notNull":true,"type":"uuid"},{"name":"honour","notNull":true,"type":"text"},{"name":"category","notNull":true,"type":"text"},{"default":"1","name":"times_won","notNull":true,"type":"integer"},{"name":"teams","type":"text"},{"name":"seasons","type":"text"},{"name":"trophy_url","type":"text"},{"name":"id_honour","type":"text"},{"default":"now()","name":"created_at","type":"timestamp with time zone"}]},
+{"name":"wc_players","size":"1K+","pk":["lens_wc_player_id"],"fks":[{"cols":["lens_wc_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"set null"}],"columns":[{"default":"gen_random_uuid()","name":"lens_wc_player_id","notNull":true,"type":"uuid"},{"name":"full_name","notNull":true,"type":"text"},{"name":"normalized_name","notNull":true,"type":"text"},{"name":"first_name","type":"text"},{"name":"last_name","type":"text"},{"name":"position","type":"text"},{"name":"date_of_birth","type":"date"},{"name":"nationality","type":"text"},{"name":"photo_url","type":"text"},{"name":"cutout_url","type":"text"},{"name":"market_value_eur","type":"bigint"},{"name":"club_team","type":"text"},{"name":"lens_wc_team_id","type":"uuid"},{"name":"shirt_number","type":"integer"},{"default":"false","name":"is_legend","notNull":true,"type":"boolean"},{"default":"now()","name":"created_at","type":"timestamp with time zone"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"},{"name":"deleted_at","type":"timestamp with time zone"},{"name":"international_caps","type":"integer"},{"name":"international_goals","type":"integer"}]},
+{"name":"wc_raw_bsd_lineups","size":"1K+","pk":["bsd_lineup_id"],"uniques":[["bsd_event_id","bsd_player_id"]],"columns":[{"name":"bsd_lineup_id","notNull":true,"type":"bigint"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"bsd_team_id","type":"integer"},{"name":"is_home","type":"boolean"},{"name":"bsd_player_id","notNull":true,"type":"integer"},{"name":"bsd_api_id","type":"integer"},{"name":"name","type":"text"},{"name":"position","type":"text"},{"name":"jersey_number","type":"text"},{"name":"is_starter","type":"boolean"},{"name":"formation","type":"text"},{"name":"lineup_index","type":"integer"},{"name":"rating","type":"numeric"},{"name":"goals","type":"integer"},{"name":"yellow_card","type":"boolean"},{"name":"red_card","type":"boolean"},{"name":"sub_in","type":"integer"},{"name":"sub_out","type":"integer"},{"name":"replaces_player_id","type":"integer"},{"name":"replaced_by_player_id","type":"integer"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_raw_bsd_matches","size":"under 1K","pk":["bsd_event_id"],"columns":[{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"bsd_league_id","type":"integer"},{"name":"bsd_season_id","type":"integer"},{"name":"home_team_id","type":"integer"},{"name":"away_team_id","type":"integer"},{"name":"home_team","type":"text"},{"name":"away_team","type":"text"},{"name":"home_coach_id","type":"integer"},{"name":"away_coach_id","type":"integer"},{"name":"referee_id","type":"integer"},{"name":"venue_id","type":"integer"},{"name":"event_date","type":"timestamp with time zone"},{"name":"status","type":"text"},{"name":"round_number","type":"integer"},{"name":"round_name","type":"text"},{"name":"group_name","type":"text"},{"name":"period","type":"text"},{"name":"current_minute","type":"integer"},{"name":"home_score","type":"integer"},{"name":"away_score","type":"integer"},{"name":"home_score_ht","type":"integer"},{"name":"away_score_ht","type":"integer"},{"name":"extra_time_score","type":"jsonb"},{"name":"penalty_shootout","type":"jsonb"},{"name":"is_local_derby","type":"boolean"},{"name":"is_neutral_ground","type":"boolean"},{"name":"travel_distance_km","type":"integer"},{"name":"weather","type":"jsonb"},{"name":"pitch_condition","type":"integer"},{"name":"attendance","type":"integer"},{"name":"live_websocket","type":"boolean"},{"name":"team_stats_home","type":"jsonb"},{"name":"team_stats_away","type":"jsonb"},{"name":"team_stats_first_half","type":"jsonb"},{"name":"team_stats_second_half","type":"jsonb"},{"name":"momentum","type":"jsonb"},{"name":"average_positions","type":"jsonb"},{"name":"xg_per_minute","type":"jsonb"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_raw_bsd_player_stats","size":"1K+","pk":["bsd_player_stat_id"],"columns":[{"name":"bsd_player_stat_id","notNull":true,"type":"integer"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"bsd_player_id","notNull":true,"type":"integer"},{"name":"bsd_team_id","notNull":true,"type":"integer"},{"name":"minutes_played","type":"integer"},{"name":"rating","type":"numeric"},{"name":"goals","type":"integer"},{"name":"goal_assist","type":"integer"},{"name":"expected_goals","type":"numeric"},{"name":"expected_assists","type":"numeric"},{"name":"total_shots","type":"integer"},{"name":"shots_on_target","type":"integer"},{"name":"total_pass","type":"integer"},{"name":"accurate_pass","type":"integer"},{"name":"key_pass","type":"integer"},{"name":"total_tackle","type":"integer"},{"name":"interception","type":"integer"},{"name":"yellow_card","type":"integer"},{"name":"red_card","type":"integer"},{"name":"saves","type":"integer"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_raw_bsd_shots","size":"1K+","pk":["bsd_shot_id"],"uniques":[["bsd_event_id","minute","is_home","pos_x","pos_y"]],"columns":[{"default":"nextval('wc_raw_bsd_shots_bsd_shot_id_seq'::regclass)","name":"bsd_shot_id","notNull":true,"type":"bigint"},{"name":"bsd_event_id","notNull":true,"type":"integer"},{"name":"minute","type":"integer"},{"name":"added_time","type":"integer"},{"name":"bsd_api_id","type":"integer"},{"name":"is_home","type":"boolean"},{"name":"xg","type":"numeric"},{"name":"xgot","type":"numeric"},{"name":"shot_type","type":"text"},{"name":"goal_type","type":"text"},{"name":"situation","type":"text"},{"name":"body_part","type":"text"},{"name":"pos_x","type":"numeric"},{"name":"pos_y","type":"numeric"},{"name":"pos_z","type":"numeric"},{"name":"gm_x","type":"numeric"},{"name":"gm_y","type":"numeric"},{"name":"gm_z","type":"numeric"},{"name":"gm_label","type":"text"},{"name":"block_x","type":"numeric"},{"name":"block_y","type":"numeric"},{"name":"block_z","type":"numeric"},{"name":"raw_payload","type":"jsonb"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_raw_bsd_squads","size":"1K+","pk":["bsd_team_id","bsd_player_id"],"columns":[{"name":"bsd_player_id","notNull":true,"type":"bigint"},{"name":"bsd_team_id","notNull":true,"type":"bigint"},{"name":"name","type":"text"},{"name":"date_of_birth","type":"date"},{"name":"nationality","type":"text"},{"name":"position","type":"text"},{"name":"jersey_number","type":"integer"},{"default":"now()","name":"scraped_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_raw_thesportsdb_players","size":"1K+","pk":["thesportsdb_id"],"columns":[{"name":"thesportsdb_id","notNull":true,"type":"text"},{"name":"name_tsdb","notNull":true,"type":"text"},{"name":"team_name_tsdb","type":"text"},{"name":"nationality_tsdb","type":"text"},{"name":"date_born_tsdb","type":"date"},{"name":"position_tsdb","type":"text"},{"name":"original_thumb_url","type":"text"},{"name":"original_cutout_url","type":"text"},{"name":"original_cartoon_url","type":"text"},{"name":"creative_commons_tsdb","type":"text"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"}]},
+{"name":"wc_raw_thesportsdb_teams","pk":["thesportsdb_id"],"columns":[{"name":"thesportsdb_id","notNull":true,"type":"text"},{"name":"name_tsdb","notNull":true,"type":"text"},{"name":"league_tsdb","type":"text"},{"name":"country_tsdb","type":"text"},{"name":"colour1_tsdb","type":"text"},{"name":"colour2_tsdb","type":"text"},{"name":"colour3_tsdb","type":"text"},{"name":"badge_url_tsdb","type":"text"},{"name":"logo_url_tsdb","type":"text"},{"name":"equipment_url_tsdb","type":"text"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"}]},
+{"name":"wc_raw_transfermarkt_players","size":"1K+","pk":["player_id_tm"],"columns":[{"name":"player_id_tm","notNull":true,"type":"text"},{"name":"name_tm","notNull":true,"type":"text"},{"name":"dob_tm","type":"date"},{"name":"age_tm","type":"integer"},{"name":"market_value_tm","type":"text"},{"name":"position_tm","type":"text"},{"name":"club_id_tm","type":"text"},{"name":"citizenship_tm","type":"text"},{"name":"current_international_tm","type":"text"},{"name":"height_tm","type":"text"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"},{"name":"international_caps_tm","type":"integer"},{"name":"international_goals_tm","type":"integer"},{"comment":"Headline trophy cabinet from the TM profile data-header (zero extra page loads). JSONB array of {title, count, badge_url}; NULL = unknown, [] = none shown.","name":"trophies_tm","type":"jsonb"}]},
+{"name":"wc_raw_transfermarkt_squad","size":"1K+","pk":["verein_id","player_id_tm"],"columns":[{"name":"verein_id","notNull":true,"type":"text"},{"name":"player_id_tm","notNull":true,"type":"text"},{"name":"shirt_number","type":"integer"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"}]},
+{"name":"wc_raw_transfermarkt_teams","size":"under 1K","pk":["club_id_tm"],"columns":[{"name":"club_id_tm","notNull":true,"type":"text"},{"name":"name_tm","notNull":true,"type":"text"},{"name":"league_tm","type":"text"},{"name":"country_tm","type":"text"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"}]},
+{"name":"wc_raw_whoscored_events_players","size":"100K+","pk":["whoscored_event_id"],"columns":[{"name":"whoscored_event_id","notNull":true,"type":"text"},{"name":"match_id_ws","type":"text"},{"name":"player_id_ws","type":"text"},{"name":"team_name_ws","type":"text"},{"name":"minute","type":"integer"},{"name":"second","type":"integer"},{"name":"period","type":"text"},{"name":"event_type","type":"text"},{"name":"outcome","type":"text"},{"name":"x","type":"double precision"},{"name":"y","type":"double precision"},{"name":"end_x","type":"double precision"},{"name":"end_y","type":"double precision"},{"default":"false","name":"is_goal","type":"boolean"},{"name":"card_type","type":"text"},{"default":"false","name":"is_key_pass","type":"boolean"},{"default":"false","name":"is_progressive","type":"boolean"},{"default":"false","name":"is_shot_assist","type":"boolean"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"}]},
+{"name":"wc_raw_whoscored_lineups","size":"1K+","pk":["whoscored_lineup_id"],"uniques":[["match_id_ws","player_id_ws"]],"columns":[{"default":"nextval('wc_raw_whoscored_lineups_whoscored_lineup_id_seq'::regclass)","name":"whoscored_lineup_id","notNull":true,"type":"bigint"},{"name":"match_id_ws","type":"text"},{"name":"player_id_ws","type":"text"},{"name":"team_name_ws","type":"text"},{"name":"is_starter","type":"boolean"},{"name":"shirt_number","type":"integer"},{"name":"position","type":"text"},{"name":"formation","type":"text"},{"name":"lineup_index","type":"integer"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"},{"name":"player_name_ws","type":"text"}]},
+{"name":"wc_raw_whoscored_matches","size":"under 1K","pk":["id"],"uniques":[["whoscored_match_id"]],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"whoscored_match_id","notNull":true,"type":"integer"},{"name":"competition","type":"text"},{"name":"season","type":"text"},{"name":"match_date","type":"date"},{"name":"home_team","type":"text"},{"name":"away_team","type":"text"}]},
+{"name":"wc_raw_whoscored_player_profiles","size":"1K+","pk":["player_id_ws"],"columns":[{"name":"player_id_ws","notNull":true,"type":"text"},{"name":"name_ws","notNull":true,"type":"text"},{"name":"full_name_ws","type":"text"},{"name":"team_name_ws","type":"text"},{"name":"shirt_number_ws","type":"integer"},{"name":"dob_ws","type":"date"},{"name":"age_ws","type":"integer"},{"name":"height_ws","type":"text"},{"name":"nationality_ws","type":"text"},{"name":"positions_ws","type":"text"},{"name":"season_stats_ws","type":"jsonb"},{"name":"position_stats_ws","type":"jsonb"},{"name":"strengths_ws","type":"jsonb"},{"name":"weaknesses_ws","type":"jsonb"},{"name":"style_of_play_ws","type":"jsonb"},{"name":"overall_rating_ws","type":"double precision"},{"default":"now()","name":"scraped_at","type":"timestamp with time zone"}]},
+{"name":"wc_team_analytics_cache","size":"under 1K","comment":"Derived per-nation World Cup analytics, 12h TTL, populated lazily by get_wc_team_analytics(). RLS enabled with NO policy on purpose: the only reader is that function, which is SECURITY DEFINER and bypasses RLS. Mirrors team_analytics_cache.","pk":["lens_wc_team_id"],"fks":[{"cols":["lens_wc_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"cascade"}],"columns":[{"name":"lens_wc_team_id","notNull":true,"type":"uuid"},{"name":"analytics","notNull":true,"type":"jsonb"},{"default":"now()","name":"refreshed_at","notNull":true,"type":"timestamp with time zone"}]},
+{"name":"wc_team_external_ids","size":"under 1K","pk":["id"],"uniques":[["provider","external_id"]],"fks":[{"cols":["lens_wc_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_wc_team_id","notNull":true,"type":"uuid"},{"name":"provider","notNull":true,"type":"text"},{"name":"external_id","notNull":true,"type":"text"},{"name":"provider_name","type":"text"},{"default":"now()","name":"last_synced","type":"timestamp with time zone"}]},
+{"name":"wc_team_history","size":"under 1K","pk":["id"],"fks":[{"cols":["lens_wc_team_id"],"table":"wc_teams","refCols":["lens_wc_team_id"],"onDelete":"cascade"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"lens_wc_team_id","notNull":true,"type":"uuid"},{"name":"tournament_year","type":"integer"},{"name":"tournament_name","type":"text"},{"name":"finish","type":"wc_finish_enum"},{"name":"played","type":"integer"},{"name":"won","type":"integer"},{"name":"drawn","type":"integer"},{"name":"lost","type":"integer"},{"name":"goals_for","type":"integer"},{"name":"goals_against","type":"integer"},{"name":"notable_note","type":"text"}]},
+{"name":"wc_teams","size":"under 1K","pk":["lens_wc_team_id"],"fks":[{"cols":["wc_group_id"],"table":"wc_groups","refCols":["wc_group_id"],"onDelete":"set null"}],"columns":[{"default":"gen_random_uuid()","name":"lens_wc_team_id","notNull":true,"type":"uuid"},{"name":"country_name","notNull":true,"type":"text"},{"name":"normalized_name","notNull":true,"type":"text"},{"name":"fifa_code","type":"text"},{"name":"badge_url","type":"text"},{"name":"logo_url","type":"text"},{"name":"colour_primary","type":"text"},{"name":"colour_secondary","type":"text"},{"name":"wc_group_id","type":"uuid"},{"default":"now()","name":"created_at","type":"timestamp with time zone"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"}]},
+{"name":"wc_trending_media","size":"1K+","pk":["id"],"uniques":[["youtube_id"]],"fks":[{"cols":["channel_id"],"table":"wc_media_channels","refCols":["channel_id"],"onDelete":"no action"},{"cols":["match_id"],"table":"wc_matches","refCols":["lens_wc_match_id"],"onDelete":"set null"}],"columns":[{"default":"gen_random_uuid()","name":"id","notNull":true,"type":"uuid"},{"name":"youtube_id","notNull":true,"type":"text"},{"name":"title","notNull":true,"type":"text"},{"name":"description","type":"text"},{"name":"thumbnail_url","type":"text"},{"name":"published_at","type":"timestamp with time zone"},{"name":"duration_seconds","type":"integer"},{"default":"0","name":"view_count","type":"bigint"},{"name":"channel_id","type":"text"},{"name":"category","type":"text"},{"name":"aspect","type":"text"},{"name":"match_id","type":"uuid"},{"default":"now()","name":"created_at","type":"timestamp with time zone"},{"default":"now()","name":"updated_at","type":"timestamp with time zone"}]},
+{"name":"wc_webhook_events","size":"100K+","pk":["id"],"columns":[{"name":"id","notNull":true,"type":"bigint"},{"default":"now()","name":"received_at","notNull":true,"type":"timestamp with time zone"},{"default":"'bsd'::text","name":"source","notNull":true,"type":"text"},{"name":"event_kind","type":"text"},{"name":"bsd_event_id","type":"bigint"},{"name":"delivery_id","type":"text"},{"name":"payload","notNull":true,"type":"jsonb"},{"name":"headers","type":"jsonb"},{"default":"false","name":"processed","notNull":true,"type":"boolean"},{"name":"processed_at","type":"timestamp with time zone"},{"name":"process_note","type":"text"}]}
+]}
+</script>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('fs-db-map.' + k)) ?? d } catch { return d } },
+  set(k, v) { try { localStorage.setItem('fs-db-map.' + k, JSON.stringify(v)) } catch {} },
+};
+
+/* =============================================================================
+   1. Model
+   ============================================================================= */
+const DATA = JSON.parse($('#schema-data').textContent);
+const AREAS = JSON.parse($('#schema-areas').textContent);
+const T = new Map(DATA.tables.map((t) => [t.name, {
+  kind: 'table', pk: [], uniques: [], checks: [], reads: [], fks: [], ...t, fedBy: [], feeds: [], inbound: [],
+}]));
+for (const a of AREAS) {
+  a.names = Object.keys(a.tables).filter((n) => T.has(n));
+  for (const n of a.names) Object.assign(T.get(n), { area: a, note: a.tables[n] });
+}
+const loose = [...T.values()].filter((t) => !t.area);
+if (loose.length) {
+  const a = { flow: null, label: 'Not placed yet', unplaced: true, names: loose.map((t) => t.name) };
+  for (const t of loose) t.area = a;
+  AREAS.unshift(a);
+}
+for (const t of T.values()) {
+  for (const f of t.fks) T.get(f.table)?.inbound.push({ from: t.name, fk: f });
+  for (const r of t.reads) T.get(r)?.feeds.push(t.name);
+}
+const byColumn = new Map();
+for (const t of T.values()) for (const c of t.columns) {
+  if (!byColumn.has(c.name)) byColumn.set(c.name, []);
+  byColumn.get(c.name).push(t.name);
+}
+const FLOWS = ['All', ...new Set(AREAS.map((a) => a.flow).filter(Boolean))];
+const KIND = { table: 'Table', view: 'View', matview: 'Materialized view' };
+const TYPE = { 'timestamp with time zone': 'timestamptz', integer: 'int', boolean: 'bool', 'double precision': 'float8' };
+const shortType = (t) => TYPE[t] || t;
+const fkOf = (t, col) => t.fks.find((f) => f.cols.includes(col));
+const keyOf = (t, col) => t.pk.includes(col) ? 'PK' : fkOf(t, col) ? 'FK' : t.uniques.some((u) => u.includes(col)) ? 'UQ' : '';
+
+/* What one row stands for. A made-up id says nothing, so prefer the unique columns when there are any. */
+function rowPer(t) {
+  const only = t.pk.length === 1 && t.columns.find((c) => c.name === t.pk[0]);
+  const madeUp = only && (only.name === 'id' || /gen_random_uuid|uuid_generate|nextval/.test(only.default || ''));
+  return (madeUp || !t.pk.length) && t.uniques.length ? t.uniques[0] : t.pk;
+}
+
+/* =============================================================================
+   2. State
+   ============================================================================= */
+const S = {
+  flow: FLOWS.includes(store.get('flow')) ? store.get('flow') : 'All',
+  all: false, open: new Set(), moved: store.get('moved', {}),
+  sel: null, terms: [], cam: { x: 0, y: 0, k: 1 },
+};
+const viewport = $('#viewport'), world = $('#world'), card = $('#card');
+let areas = [], EL = new Map(), POS = new Map(), EDGES = [];
+
+/* =============================================================================
+   3. Layout. Heights are known from the row count, so nothing is measured.
+   ============================================================================= */
+const W = 300, HEAD = 36, ROW = 24, MORE = 28, SHORT = 8, GAP = 24, PAD = 24, PLATE_GAP = 110, LEGEND = 56;
+
+function shown(t) {
+  if (S.all || S.open.has(t.name) || t.columns.length <= SHORT + 1) return t.columns;
+  const linked = new Set(t.inbound.flatMap((x) => x.fk.refCols));
+  const keep = new Set(t.columns.filter((c) => t.pk.includes(c.name) || fkOf(t, c.name) || linked.has(c.name)));
+  for (const c of t.columns) if (keep.size < SHORT) keep.add(c);
+  return t.columns.filter((c) => keep.has(c));
+}
+
+function layout() {
+  POS = new Map();
+  const plates = areas.map((a) => {
+    const items = a.names.map((n) => {
+      const t = T.get(n), cols = shown(t);
+      const foot = cols.length < t.columns.length || (S.open.has(n) && !S.all);
+      return { n, cols, foot, h: HEAD + cols.length * ROW + (foot ? MORE : 0) + 2 };
+    });
+    const total = items.reduce((s, i) => s + i.h + GAP, 0);
+    const count = clamp(Math.round(Math.sqrt(total * 1.5 / (W + GAP))), 1, items.length);
+    const tall = Array(count).fill(0);
+    for (const i of items) {
+      const c = tall.indexOf(Math.min(...tall));
+      i.x = PAD + c * (W + GAP); i.y = PAD + tall[c];
+      tall[c] += i.h + GAP;
+    }
+    return { a, items, w: PAD * 2 + count * (W + GAP) - GAP, h: PAD * 2 + Math.max(...tall) - GAP };
+  });
+  // Shelves: fill a row, then start the next. Of the possible widths, keep the one that fits this screen largest.
+  const shelve = (limit) => {
+    let x = 0, y = 0, rowH = 0, w = 0;
+    for (const p of plates) {
+      if (x > 0 && x + p.w > limit) { x = 0; y += rowH + PLATE_GAP; rowH = 0 }
+      Object.assign(p, { x, y });
+      x += p.w + PLATE_GAP; rowH = Math.max(rowH, p.h); w = Math.max(w, x - PLATE_GAP);
+    }
+    return Math.min(viewport.clientWidth / w, (viewport.clientHeight - LEGEND) / (y + rowH));
+  };
+  let run = 0;
+  const widths = plates.map((p) => (run += p.w + PLATE_GAP));
+  shelve(widths.reduce((best, w) => shelve(w) > shelve(best) ? w : best, widths[0]));
+  for (const p of plates) {
+    for (const i of p.items) {
+      const [dx, dy] = S.moved[i.n] || [0, 0];
+      POS.set(i.n, { ...i, x: p.x + i.x + dx, y: p.y + i.y + dy, homeX: p.x + i.x, homeY: p.y + i.y });
+    }
+  }
+  return plates;
+}
+
+/* =============================================================================
+   4. Drawing
+   ============================================================================= */
+let PLATES = [];
+function render() {
+  areas = AREAS.filter((a) => a.names.length && (S.flow === 'All' || !a.flow || a.flow === S.flow));
+  PLATES = layout();
+  $('#plates').innerHTML = PLATES.map((p, i) =>
+    `<div class="plate${p.a.unplaced ? ' unplaced' : ''}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">` +
+    `<button data-plate="${i}" title="Zoom to this area">${esc(p.a.label)}</button></div>`).join('');
+  $('#tables').innerHTML = [...POS.values()].map((p) => tableHtml(T.get(p.n), p)).join('');
+  EL = new Map([...$('#tables').children].map((el) => [el.dataset.t, el]));
+  EDGES = [];
+  for (const n of POS.keys()) {
+    const t = T.get(n);
+    for (const f of t.fks) if (POS.has(f.table)) EDGES.push({ from: n, col: f.cols[0], to: f.table, refCol: f.refCols[0] });
+    for (const r of t.reads) if (POS.has(r)) EDGES.push({ from: n, to: r, reads: true });
+  }
+  $('#paths').innerHTML = EDGES.map((e) => `<path${e.reads ? ' class="reads"' : ''} marker-end="url(#arrow)"/>`).join('');
+  EDGES.forEach((e, i) => { e.el = $('#paths').children[i] });
+  drawEdges(); labelPlates(); mark(); chrome();
+}
+function tableHtml(t, p) {
+  const rows = p.cols.map((c) => {
+    const k = keyOf(t, c.name), f = fkOf(t, c.name);
+    const tip = [c.name, c.type, c.notNull ? 'not null' : 'nullable', f && `→ ${f.table}`].filter(Boolean).join(' · ');
+    return `<div class="row" data-c="${esc(c.name)}" title="${esc(tip)}"><i class="${k}">${k}</i><b>${esc(c.name)}</b><span>${esc(shortType(c.type))}</span></div>`;
+  }).join('');
+  const tag = t.kind === 'table' ? t.size || '' : t.kind === 'view' ? 'view' : 'mat. view';
+  return `<div class="tbl${t.kind === 'table' ? '' : ' view'}" data-t="${esc(t.name)}" style="left:${p.x}px;top:${p.y}px">` +
+    `<button class="th" title="${esc(t.name)}"><b>${esc(t.name)}</b><span>${esc(tag)}</span></button>${rows}` +
+    (p.foot ? '<button class="more"></button>' : '') + bigName(t.name, p.h) + '</div>';
+}
+/* The largest size at which the name, broken after underscores, fits the table's box. */
+function bigName(name, h) {
+  const parts = name.match(/_*[^_]+_*/g);
+  for (let size = 46; ; size -= 2) {
+    const fits = Math.floor((W - 20) / (size * .57));
+    let lines = 1, used = 0;
+    for (const p of parts) { if (used && used + p.length > fits) { lines++; used = 0 } used += p.length }
+    if (size <= 14 || (Math.max(...parts.map((p) => p.length)) <= fits && lines * size * 1.08 <= h - 20)) {
+      return `<div class="big" style="font-size:${size}px" aria-hidden="true"><span>${parts.map(esc).join('<wbr>')}</span></div>`;
+    }
+  }
+}
+function anchor(name, col) {
+  const p = POS.get(name), i = col ? p.cols.findIndex((c) => c.name === col) : -1;
+  return { x: p.x, y: p.y + (i < 0 ? HEAD / 2 : HEAD + (i + .5) * ROW) };
+}
+function drawEdges(only) {
+  for (const e of EDGES) {
+    if (only && e.from !== only && e.to !== only) continue;
+    const a = anchor(e.from, e.col), b = anchor(e.to, e.refCol);
+    let ax, bx, sa, sb;
+    if (a.x > b.x + W + 20) { ax = a.x; sa = -1; bx = b.x + W; sb = 1 }
+    else if (b.x > a.x + W + 20) { ax = a.x + W; sa = 1; bx = b.x; sb = -1 }
+    else { ax = a.x; sa = -1; bx = b.x; sb = -1 } // stacked: loop round the left side
+    const d = sa === sb ? 40 : clamp(Math.abs(bx - ax) * .45, 40, 400);
+    e.el.setAttribute('d', `M${ax},${a.y} C${ax + sa * d},${a.y} ${bx + sb * d},${b.y} ${bx + sb * 3},${b.y}`);
+  }
+}
+/* Area names keep a readable size on screen as the canvas shrinks, as far as their width allows. */
+function labelPlates() {
+  [...$('#plates').children].forEach((el, i) => {
+    const p = PLATES[i], widest = (p.w + PLATE_GAP * .7) / (p.a.label.length * .56);
+    el.firstChild.style.fontSize = clamp(15 / S.cam.k, 24, Math.min(widest, PLATE_GAP * .75)) + 'px';
+  });
+}
+
+/* =============================================================================
+   5. Search. Each word must match the table's name or one of its columns.
+   ============================================================================= */
+const q = $('#q'), results = $('#results');
+const hitCols = (t) => t.columns.filter((c) => S.terms.some((w) => c.name.includes(w))).map((c) => c.name);
+let found = { list: [], full: true }, act = 0;
+function search() {
+  S.terms = q.value.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const scored = !S.terms.length ? [] : [...T.values()].map((t) => {
+    const cols = hitCols(t);
+    const words = S.terms.filter((w) => t.name.includes(w) || cols.some((c) => c.includes(w))).length;
+    const inName = S.terms.filter((w) => t.name.includes(w)).length;
+    const exact = S.terms.filter((w) => t.name === w || cols.includes(w)).length;
+    return { t, cols, words, rank: (S.terms.includes(t.name) ? 100 : 0) + inName * 5 + exact * 3 };
+  }).filter((r) => r.words);
+  const best = Math.max(0, ...scored.map((r) => r.words));
+  found = {
+    full: best === S.terms.length,
+    list: scored.filter((r) => r.words === best).sort((a, b) => b.rank - a.rank || AREAS.indexOf(a.t.area) - AREAS.indexOf(b.t.area)),
+  };
+  act = 0;
+}
+function showResults() {
+  results.hidden = !S.terms.length;
+  if (results.hidden) return;
+  const n = found.list.length;
+  const head = !n ? 'No table or column matches. This may need a new table.'
+    : found.full ? `${plural(n, 'table')} ${n === 1 ? 'matches' : 'match'}` : `No table has all of these. Closest ${n === 1 ? 'one' : n}:`;
+  results.innerHTML = `<p>${head}</p>` + found.list.slice(0, 40).map((r, i) =>
+    `<button data-i="${i}" tabindex="-1" class="${i === act ? 'act' : ''}"><b>${esc(r.t.name)}</b><span>${esc(
+      r.cols.length ? r.cols.slice(0, 6).join(', ') + (r.cols.length > 6 ? ` and ${r.cols.length - 6} more` : '') : r.t.note || r.t.area.label)}</span></button>`).join('');
+}
+function pick(i) {
+  const r = found.list[i];
+  if (!r) return;
+  results.hidden = true; q.blur();
+  goTo(r.t.name);
+}
+q.addEventListener('input', () => { search(); S.sel = null; mark(); showCard(); showResults() });
+q.addEventListener('focus', showResults);
+q.addEventListener('blur', () => { results.hidden = true });
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    act = clamp(act + (e.key === 'ArrowDown' ? 1 : -1), 0, Math.min(found.list.length, 40) - 1);
+    showResults(); results.querySelector('.act')?.scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter') pick(act);
+  else if (e.key === 'Escape') { e.preventDefault(); q.value = ''; search(); mark(); q.blur() }
+});
+results.addEventListener('mousedown', (e) => {
+  e.preventDefault(); // keep focus in the input until the pick is made
+  const b = e.target.closest('[data-i]');
+  if (b) pick(+b.dataset.i);
+});
+
+/* =============================================================================
+   6. Selection and highlights
+   ============================================================================= */
+function linksOf({ t: name, c }) {
+  const t = T.get(name);
+  const out = t.fks.filter((f) => !c || f.cols.includes(c)), inn = t.inbound.filter((x) => !c || x.fk.refCols.includes(c));
+  const declared = new Set([name, ...out.map((f) => f.table), ...inn.map((x) => x.from)]);
+  return {
+    out, inn,
+    reads: c ? [] : t.reads, feeds: c ? [] : t.feeds,
+    same: c && c !== 'id' ? byColumn.get(c).filter((n) => !declared.has(n)) : [],
+  };
+}
+function mark() {
+  for (const el of $('#tables').querySelectorAll('.lit, .hit, .picked, .linked, .same')) el.classList.remove('lit', 'hit', 'picked', 'linked', 'same');
+  for (const e of EDGES) e.el.classList.remove('hot');
+  const light = (name, col, cls) => {
+    const el = EL.get(name);
+    if (!el) return;
+    el.classList.add('lit');
+    if (col) el.querySelector(`.row[data-c="${CSS.escape(col)}"]`)?.classList.add(cls);
+  };
+  const matches = new Map(S.terms.length ? found.list.map((r) => [r.t.name, r.cols]) : []);
+  if (S.sel) {
+    const { t, c } = S.sel, l = linksOf(S.sel);
+    light(t, c, 'picked');
+    if (!c) EL.get(t)?.classList.add('picked');
+    for (const n of l.same) light(n, c, 'same');
+    for (const f of l.out) { f.refCols.forEach((x) => light(f.table, x, 'linked')); if (!c) f.cols.forEach((x) => light(t, x, 'linked')) }
+    for (const x of l.inn) x.fk.cols.forEach((col) => light(x.from, col, 'linked'));
+    for (const n of [...l.reads, ...l.feeds]) light(n);
+    for (const e of EDGES) {
+      const hot = c ? (e.from === t && e.col === c) || (e.to === t && e.refCol === c) : e.from === t || e.to === t;
+      if (hot) { e.el.classList.add('hot'); $('#paths').append(e.el) }
+    }
+  } else {
+    for (const [n, cols] of matches) { light(n); EL.get(n)?.classList.add('hit'); cols.forEach((c) => light(n, c, 'linked')) }
+  }
+  world.classList.toggle('focus', !!S.sel || S.terms.length > 0);
+  for (const [n, el] of EL) {
+    const b = el.querySelector('.more');
+    if (!b) continue;
+    const p = POS.get(n), rest = T.get(n).columns.length - p.cols.length;
+    const hits = (matches.get(n) || []).filter((c) => !p.cols.some((x) => x.name === c)).length;
+    b.textContent = rest ? `${rest} more${hits ? `, ${hits} matching` : ''}` : 'Show fewer';
+  }
+}
+function select(sel) {
+  S.sel = sel;
+  mark(); showCard();
+  const hash = sel ? '#' + sel.t + (sel.c ? '.' + sel.c : '') : ' ';
+  try { history.replaceState(null, '', sel ? hash : location.pathname + location.search) } catch {}
+}
+function goTo(name, col) {
+  if (!T.has(name)) return;
+  let redraw = false;
+  if (!POS.has(name)) { S.flow = 'All'; store.set('flow', S.flow); redraw = true }
+  if (redraw) render();
+  if (col && !POS.get(name).cols.some((c) => c.name === col)) { S.open.add(name); render() }
+  select({ t: name, c: col });
+  const p = POS.get(name), box = viewport.getBoundingClientRect(), k = Math.max(S.cam.k, .85);
+  const covered = box.width > 760 ? 376 : 0; // the details card
+  const row = col ? anchor(name, col).y : p.y + Math.min(p.h, box.height / k * .7) / 2;
+  setCam({ k, x: (box.width - covered) / 2 - (p.x + W / 2) * k, y: box.height / (covered ? 2 : 4) - row * k }, true);
+}
+
+/* =============================================================================
+   7. Details card
+   ============================================================================= */
+const link = (table, col, text, sub) =>
+  `<li><button data-go="${esc(table)}" data-col="${esc(col || '')}">${esc(text)}${sub ? `<span>${esc(sub)}</span>` : ''}</button></li>`;
+const list = (title, items) => items.length ? `<h3>${title}</h3><ul>${items.join('')}</ul>` : '';
+/* Postgres writes "((kind = ANY (ARRAY['a'::text, 'b'::text])))". Show "kind: a, b". */
+function rule(def) {
+  let s = def.replace(/^CHECK /, '').replace(/::[a-z]+(\[\])?/g, '');
+  // Drop only brackets that wrap the whole rule. The inner ones carry meaning.
+  const wrapped = () => {
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      depth += s[i] === '(' ? 1 : s[i] === ')' ? -1 : 0;
+      if (!depth) return i === s.length - 1 && s.length > 1;
+    }
+  };
+  while (wrapped()) s = s.slice(1, -1);
+  const any = s.match(/^(\w+) = ANY \(?ARRAY\[(.*)\]\)?$/);
+  return any ? `${any[1]}: ${any[2].replace(/'/g, '')}` : s;
+}
+function showCard() {
+  card.hidden = !S.sel;
+  if (!S.sel) return;
+  const t = T.get(S.sel.t), c = S.sel.c && t.columns.find((x) => x.name === S.sel.c), l = linksOf(S.sel);
+  const fact = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  const checks = t.checks.filter((d) => !c || new RegExp(`\\b${c.name}\\b`).test(d)).map(rule);
+  const head = `<button class="btn icon close" aria-label="Close">×</button>
+    <div class="eyebrow">${esc(t.area.label)}</div>`;
+  const links =
+    list('Points to', l.out.map((f) => link(f.table, f.refCols[0], `${f.cols.join(', ')} → ${f.table}`, `on delete: ${f.onDelete}`))) +
+    list('Pointed at by', l.inn.map((x) => link(x.from, x.fk.cols[0], `${x.from}.${x.fk.cols.join(', ')}`, `on delete: ${x.fk.onDelete}`))) +
+    list('Built from', l.reads.map((n) => link(n, '', n))) +
+    list('Read by these views', l.feeds.map((n) => link(n, '', n)));
+  card.innerHTML = c
+    ? `${head}<h2>${esc(t.name)}.<wbr>${esc(c.name)}</h2>${c.comment ? `<p>${esc(c.comment)}</p>` : ''}
+      <dl>${fact('Type', esc(c.type))}${fact('Nullable', t.kind === 'table' ? (c.notNull ? 'no' : 'yes') : '')}
+      ${fact('Default', esc(c.default || ''))}${fact('Key', { PK: 'primary key', FK: 'foreign key', UQ: 'unique' }[keyOf(t, c.name)])}
+      ${fact('Allowed', esc([...(DATA.enums[c.type] || []), ...checks].join(', ')))}</dl>${links}
+      ${list(`Same column name in ${plural(l.same.length, 'other table')}`, l.same.map((n) => link(n, c.name, n)))}
+      ${l.same.length ? '<p class="quiet" style="margin-top:8px">A shared name is a hint, not a declared link.</p>' : ''}
+      <ul style="margin-top:12px">${link(t.name, '', `Show ${t.name}`)}</ul>`
+    : `${head}<h2>${esc(t.name)}</h2>
+      ${t.note ? `<p>${esc(t.note)}</p>` : t.area.unplaced ? '<p>New table. Add a line for it to the schema-areas block in db-schema.html.</p>' : ''}
+      ${t.comment ? `<p class="quiet">${esc(t.comment)}</p>` : ''}
+      <dl>${fact('Kind', KIND[t.kind])}${fact('One row per', esc(rowPer(t).join(' + ')))}${fact('Rows', esc(t.size || ''))}${fact('Columns', t.columns.length)}
+      ${fact('Also unique', t.uniques.filter((u) => u.join() !== rowPer(t).join()).map((u) => esc(u.join(' + '))).join('<br>'))}
+      ${fact('Allowed', checks.map(esc).join('<br>'))}</dl>${links}
+      ${!(l.out.length + l.inn.length + l.reads.length + l.feeds.length) ? '<p class="quiet" style="margin-top:12px">No declared links. Click a column to see other tables with the same column name.</p>' : ''}`;
+  card.scrollTop = 0;
+}
+card.addEventListener('click', (e) => {
+  if (e.target.closest('.close')) return select(null);
+  const b = e.target.closest('[data-go]');
+  if (b) goTo(b.dataset.go, b.dataset.col || undefined);
+});
+
+/* =============================================================================
+   8. Camera, pointer and keyboard
+   ============================================================================= */
+function setCam(cam, glide = false) {
+  const zoomed = cam.k !== S.cam.k;
+  S.cam = cam;
+  world.classList.toggle('glide', glide);
+  world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`;
+  if (zoomed) { labelPlates(); world.classList.toggle('far', cam.k < .42) }
+}
+function fitTo(box, glide) {
+  const r = viewport.getBoundingClientRect(), pad = 24, tall = r.height - LEGEND;
+  const k = clamp(Math.min((r.width - pad * 2) / box.w, (tall - pad * 2) / box.h), .05, 1);
+  setCam({ k, x: (r.width - box.w * k) / 2 - box.x * k, y: (tall - box.h * k) / 2 - box.y * k }, glide);
+}
+function fit(glide) {
+  if (!PLATES.length) return;
+  fitTo({ x: 0, y: -80, w: Math.max(...PLATES.map((p) => p.x + p.w)), h: Math.max(...PLATES.map((p) => p.y + p.h)) + 80 }, glide);
+}
+function zoomAt(x, y, by) {
+  const c = S.cam, k = clamp(c.k * by, .05, 2.5);
+  setCam({ k, x: x - (x - c.x) / c.k * k, y: y - (y - c.y) / c.k * k });
+}
+const zoomMid = (by) => { const r = viewport.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, by) };
+
+const overlay = (el) => el.closest('#card, #zoom, #legend');
+viewport.addEventListener('wheel', (e) => {
+  if (overlay(e.target)) return;
+  e.preventDefault();
+  const r = viewport.getBoundingClientRect();
+  zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)));
+}, { passive: false });
+// Focusing an off-screen table must not scroll the clipped canvas out from under the camera.
+viewport.addEventListener('scroll', () => { viewport.scrollLeft = viewport.scrollTop = 0 });
+
+const fingers = new Map();
+let drag = null, moved = false;
+viewport.addEventListener('pointerdown', (e) => {
+  if (e.button || overlay(e.target)) return;
+  fingers.set(e.pointerId, e);
+  moved = false;
+  const th = e.target.closest('.th');
+  const p = th && POS.get(th.parentElement.dataset.t);
+  drag = fingers.size > 1 ? null : { id: e.pointerId, sx: e.clientX, sy: e.clientY, p, ox: p ? p.x : S.cam.x, oy: p ? p.y : S.cam.y };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId)) return;
+  if (fingers.size === 2) { // pinch
+    const other = [...fingers].find(([id]) => id !== e.pointerId)[1], was = fingers.get(e.pointerId);
+    const r = viewport.getBoundingClientRect(), gap = (a) => Math.hypot(a.clientX - other.clientX, a.clientY - other.clientY);
+    zoomAt((e.clientX + other.clientX) / 2 - r.left, (e.clientY + other.clientY) / 2 - r.top, gap(e) / (gap(was) || 1));
+    fingers.set(e.pointerId, e); moved = true;
+    return;
+  }
+  fingers.set(e.pointerId, e);
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!moved && Math.hypot(dx, dy) < 4) return;
+  moved = true;
+  if (!drag.p) { viewport.classList.add('panning'); return setCam({ ...S.cam, x: drag.ox + dx, y: drag.oy + dy }) }
+  const { p } = drag, el = EL.get(p.n);
+  p.x = Math.round(drag.ox + dx / S.cam.k); p.y = Math.round(drag.oy + dy / S.cam.k);
+  el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+  drawEdges(p.n);
+});
+function lift(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  if (drag?.p && moved) { S.moved[drag.p.n] = [drag.p.x - drag.p.homeX, drag.p.y - drag.p.homeY]; store.set('moved', S.moved) }
+  drag = null; viewport.classList.remove('panning');
+}
+window.addEventListener('pointerup', lift);
+window.addEventListener('pointercancel', lift);
+
+viewport.addEventListener('click', (e) => {
+  if (overlay(e.target)) return;
+  if (moved && e.detail) { moved = false; return } // the end of a drag, not a click
+  const plate = e.target.closest('[data-plate]');
+  if (plate) { const { x, y, w, h } = PLATES[plate.dataset.plate]; return fitTo({ x, y: y - 40, w, h: h + 40 }, true) }
+  const tbl = e.target.closest('.tbl');
+  if (!tbl) return select(null);
+  const t = tbl.dataset.t, far = world.classList.contains('far'), row = !far && e.target.closest('.row');
+  if (far) return goTo(t);
+  if (e.target.closest('.more')) {
+    const was = { ...POS.get(t) };
+    S.open.has(t) ? S.open.delete(t) : S.open.add(t);
+    render();
+    const now = POS.get(t); // hold the table still while its neighbours make room
+    return setCam({ ...S.cam, x: S.cam.x + (was.x - now.x) * S.cam.k, y: S.cam.y + (was.y - now.y) * S.cam.k });
+  }
+  const c = row ? row.dataset.c : undefined;
+  if (row || e.target.closest('.th')) select(S.sel && S.sel.t === t && S.sel.c === c ? null : { t, c });
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target === q || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') select(null);
+  else if (e.key === '/') { e.preventDefault(); q.focus(); q.select() }
+  else if (e.key === 'f') fit(true);
+  else if (e.key === '+' || e.key === '=') zoomMid(1.25);
+  else if (e.key === '-') zoomMid(.8);
+});
+
+/* =============================================================================
+   9. Header and legend
+   ============================================================================= */
+function chrome() {
+  $('#flows').innerHTML = FLOWS.map((f) => {
+    const n = AREAS.filter((a) => f === 'All' || a.flow === f).reduce((s, a) => s + a.names.length, 0);
+    return `<button data-flow="${esc(f)}" aria-pressed="${f === S.flow}">${esc(f)}<span class="n">${n}</span></button>`;
+  }).join('');
+  $('#allCols').setAttribute('aria-pressed', S.all);
+}
+$('#flows').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-flow]');
+  if (!b) return;
+  S.flow = b.dataset.flow; store.set('flow', S.flow);
+  if (S.sel && S.flow !== 'All' && T.get(S.sel.t).area.flow !== S.flow) select(null);
+  render(); fit();
+});
+$('#allCols').onclick = () => { S.all = !S.all; render(); S.sel ? goTo(S.sel.t, S.sel.c) : fit() };
+$('#fit').onclick = () => fit(true);
+$('#reset').onclick = () => { S.moved = {}; store.set('moved', {}); S.open.clear(); S.all = false; render(); fit() };
+$('#zoomIn').onclick = () => zoomMid(1.25);
+$('#zoomOut').onclick = () => zoomMid(.8);
+$('#theme').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('fs-db-map.theme', next) } catch {}
+};
+const readAt = DATA.readAt && new Date(DATA.readAt + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+$('#legend').innerHTML = `<span><b>PK</b>primary key</span><span><b>FK</b>foreign key</span><span><b>UQ</b>unique</span>
+  <span><u></u>points to</span><span><u class="d"></u>view reads from</span><span><s></s>same column name</span>
+  <span>${readAt ? `Structure read ${readAt}` : 'No structure loaded'}</span>`;
+
+render();
+fit();
+const [hashTable, hashCol] = decodeURIComponent(location.hash.slice(1)).split('.');
+if (T.has(hashTable)) goTo(hashTable, T.get(hashTable).columns.some((c) => c.name === hashCol) ? hashCol : undefined);
+let sized = viewport.clientWidth;
+window.addEventListener('resize', () => { if (Math.abs(viewport.clientWidth - sized) > 80 && !S.sel) fit(); sized = viewport.clientWidth });
+</script>
+</body>
+</html>
