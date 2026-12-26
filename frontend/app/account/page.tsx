@@ -14,7 +14,9 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-// "Your predictions" is switched off for now. Set to true to bring it back.
+// The prediction game is switched off on this page for now: the rank badge, the
+// Tactical CV, "Your predictions" and the leaderboard link. Set to true to bring
+// them back.
 const SHOW_PREDICTIONS: boolean = false;
 
 const SPECIALIST_TITLES: Record<string, string> = {
@@ -42,15 +44,15 @@ async function AccountContent() {
 
   const [profile, stats, predictions] = await Promise.all([
     getProfile(),
-    getProfileStats(user.id),
+    SHOW_PREDICTIONS ? getProfileStats(user.id) : null,
     SHOW_PREDICTIONS ? getMyPredictions(user.id) : [],
   ]);
 
   const displayName = profile?.display_name ?? profile?.username ?? "You";
-  const specialist = stats.specialist_dimension
+  const specialist = stats?.specialist_dimension
     ? SPECIALIST_TITLES[stats.specialist_dimension] ?? null
     : null;
-  const hasPlayed = stats.matches_played > 0;
+  const hasPlayed = stats != null && stats.matches_played > 0;
 
   return (
     <div className="flex flex-col gap-5">
@@ -80,7 +82,7 @@ async function AccountContent() {
           </div>
         </div>
 
-        {hasPlayed && stats.rank && (
+        {stats && hasPlayed && stats.rank && (
           <div className="relative mt-5 flex items-center gap-2">
             <span className="rounded-full bg-orange-100 dark:bg-orange-500/15 px-2.5 py-1 text-stat-xs text-orange-500">
               #{stats.rank}
@@ -93,52 +95,54 @@ async function AccountContent() {
       </section>
 
       {/* Tactical CV */}
-      <section>
-        <p className="mb-2.5 text-eyebrow text-text-primary/35">
-          Tactical CV
-        </p>
-        {hasPlayed ? (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <StatTile
-                label="Global rank"
-                value={stats.rank ? `#${stats.rank}` : "—"}
-              />
-              <StatTile
-                label="Total points"
-                value={Math.round(stats.total_points).toString()}
-              />
-              <StatTile
-                label="Tactical accuracy"
-                value={stats.accuracy == null ? "—" : `${Math.round(stats.accuracy)}%`}
-              />
-              <StatTile
-                label="Matches predicted"
-                value={stats.matches_played.toString()}
-              />
-            </div>
-
-            {(specialist || stats.called_it > 0) && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {specialist && (
-                  <Badge>
-                    {specialist}
-                    <span className="ml-1.5 text-text-primary/45">
-                      {stats.specialist_accuracy}%
-                    </span>
-                  </Badge>
-                )}
-                {stats.called_it > 0 && <Badge>Called It ×{stats.called_it}</Badge>}
+      {stats && (
+        <section>
+          <p className="mb-2.5 text-eyebrow text-text-primary/35">
+            Tactical CV
+          </p>
+          {hasPlayed ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <StatTile
+                  label="Global rank"
+                  value={stats.rank ? `#${stats.rank}` : "—"}
+                />
+                <StatTile
+                  label="Total points"
+                  value={Math.round(stats.total_points).toString()}
+                />
+                <StatTile
+                  label="Tactical accuracy"
+                  value={stats.accuracy == null ? "—" : `${Math.round(stats.accuracy)}%`}
+                />
+                <StatTile
+                  label="Matches predicted"
+                  value={stats.matches_played.toString()}
+                />
               </div>
-            )}
-          </>
-        ) : (
-          <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5 text-body-medium text-text-primary/55">
-            No scored matches yet. Predict a match — your accuracy, rank, and
-            titles build up here as results come in.
-          </div>
-        )}
-      </section>
+
+              {(specialist || stats.called_it > 0) && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {specialist && (
+                    <Badge>
+                      {specialist}
+                      <span className="ml-1.5 text-text-primary/45">
+                        {stats.specialist_accuracy}%
+                      </span>
+                    </Badge>
+                  )}
+                  {stats.called_it > 0 && <Badge>Called It ×{stats.called_it}</Badge>}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] p-5 text-body-medium text-text-primary/55">
+              No scored matches yet. Predict a match — your accuracy, rank, and
+              titles build up here as results come in.
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Your predictions — tap any to see prediction vs what happened */}
       {SHOW_PREDICTIONS && predictions.length > 0 && (
@@ -168,15 +172,17 @@ async function AccountContent() {
 
       {/* Actions */}
       <div className="flex flex-col gap-3">
-        <Link
-          href="/worldcup/leaderboard"
-          className="flex items-center justify-between rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-5 py-4 text-label-medium text-text-primary/85 transition hover:bg-text-primary/[0.03]"
-        >
-          <span>View leaderboard</span>
-          <span aria-hidden className="text-text-primary/40">
-            →
-          </span>
-        </Link>
+        {SHOW_PREDICTIONS && (
+          <Link
+            href="/worldcup/leaderboard"
+            className="flex items-center justify-between rounded-[var(--radius-card)] border border-text-primary/[0.06] bg-text-primary/[0.018] px-5 py-4 text-label-medium text-text-primary/85 transition hover:bg-text-primary/[0.03]"
+          >
+            <span>View leaderboard</span>
+            <span aria-hidden className="text-text-primary/40">
+              →
+            </span>
+          </Link>
+        )}
 
         <form action={signOut}>
           <button
