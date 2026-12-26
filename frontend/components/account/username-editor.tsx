@@ -34,15 +34,9 @@ export function UsernameEditor({ current }: { current: string | null }) {
     return (
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-eyebrow text-text-primary/35">
-            Username
-          </p>
-          <p className="mt-1 truncate text-body-medium text-text-primary/90">
-            {current ? (
-              `@${current}`
-            ) : (
-              <span className="text-text-primary/45">Not set</span>
-            )}
+          <p className="text-body-small text-text-primary/65">Username</p>
+          <p className="truncate text-label-medium text-text-primary">
+            {current ? `@${current}` : "Not set"}
           </p>
         </div>
         <button
@@ -51,9 +45,9 @@ export function UsernameEditor({ current }: { current: string | null }) {
             setError(null);
             setEditing(true);
           }}
-          className="shrink-0 rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.03] px-3.5 py-1.5 text-label-small text-text-primary/85 transition hover:bg-text-primary/[0.06]"
+          className="shrink-0 rounded-lg border border-text-primary/[0.12] px-3.5 py-1.5 text-label-small text-text-primary/85 transition-colors hover:bg-text-primary/[0.05]"
         >
-          {current ? "Change" : "Set username"}
+          {current ? "Change" : "Choose"}
         </button>
       </div>
     );
@@ -61,12 +55,16 @@ export function UsernameEditor({ current }: { current: string | null }) {
 
   return (
     <form action={save} className="flex flex-col gap-2.5">
-      <p className="text-eyebrow text-text-primary/35">
+      <label
+        htmlFor="username"
+        className="text-body-small text-text-primary/65"
+      >
         Username
-      </p>
-      <div className="flex items-center rounded-lg border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 focus-within:border-text-primary/20">
-        <span className="text-body-medium text-text-primary/35">@</span>
+      </label>
+      <div className="flex items-center rounded-lg border border-text-primary/[0.15] bg-text-primary/[0.02] px-3 focus-within:border-text-primary/60">
+        <span className="text-body-medium text-text-primary/60">@</span>
         <input
+          id="username"
           name="username"
           value={value}
           onChange={(e) => setValue(e.target.value.toLowerCase())}
@@ -74,14 +72,14 @@ export function UsernameEditor({ current }: { current: string | null }) {
           autoComplete="off"
           maxLength={20}
           placeholder="your_handle"
-          className="w-full bg-transparent px-1 py-2.5 text-body-medium text-text-primary placeholder:text-text-primary/35 focus:outline-none"
+          className="w-full bg-transparent px-1 py-2.5 text-body-medium text-text-primary placeholder:text-text-primary/60 focus:outline-none"
         />
       </div>
       <div className="flex items-center gap-2">
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-lg bg-text-primary px-4 py-2 text-label-medium text-black transition hover:bg-text-primary/90 disabled:opacity-60"
+          className="rounded-lg bg-text-primary px-4 py-2 text-label-medium text-bg-primary transition hover:bg-text-primary/90 disabled:opacity-60"
         >
           {isPending ? "Saving…" : "Save"}
         </button>
@@ -96,10 +94,14 @@ export function UsernameEditor({ current }: { current: string | null }) {
           Cancel
         </button>
       </div>
-      <p className="text-body-small text-text-primary/40">
+      <p className="text-body-small text-text-primary/65">
         3–20 characters — lowercase letters, numbers, or underscore.
       </p>
-      {error && <p className="text-body-small text-red-400">{error}</p>}
+      {error && (
+        <p role="alert" className="text-body-small text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { cache } from "react";
 import {
   FplApiError,
   getEntry,
@@ -492,6 +493,32 @@ async function _getManagerMetaCached(
   if (!entry || !history) return null;
   return { entry, history };
 }
+
+export type FplManagerMeta =
+  | { state: "ok"; entry: FplEntry; history: FplEntryHistory }
+  /** The linked id is not a real FPL team. Offer a relink. */
+  | { state: "unknown_manager" }
+  /** FPL did not answer in time. */
+  | { state: "unavailable" };
+
+/**
+ * A manager's profile and season history, for the account page.
+ *
+ * Two sections there need the same two calls, so they share this one read:
+ * React's `cache` covers a single request (including a failed one, so an
+ * outage is waited out once), and the cache underneath covers reloads.
+ */
+export const getFplManagerMeta = cache(
+  async (managerId: number): Promise<FplManagerMeta> => {
+    try {
+      const meta = await _getManagerMetaCached(managerId, true);
+      return meta ? { state: "ok", ...meta } : { state: "unknown_manager" };
+    } catch (e) {
+      console.error("getFplManagerMeta error:", e);
+      return { state: "unavailable" };
+    }
+  },
+);
 
 /*
  * LIVE POINTS — THE FOURTH SOURCE, AND THE ONLY ONE NOT KEYED ON THE MANAGER.

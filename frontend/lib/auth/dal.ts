@@ -17,7 +17,7 @@ export type Profile = {
   is_anonymous: boolean;
   /** Competition the home page opens on. Null until onboarding is done. */
   favourite_competition_id: string | null;
-  /** The user's club. Collected at onboarding; nothing reads it yet. */
+  /** The user's club, shown on /account. Optional, so null is normal. */
   favourite_team_id: string | null;
   /**
    * Linked Fantasy Premier League entry ("manager") id. Null until the user

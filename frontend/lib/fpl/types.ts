@@ -259,6 +259,28 @@ export interface FplEntryHistory {
   [key: string]: unknown;
 }
 
+/**
+ * One league a manager is in, from `entry.leagues`.
+ *
+ * Every rank can be null or 0 until the league's first gameweek is scored, and
+ * `rank_count` is null for head-to-head leagues.
+ */
+export interface FplLeague {
+  id: number;
+  name: string;
+  /** "x" private, "c" public but joined by choice, "s" FPL's automatic ones
+   *  (overall, country, club, gameweek). */
+  league_type: string;
+  entry_rank: number | null;
+  /** The rank after the previous gameweek. */
+  entry_last_rank: number | null;
+  /** How many teams are in it. */
+  rank_count?: number | null;
+  /** The first gameweek that counts. */
+  start_event: number;
+  [key: string]: unknown;
+}
+
 /** `entry/{id}/` — the manager's profile. */
 export interface FplEntry {
   id: number;
@@ -283,6 +305,7 @@ export interface FplEntry {
   started_event: number | null;
   last_deadline_bank: number | null;
   last_deadline_value: number | null;
+  leagues?: { classic?: FplLeague[]; h2h?: FplLeague[]; [key: string]: unknown };
   [key: string]: unknown;
 }
 

@@ -16,9 +16,10 @@ export type OnboardingTeam = {
  * Onboarding: which league, and which club.
  *
  * The league decides what the home page opens on, so it is required. The club
- * is optional and nothing reads it yet — it is asked here because someone is
- * already answering, and coming back for it later costs far more than one
- * extra tap now.
+ * is optional; /account follows it when there is one.
+ *
+ * Two callers. Onboarding passes `next` and is redirected there. /account
+ * passes `onSaved` and stays where it is.
  *
  * Clubs are filtered to the chosen league rather than listed all at once.
  * Forty clubs in one grid is a wall; twenty after a choice is a shortlist. It
@@ -31,21 +32,36 @@ export type OnboardingTeam = {
 export function FavouritesForm({
   competitions,
   teams,
-  next,
+  next = "/",
+  initialCompetitionId,
+  initialTeamId,
+  onSaved,
+  onCancel,
 }: {
   competitions: Competition[];
   teams: OnboardingTeam[];
-  next: string;
+  next?: string;
+  initialCompetitionId?: string | null;
+  initialTeamId?: string | null;
+  /** Stay on this page and call this, instead of redirecting to `next`. */
+  onSaved?: () => void;
+  onCancel?: () => void;
 }) {
   const [state, formAction, pending] = useActionState<AuthFormState, FormData>(
-    saveFavourites,
+    async (previous, formData) => {
+      const result = await saveFavourites(previous, formData);
+      if (result?.success) onSaved?.();
+      return result;
+    },
     {},
   );
 
+  // A saved league can stop being offered; the first one is then the default.
   const [competitionId, setCompetitionId] = useState<string>(
-    competitions[0]?.competition_id ?? "",
+    (competitions.find((c) => c.competition_id === initialCompetitionId) ??
+      competitions[0])?.competition_id ?? "",
   );
-  const [teamId, setTeamId] = useState<string>("");
+  const [teamId, setTeamId] = useState<string>(initialTeamId ?? "");
 
   const leagueTeams = useMemo(
     () =>
@@ -58,6 +74,7 @@ export function FavouritesForm({
   return (
     <form action={formAction} className="space-y-7">
       <input type="hidden" name="next" value={next} />
+      {onSaved ? <input type="hidden" name="stay" value="1" /> : null}
       <input type="hidden" name="competition_id" value={competitionId} />
       <input type="hidden" name="team_id" value={teamId} />
 
@@ -141,7 +158,7 @@ export function FavouritesForm({
         <legend className="mb-1 text-label-medium text-text-primary/80">
           And your club?
         </legend>
-        <p className="mb-3 text-body-small text-text-primary/35">
+        <p className="mb-3 text-body-small text-text-primary/60">
           Optional — you can skip this.
         </p>
         <div className="grid max-h-64 grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-5">
@@ -191,13 +208,24 @@ export function FavouritesForm({
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={pending || !competitionId}
-        className="w-full rounded-lg bg-orange-500 px-4 py-2.5 text-label-medium text-white transition-opacity disabled:opacity-50"
-      >
-        {pending ? "Saving…" : "Continue"}
-      </button>
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={pending || !competitionId}
+          className="flex-1 rounded-lg bg-orange-500 px-4 py-2.5 text-label-medium text-white transition-opacity disabled:opacity-50"
+        >
+          {pending ? "Saving…" : onSaved ? "Save" : "Continue"}
+        </button>
+        {onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-text-primary/[0.12] px-4 py-2.5 text-label-medium text-text-primary/75 transition-colors hover:bg-text-primary/[0.04]"
+          >
+            Cancel
+          </button>
+        ) : null}
+      </div>
     </form>
   );
 }
