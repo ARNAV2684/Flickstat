@@ -124,6 +124,18 @@ export function ManagerIdForm({
         — that number. Pasting the whole link works too.
       </p>
 
+      <p className="text-body-medium text-text-primary/40">
+        We&rsquo;ll save your FPL team&rsquo;s history to power your fantasy
+        features. See our{" "}
+        <Link
+          href="/privacy"
+          className="text-text-primary/80 underline underline-offset-2 transition-colors hover:text-orange-500"
+        >
+          Privacy Policy
+        </Link>
+        .
+      </p>
+
       {error && <p className="text-body-medium text-red-400">{error}</p>}
 
       <button

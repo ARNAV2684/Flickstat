@@ -151,7 +151,7 @@ export function PwaInstallBanner() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-[calc(var(--spacing-bottom-nav)+8px)] md:bottom-4 left-3 right-3 md:left-auto md:right-4 md:max-w-sm z-[60] animate-fade-in">
+    <div className="pwa-install-banner fixed bottom-[calc(var(--spacing-bottom-nav)+8px)] md:bottom-4 left-3 right-3 md:left-auto md:right-4 md:max-w-sm z-[60] animate-fade-in">
       <div className="relative rounded-2xl border border-white/[0.08] bg-[#141418]/95 backdrop-blur-xl shadow-2xl shadow-black/40 overflow-hidden">
         {/* Accent top edge */}
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-orange-300 dark:from-orange-500/40 via-orange-300 dark:via-orange-500/60 to-orange-300 dark:to-orange-500/40" />
