@@ -369,6 +369,7 @@ async function Squad({
             gameweek={squad.gameweek.id}
             latest={squad.latestGameweekId}
             nextDeadline={squad.nextDeadline}
+            awaiting={squad.awaiting}
           />
           {/* Inside the pitch column rather than above the whole grid, so it
               tracks the pitch's width at every breakpoint instead of spanning

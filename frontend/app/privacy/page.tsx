@@ -45,11 +45,13 @@ export default function PrivacyPage() {
             If you connect your Fantasy Premier League team:
           </span>{" "}
           we store your FPL team ID and save your team&apos;s history from FPL.
-          This includes your squads, captains, chips, transfers, points, ranks,
-          past seasons and mini-league positions. We use it to provide and
-          improve our fantasy features, including training the models behind our
-          suggestions. You can disconnect your team at any time and we&apos;ll
-          stop saving new data. To have saved data deleted, email us.
+          This includes your team name each season, squads, captains, chips,
+          transfers, points, ranks, past seasons and mini-league positions. We
+          use it to provide and improve our fantasy features, including training
+          the models behind our suggestions. We also save the manager name on
+          your FPL account, and don&apos;t show it publicly. You can disconnect
+          your team at any time: we&apos;ll delete the manager name and stop
+          saving new data. To have the rest of your saved data deleted, email us.
         </p>
       </PolicySection>
 

@@ -6,6 +6,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { getProfile, getUser } from "@/lib/auth/dal";
 import { getProfileStats, getMyPredictions, type MyPrediction } from "@/lib/queries/predictions";
 import { ProfileAvatar } from "@/components/account/avatar";
+import { FplTeamSection } from "@/components/account/fpl-team-section";
 import { UsernameEditor } from "@/components/account/username-editor";
 
 export const metadata: Metadata = {
@@ -148,6 +149,13 @@ async function AccountContent() {
             ))}
           </div>
         </section>
+      )}
+
+      {/* Its own boundary: it may have to ask FPL for the names. */}
+      {profile?.fpl_manager_id && (
+        <Suspense fallback={null}>
+          <FplTeamSection managerId={profile.fpl_manager_id} />
+        </Suspense>
       )}
 
       {/* Username — claim or change */}
