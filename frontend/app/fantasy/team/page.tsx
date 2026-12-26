@@ -356,11 +356,12 @@ async function Squad({
           (`col-start` + `row-start-1`) rather than re-ordered, so the DOM
           never has to lie about what comes first.
 
-          THE RAIL IS AS TALL AS THE PITCH — top level with the gameweek
-          switcher, bottom level with the bench — and scrolls inside itself
-          when a state needs more (a head-to-head). It used to be sticky and
-          capped at the viewport; the two columns now read as one object
-          instead. `FplMatchPitchHeight` measures it, from the `data-fpl-*`
+          THE RAIL IS AT LEAST AS TALL AS THE PITCH — top level with the
+          gameweek switcher, bottom level with the bench — and grows when a
+          player needs more. THE PAGE IS THE ONLY THING THAT SCROLLS: the rail
+          used to scroll inside itself, which put two scrollbars side by side.
+          While it is the longer of the two, the pitch column sticks and waits
+          for it. `FplMatchPitchHeight` measures both, from the `data-fpl-*`
           marks on this grid, the pitch column and the pitch. */
       <div
         data-fpl-team-grid

@@ -503,7 +503,9 @@ on the one beneath, exactly as it was left.
 
 1. **Layer 0 — player sheet** (`dossier/player-dossier-sheet.tsx`), on tapping
    a card. Opens at 60dvh, grows to 92dvh (grabber or scroll), swipe down to
-   close. **Closing clears the selection.** Content = the desktop rail's:
+   close. The **club's colour** fades down from the sheet's top edge, behind
+   the grabber. **Closing clears the selection**, and he stays drawn until the
+   sheet has slid away. Content = the desktop rail's:
    hero · facts chips · the four stat groups and Next five · **Suggested in**.
    Pinned footer: **"See all replacement options →"** (48px) and "Full
    profile →".

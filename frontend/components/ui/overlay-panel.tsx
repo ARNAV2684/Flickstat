@@ -296,9 +296,13 @@ function focusableWithin(root: HTMLElement): HTMLElement[] {
 
 /* ── Motion ──────────────────────────────────────────────────────────────── */
 
-/** Enter and exit both. Long enough to read as a surface arriving, short
- *  enough that a double-tap does not queue behind it. */
-const MOTION_MS = 220;
+/** The way out, in step with the `duration-[260ms]` below. Quicker than the
+ *  way in (360ms): arriving should read as a surface sliding up, leaving should
+ *  get out of the way. */
+const EXIT_MS = 260;
+/** The transition starts a frame after the timer does. Without this the panel
+ *  is removed just before it has finished leaving. */
+const EXIT_SLACK_MS = 40;
 
 /**
  * How far a sheet has to be dragged down before letting go dismisses it.
@@ -383,8 +387,8 @@ export function OverlayPanel({
 
   const reducedMotion = usePrefersReducedMotion();
   // `null` (not yet known) is treated as "animate" — the common case, and the
-  // wrong guess only costs a 220ms mount rather than any visible motion.
-  const exitMs = reducedMotion === true ? 0 : MOTION_MS;
+  // wrong guess only costs a short mount rather than any visible motion.
+  const exitMs = reducedMotion === true ? 0 : EXIT_MS + EXIT_SLACK_MS;
 
   /* ── Presence ──
      `mounted` outlives `open` by one animation so the exit can play; `entered`
@@ -446,7 +450,13 @@ export function OverlayPanel({
   // makes them correct: each one is a reply to something outside React.
   useEffect(() => {
     if (!open || !mounted) return;
-    const frame = requestAnimationFrame(() => setEntered(true));
+    const frame = requestAnimationFrame(() => {
+      // Makes the browser take in the off-screen position first. After a tap
+      // this can run before anything has been painted, and with no start value
+      // the panel appears in place instead of sliding.
+      panelRef.current?.getBoundingClientRect();
+      setEntered(true);
+    });
     return () => cancelAnimationFrame(frame);
   }, [open, mounted]);
 
@@ -691,8 +701,17 @@ export function OverlayPanel({
   const backdropZ = BACKDROP_Z + layer * LAYER_STEP;
   const panelZ = PANEL_Z + layer * LAYER_STEP;
 
-  const closed = side === "bottom" ? "translate-y-full" : "translate-x-full";
+  // Its own size plus 3rem, so its shadow has left the screen as well.
+  const closed =
+    side === "bottom"
+      ? "translate-y-[calc(100%+3rem)]"
+      : "translate-x-[calc(100%+3rem)]";
   const opened = side === "bottom" ? "translate-y-0" : "translate-x-0";
+
+  // A sheet's curve: off the mark at once, then a long settle.
+  const motion = `ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
+    entered ? "duration-[360ms]" : "duration-[260ms]"
+  }`;
 
   const position =
     side === "bottom"
@@ -710,7 +729,7 @@ export function OverlayPanel({
         aria-hidden="true"
         onClick={onClose}
         style={{ zIndex: backdropZ }}
-        className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-220 ease-out motion-reduce:transition-none ${
+        className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity ${motion} ${
           entered ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -737,15 +756,22 @@ export function OverlayPanel({
           zIndex: panelZ,
           ...(side === "bottom" ? { height } : { width }),
         }}
-        // HEIGHT IS TRANSITIONED ALONGSIDE THE TRANSFORM, so a consumer that
-        // swaps `height` (the dossier sheet's half ↔ full) gets the same 220ms
-        // ease as the slide in, both ways, instead of a snap. It has to be
+        // `translate` IS THE SLIDE AND `transform` IS THE DRAG. Tailwind 4's
+        // `translate-*` classes set the CSS `translate` property, which a
+        // transition on `transform` alone does not cover: with it missing the
+        // panel jumped into place while only the backdrop faded. A swipe
+        // writes `transform`, so letting go blends into the exit from wherever
+        // the thumb left it.
+        //
+        // HEIGHT IS TRANSITIONED ALONGSIDE THEM, so a consumer that swaps
+        // `height` (the dossier sheet's half ↔ full) gets the same ease as the
+        // slide in, both ways, instead of a snap. It has to be
         // height and not a translate over a fixed-height panel: the sheet's
         // footer is pinned to the panel's bottom edge, and a translated
         // full-height panel would push it off-screen at half height. Bottom-
         // anchored, so it grows upward. The drag handler's `transition: none`
         // is cleared on release, so this comes back with it.
-        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-[transform,height] duration-220 ease-out motion-reduce:transition-none pb-[env(safe-area-inset-bottom)] ${
+        className={`fixed ${position} box-border flex flex-col overflow-hidden border border-text-primary/[0.08] bg-bg-card dark:bg-greys-800 shadow-[0_-8px_40px_rgba(0,0,0,0.28)] outline-none transition-[translate,transform,height] ${motion} pb-[env(safe-area-inset-bottom)] ${
           entered ? opened : closed
         } ${className}`}
       >

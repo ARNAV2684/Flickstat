@@ -41,7 +41,7 @@ import type { ReactNode } from "react";
  * `document.body` via `components/ui/overlay-panel.tsx`.
  *
  * FROM `lg` UP IT IS THE "FANTASY FLOW" LAYOUT (docs/FANTASY_UI_UX.md §4–6):
- * pitch and a sticky player rail side by side, a third column on the left at
+ * pitch and the player rail side by side, a third column on the left at
  * `xl` (1280px) for the deadline, chips, recap and transfers, and a
  * replacements workspace that swaps in for all of it — one column below
  * 1180px, two fixed-height panes above. Those are the route's seams: `lg` is

@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePrefersReducedMotion } from "@/components/ui/use-media-query";
 import type { FplCandidate, FplPlayerDossier } from "@/lib/queries/fpl-team";
 import { buyableInSuggestedOrder } from "@/lib/utils/fpl-suggest";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
@@ -58,10 +59,11 @@ import { FplSuggestedInBody } from "./suggested-in";
  * cache key. Safe to read the URL here: the rail renders inside the squad's
  * Suspense boundary.
  *
- * IT FILLS WHATEVER HEIGHT IT IS GIVEN and scrolls inside itself past that.
- * The page gives it the pitch's height (`FplMatchPitchHeight`), so the panel's
- * bottom edge lines up with the bench's; the replacements footer sits on that
- * edge, and a head-to-head taller than the pitch scrolls within the border.
+ * IT FILLS THE HEIGHT IT IS GIVEN, GROWS PAST IT, AND NEVER SCROLLS ITSELF.
+ * The page gives it the pitch's height as a minimum (`FplMatchPitchHeight`),
+ * so a short panel's bottom edge lines up with the bench's, with the
+ * replacements footer on that edge. A longer one makes the page longer: one
+ * scrollbar on the screen, never a second one in here.
  * `@container` because the stat tiles pair up by the rail's width, not the
  * viewport's.
  */
@@ -96,7 +98,7 @@ export function FplPlayerRail({
   return (
     <aside
       aria-label={selectedElementId === null ? "Player" : "Selected player"}
-      className="@container flex h-full flex-col overflow-y-auto overscroll-contain rounded-[14px] border border-text-primary/[0.1] bg-text-primary/[0.015]"
+      className="@container flex flex-1 flex-col rounded-[14px] border border-text-primary/[0.1] bg-text-primary/[0.015]"
     >
       {selectedElementId === null ? (
         <RailEmpty suggestions={suggestions} bank={bank} />
@@ -499,6 +501,23 @@ function RailCompare({
   const next =
     walk.length > 1 ? walk[(index + 1 + walk.length) % walk.length] : null;
 
+  // START AT THE TOP OF THE CARD. "Suggested in" is low in the panel, so the
+  // page is usually scrolled by the time one of them is pressed, and the card
+  // would open with both faces under the site header. Once, as it opens:
+  // "Next" must not move the page.
+  const sectionRef = useRef<HTMLElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const room = Number.parseFloat(getComputedStyle(el).scrollMarginTop);
+    if (el.getBoundingClientRect().top >= room) return;
+    el.scrollIntoView({
+      block: "start",
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }, [reducedMotion]);
+
   // Focus the card when it opens and on every "Next", so a keyboard or screen
   // reader user lands on what changed.
   useEffect(() => {
@@ -520,8 +539,9 @@ function RailCompare({
 
   return (
     <section
+      ref={sectionRef}
       aria-label={`${ownerName} against ${candidate.web_name}`}
-      className="flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4 animate-fade-in motion-reduce:animate-none"
+      className="scroll-mt-[calc(var(--spacing-header-desktop)+1rem)] flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4 animate-fade-in motion-reduce:animate-none"
     >
       <button
         type="button"
