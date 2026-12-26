@@ -49,8 +49,10 @@ export function FplJourneyChart({ seasons }: { seasons: JourneySeason[] }) {
   const newest = seasons.at(-1);
   if (!newest) return null;
 
-  const active =
-    seasons.find((s) => s.startYear === (hoveredYear ?? selectedYear)) ?? newest;
+  const find = (year: number | null) =>
+    seasons.find((s) => s.startYear === year);
+  const selected = find(selectedYear) ?? newest;
+  const active = find(hoveredYear) ?? selected;
   const best = bestSeason(seasons);
   const columns = seasonColumns(seasons);
   const skipped = columns.some((c) => c.season === null);
@@ -72,7 +74,12 @@ export function FplJourneyChart({ seasons }: { seasons: JourneySeason[] }) {
             <legend className="sr-only">Choose a season</legend>
 
             <div aria-hidden>
-              <PlotTitle title="Overall rank" note="Higher is better" />
+              {/* mb-6 leaves room for the "Best" label over a dot at the top. */}
+              <PlotTitle
+                title="Overall rank"
+                note="Best at the top"
+                className="mb-6"
+              />
               <RankPlot columns={columns} best={best} />
               <PlotTitle title="Points" className="mt-5" />
               <PointsPlot columns={columns} best={best} />
@@ -87,7 +94,9 @@ export function FplJourneyChart({ seasons }: { seasons: JourneySeason[] }) {
                       type="radio"
                       name={name}
                       value={startYear}
-                      checked={active === season}
+                      // The selection, not the hover: a radio the hover had
+                      // already checked would ignore the click.
+                      checked={selected === season}
                       onChange={() => {
                         setHoveredYear(null);
                         setSelectedYear(startYear);
@@ -96,7 +105,10 @@ export function FplJourneyChart({ seasons }: { seasons: JourneySeason[] }) {
                         if (e.pointerType === "mouse") setHoveredYear(startYear);
                       }}
                       aria-label={describe(season, season === best)}
-                      className="m-0 h-full w-full max-w-20 cursor-pointer appearance-none rounded-[6px] checked:bg-text-primary/[0.06] focus-visible:outline-2 focus-visible:outline-league-primary"
+                      className={cn(
+                        "m-0 h-full w-full max-w-20 cursor-pointer appearance-none rounded-[6px] focus-visible:outline-2 focus-visible:outline-league-primary",
+                        active === season && "bg-text-primary/[0.06]",
+                      )}
                     />
                   </span>
                 ) : (
@@ -210,6 +222,11 @@ function Grid({ scale, format }: { scale: Scale; format: (n: number) => string }
   ));
 }
 
+/** Ticks are round numbers, so 1K and 5K are exact and match 10K and 100K. */
+function formatRankTick(rank: number): string {
+  return rank >= 1_000 && rank < 10_000 ? `${rank / 1_000}K` : formatCompact(rank);
+}
+
 function RankPlot({
   columns,
   best,
@@ -231,7 +248,7 @@ function RankPlot({
 
   return (
     <div className={cn("relative h-36", GUTTER)}>
-      <Grid scale={scale} format={formatCompact} />
+      <Grid scale={scale} format={formatRankTick} />
 
       <svg
         viewBox="0 0 100 100"

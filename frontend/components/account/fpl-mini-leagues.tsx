@@ -80,7 +80,7 @@ function LeagueList({ leagues }: { leagues: JourneyLeague[] }) {
       {leagues.map((league) => (
         <li
           key={league.key}
-          className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-center gap-x-2 py-3"
+          className="grid grid-cols-[minmax(0,1fr)_auto_3.75rem] items-center gap-x-2 py-3"
         >
           <div>
             {/* Wraps rather than truncates: a phone has no hover to reveal a
@@ -126,10 +126,12 @@ function Standing({ league }: { league: JourneyLeague }) {
   );
 }
 
+/* The colour sits behind the arrow: as the arrow itself, the green is only
+   2.5:1 on the light card. */
 const MOVEMENT = {
-  up: { Icon: ArrowUp, colour: "text-result-win", word: "Up" },
-  down: { Icon: ArrowDown, colour: "text-result-loss", word: "Down" },
-  same: { Icon: Minus, colour: "text-text-primary/60", word: "No change" },
+  up: { Icon: ArrowUp, colour: "bg-result-win/30", word: "Up" },
+  down: { Icon: ArrowDown, colour: "bg-result-loss/30", word: "Down" },
+  same: { Icon: Minus, colour: "", word: "No change" },
 } as const;
 
 function Movement({ movement }: { movement: RankMovement | null }) {
@@ -137,8 +139,16 @@ function Movement({ movement }: { movement: RankMovement | null }) {
   if (!movement) return <span />;
   const { Icon, colour, word } = MOVEMENT[movement.direction];
   return (
-    <p className="flex items-center justify-end gap-0.5 text-stat-xs text-text-primary/80">
-      <Icon aria-hidden className={cn("size-3.5 shrink-0", colour)} strokeWidth={2.5} />
+    <p className="flex items-center justify-end gap-1 text-stat-xs text-text-primary/80">
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-4 shrink-0 items-center justify-center rounded-full",
+          colour,
+        )}
+      >
+        <Icon className="size-3" strokeWidth={2.5} />
+      </span>
       <span className="sr-only">{word} </span>
       {movement.direction !== "same" && formatCompact(movement.places)}
     </p>

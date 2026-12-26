@@ -4,12 +4,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getProfile, getUser } from "@/lib/auth/dal";
-import { getCompetitions } from "@/lib/queries/competitions";
-import { supabase } from "@/lib/supabase/client";
-import {
-  FavouritesForm,
-  type OnboardingTeam,
-} from "@/components/auth/favourites-form";
+import { getLiveCompetitions } from "@/lib/queries/competitions";
+import { getPickableTeams } from "@/lib/queries/favourites";
+import { FavouritesForm } from "@/components/auth/favourites-form";
 
 /**
  * Onboarding.
@@ -20,8 +17,8 @@ import {
  * identifier nothing would ever display.
  *
  * It asks for a favourite league instead — which the home page opens on — and
- * a club, which nothing reads yet. Both earn a screen; a username no longer
- * did.
+ * a club, which the account page follows. Both earn a screen; a username no
+ * longer did.
  */
 export const metadata: Metadata = {
   title: "Pick your league · FlickStat",
@@ -61,33 +58,10 @@ async function WelcomeContent({
   // settings screen; changing it later belongs on the account page.
   if (profile?.favourite_competition_id) redirect(safeNext);
 
-  const competitions = (await getCompetitions()).filter((c) => c.has_data);
-
-  // Clubs for every live competition, fetched once and filtered in the form.
-  // One request for ~40 rows beats a round trip per league.
-  const { data: teamRows } = await supabase
-    .from("team_competition_seasons")
-    .select(
-      "lens_team_id, teams!inner(name, badge_url), seasons!inner(start_year, competition_id)",
-    )
-    .eq("seasons.start_year", 2026);
-
-  const teams: OnboardingTeam[] = (teamRows ?? []).flatMap((row) => {
-    const team = row.teams as unknown as {
-      name: string;
-      badge_url: string | null;
-    } | null;
-    const season = row.seasons as unknown as { competition_id: string } | null;
-    if (!team || !season) return [];
-    return [
-      {
-        lens_team_id: row.lens_team_id as string,
-        name: team.name,
-        badge_url: team.badge_url,
-        competition_id: season.competition_id,
-      },
-    ];
-  });
+  const [competitions, teams] = await Promise.all([
+    getLiveCompetitions(),
+    getPickableTeams(),
+  ]);
 
   return (
     <>

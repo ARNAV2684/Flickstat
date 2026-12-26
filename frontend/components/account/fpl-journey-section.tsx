@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { FplJourneyChart } from "@/components/account/fpl-journey-chart";
 import { FplMiniLeagues } from "@/components/account/fpl-mini-leagues";
 import { getFplJourney, type FplJourneyResult } from "@/lib/queries/fpl-journey";
@@ -10,23 +9,15 @@ export async function FplJourneySection({ managerId }: { managerId: number }) {
 
 /** Split from the read so every state can be previewed. */
 export function FplJourneyView({ result }: { result: FplJourneyResult }) {
-  if (result.state !== "ok") {
+  // FplSeasonSection, right above this one, already says so and links to the fix.
+  if (result.state === "unknown_manager") return null;
+
+  if (result.state === "unavailable") {
     return (
       <Section title="Mini-leagues and FPL journey">
         <p className="py-4 text-body-medium text-text-primary/65">
-          {result.state === "unknown_manager" ? (
-            <>
-              FPL has no team with the ID linked to your account.{" "}
-              <Link
-                href="/fantasy/connect"
-                className="text-label-medium text-text-primary underline underline-offset-4"
-              >
-                Link your team again
-              </Link>
-            </>
-          ) : (
-            "FPL isn't responding, so we can't show your leagues or past seasons. Try again in a few minutes."
-          )}
+          FPL isn&apos;t responding, so we can&apos;t show your leagues or past
+          seasons. Try again in a few minutes.
         </p>
       </Section>
     );
