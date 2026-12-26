@@ -9,9 +9,10 @@
  *       No CLI access: run db-schema.sql in the Supabase SQL editor, save the
  *       result as JSON, and pass that file.
  *
- * It replaces only the "schema-data" block of the page. The "schema-areas"
- * block (which area a table sits in, and what it is for) is written by hand;
- * this script lists the tables that still need a line there.
+ * It replaces only the "schema-data" block of the page. Two blocks are written
+ * by hand, and this script lists what they still need:
+ *   "schema-areas"  which area a table sits in, and what it is for
+ *   "schema-links"  columns that work as a foreign key without being declared
  *
  * THE REPO IS PUBLIC. That is why exact row counts are reduced to a size band
  * here, and why the query does not ask which tables have RLS. Keep it that way.
@@ -111,13 +112,19 @@ const enums = live.enums ?? {};
 const before = new Map(old.tables.map((t) => [t.name, t]));
 const after = new Map(tables.map((t) => [t.name, t]));
 const lines = [];
+const fresh = []; // columns that were not on the page before
 for (const t of tables) {
   const was = before.get(t.name);
-  if (!was) { lines.push(`+ ${t.name} (${t.columns.length} columns)`); continue; }
+  if (!was) {
+    lines.push(`+ ${t.name} (${t.columns.length} columns)`);
+    fresh.push(...t.columns.map((c) => [t.name, c.name]));
+    continue;
+  }
   if (json(was) === json(t)) continue;
   const had = new Set(was.columns.map((c) => c.name));
   const has = new Set(t.columns.map((c) => c.name));
   const added = [...has].filter((c) => !had.has(c)).map((c) => `+${c}`);
+  fresh.push(...added.map((c) => [t.name, c.slice(1)]));
   const gone = [...had].filter((c) => !has.has(c)).map((c) => `-${c}`);
   lines.push(`~ ${t.name} ${[...added, ...gone].join(" ") || "(keys, types, size or comment)"}`);
 }
@@ -147,4 +154,22 @@ if (unplaced.length) {
 }
 if (stale.length) {
   console.log(`\nNo longer in the database, remove from "schema-areas":\n  ${stale.join("\n  ")}`);
+}
+
+const links = JSON.parse(block(html, "schema-links")[2]);
+const listed = new Set(Object.entries(links).flatMap(([owner, users]) => [owner, ...users]));
+const exists = new Set(tables.flatMap((t) => t.columns.map((c) => `${t.name}.${c.name}`)));
+const declared = new Set(tables.flatMap((t) => (t.fks ?? []).flatMap((f) => f.cols.map((c) => `${t.name}.${c}`))));
+// A new column named like one that already carries a link probably carries it too.
+// "id" is every table's own key, so its name says nothing.
+const linkNames = new Set([...listed, ...declared].map((x) => x.split(".")[1]).filter((c) => c !== "id"));
+const likely = fresh
+  .filter(([t, c]) => linkNames.has(c) && !listed.has(`${t}.${c}`) && !declared.has(`${t}.${c}`))
+  .map((x) => x.join("."));
+const broken = [...listed].filter((x) => !exists.has(x));
+if (likely.length) {
+  console.log(`\nThese may work as foreign keys. If so, add them to "schema-links":\n  ${likely.join("\n  ")}`);
+}
+if (broken.length) {
+  console.log(`\nNo longer in the database, remove from "schema-links":\n  ${broken.join("\n  ")}`);
 }

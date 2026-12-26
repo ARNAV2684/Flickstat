@@ -11,7 +11,8 @@
   Refresh it after any migration that adds, drops or alters a table:
       node supabase/scripts/update-db-schema.mjs
   That rewrites the "schema-data" block. Then give each new table a line in the
-  "schema-areas" block, which is written by hand.
+  "schema-areas" block, and add undeclared foreign keys to "schema-links". Both
+  are written by hand.
 
   THE REPO IS PUBLIC. Keep row data, exact row counts and access rules out.
 -->
@@ -136,14 +137,20 @@ h1 { margin: 0; font: 700 18px/24px var(--display); letter-spacing: -.02em; whit
 .tbl.hit { border: 1px solid var(--orange-500); }
 .tbl.picked { border: 1px solid var(--orange-500); box-shadow: 0 0 0 2px var(--orange-500), var(--lift); }
 .row.linked { background: color-mix(in srgb, var(--orange-500) 16%, transparent); }
-.row.same { background: color-mix(in srgb, var(--shot-saved) 24%, transparent); }
+.row.loose { background: color-mix(in srgb, var(--shot-saved) 24%, transparent); }
+.row.same { background: rgba(var(--ink-rgb), .1); }
 .row.picked, .row.picked:hover { background: var(--orange-500); color: var(--greys-950); }
 .row.picked i, .row.picked span { color: var(--greys-950); }
 
 path { fill: none; stroke: var(--edge); stroke-width: 1.5; opacity: .55; }
 path.reads { stroke-dasharray: 5 5; }
+path.loose, #world.focus path.loose { opacity: 0; } /* only drawn when asked for */
 #world.focus path { opacity: .06; }
 #world.focus path.hot { opacity: 1; stroke: var(--orange-500); stroke-width: 2.5; }
+#world.focus path.loose.hot { opacity: 1; stroke: var(--shot-saved); }
+#world.far path.hot { stroke-width: 6; }
+path.hot { marker-start: url(#dot); } /* shows which tables a line connects, not just passes behind */
+marker circle { fill: context-stroke; }
 marker path { stroke: none; fill: context-stroke; opacity: 1 !important; }
 
 /* ---------- on top of the canvas ---------- */
@@ -153,8 +160,9 @@ marker path { stroke: none; fill: context-stroke; opacity: 1 !important; }
 #legend b { font: 700 10px/14px var(--data); color: var(--text-primary); margin-right: 4px; }
 #legend u { display: inline-block; width: 22px; margin-right: 6px; border-top: 2px solid var(--greys-500); vertical-align: 4px; text-decoration: none; }
 #legend u.d { border-top-style: dashed; }
-#legend s { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -2px;
-  background: color-mix(in srgb, var(--shot-saved) 40%, transparent); }
+#legend u.o { border-color: var(--orange-500); }
+#legend u.l { border-color: var(--shot-saved); }
+#showAll { width: 100%; margin-top: 14px; }
 #zoom { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: flex; gap: 6px; }
 #card { position: absolute; top: 16px; right: 16px; z-index: 4; width: 360px; max-width: calc(100% - 32px); max-height: calc(100% - 80px); overflow: auto;
   padding: 16px; background: var(--bg-card); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--lift);
@@ -206,7 +214,8 @@ marker path { stroke: none; fill: context-stroke; opacity: 1 !important; }
   <div id="world">
     <div id="plates"></div>
     <svg id="edges" aria-hidden="true">
-      <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z"/></marker></defs>
+      <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z"/></marker>
+        <marker id="dot" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><circle cx="5" cy="5" r="5"/></marker></defs>
       <g id="paths"></g>
     </svg>
     <div id="tables"></div>
@@ -383,6 +392,55 @@ marker path { stroke: none; fill: context-stroke; opacity: 1 !important; }
 ]
 </script>
 
+<!-- WRITTEN BY HAND. Columns that work as a foreign key although the database does not declare one.
+     "owner table.column": ["every table.column that holds the same id", ...]
+     Checked against live data on 26 Dec 2026. Tables still empty then were checked against the code that
+     fills them. Leave declared foreign keys out: those are read from the database. -->
+<script type="application/json" id="schema-links">
+{
+  "players.lens_player_id": ["club_shots.lens_player_id", "club_shots.assist_lens_player_id", "mv_player_season_totals.lens_player_id", "mv_player_radar.lens_player_id", "mv_player_role_radar.lens_player_id", "v_display_us_profiles.lens_player_id", "_snap_0159_radar.lens_player_id"],
+  "matches.lens_match_id": ["club_match_dates.lens_match_id", "club_shots.lens_match_id", "v_display_matches.lens_match_id"],
+  "teams.lens_team_id": ["club_match_flanks.lens_team_id", "club_match_zones.lens_team_id", "mv_team_foul_data.lens_team_id", "mv_team_press_height.lens_team_id"],
+  "competitions.competition_id": ["v_display_matches.competition_id"],
+  "seasons.season_id": ["v_display_matches.season_id"],
+  "competitions.code": ["club_player_season_actions.competition_code", "team_analytics_cache.competition_code", "percentile_floor_cache.competition_code", "mv_player_season_totals.competition_code", "mv_player_radar.competition_code", "mv_player_role_radar.competition_code", "mv_team_foul_data.competition_code", "mv_team_press_height.competition_code", "v_display_matches.competition_code", "v_display_us_profiles.competition_code", "v_display_ws_profiles.competition_code", "raw_whoscored_events_players.competition_code", "raw_bsd_league_matches.competition_code", "_snap_0159_floors.competition_code", "_snap_0159_radar.competition_code"],
+  "raw_whoscored_matches.whoscored_match_id": ["raw_whoscored_events_players.match_id_ws", "raw_whoscored_lineups.match_id_ws"],
+  "raw_whoscored_player_profiles.player_id_ws": ["raw_whoscored_events_players.player_id_ws", "raw_whoscored_events_players.receiver_player_id_ws", "raw_whoscored_lineups.player_id_ws", "club_player_season_actions.player_id_ws", "v_display_ws_profiles.player_id_ws"],
+  "raw_understat_matches.match_id_us": ["raw_understat_shots_players.match_id_us", "club_shots.match_id_us"],
+  "raw_understat_player_profiles.player_id_us": ["raw_understat_shots_players.player_id_us", "raw_understat_shots_players.assisted_by_id_us", "club_shots.player_id_us", "club_shots.assisted_by_id_us", "mv_player_season_totals.player_id_us", "v_display_us_profiles.player_id_us"],
+  "raw_transfermarkt_teams.club_id_tm": ["raw_transfermarkt_players.club_id_tm"],
+  "raw_bsd_league_matches.bsd_event_id": ["raw_bsd_league_shots.bsd_event_id"],
+  "raw_bsd_league_players.bsd_api_id": ["raw_bsd_league_shots.bsd_api_id"],
+  "raw_bsd_matches.bsd_event_id": ["raw_bsd_lineups.bsd_event_id", "raw_bsd_player_stats.bsd_event_id", "raw_bsd_shots.bsd_event_id", "raw_bsd_incidents.bsd_event_id"],
+  "raw_bsd_teams.bsd_team_id": ["raw_bsd_matches.home_team_id", "raw_bsd_matches.away_team_id", "raw_bsd_players.bsd_team_id", "raw_bsd_lineups.bsd_team_id", "raw_bsd_player_stats.bsd_team_id"],
+  "raw_bsd_players.bsd_player_id": ["raw_bsd_lineups.bsd_player_id", "raw_bsd_player_stats.bsd_player_id", "raw_bsd_incidents.player_id", "raw_bsd_incidents.player_in_id", "raw_bsd_incidents.player_out_id", "raw_bsd_incidents.assist_player_id"],
+  "raw_bsd_players.bsd_api_id": ["raw_bsd_lineups.bsd_api_id", "raw_bsd_shots.bsd_api_id"],
+  "media_channels.channel_id": ["media_ingest_log.channel_id"],
+  "trending_media.youtube_id": ["media_ingest_log.youtube_id"],
+  "raw_fpl_elements.fpl_code": ["fpl_player_daily.fpl_code", "fpl_player_deadline.fpl_code", "fpl_price_changes.fpl_code", "fpl_status_changes.fpl_code", "raw_fpl_element_history.fpl_code", "raw_fpl_element_history_past.fpl_code", "fpl_manager_transfers.code_in", "fpl_manager_transfers.code_out", "fpl_manager_gameweeks.pick_codes"],
+  "raw_fpl_elements.fpl_element_id": ["raw_fpl_element_history.fpl_element_id"],
+  "raw_fpl_teams.fpl_team_code": ["raw_fpl_elements.fpl_team_code", "raw_fpl_fixtures.team_h_code", "raw_fpl_fixtures.team_a_code"],
+  "raw_fpl_teams.fpl_team_id": ["raw_fpl_elements.fpl_team_id", "raw_fpl_fixtures.team_h_id", "raw_fpl_fixtures.team_a_id", "raw_fpl_element_history.opponent_team_id"],
+  "raw_fpl_element_types.element_type": ["raw_fpl_elements.element_type", "fpl_player_deadline.element_type"],
+  "raw_fpl_fixtures.fixture_id": ["raw_fpl_element_history.fixture_id"],
+  "raw_fpl_events.event_id": ["raw_fpl_fixtures.event_id", "raw_fpl_element_history.round", "raw_fpl_chips.start_event", "raw_fpl_chips.stop_event", "raw_fpl_phases.start_event", "raw_fpl_phases.stop_event", "fpl_price_changes.event_id", "fpl_status_changes.event_id", "fpl_player_daily.event_id", "fpl_game_daily.current_event", "fpl_game_daily.next_event", "fpl_player_deadline.event", "fpl_manager_gameweeks.event", "fpl_manager_transfers.event", "fpl_manager_league_standings.event", "fpl_manager_seasons.started_event", "fpl_manager_memberships.from_event", "fpl_manager_memberships.to_event", "fpl_manager_memberships.frozen_at_event", "fpl_ingest_runs.event", "fpl_ingest_failures.event"],
+  "fpl_ingest_runs.run_id": ["fpl_manager_gameweeks.run_id"],
+  "fpl_manager_memberships.manager_id": ["fpl_manager_gameweeks.manager_id", "fpl_manager_transfers.manager_id", "fpl_manager_seasons.manager_id", "fpl_manager_past_seasons.manager_id", "fpl_manager_league_standings.manager_id", "fpl_ingest_failures.manager_id", "profiles.fpl_manager_id"],
+  "profiles.id": ["pg_leaderboard.user_id", "pg_entries.user_id", "search_recents.user_id", "fpl_watchlist.user_id"],
+  "wc_matches.match_no": ["pg_match_windows.match_no", "pg_match_rounds.match_no"],
+  "wc_matches.lens_wc_match_id": ["wc_live_events.lens_wc_match_id", "wc_live_ball.lens_wc_match_id"],
+  "wc_raw_bsd_matches.bsd_event_id": ["wc_matches.bsd_event_id", "wc_live_snapshots.bsd_event_id", "wc_live_events.bsd_event_id", "wc_live_ball.bsd_event_id", "wc_odds_snapshots.bsd_event_id", "wc_webhook_events.bsd_event_id", "wc_raw_bsd_lineups.bsd_event_id", "wc_raw_bsd_player_stats.bsd_event_id", "wc_raw_bsd_shots.bsd_event_id"],
+  "wc_raw_bsd_squads.bsd_player_id": ["wc_raw_bsd_lineups.bsd_player_id", "wc_raw_bsd_player_stats.bsd_player_id", "wc_live_events.bsd_player_id", "wc_live_events.bsd_player_in_id", "wc_live_events.bsd_player_out_id"],
+  "wc_raw_bsd_squads.bsd_team_id": ["wc_raw_bsd_matches.home_team_id", "wc_raw_bsd_matches.away_team_id", "wc_raw_bsd_lineups.bsd_team_id", "wc_raw_bsd_player_stats.bsd_team_id"],
+  "wc_raw_whoscored_matches.whoscored_match_id": ["wc_raw_whoscored_events_players.match_id_ws", "wc_raw_whoscored_lineups.match_id_ws"],
+  "wc_raw_whoscored_player_profiles.player_id_ws": ["wc_raw_whoscored_events_players.player_id_ws", "wc_raw_whoscored_lineups.player_id_ws"],
+  "wc_raw_transfermarkt_players.player_id_tm": ["wc_raw_transfermarkt_squad.player_id_tm"],
+  "wc_raw_transfermarkt_teams.club_id_tm": ["wc_raw_transfermarkt_squad.verein_id", "wc_raw_transfermarkt_players.club_id_tm"],
+  "wc_media_channels.channel_id": ["wc_media_ingest_log.channel_id"],
+  "wc_trending_media.youtube_id": ["wc_media_ingest_log.youtube_id"]
+}
+</script>
+
 <!-- WRITTEN BY supabase/scripts/update-db-schema.mjs. Do not edit by hand. -->
 <script type="application/json" id="schema-data">
 {"readAt":"2026-12-26",
@@ -529,7 +587,7 @@ const store = {
 const DATA = JSON.parse($('#schema-data').textContent);
 const AREAS = JSON.parse($('#schema-areas').textContent);
 const T = new Map(DATA.tables.map((t) => [t.name, {
-  kind: 'table', pk: [], uniques: [], checks: [], reads: [], fks: [], ...t, fedBy: [], feeds: [], inbound: [],
+  kind: 'table', pk: [], uniques: [], checks: [], reads: [], fks: [], ...t, feeds: [], out: [], inn: [],
 }]));
 for (const a of AREAS) {
   a.names = Object.keys(a.tables).filter((n) => T.has(n));
@@ -541,9 +599,36 @@ if (loose.length) {
   for (const t of loose) t.area = a;
   AREAS.unshift(a);
 }
-for (const t of T.values()) {
-  for (const f of t.fks) T.get(f.table)?.inbound.push({ from: t.name, fk: f });
-  for (const r of t.reads) T.get(r)?.feeds.push(t.name);
+for (const t of T.values()) for (const r of t.reads) T.get(r)?.feeds.push(t.name);
+
+/* Every link between two columns: the foreign keys the database declares, then the undeclared ones listed by hand. */
+const LINKS = [];
+const hasCol = (t, c) => T.get(t)?.columns.some((x) => x.name === c);
+for (const t of T.values()) for (const f of t.fks) f.cols.forEach((col, i) =>
+  LINKS.push({ from: t.name, col, to: f.table, refCol: f.refCols[i], declared: true, onDelete: f.onDelete }));
+for (const [owner, users] of Object.entries(JSON.parse($('#schema-links').textContent))) for (const user of users) {
+  const [to, refCol] = owner.split('.'), [from, col] = user.split('.');
+  if (hasCol(to, refCol) && hasCol(from, col)) LINKS.push({ from, col, to, refCol, declared: false });
+}
+for (const l of LINKS) { T.get(l.from).out.push(l); T.get(l.to)?.inn.push(l) }
+
+/* Everywhere one key is used. Climb from the column to the key it stands for, then collect every
+   column that points at that key, directly or through another table. */
+function familyOf(table, column) {
+  const seen = new Set(), links = new Set(), id = (t, c) => t + '.' + c;
+  const climb = (t, c, path) => {
+    if (path.has(id(t, c))) return [];
+    path.add(id(t, c));
+    const up = T.get(t)?.out.filter((l) => l.col === c && T.has(l.to)) || [];
+    return up.length ? up.flatMap((l) => climb(l.to, l.refCol, path)) : [[t, c]];
+  };
+  const collect = (t, c) => {
+    if (seen.has(id(t, c))) return;
+    seen.add(id(t, c));
+    for (const l of T.get(t)?.inn || []) if (l.refCol === c) { links.add(l); collect(l.from, l.col) }
+  };
+  for (const [t, c] of climb(table, column, new Set())) collect(t, c);
+  return { columns: [...seen].map((k) => k.split('.')), links };
 }
 const byColumn = new Map();
 for (const t of T.values()) for (const c of t.columns) {
@@ -554,8 +639,12 @@ const FLOWS = ['All', ...new Set(AREAS.map((a) => a.flow).filter(Boolean))];
 const KIND = { table: 'Table', view: 'View', matview: 'Materialized view' };
 const TYPE = { 'timestamp with time zone': 'timestamptz', integer: 'int', boolean: 'bool', 'double precision': 'float8' };
 const shortType = (t) => TYPE[t] || t;
-const fkOf = (t, col) => t.fks.find((f) => f.cols.includes(col));
-const keyOf = (t, col) => t.pk.includes(col) ? 'PK' : fkOf(t, col) ? 'FK' : t.uniques.some((u) => u.includes(col)) ? 'UQ' : '';
+const outOf = (t, col) => t.out.filter((l) => l.col === col);
+/* 'fk' in small letters: works as a foreign key, but the database does not declare it. */
+const keysOf = (t, col) => {
+  const out = outOf(t, col);
+  return [t.pk.includes(col) && 'PK', out.some((l) => l.declared) ? 'FK' : out.length && 'fk', t.uniques.some((u) => u.includes(col)) && 'UQ'].filter(Boolean);
+};
 
 /* What one row stands for. A made-up id says nothing, so prefer the unique columns when there are any. */
 function rowPer(t) {
@@ -582,8 +671,9 @@ const W = 300, HEAD = 36, ROW = 24, MORE = 28, SHORT = 8, GAP = 24, PAD = 24, PL
 
 function shown(t) {
   if (S.all || S.open.has(t.name) || t.columns.length <= SHORT + 1) return t.columns;
-  const linked = new Set(t.inbound.flatMap((x) => x.fk.refCols));
-  const keep = new Set(t.columns.filter((c) => t.pk.includes(c.name) || fkOf(t, c.name) || linked.has(c.name)));
+  // Never hide a column that a line can end at.
+  const linked = new Set([...t.pk, ...t.out.map((l) => l.col), ...t.inn.map((l) => l.refCol)]);
+  const keep = new Set(t.columns.filter((c) => linked.has(c.name)));
   for (const c of t.columns) if (keep.size < SHORT) keep.add(c);
   return t.columns.filter((c) => keep.has(c));
 }
@@ -643,17 +733,17 @@ function render() {
   EDGES = [];
   for (const n of POS.keys()) {
     const t = T.get(n);
-    for (const f of t.fks) if (POS.has(f.table)) EDGES.push({ from: n, col: f.cols[0], to: f.table, refCol: f.refCols[0] });
+    for (const l of t.out) if (POS.has(l.to)) EDGES.push({ ...l, link: l });
     for (const r of t.reads) if (POS.has(r)) EDGES.push({ from: n, to: r, reads: true });
   }
-  $('#paths').innerHTML = EDGES.map((e) => `<path${e.reads ? ' class="reads"' : ''} marker-end="url(#arrow)"/>`).join('');
+  $('#paths').innerHTML = EDGES.map((e) => `<path class="${e.reads ? 'reads' : e.declared ? '' : 'loose'}" marker-end="url(#arrow)"/>`).join('');
   EDGES.forEach((e, i) => { e.el = $('#paths').children[i] });
   drawEdges(); labelPlates(); mark(); chrome();
 }
 function tableHtml(t, p) {
   const rows = p.cols.map((c) => {
-    const k = keyOf(t, c.name), f = fkOf(t, c.name);
-    const tip = [c.name, c.type, c.notNull ? 'not null' : 'nullable', f && `→ ${f.table}`].filter(Boolean).join(' · ');
+    const k = keysOf(t, c.name)[0] || '', to = outOf(t, c.name).map((l) => `→ ${l.to}`);
+    const tip = [c.name, c.type, c.notNull ? 'not null' : 'nullable', ...to].filter(Boolean).join(' · ');
     return `<div class="row" data-c="${esc(c.name)}" title="${esc(tip)}"><i class="${k}">${k}</i><b>${esc(c.name)}</b><span>${esc(shortType(c.type))}</span></div>`;
   }).join('');
   const tag = t.kind === 'table' ? t.size || '' : t.kind === 'view' ? 'view' : 'mat. view';
@@ -757,16 +847,19 @@ results.addEventListener('mousedown', (e) => {
    ============================================================================= */
 function linksOf({ t: name, c }) {
   const t = T.get(name);
-  const out = t.fks.filter((f) => !c || f.cols.includes(c)), inn = t.inbound.filter((x) => !c || x.fk.refCols.includes(c));
-  const declared = new Set([name, ...out.map((f) => f.table), ...inn.map((x) => x.from)]);
+  const out = t.out.filter((l) => !c || l.col === c), inn = t.inn.filter((l) => !c || l.refCol === c);
+  const family = c ? familyOf(name, c) : { columns: [], links: new Set() };
+  const near = new Set([`${name}.${c}`, ...out.map((l) => l.to + '.' + l.refCol), ...inn.map((l) => l.from + '.' + l.col)]);
+  const inFamily = new Set(family.columns.map(([x]) => x));
   return {
-    out, inn,
+    out, inn, family,
+    also: family.columns.filter(([x, y]) => !near.has(x + '.' + y)),
     reads: c ? [] : t.reads, feeds: c ? [] : t.feeds,
-    same: c && c !== 'id' ? byColumn.get(c).filter((n) => !declared.has(n)) : [],
+    same: c && c !== 'id' ? byColumn.get(c).filter((n) => n !== name && !inFamily.has(n)) : [],
   };
 }
 function mark() {
-  for (const el of $('#tables').querySelectorAll('.lit, .hit, .picked, .linked, .same')) el.classList.remove('lit', 'hit', 'picked', 'linked', 'same');
+  for (const el of $('#tables').querySelectorAll('.lit, .hit, .picked, .linked, .loose, .same')) el.classList.remove('lit', 'hit', 'picked', 'linked', 'loose', 'same');
   for (const e of EDGES) e.el.classList.remove('hot');
   const light = (name, col, cls) => {
     const el = EL.get(name);
@@ -779,13 +872,17 @@ function mark() {
     const { t, c } = S.sel, l = linksOf(S.sel);
     light(t, c, 'picked');
     if (!c) EL.get(t)?.classList.add('picked');
-    for (const n of l.same) light(n, c, 'same');
-    for (const f of l.out) { f.refCols.forEach((x) => light(f.table, x, 'linked')); if (!c) f.cols.forEach((x) => light(t, x, 'linked')) }
-    for (const x of l.inn) x.fk.cols.forEach((col) => light(x.from, col, 'linked'));
+    const hot = c ? l.family.links : new Set([...l.out, ...l.inn]);
+    for (const x of hot) {
+      const cls = x.declared ? 'linked' : 'loose';
+      if (x.from !== t || x.col !== c) light(x.from, x.col, cls);
+      if (x.to !== t || x.refCol !== c) light(x.to, x.refCol, 'linked');
+    }
+    // A name shared by chance is only worth showing when the column has no real links.
+    if (!hot.size) for (const n of l.same) light(n, c, 'same');
     for (const n of [...l.reads, ...l.feeds]) light(n);
     for (const e of EDGES) {
-      const hot = c ? (e.from === t && e.col === c) || (e.to === t && e.refCol === c) : e.from === t || e.to === t;
-      if (hot) { e.el.classList.add('hot'); $('#paths').append(e.el) }
+      if (e.reads ? !c && (e.from === t || e.to === t) : hot.has(e.link)) { e.el.classList.add('hot'); $('#paths').append(e.el) }
     }
   } else {
     for (const [n, cols] of matches) { light(n); EL.get(n)?.classList.add('hit'); cols.forEach((c) => light(n, c, 'linked')) }
@@ -818,6 +915,16 @@ function goTo(name, col) {
   setCam({ k, x: (box.width - covered) / 2 - (p.x + W / 2) * k, y: box.height / (covered ? 2 : 4) - row * k }, true);
 }
 
+/* Zoom out just far enough to see every table that uses the selected key. */
+function showFamily() {
+  const names = [...new Set(familyOf(S.sel.t, S.sel.c).columns.map(([t]) => t))].filter((n) => T.has(n));
+  if (names.some((n) => !POS.has(n))) { S.flow = 'All'; store.set('flow', S.flow); render() }
+  const at = names.map((n) => POS.get(n));
+  const x = Math.min(...at.map((p) => p.x)), y = Math.min(...at.map((p) => p.y));
+  const w = Math.max(...at.map((p) => p.x + W)) - x, h = Math.max(...at.map((p) => p.y + p.h)) - y;
+  fitTo({ x, y, w, h }, true, true);
+}
+
 /* =============================================================================
    7. Details card
    ============================================================================= */
@@ -847,18 +954,22 @@ function showCard() {
   const checks = t.checks.filter((d) => !c || new RegExp(`\\b${c.name}\\b`).test(d)).map(rule);
   const head = `<button class="btn icon close" aria-label="Close">×</button>
     <div class="eyebrow">${esc(t.area.label)}</div>`;
+  const how = (x) => x.declared ? `on delete: ${x.onDelete}` : 'not declared in the database';
+  const uses = new Set(l.family.columns.map(([x]) => x));
   const links =
-    list('Points to', l.out.map((f) => link(f.table, f.refCols[0], `${f.cols.join(', ')} → ${f.table}`, `on delete: ${f.onDelete}`))) +
-    list('Pointed at by', l.inn.map((x) => link(x.from, x.fk.cols[0], `${x.from}.${x.fk.cols.join(', ')}`, `on delete: ${x.fk.onDelete}`))) +
+    (uses.size > 1 ? `<button class="btn" id="showAll">Show all ${uses.size} tables using this key</button>` : '') +
+    list('Points to', l.out.map((x) => link(x.to, x.refCol, c ? `${x.to}.${x.refCol}` : `${x.col} → ${x.to}`, how(x)))) +
+    list(`Used as a foreign key in`, l.inn.map((x) => link(x.from, x.col, `${x.from}.${x.col}`, how(x)))) +
+    list('Same key, elsewhere', l.also.map(([x, y]) => link(x, y, `${x}.${y}`))) +
     list('Built from', l.reads.map((n) => link(n, '', n))) +
     list('Read by these views', l.feeds.map((n) => link(n, '', n)));
   card.innerHTML = c
     ? `${head}<h2>${esc(t.name)}.<wbr>${esc(c.name)}</h2>${c.comment ? `<p>${esc(c.comment)}</p>` : ''}
       <dl>${fact('Type', esc(c.type))}${fact('Nullable', t.kind === 'table' ? (c.notNull ? 'no' : 'yes') : '')}
-      ${fact('Default', esc(c.default || ''))}${fact('Key', { PK: 'primary key', FK: 'foreign key', UQ: 'unique' }[keyOf(t, c.name)])}
+      ${fact('Default', esc(c.default || ''))}${fact('Key', keysOf(t, c.name).map((k) => ({ PK: 'primary key', FK: 'foreign key', fk: 'works as a foreign key, not declared', UQ: 'unique' })[k]).join(', '))}
       ${fact('Allowed', esc([...(DATA.enums[c.type] || []), ...checks].join(', ')))}</dl>${links}
       ${list(`Same column name in ${plural(l.same.length, 'other table')}`, l.same.map((n) => link(n, c.name, n)))}
-      ${l.same.length ? '<p class="quiet" style="margin-top:8px">A shared name is a hint, not a declared link.</p>' : ''}
+      ${l.same.length ? '<p class="quiet" style="margin-top:8px">Only the name is shared. These are not links.</p>' : ''}
       <ul style="margin-top:12px">${link(t.name, '', `Show ${t.name}`)}</ul>`
     : `${head}<h2>${esc(t.name)}</h2>
       ${t.note ? `<p>${esc(t.note)}</p>` : t.area.unplaced ? '<p>New table. Add a line for it to the schema-areas block in db-schema.html.</p>' : ''}
@@ -866,11 +977,12 @@ function showCard() {
       <dl>${fact('Kind', KIND[t.kind])}${fact('One row per', esc(rowPer(t).join(' + ')))}${fact('Rows', esc(t.size || ''))}${fact('Columns', t.columns.length)}
       ${fact('Also unique', t.uniques.filter((u) => u.join() !== rowPer(t).join()).map((u) => esc(u.join(' + '))).join('<br>'))}
       ${fact('Allowed', checks.map(esc).join('<br>'))}</dl>${links}
-      ${!(l.out.length + l.inn.length + l.reads.length + l.feeds.length) ? '<p class="quiet" style="margin-top:12px">No declared links. Click a column to see other tables with the same column name.</p>' : ''}`;
+      ${!(l.out.length + l.inn.length + l.reads.length + l.feeds.length) ? '<p class="quiet" style="margin-top:12px">No links to other tables. Click a column to see other tables with the same column name.</p>' : ''}`;
   card.scrollTop = 0;
 }
 card.addEventListener('click', (e) => {
   if (e.target.closest('.close')) return select(null);
+  if (e.target.closest('#showAll')) return showFamily();
   const b = e.target.closest('[data-go]');
   if (b) goTo(b.dataset.go, b.dataset.col || undefined);
 });
@@ -885,10 +997,11 @@ function setCam(cam, glide = false) {
   world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`;
   if (zoomed) { labelPlates(); world.classList.toggle('far', cam.k < .42) }
 }
-function fitTo(box, glide) {
+function fitTo(box, glide, besideCard = false) {
   const r = viewport.getBoundingClientRect(), pad = 24, tall = r.height - LEGEND;
-  const k = clamp(Math.min((r.width - pad * 2) / box.w, (tall - pad * 2) / box.h), .05, 1);
-  setCam({ k, x: (r.width - box.w * k) / 2 - box.x * k, y: (tall - box.h * k) / 2 - box.y * k }, glide);
+  const wide = r.width - (besideCard && r.width > 760 ? 376 : 0);
+  const k = clamp(Math.min((wide - pad * 2) / box.w, (tall - pad * 2) / box.h), .05, 1);
+  setCam({ k, x: (wide - box.w * k) / 2 - box.x * k, y: (tall - box.h * k) / 2 - box.y * k }, glide);
 }
 function fit(glide) {
   if (!PLATES.length) return;
@@ -1005,7 +1118,7 @@ $('#theme').onclick = () => {
 };
 const readAt = DATA.readAt && new Date(DATA.readAt + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 $('#legend').innerHTML = `<span><b>PK</b>primary key</span><span><b>FK</b>foreign key</span><span><b>UQ</b>unique</span>
-  <span><u></u>points to</span><span><u class="d"></u>view reads from</span><span><s></s>same column name</span>
+  <span><u class="o"></u>foreign key</span><span><u class="l"></u><b>fk</b>used as one, not declared</span><span><u class="d"></u>view reads from</span>
   <span>${readAt ? `Structure read ${readAt}` : 'No structure loaded'}</span>`;
 
 render();

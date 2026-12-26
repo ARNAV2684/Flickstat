@@ -144,8 +144,8 @@ links and what each one is for. Check it before proposing a new table or column.
 
 After any migration that changes a table or view in `public` has been applied,
 run `node supabase/scripts/update-db-schema.mjs` from the project root, give each
-new table a line in the file's `schema-areas` block, and commit the file with the
-migration. Never edit its `schema-data` block by hand. The repo is public, so
+new table a line in the file's `schema-areas` block, add any undeclared foreign
+key it reports to `schema-links`, and commit the file with the migration. Never edit its `schema-data` block by hand. The repo is public, so
 keep row data, exact row counts and access rules out of it.
 
 ## Database access when the Supabase MCP is down
