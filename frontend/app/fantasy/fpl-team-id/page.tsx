@@ -188,7 +188,7 @@ export default function FplTeamIdPage() {
               What FlickStat does with it.
             </span>{" "}
             We save the number to your FlickStat profile and use it to read
-            your squad from FPL&rsquo;s public data. We never ask for your FPL
+            your squad from FPL&rsquo;s public data and save its history. We never ask for your FPL
             login. You can change or disconnect it any time from the{" "}
             <Link
               href="/fantasy/connect"
