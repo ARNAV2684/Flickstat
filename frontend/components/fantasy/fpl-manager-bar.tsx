@@ -184,7 +184,7 @@ export function FplManagerBar({
    */
   deadline?: React.ReactNode;
 }) {
-  const { summary, entry, gameweek } = squad;
+  const { summary, gameweek } = squad;
   const hit = summary.transfersCost > 0;
   // Matches are being played: somebody has taken the field and FPL has not
   // signed the gameweek off yet. `finished` alone is not enough — it flips
@@ -209,11 +209,13 @@ export function FplManagerBar({
     >
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="text-title-large text-text-primary/90">
-          {entry.name}
+          {squad.teamName ?? "Your team"}
         </h1>
-        <span className="text-body-medium text-text-primary/60">
-          {entry.player_first_name} {entry.player_last_name}
-        </span>
+        {squad.managerName && (
+          <span className="text-body-medium text-text-primary/60">
+            {squad.managerName}
+          </span>
+        )}
         <span className="ml-auto flex items-center gap-2 text-eyebrow text-text-primary/60">
           {live && (
             // A pulsing dot is the one place animation earns its keep here: it

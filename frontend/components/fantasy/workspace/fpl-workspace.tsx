@@ -31,6 +31,7 @@ export function FplWorkspace({ squad }: { squad: FplSquad }) {
           gameweek={squad.gameweek.id}
           latest={squad.latestGameweekId}
           nextDeadline={squad.nextDeadline}
+          awaiting={squad.awaiting}
         />
         <FplMiniPitch xi={squad.xi} bench={squad.bench} />
         <FplWorkspaceCompare />

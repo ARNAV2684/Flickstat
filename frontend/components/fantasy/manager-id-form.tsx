@@ -125,8 +125,8 @@ export function ManagerIdForm({
       </p>
 
       <p className="text-body-medium text-text-primary/40">
-        We&rsquo;ll save your FPL team&rsquo;s history to power your fantasy
-        features. See our{" "}
+        We&rsquo;ll save your FPL manager name and your team&rsquo;s history to
+        power your fantasy features. See our{" "}
         <Link
           href="/privacy"
           className="text-text-primary/80 underline underline-offset-2 transition-colors hover:text-orange-500"

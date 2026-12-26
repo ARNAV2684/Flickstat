@@ -12,6 +12,9 @@ import { FplTermNote, FplTermTrigger, useFplTermTips } from "./fpl-term-tip";
  * after the next one. Only shown when that is actually the situation — the
  * latest published gameweek, with a next deadline still to come.
  *
+ * It also explains the other way an older squad gets here: FPL is not
+ * answering, so the newest gameweek we have saved stands in for `awaiting`.
+ *
  * `FplSubsTip` is the bench's "How subs work" disclosure, from the glossary.
  * Inline, not a hover bubble — see `fpl-term-tip.tsx`.
  */
@@ -20,12 +23,20 @@ export function FplSquadAsOfNote({
   gameweek,
   latest,
   nextDeadline,
+  awaiting,
 }: {
   gameweek: number;
   latest: number;
   nextDeadline: { id: number; name: string } | null;
+  /** The gameweek FPL would not give us. See `FplSquad.awaiting`. */
+  awaiting: string | null;
 }) {
-  if (gameweek !== latest || nextDeadline === null || nextDeadline.id <= gameweek) {
+  let why: string;
+  if (awaiting !== null) {
+    why = `FPL isn't answering right now, so ${awaiting} will show here once it's back.`;
+  } else if (gameweek === latest && nextDeadline !== null && nextDeadline.id > gameweek) {
+    why = `Transfers you make now show here after the ${nextDeadline.name} deadline.`;
+  } else {
     return null;
   }
   return (
@@ -33,8 +44,8 @@ export function FplSquadAsOfNote({
       <Clock aria-hidden="true" className="mt-[2px] size-4 shrink-0 text-text-primary/50" />
       <span>
         Squad as of{" "}
-        <span className="text-label-medium text-text-primary">Gameweek {gameweek}</span>.
-        Transfers you make now show here after the {nextDeadline.name} deadline.
+        <span className="text-label-medium text-text-primary">Gameweek {gameweek}</span>.{" "}
+        {why}
       </span>
     </p>
   );
