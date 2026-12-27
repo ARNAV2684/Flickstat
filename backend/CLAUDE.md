@@ -10,6 +10,17 @@ Football data platform that aggregates data from multiple providers (Transfermar
 > 2. **World Cup 2026** — a **completely separate** `wc_`-prefixed flow (see section below).
 >    Zero shared rows with EPL/UCL; its own pipeline, resolver, and RPCs (parallel, not shared).
 
+## Database map — `db-schema.html`
+
+`db-schema.html` in the project root shows every table and view: columns, keys,
+links and what each one is for. Check it before proposing a new table or column.
+
+After any migration that changes a table or view in `public` has been applied,
+run `node supabase/scripts/update-db-schema.mjs` from the project root, give each
+new table a line in the file's `schema-areas` block, add any undeclared foreign
+key it reports to `schema-links`, and commit the file with the migration. Never edit its `schema-data` block by hand. The repo is public, so
+keep row data, exact row counts and access rules out of it.
+
 ## World Cup 2026 Flow (`wc_` tables — isolated)
 
 Replicates the EPL architecture (thin canonical identity + bridges + aliases, fat raw layer,

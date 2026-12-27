@@ -67,6 +67,7 @@ coverage/
 .vercel/
 .cursor/
 .code-review-graph/
+.impeccable/
 AGENTS.md
 CLAUDE.md
 GEMINI.md
