@@ -4,7 +4,12 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
 import { useFplSelection } from "../replacements/selection-context";
-import { Notice, FplReplacementPicker } from "./replacement-picker";
+import {
+  FplReplacementPicker,
+  Notice,
+  STILL,
+  STILL_WITHIN,
+} from "./replacement-picker";
 import { useReplacementList } from "./use-replacement-list";
 import type { SquadLine } from "./workspace-band";
 import { FplWorkspacePlayer } from "./workspace-player";
@@ -165,17 +170,23 @@ function OptimisticBudget({
 }
 
 /**
- * The same list inside the phone's drawer, whose pinned header already says
- * who and how much. Choosing a player sets `compare`, and the compare layer
- * opens over the drawer by itself.
+ * The same players inside the phone's drawer, whose pinned header already says
+ * who and how much. Here they are the table of every stat, swiped sideways.
+ * Choosing a player sets `compare`, and the compare layer opens over the
+ * drawer by itself.
  */
 export function FplReplacementDrawerBody() {
   const { compare, setCompare } = useFplSelection();
   const list = useReplacementList();
   return (
-    <div className="flex flex-col gap-3">
-      {list.ok && <OptimisticBudget replacements={list.ok} />}
+    <div className={STILL_WITHIN}>
+      {list.ok?.budgetIsOptimistic && (
+        <div className={STILL}>
+          <OptimisticBudget replacements={list.ok} />
+        </div>
+      )}
       <FplReplacementPicker
+        layout="table"
         list={list}
         position={list.ok?.outgoing.position_short ?? null}
         selectedId={compare?.fpl_element_id ?? null}

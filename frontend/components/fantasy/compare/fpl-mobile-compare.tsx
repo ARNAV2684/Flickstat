@@ -19,8 +19,8 @@ import { useCompareWalk } from "./use-compare-walk";
  * row of the drawer's list. Closing clears it, and the layer
  * underneath (sheet or drawer) is exactly where the reader left it.
  *
- * EVERY OTHER STAT IS UNDER THE CARD. The drawer's rows carry five facts, so
- * this is where a phone reads the rest.
+ * EVERY OTHER STAT IS UNDER THE CARD. The drawer's table has them too, one
+ * player to a row; here his are beside your player's.
  *
  * NO PITCH PREVIEW HERE. The pitch is behind two panels on a phone, so a
  * preview of him in the slot would be a change nobody can see; the card says

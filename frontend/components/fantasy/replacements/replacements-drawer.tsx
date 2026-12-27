@@ -9,9 +9,9 @@ import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
  * The replacement list, as a drawer over the squad — Act 3 of the mobile
  * flow.
  *
- * ITS BODY IS THE DESKTOP WORKSPACE'S LIST: the same toolbar and the same
- * rows, minus one column. It only ever scrolls down. Every stat of the player
- * chosen is in the compare layer that opens over this one.
+ * ITS BODY IS THE DESKTOP WORKSPACE'S LIST AS A TABLE: the same toolbar and the
+ * same players, with every stat swiping sideways past their names
+ * (`replacement-table.tsx`). Choosing one opens the compare layer over this.
  *
  * WHAT THIS FILE OWNS IS CHROME:
  *
@@ -120,7 +120,19 @@ export function FplReplacementsDrawer({
         {/* No filters up here: the list's own toolbar holds all of them. */}
       </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
+      {/* ── Body ──
+          ONE SCROLLER FOR BOTH DIRECTIONS. The table's header sticks to the top
+          of it and the names to its left, which only works if nothing in
+          between scrolls. The body has no side padding, so the table reaches
+          both edges; whatever sits around the table brings its own.
+
+          `relative` HOLDS THE SCREEN-READER TEXT IN. It is absolutely
+          positioned, so without this it belongs to the panel, which then counts
+          as five screens wide and can be pushed sideways. */}
+      <div
+        data-table-scroller
+        className="@container relative flex-1 overflow-auto overscroll-contain pb-4"
+      >
         {children}
       </div>
     </OverlayPanel>

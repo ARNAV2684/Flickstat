@@ -1,35 +1,33 @@
 "use client";
 
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
-import {
-  REPLACEMENT_BATCH_SIZE,
-  type ReplacementSort,
-} from "@/lib/utils/fpl-replacements";
-import {
-  overBudgetBy,
-  suggestGroup,
-  suggestReason,
-  type SuggestGroup,
-} from "@/lib/utils/fpl-suggest";
+import type { ReplacementSort } from "@/lib/utils/fpl-replacements";
 import { AheadMark } from "../compare/ahead-mark";
-import { FplFace } from "../fpl-face";
 import { FplFixturePill } from "../fpl-fixture-pill";
-import { fplFlag } from "../fpl-squad-signals";
+import {
+  candidateNote,
+  FlagChip,
+  Identity,
+  print,
+  replacementRuns,
+  ShowMore,
+  SortStatus,
+} from "./list-parts";
 import { bestFirst, isSuggestedSort } from "./sort";
 import { better, findStat, fplStat, nextThree, type FplStat } from "./stats";
 
 /**
  * Everyone who could replace your player, one 48px row each, with your player
- * on top.
+ * on top. The desktop's list; a phone has `replacement-table.tsx`.
  *
  * A LIST TO CHOOSE FROM, NOT A TABLE TO READ (December 2026). It used to be a
  * table of 34 columns that scrolled sideways inside its own box, with the
  * fixtures at the far end. A row now carries what a choice starts from: who he
  * is, what he costs, his next three, his form and his points. Choosing him
- * shows every stat beside the list on a desktop, and in the compare layer on a
- * phone.
+ * shows every stat beside the list. A phone has no room for that second half,
+ * so there the table is how every stat is read.
  *
  * SORTING BY ANY OTHER STAT PUTS THAT STAT IN THE ROW, in place of form, so
  * the order on screen can always be checked against a number on screen.
@@ -43,11 +41,11 @@ import { better, findStat, fplStat, nextThree, type FplStat } from "./stats";
  */
 
 /**
- * Five columns from 460px. Four below (see `hiddenWhenNarrow`), and on a phone
- * those four give up every pixel they can to the name.
+ * Five columns from 460px. Four below, on a small laptop: see
+ * `hiddenWhenNarrow`.
  */
 const COLS =
-  "grid grid-cols-[minmax(0,1fr)_1.875rem_5.75rem_3rem] items-center gap-x-1.5 px-2 @min-[396px]:grid-cols-[minmax(0,1fr)_2.25rem_5.75rem_3.75rem] @min-[396px]:gap-x-2 @min-[396px]:px-2.5 @min-[460px]:grid-cols-[minmax(0,1fr)_2.25rem_6.25rem_3.75rem_2.75rem] @min-[460px]:gap-x-3 @min-[460px]:px-3";
+  "grid grid-cols-[minmax(0,1fr)_2.25rem_5.75rem_3.75rem] items-center gap-x-2 px-2.5 @min-[460px]:grid-cols-[minmax(0,1fr)_2.25rem_6.25rem_3.75rem_2.75rem] @min-[460px]:gap-x-3 @min-[460px]:px-3";
 const NARROW_HIDE = "hidden @min-[460px]:flex";
 
 const PRICE = fplStat("price");
@@ -93,7 +91,6 @@ export function FplReplacementList({
   selectedId: number | null;
   onSelect: (row: FplCandidate) => void;
 }) {
-  const suggested = isSuggestedSort(sort);
   const [first, second] = numberColumns(sort);
   // Narrow, one number column is left: the one the list is sorted by.
   const hiddenWhenNarrow = sort.key === POINTS.key ? first : second;
@@ -101,48 +98,11 @@ export function FplReplacementList({
     stat === hiddenWhenNarrow ? NARROW_HIDE : "flex";
 
   const shown = rows.slice(0, visible);
-  const hidden = rows.length - shown.length;
-  const sortedStat = suggested ? undefined : findStat(sort.key);
-
-  // Consecutive rows of one "Suggested" group share a heading. Any other order
-  // is a single run.
-  const titles: Record<SuggestGroup, string> = {
-    0: "Suggested in",
-    1: `All other ${positionPlural} in budget`,
-    2: "Over budget, ruled out or not allowed",
-  };
-  const runs: { title: string; count: number; rows: FplCandidate[] }[] = [];
-  if (suggested) {
-    const counts = [0, 0, 0];
-    for (const row of rows) counts[suggestGroup(row, budget)] += 1;
-    let last: SuggestGroup | null = null;
-    for (const row of shown) {
-      const group = suggestGroup(row, budget);
-      if (group !== last) {
-        runs.push({ title: titles[group], count: counts[group], rows: [] });
-        last = group;
-      }
-      runs[runs.length - 1].rows.push(row);
-    }
-  } else {
-    runs.push({
-      title: `All ${positionPlural}`,
-      count: rows.length,
-      rows: shown,
-    });
-  }
+  const runs = replacementRuns(rows, shown, sort, budget, positionPlural);
 
   return (
     <div className="@container">
-      {/* A sort changes what is on screen and nothing else says so. */}
-      <p className="sr-only" aria-live="polite">
-        {sortedStat
-          ? `Sorted by ${sortedStat.label.toLowerCase()}, ${
-              sort.direction === "desc" ? "highest" : "lowest"
-            } first.`
-          : "Suggested players first, then everyone else in the position."}{" "}
-        {`Showing ${shown.length} of ${rows.length}.`}
-      </p>
+      <SortStatus sort={sort} shown={shown.length} total={rows.length} />
 
       <div role="table" aria-label={`Possible ${positionPlural}`}>
         {/* ── Headers, and your player under them ── */}
@@ -181,10 +141,12 @@ export function FplReplacementList({
               role="row"
               className={`${COLS} h-12 rounded-[10px] bg-text-primary/[0.05]`}
             >
-              <Identity row={outgoing} mine>
-                <span className="sr-only">Your player: </span>
-                {outgoing.web_name}
-              </Identity>
+              <span role="rowheader" className="min-w-0">
+                <Identity row={outgoing} mine>
+                  <span className="sr-only">Your player: </span>
+                  {outgoing.web_name}
+                </Identity>
+              </span>
               <Price row={outgoing} />
               <NextThree row={outgoing} />
               {[first, second].map((stat) => (
@@ -229,18 +191,11 @@ export function FplReplacementList({
         ))}
       </div>
 
-      {hidden > 0 && (
-        <button
-          type="button"
-          // One batch per press, never "the rest". The rows are already here,
-          // so there is no request behind it.
-          onClick={onShowMore}
-          className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[10px] border border-text-primary/[0.12] text-label-medium text-text-primary/80 transition-colors duration-150 hover:bg-text-primary/[0.05] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
-        >
-          Show {Math.min(REPLACEMENT_BATCH_SIZE, hidden)} more · {shown.length}{" "}
-          of {rows.length} shown
-        </button>
-      )}
+      <ShowMore
+        shown={shown.length}
+        total={rows.length}
+        onShowMore={onShowMore}
+      />
     </div>
   );
 }
@@ -272,23 +227,6 @@ const Row = memo(function Row({
   selected: boolean;
   onSelect: (row: FplCandidate) => void;
 }) {
-  const flag = fplFlag(row);
-  const over = overBudgetBy(row, budget);
-  // Why he is here, or why he cannot be bought. One fact, never a score.
-  const note =
-    over > 0 ? (
-      `needs +£${over.toFixed(1)}m`
-    ) : row.isClubBlocked ? (
-      <span
-        title={`You already have three ${row.club} players.`}
-        className="text-red-700 dark:text-result-loss"
-      >
-        would be 4th
-      </span>
-    ) : suggestGroup(row, budget) === 0 ? (
-      <span title={suggestReason(row)}>{suggestReason(row)}</span>
-    ) : null;
-
   return (
     <div
       role="row"
@@ -301,27 +239,19 @@ const Row = memo(function Row({
             "before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-text-primary/[0.07] hover:bg-text-primary/[0.04]"
       }`}
     >
-      <Identity row={row} note={note}>
-        <button
-          type="button"
-          aria-pressed={selected}
-          onClick={() => onSelect(row)}
-          className="min-w-0 cursor-pointer truncate text-left after:absolute after:inset-0 after:rounded-[10px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-orange-500"
-        >
-          {row.web_name}
-        </button>
-        {flag && (
-          <span
-            title={row.news ?? flag.label}
-            className={`shrink-0 rounded-[4px] px-1 text-stat-xs font-bold text-greys-950 ${
-              flag.level === "out" ? "bg-result-loss" : "bg-result-draw"
-            }`}
+      <span role="rowheader" className="min-w-0">
+        <Identity row={row} note={candidateNote(row, budget)}>
+          <button
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(row)}
+            className="min-w-0 cursor-pointer truncate text-left after:absolute after:inset-0 after:rounded-[10px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-orange-500"
           >
-            <span className="sr-only">{flag.label}: </span>
-            {flag.text}
-          </span>
-        )}
-      </Identity>
+            {row.web_name}
+          </button>
+          <FlagChip row={row} />
+        </Identity>
+      </span>
       <Price row={row} />
       <NextThree row={row} />
       {[first, second].map((stat) => {
@@ -346,65 +276,6 @@ const Row = memo(function Row({
     </div>
   );
 });
-
-function print(stat: FplStat, value: number | null): string {
-  return value === null ? "—" : stat.format(value);
-}
-
-function Identity({
-  row,
-  mine = false,
-  note = null,
-  children,
-}: {
-  row: FplCandidate;
-  mine?: boolean;
-  /** After the club code, in the same quiet line. */
-  note?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <span role="rowheader" className="flex min-w-0 items-center gap-2 @min-[396px]:gap-2.5">
-      <FplFace
-        fplCode={row.fpl_code}
-        photoUrl={row.photo_url}
-        positionShort={row.position_short}
-        teamColour={row.team_colour}
-        size="size-9"
-        sizes="56px"
-        ring={mine ? "ring-2 ring-orange-500" : undefined}
-      />
-      <span className="min-w-0">
-        <span className="flex min-w-0 items-center gap-1.5 text-label-medium text-text-primary">
-          {children}
-        </span>
-        <span className="flex min-w-0 items-center gap-1 text-body-small leading-4 text-text-primary/65">
-          {row.badge_url && (
-            // Twenty badges, already cached across the page. next/image would
-            // add an optimizer request for each.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={row.badge_url}
-              alt=""
-              width={14}
-              height={14}
-              loading="lazy"
-              className="size-3.5 shrink-0 object-contain"
-            />
-          )}
-          <span className="truncate">
-            {/* Narrow, the crest says the club and the reason needs the room. */}
-            <span className={note ? "@max-[459px]:sr-only" : ""}>
-              {row.club_short}
-              {note && " · "}
-            </span>
-            {note}
-          </span>
-        </span>
-      </span>
-    </span>
-  );
-}
 
 function Price({ row }: { row: FplCandidate }) {
   return (

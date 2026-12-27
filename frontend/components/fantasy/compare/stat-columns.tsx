@@ -69,8 +69,27 @@ const ROWS: Record<StatGroup, Row[]> = {
     { key: "clean_sheets" },
     { key: "goals_conceded" },
     { key: "saves" },
+    { key: "penalties_saved" },
+  ],
+  discipline: [
+    { key: "yellow_cards" },
+    { key: "red_cards" },
+    { key: "own_goals" },
+    { key: "penalties_missed" },
   ],
 };
+
+/**
+ * The registry's order, with Discipline moved up beside ICT. The groups are not
+ * split, so at the end it would leave the last of the three columns a third
+ * longer than the other two.
+ */
+const ORDER = (() => {
+  const groups = STAT_GROUPS.filter((g) => g.key !== "discipline");
+  const discipline = STAT_GROUPS.filter((g) => g.key === "discipline");
+  const at = groups.findIndex((g) => g.key === "ict") + 1;
+  return [...groups.slice(0, at), ...discipline, ...groups.slice(at)];
+})();
 
 export function FplStatColumns({
   outgoing,
@@ -84,7 +103,7 @@ export function FplStatColumns({
 }) {
   return (
     <div className="columns-1 gap-x-5 @min-[480px]:columns-2 @min-[668px]:columns-3 @min-[760px]:gap-x-7">
-      {STAT_GROUPS.map((group) => {
+      {ORDER.map((group) => {
         const rows = ROWS[group.key].filter(
           (row) =>
             !("key" in row) ||

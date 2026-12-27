@@ -467,6 +467,10 @@ sits under the money, only when it can be wrong.
 
 ### 6.1 The list (`replacements/replacement-list.tsx`)
 
+This is the computer's list. A phone shows the same players, in the same groups
+and order, as a table of every stat (§7.1). What the two share is in
+`replacements/list-parts.tsx`.
+
 - **Your player** is the first row, with an orange ring, and no sort moves him.
 - **One 48px row per player**, all of it the button: face, name, flag, crest,
   club, one fact · price · next three gameweeks · form · points. A number that
@@ -485,11 +489,13 @@ sits under the money, only when it can be wrong.
   reverses it. Missing values sort last both ways.
 - **25 rows**, then "Show 25 more · 25 of 87 shown". Sorting is instant (the
   whole list is in memory).
-- Under 460px wide it keeps one number column: the one it is sorted by.
+- Under 460px wide, on a small laptop, it keeps one number column: the one it
+  is sorted by.
 
 **Every stat is one entry in `replacements/stats.ts`**: label, short header,
 value, format, and which end is better. The sort menu, the list's columns, the
-comparison and the head-to-head all read it.
+phone's table, the comparison and the head-to-head all read it. There are 39.
+Saves and penalties saved are for goalkeepers only, so everyone else has 37.
 
 > Until December 2026 this was a small pitch of dots beside a table of 34
 > columns that scrolled sideways, each side with its own scrollbar. Seven
@@ -538,11 +544,11 @@ out over 260ms; with reduced motion they appear and vanish.
 2. **Layer 1 — replacements drawer** (`replacements/replacements-drawer.tsx`),
    from the sheet's button, full width on a phone. Header: back · "Replacements"
    · "DEF · for Gvardiol" · BUDGET, pinned through every scroll. Body: **the
-   workspace's list** (`FplReplacementDrawerBody`, §6.1) with the same search,
-   club, "Over budget by" and sort. No heading or budget of its own: the pinned
-   header already says both. It only scrolls down.
+   workspace's players as a table of every stat** (`FplReplacementDrawerBody`,
+   §7.1) with the same search, club, "Over budget by" and sort. No heading or
+   budget of its own: the pinned header already says both.
 3. **Layer 2 — head to head** (`compare/fpl-mobile-compare.tsx`), from a
-   Suggested-in avatar in the sheet or a row of the drawer's list. The same card
+   Suggested-in avatar in the sheet or a row of the drawer's table. The same card
    as desktop's rail, at 90dvh, with **every other stat under it**. **No pitch
    preview** — the pitch is covered on a phone.
 
@@ -550,7 +556,33 @@ All tap targets in these layers are ≥44px. The shared desktop controls get
 there with a below-`lg` size: the toolbar's budget steps, search box and
 menus, its clear-search button, and the head-to-head card's buttons and
 "Transfer in FPL" link are 44px under 1024px and shrink back to their compact
-desktop size from `lg`. A row of the list is 48px everywhere.
+desktop size from `lg`. A row of the list or the table is 48px everywhere.
+
+### 7.1 The table (`replacements/replacement-table.tsx`)
+
+Every stat of every candidate, the way FPL's own app shows them: the names stay
+on the left, the headers stay on top, and one finger moves the numbers either
+way. On a computer the panel beside the list already shows every stat, so it has
+no table.
+
+- **First, without a swipe:** price · next three · form · points. Then the rest
+  in the order of `STAT_GROUPS`: returns, minutes, underlying, ICT, fixtures,
+  price and ownership, defence, discipline.
+- **A column is always cut off at the right edge**, which is what says the table
+  moves. The name's width is worked out from the screen's to make sure of it. A
+  line above the table says it too.
+- **Tapping a header sorts by it**, best end first; again reverses it. A new
+  order starts from its first row, and a stat chosen in the sort menu slides
+  into view.
+- **Tapping anywhere on a row** opens the head to head. Coming back finds the
+  table where it was left, in both directions.
+- Your player, the groups, the green triangles and "Show 25 more" are §6.1's.
+
+**The drawer's body is the only scroller, in both directions.** That is what
+lets the header and the names stick with CSS alone. A sideways scroller around
+the table would lose the pinned header. Anything else in the drawer is wrapped
+in `STILL` (`replacement-picker.tsx`), so it does not move sideways with the
+numbers.
 
 ---
 
@@ -681,8 +713,11 @@ From the November 2026 design critique
 - Jargon tooltip-only → inline term notes for xGI, BPS, DC, over budget and subs.
 - Bench labels by position → by sub order, with "How subs work".
 - Formation label 11px at 30% → 12px at 60%.
-- Mobile 30-column table → the same short list as desktop, with every stat in
-  the compare layer. Nothing scrolls sideways.
+- Mobile 30-column table → one that keeps its headers and names in view, starts
+  with price, fixtures, form and points, and shows that it moves (§7.1). For a
+  while in December 2026 phones had the desktop's short list instead, but every
+  stat then took a tap per player, and FPL managers already know how to swipe a
+  table.
 - "See transfer replacements ↓" / "Replacements below" → "See all replacement
   options →" in every state.
 - Rail re-ordered instantly → rail, comparison and workspace fade and rise in
@@ -708,14 +743,14 @@ From the November 2026 design critique
 | Player rail | `rail/fpl-player-rail.tsx`, `rail/rail-stats.tsx`, `rail/suggested-in.tsx` (`FplSuggestedIn` avatars + `FplSuggestedInBox`, shared with the phone sheet) |
 | Compare | `compare/fpl-h2h-card.tsx`, `compare/head-to-head.ts` (the six numbers and the tally), `compare/stat-columns.tsx` (every stat, side by side), `compare/ahead-mark.tsx`, `compare/use-compare-walk.ts`, `compare/fpl-mobile-compare.tsx` |
 | Workspace | `workspace/fpl-team-views.tsx`, `fpl-workspace.tsx` (server half), `fpl-replacement-workspace.tsx` (client half, and the phone drawer's body), `workspace-band.tsx`, `workspace-player.tsx`, `replacement-picker.tsx`, `workspace-toolbar.tsx`, `use-replacement-list.ts`, `use-stretch-band.ts` |
-| List | `replacements/replacement-list.tsx`, `stats.ts` (every stat), `sort.ts`, `trend-line.tsx` |
+| List | `replacements/replacement-list.tsx` (computers), `replacement-table.tsx` (phones), `list-parts.tsx` (what they share), `stats.ts` (every stat), `sort.ts`, `trend-line.tsx` |
 | Phone overlays | `dossier/player-dossier-sheet.tsx`, `dossier/see-replacements-button.tsx`, `replacements/replacements-section.tsx`, `replacements/replacements-drawer.tsx`, `components/ui/overlay-panel.tsx` |
 | State | `replacements/selection-context.tsx` (selection, compare, hover, workspace), `replacements/affordable-cache.tsx` (one affordable request per player and GW, shared), `replacements/player-replace-api.ts` (browser side of the replacements request), `dossier/dossier-context.tsx` |
 | Logic | `lib/utils/fpl-suggest.ts` (composite, groups, orders), `lib/utils/fpl-replacements.ts` (`?gw=`/`?st=` parsing incl. `parseGameweek`, team-page hrefs), `lib/utils/fpl-glossary.ts`, `fpl-term-tip.tsx`, `fpl-squad-signals.ts` (flags, Worth a look first) |
 | Data | `lib/queries/fpl-team.ts`, `lib/queries/fpl.ts`, `app/api/fantasy/player-replace/route.ts`, `supabase/migrations/0154_fpl_suggest_inputs.sql` |
 | Kept for other pages | `dossier/player-dossier-panel.tsx` (`FplDossierBody`, used by the showcase) with its parts `dossier-section.tsx`, `dossier-slots.tsx`, `dossier-where.tsx` and the metric registry `metrics.tsx` (also read by the compare page); `dossier/dossier-column.tsx`'s desktop branch and `dossier-suggestions.tsx` |
 | Not on screen | `fpl-squad-notes.tsx` (flagged / carrying-the-squad column): its import and render in `team/page.tsx` are commented out; the facts chips and "Before the deadline" cover it |
-| Removed in the revamp | `replacements/replacement-panel.tsx`, `replacement-band.tsx`, `stretch-step-toggle.tsx`: the old two-band table and its `+0.1/+0.2/+0.5` links, replaced by the workspace's one list and its toolbar. Then, in December 2026, `replacements/replacement-table.tsx`, `columns.tsx`, `workspace/fpl-mini-pitch.tsx` and `workspace-controls.tsx` (§6.1). Older plans and comments may still name them. |
+| Removed in the revamp | `replacements/replacement-panel.tsx`, `replacement-band.tsx`, `stretch-step-toggle.tsx`: the old two-band table and its `+0.1/+0.2/+0.5` links, replaced by the workspace's one list and its toolbar. Then, in December 2026, `replacements/columns.tsx`, `workspace/fpl-mini-pitch.tsx`, `workspace-controls.tsx` and the first `replacements/replacement-table.tsx` (§6.1; today's file of that name is a new one, for phones). Older plans and comments may still name them. |
 | Price changes | `app/fantasy/fpl-price-changes/page.tsx`, `prices/price-board.tsx`, `price-row.tsx`, `price-summary.tsx`, `lib/utils/fpl-prices.ts`, `lib/queries/fpl-prices.ts`, `lib/actions/fpl-watchlist.ts`, `lib/fpl/services/prices.ts`, `supabase/migrations/0173_fpl_price_board.sql` |
 | States / shared | `fpl-state-notice.tsx`, `fpl-deadline.tsx`, `fpl-retry-button.tsx`, `cells.tsx`, `info-tip.tsx` |
 | Entry | `manager-id-form.tsx`, `showcase/fantasy-showcase.tsx`, `showcase/showcase-carousel.tsx` |

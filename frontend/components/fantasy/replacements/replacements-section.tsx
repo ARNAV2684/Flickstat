@@ -18,10 +18,10 @@ import { useFplSelection } from "./selection-context";
  * of the team view.
  *
  * THE DRAWER'S BODY IS THE WORKSPACE'S OWN LIST (`FplReplacementDrawerBody`):
- * search, club, how far over budget, order, and one row per player. Choosing a
- * row opens the compare layer over the drawer, where every stat is. The data
- * comes from the same
- * shared caches the desktop reads — the affordable band from
+ * search, club, how far over budget, order, and one row per player with every
+ * stat across it. Choosing a row opens the compare layer over the drawer. The
+ * data comes from the same shared caches the desktop reads — the affordable
+ * band from
  * `affordable-cache` (often already loaded by the time the sheet's button is
  * pressed), the stretch band from the workspace's `useStretchBand`.
  *
