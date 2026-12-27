@@ -352,10 +352,15 @@ stats with `compare/fpl-h2h-card.tsx`:
 - "← Replacements" (Esc) goes back. A line under the card says the pitch is
   showing him as a preview and nothing changes on FPL.
 
-"Next candidate" walks **every buyable player** in the default Suggested order
-(§5.4) — not just the five avatars. The rail and the phone's compare layer walk
-the same list (`buyableInSuggestedOrder`). The workspace's "Next player" walks
-the list on screen instead, in whatever order it is sorted.
+"Next candidate" and its "3 of 41" walk **the list he was chosen from**, in the
+rail and in the phone's compare layer alike (`useNextCandidate`):
+
+- Chosen from the replacement list: that list as the reader has it, with its
+  search, club, reach and order. Filtered to Man City, Next stays at Man City.
+  The rail goes on using the filters after "Back to team".
+- Chosen from "Suggested in", or when the filters match nobody: every buyable
+  player in the default Suggested order (§5.4), not just the five avatars.
+- Chosen, then filtered out: no number, and Next goes to the top of the list.
 
 ### 5.4 "Suggested in" — how a player gets there
 

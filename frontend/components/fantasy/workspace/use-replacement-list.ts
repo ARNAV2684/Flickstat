@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import {
   fplTeamHref,
@@ -13,7 +13,7 @@ import {
 } from "@/lib/utils/fpl-replacements";
 import { overBudgetBy } from "@/lib/utils/fpl-suggest";
 import { useAffordableBand } from "../replacements/affordable-cache";
-import { useFplSelection } from "../replacements/selection-context";
+import { compareSubject, useFplSelection } from "../replacements/selection-context";
 import { sortReplacements, SUGGESTED_SORT } from "../replacements/sort";
 import { useStretchBand } from "./use-stretch-band";
 import type { ClubOption } from "./workspace-toolbar";
@@ -57,7 +57,7 @@ function matches(row: FplCandidate, needle: string): boolean {
 }
 
 export function useReplacementList() {
-  const { selectedElementId } = useFplSelection();
+  const { selectedElementId, setCompareList } = useFplSelection();
   const searchParams = useSearchParams();
   const gameweek = parseGameweek(searchParams.get("gw"));
 
@@ -74,7 +74,7 @@ export function useReplacementList() {
   // batch and an empty search, which was for a name in the last position. The
   // club stays; it is as good a filter for a defender as for a forward.
   // Adjusted during render, so the new list's first paint is already right.
-  const subject = `${selectedElementId ?? ""}|${gameweek ?? ""}`;
+  const subject = compareSubject(selectedElementId, gameweek);
   const [seen, setSeen] = useState(subject);
   if (subject !== seen) {
     setSeen(subject);
@@ -138,6 +138,12 @@ export function useReplacementList() {
     );
     return sortReplacements(kept, sort, ok.budget);
   }, [merged, club, needle, sort, ok]);
+
+  // So "Next candidate" on the head-to-head card walks this list, filters and
+  // order included, and goes on doing so once the list is closed.
+  useEffect(() => {
+    setCompareList({ subject, rows });
+  }, [setCompareList, subject, rows]);
 
   // For the empty list: the cheapest player who matches, whatever he costs.
   // "Nobody within £5.6m" is more use with "the cheapest is £5.9m" beside it.

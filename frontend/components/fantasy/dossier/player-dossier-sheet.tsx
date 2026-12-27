@@ -244,7 +244,7 @@ function SheetBody({ dossier }: { dossier: FplPlayerDossier }) {
     row.fpl_element_id,
     parseGameweek(searchParams.get("gw")),
   );
-  const { setCompare } = useFplSelection();
+  const { compareSuggested } = useFplSelection();
 
   return (
     <>
@@ -264,7 +264,7 @@ function SheetBody({ dossier }: { dossier: FplPlayerDossier }) {
           band={band}
           elementId={row.fpl_element_id}
           position={row.position_short}
-          onCompare={setCompare}
+          onCompare={compareSuggested}
         />
       </section>
     </>
