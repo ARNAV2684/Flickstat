@@ -24,12 +24,15 @@ export function FplSquadAsOfNote({
   latest,
   nextDeadline,
   awaiting,
+  plain = false,
 }: {
   gameweek: number;
   latest: number;
   nextDeadline: { id: number; name: string } | null;
   /** The gameweek FPL would not give us. See `FplSquad.awaiting`. */
   awaiting: string | null;
+  /** One quiet line instead of a box, for a header that has room beside it. */
+  plain?: boolean;
 }) {
   let why: string;
   if (awaiting !== null) {
@@ -38,6 +41,13 @@ export function FplSquadAsOfNote({
     why = `Transfers you make now show here after the ${nextDeadline.name} deadline.`;
   } else {
     return null;
+  }
+  if (plain) {
+    return (
+      <p className="text-body-small text-text-primary/65">
+        Squad as of Gameweek {gameweek}. {why}
+      </p>
+    );
   }
   return (
     <p className="mb-3 flex items-start gap-2.5 rounded-[12px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-3 py-2 text-body-medium text-text-primary/70">

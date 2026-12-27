@@ -227,6 +227,30 @@ function GameweekCells({
 }
 
 /**
+ * The other row: his price, then the next two gameweeks. The replacements
+ * workspace asks for it, because there the question is what he costs and who he
+ * plays next, not what he scored. The preview card laid over him prints the
+ * same three cells.
+ */
+function PriceCells({ player }: { player: FplSquadPlayer }) {
+  const current = player.fixtures[0]?.eventId ?? null;
+  const next = player.fixtures
+    .filter((f) => f.eventId !== current)
+    .slice(0, 2);
+  return (
+    <>
+      <FplPlateCell
+        className={`flex-[1.6] text-stat-xs font-bold text-greys-950 dark:text-greys-50 ${sizing.cell}`}
+      >
+        {/* A pick we hold no row for has no price either. */}
+        {player.isKnown ? `£${player.price.toFixed(1)}` : "—"}
+      </FplPlateCell>
+      <FplPlateFixtures fixtures={next} offset={1} />
+    </>
+  );
+}
+
+/**
  * CAPTAIN IN THE ACCENT, VICE IN GREY. The captain's score is doubled and the
  * vice's is not, so the two do not get the same badge.
  */
@@ -250,6 +274,7 @@ export function FplPlayerCard({
   player,
   showPoints = false,
   interaction = "link",
+  row = "gameweek",
 }: {
   player: FplSquadPlayer;
   /**
@@ -276,6 +301,8 @@ export function FplPlayerCard({
    * click. The reasoning is written out in that file.
    */
   interaction?: "link" | "select";
+  /** What the plate's row says: this gameweek, or his price and what's next. */
+  row?: "gameweek" | "price";
 }) {
   const flag = fplFlag(player);
   const armband = armbandFor(player);
@@ -324,7 +351,11 @@ export function FplPlayerCard({
         // button in `FplCardSelect`, whose `aria-pressed` is the selection.
         className="transition-shadow duration-150 group-hover:ring-1 group-hover:ring-text-primary/40 group-aria-pressed:ring-2 group-aria-pressed:ring-orange-500 motion-reduce:transition-none"
       >
-        <GameweekCells player={player} showPoints={showPoints} />
+        {row === "price" ? (
+          <PriceCells player={player} />
+        ) : (
+          <GameweekCells player={player} showPoints={showPoints} />
+        )}
       </FplPitchPlate>
     </div>
   );

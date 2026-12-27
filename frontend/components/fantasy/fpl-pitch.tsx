@@ -35,11 +35,15 @@ import type { ReactNode } from "react";
 /**
  * The field's colours, set per theme. Mixed from two house tokens
  * (`--color-bg-pitch` and `--color-result-win`): the pitch token alone goes grey
- * when it is lightened. Shared with the workspace's mini pitch, so a squad
- * stands on the same grass at both sizes.
+ * when it is lightened. Shared with the replacements workspace, whose band
+ * shows one line of the squad on the same grass.
  */
 export const FPL_TURF =
   "bg-(--fpl-turf) [--fpl-turf:color-mix(in_oklab,color-mix(in_oklab,var(--color-bg-pitch)_60%,var(--color-result-win))_40%,white)] dark:[--fpl-turf:color-mix(in_oklab,var(--color-bg-pitch)_85%,var(--color-result-win))]";
+
+/** The chalk and the mown stripes, for anything drawn on `FPL_TURF`. */
+export const FPL_PAINT =
+  "[--fpl-line:rgba(255,255,255,0.85)] dark:[--fpl-line:rgba(255,255,255,0.42)] [--fpl-mow:rgba(255,255,255,0.16)] dark:[--fpl-mow:rgba(255,255,255,0.045)]";
 
 /* ── Geometry ──
    Everything derives from these, in a 400-wide box. y grows downward.
@@ -114,7 +118,7 @@ export function FplPitch({
       // `@container`, so the players size in `cqw` and scale with the pitch
       // rather than the viewport: the pitch's width is set by the viewport's
       // height on the team page, and no breakpoint can see that.
-      className={`@container relative overflow-hidden rounded-[14px] ${FPL_TURF} [--fpl-dugout:rgba(11,40,24,0.3)] dark:[--fpl-dugout:rgba(0,0,0,0.42)] [--fpl-line:rgba(255,255,255,0.85)] dark:[--fpl-line:rgba(255,255,255,0.42)] [--fpl-mow:rgba(255,255,255,0.16)] dark:[--fpl-mow:rgba(255,255,255,0.045)] ${className}`}
+      className={`@container relative overflow-hidden rounded-[14px] ${FPL_TURF} [--fpl-dugout:rgba(11,40,24,0.3)] dark:[--fpl-dugout:rgba(0,0,0,0.42)] ${FPL_PAINT} ${className}`}
       style={{ aspectRatio: FPL_PITCH_ASPECT }}
     >
       <svg

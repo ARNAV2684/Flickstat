@@ -38,9 +38,9 @@ export const FPL_GLOSSARY = {
     body: "Clearances, blocks, interceptions and tackles — midfielders and forwards also count recoveries. Reaching 10 in a match as a defender, or 12 as a midfielder or forward, earns 2 points. Goalkeepers can't earn them.",
   },
   stretch: {
-    term: "Stretch budget",
+    term: "Over budget by",
     full: "look above your budget",
-    body: "Shows players up to £0.1m, £0.2m or £0.5m more than you can spend now — for when you could free up money by selling someone else as well. “Exact” sticks to your current budget.",
+    body: "Shows players up to £0.1m, £0.2m or £0.5m more than you can spend now — for when you could free up money by selling someone else as well. “£0” sticks to your current budget.",
   },
   subs: {
     term: "Sub order",

@@ -58,7 +58,7 @@ export function parseStretchStep(raw: string | undefined): StretchStep {
 }
 
 /**
- * How many candidate rows the table shows at first, and how many more each
+ * How many candidate rows the list shows at first, and how many more each
  * "show more" click reveals.
  *
  * A DISPLAY LIMIT, NOT A REQUEST SIZE. `/api/fantasy/player-replace` returns
@@ -67,18 +67,18 @@ export function parseStretchStep(raw: string | undefined): StretchStep {
  */
 export const REPLACEMENT_BATCH_SIZE = 25;
 
-/** Which of the two tables a request is asking about. */
+/** Which of the two price bands a request is asking about. */
 export type ReplacementBand = "affordable" | "stretch";
 
 export type ReplacementSortDirection = "asc" | "desc";
 
 /**
- * A sort, as the table holds it.
+ * A sort, as the list holds it.
  *
- * `key` IS UNVALIDATED HERE ON PURPOSE. The closed set is
- * `REPLACEMENT_COLUMNS`, which builds the headers and supplies the `value`
- * accessor the table sorts with; a key it does not know falls back to the
- * default. A second copy in this file would be the one that goes stale.
+ * `key` IS UNVALIDATED HERE ON PURPOSE. The closed set is `FPL_STATS`
+ * (`components/fantasy/replacements/stats.ts`), which builds the sort menu and
+ * supplies the `value` the list sorts with; a key it does not know falls back
+ * to the default. A second copy in this file would be the one that goes stale.
  */
 export interface ReplacementSort {
   key: string;

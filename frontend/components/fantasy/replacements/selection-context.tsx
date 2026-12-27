@@ -19,7 +19,7 @@ import type { FplCandidate } from "@/lib/queries/fpl-team";
  * THE BUG THIS FIXES. The selection used to be `?sel=<element id>`, which made
  * it part of every link anyone copied out of the address bar. Two managers can
  * own the same player, so a URL shared from one team opens on the other with a
- * player already ringed and a replacement table already open — a choice the
+ * player already ringed and a replacement list already open — a choice the
  * second manager never made, and one they cannot tell from their own. It is
  * not a leak (the id is public, and it is *their* squad being described) but it
  * is a lie about what they clicked.
@@ -40,13 +40,13 @@ import type { FplCandidate } from "@/lib/queries/fpl-team";
  * when the boundary re-suspended and remounted its subtree.
  *
  *
- * IT ALSO HOLDS WHETHER THE REPLACEMENT TABLE HAS BEEN ASKED FOR, AND THAT IS
+ * IT ALSO HOLDS WHETHER THE REPLACEMENT LIST HAS BEEN ASKED FOR, AND THAT IS
  * A SECOND, SEPARATE ACT.
  *
- * Selecting a player used to load the replacement table immediately — one
+ * Selecting a player used to load the replacement list immediately — one
  * click bought a squad merge, a baseline read and two band queries. Most
  * selections are someone poking at their own fifteen rather than committing to
- * a transfer, so the table now waits behind the dossier panel's "See transfer
+ * a transfer, so the list now waits behind the dossier panel's "See transfer
  * replacements" button, and `replacementsRequested` is the gate.
  *
  * IT BELONGS HERE, NOT IN A THIRD PROVIDER, because it is a property OF THE
@@ -104,7 +104,7 @@ interface FplSelection {
    * The desktop replacements workspace is showing in place of the team view.
    *
    * NOT RESET BY `toggle`, unlike everything above it. Picking another player
-   * on the workspace's mini pitch is how the reader moves the list to his
+   * on the workspace's strip of pitch is how the reader moves the list to his
    * position and budget; closing the workspace on that click would defeat it.
    */
   workspaceOpen: boolean;
@@ -164,9 +164,9 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
     // THE RESET IS NOT OPTIONAL, AND IT IS UNCONDITIONAL.
     //
     // Two bugs live in the version of this function that forgets it. Leaving
-    // the flag true would keep player A's replacement table on screen
+    // the flag true would keep player A's replacement list on screen
     // underneath player B's dossier — a page stating something false about
-    // what the reader just clicked. It would also fetch B's table without
+    // what the reader just clicked. It would also fetch B's list without
     // being asked, which is the eager load the gate exists to remove.
     //
     // The cost, stated plainly: someone comparing two players presses the

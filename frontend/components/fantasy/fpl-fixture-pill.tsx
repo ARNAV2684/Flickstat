@@ -45,9 +45,9 @@ import sizing from "./pitch-type.module.css";
  * and its width is set by viewport height on the team page, so a viewport
  * query cannot see it. The next two are the ones a this-week decision turns
  * on; the third is still in the dossier's five-run beside the pitch and in the
- * replacement table.
+ * replacement list.
  *
- * `"strip"` — every other surface: the replacement table, the dossier, the
+ * `"strip"` — every other surface: the comparison, the dossier, the
  * compare band, the player page. A fixed 10px and every fixture, as before.
  * Those all size their own box (`w-[144px]`, `w-[164px]`, a grid track), and
  * the dossier is itself a `@container`, so without opting out its five-run
@@ -55,6 +55,10 @@ import sizing from "./pitch-type.module.css";
  * does not pass `fit` and has no narrow `@container` above it renders
  * identically either way — `min(10px, 0.85em)` is 10px under any parent of
  * 12px or more.
+ *
+ * `"row"` — the replacements workspace: 12px, rounded ends, every fixture, or
+ * the next three when the `@container` around it is under 600px. Its
+ * callers give each cell about 32px, which is what three letters need.
  */
 
 /** See "TWO SCALES" in the docblock. */
@@ -99,7 +103,13 @@ export function describeFixture(f: FplPillFixture): string {
 }
 
 /** See the docblock. `card` scales with its parent and trims on a narrow pitch. */
-export type FplFixturePillFit = "card" | "strip";
+export type FplFixturePillFit = "card" | "strip" | "row";
+
+const FIT_CLASS: Record<FplFixturePillFit, string> = {
+  card: sizing.cardFixture,
+  strip: sizing.stripFixture,
+  row: "leading-none",
+};
 
 export function FplFixturePill({
   fixtures,
@@ -117,16 +127,19 @@ export function FplFixturePill({
   const isCard = fit === "card";
 
   return (
-    <ul className="m-0 flex w-full list-none gap-px p-0" aria-label="Upcoming fixtures">
+    <ul
+      className={`m-0 flex w-full list-none gap-px p-0 ${
+        fit === "row" ? "overflow-hidden rounded-[6px]" : ""
+      }`}
+      aria-label="Upcoming fixtures"
+    >
       {fixtures.map((f, i) => (
         <li
           key={`${f.eventId}-${f.opponentShort ?? "blank"}-${i}`}
           title={describeFixture(f)}
           // Sized in `em` off its parent rather than clamping again here. See
           // the docblock above.
-          className={`flex-1 py-[0.45em] text-center text-stat-xs ${
-            isCard ? sizing.cardFixture : sizing.stripFixture
-          } ${isCard && i >= 2 ? "@max-[399px]:hidden" : ""} ${difficultyStyle(
+          className={`flex-1 py-[0.45em] text-center text-stat-xs ${FIT_CLASS[fit]} ${isCard && i >= 2 ? "@max-[399px]:hidden" : ""} ${fit === "row" && i >= 3 ? "@max-[599px]:hidden" : ""} ${difficultyStyle(
             f.difficulty,
             scale,
           )} ${f.finished ? "opacity-45" : ""}`}
