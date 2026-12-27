@@ -121,7 +121,7 @@ function RailEmpty({
   const { toggle } = useFplSelection();
 
   return (
-    <div className="flex flex-1 flex-col px-5 pb-5 pt-6 animate-fade-in motion-reduce:animate-none">
+    <div className="flex flex-1 flex-col px-5 pb-5 pt-6 animate-fade-in motion-reduce:animate-none!">
       {/* CENTRED IN WHATEVER HEIGHT IS LEFT. The rail is stretched to the
           pitch's height, so content stacked from the top left most of the panel
           empty under it. `flex-1` + `justify-center` sits the prompt and the
@@ -385,7 +385,7 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
   const baseline = ok?.outgoingRow ?? null;
 
   return (
-    <div className="flex flex-1 flex-col animate-fade-in motion-reduce:animate-none">
+    <div className="flex flex-1 flex-col animate-fade-in motion-reduce:animate-none!">
       {/* ── Who, and the facts worth knowing ── */}
       <header className="flex flex-col gap-4 px-5 pb-5 pt-5">
         <div className="flex items-center gap-4">
@@ -541,7 +541,7 @@ function RailCompare({
     <section
       ref={sectionRef}
       aria-label={`${ownerName} against ${candidate.web_name}`}
-      className="scroll-mt-[calc(var(--spacing-header-desktop)+1rem)] flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4 animate-fade-in motion-reduce:animate-none"
+      className="scroll-mt-[calc(var(--spacing-header-desktop)+1rem)] flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4 animate-fade-in motion-reduce:animate-none!"
     >
       <button
         type="button"

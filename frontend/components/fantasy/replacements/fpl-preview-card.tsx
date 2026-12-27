@@ -30,7 +30,7 @@ export function FplPreviewCard({ candidate }: { candidate: FplCandidate }) {
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 ${sizing.card} animate-fade-in motion-reduce:animate-none`}
+      className={`absolute inset-0 ${sizing.card} animate-fade-in motion-reduce:animate-none!`}
     >
       <FplPitchFigure
         fplCode={candidate.fpl_code}

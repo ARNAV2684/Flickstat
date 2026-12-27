@@ -85,7 +85,7 @@ function ArrowGlyph({ direction }: { direction: "in" | "out" }) {
 /** A row past the preview is hidden until `FplShowMore` around it opens. */
 function rowClass(index: number, shown: number, total: number): string {
   return total > shown + SLACK && index >= shown
-    ? "hidden group-data-[open=true]/more:flex animate-fade-in motion-reduce:animate-none"
+    ? "hidden group-data-[open=true]/more:flex animate-fade-in motion-reduce:animate-none!"
     : "flex";
 }
 
