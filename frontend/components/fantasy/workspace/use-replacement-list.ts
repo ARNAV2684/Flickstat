@@ -6,8 +6,9 @@ import type { FplCandidate } from "@/lib/queries/fpl-team";
 import {
   fplTeamHref,
   parseGameweek,
-  parseStretchStep,
+  parseReach,
   REPLACEMENT_BATCH_SIZE,
+  type Reach,
   type ReplacementSort,
 } from "@/lib/utils/fpl-replacements";
 import { overBudgetBy } from "@/lib/utils/fpl-suggest";
@@ -15,7 +16,7 @@ import { useAffordableBand } from "../replacements/affordable-cache";
 import { useFplSelection } from "../replacements/selection-context";
 import { sortReplacements, SUGGESTED_SORT } from "../replacements/sort";
 import { useStretchBand } from "./use-stretch-band";
-import type { ClubOption, Reach } from "./workspace-toolbar";
+import type { ClubOption } from "./workspace-toolbar";
 
 /**
  * The list of possible replacements and everything that narrows or orders it.
@@ -30,8 +31,8 @@ import type { ClubOption, Reach } from "./workspace-toolbar";
  * `<Link>` to `?st=` would re-run the squad's server boundary, unmount this
  * and throw away the search, club and sort. `history.replaceState` updates the
  * URL, so a refresh or a share keeps it, and Next keeps `useSearchParams` in
- * step without a round trip. "£0" has no URL form (`st` only knows the three
- * steps), so choosing it leaves the URL alone.
+ * step without a round trip. "£0" is the default, so choosing it takes `st`
+ * out of the URL.
  *
  * Search is deferred, so typing stays responsive while a few hundred rows
  * filter and sort behind it.
@@ -61,7 +62,7 @@ export function useReplacementList() {
   const gameweek = parseGameweek(searchParams.get("gw"));
 
   const [reach, setReach] = useState<Reach>(() =>
-    parseStretchStep(searchParams.get("st") ?? undefined),
+    parseReach(searchParams.get("st")),
   );
   const [query, setQuery] = useState("");
   const [club, setClub] = useState<number | null>(null);
@@ -88,7 +89,6 @@ export function useReplacementList() {
 
   function changeReach(next: Reach) {
     setReach(next);
-    if (next === 0) return;
     window.history.replaceState(
       null,
       "",
