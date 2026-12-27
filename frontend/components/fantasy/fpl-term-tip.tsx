@@ -127,7 +127,7 @@ export function FplTermNote({
   return (
     <div id={tips.noteId} role="note" aria-live="polite" className={className}>
       {entry && (
-        <div className="flex items-start gap-2.5 rounded-[10px] border border-epl-violet/25 bg-epl-violet/[0.08] px-3 py-2.5 animate-fade-in motion-reduce:animate-none">
+        <div className="flex items-start gap-2.5 rounded-[10px] border border-epl-violet/25 bg-epl-violet/[0.08] px-3 py-2.5 animate-fade-in motion-reduce:animate-none!">
           <div className="min-w-0 flex-1">
             <p className="text-label-medium text-epl-violet">
               {entry.term}

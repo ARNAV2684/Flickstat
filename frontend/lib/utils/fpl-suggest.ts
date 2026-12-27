@@ -243,9 +243,9 @@ export type SuggestGroup = 0 | 1 | 2;
 
 /**
  * `budget`, when given, also sends anyone priced above it to group 2 — the
- * workspace lists the stretch band in the same table as the affordable one,
+ * replacement list holds the stretch band as well as the affordable one,
  * and a player you cannot afford is not "one who can be bought". Without it
- * (the rail, the drawer's per-band tables) price plays no part.
+ * (the rail) price plays no part.
  */
 export function suggestGroup(row: SuggestRow, budget?: number): SuggestGroup {
   if (whyNotBuyable(row, budget) !== null) return 2;

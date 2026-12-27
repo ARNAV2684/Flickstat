@@ -6,14 +6,12 @@ import { OverlayPanel } from "@/components/ui/overlay-panel";
 import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
 
 /**
- * The replacement tables, as a drawer over the squad — Act 3 of the mobile
+ * The replacement list, as a drawer over the squad — Act 3 of the mobile
  * flow.
  *
- * ITS BODY IS THE DESKTOP WORKSPACE'S RIGHT PANE (`variant="drawer"`), since
- * Phase 5 of the revamp: search, club and stretch in one toolbar, and one
- * table where over-budget players sort into the last group. The table shows
- * every metric, grouped, and scrolls sideways inside its own container — the
- * player pinned left, and a one-line hint above it saying the middle moves.
+ * ITS BODY IS THE DESKTOP WORKSPACE'S LIST: the same toolbar and the same
+ * rows, minus one column. It only ever scrolls down. Every stat of the player
+ * chosen is in the compare layer that opens over this one.
  *
  * WHAT THIS FILE OWNS IS CHROME:
  *
@@ -26,7 +24,7 @@ import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
  * whole reason the sheet does not unmount when this opens, and the reason this
  * is `layer={1}` — see §5.1. Closing does NOT clear `replacementsRequested`:
  * the rows stay in `FplReplacementsSection`'s state, so pressing the sheet's
- * button again re-opens this with the table already populated.
+ * button again re-opens this with the list already populated.
  *
  * IT DOES NOT FETCH. The body arrives as `children` and reads the shared
  * caches itself; the header is handed the affordable result it shows.
@@ -65,9 +63,8 @@ export function FplReplacementsDrawer({
       // FULL WIDTH ON A PHONE. This was `94vw`, to leave a sliver of dimmed
       // squad down the left edge so the drawer read as being *over* the team
       // rather than as a new page. On a real handset that sliver is not a
-      // signal, it is a margin: the table inside is thirty columns wide and
-      // every pixel spent on backdrop is a pixel of data the reader has to
-      // scroll for. Reverted on the author's report, 2026-09-14.
+      // signal, it is a margin, and a row needs all the width there is.
+      // Reverted on the author's report, 2026-09-14.
       //
       // The cap still bites above ~560px — a tablet in portrait gets a panel,
       // not a full-screen takeover — which is why this is `min()` and not
@@ -120,9 +117,7 @@ export function FplReplacementsDrawer({
           )}
         </div>
 
-        {/* NO REACH CONTROL UP HERE ANY MORE. The body is the workspace's
-            right pane, whose toolbar carries the stretch control (with Exact)
-            beside search and club — one place for every filter. */}
+        {/* No filters up here: the list's own toolbar holds all of them. */}
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4">

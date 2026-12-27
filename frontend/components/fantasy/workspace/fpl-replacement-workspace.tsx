@@ -1,339 +1,186 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useMemo, useState } from "react";
-import type { FplCandidate } from "@/lib/queries/fpl-team";
-import {
-  fplTeamHref,
-  parseStretchStep,
-  type StretchStep,
-  parseGameweek,
-} from "@/lib/utils/fpl-replacements";
-import { overBudgetBy } from "@/lib/utils/fpl-suggest";
-import { useAffordableBand } from "../replacements/affordable-cache";
-import { FplReplacementTable } from "../replacements/replacement-table";
+import { ArrowLeft } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import type { FplAffordableReplacements } from "@/lib/queries/fpl-team";
 import { useFplSelection } from "../replacements/selection-context";
-import { useStretchBand } from "./use-stretch-band";
-import {
-  FplWorkspaceToolbar,
-  type ClubOption,
-  type Reach,
-} from "./workspace-toolbar";
+import { Notice, FplReplacementPicker } from "./replacement-picker";
+import { useReplacementList } from "./use-replacement-list";
+import type { SquadLine } from "./workspace-band";
+import { FplWorkspacePlayer } from "./workspace-player";
 
 /**
- * The workspace's right pane: every player in the position who could replace
- * the selected one, with the controls to narrow them.
+ * The replacements workspace (desktop): choose on the left, see him on the
+ * right.
  *
- * ONE TABLE, NOT TWO. The page used to draw "Can afford now" and "Needs £x
- * more" as separate tables; here the stretch band is merged into the
- * affordable one and the "Suggested" order sorts over-budget players into the
- * last group ("Over budget, ruled out or not allowed"), each row saying how
- * much more he needs. Sorting by a column then sorts them all together, which
- * is the comparison two tables could never make.
- *
- * THE REACH IS STATE HERE, MIRRORED INTO `?st=` WITHOUT A NAVIGATION. A
- * `<Link>` to `?st=` re-runs the squad's server boundary, which would unmount
- * this pane and throw away the reader's search, club and sort on every click.
- * `history.replaceState` updates the URL (so a refresh or a share keeps it)
- * and Next keeps `useSearchParams` in step without a server round trip.
- * "Exact" has no URL form — `st` only knows the three rungs — so choosing it
- * leaves the URL alone.
- *
- * Search is deferred (`useDeferredValue`), so typing stays responsive while a
- * few hundred rows re-filter and re-sort behind it.
+ * THE RIGHT SIDE ALWAYS SHOWS SOMEBODY. Until the reader chooses, that is the
+ * first player in the list, and it is worked out here rather than written into
+ * `compare`: `compare` means "the reader picked him", and it is what the rail
+ * goes on comparing after they go back to the team.
  */
-
-const PLURAL: Record<string, string> = {
-  GKP: "goalkeepers",
-  DEF: "defenders",
-  MID: "midfielders",
-  FWD: "forwards",
-};
-
-function money(value: number): string {
-  return `£${value.toFixed(1)}m`;
-}
-
-function matches(row: FplCandidate, needle: string): boolean {
-  if (!needle) return true;
-  return [row.web_name, row.player_name ?? "", row.club, row.club_short].some(
-    (field) => field.toLowerCase().includes(needle),
-  );
-}
-
 export function FplReplacementWorkspace({
-  variant = "page",
+  lines,
+  asOf,
 }: {
-  /**
-   * `page` — the desktop workspace, with its own heading and budget block.
-   * `drawer` — the phone's replacements drawer, whose pinned header already
-   * says who and what the budget is; repeating them would spend the first
-   * two hundred pixels of a phone screen on words already on it.
-   */
-  variant?: "page" | "drawer";
-} = {}) {
-  const { selectedElementId, compare, setCompare } = useFplSelection();
-  const searchParams = useSearchParams();
-  const gameweek = parseGameweek(searchParams.get("gw"));
+  /** The squad by line, with its cards rendered on the server. */
+  lines: SquadLine[];
+  /** "Squad as of Gameweek 12", also from the server. */
+  asOf: ReactNode;
+}) {
+  const { selectedElementId, compare, setCompare, closeWorkspace } =
+    useFplSelection();
+  const list = useReplacementList();
+  const root = useRef<HTMLDivElement>(null);
 
-  const [reach, setReach] = useState<Reach>(() =>
-    parseStretchStep(searchParams.get("st") ?? undefined),
-  );
-  const [query, setQuery] = useState("");
-  const [club, setClub] = useState<number | null>(null);
-  const needle = useDeferredValue(query.trim().toLowerCase());
+  const mine =
+    lines
+      .flatMap((l) => l.players)
+      .find((p) => p.elementId === selectedElementId) ?? null;
+  const candidate = compare ?? list.rows[0] ?? null;
 
-  const band = useAffordableBand(selectedElementId, gameweek);
-  const stretch = useStretchBand(selectedElementId, gameweek, reach);
-  const ok = band !== null && band.state === "ok" ? band.data : null;
+  // The list's own order, whatever it is sorted by, and round again at the end.
+  const index = candidate
+    ? list.rows.findIndex((r) => r.fpl_element_id === candidate.fpl_element_id)
+    : -1;
+  const nextIndex = list.rows.length === 0 ? -1 : (index + 1) % list.rows.length;
+  const hasNext = nextIndex !== -1 && nextIndex !== index;
 
-  function changeReach(next: Reach) {
-    setReach(next);
-    if (next !== 0) {
-      window.history.replaceState(
-        null,
-        "",
-        fplTeamHref({ gw: gameweek }, { st: next as StretchStep }),
-      );
-    }
-  }
-
-  // Affordable first, then the stretch rows — deduplicated by id, though the
-  // two bands are disjoint by construction (at or under / above the budget).
-  const merged = useMemo(() => {
-    if (!ok) return [];
-    const extra = reach === 0 || !stretch.data ? [] : stretch.data.band.rows;
-    const seen = new Set(ok.band.rows.map((r) => r.fpl_element_id));
-    return [...ok.band.rows, ...extra.filter((r) => !seen.has(r.fpl_element_id))];
-  }, [ok, reach, stretch.data]);
-
-  // Club options from the whole list, so choosing a club never empties the
-  // menu of the others. Counted against the budget, as the option text says.
-  const clubs = useMemo<ClubOption[]>(() => {
-    if (!ok) return [];
-    const byCode = new Map<number, ClubOption>();
-    for (const row of merged) {
-      const entry = byCode.get(row.fpl_team_code) ?? {
-        code: row.fpl_team_code,
-        name: row.club,
-        affordable: 0,
-      };
-      if (overBudgetBy(row, ok.budget) <= 0) entry.affordable += 1;
-      byCode.set(row.fpl_team_code, entry);
-    }
-    return [...byCode.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [merged, ok]);
-
-  const filtered = useMemo(
-    () =>
-      merged.filter(
-        (row) =>
-          (club === null || row.fpl_team_code === club) && matches(row, needle),
-      ),
-    [merged, club, needle],
-  );
-
-  // ── Nothing selected, still loading, or failed ──
-  if (selectedElementId === null) {
-    return (
-      <Notice>
-        Pick a player on the mini pitch to see who could replace him.
-      </Notice>
+  // "Next player" can step past the bottom of the screen, or past the rows
+  // drawn so far. Bring the new row back into view once it exists.
+  const follow = useRef<number | null>(null);
+  useEffect(() => {
+    if (follow.current === null) return;
+    const row = root.current?.querySelector(
+      `[data-row-id="${follow.current}"]`,
     );
-  }
-  if (band === null) return <WorkspaceSkeleton />;
-  if (!ok) {
-    return (
-      <Notice>
-        {band.state === "unknown_player"
-          ? "We don’t hold a profile for this player yet — FPL added him more recently than our last import."
-          : "We couldn’t load replacements just now. Pick him again in a moment."}
-      </Notice>
-    );
-  }
+    if (!row) return;
+    follow.current = null;
+    row.scrollIntoView({ block: "nearest" });
+  }, [compare, list.visible]);
 
-  const { outgoing, outgoingRow, bank, budget, budgetIsOptimistic } = ok;
-  const plural = PLURAL[outgoing.position_short] ?? "players";
-  const fullName = outgoing.player_name ?? outgoing.web_name;
-  const inBudget = filtered.filter((r) => overBudgetBy(r, budget) <= 0).length;
-  const overBudget = filtered.length - inBudget;
-  const hiddenByFilters = merged.length - filtered.length;
-  const clubName = clubs.find((c) => c.code === club)?.name ?? null;
-
-  // For the empty state: the cheapest player who matches the search and club
-  // among everything loaded, ignoring the reach — "nobody within £5.6m" is
-  // more useful with "the cheapest is £5.9m" beside it.
-  const cheapestOutside =
-    filtered.length === 0
-      ? ([...ok.band.rows, ...(stretch.data?.band.rows ?? [])]
-          .filter(
-            (r) =>
-              (club === null || r.fpl_team_code === club) && matches(r, needle),
-          )
-          .sort((a, b) => a.price - b.price)[0] ?? null)
-      : null;
+  function goNext() {
+    const next = list.rows[nextIndex];
+    follow.current = next.fpl_element_id;
+    list.reveal(nextIndex);
+    setCompare(next);
+  }
 
   return (
-    <section
-      aria-labelledby="workspace-heading"
-      className="flex min-w-0 flex-col gap-4"
-    >
-      {/* ── Who, and what he frees up ── */}
-      <header
-        hidden={variant === "drawer"}
-        className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2"
-      >
-        <div className="min-w-0">
-          <p className="text-eyebrow text-text-primary/55">
-            Replacements
-          </p>
-          <h2
-            id="workspace-heading"
-            data-workspace-heading
-            tabIndex={-1}
-            className="mt-1 text-title-large text-text-primary focus:outline-none"
-          >
-            Replace {fullName}
-          </h2>
-          <p className="mt-0.5 text-stat-xs text-text-primary/60">
-            {outgoing.position_short} · {outgoing.club_short} ·{" "}
-            {money(outgoing.price)}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-eyebrow text-text-primary/55">
-            Budget
-          </p>
-          <p className="mt-1 text-stat-medium text-text-primary">
-            {money(budget)}
-          </p>
-          <p className="mt-0.5 text-stat-xs text-text-primary/55">
-            {money(outgoing.price)} + {money(bank)} in the bank
-          </p>
-        </div>
-      </header>
-
-      {/* THE SELLING-PRICE ASSUMPTION, IN WORDS, ONLY WHEN IT CAN BE WRONG.
-          FPL pays out the purchase price plus half of any rise, and the
-          purchase price needs the manager's FPL login, so the budget assumes
-          today's price — exact unless he has risen. An unconditional
-          disclaimer on a usually-exact number trains people to ignore it. */}
-      {budgetIsOptimistic && (
-        <p className="rounded-[10px] border border-text-primary/[0.07] bg-text-primary/[0.02] px-3 py-2 text-body-small text-text-primary/60">
-          This assumes he sells at {money(outgoing.price)}. He has risen since
-          the season started and FPL only returns half a rise, so your real
-          budget may be up to £0.2m lower — a stretch of +0.2 covers the gap.
-        </p>
-      )}
-
-      <FplWorkspaceToolbar
-        query={query}
-        onQuery={setQuery}
-        club={club}
-        onClub={setClub}
-        clubs={clubs}
-        reach={reach}
-        onReach={changeReach}
-        positionPlural={plural}
-      />
-
-      {stretch.failed && reach !== 0 && (
-        <p role="status" className="text-body-small text-text-primary/60">
-          We couldn’t load the players up to {money(reach)} over budget just
-          now. Pick the stretch again in a moment.
-        </p>
-      )}
-
-      <div
-        aria-busy={stretch.isStale}
-        className={`transition-opacity duration-150 motion-reduce:transition-none ${
-          stretch.isStale ? "opacity-70" : ""
-        }`}
-      >
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-text-primary/[0.12] px-4 py-8 text-center">
-            <p className="max-w-[56ch] text-body-medium text-text-primary/65">
-              No {plural}
-              {clubName ? ` at ${clubName}` : ""}
-              {needle ? ` matching “${query.trim()}”` : ""} within{" "}
-              {money(reach === 0 ? budget : budget + reach)}.
-              {cheapestOutside &&
-                overBudgetBy(cheapestOutside, budget) > 0 &&
-                ` Cheapest is ${cheapestOutside.web_name} at ${money(cheapestOutside.price)}.`}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {reach !== 0.5 && (
-                <button
-                  type="button"
-                  onClick={() => changeReach(0.5)}
-                  className="cursor-pointer rounded-[10px] border border-orange-200 bg-orange-50 px-3 py-2 text-label-medium text-orange-500 hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:border-orange-500/30 dark:bg-orange-500/[0.08] dark:hover:bg-orange-500/[0.14]"
-                >
-                  Show up to £0.5m over budget
-                </button>
-              )}
-              {(club !== null || needle) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setClub(null);
-                  }}
-                  className="cursor-pointer rounded-[10px] border border-text-primary/15 px-3 py-2 text-label-medium text-text-primary/75 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
-                >
-                  Clear search and club
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <FplReplacementTable
-            rows={filtered}
-            outgoingRow={outgoingRow}
-            outgoingSlug={outgoing.slug}
-            caption={`Replacements for ${fullName}, budget ${money(budget)}.`}
-            groupLabels={[
-              "Suggested in",
-              `All other ${plural} in budget`,
-              "Over budget, ruled out or not allowed",
-            ]}
-            budget={budget}
-            onCompare={setCompare}
-            comparingId={compare?.fpl_element_id ?? null}
-            // Back to "Suggested" for a new player or gameweek — never for a
-            // keystroke or a club, which narrow the same list.
-            resetKey={`${selectedElementId}|${gameweek ?? ""}`}
-          />
-        )}
+    <div ref={root}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <button
+          type="button"
+          onClick={closeWorkspace}
+          className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-[8px] text-label-medium text-text-primary/85 transition-colors duration-150 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Back to team
+          <kbd className="rounded-[4px] border border-text-primary/20 px-1 text-stat-xs text-text-primary/65">
+            Esc
+          </kbd>
+        </button>
+        {asOf}
       </div>
 
-      {/* ── The footer counts ── */}
-      <p className="text-stat-xs text-text-primary/55">
-        {inBudget} in budget
-        {reach !== 0 && ` · ${overBudget} up to ${money(reach)} over`}
-        {hiddenByFilters > 0 && ` · ${hiddenByFilters} hidden by search or club`}
-      </p>
-    </section>
+      <header className="mt-1 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h2
+          id="workspace-heading"
+          data-workspace-heading
+          tabIndex={-1}
+          className="text-title-large text-text-primary focus:outline-none"
+        >
+          {mine ? `Replace ${mine.fullName}` : "Replace a player"}
+        </h2>
+        {list.ok && <Money replacements={list.ok} />}
+      </header>
+
+      {/* The list gives way first: 802px is what the other side, the gap and the
+          page's padding need for three columns of stats. */}
+      <div className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-[clamp(400px,min(36.4vw,100vw-802px),600px)_minmax(0,1fr)] xl:gap-8">
+        {selectedElementId === null ? (
+          <Notice>
+            Choose one of your players on the grass to see who could replace
+            him.
+          </Notice>
+        ) : (
+          <FplReplacementPicker
+            list={list}
+            position={list.ok?.outgoing.position_short ?? mine?.position ?? null}
+            selectedId={candidate?.fpl_element_id ?? null}
+            onSelect={setCompare}
+          />
+        )}
+        <FplWorkspacePlayer
+          lines={lines}
+          outgoing={list.ok?.outgoingRow ?? null}
+          candidate={candidate}
+          budget={list.ok?.budget ?? 0}
+          loading={selectedElementId !== null && list.band === null}
+          onNext={hasNext ? goNext : undefined}
+        />
+      </div>
+    </div>
   );
 }
 
-function Notice({ children }: { children: React.ReactNode }) {
+/** What there is to spend, and where it comes from. */
+function Money({ replacements }: { replacements: FplAffordableReplacements }) {
+  const { outgoing, bank, budget } = replacements;
   return (
-    <p className="rounded-[12px] border border-dashed border-text-primary/[0.12] px-4 py-8 text-center text-body-medium text-text-primary/60">
-      {children}
+    <div className="flex items-center gap-3">
+      <p className="text-stat-medium text-text-primary">
+        £{budget.toFixed(1)}m
+      </p>
+      <div className="text-body-small text-text-primary/80">
+        <p>
+          to spend: £{outgoing.price.toFixed(1)}m for {outgoing.web_name} + £
+          {bank.toFixed(1)}m in the bank
+        </p>
+        <OptimisticBudget replacements={replacements} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * THE SELLING-PRICE ASSUMPTION, IN WORDS, ONLY WHEN IT CAN BE WRONG. FPL pays
+ * out the purchase price plus half of any rise, and the purchase price needs
+ * the manager's FPL login, so the budget assumes today's price: exact unless he
+ * has risen. A disclaimer on a usually-exact number trains people to ignore it.
+ */
+function OptimisticBudget({
+  replacements,
+}: {
+  replacements: FplAffordableReplacements;
+}) {
+  if (!replacements.budgetIsOptimistic) return null;
+  return (
+    <p
+      title="FPL gives back only half of a price rise when you sell, and we can't see what you paid."
+      className="text-body-small text-text-primary/65"
+    >
+      Could be up to £0.2m less, as his price has risen
     </p>
   );
 }
 
-function WorkspaceSkeleton() {
+/**
+ * The same list inside the phone's drawer, whose pinned header already says
+ * who and how much. Choosing a player sets `compare`, and the compare layer
+ * opens over the drawer by itself.
+ */
+export function FplReplacementDrawerBody() {
+  const { compare, setCompare } = useFplSelection();
+  const list = useReplacementList();
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading replacements"
-      className="flex animate-pulse flex-col gap-4 motion-reduce:animate-none"
-    >
-      <div className="h-[64px] w-2/3 rounded-[10px] bg-text-primary/[0.04]" />
-      <div className="h-10 rounded-[10px] bg-text-primary/[0.04]" />
-      <div className="h-[420px] rounded-[12px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
+    <div className="flex flex-col gap-3">
+      {list.ok && <OptimisticBudget replacements={list.ok} />}
+      <FplReplacementPicker
+        list={list}
+        position={list.ok?.outgoing.position_short ?? null}
+        selectedId={compare?.fpl_element_id ?? null}
+        onSelect={setCompare}
+      />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { useIsDesktop } from "@/components/ui/use-media-query";
 import { parseGameweek } from "@/lib/utils/fpl-replacements";
-import { FplReplacementWorkspace } from "../workspace/fpl-replacement-workspace";
+import { FplReplacementDrawerBody } from "../workspace/fpl-replacement-workspace";
 import { useAffordableBand } from "./affordable-cache";
 import { FplReplacementsDrawer } from "./replacements-drawer";
 import { useFplSelection } from "./selection-context";
@@ -17,11 +17,10 @@ import { useFplSelection } from "./selection-context";
  * replacements workspace (`workspace/`), opened from the player rail in place
  * of the team view.
  *
- * THE DRAWER'S BODY IS THE WORKSPACE'S OWN RIGHT PANE (`variant="drawer"`):
- * search, club, stretch and one table. Before Phase 5 of the revamp it held
- * two thirty-column tables ("Can afford now" and "Needs £x more") and this
- * file fetched and cached both bands itself. Now there is one list, with every
- * column, and the data comes from the same
+ * THE DRAWER'S BODY IS THE WORKSPACE'S OWN LIST (`FplReplacementDrawerBody`):
+ * search, club, how far over budget, order, and one row per player. Choosing a
+ * row opens the compare layer over the drawer, where every stat is. The data
+ * comes from the same
  * shared caches the desktop reads — the affordable band from
  * `affordable-cache` (often already loaded by the time the sheet's button is
  * pressed), the stretch band from the workspace's `useStretchBand`.
@@ -74,7 +73,7 @@ export function FplReplacementsSection() {
       {/* THE ID LIVES ON THE DRAWER'S BODY, so the sheet button's
           `aria-controls="replacements"` resolves to something on screen. */}
       <div id="replacements" className="pt-3">
-        <FplReplacementWorkspace variant="drawer" />
+        <FplReplacementDrawerBody />
       </div>
     </FplReplacementsDrawer>
   );

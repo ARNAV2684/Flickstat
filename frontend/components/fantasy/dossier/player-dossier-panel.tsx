@@ -40,10 +40,9 @@ import { FplSeeReplacementsButton } from "./see-replacements-button";
  *
  * THE PROFILE LINK LIVES IN THE HEADER, because on this page a click on a
  * player card SELECTS rather than navigating (`interaction="select"`, see
- * §0.2 of FPL_REPLACEMENT_SUGGESTIONS_PLAN.md). The replacement table's header
- * carries the same link for the same reason; a reader who wants his full
- * profile needs somewhere deliberate to go, and this panel is now the first
- * place they will look.
+ * §0.2 of FPL_REPLACEMENT_SUGGESTIONS_PLAN.md). A reader who wants his full
+ * profile needs somewhere deliberate to go, and this panel is the first place
+ * they will look.
  */
 export function FplPlayerDossierPanel({ gameweek }: { gameweek: number }) {
   const { selectedElementId } = useFplSelection();

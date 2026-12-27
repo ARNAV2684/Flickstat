@@ -63,18 +63,41 @@ export function fplFlag(
 export interface FplFlaggedStarter {
   elementId: number;
   name: string;
-  /** The same flag the card badges — the deadline card's one-line reason. */
+  /** The same flag the card badges. */
   flag: FplFlag;
+  /** FPL's own news, or the flag in words when it sent none. */
+  detail: string;
+  /** The face beside his name — what `FplFace` takes. */
+  fplCode: number;
+  photoUrl: string | null;
+  positionShort: string;
+  teamColour: string | null;
+}
+
+/** "Knock - 75% chance of playing", or the same thing built from the flag. */
+function flagDetail(p: FplSquadPlayer, flag: FplFlag): string {
+  if (p.news) return p.news;
+  return flag.text.endsWith("%")
+    ? `${flag.label} · ${flag.text} chance of playing`
+    : flag.label;
 }
 
 export function flaggedStarters(xi: FplSquadPlayer[]): FplFlaggedStarter[] {
   return xi
     .filter((p) => p.isKnown && fplFlag(p) !== null)
-    .map((p) => ({
-      elementId: p.fpl_element_id,
-      name: p.web_name,
-      flag: fplFlag(p)!,
-    }));
+    .map((p) => {
+      const flag = fplFlag(p)!;
+      return {
+        elementId: p.fpl_element_id,
+        name: p.web_name,
+        flag,
+        detail: flagDetail(p, flag),
+        fplCode: p.fpl_code,
+        photoUrl: p.photo_url ?? null,
+        positionShort: p.position_short,
+        teamColour: p.team_colour ?? null,
+      };
+    });
 }
 
 /**
@@ -157,10 +180,9 @@ export function dossierSuggestions(
   // Starters first, because a flagged starter costs points if nobody acts.
   const flagged = pool.find((p) => fplFlag(p) !== null);
   if (flagged) {
-    const flag = fplFlag(flagged)!;
     add(flagged, {
       reason: "Flagged",
-      detail: flagged.news || `${flag.label} · ${flag.text} chance of playing`,
+      detail: flagDetail(flagged, fplFlag(flagged)!),
     });
   }
 

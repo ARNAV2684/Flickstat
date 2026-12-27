@@ -34,7 +34,7 @@ players do in real matches.
 | **Transfers** | Swaps between gameweeks. Beyond the free ones each costs **−4 points ("hit")**. We cannot see how many free transfers a manager has (public API doesn't say), so we never show that number. |
 | **Chips** | One-off boosts, each available **once per half-season** (GW1–19 and GW20–38): Wildcard, Free Hit, Bench Boost, Triple Captain. States: available / used / upcoming / expired. |
 | **Flags** | FPL marks injured/doubtful players with a status and a % chance of playing (75/50/25/0) plus a news string ("Knock – 75% chance"). |
-| **Fixture difficulty (FDR)** | FPL rates each fixture 1–5 (lower = easier). Fixture strips show the opponent's short code, **UPPERCASE = home, lowercase = away**, tinted easy/medium/hard. |
+| **Fixture difficulty (FDR)** | FPL rates each fixture 1–5 (lower = easier). Fixture strips show the opponent's short code, **UPPERCASE = home, lowercase = away**, tinted green for easy (1–2), grey for medium (3), red for hard (4) and a deeper red for the hardest (5) under `/fantasy/team`. The compare and player pages keep the older green/amber/red. |
 | **Live / bonus** | While a gameweek is in play points update. Bonus (1–3 pts) is decided from **BPS**; before it's confirmed we show it as *provisional*. |
 | **Ranks** | Overall rank (among ~11M managers) and gameweek rank. Lower is better; "up" means the number fell. |
 | **Ownership** | % of all managers who own a player; transfers in/out this GW predict price moves. |
@@ -65,7 +65,7 @@ Nav "Fantasy" (mobile bottom nav + desktop header)  →  /fantasy
 | `/fantasy/fpl-team-id` | Anyone (public, indexed, in the sitemap) | **Team-ID guide**: where the number is and whether it's safe to give. See below. |
 | `/fantasy/fpl-price-changes` | Anyone (public, indexed, in the sitemap) | **Price changes.** Countdown to the next update, FPL's own forecast per player (four labels only: Set to / Very likely to, rise / fall), filters and search. Watchlist and My squad need a sign-in; with no linked team it offers "Link your team", which returns here. Nothing past the next update is mentioned, by decision. A "Confirmed changes" tab is deferred. |
 | `/fantasy/team` | Signed in | **The product.** Everything in §3–§6. |
-| `/compare/[a]/[b]` | Anyone | Reached from a replacement row's **Compare** button (outgoing vs candidate). Has an FPL head-to-head band. "Back" returns to the team page with `gw`/`st` intact. |
+| `/compare/[a]/[b]` | Anyone | Reached from "See full comparison" beside two compared players (outgoing vs candidate). Has an FPL head-to-head band. "Back" returns to the team page with `gw`/`st` intact. |
 | `/player/[slug]` | Anyone | Full player profile with an FPL panel. Reached via "Profile →" / "View profile →" links. |
 | `/fpl` | Nobody (unlinked) | Stand-alone hero page with a dead "Analyse My Team" button. Not part of the flow. |
 
@@ -157,7 +157,7 @@ link must never open with someone else's selection. Keep this in any redesign.
 
 Container: up to **1800px** wide (wider than the rest of the site's 1152px).
 `lg` = 1024px is the main breakpoint; `xl` (1280px) adds the left column, and
-the replacements workspace has one more of its own at 1180px (§6).
+the replacements workspace has the same two sides at every desktop width (§6).
 
 The page has **two views**, swapped in place under the same header: the
 **team view** (below) and the **replacements workspace** (§6). The header is
@@ -169,17 +169,17 @@ the same in both.
 │                                                    ┌ GW13 deadline ────────┐ │
 │                                                    │ 2d 04h 11m  Sat 11:00 │ │
 ├──────────────┬─────────────────────────┬───────────┴───────────────────────┤
-│ LEFT ASIDE   │ Squad-as-of note (only  │ PLAYER RAIL (sticky)              │
-│ (xl only)    │ when it applies)        │                                   │
-│              │ [‹] Gameweek 12 ▾ [›]   │ nothing selected:                 │
-│ Before the   │ ┌─────────────────────┐ │   "No player selected"            │
-│ deadline     │ │       PITCH         │ │   Worth a look first (≤3)         │
-│  flagged ×N  │ │  GKP / DEF / MID /  │ │   Bank                            │
-│  Bank        │ │  FWD rows           │ │                                   │
-│ Chips · 1st  │ │ ── Bench ────────── │ │ player selected:                  │
-│  half (list) │ │ Sub GK 1st 2nd 3rd  │ │   header · facts chips            │
-│ GW recap     │ └─────────────────────┘ │   4 stat groups + Next five       │
-│ Transfers    │ 3-4-3 · tap a player…   │   Suggested in (5 avatars)        │
+│ LEFT ASIDE   │ Squad-as-of note (only  │ PLAYER RAIL                       │
+│ Before the   │ when it applies)        │                                   │
+│ deadline     │ [‹] Gameweek 12 ▾ [›]   │ nothing selected:                 │
+│  flagged ×N  │ ┌─────────────────────┐ │   "No player selected"            │
+│  Bank        │ │       PITCH         │ │   Worth a look first (≤3)         │
+│  Prices →    │ │  GKP / DEF / MID /  │ │   Bank                            │
+│  Chips       │ │  FWD rows           │ │                                   │
+│ ──────────── │ │ ── Bench ────────── │ │ player selected:                  │
+│ Gameweek 12  │ │ GK   1st  2nd  3rd  │ │   header · facts chips            │
+│  avg/high/bn │ └─────────────────────┘ │   4 stat groups + Next five       │
+│  Transfers   │ 3-4-3 · tap a player…   │   Suggested in (5 avatars)        │
 │              │ How subs work · legend  │   See all replacement options →   │
 │              │                         │                                   │
 │              │                         │ comparing: head-to-head card      │
@@ -187,18 +187,23 @@ the same in both.
 ```
 
 From 1024 to 1279px there is no left column: the pitch and the rail sit side
-by side, and the left aside's four cards wrap into a row beneath them.
+by side, and the left aside's two panels sit side by side beneath them.
 
 **Sizing facts that drive the layout:**
-- The pitch (with its bench band) is a fixed **400:734 portrait**. Its width is
-  `min(720px, max(550px, (100dvh − 14rem) × 0.545))` — sized by viewport
-  **height**, floored at 550px so a five-card row stays legible. On a typical
-  laptop the bench is below the fold.
+- The pitch (with its bench) is a fixed **400:468 portrait**. Its width is
+  `max(580px, min(720px, 100vw − 470px − aside, (100dvh − 14rem) × 400/468))` — sized by
+  viewport **height**, floored at 580px so everything on a card is 12px or more.
+  On a 900px-tall laptop the whole pitch, bench included, just fits.
 - The pitch track is exactly the pitch's width (`PITCH_W` in `page.tsx`, the
-  single definition). The rail gets everything else, floored at 360px; the
-  left aside is 220px.
-- The rail is **sticky** under the site header and scrolls inside itself when
-  it is taller than the screen.
+  single definition). The left aside is `clamp(264px, 20.5vw, 336px)`
+  (`ASIDE_W`). The rail gets everything else, floored at 320px.
+- **The page is the only thing that scrolls.** The rail is at least as tall as
+  the pitch, so their bottom edges line up, and grows when a player needs more
+  room; it has no scrollbar of its own. While it is the longer of the two, the
+  pitch column sticks under the site header so the squad stays in view
+  (`rail/match-pitch-height.tsx`).
+- Opening a head-to-head scrolls the page up to the top of the card if that
+  would be under the site header.
 - Everything about the squad comes from one load, so the page appears at once
   rather than in stages.
 
@@ -212,17 +217,27 @@ the separate deadline strip carries it instead.
 
 ### 4.2 Left aside (`aside/`, `xl` only)
 
-1. **Before the deadline** (`aside/fpl-deadline-card.tsx`) — one button per
-   flagged starter ("Pedro is a doubt · 75% chance of playing"); pressing one
-   selects him (pressed state when he is already open). Then **Bank**. No free
-   transfers — FPL does not give us that number (§10).
-2. **Chips · 1st half / 2nd half** (`FplChipRail variant="list"`) — the current
-   half only, one line per chip: Active · Until GW19 · Played GW4 · From GW20 ·
-   Expired GW19.
-3. **GW recap** (`FplGameweekPanel variant="recap"`) — Average · Highest · On the
-   bench · Transfers (with "−N hit").
-4. **Transfers** (`fpl-transfers-panel.tsx`, full) — each move an OUT row over
-   an IN row, prices at the time, "Points hit" footer.
+Two panels, split by tense: what can still be done, then what happened.
+
+1. **Before the deadline** (`aside/fpl-deadline-card.tsx`), in order of urgency:
+   - One button per **flagged starter**: his face, his name and FPL's own news
+     ("Knock - 75% chance of playing"). Pressing it selects him. With nobody
+     flagged it says so.
+   - **In the bank**, then a link to tonight's **price changes** (at `xl`;
+     below that the link sits under the summary bar).
+   - **Chips** (`FplChipRail variant="list"`): the current half only, one line
+     per chip: Active · Until GW19 · Played GW4 · From GW20 · Expired GW19.
+   - No free transfers: FPL does not give us that number (§10).
+2. **Gameweek N** (`FplGameweekPanel variant="recap"`): Average · Highest ·
+   Bench across the top, then **Transfers** (`fpl-transfers-panel.tsx`), which
+   has two layouts:
+   - **Ordinary week**: one row per move, who left beside who came in, with
+     club and price at the time. Four show, the rest behind "Show all".
+   - **Wildcard or Free Hit**: two lists, Out and In, dearest first, one line
+     per player. Five show, the rest behind "Show all". It lists who actually
+     changed: somebody bought and sold again in the same week is left out, and
+     the line above gives both counts when they differ.
+   - "−N hit" or "no points hit" sits under the heading in both.
 
 ### 4.3 Pitch column
 
@@ -234,23 +249,43 @@ before the next deadline: transfers made now appear after it.
 `?st=`. Escape closes the grid (and only the grid).
 
 **Pitch** (`fpl-pitch.tsx`, `fpl-squad-layout.tsx`) — half pitch, goal at the
-**top**, rows GKP → DEF → MID → FWD downward. The **bench** is a band inside the
-same frame, in FPL's order and **labelled by sub order**: "Sub GK", "1st · DEF",
-"2nd · MID", "3rd · …". "How subs work" under the pitch explains it.
+**top**, rows GKP → DEF → MID → FWD downward. Each row stands on its own mown
+stripe, and the penalty box ends between the keeper and the defence so no line
+runs behind a name. The **bench** is a darker strip inside the same frame, in
+FPL's order and **labelled by sub order** beside each head: "GK", "1st", "2nd",
+"3rd". "How subs work" under the pitch explains it.
 
-**Player card** (`fpl-player-card.tsx`) — unchanged by the revamp: club-colour
-wash, photo, armband (C/V/3C), flag badge (`75%` / `Out`), short name, points
-band once the GW has kicked off, fixture strip.
+**Player card** (`fpl-player-card.tsx`, drawn from the parts in
+`fpl-pitch-player.tsx`) — there is no box behind the player:
+- **Cut-out on the grass**, club crest beside his head. No photo → a disc with
+  his position code.
+- **Badges at shoulder height**: armband on the left (C and 3C orange, V grey),
+  flag on the right (`75%` / `Out`).
+- **Solid plate** under him: short name, then one row of cells. A flagged player's
+  whole name bar turns amber (doubt) or red (out).
+- **The first cell is this gameweek**: his opponent until kick-off, his score
+  after it. Then the next two fixtures (one on a phone). In a double gameweek
+  the match still to play stays beside the score.
+- **Score colours**: plain under 5, green on purple from 5, purple on green from
+  10. Judged on his own points before the armband doubles them. Bench scores
+  stay plain unless they count (Bench Boost). An orange ring means provisional
+  bonus is included.
+
+On a phone the card's text is 10px, growing with the pitch and reaching 12px at
+a pitch about 430px wide (§10, rule 6).
 
 **Selection** (`replacements/fpl-card-select.tsx`) — each card is a toggle
-button (`aria-pressed`). Click → orange ring, the other 14 dim. Click again →
-deselect. **While a candidate is being compared or a "Suggested in" avatar is
-hovered, the selected slot shows that candidate instead** (§5.3): his photo,
-name, price and fixtures, a dashed green border and a "Preview" label — the
-real card stays underneath so nothing on the pitch moves.
+button (`aria-pressed`). Click → orange ring round his plate, the other 14
+darken and lose colour (not opacity: the pitch lines would show through their
+faces). Click again → deselect. **While a candidate is being compared or a "Suggested in" avatar is
+hovered, the selected slot shows that candidate instead** (§5.3): his photo and
+crest, his price in the first cell and his fixtures after it, a dashed green
+outline and a "Preview" label across his chest — the real card stays underneath
+so nothing on the pitch moves.
 
 Under the pitch: "3-4-3 · tap a player for his numbers" (12px), "How subs
-work", and the fixture legend.
+work", and the legend: home/away, the four difficulty colours, "already played"
+and the 5+ / 10+ score colours.
 
 ---
 
@@ -292,14 +327,14 @@ transfers out), **Form** (form under 3, filling the last slot). Then Bank.
    so in a sentence: "We don't hold a profile for this player yet…" or "We
    couldn't load replacements just now. Choose him again in a moment."
 
-Jargon (xGI, BPS, DC, stretch, subs) is explained by **inline term notes**
+Jargon (xGI, BPS, DC, over budget, subs) is explained by **inline term notes**
 (`fpl-term-tip.tsx`, copy in `lib/utils/fpl-glossary.ts`): the term is a
 dotted-underline button, the note opens in the flow below it (one per region),
-Escape closes it. `InfoTip` hover bubbles stay for table headers only.
+Escape closes it. `InfoTip` hover bubbles stay for stat labels only.
 
 ### 5.3 Comparing (head-to-head)
 
-Pressing a Suggested-in avatar (or Compare in the workspace table) replaces the
+Pressing a Suggested-in avatar (or choosing a player in the workspace) replaces the
 stats with `compare/fpl-h2h-card.tsx`:
 
 - Two faces — your player left with an orange ring, the candidate right.
@@ -318,8 +353,9 @@ stats with `compare/fpl-h2h-card.tsx`:
   showing him as a preview and nothing changes on FPL.
 
 "Next candidate" walks **every buyable player** in the default Suggested order
-(§5.4) — not just the five avatars. The rail, the workspace and the phone's
-compare layer all walk the same list (`buyableInSuggestedOrder`).
+(§5.4) — not just the five avatars. The rail and the phone's compare layer walk
+the same list (`buyableInSuggestedOrder`). The workspace's "Next player" walks
+the list on screen instead, in whatever order it is sorted.
 
 ### 5.4 "Suggested in" — how a player gets there
 
@@ -355,90 +391,104 @@ shows its empty sentence and the Suggested order falls back to total points.
 ## 6. Replacements workspace ("who could I swap him for?")
 
 Desktop: `workspace/` — opened by the rail's CTA, it **replaces the team view
-in place** (`FplTeamViews`) under the same header. Phones: the same right pane
-inside a drawer (§7).
+in place** (`FplTeamViews`) under the same header. Choose on the left, see him
+on the right. Phones: the same list inside a drawer (§7).
 
 ```
-┌────────────────────────┬──────────────────────────────────────────────────┐
-│ ← Back to team  [Esc]  │ REPLACEMENTS                          BUDGET     │
-│ Squad-as-of note       │ Replace Josko Gvardiol                £6.1m      │
-│ ┌────────────────────┐ │ DEF · MCI · £5.6m             £5.6m + £0.5m bank │
-│ │  MINI PITCH (dots) │ │ [Search defenders or clubs]   Team [All clubs ▾] │
-│ │  click = switch    │ │                  Stretch Exact│+0.1│+0.2│+0.5│    │
-│ │  player            │ │ Order [Suggested first]                          │
-│ └────────────────────┘ │ ┌──────────────────────────────────────────────┐ │
-│ ▾ Bench · 4 (folds     │ │ NOW  Gvardiol (pinned baseline)              │ │
-│   while comparing)     │ │ SUGGESTED IN                                 │ │
-│ Head to head card      │ │ ALL OTHER DEFENDERS IN BUDGET                │ │
-│ (when comparing)       │ │ OVER BUDGET, RULED OUT OR NOT ALLOWED        │ │
-│                        │ └──────────────────────────────────────────────┘ │
-│                        │ 34 in budget · 6 up to £0.2m over · 3 hidden     │
-└────────────────────────┴──────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ← Back to team [Esc]                       Squad as of Gameweek 12. Transfers…│
+│ Replace Florian Wirtz        £9.3m  to spend: £8.1m for Wirtz + £1.2m in bank │
+├──────────────────────────────┬───────────────────────────────────────────────┤
+│ [Search…]      [All clubs ▾] │ [Goalkeeper|Defence|MIDFIELD|Attack|Bench]     │
+│ Over budget by £0│0.1│0.2│0.5│   Groß    Rogers   ┆Alysson┆   Tavernier       │
+│            [Suggested first▾]│                    ┆PREVIEW┆                    │
+│ Your player £m Next 3 Form Pts├──────────────────────────────────────────────┤
+│ (Wirtz)     8.1 ▪▪▪  5.6  88 │ Wirtz ▪▪▪▪▪  ahead on 3 of 6   ▪▪▪▪▪ Alysson   │
+│ Suggested in · 19            │              saves £3.0m                       │
+│ (Alysson)   5.1 ▪▪▪ ▲8.4  73 │ Returns        Underlying      Price and own.  │
+│ (Manzambi)  6.2 ▪▪▪ ▲6.8  75 │ 88 Total  73   3.52 xG  2.57   8.1 Price  5.1  │
+│ …                            │ …              …               …               │
+│ [Show 25 more]               │ [Transfer in FPL ↗] [Full comparison] [Next ›] │
+└──────────────────────────────┴───────────────────────────────────────────────┘
 ```
 
-**Left pane** — back button (focus returns to the CTA that opened it, and the
-page scrolls back to where it was), the squad-as-of note, the **mini pitch**
-(`fpl-mini-pitch.tsx`: kit-colour dots with names, captain and flag badges;
-clicking a dot lists *his* replacements — it never deselects), the bench
-(folds away while comparing), and the head-to-head card (§5.3).
+**Only the page scrolls.** Neither side has a scrollbar of its own and nothing
+scrolls sideways. The right side sticks under the site header while the list
+goes past, or higher on a screen too short for all of it, so its last row can
+always be reached (`workspace-player.tsx` measures itself).
 
-**Right pane** (`fpl-replacement-workspace.tsx`, toolbar in
-`workspace-toolbar.tsx`):
+**It always shows somebody.** Until the reader chooses, the right side holds the
+first player in the list. That default is not written into `compare`, which
+means "the reader picked him" and is what the rail compares afterwards.
 
-- **Search** — name, full name, club or club code.
-- **No column picker.** The table always shows every column in the registry
-  (§6.1), grouped, as it did before the workspace. It scrolls sideways inside
-  its own container; the page never does. (Lenses — Returns / Value / Fixtures
-  / All, at most seven columns each — were tried and removed, November 2026:
-  they hid the metrics the old table showed.)
-- **Team** — club filter, each option "Brighton · 3 affordable".
-- **Stretch** — **Exact** · +0.1 · +0.2 · +0.5: how far past the budget the list
+**The strip of pitch** (`workspace-band.tsx`) is one line of the squad with the
+real pitch cards: price and the next two gameweeks. The candidate stands in your
+player's place, dashed and labelled **Preview**. The tabs look at another line
+without changing anything; clicking a teammate lists *his* replacements instead.
+Clicking your own player never deselects him.
+
+**The comparison** (`workspace-player.tsx`, `compare/stat-columns.tsx`) counts
+the same six numbers as the head-to-head card (§5.3, `compare/head-to-head.ts`)
+and shows every stat we hold under them, in three columns (two on a small
+laptop). The better number is brighter, and the candidate's carries a green
+triangle that points up for more and down where less is better. Prices and
+ownership have no better end and are never marked. Marks he needs ("Needs
++£0.3m", "Would be 4th ARS", his flag) sit under the tally.
+
+**Next player** goes to the next row of the list as it is sorted and filtered,
+and brings that row into view.
+
+**The controls** (`workspace-toolbar.tsx`; their state is in
+`use-replacement-list.ts`):
+
+- **Search** — name, full name, club or club code. Escape empties it first.
+- **Club** — each option "Brighton · 3 affordable".
+- **Over budget by** — **£0** · 0.1 · 0.2 · 0.5: how far past the budget the list
   reaches. Mirrors `?st=` with `history.replaceState` — no navigation, so the
-  search, club and sort survive. Exact has no URL form. (There is no separate
-  "Affordable only" checkbox: it would be Exact drawn twice.)
-- **One table** — the affordable band and the stretch band merged. Default
-  order **"Suggested"**, in three groups with dividers:
+  search, club and sort survive. £0 has no URL form.
+- **Sort** — "Suggested first" or any stat, best end first.
+
+A new player or gameweek goes back to "Suggested first" with an empty search; a
+keystroke or a club change does not.
+
+**Escape** closes an open term note, then empties the search, then goes back to
+the team. It does not clear the comparison first.
+
+**Empty list** — "No defenders at Brighton within £5.6m. Cheapest is X at
+£5.9m." with "Show up to £0.5m over budget" and "Clear search and club".
+**Counts** under the list — "N in budget · M up to £x over · K hidden by search
+or club". The budget caveat (his price has risen, so there could be £0.2m less)
+sits under the money, only when it can be wrong.
+
+### 6.1 The list (`replacements/replacement-list.tsx`)
+
+- **Your player** is the first row, with an orange ring, and no sort moves him.
+- **One 48px row per player**, all of it the button: face, name, flag, crest,
+  club, one fact · price · next three gameweeks · form · points. A number that
+  beats your player's is brighter, with a green triangle.
+- **The fact** is why he is suggested (`suggestReason`), or what stands in the
+  way: "needs +£0.2m", "would be 4th". Marked players can still be chosen:
+  looking at somebody is not a transfer.
+- **"Suggested first"** has three groups, each with its count:
   1. **Suggested in** — clears the bar, ranked by score.
   2. **All other {position}s in budget** — everyone else who can be bought,
      doubtful included, by score; under 90 minutes last.
-  3. **Over budget, ruled out or not allowed** — out first, then over budget
-     ("needs +£0.2m"), then over the club limit ("would be 4th", action
-     **Blocked**, disabled).
-  Clicking a column header re-sorts the whole list and drops the dividers;
-  "Suggested first" restores them. A new player or gameweek resets to
-  Suggested; a keystroke or club change does not.
-- **Compare** on each row opens the head-to-head in place (not `/compare`).
-- **Empty list** — "No defenders at Brighton within £5.6m. Cheapest is X at
-  £5.9m." with "Show up to £0.5m over budget" and "Clear search and club".
-- **Footer** — "N in budget · M up to £x over · K hidden by search or club".
-- The budget caveat (he has risen, so the real budget may be £0.2m lower)
-  stays, only when it can be wrong.
+  3. **Over budget, ruled out or not allowed** — out first, then over budget,
+     then over the club limit.
+- **Any other sort** is one group, and its stat takes the Form column, so the
+  order can be checked against a number on screen. A second click on a header
+  reverses it. Missing values sort last both ways.
+- **25 rows**, then "Show 25 more · 25 of 87 shown". Sorting is instant (the
+  whole list is in memory).
+- Under 460px wide it keeps one number column: the one it is sorted by.
 
-**Escape** steps back one layer: an open term note, then the comparison, then
-the workspace. Below 1180px the workspace is one column; from 1180px it is two
-panes the height of the screen, each scrolling on its own.
+**Every stat is one entry in `replacements/stats.ts`**: label, short header,
+value, format, and which end is better. The sort menu, the list's columns, the
+comparison and the head-to-head all read it.
 
-### 6.1 The table (`replacements/replacement-table.tsx`, `columns.tsx`)
-- Scrolls sideways inside its own box; the page never does. Sticky Player
-  column left (club colour bar, badge, name, club code); the action column is
-  pinned right from `lg`.
-- **Pinned baseline row** — the outgoing player, tagged **NOW**.
-- **25 rows**, then "Show 25 more — 25 of 87 shown". Sorting is instant (the
-  whole band is in memory). Missing values sort last in both directions.
-- The registry holds **34 columns** in 9 groups. Four are derived
-  in memory: **Net GW** (in − out), **GW** (points in the viewed GW,
-  live), **Pts/£m**, **Fix avg**.
-
-| Group | Columns |
-|---|---|
-| Price | £ · ΔGW · Δ Season · Trend |
-| Ownership | Own % · Trend · In · Out · Net GW |
-| Returns | Pts · Form · PPG · G · A · Bns · BPS · GW · Pts/£m |
-| Underlying | xG · xA · xGI · xGC |
-| ICT | Infl · Crea · Thrt · ICT |
-| Defence | DC · CS · GC · Sv |
-| Minutes | Min · St |
-| Fixtures | Fix avg · Next 5 |
+> Until December 2026 this was a small pitch of dots beside a table of 34
+> columns that scrolled sideways, each side with its own scrollbar. Seven
+> players fitted on a laptop and the fixtures were at the far end.
 
 ---
 
@@ -463,38 +513,39 @@ Container: house widths (max 512px phone, 768px md).
 ```
 
 Open, the "Gameweek & transfers" disclosure shows the **same recap card as
-the desktop aside** (Average · Highest · On the bench · Transfers), not the
+the desktop aside** (Average · Highest · Bench · Transfers), not the
 full gameweek panel. The summary bar above already carries the score, rank
 and value the full panel repeated.
 
 Three stacked overlays (`components/ui/overlay-panel.tsx`), each closing by
 backdrop tap, Escape, system Back, or its own back control; closing one lands
-on the one beneath, exactly as it was left.
+on the one beneath, exactly as it was left. All three slide in over 360ms and
+out over 260ms; with reduced motion they appear and vanish.
 
 1. **Layer 0 — player sheet** (`dossier/player-dossier-sheet.tsx`), on tapping
    a card. Opens at 60dvh, grows to 92dvh (grabber or scroll), swipe down to
-   close. **Closing clears the selection.** Content = the desktop rail's:
+   close. The **club's colour** fades down from the sheet's top edge, behind
+   the grabber. **Closing clears the selection**, and he stays drawn until the
+   sheet has slid away. Content = the desktop rail's:
    hero · facts chips · the four stat groups and Next five · **Suggested in**.
    Pinned footer: **"See all replacement options →"** (48px) and "Full
    profile →".
 2. **Layer 1 — replacements drawer** (`replacements/replacements-drawer.tsx`),
    from the sheet's button, full width on a phone. Header: back · "Replacements"
    · "DEF · for Gvardiol" · BUDGET, pinned through every scroll. Body: **the
-   workspace's right pane** (`variant="drawer"`): search, club, stretch and
-   the one grouped table, with every column. The drawer variant drops the
-   pane's own "Replace X" heading and budget block, because the pinned header
-   already says both. The stretch control lives only in the toolbar now, not
-   in the header. Below `lg` a line above the table says "Scroll the table
-   sideways for every stat →".
+   workspace's list** (`FplReplacementDrawerBody`, §6.1) with the same search,
+   club, "Over budget by" and sort. No heading or budget of its own: the pinned
+   header already says both. It only scrolls down.
 3. **Layer 2 — head to head** (`compare/fpl-mobile-compare.tsx`), from a
-   Suggested-in avatar in the sheet or Compare in the drawer. The same card as
-   desktop, at 90dvh. **No pitch preview** — the pitch is covered on a phone.
+   Suggested-in avatar in the sheet or a row of the drawer's list. The same card
+   as desktop's rail, at 90dvh, with **every other stat under it**. **No pitch
+   preview** — the pitch is covered on a phone.
 
 All tap targets in these layers are ≥44px. The shared desktop controls get
-there with a below-`lg` size: the toolbar's stretch pills, search box
-and club select, its clear-search button, the table's Compare / Blocked
-buttons, and the head-to-head card's buttons and "Transfer in FPL" link are
-44px under 1024px and shrink back to their compact desktop size from `lg`.
+there with a below-`lg` size: the toolbar's budget steps, search box and
+menus, its clear-search button, and the head-to-head card's buttons and
+"Transfer in FPL" link are 44px under 1024px and shrink back to their compact
+desktop size from `lg`. A row of the list is 48px everywhere.
 
 ---
 
@@ -515,8 +566,9 @@ land on the guide first.
 4. The rail: facts chips, four stat groups, next five, **Suggested in**.
 5. Hover an avatar → the pitch previews him in the slot. Click → head-to-head;
    **Next candidate** to walk the list.
-6. **See all replacement options** → workspace: search, club, stretch;
-   Compare any row; click another dot on the mini pitch to switch player.
+6. **See all replacement options** → workspace: search, club, how far
+   over budget, sort; choose any row to see him beside the list; click a teammate
+   on the grass to replace that one instead.
    **Esc** / Back to team.
 7. The transfer itself happens **on FPL** ("Transfer in FPL ↗").
 
@@ -524,9 +576,10 @@ land on the guide first.
 The selection, an open comparison (re-pointed at that week's numbers, or
 closed if he is no longer in budget) and `?st=` are kept.
 
-**D. Live gameweek** — summary bar goes green with "Live"; card points bands
-fill as matches kick off; provisional bonus shown in orange. The workspace's
-**GW** column reads the same live numbers.
+**D. Live gameweek** — summary bar goes green with "Live"; on each card the
+opponent gives way to the score as his match kicks off; provisional bonus is
+ringed in orange. The workspace's
+**Points, this GW** reads the same live numbers.
 
 **E. Change or remove team** — `/fantasy/connect` → "Update team" or
 "Disconnect this team".
@@ -579,10 +632,11 @@ anything that writes to FPL.
    ("−4 hit", "vs average", arrow chip). A bare "−4" was a real misreading bug.
 6. **No tiny text:** data ≥12px. The one exception is the `text-eyebrow`
    preset (Geist Mono 10px, 600, uppercase, 0.12em) for section and metric
-   labels; use it rather than hand-rolling a 10–11px label.
+   labels; use it rather than hand-rolling a 10–11px label. **Known gap:** the
+   pitch cards on a phone are 10px, because five of them share one row.
 7. **Orange/coral = "active or important / do this"** (selection ring,
    active chip, armband, primary CTA, urgent deadline). Don't spend it on
-   decoration. FPL green/purple is reserved for the points band.
+   decoration. FPL green/purple is reserved for scores of 5 or more.
 8. **Empty means absent, with a sentence where a slot would look broken.**
    Strips/boxes with nothing to say disappear; fixed slots (transfers, empty
    bands) say so in words.
@@ -602,7 +656,7 @@ anything that writes to FPL.
 17. **The head-to-head states a tally, not a winner** ("ahead on 4 of 6 ·
     saves £0.4m"); the money is beside it, never folded in.
 18. **A preview is labelled as one** — dashed ring and the word "Preview" on
-    the pitch, and a sentence in the rail saying nothing changes on FPL.
+    the pitch, and a sentence beside the comparison saying nothing changes on FPL.
 
 ---
 
@@ -619,11 +673,11 @@ From the November 2026 design critique
   (workspace) instead of at the bottom of the page.
 - No synthesis → Suggested in (a composite, never shown as a score) and the
   head-to-head tally.
-- Jargon tooltip-only → inline term notes for xGI, BPS, DC, stretch and subs.
+- Jargon tooltip-only → inline term notes for xGI, BPS, DC, over budget and subs.
 - Bench labels by position → by sub order, with "How subs work".
 - Formation label 11px at 30% → 12px at 60%.
-- Mobile 30-column table → still every column (lenses were tried and
-  removed), with the sideways-scroll hint back above it.
+- Mobile 30-column table → the same short list as desktop, with every stat in
+  the compare layer. Nothing scrolls sideways.
 - "See transfer replacements ↓" / "Replacements below" → "See all replacement
   options →" in every state.
 - Rail re-ordered instantly → rail, comparison and workspace fade and rise in
@@ -644,19 +698,19 @@ From the November 2026 design critique
 |---|---|
 | Routes | `app/fantasy/page.tsx`, `app/fantasy/connect/page.tsx`, `app/fantasy/fpl-team-id/page.tsx` (guide), `app/fantasy/team/page.tsx`, `app/fantasy/team/layout.tsx` |
 | Header | `components/fantasy/fpl-manager-bar.tsx`, `fpl-live-figure.tsx` (the bar's GW points, the only number that counts up when it changes), `fpl-deadline-strip.tsx` (strip + `FplDeadlineBox`), `fpl-chip-rail.tsx` |
-| Left aside | `aside/fpl-deadline-card.tsx`, `fpl-chip-rail.tsx` (`variant="list"`), `fpl-gameweek-panel.tsx` (`variant="recap"`), `fpl-transfers-panel.tsx` |
-| Pitch | `fpl-gameweek-switcher.tsx`, `fpl-pitch.tsx`, `fpl-squad-layout.tsx`, `fpl-player-card.tsx`, `fpl-fixture-pill.tsx`, `fpl-pitch-legend.tsx`, `fpl-pitch-notes.tsx`, `fpl-player-photo.tsx`, `replacements/fpl-card-select.tsx`, `replacements/fpl-preview-card.tsx` |
+| Left aside | `aside/fpl-deadline-card.tsx`, `fpl-chip-rail.tsx` (`variant="list"`, and `FplChipBadge`), `fpl-gameweek-panel.tsx` (`variant="recap"`), `fpl-transfers-panel.tsx`, `fpl-show-more.tsx` ("Show all"), `fpl-face.tsx` (round face, shared with the rail) |
+| Pitch | `fpl-gameweek-switcher.tsx`, `fpl-pitch.tsx`, `fpl-squad-layout.tsx`, `fpl-player-card.tsx`, `fpl-pitch-player.tsx` (figure, badges, plate and cells, shared with the preview card), `pitch-type.module.css` (card type sizes), `fpl-fixture-pill.tsx`, `fpl-pitch-legend.tsx`, `fpl-pitch-notes.tsx`, `fpl-player-photo.tsx`, `replacements/fpl-card-select.tsx`, `replacements/fpl-preview-card.tsx` |
 | Player rail | `rail/fpl-player-rail.tsx`, `rail/rail-stats.tsx`, `rail/suggested-in.tsx` (`FplSuggestedIn` avatars + `FplSuggestedInBox`, shared with the phone sheet) |
-| Compare | `compare/fpl-h2h-card.tsx`, `compare/use-compare-walk.ts`, `compare/fpl-mobile-compare.tsx` |
-| Workspace | `workspace/fpl-team-views.tsx`, `fpl-workspace.tsx`, `fpl-mini-pitch.tsx`, `workspace-controls.tsx`, `fpl-replacement-workspace.tsx`, `workspace-toolbar.tsx`, `use-stretch-band.ts` |
-| Table | `replacements/replacement-table.tsx`, `columns.tsx`, `trend-line.tsx` |
+| Compare | `compare/fpl-h2h-card.tsx`, `compare/head-to-head.ts` (the six numbers and the tally), `compare/stat-columns.tsx` (every stat, side by side), `compare/ahead-mark.tsx`, `compare/use-compare-walk.ts`, `compare/fpl-mobile-compare.tsx` |
+| Workspace | `workspace/fpl-team-views.tsx`, `fpl-workspace.tsx` (server half), `fpl-replacement-workspace.tsx` (client half, and the phone drawer's body), `workspace-band.tsx`, `workspace-player.tsx`, `replacement-picker.tsx`, `workspace-toolbar.tsx`, `use-replacement-list.ts`, `use-stretch-band.ts` |
+| List | `replacements/replacement-list.tsx`, `stats.ts` (every stat), `sort.ts`, `trend-line.tsx` |
 | Phone overlays | `dossier/player-dossier-sheet.tsx`, `dossier/see-replacements-button.tsx`, `replacements/replacements-section.tsx`, `replacements/replacements-drawer.tsx`, `components/ui/overlay-panel.tsx` |
 | State | `replacements/selection-context.tsx` (selection, compare, hover, workspace), `replacements/affordable-cache.tsx` (one affordable request per player and GW, shared), `replacements/player-replace-api.ts` (browser side of the replacements request), `dossier/dossier-context.tsx` |
 | Logic | `lib/utils/fpl-suggest.ts` (composite, groups, orders), `lib/utils/fpl-replacements.ts` (`?gw=`/`?st=` parsing incl. `parseGameweek`, team-page hrefs), `lib/utils/fpl-glossary.ts`, `fpl-term-tip.tsx`, `fpl-squad-signals.ts` (flags, Worth a look first) |
 | Data | `lib/queries/fpl-team.ts`, `lib/queries/fpl.ts`, `app/api/fantasy/player-replace/route.ts`, `supabase/migrations/0154_fpl_suggest_inputs.sql` |
 | Kept for other pages | `dossier/player-dossier-panel.tsx` (`FplDossierBody`, used by the showcase) with its parts `dossier-section.tsx`, `dossier-slots.tsx`, `dossier-where.tsx` and the metric registry `metrics.tsx` (also read by the compare page); `dossier/dossier-column.tsx`'s desktop branch and `dossier-suggestions.tsx` |
 | Not on screen | `fpl-squad-notes.tsx` (flagged / carrying-the-squad column): its import and render in `team/page.tsx` are commented out; the facts chips and "Before the deadline" cover it |
-| Removed in the revamp | `replacements/replacement-panel.tsx`, `replacement-band.tsx`, `stretch-step-toggle.tsx`: the old two-band table and its `+0.1/+0.2/+0.5` links, replaced by the workspace's one table and toolbar stretch control. Older plans and comments may still name them. |
+| Removed in the revamp | `replacements/replacement-panel.tsx`, `replacement-band.tsx`, `stretch-step-toggle.tsx`: the old two-band table and its `+0.1/+0.2/+0.5` links, replaced by the workspace's one list and its toolbar. Then, in December 2026, `replacements/replacement-table.tsx`, `columns.tsx`, `workspace/fpl-mini-pitch.tsx` and `workspace-controls.tsx` (§6.1). Older plans and comments may still name them. |
 | Price changes | `app/fantasy/fpl-price-changes/page.tsx`, `prices/price-board.tsx`, `price-row.tsx`, `price-summary.tsx`, `lib/utils/fpl-prices.ts`, `lib/queries/fpl-prices.ts`, `lib/actions/fpl-watchlist.ts`, `lib/fpl/services/prices.ts`, `supabase/migrations/0173_fpl_price_board.sql` |
 | States / shared | `fpl-state-notice.tsx`, `fpl-deadline.tsx`, `fpl-retry-button.tsx`, `cells.tsx`, `info-tip.tsx` |
 | Entry | `manager-id-form.tsx`, `showcase/fantasy-showcase.tsx`, `showcase/showcase-carousel.tsx` |

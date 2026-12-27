@@ -6,6 +6,8 @@ import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { useIsDesktop } from "@/components/ui/use-media-query";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import { FplH2hCard } from "./fpl-h2h-card";
+import { HEAD_TO_HEAD_KEYS } from "./head-to-head";
+import { FplStatColumns } from "./stat-columns";
 import { useCompareWalk } from "./use-compare-walk";
 
 /**
@@ -14,8 +16,11 @@ import { useCompareWalk } from "./use-compare-walk";
  *
  * OPENED BY THE SAME STATE AS THE DESKTOP COMPARISON — `compare` in the
  * selection context — from either a "Suggested in" avatar in the sheet or a
- * Compare button in the drawer's table. Closing clears it, and the layer
+ * row of the drawer's list. Closing clears it, and the layer
  * underneath (sheet or drawer) is exactly where the reader left it.
+ *
+ * EVERY OTHER STAT IS UNDER THE CARD. The drawer's rows carry five facts, so
+ * this is where a phone reads the rest.
  *
  * NO PITCH PREVIEW HERE. The pitch is behind two panels on a phone, so a
  * preview of him in the slot would be a change nobody can see; the card says
@@ -79,13 +84,22 @@ export function FplMobileCompare() {
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3">
         {shown && outgoing && ok && (
-          <FplH2hCard
-            outgoing={outgoing}
-            candidate={shown}
-            budget={ok.budget}
-            onNext={next ? () => setCompare(next) : undefined}
-            position={position}
-          />
+          <>
+            <FplH2hCard
+              outgoing={outgoing}
+              candidate={shown}
+              budget={ok.budget}
+              onNext={next ? () => setCompare(next) : undefined}
+              position={position}
+            />
+            <div className="@container px-4 pt-3">
+              <FplStatColumns
+                outgoing={outgoing}
+                candidate={shown}
+                omit={HEAD_TO_HEAD_KEYS}
+              />
+            </div>
+          </>
         )}
       </div>
     </OverlayPanel>

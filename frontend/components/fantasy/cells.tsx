@@ -7,8 +7,8 @@ import { InfoTip } from "./info-tip";
  * WHY THIS FILE EXISTS. Three surfaces in the same right-hand column and the
  * table below it render the same kinds of value: an absent stat, a fixed-point
  * number, a signed price movement, a label-and-value row. They were each
- * growing their own copy — `columns.tsx` held `DASH`/`num`/`priceDelta` for the
- * replacement table, `fpl-gameweek-panel.tsx` held `Row`, and the dossier was
+ * growing their own copy — the old replacement table held its own
+ * `DASH`/`num`/`priceDelta`, `fpl-gameweek-panel.tsx` held `Row`, and the dossier was
  * about to be the third. An em dash that is 25% opacity in one place and 30% in
  * another, or a delta that carries its sign in the table and not in the panel,
  * reads as two different products stacked on one page.
@@ -18,7 +18,7 @@ import { InfoTip } from "./info-tip";
  * and the moment one of them accepts an `FplCandidate` it stops being reusable
  * by the panel that does not have one. Derivations live in
  * `lib/utils/fpl-stats.ts`; the registries that map a player onto these live in
- * `replacements/columns.tsx` and `dossier/metrics.tsx`.
+ * `replacements/stats.ts` and `dossier/metrics.tsx`.
  */
 
 /**

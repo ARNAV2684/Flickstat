@@ -83,7 +83,8 @@ async function getLivePrices(): Promise<FplPriceSnapshot | null> {
   cacheTag("fpl-prices");
 
   try {
-    const snapshot = await getPricePredictions();
+    // Bounded, because last night's copy is there to show instead.
+    const snapshot = await getPricePredictions({ budgetMs: 5_000 });
     // console.log("Live price snapshot:", snapshot);
     // An empty list is a broken payload, not a night with no movement.
     if (snapshot.players.length === 0) throw new Error("FPL returned no players");

@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -82,9 +83,9 @@ export async function signOut(): Promise<void> {
 /**
  * Save the favourite league (and club) chosen during onboarding.
  *
- * The league is what the home page opens on. The club is not read by anything
- * yet — it is collected here because asking once, while someone is already
- * answering questions, is cheap, and coming back for it later is not.
+ * The league is what the home page opens on, and the club is the one the account
+ * page follows. Onboarding sets both and then moves on to `next`; the account
+ * page sends `stay` instead, to update in place.
  *
  * Both are written as foreign keys to competitions/teams rather than codes or
  * names, so adding the Bundesliga later needs no change here, and a renamed
@@ -122,5 +123,9 @@ export async function saveFavourites(
 
   if (error) return { error: error.message };
 
+  if (formData.get("stay") === "1") {
+    refresh();
+    return { success: true };
+  }
   redirect(next);
 }

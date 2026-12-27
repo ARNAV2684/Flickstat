@@ -16,12 +16,14 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePrefersReducedMotion } from "@/components/ui/use-media-query";
 import type { FplCandidate, FplPlayerDossier } from "@/lib/queries/fpl-team";
 import { buyableInSuggestedOrder } from "@/lib/utils/fpl-suggest";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { DOSSIER_STATUS_COPY, useDossierEntry } from "../dossier/dossier-context";
 import { FplH2hCard } from "../compare/fpl-h2h-card";
 import { FplDossierSignals } from "../dossier/dossier-signals";
+import { FplFace } from "../fpl-face";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 import type { FplDossierSuggestion } from "../fpl-squad-signals";
 import { useAffordableBand } from "../replacements/affordable-cache";
@@ -57,10 +59,11 @@ import { FplSuggestedInBody } from "./suggested-in";
  * cache key. Safe to read the URL here: the rail renders inside the squad's
  * Suspense boundary.
  *
- * IT FILLS WHATEVER HEIGHT IT IS GIVEN and scrolls inside itself past that.
- * The page gives it the pitch's height (`FplMatchPitchHeight`), so the panel's
- * bottom edge lines up with the bench's; the replacements footer sits on that
- * edge, and a head-to-head taller than the pitch scrolls within the border.
+ * IT FILLS THE HEIGHT IT IS GIVEN, GROWS PAST IT, AND NEVER SCROLLS ITSELF.
+ * The page gives it the pitch's height as a minimum (`FplMatchPitchHeight`),
+ * so a short panel's bottom edge lines up with the bench's, with the
+ * replacements footer on that edge. A longer one makes the page longer: one
+ * scrollbar on the screen, never a second one in here.
  * `@container` because the stat tiles pair up by the rail's width, not the
  * viewport's.
  */
@@ -95,7 +98,7 @@ export function FplPlayerRail({
   return (
     <aside
       aria-label={selectedElementId === null ? "Player" : "Selected player"}
-      className="@container flex h-full flex-col overflow-y-auto overscroll-contain rounded-[14px] border border-text-primary/[0.1] bg-text-primary/[0.015]"
+      className="@container flex flex-1 flex-col rounded-[14px] border border-text-primary/[0.1] bg-text-primary/[0.015]"
     >
       {selectedElementId === null ? (
         <RailEmpty suggestions={suggestions} bank={bank} />
@@ -118,7 +121,7 @@ function RailEmpty({
   const { toggle } = useFplSelection();
 
   return (
-    <div className="flex flex-1 flex-col px-5 pb-5 pt-6 animate-fade-in motion-reduce:animate-none">
+    <div className="flex flex-1 flex-col px-5 pb-5 pt-6 animate-fade-in motion-reduce:animate-none!">
       {/* CENTRED IN WHATEVER HEIGHT IS LEFT. The rail is stretched to the
           pitch's height, so content stacked from the top left most of the panel
           empty under it. `flex-1` + `justify-center` sits the prompt and the
@@ -143,7 +146,6 @@ function RailEmpty({
             </p>
             <ul className="flex flex-col gap-2">
               {suggestions.map((s) => {
-                const colour = s.teamColour ? lightenIfVisible(s.teamColour) : null;
                 return (
                   <li key={s.elementId}>
                     <button
@@ -152,7 +154,7 @@ function RailEmpty({
                       aria-label={`${s.name}. ${s.reason}: ${s.detail}`}
                       className="group flex w-full cursor-pointer items-center gap-3 rounded-[10px] border border-text-primary/[0.08] bg-text-primary/[0.02] px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:border-text-primary/20 hover:bg-text-primary/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
                     >
-                      <SuggestionAvatar suggestion={s} colour={colour} />
+                      <SuggestionAvatar suggestion={s} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-1.5">
                           <span className="truncate text-label-medium text-text-primary/90">
@@ -193,11 +195,8 @@ function RailEmpty({
  * the club twice (the wash already does) and never said who. The photo
  * answers "which one" before the name is read.
  *
- * CROPPED TO THE FACE SO IT DOES NOT ECHO THE PITCH. The cards on the left
- * show head and shoulders on a rectangle; the same framing at 44px beside
- * them reads as a sixteenth card. Scaled up from the top, it becomes a
- * portrait instead: the round, face-only avatar the rest of this rail
- * already uses ("Suggested in", the selected header).
+ * The face crop itself is `FplFace`, shared with the left column's flagged
+ * starters.
  *
  * THE BADGE IS THE REASON, AS A GLYPH, in the colour the detail line below
  * already uses for it. So the three rows can be scanned by why they are there
@@ -213,41 +212,21 @@ const REASON_BADGE: Record<
   Form: { Icon: Activity, fill: "bg-result-loss text-greys-950" },
 };
 
-function SuggestionAvatar({
-  suggestion: s,
-  colour,
-}: {
-  suggestion: FplDossierSuggestion;
-  colour: string | null;
-}) {
+function SuggestionAvatar({ suggestion: s }: { suggestion: FplDossierSuggestion }) {
   const { Icon, fill } = REASON_BADGE[s.reason];
   return (
-    <span aria-hidden="true" className="relative shrink-0">
-      <span
-        className="relative block size-11 overflow-hidden rounded-full bg-text-primary/[0.06] text-body-medium ring-1 ring-text-primary/[0.1]"
-        style={
-          colour
-            ? { background: `linear-gradient(180deg, ${colour}66, ${colour}1a)` }
-            : undefined
-        }
-      >
-        {/* The face crop. `fill` images size to this box, so scaling the box
-            from just above the head zooms in on the face; the circle above
-            clips the shoulders away. */}
-        <span className="absolute inset-0 origin-[50%_12%] scale-[1.45]">
-          <FplPlayerPhoto
-            fplCode={s.fplCode}
-            ourPhotoUrl={s.photoUrl}
-            positionShort={s.positionShort}
-          />
-        </span>
-      </span>
+    <FplFace
+      fplCode={s.fplCode}
+      photoUrl={s.photoUrl}
+      positionShort={s.positionShort}
+      teamColour={s.teamColour}
+    >
       <span
         className={`absolute -bottom-0.5 -right-1 flex size-[18px] items-center justify-center rounded-full ring-2 ring-bg-primary ${fill}`}
       >
         <Icon className="size-[11px]" strokeWidth={2.5} />
       </span>
-    </span>
+    </FplFace>
   );
 }
 
@@ -285,7 +264,7 @@ function GhostCards() {
         <div className="mx-auto mt-2 h-[6px] w-[44px] rounded-full bg-text-primary/20" />
         <div className="absolute inset-x-0 bottom-0 flex gap-px">
           <span className="h-[14px] flex-1 bg-result-win/30" />
-          <span className="h-[14px] flex-1 bg-result-draw/30" />
+          <span className="h-[14px] flex-1 bg-text-primary/15" />
           <span className="h-[14px] flex-1 bg-result-loss/30" />
         </div>
       </div>
@@ -406,7 +385,7 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
   const baseline = ok?.outgoingRow ?? null;
 
   return (
-    <div className="flex flex-1 flex-col animate-fade-in motion-reduce:animate-none">
+    <div className="flex flex-1 flex-col animate-fade-in motion-reduce:animate-none!">
       {/* ── Who, and the facts worth knowing ── */}
       <header className="flex flex-col gap-4 px-5 pb-5 pt-5">
         <div className="flex items-center gap-4">
@@ -522,6 +501,23 @@ function RailCompare({
   const next =
     walk.length > 1 ? walk[(index + 1 + walk.length) % walk.length] : null;
 
+  // START AT THE TOP OF THE CARD. "Suggested in" is low in the panel, so the
+  // page is usually scrolled by the time one of them is pressed, and the card
+  // would open with both faces under the site header. Once, as it opens:
+  // "Next" must not move the page.
+  const sectionRef = useRef<HTMLElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const room = Number.parseFloat(getComputedStyle(el).scrollMarginTop);
+    if (el.getBoundingClientRect().top >= room) return;
+    el.scrollIntoView({
+      block: "start",
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }, [reducedMotion]);
+
   // Focus the card when it opens and on every "Next", so a keyboard or screen
   // reader user lands on what changed.
   useEffect(() => {
@@ -543,8 +539,9 @@ function RailCompare({
 
   return (
     <section
+      ref={sectionRef}
       aria-label={`${ownerName} against ${candidate.web_name}`}
-      className="flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4 animate-fade-in motion-reduce:animate-none"
+      className="scroll-mt-[calc(var(--spacing-header-desktop)+1rem)] flex flex-col gap-3 border-t border-text-primary/[0.06] px-5 pb-5 pt-4 animate-fade-in motion-reduce:animate-none!"
     >
       <button
         type="button"

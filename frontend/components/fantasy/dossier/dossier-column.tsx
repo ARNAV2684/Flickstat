@@ -146,9 +146,8 @@ export function FplDossierColumn({
           />
         </summary>
 
-        {/* `mt-3` here and nothing on the gameweek panel, because the
-            transfers panel below it brings its own `mt-4` — the same spacing
-            rhythm the desktop column has. */}
+        {/* The team page's gameweek panel already holds the transfers, so it
+            passes null for the second. */}
         <div className="mt-3">
           {gameweekFull}
           {transfersFull}

@@ -56,7 +56,7 @@ import { FplSeeReplacementsButton } from "./see-replacements-button";
  * reasons: the pitch's ring and dim read the same `selectedElementId`, so a
  * sheet-only close would leave a player ringed with nothing open and no way to
  * tell why; and `replacementsRequested` hangs off the selection, so a stale
- * selection is a stale replacement table waiting to be re-opened. One act, one
+ * selection is a stale replacement list waiting to be re-opened. One act, one
  * piece of state. (§11.2 of the plan records the alternative — keeping him
  * pinned — and what it would need.)
  */
@@ -71,7 +71,14 @@ const EXPAND_AT = 8;
 export function FplPlayerDossierSheet({ gameweek }: { gameweek: number }) {
   const { selectedElementId, toggle } = useFplSelection();
   const isDesktop = useIsDesktop();
-  const entry = useDossierEntry(selectedElementId, gameweek);
+  const live = useDossierEntry(selectedElementId, gameweek);
+
+  // HE STAYS IN THE SHEET WHILE IT SLIDES AWAY. Closing clears the selection
+  // (see above), which would otherwise swap him for the loading skeleton and
+  // drop the footer for the length of the exit.
+  const [held, setHeld] = useState(live);
+  if (selectedElementId !== null && held !== live) setHeld(live);
+  const entry = selectedElementId === null ? held : live;
 
   const [expanded, setExpanded] = useState(false);
 
@@ -80,10 +87,11 @@ export function FplPlayerDossierSheet({ gameweek }: { gameweek: number }) {
   // the pitch, which is not what the tap asked for. React's "adjust state when
   // a prop changes" pattern, during render — the same shape `OverlayPanel`
   // uses, and for the same reason `react-hooks/set-state-in-effect` exists.
+  // Only a new player resets it: a full-height sheet must leave at full height.
   const [prevSelected, setPrevSelected] = useState(selectedElementId);
   if (prevSelected !== selectedElementId) {
     setPrevSelected(selectedElementId);
-    setExpanded(false);
+    if (selectedElementId !== null) setExpanded(false);
   }
 
   const close = useCallback(() => {
@@ -107,6 +115,8 @@ export function FplPlayerDossierSheet({ gameweek }: { gameweek: number }) {
       // covers the frame before the row lands; "Dialog" would cover nothing.
       label={name ? `About ${name}` : "Player stats"}
     >
+      {dossier && <ClubWash hex={dossier.row.team_colour} />}
+
       <Grabber expanded={expanded} onToggle={() => setExpanded((v) => !v)} />
 
       <div
@@ -184,6 +194,34 @@ function Grabber({
 }
 
 /**
+ * His club's colour, fading down from the sheet's top edge.
+ *
+ * BEHIND THE GRABBER AS WELL AS THE HERO. It used to be the hero's background,
+ * which starts under the grabber, so the sheet opened with a plain band and the
+ * colour began at a hard line below it.
+ *
+ * PINNED TO THE SHEET, NOT TO THE SCROLL: the content moves over it. `-z-10` is
+ * behind the content and still above the sheet's own background, because the
+ * panel's z-index makes it a stacking context.
+ *
+ * `lightenIfVisible` first, because four clubs ship `#FFFFFF` as their brand
+ * hex and it is invisible on this background. It fades in: the club is only
+ * known once his row lands, which can be after the sheet has arrived.
+ */
+function ClubWash({ hex }: { hex: string | null }) {
+  if (!hex) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[180px] transition-opacity duration-300 starting:opacity-0 motion-reduce:transition-none"
+      style={{
+        background: `linear-gradient(180deg, ${lightenIfVisible(hex)}3d, transparent)`,
+      }}
+    />
+  );
+}
+
+/**
  * Everything worth knowing about him, in the order a phone should read it.
  *
  * THE DESKTOP RAIL'S CONTENT, SINCE PHASE 5 OF THE REVAMP: who he is, the
@@ -242,10 +280,8 @@ function SheetBody({ dossier }: { dossier: FplPlayerDossier }) {
  * before anything else. A `size-16` photo and the name over two lines is what
  * the screenshots draw, and it is about 40px more than the panel spends.
  *
- * THE CLUB WASH IS DOUBLE THE PANEL'S. `14` alpha trims a header; `28` carries
- * one. `lightenIfVisible` first, because four clubs ship `#FFFFFF` as their
- * brand hex and it is invisible on this background — the same call every other
- * club-coloured surface in this area makes.
+ * NO BACKGROUND OF ITS OWN. The club's colour is `ClubWash`, behind the whole
+ * top of the sheet.
  */
 function Hero({ dossier }: { dossier: FplPlayerDossier }) {
   const { row, player } = dossier;
@@ -258,17 +294,8 @@ function Hero({ dossier }: { dossier: FplPlayerDossier }) {
   const given = cut > 0 ? full.slice(0, cut) : null;
   const family = cut > 0 ? full.slice(cut + 1) : full;
 
-  const colour = row.team_colour ? lightenIfVisible(row.team_colour) : null;
-
   return (
-    <header
-      className="flex items-center gap-4 px-4 pb-4 pt-1"
-      style={
-        colour
-          ? { background: `linear-gradient(180deg, ${colour}28, transparent)` }
-          : undefined
-      }
-    >
+    <header className="flex items-center gap-4 px-4 pb-4 pt-1">
       <span className="relative size-16 shrink-0 overflow-hidden rounded-full bg-text-primary/[0.05] text-body-large">
         <FplPlayerPhoto
           fplCode={row.fpl_code}

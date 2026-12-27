@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import sizing from "./pitch-type.module.css";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 /**
  * A player's headshot: ours first, FPL's behind it.
@@ -59,6 +59,7 @@ export function FplPlayerPhoto({
   ourPhotoUrl,
   positionShort,
   sizes = "120px",
+  fallback,
 }: {
   /** `fpl_code` — 0 for an unresolved pick, which has no FPL photo either. */
   fplCode: number;
@@ -66,6 +67,8 @@ export function FplPlayerPhoto({
   positionShort: string;
   /** The drawn width, for lists that show him smaller than a pitch card. */
   sizes?: string;
+  /** Drawn instead of the bare position code when neither source has him. */
+  fallback?: ReactNode;
 }) {
   const sources = [ourPhotoUrl, fplCode > 0 ? fplPhotoUrl(fplCode) : null].filter(
     (s): s is string => s !== null,
@@ -75,6 +78,7 @@ export function FplPlayerPhoto({
   const src = sources[step];
 
   if (src === undefined) {
+    if (fallback !== undefined) return fallback;
     return (
       <span className={`pb-[0.45em] text-stat-xs text-text-primary/25 ${sizing.position}`}>
         {positionShort}
@@ -90,8 +94,8 @@ export function FplPlayerPhoto({
       src={src}
       alt=""
       fill
-      // The pitch is at most ~560px wide and a card is a fifth of that, so
-      // these never need more than ~240px even at 2x.
+      // The pitch is at most 720px wide and a card is 17% of that, so these
+      // never need more than ~240px even at 2x.
       sizes={sizes}
       className="object-cover object-top"
       onError={() => setStep((s) => s + 1)}

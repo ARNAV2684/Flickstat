@@ -7,7 +7,7 @@
  * FPL login.
  */
 
-import { getJson } from "../client";
+import { getJson, type FplRequestOptions } from "../client";
 import {
   managerHistoryUrl,
   managerTransfersUrl,
@@ -28,8 +28,11 @@ import type {
  * accepts any 1–9 digit number, so a typo that happens to be a real entry
  * silently links somebody else's team.
  */
-export async function getEntry(managerId: number): Promise<FplEntry> {
-  return getJson<FplEntry>(managerUrl(managerId));
+export async function getEntry(
+  managerId: number,
+  options?: FplRequestOptions,
+): Promise<FplEntry> {
+  return getJson<FplEntry>(managerUrl(managerId), options);
 }
 
 /**
@@ -38,8 +41,9 @@ export async function getEntry(managerId: number): Promise<FplEntry> {
  */
 export async function getEntryHistory(
   managerId: number,
+  options?: FplRequestOptions,
 ): Promise<FplEntryHistory> {
-  return getJson<FplEntryHistory>(managerHistoryUrl(managerId));
+  return getJson<FplEntryHistory>(managerHistoryUrl(managerId), options);
 }
 
 /**
@@ -55,8 +59,9 @@ export async function getEntryHistory(
  */
 export async function getEntryTransfers(
   managerId: number,
+  options?: FplRequestOptions,
 ): Promise<FplTransfer[]> {
-  return getJson<FplTransfer[]>(managerTransfersUrl(managerId));
+  return getJson<FplTransfer[]>(managerTransfersUrl(managerId), options);
 }
 
 /**
@@ -67,15 +72,14 @@ export async function getEntryTransfers(
  * because showing `0` there would assert "unchanged", which we do not know.
  * The caller renders no arrow at all for null rather than a flat one.
  *
- * Reads `history.current[]` rather than making a second picks call: that array
- * already holds every gameweek's `value`, so the delta is a subtraction rather
- * than a round trip.
+ * Takes the season's rows (`history.current[]`) rather than making a second
+ * picks call: they already hold every gameweek's `value`, so the delta is a
+ * subtraction rather than a round trip.
  */
 export function valueDelta(
-  history: FplEntryHistory,
+  rows: FplEntryHistoryRow[],
   gameweek: number,
 ): number | null {
-  const rows: FplEntryHistoryRow[] = history.current ?? [];
   const current = rows.find((r) => r.event === gameweek);
   const previous = rows.find((r) => r.event === gameweek - 1);
   if (!current || !previous) return null;

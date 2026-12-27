@@ -1,23 +1,42 @@
 import Link from "next/link";
-import type { FplSquad, FplTransferSide } from "@/lib/queries/fpl-team";
+import type {
+  FplSquad,
+  FplTransferMove,
+  FplTransferSide,
+} from "@/lib/queries/fpl-team";
+import { FplChipBadge } from "./fpl-chip-rail";
+import { FplShowMore } from "./fpl-show-more";
 
 /**
  * What changed in the squad this gameweek, and what it cost.
  *
- * ONLY ANSWERABLE BECAUSE OF A SECOND ENDPOINT. A gameweek's `picks` say who is
- * in the squad; they say nothing about who left to make room. `entry_history`
- * carries `event_transfers` and `event_transfers_cost` — a count and a points
- * hit — but no element ids at all. The identities come from
- * `entry/{id}/transfers/`, fetched once for the whole season and filtered by
- * event, which is why switching gameweeks costs no extra request.
+ * TWO LAYOUTS, BECAUSE THERE ARE TWO KINDS OF WEEK.
  *
- * THE HIT IS A LABELLED ROW, NEVER A BARE −4, and that is a correction rather
- * than a preference. Two other places on this page already render a red minus
- * number: the summary bar, where it means a transfer hit, and the gameweek
- * panel's "vs average", where it means below average. FPL_TEAM_PAGE_PLAN.md
- * records that collision being found by screenshot rather than by types. A
- * third unlabelled one directly beneath the second would be the same bug
- * again, so this one always carries the words "Points hit".
+ *   an ordinary week   a few swaps. Each is one row, who left beside who came
+ *                      in, so a move reads across.
+ *   a Wildcard or      ten to fifteen swaps. FPL still records them in pairs,
+ *   Free Hit           but the pairs mean nothing: nobody sold one particular
+ *                      defender "for" another. So it is two lists, Out and In,
+ *                      dearest first, one line per player.
+ *
+ * It used to be one list of two-line pairs for both, which made a Wildcard
+ * about 1,100px tall: longer than the pitch beside it.
+ *
+ * BOTH ARE SHORT UNTIL ASKED. Past a handful, the rest wait behind "Show all".
+ *
+ * A CHIP WEEK LISTS WHO CHANGED, NOT EVERY CLICK. A manager on a Wildcard buys
+ * and sells the same player while making up their mind, and FPL records each
+ * step. `squadChanges` cancels those out, so somebody bought on Tuesday and
+ * sold on Thursday is in neither list. When the two counts differ, the line
+ * under the heading gives both.
+ *
+ * ONLY ANSWERABLE BECAUSE OF A SECOND ENDPOINT. A gameweek's `picks` say who is
+ * in the squad; they say nothing about who left to make room. The identities
+ * come from `entry/{id}/transfers/`, fetched once for the whole season and
+ * filtered by event, so switching gameweeks costs no extra request.
+ *
+ * THE HIT ALWAYS CARRIES A WORD, NEVER A BARE −4. Other red minus numbers on
+ * this page mean "below average" and "rank drop".
  *
  * THE COST COMES FROM FPL, NOT FROM COUNTING. It would be easy to derive the
  * hit as `(transfers - freeTransfers) * 4` and it would be wrong in at least
@@ -28,34 +47,25 @@ import type { FplSquad, FplTransferSide } from "@/lib/queries/fpl-team";
  *
  * DIRECTION IS NOT CARRIED BY COLOUR. Red-out/green-in is FPL's own convention
  * and readers expect it, but it is reinforced by an arrow glyph AND the words
- * OUT and IN — colour alone is the highest-severity accessibility failure in
- * the house UX set, and a red/green pair is its textbook case.
+ * Out and In.
  *
  * PRICES ARE AS AT THE TRANSFER, not today. A defender bought at 4.5 who is now
- * 4.8 was still bought at 4.5, and a historical gameweek claiming otherwise
- * would quietly rewrite what happened. See `FplTransferSide.cost`.
+ * 4.8 was still bought at 4.5. See `FplTransferSide.cost`.
  */
 
-/* ── The chip collapse ──
-   A Wildcard or Free Hit rewrites the whole squad, so those weeks carry ten to
-   fifteen swaps at no cost. The `<details>` gives the disclosure for free and
-   keeps this a server component.
-
-   IT NOW OPENS BY DEFAULT WHEN THERE IS ROOM, which is a reversal. The original
-   reasoning was that on a chip week the individual pairs stop being the story
-   and the burned chip is — true of the SUMMARY, false of the panel: a manager
-   looking at their own Wildcard week wants to see what they actually did, and
-   hiding fifteen moves behind a "Show" they have to find is hiding the only
-   week where the panel has anything substantial to say. The real constraint was
-   always vertical space, so that is what it keys off now — open in `full`,
-   collapsed in `compact` where the dossier owns the column. Either way it is a
-   `<details>`, so the reader can close it.
-
-   SCOPED TO THE TWO TRANSFER CHIPS, NOT TO "a chip is active". Bench Boost and
+/* SCOPED TO THE TWO TRANSFER CHIPS, NOT TO "a chip is active". Bench Boost and
    Triple Captain do not touch transfers, so a Bench Boost week can perfectly
-   well contain one ordinary −4 move — and collapsing that would hide the exact
-   thing the panel exists to show. */
+   well contain one ordinary −4 move, and that wants the ordinary layout. */
 const TRANSFER_CHIPS = new Set(["wildcard", "freehit"]);
+
+/* How many show before "Show all", and how many a list may hold before it gets
+   that button at all: a button that reveals one row is worse than the row. */
+const PAIRS_SHOWN = 4;
+const LEDGER_SHOWN = 5;
+const SLACK = 1;
+
+const OUT_INK = "text-red-700 dark:text-result-loss";
+const IN_INK = "text-emerald-700 dark:text-result-win";
 
 function ArrowGlyph({ direction }: { direction: "in" | "out" }) {
   return (
@@ -72,105 +82,197 @@ function ArrowGlyph({ direction }: { direction: "in" | "out" }) {
   );
 }
 
-function money(v: number): string {
-  return `£${v.toFixed(1)}m`;
+/** A row past the preview is hidden until `FplShowMore` around it opens. */
+function rowClass(index: number, shown: number, total: number): string {
+  return total > shown + SLACK && index >= shown
+    ? "hidden group-data-[open=true]/more:flex animate-fade-in motion-reduce:animate-none!"
+    : "flex";
 }
 
-/** One half of a swap: direction, who, and what they cost at the time. */
-function Side({
-  side,
-  direction,
+/** Wraps a list in "Show all" only when it is long enough to need it. */
+function Collapsible({
+  total,
+  shown,
+  children,
 }: {
-  side: FplTransferSide;
-  direction: "in" | "out";
+  total: number;
+  shown: number;
+  children: React.ReactNode;
 }) {
-  const incoming = direction === "in";
-  const player = side.player;
+  if (total <= shown + SLACK) return children;
+  return <FplShowMore total={total}>{children}</FplShowMore>;
+}
 
-  // A pick our nightly ingest has not met yet still renders — the bare element
-  // id is poor, but a transfer showing only one of its two halves is worse.
-  const name = player?.web_name ?? `Player ${side.elementId}`;
-  const meta = player
-    ? [player.position_short, player.club_short].filter(Boolean).join(" · ")
-    : null;
-
-  const label = (
-    <span className="truncate text-label-medium text-text-primary/85">
-      {name}
+/** "↓ Out" / "↑ In", over its column. */
+function Heading({ direction }: { direction: "in" | "out" }) {
+  return (
+    <span
+      className={`flex items-center gap-1 text-label-small ${direction === "in" ? IN_INK : OUT_INK}`}
+    >
+      <ArrowGlyph direction={direction} />
+      {direction === "in" ? "In" : "Out"}
     </span>
   );
+}
 
+function nameOf(side: FplTransferSide): string {
+  // A pick our nightly ingest has not met yet still renders. The bare element
+  // id is poor, but a transfer showing only one of its two halves is worse.
+  return side.player?.web_name ?? `Player ${side.elementId}`;
+}
+
+/** Links to his profile where we have one. The caller sets the layout. */
+function PlayerLink({
+  side,
+  className,
+  children,
+}: {
+  side: FplTransferSide;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const slug = side.player?.slug;
+  if (!slug) return <span className={className}>{children}</span>;
   return (
-    <div className="flex items-center gap-2">
-      <span
-        className={`flex items-center gap-1 ${
-          incoming ? "text-result-win" : "text-result-loss"
-        }`}
-      >
-        <ArrowGlyph direction={direction} />
-        <span className="text-eyebrow">
-          {incoming ? "In" : "Out"}
-        </span>
-      </span>
+    <Link
+      href={`/player/${slug}`}
+      title={side.player?.player_name ?? nameOf(side)}
+      className={`group/name rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${className}`}
+    >
+      {children}
+    </Link>
+  );
+}
 
-      <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-        {player?.slug ? (
-          <Link
-            href={`/player/${player.slug}`}
-            className="min-w-0 truncate rounded-[3px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
-            title={player.player_name ?? name}
+/* WHO ARRIVED IS THE LOUDER HALF, in both layouts: he is the one on the pitch
+   beside this. */
+function Name({ side, direction }: { side: FplTransferSide; direction: "in" | "out" }) {
+  return (
+    <span
+      className={`min-w-0 truncate group-hover/name:underline ${
+        direction === "in"
+          ? "text-label-medium text-text-primary"
+          : "text-body-medium text-text-primary/75"
+      }`}
+    >
+      {nameOf(side)}
+    </span>
+  );
+}
+
+// ─── An ordinary week ─────────────────────────────────────────────────────────
+
+function PairSide({ side, direction }: { side: FplTransferSide; direction: "in" | "out" }) {
+  return (
+    <PlayerLink side={side} className="flex min-w-0 flex-1 flex-col">
+      <span className="sr-only">{direction === "in" ? "In: " : "Out: "}</span>
+      <Name side={side} direction={direction} />
+      <span className="text-stat-xs text-text-primary/65">
+        {side.player?.club_short ? `${side.player.club_short} ` : ""}£
+        {side.cost.toFixed(1)}m
+      </span>
+    </PlayerLink>
+  );
+}
+
+function PairList({ moves }: { moves: FplTransferMove[] }) {
+  return (
+    <Collapsible total={moves.length} shown={PAIRS_SHOWN}>
+      <div aria-hidden="true" className="flex gap-4">
+        <span className="flex-1"><Heading direction="out" /></span>
+        <span className="flex-1"><Heading direction="in" /></span>
+      </div>
+      <ul className="mt-1">
+        {moves.map((move, i) => (
+          <li
+            // `time` alone is not unique: two swaps confirmed in the same
+            // click can match to the second.
+            key={`${move.time}-${move.playerIn.elementId}`}
+            className={`gap-4 border-t border-text-primary/[0.06] py-2 first:border-t-0 last:pb-0 ${rowClass(i, PAIRS_SHOWN, moves.length)}`}
           >
-            {label}
-          </Link>
-        ) : (
-          label
-        )}
-        {meta && (
-          <span className="shrink-0 text-eyebrow text-text-primary/30">
-            {meta}
-          </span>
-        )}
-      </span>
+            <PairSide side={move.playerOut} direction="out" />
+            <PairSide side={move.playerIn} direction="in" />
+          </li>
+        ))}
+      </ul>
+    </Collapsible>
+  );
+}
 
-      <span className="shrink-0 text-stat-xs text-text-primary/55">
-        {money(side.cost)}
-      </span>
+// ─── A Wildcard or a Free Hit ─────────────────────────────────────────────────
+
+/**
+ * Who actually left and who actually arrived, once the back-and-forth is taken
+ * out. Moves come oldest first. The prices kept are the first sale of a player
+ * who left and the last purchase of one who stayed.
+ */
+function squadChanges(moves: FplTransferMove[]): {
+  out: FplTransferSide[];
+  in: FplTransferSide[];
+} {
+  const arrived = new Map<number, FplTransferSide>();
+  const left = new Map<number, FplTransferSide>();
+  for (const { playerIn, playerOut } of moves) {
+    // Bought earlier this week and sold again: never really arrived.
+    if (!arrived.delete(playerOut.elementId)) {
+      left.set(playerOut.elementId, playerOut);
+    }
+    // Sold earlier this week and bought back: never really left.
+    if (!left.delete(playerIn.elementId)) {
+      arrived.set(playerIn.elementId, playerIn);
+    }
+  }
+  const dearest = (a: FplTransferSide, b: FplTransferSide) => b.cost - a.cost;
+  return {
+    out: [...left.values()].sort(dearest),
+    in: [...arrived.values()].sort(dearest),
+  };
+}
+
+/* THE PRICE COMES FIRST. At the end of the row the Out column's prices sat
+   against the In column's names and read as theirs: "10.4 Haaland". */
+function LedgerColumn({ sides, direction }: { sides: FplTransferSide[]; direction: "in" | "out" }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-1.5">
+        <Heading direction={direction} />
+        <span aria-hidden="true" className="text-stat-xs text-text-primary/60">£m</span>
+      </div>
+      <ul aria-label={direction === "in" ? "Players in" : "Players out"} className="mt-1">
+        {sides.map((side, i) => (
+          <li key={side.elementId} className={rowClass(i, LEDGER_SHOWN, sides.length)}>
+            <PlayerLink
+              side={side}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 lg:min-h-7"
+            >
+              <span className="w-[4ch] shrink-0 text-right text-stat-xs text-text-primary/65">
+                {side.cost.toFixed(1)}
+              </span>
+              <Name side={side} direction={direction} />
+            </PlayerLink>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-/**
- * The swaps, as a grid that widens with the column.
- *
- * A WILDCARD WEEK IS FIFTEEN MOVES, which is thirty rows of name-and-price in
- * a single column — the reason these used to be collapsed on sight. This panel
- * shares the column the dossier widened, so at full width three moves sit
- * side by side and the same fifteen take five rows instead of fifteen. That is
- * what makes opening them by default affordable.
- *
- * A MOVE IS ONE GRID CELL, not two, so the OUT and its IN never split across a
- * column break. `divide-y` cannot survive wrapping — it only draws down a
- * single flow — so the hairlines move onto the items themselves and the first
- * row of each layout has its top border cleared.
- */
-function MoveList({ squad }: { squad: FplSquad }) {
+function Ledger({ changes }: { changes: ReturnType<typeof squadChanges> }) {
+  const total = Math.max(changes.in.length, changes.out.length);
   return (
-    <ul className="grid grid-cols-1 gap-x-6 *:border-t *:border-text-primary/[0.05] *:first:border-t-0 @[520px]:grid-cols-2 @[520px]:[&>*:nth-child(-n+2)]:border-t-0 @[860px]:grid-cols-3 @[860px]:[&>*:nth-child(-n+3)]:border-t-0">
-      {squad.transferMoves.map((move) => (
-        <li
-          // `time` alone is not unique — two swaps confirmed in the same click
-          // land on timestamps that can match to the second, which is exactly
-          // the sample the live API returned while this was being built.
-          key={`${move.time}-${move.playerIn.elementId}`}
-          className="flex min-w-0 flex-col gap-1 py-2.5"
-        >
-          <Side side={move.playerOut} direction="out" />
-          <Side side={move.playerIn} direction="in" />
-        </li>
-      ))}
-    </ul>
+    <Collapsible total={total} shown={LEDGER_SHOWN}>
+      <div className="flex gap-3">
+        <LedgerColumn sides={changes.out} direction="out" />
+        <LedgerColumn sides={changes.in} direction="in" />
+      </div>
+    </Collapsible>
   );
 }
+
+// ─── The panel ────────────────────────────────────────────────────────────────
+
+const count = (n: number, one: string, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
 
 /**
  * The whole panel as one strip, for when the dossier owns the column.
@@ -248,9 +350,11 @@ export function FplTransfersPanel({
 }: {
   squad: FplSquad;
   /**
-   * `"compact"` while a player is selected and the dossier has the column —
-   * the same contract `FplGameweekPanel` uses, and for the same reason. It is
-   * a collapse, not a different panel.
+   * `"full"` has NO FRAME OF ITS OWN: it is the lower half of the gameweek
+   * recap panel (`FplGameweekPanel`), which draws the box.
+   *
+   * `"compact"` is a framed one-line strip, for a column shared with the
+   * dossier.
    */
   variant?: "full" | "compact";
 }) {
@@ -264,71 +368,50 @@ export function FplTransfersPanel({
     return <CompactTransfers chip={chip} moves={moves.length} transfers={transfers} cost={transfersCost} />;
   }
 
+  const changes = isChipWeek ? squadChanges(moves) : null;
+
+  // Said plainly rather than by rendering nothing: a heading over an empty
+  // space reads as something that failed to load.
+  let made: string;
+  if (moves.length === 0) made = "None this gameweek";
+  else if (changes === null) made = `${transfers} made`;
+  else if (changes.in.length === 0) made = "Every change was undone before the deadline";
+  else {
+    made = `${count(changes.in.length, "player")} changed`;
+    if (transfers > changes.in.length) made += ` over ${count(transfers, "transfer")}`;
+  }
+
   return (
-    <section
-      aria-label="Transfers"
-      // `@container` so `MoveList` can wrap into two and three columns. The
-      // panel is measured, not the viewport: this column is the page minus the
-      // pitch, and the pitch's width comes from viewport HEIGHT.
-      className="@container mt-4 rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3.5"
-    >
-      <h2 className="mb-1 text-eyebrow text-text-primary/35">
-        Transfers
-      </h2>
+    <section aria-labelledby="fpl-transfers">
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h3 id="fpl-transfers" className="text-label-medium text-text-primary">
+          Transfers
+        </h3>
+        {isChipWeek && chip && <FplChipBadge name={chip.name} label={chip.label} />}
+      </div>
 
-      {moves.length === 0 ? (
-        // Said plainly rather than by rendering nothing. This panel sits in a
-        // fixed slot, and an empty box with only a heading reads as something
-        // that failed to load rather than as a quiet gameweek.
-        <p className="py-2 text-body-medium text-text-primary/45">
-          No transfers this gameweek.
-        </p>
-      ) : isChipWeek && chip ? (
-        // `open`, because this is the `full` variant — the column is not
-        // shared and fifteen moves cost five rows at this width. See the note
-        // on TRANSFER_CHIPS for why this reversed.
-        <details open className="group">
-          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 py-2 text-body-medium text-text-primary/70 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
-            <span>
-              <span className="text-label-medium text-text-primary/85">
-                {chip.label}
-              </span>{" "}
-              played · {transfers} transfer{transfers === 1 ? "" : "s"}
-            </span>
-            <span className="shrink-0 text-eyebrow text-text-primary/35 group-open:hidden">
-              Show
-            </span>
-            <span className="hidden shrink-0 text-eyebrow text-text-primary/35 group-open:inline">
-              Hide
-            </span>
-          </summary>
-          <MoveList squad={squad} />
-        </details>
-      ) : (
-        <MoveList squad={squad} />
-      )}
+      <p className="mt-0.5 text-body-small text-text-primary/65">
+        {made}
+        {moves.length > 0 && (
+          <>
+            {", "}
+            {transfersCost > 0 ? (
+              <span
+                className={`text-label-small ${OUT_INK}`}
+                title={`${transfersCost} points deducted for transfers beyond your free ones`}
+              >
+                −{transfersCost} hit
+              </span>
+            ) : (
+              "no points hit"
+            )}
+          </>
+        )}
+      </p>
 
-      {moves.length > 0 && (
-        <div className="mt-1 border-t border-text-primary/[0.05] pt-2">
-          <div className="flex items-baseline justify-between gap-3 py-1">
-            <span className="text-eyebrow text-text-primary/35">
-              Points hit
-            </span>
-            <span
-              className={`text-stat-small ${
-                transfersCost > 0 ? "text-result-loss" : "text-text-primary/50"
-              }`}
-              title={
-                transfersCost > 0
-                  ? `${transfersCost} points deducted for transfers beyond your free ones`
-                  : "No points deducted — these transfers were free"
-              }
-            >
-              {/* A true minus sign, and the word above it. Never a bare glyph:
-                  see the note at the top of this file. */}
-              {transfersCost > 0 ? `−${transfersCost}` : "0"}
-            </span>
-          </div>
+      {moves.length > 0 && (changes === null || changes.in.length > 0) && (
+        <div className="mt-3">
+          {changes ? <Ledger changes={changes} /> : <PairList moves={moves} />}
         </div>
       )}
     </section>

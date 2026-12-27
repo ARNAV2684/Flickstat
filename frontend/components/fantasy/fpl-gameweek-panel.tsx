@@ -1,5 +1,7 @@
 import type { FplSquad } from "@/lib/queries/fpl-team";
 import { StatRow } from "./cells";
+import { FplTransfersPanel } from "./fpl-transfers-panel";
+import { InfoTip } from "./info-tip";
 
 /**
  * How this gameweek is going, in the column beside the pitch.
@@ -59,10 +61,12 @@ export function FplGameweekPanel({
    * `"compact"` while a player is selected and the dossier has the column.
    * See the docblock — it is a collapse, not a different panel.
    *
-   * `"recap"` is the desktop left aside's card. The summary bar above already
-   * shows the score and the score against the average at hero size, so the
-   * recap keeps only what the bar does not: the global average and highest,
-   * the bench, and the transfers.
+   * `"recap"` is what happened this week, in one panel: the desktop left
+   * aside's lower half, and the phone's "Gameweek & transfers" disclosure. The
+   * summary bar above already shows the score and the score against the
+   * average at hero size, so this keeps only what the bar does not: the global
+   * average and highest, the bench, and the transfers (`FplTransfersPanel`,
+   * drawn inside this frame rather than as a panel of its own).
    */
   variant?: "full" | "compact" | "recap";
 }) {
@@ -75,35 +79,45 @@ export function FplGameweekPanel({
   const vsAverage = average === null ? null : summary.gameweekPoints - average;
 
   if (variant === "recap") {
+    const figures = [
+      {
+        label: "Average",
+        tip: "Every FPL manager's average score this gameweek",
+        value: average ?? "—",
+      },
+      {
+        label: "Highest",
+        tip: "The best score in the world this gameweek",
+        value: highest ?? "—",
+      },
+      {
+        label: "Bench",
+        tip: "Points scored by your substitutes. Only counted if you play Bench Boost.",
+        value: summary.pointsOnBench,
+      },
+    ];
     return (
       <section
-        aria-label={`${gameweek.name} recap`}
-        className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
+        aria-labelledby="fpl-gw-recap"
+        className="rounded-[14px] border border-text-primary/[0.1] bg-text-primary/[0.015] p-4"
       >
-        <h2 className="text-eyebrow text-text-primary/55">
-          {gameweek.name} recap
+        <h2 id="fpl-gw-recap" className="text-title-xs text-text-primary">
+          {gameweek.name}
         </h2>
-        <div className="mt-1 *:border-t *:border-text-primary/[0.05] *:first:border-t-0">
-          <StatRow label="Average" title="Every FPL manager's average score this gameweek">
-            {average ?? "—"}
-          </StatRow>
-          <StatRow label="Highest" title="The best score in the world this gameweek">
-            {highest ?? "—"}
-          </StatRow>
-          <StatRow
-            label="On the bench"
-            title="Points scored by your substitutes. Only counted if you play Bench Boost."
-          >
-            {summary.pointsOnBench}
-          </StatRow>
-          <StatRow label="Transfers">
-            {summary.transfers}
-            {summary.transfersCost > 0 && (
-              <span className="ml-1.5 text-stat-xs text-red-700 dark:text-result-loss">
-                −{summary.transfersCost} hit
-              </span>
-            )}
-          </StatRow>
+        <dl className="mt-3 grid grid-cols-3 gap-3">
+          {figures.map((f) => (
+            <div key={f.label} className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-text-primary/65">
+                <InfoTip tip={f.tip} className="text-body-small">
+                  {f.label}
+                </InfoTip>
+              </dt>
+              <dd className="m-0 text-stat-small text-text-primary">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 border-t border-text-primary/[0.08] pt-3">
+          <FplTransfersPanel squad={squad} />
         </div>
       </section>
     );

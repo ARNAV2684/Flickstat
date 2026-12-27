@@ -974,6 +974,12 @@ body.has-custom-cursor * {
   display: none;
 }
 
+/* The policy notice (components/legal/policy-notice.tsx) uses the same corner.
+   While it is open, the pill and the install banner wait behind it. */
+[data-policy-notice="open"] :is(.hub-pill, .pwa-install-banner) {
+  display: none;
+}
+
 /* While the league-switch loader is up it covers the whole phone screen,
    header and bottom nav included (z-55) -- everything except the league pill,
    which is lifted above it so the control the reader just used stays in

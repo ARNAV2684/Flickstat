@@ -178,7 +178,10 @@ function ChipTile({ chip, isActive }: { chip: FplChipState; isActive: boolean })
 /**
  * The desktop left aside's version: the CURRENT half only, one line per chip.
  *
- * THE OTHER HALF IS LEFT OUT ON PURPOSE. In a 220px column the question is
+ * NO FRAME OF ITS OWN. It is the last group in the "Before the deadline"
+ * panel (`aside/fpl-deadline-card.tsx`), under the bank.
+ *
+ * THE OTHER HALF IS LEFT OUT ON PURPOSE. In that panel the question is
  * "what can I still play", and that is only ever about the half you are in —
  * the other half's four chips are either spent history or not yet open. The
  * full rail still renders both on a phone.
@@ -206,13 +209,13 @@ function ChipList({
   if (inHalf.length === 0) return null;
 
   return (
-    <section
-      aria-label="Chips"
-      className="rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] px-4 py-3"
-    >
-      <h2 className="text-eyebrow text-text-primary/55">
-        Chips · {halfLabel(half)}
-      </h2>
+    <section aria-label="Chips">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-label-medium text-text-primary">Chips</h3>
+        <span className="text-body-small text-text-primary/65">
+          {halfLabel(half)}
+        </span>
+      </div>
       <ul className="mt-1">
         {inHalf.map((chip) => {
           const look = LOOKS[chip.name] ?? FALLBACK_LOOK;
@@ -226,16 +229,20 @@ function ChipList({
             <li
               key={chip.chipId}
               title={`${chip.label} · ${halfLabel(chip.half)} · GW${chip.startEvent}–${chip.stopEvent}`}
-              className="flex items-center gap-2.5 border-t border-text-primary/[0.05] py-2 first:border-t-0"
+              className="flex min-h-9 items-center gap-2.5"
             >
               <Icon
                 aria-hidden="true"
                 className={`size-4 shrink-0 ${
-                  isActive || available ? look.glyph : "text-text-primary/35"
+                  isActive || available ? look.glyph : "text-text-primary/45"
                 }`}
                 strokeWidth={2.25}
               />
-              <span className="min-w-0 flex-1 truncate text-label-medium text-text-primary/90">
+              <span
+                className={`min-w-0 flex-1 truncate text-body-medium ${
+                  isActive || available ? "text-text-primary" : "text-text-primary/70"
+                }`}
+              >
                 {chip.label}
               </span>
               <span
@@ -244,7 +251,7 @@ function ChipList({
                     ? "text-label-small text-orange-700 dark:text-orange-400"
                     : available
                       ? "text-stat-xs text-emerald-700 dark:text-result-win"
-                      : "text-stat-xs text-text-primary/50"
+                      : "text-stat-xs text-text-primary/65"
                 }`}
               >
                 {isActive
@@ -265,6 +272,19 @@ function ChipList({
   );
 }
 
+/** A chip's name in its own colour and glyph, for a heading beside it. */
+export function FplChipBadge({ name, label }: { name: string; label: string }) {
+  const { Icon, glyph, wash } = LOOKS[name] ?? FALLBACK_LOOK;
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-label-small ${wash} ${glyph}`}
+    >
+      <Icon aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
+      {label}
+    </span>
+  );
+}
+
 export function FplChipRail({
   chips,
   activeChip,
@@ -276,7 +296,7 @@ export function FplChipRail({
   activeChip: string | null;
   /** The gameweek being viewed — what "active" is matched against. */
   gameweek: number;
-  /** `"list"` is the desktop left aside's one-line-per-chip card. */
+  /** `"list"` is the desktop left aside's one-line-per-chip list, unframed. */
   variant?: "rail" | "list";
 }) {
   if (chips.length === 0) return null;

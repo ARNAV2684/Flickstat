@@ -5,10 +5,15 @@ import Link from "next/link";
 import type { Ref } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
-import { formatNetTransfers, netTransfers } from "@/lib/utils/fpl-suggest";
-import { meanDifficulty } from "@/lib/utils/fpl-stats";
+import { overBudgetBy } from "@/lib/utils/fpl-suggest";
 import { FplPlayerPhoto } from "../fpl-player-photo";
 import { fplFlag } from "../fpl-squad-signals";
+import {
+  compareHref as compareHrefFor,
+  FPL_TRANSFERS_URL,
+  headToHead,
+  type HeadToHeadMetric,
+} from "./head-to-head";
 
 /**
  * Your player against one candidate, six numbers each, side by side.
@@ -24,89 +29,15 @@ import { fplFlag } from "../fpl-squad-signals";
  * the right in neutral, and both columns are headed by name. The winning value
  * in each row is bold and carries a visually-hidden "ahead".
  *
- * Shared by the rail now and the workspace and the mobile compare layer later
- * (Phases 4–5), so it knows nothing about where it is drawn: two rows in, a
- * budget, and two optional actions out.
+ * Drawn by the rail and by the phone's compare layer, so it knows nothing about
+ * where it is: two rows in, a budget, and two optional actions out. The
+ * replacements workspace counts the same six numbers (`head-to-head.ts`) but
+ * draws every stat instead (`stat-columns.tsx`).
  */
-
-/** Where FPL's own transfer screen lives. Outbound, plain, never an edit. */
-const FPL_TRANSFERS_URL = "https://fantasy.premierleague.com/transfers";
-
-interface Metric {
-  key: string;
-  label: string;
-  /** Null = no number for this side; the row is shown as "—" and not counted. */
-  value: (row: FplCandidate) => number | null;
-  format: (value: number) => string;
-  lowerIsBetter?: boolean;
-  /** Bar length for a value — defaults to the value itself. */
-  magnitude?: (value: number) => number;
-}
-
-function num(value: number | string | null | undefined): number | null {
-  if (value == null) return null;
-  const n = typeof value === "number" ? value : Number.parseFloat(value);
-  return Number.isFinite(n) ? n : null;
-}
-
-const METRICS: Metric[] = [
-  {
-    key: "total",
-    label: "Total points",
-    value: (r) => r.total_points,
-    format: (v) => String(v),
-  },
-  {
-    key: "form",
-    label: "Form",
-    value: (r) => num(r.form),
-    format: (v) => v.toFixed(1),
-  },
-  {
-    key: "ppg",
-    label: "Points per game",
-    value: (r) => num(r.points_per_game),
-    format: (v) => v.toFixed(1),
-  },
-  {
-    key: "bonus",
-    label: "Bonus",
-    value: (r) => r.bonus,
-    format: (v) => String(v),
-  },
-  {
-    key: "net",
-    label: "Net transfers, this GW",
-    value: (r) =>
-      r.transfers_in_event == null && r.transfers_out_event == null
-        ? null
-        : netTransfers(r),
-    format: formatNetTransfers,
-  },
-  {
-    key: "fdr",
-    // Candidate rows carry the five gameweeks after the viewed one
-    // (`FIXTURE_RUN_LENGTH` in fpl-team.ts) — the table's "Next 5" run.
-    label: "Fixtures, next 5 · avg difficulty",
-    value: (r) => meanDifficulty(r.fixtures),
-    format: (v) => v.toFixed(1),
-    lowerIsBetter: true,
-    // 1 is the kindest fixture, so ease (6 − d) is what the bar measures.
-    magnitude: (v) => 6 - v,
-  },
-];
-
-type Side = "left" | "right" | null;
-
-function winner(m: Metric, a: number | null, b: number | null): Side {
-  if (a == null || b == null || a === b) return null;
-  const leftBetter = m.lowerIsBetter ? a < b : a > b;
-  return leftBetter ? "left" : "right";
-}
 
 /** Each side's bar as a share of the longer one, 0–100. */
 function barWidths(
-  m: Metric,
+  m: HeadToHeadMetric,
   a: number | null,
   b: number | null,
 ): [number, number] {
@@ -167,23 +98,31 @@ function Face({ row, align }: { row: FplCandidate; align: "left" | "right" }) {
 }
 
 /** "In budget" / "Needs +£0.3m" / the availability flag — his one tag. */
-function CandidateTags({
+export function CandidateTags({
   candidate,
   budget,
+  exceptionsOnly = false,
+  className = "justify-end",
 }: {
   candidate: FplCandidate;
   budget: number;
+  /** Leave "In budget" out, where the list beside it already says so. */
+  exceptionsOnly?: boolean;
+  className?: string;
 }) {
   const flag = fplFlag(candidate);
-  // Tenths, so 5.6 + 0.3 is 5.9 and not 5.8999999.
-  const over =
-    (Math.round(candidate.price * 10) - Math.round(budget * 10)) / 10;
+  const over = overBudgetBy(candidate, budget);
+  if (exceptionsOnly && over <= 0 && !candidate.isClubBlocked && !flag) {
+    return null;
+  }
   return (
-    <div className="flex flex-wrap justify-end gap-1.5">
+    <div className={`flex flex-wrap gap-1.5 ${className}`}>
       {over <= 0 ? (
-        <span className="rounded-full bg-result-win/10 px-2 py-0.5 text-stat-xs text-emerald-700 dark:text-result-win">
-          In budget
-        </span>
+        !exceptionsOnly && (
+          <span className="rounded-full bg-result-win/10 px-2 py-0.5 text-stat-xs text-emerald-700 dark:text-result-win">
+            In budget
+          </span>
+        )
       ) : (
         <span className="rounded-full bg-text-primary/[0.06] px-2 py-0.5 text-stat-xs text-text-primary/75">
           Needs +{money(over)}
@@ -230,26 +169,8 @@ export function FplH2hCard({
   position,
   headingRef,
 }: FplH2hCardProps) {
-  const rows = METRICS.map((m) => {
-    const a = m.value(outgoing);
-    const b = m.value(candidate);
-    return { m, a, b, win: winner(m, a, b), widths: barWidths(m, a, b) };
-  });
-  const counted = rows.filter((r) => r.a != null && r.b != null).length;
-  const ahead = rows.filter((r) => r.win === "right").length;
-  const diff =
-    (Math.round(candidate.price * 10) - Math.round(outgoing.price * 10)) / 10;
-  const priceText =
-    diff === 0
-      ? "same price"
-      : diff > 0
-        ? `costs ${money(diff)} more`
-        : `saves ${money(-diff)}`;
-
-  const compareHref =
-    outgoing.slug && candidate.slug
-      ? `/compare/${outgoing.slug}/${candidate.slug}`
-      : null;
+  const { rows, ahead, counted, price } = headToHead(outgoing, candidate);
+  const compareHref = compareHrefFor(outgoing, candidate);
 
   return (
     <section
@@ -279,57 +200,60 @@ export function FplH2hCard({
       <CandidateTags candidate={candidate} budget={budget} />
 
       <dl className="flex flex-col gap-2.5 border-t border-text-primary/[0.06] pt-3">
-        {rows.map(({ m, a, b, win, widths }) => (
-          <div key={m.key} className="flex flex-col gap-1">
-            <dt className="text-center text-body-small text-text-primary/60">
-              {m.label}
-            </dt>
-            <dd className="grid grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem] items-center gap-1.5">
-              <span
-                className={`text-stat-xs ${
-                  win === "left"
-                    ? "text-text-primary"
-                    : "text-text-primary/55"
-                }`}
-              >
-                <span className="sr-only">{outgoing.web_name}: </span>
-                {a == null ? "—" : m.format(a)}
-                {win === "left" && <span className="sr-only"> (ahead)</span>}
-              </span>
-              {/* Bars grow outward from the centre line. Decorative — the
-                    numbers either side carry the same fact. */}
-              <span
-                aria-hidden="true"
-                className="flex h-1.5 justify-end overflow-hidden rounded-l-full bg-text-primary/[0.05]"
-              >
+        {rows.map(({ metric: m, a, b, ahead: win }) => {
+          const widths = barWidths(m, a, b);
+          return (
+            <div key={m.stat.key} className="flex flex-col gap-1">
+              <dt className="text-center text-body-small text-text-primary/60">
+                {m.label}
+              </dt>
+              <dd className="grid grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem] items-center gap-1.5">
                 <span
-                  className={`h-full rounded-l-full bg-orange-500 ${win === "left" ? "" : "opacity-60"}`}
-                  style={{ width: `${widths[0]}%` }}
-                />
-              </span>
-              <span
-                aria-hidden="true"
-                className="flex h-1.5 overflow-hidden rounded-r-full bg-text-primary/[0.05]"
-              >
+                  className={`text-stat-xs ${
+                    win === "a"
+                      ? "text-text-primary"
+                      : "text-text-primary/55"
+                  }`}
+                >
+                  <span className="sr-only">{outgoing.web_name}: </span>
+                  {a == null ? "—" : m.stat.format(a)}
+                  {win === "a" && <span className="sr-only"> (ahead)</span>}
+                </span>
+                {/* Bars grow outward from the centre line. Decorative — the
+                      numbers either side carry the same fact. */}
                 <span
-                  className={`h-full rounded-r-full ${win === "right" ? "bg-text-primary/55" : "bg-text-primary/25"}`}
-                  style={{ width: `${widths[1]}%` }}
-                />
-              </span>
-              <span
-                className={`text-right text-stat-xs ${
-                  win === "right"
-                    ? "text-text-primary"
-                    : "text-text-primary/55"
-                }`}
-              >
-                <span className="sr-only">{candidate.web_name}: </span>
-                {b == null ? "—" : m.format(b)}
-                {win === "right" && <span className="sr-only"> (ahead)</span>}
-              </span>
-            </dd>
-          </div>
-        ))}
+                  aria-hidden="true"
+                  className="flex h-1.5 justify-end overflow-hidden rounded-l-full bg-text-primary/[0.05]"
+                >
+                  <span
+                    className={`h-full rounded-l-full bg-orange-500 ${win === "a" ? "" : "opacity-60"}`}
+                    style={{ width: `${widths[0]}%` }}
+                  />
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="flex h-1.5 overflow-hidden rounded-r-full bg-text-primary/[0.05]"
+                >
+                  <span
+                    className={`h-full rounded-r-full ${win === "b" ? "bg-text-primary/55" : "bg-text-primary/25"}`}
+                    style={{ width: `${widths[1]}%` }}
+                  />
+                </span>
+                <span
+                  className={`text-right text-stat-xs ${
+                    win === "b"
+                      ? "text-text-primary"
+                      : "text-text-primary/55"
+                  }`}
+                >
+                  <span className="sr-only">{candidate.web_name}: </span>
+                  {b == null ? "—" : m.stat.format(b)}
+                  {win === "b" && <span className="sr-only"> (ahead)</span>}
+                </span>
+              </dd>
+            </div>
+          );
+        })}
       </dl>
 
       <p className="border-t border-text-primary/[0.06] pt-3 text-center text-body-medium text-text-primary/80">
@@ -340,7 +264,7 @@ export function FplH2hCard({
         <span className="text-stat-small">
           {ahead} of {counted}
         </span>{" "}
-        · {priceText}
+        · {price}
       </p>
 
       <div className="flex flex-col gap-2">

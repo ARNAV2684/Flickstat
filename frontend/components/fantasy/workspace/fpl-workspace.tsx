@@ -1,44 +1,67 @@
-import type { FplSquad } from "@/lib/queries/fpl-team";
+import type { FplSquad, FplSquadPlayer } from "@/lib/queries/fpl-team";
 import { FplSquadAsOfNote } from "../fpl-pitch-notes";
-import { FplMiniPitch } from "./fpl-mini-pitch";
+import { FplPlayerCard } from "../fpl-player-card";
 import { FplReplacementWorkspace } from "./fpl-replacement-workspace";
-import { FplWorkspaceBack, FplWorkspaceCompare } from "./workspace-controls";
+import type { SquadLine } from "./workspace-band";
 
 /**
- * The replacements workspace (desktop): the squad small on the left, every
- * possible replacement on the right.
+ * The server half of the replacements workspace: the squad, sorted into lines,
+ * each player already drawn as a card.
  *
- *   left   back · squad-as-of note · mini pitch · bench (folds) · head-to-head
- *   right  who and what he frees up · search, club, stretch · the table
- *
- * SERVER-RENDERED SHELL, CLIENT PANES. `FplTeamViews` receives this as a node,
- * so the squad behind the mini pitch is rendered here and never crosses into
- * the bundle; the right pane reads the selection and the bands in the browser.
- *
- * ONE COLUMN BELOW 1180px, as in the mockup. From 1180px it is a fixed-height
- * two-pane layout under the sticky header, each pane scrolling inside itself,
- * so the mini pitch and the comparison stay in view however far down the
- * table the reader goes.
+ * `FplTeamViews` receives this as a node, so the squad is rendered here and
+ * never crosses into the bundle. The client half gets an id, a name and a
+ * finished card per player, and decides which line to show.
  */
-export function FplWorkspace({ squad }: { squad: FplSquad }) {
-  return (
-    <div
-      className="mt-4 grid grid-cols-1 gap-6 md:mt-6 min-[1180px]:h-[calc(100dvh-var(--spacing-wc-ticker)-var(--spacing-header-desktop)-2rem)] min-[1180px]:grid-cols-[400px_minmax(0,1fr)]"
-    >
-      <div className="flex min-w-0 flex-col gap-4 min-[1180px]:overflow-y-auto min-[1180px]:overscroll-contain min-[1180px]:pb-2 min-[1180px]:pr-1">
-        <FplWorkspaceBack />
-        <FplSquadAsOfNote
-          gameweek={squad.gameweek.id}
-          latest={squad.latestGameweekId}
-          nextDeadline={squad.nextDeadline}
-        />
-        <FplMiniPitch xi={squad.xi} bench={squad.bench} />
-        <FplWorkspaceCompare />
-      </div>
 
-      <div className="min-w-0 min-[1180px]:overflow-y-auto min-[1180px]:overscroll-contain min-[1180px]:pb-2 min-[1180px]:pr-1">
-        <FplReplacementWorkspace />
-      </div>
+const LINES = [
+  { key: "GKP", label: "Goalkeeper" },
+  { key: "DEF", label: "Defence" },
+  { key: "MID", label: "Midfield" },
+  { key: "FWD", label: "Attack" },
+] as const;
+
+function line(key: string, label: string, players: FplSquadPlayer[]): SquadLine {
+  return {
+    key,
+    label,
+    players: players.map((p) => ({
+      elementId: p.fpl_element_id,
+      name: p.web_name,
+      fullName: p.player_name ?? p.web_name,
+      position: p.position_short,
+      card: <FplPlayerCard player={p} interaction="select" row="price" />,
+    })),
+  };
+}
+
+export function FplWorkspace({ squad }: { squad: FplSquad }) {
+  const lines = [
+    ...LINES.map(({ key, label }) =>
+      line(
+        key,
+        label,
+        squad.xi.filter((p) => p.position_short === key),
+      ),
+    ),
+    line("bench", "Bench", squad.bench),
+  ].filter((l) => l.players.length > 0);
+
+  return (
+    // Padding, not a margin: the page scrolls to this view when it opens, and a
+    // margin would collapse out of the box it scrolls to.
+    <div className="pt-4">
+      <FplReplacementWorkspace
+        lines={lines}
+        asOf={
+          <FplSquadAsOfNote
+            plain
+            gameweek={squad.gameweek.id}
+            latest={squad.latestGameweekId}
+            nextDeadline={squad.nextDeadline}
+            awaiting={squad.awaiting}
+          />
+        }
+      />
     </div>
   );
 }

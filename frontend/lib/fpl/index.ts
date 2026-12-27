@@ -34,7 +34,7 @@
  * SERVER ONLY. The FPL API sends no CORS headers — see `client.ts`.
  */
 
-export { FplApiError, getJson } from "./client";
+export { FplApiError, getJson, type FplRequestOptions } from "./client";
 
 export * from "./types";
 
@@ -59,6 +59,7 @@ export {
 export {
   getLiveGameweek,
   livePoints,
+  scoreElements,
   type FplLivePlayerPoints,
 } from "./services/live";
 

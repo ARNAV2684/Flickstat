@@ -10,6 +10,7 @@ import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { PwaInstallBanner } from "@/components/layout/pwa-install-banner";
 import { LoginPromptGate } from "@/components/auth/login-prompt-gate";
+import { PolicyNoticeGate } from "@/components/legal/policy-notice-gate";
 import { Suspense } from "react";
 import { HubChromeProvider } from "@/lib/home/hub-chrome";
 import { MobileLeaguePill } from "@/components/layout/mobile-league-pill";
@@ -195,6 +196,11 @@ export default function RootLayout({
                 see lib/login-prompt/rules.ts. Reads cookies, hence Suspense. */}
             <Suspense fallback={null}>
               <LoginPromptGate />
+            </Suspense>
+            {/* Asks signed-in users to accept the current policies — see
+                lib/policies.ts. Reads cookies, hence Suspense. */}
+            <Suspense fallback={null}>
+              <PolicyNoticeGate />
             </Suspense>
           </HubChromeProvider>
         </ThemeProvider>

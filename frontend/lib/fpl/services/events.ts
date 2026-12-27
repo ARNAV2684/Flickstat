@@ -6,12 +6,14 @@
  * see the note in `../client.ts`.
  */
 
-import { getJson } from "../client";
+import { getJson, type FplRequestOptions } from "../client";
 import { bootstrapUrl } from "../endpoints";
 import type { FplBootstrap, FplChip, FplEvent } from "../types";
 
-export async function getBootstrap(): Promise<FplBootstrap> {
-  return getJson<FplBootstrap>(bootstrapUrl());
+export async function getBootstrap(
+  options?: FplRequestOptions,
+): Promise<FplBootstrap> {
+  return getJson<FplBootstrap>(bootstrapUrl(), options);
 }
 
 /**
@@ -43,8 +45,10 @@ export async function getCurrentGameweek(): Promise<FplEvent | null> {
  * so a caller wanting both this and the current event should take this one and
  * run `pickCurrentEvent` over it rather than making two calls.
  */
-export async function getEvents(): Promise<FplEvent[]> {
-  const boot = await getBootstrap();
+export async function getEvents(
+  options?: FplRequestOptions,
+): Promise<FplEvent[]> {
+  const boot = await getBootstrap(options);
   return boot.events;
 }
 

@@ -84,6 +84,15 @@ const BACKOFF_BASE_MS = 250;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export interface FplRequestOptions {
+  /**
+   * Give up after this long in total, retries included. For callers with
+   * something else to show: without it, an FPL that accepts the connection and
+   * never answers holds a page for about 25 seconds.
+   */
+  budgetMs?: number;
+}
+
 /**
  * GET `url` and return decoded JSON, retrying transient failures.
  *
@@ -94,7 +103,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * errors share — being throttled is a reason to wait, not a reason to give up.
  * It is bounded by the loop's own iteration count so it cannot spin forever.
  */
-export async function getJson<T>(url: string): Promise<T> {
+export async function getJson<T>(
+  url: string,
+  { budgetMs }: FplRequestOptions = {},
+): Promise<T> {
   if (typeof window !== "undefined") {
     throw new FplApiError(
       "lib/fpl is server-only: the FPL API sends no CORS headers, so this " +
@@ -105,14 +117,18 @@ export async function getJson<T>(url: string): Promise<T> {
   }
 
   let lastError: unknown = null;
+  const giveUpAt = budgetMs === undefined ? Infinity : Date.now() + budgetMs;
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const remaining = giveUpAt - Date.now();
+    if (remaining <= 0) break;
+
     try {
       const res = await fetch(url, {
         headers: { "User-Agent": FPL_USER_AGENT, Accept: "application/json" },
         // See the header comment: the caller owns caching.
         cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, remaining)),
       });
 
       if (res.status === 404) {
@@ -122,7 +138,8 @@ export async function getJson<T>(url: string): Promise<T> {
       if (res.status === 429) {
         // Deliberately does not count against `attempt`'s budget in spirit —
         // we wait longer each time round rather than failing fast.
-        await sleep(2 ** (attempt + 2) * 100);
+        lastError = new Error("HTTP 429");
+        await sleep(Math.min(2 ** (attempt + 2) * 100, remaining));
         continue;
       }
 
@@ -144,13 +161,13 @@ export async function getJson<T>(url: string): Promise<T> {
 
       lastError = e;
       if (attempt < ATTEMPTS - 1) {
-        await sleep(BACKOFF_BASE_MS * 2 ** attempt);
+        await sleep(Math.min(BACKOFF_BASE_MS * 2 ** attempt, remaining));
       }
     }
   }
 
   throw new FplApiError(
-    `GET ${url} failed after ${ATTEMPTS} attempts: ${
+    `GET ${url} failed: ${
       lastError instanceof Error ? lastError.message : String(lastError)
     }`,
     { url, cause: lastError },

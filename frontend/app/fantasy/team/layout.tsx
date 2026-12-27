@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  * different rather than opting out of everything: there is no layout surgery
  * here and nothing else on the site is affected.
  *
- * WHY WIDER. A pitch is a fixed 400:734 portrait, and beside it sit a player
+ * WHY WIDER. A pitch is a fixed 400:468 portrait, and beside it sit a player
  * rail and, at `xl`, a column of deadline and gameweek cards. Squeezed into the 1152px
  * `xl:max-w-6xl` container the pitch either shrinks until the player cards
  * cannot hold a name and three fixtures, or it eats the full column and pushes
@@ -41,12 +41,12 @@ import type { ReactNode } from "react";
  * `document.body` via `components/ui/overlay-panel.tsx`.
  *
  * FROM `lg` UP IT IS THE "FANTASY FLOW" LAYOUT (docs/FANTASY_UI_UX.md §4–6):
- * pitch and a sticky player rail side by side, a third column on the left at
+ * pitch and the player rail side by side, a third column on the left at
  * `xl` (1280px) for the deadline, chips, recap and transfers, and a
- * replacements workspace that swaps in for all of it — one column below
- * 1180px, two fixed-height panes above. Those are the route's seams: `lg` is
- * the phone/desktop split, `xl` and 1180px only rearrange the desktop. If you
- * are adding another, check first whether it is really a new layout or one of
+ * replacements workspace that swaps in for all of it — the list beside the
+ * chosen player, at every desktop width. Those are the route's seams: `lg` is
+ * the phone/desktop split, `xl` only rearranges the desktop. If you are adding
+ * another, check first whether it is really a new layout or one of
  * these, unfinished.
  *
  * `pb-*` clears the fixed bottom nav, which the root layout only pads for on

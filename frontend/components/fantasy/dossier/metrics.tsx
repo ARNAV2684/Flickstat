@@ -18,25 +18,24 @@ import { FplTrendLine } from "../replacements/trend-line";
  * `dossierSections(position)` is the only export the panel uses. Adding a
  * metric is one object; moving one between positions is one line. If a metric
  * needs behaviour `DossierMetric` cannot express, WIDEN THE TYPE — do not
- * branch on `key` inside the renderer. That rule is why
- * `replacements/columns.tsx` has stayed maintainable across four migrations,
- * and it is the only thing keeping this file from becoming a component.
+ * branch on `key` inside the renderer. That rule is the only thing keeping this
+ * file from becoming a component.
  *
  *
- * WHY THIS IS NOT `REPLACEMENT_COLUMNS`, AND MUST NOT BE MERGED WITH IT.
+ * WHY THIS IS NOT `FPL_STATS` (`replacements/stats.ts`), AND MUST NOT BE
+ * MERGED WITH IT.
  *
- * They look like the same registry and answer different questions. A table
- * column's `key` is a CONTRACT WITH THE DATABASE — it is sent to
- * `get_fpl_replacement_candidates` and matched against that function's sort
- * whitelist — and it needs `higherIsBetter`, an `align` and a width budget of
- * about four characters. A dossier metric has no sort at all (there is one
- * row), needs a sentence of meaning, and has room for a longer label. Merging
- * them produces a type where half the fields are null in each use, and the
- * next person adding a table column would have to invent its dossier blurb.
+ * They look like the same registry and answer different questions. A stat
+ * there is sorted by and compared between two players, so it needs a plain
+ * number, which end is better, and a header of about four characters. A
+ * dossier metric has no sort at all (there is one player), needs a sentence of
+ * meaning, and has room for a longer label. Merging them produces a type where
+ * half the fields are null in each use, and the next person adding a stat to
+ * the list would have to invent its dossier blurb.
  *
  * What IS shared, and should stay shared: the cell helpers in `../cells` and
- * the derivations in `lib/utils/fpl-stats`. The table sorts its fixture column
- * on the same `meanDifficulty` this panel prints, which is what stops the two
+ * the derivations in `lib/utils/fpl-stats`. The list sorts its fixtures on the
+ * same `meanDifficulty` this panel prints, which is what stops the two
  * disagreeing about how kind a run is.
  *
  *

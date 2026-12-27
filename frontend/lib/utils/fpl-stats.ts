@@ -9,8 +9,8 @@
  *
  * WHY THESE FOUR LIVE TOGETHER. Each is a derivation that two callers need and
  * that must give the same answer in both. `meanDifficulty` in particular is
- * read by the replacement table's `fixtures` sort AND by the dossier's fixture
- * row — two definitions of "how kind is this run" would be a table that looks
+ * read by the replacement list's `fixtures` sort AND by the dossier's fixture
+ * row — two definitions of "how kind is this run" would be a list that looks
  * mis-sorted against a panel that disagrees with it.
  */
 
