@@ -64,7 +64,7 @@ export function FplPitchFigure({
 
       {badgeUrl && (
         // At most fifteen tiny, already-cached badges; next/image would add an
-        // optimizer request for each. Same choice as the replacement table.
+        // optimizer request for each. Same choice as the replacement list.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={badgeUrl}

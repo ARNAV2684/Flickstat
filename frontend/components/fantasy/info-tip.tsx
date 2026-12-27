@@ -21,8 +21,7 @@ import { useId, useRef, useState, type ReactElement, type ReactNode } from "reac
  *     on leave, blur, Escape or a tap anywhere else.
  *   · `HoverHint` — the trigger is already a control with its own job (a sort
  *     header). A tap on it must do THAT job, so this opens on hover and
- *     keyboard focus only, and touch readers get the meaning another way —
- *     the replacement table's column key, for instance.
+ *     keyboard focus only, and touch readers get the meaning another way.
  *
  * THE DESCRIPTION IS ALWAYS IN THE DOM. Both wire the trigger's
  * `aria-describedby` to a node that exists whether or not the bubble is open,

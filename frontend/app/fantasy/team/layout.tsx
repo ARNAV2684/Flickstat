@@ -43,10 +43,10 @@ import type { ReactNode } from "react";
  * FROM `lg` UP IT IS THE "FANTASY FLOW" LAYOUT (docs/FANTASY_UI_UX.md §4–6):
  * pitch and the player rail side by side, a third column on the left at
  * `xl` (1280px) for the deadline, chips, recap and transfers, and a
- * replacements workspace that swaps in for all of it — one column below
- * 1180px, two fixed-height panes above. Those are the route's seams: `lg` is
- * the phone/desktop split, `xl` and 1180px only rearrange the desktop. If you
- * are adding another, check first whether it is really a new layout or one of
+ * replacements workspace that swaps in for all of it — the list beside the
+ * chosen player, at every desktop width. Those are the route's seams: `lg` is
+ * the phone/desktop split, `xl` only rearranges the desktop. If you are adding
+ * another, check first whether it is really a new layout or one of
  * these, unfinished.
  *
  * `pb-*` clears the fixed bottom nav, which the root layout only pads for on

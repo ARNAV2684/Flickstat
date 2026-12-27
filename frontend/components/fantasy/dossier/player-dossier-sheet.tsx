@@ -56,7 +56,7 @@ import { FplSeeReplacementsButton } from "./see-replacements-button";
  * reasons: the pitch's ring and dim read the same `selectedElementId`, so a
  * sheet-only close would leave a player ringed with nothing open and no way to
  * tell why; and `replacementsRequested` hangs off the selection, so a stale
- * selection is a stale replacement table waiting to be re-opened. One act, one
+ * selection is a stale replacement list waiting to be re-opened. One act, one
  * piece of state. (§11.2 of the plan records the alternative — keeping him
  * pinned — and what it would need.)
  */

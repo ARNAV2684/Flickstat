@@ -97,7 +97,7 @@ export const metadata: Metadata = {
  * `sel` USED TO BE HERE AND WAS REMOVED ON PURPOSE. It named the selected
  * player, which meant the selection travelled in every link anyone shared: two
  * managers can own the same player, so a URL copied from one team opened on the
- * other with a player already ringed and a replacement table already open —
+ * other with a player already ringed and a replacement list already open —
  * a choice that manager never made. The selection is React state now, in
  * `FplSelectionProvider`, and reaches the server through the
  * `/api/fantasy/player-replace` route. `gw` and `st` stay because they describe the
@@ -489,7 +489,7 @@ async function Squad({
         }
       />
 
-      {/* The replacement table used to sit here. On a desktop the full list
+      {/* The replacement list used to sit here. On a desktop the full list
           is now the workspace above; on a phone it is the drawer that
           `<FplReplacementsSection>` opens, mounted by the default export
           OUTSIDE this boundary — see the note down there. */}

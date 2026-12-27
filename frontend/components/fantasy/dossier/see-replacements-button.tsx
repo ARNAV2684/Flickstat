@@ -3,7 +3,7 @@
 import { useFplSelection } from "../replacements/selection-context";
 
 /**
- * The one control that loads the replacement table.
+ * The one control that loads the replacement list.
  *
  * WHAT IT IS FOR. Everything above it in this panel is free — assembled from a
  * single cached read the pitch had already warmed. The table below the chip

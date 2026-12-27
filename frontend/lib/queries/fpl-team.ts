@@ -1688,7 +1688,7 @@ export interface FplPlayerDossier {
    * something the dossier shows, and several are the whole argument for a
    * position — a goalkeeper's saves, a defender's xGC. So he is re-read
    * through `get_fpl_replacement_candidates` filtered to his own id, which is
-   * exactly what the pinned baseline row above the replacement table does.
+   * exactly what the pinned "Your player" row above the replacement list does.
    */
   row: FplCandidate;
   /**
