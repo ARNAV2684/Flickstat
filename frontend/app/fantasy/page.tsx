@@ -108,6 +108,12 @@ function FantasyPitch() {
         <div className="mt-7">
           <ConnectCta />
         </div>
+        <Link
+          href="/fantasy/fpl-price-changes"
+          className="mt-4 inline-block text-body-medium text-text-primary/65 underline underline-offset-2 transition-colors hover:text-orange-500"
+        >
+          See tonight&apos;s price changes
+        </Link>
       </div>
 
       {/* Its own boundary: the headline and the button paint immediately, and

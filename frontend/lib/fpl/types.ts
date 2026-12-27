@@ -59,10 +59,88 @@ export interface FplElementType {
   [key: string]: unknown;
 }
 
+/** `bootstrap-static.teams[]`. `code` is stable, `id` is season-scoped. */
+export interface FplTeam {
+  id: number;
+  code: number;
+  name: string;
+  short_name: string;
+  [key: string]: unknown;
+}
+
+/**
+ * FPL's own forecast for one upcoming price update. `offset` 0 is the next.
+ *
+ * `likelihood` runs -5 to 5, negative for a fall. Read off the live payload
+ * on 2026-12-25 across all 686 players: 5 is a projected 100% or more, 4 is
+ * 95-100, 3 is 40-95, 2 is 20-40, 1 is under 20.
+ */
+export interface FplPriceProjection {
+  offset: number;
+  projected_percent: string;
+  likelihood: number;
+  [key: string]: unknown;
+}
+
+/** `bootstrap-static.elements[]` — only what the price predictor reads. */
+export interface FplElement {
+  /** Season-scoped. Never persist it. */
+  id: number;
+  /** Stable Opta person id. */
+  code: number;
+  web_name: string;
+  team_code: number;
+  element_type: number;
+  /** Tenths of a million. */
+  now_cost: number;
+  selected_by_percent: string;
+  status: string;
+  /** Net price move this gameweek, in tenths. */
+  cost_change_event: number;
+  /** Signed progress to the next change, as a decimal string. */
+  price_change_percent?: string | null;
+  price_change_projections?: FplPriceProjection[] | null;
+  /** ISO timestamp while FPL will not move this price, otherwise null. */
+  price_change_locked_until?: string | null;
+  [key: string]: unknown;
+}
+
+/** One player's predictor values, reduced. See `services/prices.ts`. */
+export interface FplPricePrediction {
+  code: number;
+  webName: string;
+  club: string;
+  clubShort: string;
+  position: string;
+  /** In £m. */
+  price: number;
+  ownership: number | null;
+  status: string;
+  costChangeEvent: number;
+  percent: number | null;
+  likelihood: number | null;
+  lockedUntil: string | null;
+}
+
+export interface FplPriceSnapshot {
+  /** When FPL last recalculated. */
+  updatedAt: string | null;
+  /** Upcoming update times, soonest first. */
+  deadlines: string[];
+  players: FplPricePrediction[];
+}
+
 export interface FplBootstrap {
   events: FplEvent[];
   chips: FplChip[];
   element_types: FplElementType[];
+  teams: FplTeam[];
+  elements: FplElement[];
+  game_config?: {
+    settings?: { price_change_deadlines?: string[]; [key: string]: unknown };
+    status?: { price_change_last_updated?: string; [key: string]: unknown };
+    [key: string]: unknown;
+  };
   /** Total managers playing — the denominator for effective ownership. */
   total_players: number;
   [key: string]: unknown;

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+import { TrendingUp } from "lucide-react";
 import { FplDeadlineCard } from "@/components/fantasy/aside/fpl-deadline-card";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
 import { FplDeadline } from "@/components/fantasy/fpl-deadline";
@@ -292,6 +294,14 @@ async function Squad({
         // carries it on smaller screens.
         deadline={<FplDeadlineBox nextDeadline={squad.nextDeadline} />}
       />
+
+      <Link
+        href="/fantasy/fpl-price-changes?view=squad"
+        className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-label-small text-text-primary/70 transition-colors hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 lg:min-h-9"
+      >
+        <TrendingUp aria-hidden="true" className="size-4" />
+        Price changes: who in your squad could rise or fall tonight
+      </Link>
 
       {/* BELOW `lg` ONLY. On a desktop its four facts are split between the
           bar's deadline box and the left aside (bank and flagged starters in
