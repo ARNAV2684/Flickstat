@@ -5,11 +5,12 @@ import { formatNetTransfers, netTransfers } from "@/lib/utils/fpl-suggest";
 /**
  * EVERY STAT THE REPLACEMENTS VIEW CAN SHOW OR SORT BY, once.
  *
- * Three things read this list and none of them keeps its own copy: the list's
+ * Four things read this list and none of them keeps its own copy: the list's
  * columns and sort menu (`replacement-list.tsx`, `workspace-toolbar.tsx`), the
- * comparison beside it (`compare/stat-columns.tsx`) and the six numbers of the
- * head-to-head (`compare/head-to-head.ts`). Adding a stat is one entry here;
- * it then appears in the menu, and in the comparison once `stat-columns.tsx`
+ * phone's table (`replacement-table.tsx`), the comparison
+ * (`compare/stat-columns.tsx`) and the six numbers of the head-to-head
+ * (`compare/head-to-head.ts`). Adding a stat is one entry here; it then appears
+ * in the menu and the table, and in the comparison once `stat-columns.tsx`
  * names its key.
  *
  * NUMBERS ONLY. A stat is a value and a way to print it, so the same entry can
@@ -24,9 +25,13 @@ export type StatGroup =
   | "ict"
   | "fixtures"
   | "price"
-  | "defence";
+  | "defence"
+  | "discipline";
 
-/** In the order the comparison shows them, and the sort menu lists them. */
+/**
+ * The order of the sort menu and the phone table's columns. The comparison
+ * follows it too, but for Discipline (see `stat-columns.tsx`).
+ */
 export const STAT_GROUPS: { key: StatGroup; label: string }[] = [
   { key: "returns", label: "Returns" },
   { key: "minutes", label: "Minutes" },
@@ -35,6 +40,7 @@ export const STAT_GROUPS: { key: StatGroup; label: string }[] = [
   { key: "fixtures", label: "Fixtures" },
   { key: "price", label: "Price and ownership" },
   { key: "defence", label: "Defence" },
+  { key: "discipline", label: "Discipline" },
 ];
 
 export interface FplStat {
@@ -384,6 +390,52 @@ export const FPL_STATS: FplStat[] = [
     value: (r) => num(r.saves),
     format: whole,
   },
+  {
+    key: "penalties_saved",
+    label: "Penalties saved",
+    short: "Pens sv",
+    group: "defence",
+    value: (r) => num(r.penalties_saved),
+    format: whole,
+  },
+
+  // ── Discipline ──
+  {
+    key: "yellow_cards",
+    label: "Yellow cards",
+    short: "YC",
+    group: "discipline",
+    value: (r) => num(r.yellow_cards),
+    format: whole,
+    lowerIsBetter: true,
+  },
+  {
+    key: "red_cards",
+    label: "Red cards",
+    short: "RC",
+    group: "discipline",
+    value: (r) => num(r.red_cards),
+    format: whole,
+    lowerIsBetter: true,
+  },
+  {
+    key: "own_goals",
+    label: "Own goals",
+    short: "OG",
+    group: "discipline",
+    value: (r) => num(r.own_goals),
+    format: whole,
+    lowerIsBetter: true,
+  },
+  {
+    key: "penalties_missed",
+    label: "Penalties missed",
+    short: "Pens ms",
+    group: "discipline",
+    value: (r) => num(r.penalties_missed),
+    format: whole,
+    lowerIsBetter: true,
+  },
 ];
 
 const BY_KEY = new Map(FPL_STATS.map((s) => [s.key, s]));
@@ -400,12 +452,17 @@ export function fplStat(key: string): FplStat {
   return stat;
 }
 
+const GOALKEEPER_ONLY: ReadonlySet<string> = new Set([
+  "saves",
+  "penalties_saved",
+]);
+
 /**
  * Saves are nought for everyone who is not a goalkeeper. A menu entry and a
  * row that can only ever say "0" are noise, so they go.
  */
 export function appliesTo(stat: FplStat, positionShort: string): boolean {
-  return stat.key !== "saves" || positionShort === "GKP";
+  return !GOALKEEPER_ONLY.has(stat.key) || positionShort === "GKP";
 }
 
 /** Which of two players is ahead on a stat. Null for a tie or a gap. */
