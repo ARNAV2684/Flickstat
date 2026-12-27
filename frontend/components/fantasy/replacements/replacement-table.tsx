@@ -47,7 +47,22 @@ import {
  */
 
 /** The drawer's surface. It must match `OverlayPanel`'s. */
-const SURFACE = "bg-bg-card dark:bg-greys-800";
+const SURFACE =
+  "bg-bg-card shadow-bg-card dark:bg-greys-800 dark:shadow-greys-800 top-0";
+
+/**
+ * EACH PINNED CELL LAPS 1px OVER WHAT IS BESIDE IT, in the same colour. The
+ * browser places every one on its own, so on a screen where a CSS pixel is not
+ * a whole number of real ones (Windows at 125%, many Androids) two that touch
+ * can round apart, and the rows show through the slit as they pass.
+ *
+ * Hard shadows, so they take no room and move nothing. A header laps up and
+ * under the next one, a name to the left and under the next one. The corner is
+ * drawn above both, so it stops short of the rule on its right.
+ */
+const HEADER_LAP = "shadow-[2px_-1px_0,1px_0_0]";
+const NAME_LAP = "shadow-[-1px_1px_0,0_1px_0]";
+const CORNER_LAP = "shadow-[-1px_0_0,-1px_-1px_0,1px_-1px_0]";
 
 /** First, so what a choice starts from is on screen before any swipe. */
 const LEAD = ["price", "fixtures_next3", "form", "total_points"].map(fplStat);
@@ -165,7 +180,7 @@ export function FplReplacementTable({
             <th
               scope="col"
               data-name-header
-              className={`sticky left-0 top-0 z-30 border-b border-r border-text-primary/[0.09] pl-3 text-label-small text-text-primary ${SURFACE}`}
+              className={`sticky left-0 top-0 z-30 border-b border-r border-text-primary/[0.09] pl-3 text-label-small text-text-primary ${SURFACE} ${CORNER_LAP}`}
             >
               Player
             </th>
@@ -304,7 +319,7 @@ function NameCell({
   return (
     <th
       scope="row"
-      className={`sticky left-0 z-10 h-12 border-r border-t border-text-primary/[0.09] before:absolute before:inset-0 before:-z-10 ${tint} ${SURFACE}`}
+      className={`sticky left-0 z-10 h-12 border-r border-t border-text-primary/[0.09] before:absolute before:inset-0 before:-z-10 ${tint} ${SURFACE} ${NAME_LAP}`}
     >
       {/* The width is here because a table cell does not hold to its own. */}
       <span className={`block pl-3 pr-1.5 ${NAME_WIDTH}`}>{children}</span>
@@ -381,7 +396,7 @@ function SortHeader({
             : "descending"
           : "none"
       }
-      className={`sticky top-0 z-20 border-b border-text-primary/[0.09] p-0 ${SURFACE} ${WIDTH[stat.key] ?? "min-w-11"}`}
+      className={`sticky top-0 z-20 border-b border-text-primary/[0.09] p-0 ${SURFACE} ${HEADER_LAP} ${WIDTH[stat.key] ?? "min-w-11"}`}
     >
       <button
         type="button"
