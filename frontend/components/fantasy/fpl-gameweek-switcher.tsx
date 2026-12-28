@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { fplTeamHref, parseStretchStep } from "@/lib/utils/fpl-replacements";
+import { fplTeamHref, parseReach } from "@/lib/utils/fpl-replacements";
 
 /**
  * Move between gameweeks: a step back, a step forward, and a jump to any one.
@@ -135,9 +135,8 @@ export function FplGameweekSwitcher({
   // time the reader moved a week. Safe to read here: this renders inside the
   // squad's Suspense boundary, which `useSearchParams` requires.
   const searchParams = useSearchParams();
-  const rawStretch = searchParams.get("st");
-  const stretch = rawStretch === null ? null : parseStretchStep(rawStretch);
-  const hrefFor = (gw: number) => fplTeamHref({ st: stretch }, { gw });
+  const reach = parseReach(searchParams.get("st"));
+  const hrefFor = (gw: number) => fplTeamHref({ st: reach }, { gw });
 
   // Dismissal, the two ways a menu is expected to close. Bound only while
   // open, so the page carries no idle listeners.

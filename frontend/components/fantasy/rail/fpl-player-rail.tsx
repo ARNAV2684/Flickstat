@@ -15,13 +15,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "@/components/ui/use-media-query";
 import type { FplCandidate, FplPlayerDossier } from "@/lib/queries/fpl-team";
-import { buyableInSuggestedOrder } from "@/lib/utils/fpl-suggest";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { DOSSIER_STATUS_COPY, useDossierEntry } from "../dossier/dossier-context";
 import { FplH2hCard } from "../compare/fpl-h2h-card";
+import { useNextCandidate } from "../compare/use-compare-walk";
 import { FplDossierSignals } from "../dossier/dossier-signals";
 import { FplFace } from "../fpl-face";
 import { FplPlayerPhoto } from "../fpl-player-photo";
@@ -342,14 +342,14 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
 
   // THE BAND IS READ HERE, ONCE, because both bodies below need it: the
   // replacements view for "Suggested in", the compare view for the baseline
-  // row, the budget and the list "Next candidate" walks. Same shared cache
+  // row, the budget and the default "Next candidate" walk. Same shared cache
   // and key as the replacements section, so it is never a second request.
   const searchParams = useSearchParams();
   const urlGameweek = parseGameweek(searchParams.get("gw"));
   const band = useAffordableBand(row.fpl_element_id, urlGameweek);
   const ok = band !== null && band.state === "ok" ? band.data : null;
 
-  const { compare, setCompare } = useFplSelection();
+  const { compare, setCompare, compareSuggested } = useFplSelection();
   // Set on the way back from a comparison — see `RailReplacements`.
   const [returnFocus, setReturnFocus] = useState(false);
 
@@ -447,7 +447,7 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
             position={row.position_short}
             slug={row.slug}
             band={band}
-            onCompare={setCompare}
+            onCompare={compareSuggested}
             focusHeading={returnFocus}
             onHeadingFocused={headingFocused}
           />
@@ -464,10 +464,9 @@ function RailPlayer({ dossier }: { dossier: FplPlayerDossier }) {
  * shows. That line is a polite live region, so a screen reader hears the swap
  * a sighted reader sees on the pitch.
  *
- * "NEXT CANDIDATE" WALKS THE FULL LIST, not just the five avatars: the band in
- * its default "Suggested" order, minus anyone who cannot be bought (ruled out,
- * or a fourth from one club). The same order the full table opens in, so the
- * two never disagree about who comes next.
+ * "NEXT CANDIDATE" WALKS THE LIST HE CAME FROM: the replacements workspace's,
+ * with the filters it was left with, or every buyable player when he was one
+ * of the five avatars. See `useNextCandidate`.
  *
  * ESCAPE GOES BACK. An open term note takes Escape first (its listener runs in
  * the capture phase and stops it), so one press closes one thing.
@@ -491,15 +490,7 @@ function RailCompare({
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const walk = useMemo(
-    () => buyableInSuggestedOrder(rows, outgoing.fpl_element_id),
-    [rows, outgoing.fpl_element_id],
-  );
-  const index = walk.findIndex(
-    (r) => r.fpl_element_id === candidate.fpl_element_id,
-  );
-  const next =
-    walk.length > 1 ? walk[(index + 1 + walk.length) % walk.length] : null;
+  const { next, position } = useNextCandidate(rows, candidate);
 
   // START AT THE TOP OF THE CARD. "Suggested in" is low in the panel, so the
   // page is usually scrolled by the time one of them is pressed, and the card
@@ -561,9 +552,7 @@ function RailCompare({
         budget={budget}
         headingRef={headingRef}
         onNext={next ? () => onPick(next) : undefined}
-        position={
-          index >= 0 ? { index: index + 1, total: walk.length } : undefined
-        }
+        position={position}
       />
 
       <p

@@ -94,6 +94,14 @@ interface FplSelection {
   compare: FplCandidate | null;
   setCompare: (candidate: FplCandidate | null) => void;
   /**
+   * Compare one of the "Suggested in" avatars. Not `setCompare`: he was not
+   * chosen from the replacement list, so whatever filters it was left with
+   * must not decide who "Next candidate" goes to.
+   */
+  compareSuggested: (candidate: FplCandidate) => void;
+  /** Called by the replacement list whenever its rows change. */
+  setCompareList: (list: CompareList) => void;
+  /**
    * A candidate under the pointer or keyboard focus in "Suggested in" — a
    * lighter, momentary preview on the pitch. Wins over `compare` while set,
    * so running a finger along the avatars previews each in turn.
@@ -121,7 +129,33 @@ export interface WorkspaceReturn {
   scrollY: number;
 }
 
+/**
+ * The replacement list as the reader has it: searched, filtered and sorted.
+ * "Next candidate" walks it, so the card and the list agree on who is next.
+ *
+ * KEPT AFTER THE LIST CLOSES. The desktop workspace unmounts on "Back to team"
+ * while the rail goes on comparing whoever was chosen in it.
+ */
+export interface CompareList {
+  /** Whose replacements, in which gameweek. See `compareSubject`. */
+  subject: string;
+  rows: FplCandidate[];
+}
+
+/** A list only counts for the player and gameweek it was drawn for. */
+export function compareSubject(
+  elementId: number | null,
+  gameweek: number | null,
+): string {
+  return `${elementId ?? ""}|${gameweek ?? ""}`;
+}
+
 const FplSelectionContext = createContext<FplSelection | null>(null);
+
+// ITS OWN CONTEXT, because it changes with every search keystroke and only the
+// two head-to-head cards read it. In the one above, all fifteen pitch cards
+// would re-render each time.
+const FplCompareListContext = createContext<CompareList | null>(null);
 
 export function FplSelectionProvider({ children }: { children: ReactNode }) {
   const [selectedElementId, setSelectedElementId] = useState<number | null>(
@@ -132,9 +166,15 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
   // state would let them disagree.
   const [replacementsRequestId, setReplacementsRequestId] = useState(0);
   const [compare, setCompare] = useState<FplCandidate | null>(null);
+  const [compareList, setCompareList] = useState<CompareList | null>(null);
   const [hover, setHover] = useState<FplCandidate | null>(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const workspaceReturnRef = useRef<WorkspaceReturn | null>(null);
+
+  const compareSuggested = useCallback((candidate: FplCandidate) => {
+    setCompareList(null);
+    setCompare(candidate);
+  }, []);
 
   const openWorkspace = useCallback(() => {
     const active = document.activeElement;
@@ -195,6 +235,8 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
       requestReplacements,
       compare,
       setCompare,
+      compareSuggested,
+      setCompareList,
       hover,
       setHover,
       workspaceOpen,
@@ -208,6 +250,7 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
       replacementsRequestId,
       requestReplacements,
       compare,
+      compareSuggested,
       hover,
       workspaceOpen,
       openWorkspace,
@@ -217,9 +260,16 @@ export function FplSelectionProvider({ children }: { children: ReactNode }) {
 
   return (
     <FplSelectionContext.Provider value={value}>
-      {children}
+      <FplCompareListContext.Provider value={compareList}>
+        {children}
+      </FplCompareListContext.Provider>
     </FplSelectionContext.Provider>
   );
+}
+
+/** The list the comparison came from, or null: "Suggested in", or none yet. */
+export function useCompareList(): CompareList | null {
+  return useContext(FplCompareListContext);
 }
 
 export function useFplSelection(): FplSelection {

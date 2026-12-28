@@ -4,8 +4,8 @@ import { ChevronDown, Search, X } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import {
   STRETCH_STEPS,
+  type Reach,
   type ReplacementSort,
-  type StretchStep,
 } from "@/lib/utils/fpl-replacements";
 import { FplTermNote, FplTermTrigger, useFplTermTips } from "../fpl-term-tip";
 import { bestFirst, SUGGESTED_SORT } from "../replacements/sort";
@@ -27,8 +27,6 @@ import {
  * THE SORT MENU HOLDS EVERY STAT. The list shows four of them, so the menu is
  * how a reader reaches the rest; the chosen one then takes a column.
  */
-
-export type Reach = 0 | StretchStep;
 
 export interface ClubOption {
   code: number;

@@ -295,9 +295,9 @@ export function compareSuggestedOrder(
 }
 
 /**
- * The candidates "Next candidate" walks: everyone in the band who can be
- * bought, in the default "Suggested" order. The rail and the workspace share
- * it, so the two never disagree about who comes next.
+ * The candidates "Next candidate" walks when he was not chosen from the
+ * replacement list: everyone in the band who can be bought, in the default
+ * "Suggested" order. See `useNextCandidate`.
  */
 export function buyableInSuggestedOrder<R extends SuggestRow>(
   rows: readonly R[],

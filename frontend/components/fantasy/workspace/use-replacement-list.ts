@@ -1,21 +1,22 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import {
   fplTeamHref,
   parseGameweek,
-  parseStretchStep,
+  parseReach,
   REPLACEMENT_BATCH_SIZE,
+  type Reach,
   type ReplacementSort,
 } from "@/lib/utils/fpl-replacements";
 import { overBudgetBy } from "@/lib/utils/fpl-suggest";
 import { useAffordableBand } from "../replacements/affordable-cache";
-import { useFplSelection } from "../replacements/selection-context";
+import { compareSubject, useFplSelection } from "../replacements/selection-context";
 import { sortReplacements, SUGGESTED_SORT } from "../replacements/sort";
 import { useStretchBand } from "./use-stretch-band";
-import type { ClubOption, Reach } from "./workspace-toolbar";
+import type { ClubOption } from "./workspace-toolbar";
 
 /**
  * The list of possible replacements and everything that narrows or orders it.
@@ -30,8 +31,8 @@ import type { ClubOption, Reach } from "./workspace-toolbar";
  * `<Link>` to `?st=` would re-run the squad's server boundary, unmount this
  * and throw away the search, club and sort. `history.replaceState` updates the
  * URL, so a refresh or a share keeps it, and Next keeps `useSearchParams` in
- * step without a round trip. "£0" has no URL form (`st` only knows the three
- * steps), so choosing it leaves the URL alone.
+ * step without a round trip. "£0" is the default, so choosing it takes `st`
+ * out of the URL.
  *
  * Search is deferred, so typing stays responsive while a few hundred rows
  * filter and sort behind it.
@@ -56,12 +57,12 @@ function matches(row: FplCandidate, needle: string): boolean {
 }
 
 export function useReplacementList() {
-  const { selectedElementId } = useFplSelection();
+  const { selectedElementId, setCompareList } = useFplSelection();
   const searchParams = useSearchParams();
   const gameweek = parseGameweek(searchParams.get("gw"));
 
   const [reach, setReach] = useState<Reach>(() =>
-    parseStretchStep(searchParams.get("st") ?? undefined),
+    parseReach(searchParams.get("st")),
   );
   const [query, setQuery] = useState("");
   const [club, setClub] = useState<number | null>(null);
@@ -73,7 +74,7 @@ export function useReplacementList() {
   // batch and an empty search, which was for a name in the last position. The
   // club stays; it is as good a filter for a defender as for a forward.
   // Adjusted during render, so the new list's first paint is already right.
-  const subject = `${selectedElementId ?? ""}|${gameweek ?? ""}`;
+  const subject = compareSubject(selectedElementId, gameweek);
   const [seen, setSeen] = useState(subject);
   if (subject !== seen) {
     setSeen(subject);
@@ -88,7 +89,6 @@ export function useReplacementList() {
 
   function changeReach(next: Reach) {
     setReach(next);
-    if (next === 0) return;
     window.history.replaceState(
       null,
       "",
@@ -138,6 +138,12 @@ export function useReplacementList() {
     );
     return sortReplacements(kept, sort, ok.budget);
   }, [merged, club, needle, sort, ok]);
+
+  // So "Next candidate" on the head-to-head card walks this list, filters and
+  // order included, and goes on doing so once the list is closed.
+  useEffect(() => {
+    setCompareList({ subject, rows });
+  }, [setCompareList, subject, rows]);
 
   // For the empty list: the cheapest player who matches, whatever he costs.
   // "Nobody within £5.6m" is more use with "the cheapest is £5.9m" beside it.

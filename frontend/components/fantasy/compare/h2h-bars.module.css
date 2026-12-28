@@ -1,0 +1,55 @@
+/* The head-to-head card's bars (fpl-h2h-card.tsx).
+
+   Each bar is as long as its track and slid out past the centre line until
+   the right share of it shows; the track clips the rest. `--bar-x` is how far
+   it is slid. Moving it costs no layout, and its round end never distorts.
+
+   ONE TRANSITION FOR BOTH MOTIONS. Opening the card grows every bar from the
+   centre, row by row; changing either player slides each bar from its old
+   length to its new one, all at once. Not a keyframe for the opening: a bar
+   cannot start a transition while one runs, so pressing "Next" during it made
+   the bars jump. */
+
+.bar {
+  --bar-delay: 0ms;
+
+  translate: var(--bar-x);
+  transition:
+    translate 500ms cubic-bezier(0.23, 1, 0.32, 1) var(--bar-delay),
+    opacity 200ms ease,
+    background-color 200ms ease;
+}
+
+.mine {
+  --bar-hidden: 100%;
+}
+
+.theirs {
+  --bar-hidden: -100%;
+}
+
+/* Where a bar comes from when the card first appears. */
+@starting-style {
+  .bar {
+    translate: var(--bar-hidden);
+  }
+}
+
+/* A phone opens the card in a panel that takes 360ms to slide up. Starting
+   sooner would spend most of the growth below the screen. */
+.opening {
+  --bar-delay: calc(240ms + var(--bar-row) * 40ms);
+}
+
+/* The desktop rail draws the card in place, so there is little to wait for. */
+@media (min-width: 1024px) {
+  .opening {
+    --bar-delay: calc(80ms + var(--bar-row) * 40ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}

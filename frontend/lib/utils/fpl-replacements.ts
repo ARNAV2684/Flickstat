@@ -28,8 +28,16 @@ export const STRETCH_STEPS = [0.1, 0.2, 0.5] as const;
 
 export type StretchStep = (typeof STRETCH_STEPS)[number];
 
+/** How far past the budget the list looks. 0 is "only players in budget". */
+export type Reach = 0 | StretchStep;
+
+/** What the list opens on: players in budget, until the reader asks for more. */
+export const DEFAULT_REACH: Reach = 0;
+
 /**
- * The middle rung, and the one the feature was specified around.
+ * The rung the API's stretch band falls back to when a request names none.
+ * NOT what the list opens on; that is `DEFAULT_REACH`. A stretch request has
+ * to have a rung, so this one cannot be 0.
  *
  * It is also the band a selling-price shortfall lands in — see §0.1 of
  * FPL_REPLACEMENT_SUGGESTIONS_PLAN.md. We can only estimate the outgoing
@@ -39,7 +47,7 @@ export type StretchStep = (typeof STRETCH_STEPS)[number];
 export const DEFAULT_STRETCH: StretchStep = 0.2;
 
 /**
- * `?st=0.5` → 0.5. Anything else → the default.
+ * `"0.5"` → 0.5. Anything that is not a rung → undefined.
  *
  * FLOAT COMPARISON IS AVOIDED BY COMPARING TENTHS AS INTEGERS. `0.1 + 0.2` is
  * famously not `0.3` in IEEE 754, and `Number("0.1") === 0.1` happens to hold
@@ -47,14 +55,20 @@ export const DEFAULT_STRETCH: StretchStep = 0.2;
  * parse, it stops holding. Rounding to tenths first makes the comparison exact
  * and cannot be broken by a later caller.
  */
-export function parseStretchStep(raw: string | undefined): StretchStep {
-  if (raw === undefined) return DEFAULT_STRETCH;
-  const parsed = Number.parseFloat(raw);
-  if (!Number.isFinite(parsed)) return DEFAULT_STRETCH;
-  const tenths = Math.round(parsed * 10);
-  return (
-    STRETCH_STEPS.find((s) => Math.round(s * 10) === tenths) ?? DEFAULT_STRETCH
-  );
+function findStep(raw: string | null | undefined): StretchStep | undefined {
+  if (raw == null) return undefined;
+  const tenths = Math.round(Number.parseFloat(raw) * 10);
+  return STRETCH_STEPS.find((s) => Math.round(s * 10) === tenths);
+}
+
+/** The page's `?st=`. Absent or not a rung → `DEFAULT_REACH`. */
+export function parseReach(raw: string | null | undefined): Reach {
+  return findStep(raw) ?? DEFAULT_REACH;
+}
+
+/** The API's `st`, for a stretch request. Not a rung → `DEFAULT_STRETCH`. */
+export function parseStretchStep(raw: string | null | undefined): StretchStep {
+  return findStep(raw) ?? DEFAULT_STRETCH;
 }
 
 /**
@@ -105,7 +119,7 @@ export interface FplTeamParams {
  * `number | null` rather than `number | undefined`: undefined has to mean
  * "leave it alone" for the carry-forward to work at all.
  *
- * The default value is omitted rather than written. `?st=0.2` is the same page
+ * The default value is omitted rather than written. `?st=0` is the same page
  * as no `st` at all, and a URL that states its defaults is one a reader cannot
  * tell from a URL that means them.
  */
@@ -120,7 +134,7 @@ export function fplTeamHref(
 
   const params = new URLSearchParams();
   if (merged.gw != null) params.set("gw", String(merged.gw));
-  if (merged.st != null && merged.st !== DEFAULT_STRETCH) {
+  if (merged.st != null && merged.st !== DEFAULT_REACH) {
     params.set("st", String(merged.st));
   }
 

@@ -175,8 +175,20 @@ export default function RootLayout({
                 `data-sticky-chrome` is read by the league hub switcher
                 (components/home/league-switcher.tsx), which docks into the
                 header when its top edge passes this wrapper's bottom — so it
-                measures the height here rather than assuming one. */}
-            <div className="sticky top-0 z-50" data-sticky-chrome="">
+                measures the height here rather than assuming one.
+
+                The `before:` block covers the iPhone status bar strip. In the
+                installed app (`black-translucent` above, no `viewportFit:
+                "cover"`) iOS sticks this wrapper BELOW the status bar but
+                still paints the page behind it, so content scrolled past the
+                header showed around the clock. env(safe-area-inset-top) is 0
+                in that mode, so the block has a fixed height, taller than any
+                status bar; the extra is off-screen. It is absolute, so the
+                height measured through `data-sticky-chrome` is unchanged. */}
+            <div
+              className="sticky top-0 z-50 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-25 before:bg-bg-primary"
+              data-sticky-chrome=""
+            >
               <SiteTicker wc={<WcFixturesTicker />} />
               <Header />
             </div>

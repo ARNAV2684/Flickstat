@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import type { Ref } from "react";
+import { useState, type CSSProperties, type Ref } from "react";
 import type { FplCandidate } from "@/lib/queries/fpl-team";
 import { lightenIfVisible } from "@/lib/utils/match-colors";
 import { overBudgetBy } from "@/lib/utils/fpl-suggest";
@@ -14,6 +14,7 @@ import {
   headToHead,
   type HeadToHeadMetric,
 } from "./head-to-head";
+import styles from "./h2h-bars.module.css";
 
 /**
  * Your player against one candidate, six numbers each, side by side.
@@ -33,6 +34,10 @@ import {
  * where it is: two rows in, a budget, and two optional actions out. The
  * replacements workspace counts the same six numbers (`head-to-head.ts`) but
  * draws every stat instead (`stat-columns.tsx`).
+ *
+ * THE BARS MOVE; THE NUMBERS DO NOT. They grow when the card opens and slide to
+ * their new lengths when either player changes (`h2h-bars.module.css`). Don't
+ * `key` the card or its rows by player: a remount would lose the old length.
  */
 
 /** Each side's bar as a share of the longer one, 0–100. */
@@ -53,6 +58,11 @@ function barWidths(
   const top = Math.max(sa, sb);
   if (top <= 0) return [0, 0];
   return [(sa / top) * 100, (sb / top) * 100];
+}
+
+/** How far a bar is slid past the centre line, and its place in the cascade. */
+function barStyle(slid: number, row: number): CSSProperties {
+  return { "--bar-x": `${slid}%`, "--bar-row": row } as CSSProperties;
 }
 
 function money(value: number): string {
@@ -172,6 +182,14 @@ export function FplH2hCard({
   const { rows, ahead, counted, price } = headToHead(outgoing, candidate);
   const compareHref = compareHrefFor(outgoing, candidate);
 
+  // The bars wait their turn when the card opens, and never again: from the
+  // first change of player on, they answer the press at once.
+  const pair = `${outgoing.fpl_element_id}|${candidate.fpl_element_id}`;
+  const [openedOn] = useState(pair);
+  const [opening, setOpening] = useState(true);
+  if (opening && pair !== openedOn) setOpening(false);
+  const bar = `${styles.bar} ${opening ? styles.opening : ""}`;
+
   return (
     <section
       aria-labelledby={`h2h-${candidate.fpl_element_id}`}
@@ -200,7 +218,7 @@ export function FplH2hCard({
       <CandidateTags candidate={candidate} budget={budget} />
 
       <dl className="flex flex-col gap-2.5 border-t border-text-primary/[0.06] pt-3">
-        {rows.map(({ metric: m, a, b, ahead: win }) => {
+        {rows.map(({ metric: m, a, b, ahead: win }, row) => {
           const widths = barWidths(m, a, b);
           return (
             <div key={m.stat.key} className="flex flex-col gap-1">
@@ -223,11 +241,11 @@ export function FplH2hCard({
                       numbers either side carry the same fact. */}
                 <span
                   aria-hidden="true"
-                  className="flex h-1.5 justify-end overflow-hidden rounded-l-full bg-text-primary/[0.05]"
+                  className="flex h-1.5 overflow-hidden rounded-l-full bg-text-primary/[0.05]"
                 >
                   <span
-                    className={`h-full rounded-l-full bg-orange-500 ${win === "a" ? "" : "opacity-60"}`}
-                    style={{ width: `${widths[0]}%` }}
+                    className={`${bar} ${styles.mine} h-full w-full rounded-l-full bg-orange-500 ${win === "a" ? "" : "opacity-60"}`}
+                    style={barStyle(100 - widths[0], row)}
                   />
                 </span>
                 <span
@@ -235,8 +253,8 @@ export function FplH2hCard({
                   className="flex h-1.5 overflow-hidden rounded-r-full bg-text-primary/[0.05]"
                 >
                   <span
-                    className={`h-full rounded-r-full ${win === "b" ? "bg-text-primary/55" : "bg-text-primary/25"}`}
-                    style={{ width: `${widths[1]}%` }}
+                    className={`${bar} ${styles.theirs} h-full w-full rounded-r-full ${win === "b" ? "bg-text-primary/55" : "bg-text-primary/25"}`}
+                    style={barStyle(widths[1] - 100, row)}
                   />
                 </span>
                 <span
