@@ -1,6 +1,6 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
-import { HEATMAP_FILTERS, HEATMAP_ZONES } from "@/lib/viz/player-heatmap";
+import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES } from "@/lib/viz/player-heatmap";
 import { VIZ_REGISTRY } from "@/lib/viz/registry";
 import { checkKey, hashKey } from "@/lib/viz/keys";
 import { resolvePlayers } from "@/lib/viz/resolve";
@@ -86,12 +86,13 @@ function buildHandler(key: string, request: Request) {
             card: z.enum(Object.keys(VIZ_REGISTRY) as [string, ...string[]]),
             player: z.string().describe("Player slug from find_player"),
             season: z.string().optional().describe("Season start year, e.g. 2026"),
+            zone: z.string().optional().describe("A zone, to list the actions that zone holds (zone_action values)"),
           }),
         },
-        async ({ card, player, season }) => {
+        async ({ card, player, season, zone }) => {
           const auth = await checkKey(key, "mcp", `options:${card}`);
           if (!auth.ok) return fail(auth.error);
-          const loaded = await loadViz(card, player, season ? { season } : {});
+          const loaded = await loadViz(card, player, { season, zone });
           if (!loaded.ok) return fail(loaded.error);
           return text(JSON.stringify(loaded.data.data.options, null, 2));
         },
@@ -109,6 +110,10 @@ function buildHandler(key: string, request: Request) {
             filter: z.enum(HEATMAP_FILTERS).optional().describe("Touch type. Default: all."),
             match: z.string().optional().describe("One of his matches by match slug (from get_options), or all. Default: all."),
             zone: z.enum(HEATMAP_ZONES as [string, ...string[]]).optional().describe("Open one zone, as clicking it on the site does."),
+            zone_action: z
+              .enum(HEATMAP_ZONE_ACTIONS)
+              .optional()
+              .describe("Inside the open zone, one action type, as the zone's action chips. Needs zone; shows in the portrait (phone) layout."),
             size: z.enum(["wide", "portrait"]).optional().describe("wide for blogs, portrait (1080 wide) for X and Instagram. Default: wide."),
           }),
         },

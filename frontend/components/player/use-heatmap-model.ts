@@ -106,6 +106,8 @@ export interface HeatmapInitial {
   match?: MatchSelection;
   /** A zone index, 0..17, row-major from the top-left. */
   zone?: number | null;
+  /** The action chip inside the open zone (the phone layout's zone rail). */
+  act?: Category | null;
 }
 
 export interface HeatmapModelInput {
@@ -133,7 +135,7 @@ export function useHeatmapModel({
   const [hoverZone, setHoverZone] = useState<number | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   /** Mobile only: the action chip inside an open zone. */
-  const [act, setAct] = useState<Category | null>(null);
+  const [act, setAct] = useState<Category | null>(initial?.act ?? null);
 
   /* ─── Source ─── */
   const safe = useMemo(

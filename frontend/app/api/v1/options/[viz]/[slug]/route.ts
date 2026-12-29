@@ -11,7 +11,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ viz: string
   if (!auth.ok) return jsonError(auth);
 
   const sp = new URL(request.url).searchParams;
-  const loaded = await loadViz(viz, slug, sp.has("season") ? { season: sp.get("season")! } : {});
+  // season and zone change what the other filters offer (his matches that
+  // season, the actions inside that zone); the rest are fixed lists.
+  const loaded = await loadViz(viz, slug, { season: sp.get("season") ?? undefined, zone: sp.get("zone") ?? undefined });
   if (!loaded.ok) return jsonError(loaded);
 
   return Response.json(

@@ -9,7 +9,7 @@ import {
   type TeamBadgeInfo,
 } from "@/lib/queries/player";
 import { classifyPosition } from "@/lib/utils/position";
-import { computeStats, isLikelyCornerKick } from "@/components/player/touch-heatmap-logic";
+import { computeStats, eventToFilter, isLikelyCornerKick } from "@/components/player/touch-heatmap-logic";
 import type { HeatmapFilter, TouchEvent } from "@/types/player";
 import { bad, matchSlug, type VizResult } from "./common";
 
@@ -23,6 +23,9 @@ import { bad, matchSlug, type VizResult } from "./common";
      filter  the category chips: all, pass, carry, shot, dribble, defensive
      match   the match chips: "all" or one of his matches, by match slug
      zone    a click on one of the 18 zones, by name (central-opp-half)
+     zone_action  the action chips inside an open zone (phone layout):
+             pass, carry, shot, dribble, defensive or other, among the
+             actions that zone actually holds
 
    Values that depend on the data (his seasons, his matches) are checked
    against the data, so a request can never ask for a chip the card would
@@ -42,7 +45,12 @@ export interface PlayerHeatmapParams {
   filter?: string;
   match?: string;
   zone?: string;
+  zone_action?: string;
 }
+
+/** The zone rail's action chips: the category chips plus "other". */
+export const HEATMAP_ZONE_ACTIONS = ["pass", "carry", "shot", "dribble", "defensive", "other"] as const;
+type ZoneAction = (typeof HEATMAP_ZONE_ACTIONS)[number];
 
 export interface PlayerHeatmapData {
   player: {
@@ -54,13 +62,15 @@ export interface PlayerHeatmapData {
   };
   season: { startYear: number; label: string; competition: string; competitionCode: string };
   /** What the card is opened with, in the API's vocabulary. */
-  filters: { season: number; filter: HeatmapFilter; match: string; zone: string | null };
+  filters: { season: number; filter: HeatmapFilter; match: string; zone: string | null; zone_action: string | null };
   /** Every value each filter accepts for THIS player. */
   options: {
     season: { value: number; label: string; competition: string }[];
     filter: readonly string[];
     match: { value: string; label: string; date: string }[];
     zone: string[];
+    /** Present only when a zone is open: the actions that zone holds. */
+    zone_action: string[];
   };
   /** The card's own stat strip, so a caller can talk about the image. */
   summary: { touches: number; mainZone: string; attackingHalfPct: number; matches: number };
@@ -72,7 +82,7 @@ export interface PlayerHeatmapData {
     teamName: string | null;
     teams: TeamBadgeInfo[];
     competitionLabel: string;
-    initial: { filter: HeatmapFilter; match: string; zone: number | null };
+    initial: { filter: HeatmapFilter; match: string; zone: number | null; act: ZoneAction | null };
   };
   /** Changes whenever the data behind the card does; part of the render cache key. */
   dataVersion: string;
@@ -146,6 +156,31 @@ export async function loadPlayerHeatmap(
   );
   const stats = computeStats(base, filter, isGoalkeeper);
 
+  /* The open zone's action chips, as the card builds them: the zone's
+   * touches under the current filter, by category. */
+  const category = (t: TouchEvent): ZoneAction => {
+    const f = eventToFilter(t.event_type);
+    return f === "all" ? "other" : f;
+  };
+  const cellOf = (t: TouchEvent) => {
+    const col = Math.min(5, Math.max(0, Math.floor((t.x / 100) * 6)));
+    const row = Math.min(2, Math.max(0, Math.floor(((100 - t.y) / 100) * 3)));
+    return row * 6 + col;
+  };
+  const zoneActions =
+    zoneIdx === null
+      ? []
+      : HEATMAP_ZONE_ACTIONS.filter((a) =>
+          base.some((t) => cellOf(t) === zoneIdx && (filter === "all" || category(t) === filter) && category(t) === a),
+        );
+  const actParam = params.zone_action ?? null;
+  if (actParam !== null) {
+    if (zoneIdx === null) {
+      return { ok: false, status: 400, error: "zone_action needs a zone: it is a chip inside an open zone.", param: "zone_action" };
+    }
+    if (!zoneActions.includes(actParam as ZoneAction)) return bad("zone_action", actParam, zoneActions);
+  }
+
   const competitionLabel = `${active.season_label} · ${active.competition_name}`;
   const latest = matches[0]?.date ?? "none";
 
@@ -170,8 +205,9 @@ export async function loadPlayerHeatmap(
         filter,
         match: chosenMatch?.value ?? "all",
         zone: zoneParam,
+        zone_action: actParam,
       },
-      options: { season: seasonOptions, filter: HEATMAP_FILTERS, match: matches.map(({ value, label, date }) => ({ value, label, date })), zone: HEATMAP_ZONES },
+      options: { season: seasonOptions, filter: HEATMAP_FILTERS, match: matches.map(({ value, label, date }) => ({ value, label, date })), zone: HEATMAP_ZONES, zone_action: zoneActions },
       summary: {
         touches: stats.total,
         mainZone: stats.total ? stats.mainZone : "none",
@@ -185,7 +221,7 @@ export async function loadPlayerHeatmap(
         teamName: active.team_name ?? identity.team_name ?? null,
         teams,
         competitionLabel,
-        initial: { filter, match: chosenMatch?.key ?? "all", zone: zoneIdx },
+        initial: { filter, match: chosenMatch?.key ?? "all", zone: zoneIdx, act: actParam as ZoneAction | null },
       },
       dataVersion: `${touchEvents.length}:${latest}`,
     },

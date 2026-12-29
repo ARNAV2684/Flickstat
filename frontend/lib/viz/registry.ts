@@ -1,7 +1,7 @@
 import "server-only";
 
 import { API_ORIGIN, SITE_ORIGIN, type VizResult } from "./common";
-import { HEATMAP_FILTERS, HEATMAP_ZONES, loadPlayerHeatmap, type PlayerHeatmapData } from "./player-heatmap";
+import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES, loadPlayerHeatmap, type PlayerHeatmapData } from "./player-heatmap";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -49,8 +49,15 @@ const playerHeatmap: VizSpec<PlayerHeatmapData> = {
     { name: "filter", description: "Touch type, as the card's chips.", values: HEATMAP_FILTERS, default: "all" },
     { name: "match", description: "One of his matches by match slug (see /v1/options), or all.", default: "all" },
     { name: "zone", description: "Open one zone, as clicking it does.", values: HEATMAP_ZONES, default: "none" },
+    {
+      name: "zone_action",
+      description: "Inside an open zone, one action type, as the zone's action chips (phone layout: size=portrait). Only the actions that zone holds; see /v1/options with a zone.",
+      values: HEATMAP_ZONE_ACTIONS,
+      default: "all",
+    },
   ],
-  load: (slug, p) => loadPlayerHeatmap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone }),
+  load: (slug, p) =>
+    loadPlayerHeatmap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, zone_action: p.zone_action }),
   summarize: (d) => {
     const what = d.filters.filter === "all" ? "touches" : `${d.filters.filter} touches`;
     const when = d.filters.match === "all" ? `${d.season.label} ${d.season.competition}` : d.options.match.find((m) => m.value === d.filters.match)?.label ?? d.filters.match;
