@@ -1,6 +1,7 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES } from "@/lib/viz/player-heatmap";
+import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES } from "@/lib/viz/player-pass-map";
 import { VIZ_REGISTRY } from "@/lib/viz/registry";
 import { checkKey, hashKey } from "@/lib/viz/keys";
 import { resolvePlayers } from "@/lib/viz/resolve";
@@ -81,18 +82,21 @@ function buildHandler(key: string, request: Request) {
         "get_options",
         {
           title: "Filter values for a card",
-          description: "The values a card's filters accept for one player: his seasons and his matches (match slugs for the match filter).",
+          description:
+            "The values a card's filters accept for one player: his seasons, his matches (match slugs), the zones with data. Give a match (or a zone) to list the single passes or touches the card draws, each with the id the pass / touch filter takes, minute, type, outcome and receiver.",
           inputSchema: z.object({
             card: z.enum(Object.keys(VIZ_REGISTRY) as [string, ...string[]]),
             player: z.string().describe("Player slug from find_player"),
             season: z.string().optional().describe("Season start year, e.g. 2026"),
-            zone: z.string().optional().describe("A zone, to list the actions that zone holds (zone_action values)"),
+            match: z.string().optional().describe("A match slug, to list that match's passes"),
+            filter: z.string().optional().describe("The card's filter, e.g. key or progressive"),
+            zone: z.string().optional().describe("A zone, to list what that zone holds"),
           }),
         },
-        async ({ card, player, season, zone }) => {
+        async ({ card, player, ...rest }) => {
           const auth = await checkKey(key, "mcp", `options:${card}`);
           if (!auth.ok) return fail(auth.error);
-          const loaded = await loadViz(card, player, { season, zone });
+          const loaded = await loadViz(card, player, rest);
           if (!loaded.ok) return fail(loaded.error);
           return text(JSON.stringify(loaded.data.data.options, null, 2));
         },
@@ -114,6 +118,7 @@ function buildHandler(key: string, request: Request) {
               .enum(HEATMAP_ZONE_ACTIONS)
               .optional()
               .describe("Inside the open zone, one action type, as the zone's action chips. Needs zone; shows in the portrait (phone) layout."),
+            touch: z.string().optional().describe("One touch by event id (from get_options with a zone), picked as tapping its dot does."),
             size: z.enum(["wide", "portrait"]).optional().describe("wide for blogs, portrait (1080 wide) for X and Instagram. Default: wide."),
           }),
         },
@@ -132,6 +137,45 @@ function buildHandler(key: string, request: Request) {
                   type: "text" as const,
                   text: `${r.summary.text}\n\nImage: ${r.image_url}\nEmbed: ${r.embed_url}\nOn Flickstat: ${r.page_url}`,
                 },
+              ],
+            };
+          } catch (e) {
+            console.error("mcp render failed", player, e);
+            return fail("The image could not be drawn right now. Please try again.");
+          }
+        },
+      );
+
+      server.registerTool(
+        "player_pass_map",
+        {
+          title: "Player pass map",
+          description:
+            "Draw a player's Flickstat pass map, as on flickstat.com: zone-to-zone pass flow, or every pass in an opened zone, by type, for a season or one match, down to ONE pass (use get_options with a match to find its id). Returns the image with the flickstat.com mark, a summary and links.",
+          inputSchema: z.object({
+            player: z.string().describe("Player slug from find_player"),
+            season: z.string().optional().describe("Season start year, e.g. 2026 for 2026/27. Default: his latest season."),
+            filter: z.enum(PASS_FILTERS).optional().describe("Pass type, as the card's chips. Default: all."),
+            match: z.string().optional().describe("One of his matches by match slug (from get_options), or all."),
+            zone: z.enum(PASS_ZONES as [string, ...string[]]).optional().describe("Open the zone the passes start in, as clicking it does."),
+            zone_outcome: z.enum(PASS_ZONE_OUTCOMES).optional().describe("Inside an open zone: all, completed or unsuccessful. Wide size only."),
+            zones: z.enum(["on", "off"]).optional().describe("off draws every pass instead of zone flow. Wide size only."),
+            pass: z.string().optional().describe("ONE pass by event id (from get_options with a match): highlighted with its detail panel."),
+            size: z.enum(["wide", "portrait"]).optional().describe("wide for blogs, portrait (1080 wide) for X and Instagram. Default: wide."),
+          }),
+        },
+        async ({ player, size, ...filters }) => {
+          const auth = await checkKey(key, "mcp", "player-pass-map");
+          if (!auth.ok) return fail(auth.error);
+          const loaded = await loadViz("player-pass-map", player, filters);
+          if (!loaded.ok) return fail(loaded.error);
+          try {
+            const { png } = await vizPng(loaded.data, parseSize(size), origin);
+            const r = loaded.data.response;
+            return {
+              content: [
+                { type: "image" as const, data: png.toString("base64"), mimeType: "image/png" },
+                { type: "text" as const, text: `${r.summary.text}\n\nImage: ${r.image_url}\nEmbed: ${r.embed_url}\nOn Flickstat: ${r.page_url}` },
               ],
             };
           } catch (e) {

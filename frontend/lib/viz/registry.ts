@@ -2,6 +2,7 @@ import "server-only";
 
 import { API_ORIGIN, SITE_ORIGIN, type VizResult } from "./common";
 import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES, loadPlayerHeatmap, type PlayerHeatmapData } from "./player-heatmap";
+import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type PlayerPassMapData } from "./player-pass-map";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -55,9 +56,14 @@ const playerHeatmap: VizSpec<PlayerHeatmapData> = {
       values: HEATMAP_ZONE_ACTIONS,
       default: "all",
     },
+    {
+      name: "touch",
+      description: "One touch by WhoScored event id, picked as tapping its dot does; opens its zone. List a zone's touches with /v1/options and a zone.",
+      default: "none",
+    },
   ],
   load: (slug, p) =>
-    loadPlayerHeatmap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, zone_action: p.zone_action }),
+    loadPlayerHeatmap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, zone_action: p.zone_action, touch: p.touch }),
   summarize: (d) => {
     const what = d.filters.filter === "all" ? "touches" : `${d.filters.filter} touches`;
     const when = d.filters.match === "all" ? `${d.season.label} ${d.season.competition}` : d.options.match.find((m) => m.value === d.filters.match)?.label ?? d.filters.match;
@@ -74,9 +80,53 @@ const playerHeatmap: VizSpec<PlayerHeatmapData> = {
   pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
 };
 
+const playerPassMap: VizSpec<PlayerPassMapData> = {
+  id: "player-pass-map",
+  entity: "player",
+  title: "Player pass map",
+  description:
+    "A player's passes: zone-to-zone flow over a 6 x 4 grid, every pass drawn once a zone is opened, by type (progressive, key, corners) for a season or one match, down to a single pass with its receiver.",
+  params: [
+    { name: "season", description: "Season start year, as the player page's season switcher (2026 = 2026/27).", default: "his latest season" },
+    { name: "filter", description: "Pass type, as the card's chips. corner only when he has taken enough corners for the card to show it.", values: PASS_FILTERS, default: "all" },
+    { name: "match", description: "One of his matches by match slug (see /v1/options), or all.", default: "all" },
+    { name: "zone", description: "Open one zone (where the passes start), as clicking it does. Only zones with passes.", values: PASS_ZONES, default: "none" },
+    { name: "zone_outcome", description: "Inside an open zone, the outcome chips. Desktop card (size=wide).", values: PASS_ZONE_OUTCOMES, default: "all" },
+    { name: "zones", description: "The card's zones switch: off draws every pass. Desktop card (size=wide).", values: ["on", "off"], default: "on" },
+    {
+      name: "pass",
+      description: "One pass by WhoScored event id, picked as clicking it does, with its detail panel; opens its zone. List passes with /v1/options and a match.",
+      default: "none",
+    },
+  ],
+  load: (slug, p) =>
+    loadPlayerPassMap(slug, {
+      season: p.season, filter: p.filter, match: p.match, zone: p.zone, zone_outcome: p.zone_outcome, zones: p.zones, pass: p.pass,
+    }),
+  summarize: (d) => {
+    const when = d.filters.match === "all" ? `${d.season.label} ${d.season.competition}` : d.options.match.find((m) => m.value === d.filters.match)?.label ?? d.filters.match;
+    const sel = d.summary.selected;
+    const selText = sel
+      ? ` Picked: ${sel.type} at ${sel.minute}, ${sel.outcome}${sel.receiver ? ` to ${sel.receiver}` : ""}, ${sel.from} to ${sel.to}.`
+      : "";
+    return {
+      text: `${d.player.name}, ${when}: ${d.summary.passes} open-play passes, ${d.summary.accuracyPct}% accurate, ${d.summary.progressive} progressive, ${d.summary.key} key passes. Showing ${d.filters.filter === "all" ? "all passes" : d.filters.filter} (${d.summary.layer}).${selText}`,
+      numbers: {
+        passes: d.summary.passes,
+        accuracy_pct: d.summary.accuracyPct,
+        progressive: d.summary.progressive,
+        key: d.summary.key,
+        shown: d.summary.layer,
+      },
+    };
+  },
+  pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
+  [playerPassMap.id]: playerPassMap,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

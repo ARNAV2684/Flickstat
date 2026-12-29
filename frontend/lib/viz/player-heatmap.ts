@@ -26,6 +26,8 @@ import { bad, matchSlug, type VizResult } from "./common";
      zone_action  the action chips inside an open zone (phone layout):
              pass, carry, shot, dribble, defensive or other, among the
              actions that zone actually holds
+     touch   ONE touch, by WhoScored event id: picked, as tapping its dot
+             does. Opens its zone if none is given, as a reader would.
 
    Values that depend on the data (his seasons, his matches) are checked
    against the data, so a request can never ask for a chip the card would
@@ -46,11 +48,25 @@ export interface PlayerHeatmapParams {
   match?: string;
   zone?: string;
   zone_action?: string;
+  touch?: string;
 }
 
 /** The zone rail's action chips: the category chips plus "other". */
 export const HEATMAP_ZONE_ACTIONS = ["pass", "carry", "shot", "dribble", "defensive", "other"] as const;
 type ZoneAction = (typeof HEATMAP_ZONE_ACTIONS)[number];
+
+/** A touch's chip category, as the card's model assigns it. */
+function categoryOf(t: TouchEvent): ZoneAction {
+  const f = eventToFilter(t.event_type);
+  return f === "all" ? "other" : f;
+}
+
+/** A touch's zone, as the card's model computes it (use-heatmap-model.ts). */
+function cellOfTouch(t: TouchEvent): number {
+  const col = Math.min(5, Math.max(0, Math.floor((t.x / 100) * 6)));
+  const row = Math.min(2, Math.max(0, Math.floor(((100 - t.y) / 100) * 3)));
+  return row * 6 + col;
+}
 
 export interface PlayerHeatmapData {
   player: {
@@ -62,7 +78,7 @@ export interface PlayerHeatmapData {
   };
   season: { startYear: number; label: string; competition: string; competitionCode: string };
   /** What the card is opened with, in the API's vocabulary. */
-  filters: { season: number; filter: HeatmapFilter; match: string; zone: string | null; zone_action: string | null };
+  filters: { season: number; filter: HeatmapFilter; match: string; zone: string | null; zone_action: string | null; touch: string | null };
   /** Every value each filter accepts for THIS player. */
   options: {
     season: { value: number; label: string; competition: string }[];
@@ -71,6 +87,8 @@ export interface PlayerHeatmapData {
     zone: string[];
     /** Present only when a zone is open: the actions that zone holds. */
     zone_action: string[];
+    /** Present only when a zone is open: its touches, each addressable by `touch`. */
+    touch: { touch: string; minute: string; action: string; outcome: string | null; match: string }[];
   };
   /** The card's own stat strip, so a caller can talk about the image. */
   summary: { touches: number; mainZone: string; attackingHalfPct: number; matches: number };
@@ -82,7 +100,7 @@ export interface PlayerHeatmapData {
     teamName: string | null;
     teams: TeamBadgeInfo[];
     competitionLabel: string;
-    initial: { filter: HeatmapFilter; match: string; zone: number | null; act: ZoneAction | null };
+    initial: { filter: HeatmapFilter; match: string; zone: number | null; act: ZoneAction | null; touchId: string | null };
   };
   /** Changes whenever the data behind the card does; part of the render cache key. */
   dataVersion: string;
@@ -143,7 +161,7 @@ export async function loadPlayerHeatmap(
   }
 
   const zoneParam = params.zone ?? null;
-  const zoneIdx = zoneParam === null ? null : HEATMAP_ZONES.indexOf(zoneParam);
+  let zoneIdx: number | null = zoneParam === null ? null : HEATMAP_ZONES.indexOf(zoneParam);
   if (zoneIdx === -1) return bad("zone", zoneParam!, HEATMAP_ZONES);
 
   /* The stat strip, counted exactly as the card counts it: match first,
@@ -156,22 +174,33 @@ export async function loadPlayerHeatmap(
   );
   const stats = computeStats(base, filter, isGoalkeeper);
 
+  /* One touch: it must be one the card is showing (this match, not a
+   * corner, under the filter). It opens its own zone if none is given. */
+  const inFilter = (t: TouchEvent) => filter === "all" || categoryOf(t) === filter;
+  const touchParam = params.touch ?? null;
+  const pickedTouch = touchParam ? base.find((t) => t.event_id === touchParam && inFilter(t)) ?? null : null;
+  if (touchParam && !pickedTouch) {
+    return {
+      ok: false,
+      status: 400,
+      error: touchEvents.some((t) => t.event_id === touchParam)
+        ? "That touch is not in this view: check match and filter (corner-flag touches are left out, as on the card)."
+        : "No touch with that id. Open a zone with /v1/options to list its touches.",
+      param: "touch",
+    };
+  }
+  if (pickedTouch && zoneIdx === null) zoneIdx = cellOfTouch(pickedTouch);
+  if (pickedTouch && zoneIdx !== cellOfTouch(pickedTouch)) {
+    return { ok: false, status: 400, error: `That touch is in ${HEATMAP_ZONES[cellOfTouch(pickedTouch)]}, not ${zoneParam}.`, param: "touch" };
+  }
+
   /* The open zone's action chips, as the card builds them: the zone's
    * touches under the current filter, by category. */
-  const category = (t: TouchEvent): ZoneAction => {
-    const f = eventToFilter(t.event_type);
-    return f === "all" ? "other" : f;
-  };
-  const cellOf = (t: TouchEvent) => {
-    const col = Math.min(5, Math.max(0, Math.floor((t.x / 100) * 6)));
-    const row = Math.min(2, Math.max(0, Math.floor(((100 - t.y) / 100) * 3)));
-    return row * 6 + col;
-  };
   const zoneActions =
     zoneIdx === null
       ? []
       : HEATMAP_ZONE_ACTIONS.filter((a) =>
-          base.some((t) => cellOf(t) === zoneIdx && (filter === "all" || category(t) === filter) && category(t) === a),
+          base.some((t) => cellOfTouch(t) === zoneIdx && inFilter(t) && categoryOf(t) === a),
         );
   const actParam = params.zone_action ?? null;
   if (actParam !== null) {
@@ -179,7 +208,27 @@ export async function loadPlayerHeatmap(
       return { ok: false, status: 400, error: "zone_action needs a zone: it is a chip inside an open zone.", param: "zone_action" };
     }
     if (!zoneActions.includes(actParam as ZoneAction)) return bad("zone_action", actParam, zoneActions);
+    if (pickedTouch && categoryOf(pickedTouch) !== actParam) {
+      return { ok: false, status: 400, error: `That touch is a ${categoryOf(pickedTouch)}, not under zone_action=${actParam}.`, param: "touch" };
+    }
   }
+
+  /* The open zone's touches, newest match first then by minute, as the
+   * card's rail lists them. */
+  const zoneTouches =
+    zoneIdx === null
+      ? []
+      : base
+          .filter((t) => cellOfTouch(t) === zoneIdx && inFilter(t) && (!actParam || categoryOf(t) === actParam))
+          .sort((a, b) => (b.match_date ?? "").localeCompare(a.match_date ?? "") || a.minute - b.minute)
+          .slice(0, 200)
+          .map((t) => ({
+            touch: t.event_id ?? "",
+            minute: `${t.minute}'${t.second != null ? String(t.second).padStart(2, "0") : ""}`,
+            action: t.event_type,
+            outcome: t.outcome,
+            match: matchSlug(t.home_team ?? "", t.away_team ?? "", t.match_date ?? ""),
+          }));
 
   const competitionLabel = `${active.season_label} · ${active.competition_name}`;
   const latest = matches[0]?.date ?? "none";
@@ -204,10 +253,11 @@ export async function loadPlayerHeatmap(
         season: active.season_start_year,
         filter,
         match: chosenMatch?.value ?? "all",
-        zone: zoneParam,
+        zone: zoneIdx === null ? null : HEATMAP_ZONES[zoneIdx],
         zone_action: actParam,
+        touch: pickedTouch?.event_id ?? null,
       },
-      options: { season: seasonOptions, filter: HEATMAP_FILTERS, match: matches.map(({ value, label, date }) => ({ value, label, date })), zone: HEATMAP_ZONES, zone_action: zoneActions },
+      options: { season: seasonOptions, filter: HEATMAP_FILTERS, match: matches.map(({ value, label, date }) => ({ value, label, date })), zone: HEATMAP_ZONES, zone_action: zoneActions, touch: zoneTouches },
       summary: {
         touches: stats.total,
         mainZone: stats.total ? stats.mainZone : "none",
@@ -221,7 +271,7 @@ export async function loadPlayerHeatmap(
         teamName: active.team_name ?? identity.team_name ?? null,
         teams,
         competitionLabel,
-        initial: { filter, match: chosenMatch?.key ?? "all", zone: zoneIdx, act: actParam as ZoneAction | null },
+        initial: { filter, match: chosenMatch?.key ?? "all", zone: zoneIdx, act: actParam as ZoneAction | null, touchId: pickedTouch?.event_id ?? null },
       },
       dataVersion: `${touchEvents.length}:${latest}`,
     },

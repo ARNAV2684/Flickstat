@@ -172,6 +172,10 @@ export interface TouchEvent {
   home_team?: string | null;
   away_team?: string | null;
   match_date?: string | null;
+  /** WhoScored event id (`<ws match id>_<index>`), stable across re-scrapes.
+   *  What the viz API addresses one event by (migration 0176). */
+  event_id?: string;
+  second?: number | null;
 }
 
 export type HeatmapFilter = "all" | "pass" | "carry" | "shot" | "dribble" | "defensive";
@@ -217,6 +221,10 @@ export interface PassEvent {
    */
   receiver_id?: string | null;
   receiver_name?: string | null;
+  /** WhoScored event id (`<ws match id>_<index>`), stable across re-scrapes.
+   *  What the viz API addresses one pass by (migration 0176). */
+  event_id?: string;
+  second?: number | null;
 }
 
 export type PassFilter = "all" | "progressive" | "key" | "corner";
@@ -230,6 +238,10 @@ export interface DefensiveAction {
   home_team: string;
   away_team: string;
   match_date: string;
+  /** WhoScored event id (`<ws match id>_<index>`), stable across re-scrapes.
+   *  What the viz API addresses one event by (migration 0176). */
+  event_id?: string;
+  second?: number | null;
 }
 
 export type DefensiveFilter = "all" | "Tackle" | "Interception" | "BallRecovery" | "Aerial" | "Clearance";

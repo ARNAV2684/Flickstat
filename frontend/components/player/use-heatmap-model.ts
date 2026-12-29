@@ -108,6 +108,9 @@ export interface HeatmapInitial {
   zone?: number | null;
   /** The action chip inside the open zone (the phone layout's zone rail). */
   act?: Category | null;
+  /** One touch inside the open zone, by WhoScored event id: picked, as a
+   *  tap on its dot does. */
+  touchId?: string | null;
 }
 
 export interface HeatmapModelInput {
@@ -133,7 +136,14 @@ export function useHeatmapModel({
   const [matchSel, setMatchSel] = useState<MatchSelection>(initial?.match ?? "all");
   const [zone, setZone] = useState<number | null>(initial?.zone ?? null);
   const [hoverZone, setHoverZone] = useState<number | null>(null);
-  const [sel, setSel] = useState<number | null>(null);
+  // Touch ids are positions in touchEvents (filtered to rows with a match
+  // stamp below), so the event id maps to its index in that same list.
+  const [sel, setSel] = useState<number | null>(() => {
+    if (!initial?.touchId) return null;
+    const stamped = touchEvents.filter((t) => typeof t.home_team === "string" && typeof t.away_team === "string" && typeof t.match_date === "string");
+    const i = stamped.findIndex((t) => t.event_id === initial.touchId);
+    return i >= 0 ? i : null;
+  });
   /** Mobile only: the action chip inside an open zone. */
   const [act, setAct] = useState<Category | null>(initial?.act ?? null);
 

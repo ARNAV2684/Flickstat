@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { HeatmapZones } from "@/components/player/heatmap-zones";
+import { PassMapFlow } from "@/components/player/pass-map-flow";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
 import type { PlayerHeatmapData } from "@/lib/viz/player-heatmap";
+import type { PlayerPassMapData } from "@/lib/viz/player-pass-map";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -77,6 +79,20 @@ async function EmbedContent({ params, searchParams }: PageProps) {
         minHeight={mode === "static" ? RENDER_SIZES[size].minHeight || undefined : undefined}
       >
         <HeatmapZones {...d.props} />
+      </EmbedFrame>
+    );
+  }
+
+  if (spec.id === "player-pass-map") {
+    const d = result.data as PlayerPassMapData;
+    return (
+      <EmbedFrame
+        mode={mode}
+        context={[d.player.name, d.player.team, d.player.position].filter((x): x is string => !!x)}
+        pageUrl={links.page_url}
+        minHeight={mode === "static" ? RENDER_SIZES[size].minHeight || undefined : undefined}
+      >
+        <PassMapFlow {...d.props} />
       </EmbedFrame>
     );
   }
