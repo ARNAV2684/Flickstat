@@ -26,6 +26,14 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
+// One stub prebuilt, every other embed rendered on request: the same lazy
+// pattern as /match/[slug] and /player/[slug]. It is also what lets the root
+// layout's ChromeGate read the pathname at prerender; a route with no params
+// at all makes Next prerender an unknown-path shell, where it cannot.
+export function generateStaticParams() {
+  return [{ viz: "player-heatmap", slug: "elliot-anderson" }];
+}
+
 interface PageProps {
   params: Promise<{ viz: string; slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
