@@ -19,6 +19,7 @@ import { LeagueSwitchLoader } from "@/components/layout/league-switch-loader";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { cn } from "@/lib/utils";
+import { ChromeGate } from "@/components/layout/chrome-gate";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -146,11 +147,15 @@ export default function RootLayout({
         />
         {/* Google AdSense — site verification + ad serving. Server-rendered so
             Google's crawler sees it without executing JS. */}
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3138525107521336"
-          crossOrigin="anonymous"
-        />
+        {/* Not on /embed/*: an embedded card sits inside someone else's page,
+            and auto ads must never land in it. See ChromeGate. */}
+        <ChromeGate>
+          <script
+            async
+            src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3138525107521336"
+            crossOrigin="anonymous"
+          />
+        </ChromeGate>
         {/* System preference by default (enableSystem); once a visitor picks
             a theme via the header toggle it's persisted (localStorage) and
             wins over the system preference from then on. */}
@@ -185,35 +190,43 @@ export default function RootLayout({
                 in that mode, so the block has a fixed height, taller than any
                 status bar; the extra is off-screen. It is absolute, so the
                 height measured through `data-sticky-chrome` is unchanged. */}
-            <div
-              className="sticky top-0 z-50 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-25 before:bg-bg-primary"
-              data-sticky-chrome=""
-            >
-              <SiteTicker wc={<WcFixturesTicker />} />
-              <Header />
-            </div>
+            {/* Everything wrapped in ChromeGate is left out of the embeddable
+                cards (/embed/*): they show the card and nothing else. */}
+            <ChromeGate>
+              <div
+                className="sticky top-0 z-50 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-25 before:bg-bg-primary"
+                data-sticky-chrome=""
+              >
+                <SiteTicker wc={<WcFixturesTicker />} />
+                <Header />
+              </div>
+            </ChromeGate>
             <main className="flex-1 pb-[var(--spacing-bottom-nav)] md:pb-0">
               {children}
-              <Footer />
+              <ChromeGate>
+                <Footer />
+              </ChromeGate>
             </main>
-            <BottomNav />
-            {/* Phones, league hubs only: the floating league switcher. */}
-            <MobileLeaguePill />
-            {/* League hubs only: full-screen loader while a league switch is
-                in flight (below the header on desktop; everything but the
-                pill on phones). */}
-            <LeagueSwitchLoader />
-            <PwaInstallBanner />
-            {/* Sign-in prompt for signed-out visitors, timed by page views —
-                see lib/login-prompt/rules.ts. Reads cookies, hence Suspense. */}
-            <Suspense fallback={null}>
-              <LoginPromptGate />
-            </Suspense>
-            {/* Asks signed-in users to accept the current policies — see
-                lib/policies.ts. Reads cookies, hence Suspense. */}
-            <Suspense fallback={null}>
-              <PolicyNoticeGate />
-            </Suspense>
+            <ChromeGate>
+              <BottomNav />
+              {/* Phones, league hubs only: the floating league switcher. */}
+              <MobileLeaguePill />
+              {/* League hubs only: full-screen loader while a league switch is
+                  in flight (below the header on desktop; everything but the
+                  pill on phones). */}
+              <LeagueSwitchLoader />
+              <PwaInstallBanner />
+              {/* Sign-in prompt for signed-out visitors, timed by page views —
+                  see lib/login-prompt/rules.ts. Reads cookies, hence Suspense. */}
+              <Suspense fallback={null}>
+                <LoginPromptGate />
+              </Suspense>
+              {/* Asks signed-in users to accept the current policies — see
+                  lib/policies.ts. Reads cookies, hence Suspense. */}
+              <Suspense fallback={null}>
+                <PolicyNoticeGate />
+              </Suspense>
+            </ChromeGate>
           </HubChromeProvider>
         </ThemeProvider>
         {/* <CustomCursor /> */}

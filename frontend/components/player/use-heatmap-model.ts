@@ -96,6 +96,18 @@ export interface Touch {
 
 type MatchSafe = TouchEvent & { home_team: string; away_team: string; match_date: string };
 
+/** The card's controls as a caller wants them on first render: the same
+ *  keys and values as the chips, nothing the card cannot already show.
+ *  Used by the viz API and embeds (lib/viz) to open the card pre-filtered;
+ *  the site itself never passes it, so its defaults are unchanged. */
+export interface HeatmapInitial {
+  filter?: HeatmapFilter;
+  /** A key from matchOptions (`home|away|date`), or "all". */
+  match?: MatchSelection;
+  /** A zone index, 0..17, row-major from the top-left. */
+  zone?: number | null;
+}
+
 export interface HeatmapModelInput {
   touchEvents: TouchEvent[];
   isGoalkeeper?: boolean;
@@ -103,6 +115,7 @@ export interface HeatmapModelInput {
   teams?: TeamBadge[];
   competitionLabel?: string;
   neutralVenue?: boolean;
+  initial?: HeatmapInitial;
 }
 
 export function useHeatmapModel({
@@ -112,10 +125,11 @@ export function useHeatmapModel({
   teams = [],
   competitionLabel = "2025/26 · Premier League",
   neutralVenue = false,
+  initial,
 }: HeatmapModelInput) {
-  const [filter, setFilter] = useState<HeatmapFilter>("all");
-  const [matchSel, setMatchSel] = useState<MatchSelection>("all");
-  const [zone, setZone] = useState<number | null>(null);
+  const [filter, setFilter] = useState<HeatmapFilter>(initial?.filter ?? "all");
+  const [matchSel, setMatchSel] = useState<MatchSelection>(initial?.match ?? "all");
+  const [zone, setZone] = useState<number | null>(initial?.zone ?? null);
   const [hoverZone, setHoverZone] = useState<number | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   /** Mobile only: the action chip inside an open zone. */

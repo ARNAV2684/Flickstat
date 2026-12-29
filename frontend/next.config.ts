@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
      but we cache at the function level via 'use cache' + cacheLife(). */
   cacheComponents: true,
 
+  /* The viz API's PNG renderer drives a headless Chromium (lib/viz/render.ts).
+     Both packages ship native files and must stay out of the bundle: on
+     Vercel, @sparticuz/chromium unpacks its brotli'd Chromium at run time. */
+  serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium"],
+
   /* Prerender resilience.
 
      Builds were failing wherever a prerendered page read Supabase. The cause
@@ -65,6 +70,15 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [{ key: "Content-Security-Policy", value: frameAncestors }],
+      },
+      /* The embeddable cards are made to be framed by any site (blogs,
+         Substack, Notion, MCP clients): see docs/VIZ_API_MCP_PLAN.md. Listed
+         after the rule above so its value wins for these paths only; sign-in
+         and every other page keep the restriction. The embeds hold no forms
+         and no session actions, so there is nothing to clickjack. */
+      {
+        source: "/embed/:path*",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }],
       },
     ];
   },

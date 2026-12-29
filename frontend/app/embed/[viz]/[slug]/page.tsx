@@ -1,0 +1,85 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { HeatmapZones } from "@/components/player/heatmap-zones";
+import { EmbedFrame } from "@/components/viz-embed/embed-frame";
+import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
+import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
+import type { PlayerHeatmapData } from "@/lib/viz/player-heatmap";
+
+/* ═══════════════════════════════════════════════════════════
+   /embed/{viz}/{slug}?filters
+
+   A Flickstat card on its own, for an iframe on someone else's page, opened
+   with the requested filters already set (docs/VIZ_API_MCP_PLAN.md 3.1).
+   The root layout drops the site chrome on this path (ChromeGate), and
+   next.config.ts lets any site frame it.
+
+   ?render=static is the PNG renderer's view of the same card: the export
+   layout Shareable uses, no live footer. Not a filter, and not documented
+   for embedders.
+   ═══════════════════════════════════════════════════════════ */
+
+export const metadata: Metadata = {
+  title: "FlickStat",
+  // The card lives on its own page; the embed copy must not compete with it.
+  robots: { index: false, follow: true },
+};
+
+interface PageProps {
+  params: Promise<{ viz: string; slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default function EmbedPage(props: PageProps) {
+  return (
+    <Suspense fallback={null}>
+      <EmbedContent {...props} />
+    </Suspense>
+  );
+}
+
+async function EmbedContent({ params, searchParams }: PageProps) {
+  const { viz, slug } = await params;
+  const sp = await searchParams;
+  const spec = getViz(viz);
+  if (!spec) notFound();
+
+  const raw: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(sp)) raw[k] = Array.isArray(v) ? v[0] : v;
+  const filters = cleanParams(spec, raw);
+
+  const result = await spec.load(slug, filters);
+  if (!result.ok) {
+    if (result.status === 404) notFound();
+    return <EmbedError message={result.error} />;
+  }
+
+  const mode = raw.render === "static" ? "static" : "live";
+  const size = (raw.size && raw.size in RENDER_SIZES ? raw.size : "wide") as RenderSize;
+  const links = vizLinks(spec, slug, filters, spec.pagePath(slug, result.data));
+
+  if (spec.id === "player-heatmap") {
+    const d = result.data as PlayerHeatmapData;
+    return (
+      <EmbedFrame
+        mode={mode}
+        context={[d.player.name, d.player.team, d.player.position].filter((x): x is string => !!x)}
+        pageUrl={links.page_url}
+        minHeight={mode === "static" ? RENDER_SIZES[size].minHeight || undefined : undefined}
+      >
+        <HeatmapZones {...d.props} />
+      </EmbedFrame>
+    );
+  }
+
+  notFound();
+}
+
+function EmbedError({ message }: { message: string }) {
+  return (
+    <div data-embed-root="" className="bg-bg-primary p-6">
+      <p className="text-body-medium text-text-muted">{message}</p>
+    </div>
+  );
+}
