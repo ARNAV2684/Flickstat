@@ -4,6 +4,7 @@ import { VIZ_REGISTRY, type VizSpec } from "@/lib/viz/registry";
 import { checkKey, hashKey } from "@/lib/viz/keys";
 import { resolvePlayers } from "@/lib/viz/resolve";
 import { resolveMatches } from "@/lib/viz/match-common";
+import { resolveTeams } from "@/lib/viz/team-common";
 import { loadViz, parseSize, renderOrigin, vizPng } from "@/lib/viz/serve";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -41,7 +42,7 @@ const fail = (t: string) => ({ content: [{ type: "text" as const, text: t }], is
 
 const ENTITY_ARG = {
   player: "Player slug from find_player",
-  team: "Team slug",
+  team: "Team slug from find_team",
   match: "Match slug from find_match",
 } as const;
 
@@ -101,6 +102,22 @@ function buildHandler(key: string, request: Request) {
       );
 
       server.registerTool(
+        "find_team",
+        {
+          title: "Find a team",
+          description: "Look a club up by name, e.g. \"Barcelona\" or \"Man City\". Returns team slugs with their league; pass the slug to a team card tool.",
+          inputSchema: z.object({ name: z.string().min(3).max(60).describe("The club's name") }),
+        },
+        async ({ name }) => {
+          const auth = await checkKey(key, "mcp", "find_team");
+          if (!auth.ok) return fail(auth.error);
+          const teams = await resolveTeams(name);
+          if (!teams.length) return text(`No team found for "${name}".`);
+          return text(teams.map((t) => `${t.name} (${t.league ?? ""}): slug "${t.slug}"`).join("\n"));
+        },
+      );
+
+      server.registerTool(
         "list_visualizations",
         {
           title: "List Flickstat cards",
@@ -129,6 +146,7 @@ function buildHandler(key: string, request: Request) {
             card: z.enum(Object.keys(VIZ_REGISTRY) as [string, ...string[]]),
             player: z.string().max(120).optional().describe("Player slug from find_player (player cards)"),
             match_slug: z.string().max(120).optional().describe("Match slug from find_match (match cards)"),
+            team_slug: z.string().max(120).optional().describe("Team slug from find_team (team cards)"),
             side: z.enum(["home", "away"]).optional().describe("Match cards: which team"),
             season: z.string().max(10).optional().describe("Season start year, e.g. 2026"),
             match: z.string().max(120).optional().describe("A match slug, to list that match's single events"),
@@ -137,11 +155,12 @@ function buildHandler(key: string, request: Request) {
             zone: z.string().max(40).optional().describe("A zone, to list what that zone holds"),
           }),
         },
-        async ({ card, player, match_slug, ...rest }) => {
+        async ({ card, player, match_slug, team_slug, ...rest }) => {
           const auth = await checkKey(key, "mcp", `options:${card}`);
           if (!auth.ok) return fail(auth.error);
-          const slug = VIZ_REGISTRY[card].entity === "match" ? match_slug : player;
-          if (!slug) return fail(`Give the ${VIZ_REGISTRY[card].entity === "match" ? "match_slug" : "player"}.`);
+          const entity = VIZ_REGISTRY[card].entity;
+          const slug = entity === "match" ? match_slug : entity === "team" ? team_slug : player;
+          if (!slug) return fail(`Give the ${entity === "match" ? "match_slug" : entity === "team" ? "team_slug" : "player"}.`);
           const loaded = await loadViz(card, slug, rest);
           if (!loaded.ok) return fail(loaded.error);
           return text(JSON.stringify(loaded.data.data.options, null, 2));

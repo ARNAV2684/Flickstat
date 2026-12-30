@@ -2,6 +2,7 @@ import { checkKey, keyFromRequest } from "@/lib/viz/keys";
 import { jsonError } from "@/lib/viz/serve";
 import { resolvePlayers } from "@/lib/viz/resolve";
 import { resolveMatches } from "@/lib/viz/match-common";
+import { resolveTeams } from "@/lib/viz/team-common";
 
 /* GET /v1/resolve?q=elliot anderson[&type=player|match]: a name to the
    slug every other endpoint takes, with enough to tell namesakes apart.
@@ -17,9 +18,15 @@ export async function GET(request: Request) {
     return jsonError({ status: 400, error: "q must be 3 to 60 characters." });
   }
   const type = sp.get("type") ?? "player";
-  if (type !== "player" && type !== "match") return jsonError({ status: 400, error: "type is player or match.", param: "type", allowed: ["player", "match"] });
+  if (type !== "player" && type !== "match" && type !== "team") {
+    return jsonError({ status: 400, error: "type is player, match or team.", param: "type", allowed: ["player", "match", "team"] });
+  }
   return Response.json(
-    type === "match" ? { query: q, matches: await resolveMatches(q) } : { query: q, players: await resolvePlayers(q) },
+    type === "match"
+      ? { query: q, matches: await resolveMatches(q) }
+      : type === "team"
+        ? { query: q, teams: await resolveTeams(q) }
+        : { query: q, players: await resolvePlayers(q) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

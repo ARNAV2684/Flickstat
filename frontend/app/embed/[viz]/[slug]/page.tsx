@@ -16,6 +16,7 @@ import { MatchHeader } from "@/components/match/match-header";
 import { MatchExpectedGoals } from "@/components/match/match-expected-goals";
 import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
+import { TeamPressingZones } from "@/components/team/team-pressing-zones";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -31,6 +32,7 @@ import type { ScatterData } from "@/lib/viz/match-player-scatter";
 import type { KeyEventsData } from "@/lib/viz/match-key-events";
 import type { LineupsData } from "@/lib/viz/match-lineups";
 import type { ExpectedGoalsData, HeaderData, MomentumData, StatsData } from "@/lib/viz/match-static";
+import type { PressingZonesData } from "@/lib/viz/team-pressing-zones";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -143,6 +145,8 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <MatchMomentumTide {...(data as MomentumData).props} />;
     case "match-stats":
       return <StatBars {...(data as StatsData).props} />;
+    case "team-pressing-zones":
+      return <TeamPressingZones {...(data as PressingZonesData).props} />;
     default:
       return null;
   }

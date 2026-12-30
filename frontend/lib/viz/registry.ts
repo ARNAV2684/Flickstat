@@ -12,6 +12,8 @@ import { MATCH_SHOT_DOT_SIZES, MATCH_SHOT_OUTCOMES, MATCH_SHOT_TEAMS, loadMatchS
 import { SCATTER_PRESETS, SCATTER_STATS, SCATTER_TEAMS, loadMatchPlayerScatter, type ScatterData } from "./match-player-scatter";
 import { KEY_EVENT_FILTERS, loadMatchKeyEvents, type KeyEventsData } from "./match-key-events";
 import { loadMatchLineups, type LineupsData } from "./match-lineups";
+import { PRESSING_MODES, PRESSING_THIRDS, PRESSING_TYPES, loadTeamPressingZones, type PressingZonesData } from "./team-pressing-zones";
+import { seasonParamDoc } from "./team-common";
 import { STATS_ROWS, loadMatchExpectedGoals, loadMatchHeader, loadMatchMomentum, loadMatchStats, type ExpectedGoalsData, type HeaderData, type MomentumData, type StatsData } from "./match-static";
 
 /* ═══════════════════════════════════════════════════════════
@@ -396,6 +398,33 @@ const matchStats = plain<StatsData>(
   [{ name: "rows", description: "summary is the Summary tab's six stats, all the Stats tab's full set.", values: STATS_ROWS, default: "all" }],
 );
 
+const teamPressingZones: VizSpec<PressingZonesData> = {
+  id: "team-pressing-zones",
+  entity: "team",
+  title: "Team pressing zones",
+  description:
+    "Where a club wins the ball back over a season: tackles, interceptions and recoveries on a 9 x 6 grid, against the league average on every cell, by third, down to one zone.",
+  params: [
+    seasonParamDoc,
+    { name: "type", description: "As the card's action chips.", values: PRESSING_TYPES, default: "all" },
+    { name: "mode", description: "team shows the club's own counts, diff each cell against the league average.", values: PRESSING_MODES, default: "team" },
+    { name: "third", description: "As the card's third bars: narrows the busiest-zones list to one third.", values: PRESSING_THIRDS, default: "none" },
+    { name: "zone", description: "One cell, picked as clicking it does: the zone name plus its column within the third, deepest first (e.g. final-third-left-wing-3). /v1/options lists all 54.", default: "none" },
+  ],
+  load: (slug, p) => loadTeamPressingZones(slug, { season: p.season, type: p.type, mode: p.mode, third: p.third, zone: p.zone }),
+  summarize: (d) => {
+    const s = d.summary;
+    return {
+      text:
+        `${d.context.join(", ")}: ${s.actions} ${d.filters.type === "all" ? "ball-winning actions" : `${d.filters.type}s`}` +
+        `${s.pressHeightM != null ? `, average height ${s.pressHeightM} m` : ""}. By third: ${s.thirds.map((x) => `${x.third} ${x.actions}`).join(", ")}.` +
+        (s.zone ? ` Zone ${s.zone.zone}: ${s.zone.team} against a league average of ${s.zone.league}.` : ""),
+      numbers: { actions: s.actions, press_height_m: s.pressHeightM ?? 0 },
+    };
+  },
+  pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -413,6 +442,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [matchExpectedGoals.id]: matchExpectedGoals,
   [matchMomentum.id]: matchMomentum,
   [matchStats.id]: matchStats,
+  [teamPressingZones.id]: teamPressingZones,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {
