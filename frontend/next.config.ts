@@ -20,6 +20,15 @@ const nextConfig: NextConfig = {
      Vercel, @sparticuz/chromium unpacks its brotli'd Chromium at run time. */
   serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium"],
 
+  /* ...and the Chromium it unpacks lives in brotli files under its bin/
+     folder, which nothing imports, so file tracing leaves them out of the
+     function and every render fails with "The input directory .../bin does
+     not exist". Ship them with the two routes that render. */
+  outputFileTracingIncludes: {
+    "/api/v1/\\[viz\\]/\\[slug\\]": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+    "/api/mcp/\\[key\\]": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+  },
+
   /* Prerender resilience.
 
      Builds were failing wherever a prerendered page read Supabase. The cause
