@@ -300,6 +300,21 @@ pressing zones, then the rest of section 4.
 **Later, if the response is good:** a paid tier on top of the existing
 keys and usage counts.
 
+## 7a. The reference page (keep it current every ship)
+
+The creator-facing reference is a private Claude artifact ("Flickstat Viz
+API"), generated from the registry's own catalog so it cannot drift:
+
+1. With the dev server running, save `/api/v1/catalog` as catalog.json.
+2. Render each card's example (the requests in `EXAMPLES` in
+   `docs/viz-api/build-reference.mjs`) and save them as
+   `img/<card id>.webp`, about 1200 px wide.
+3. `node docs/viz-api/build-reference.mjs catalog.json <out dir>`
+4. Republish the out dir to the same artifact.
+
+A new card needs only step 2 for its image and an `EXAMPLES` entry; its
+filters, endpoints and description come from the registry.
+
 ## 8. Changes to existing code
 
 - Each card in the registry gains an optional `initial` prop with exactly its
