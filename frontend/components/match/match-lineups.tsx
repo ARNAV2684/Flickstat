@@ -38,6 +38,9 @@ interface Props {
   away: Side;
   score: { home: number; away: number };
   matchweek: number | null;
+  /** Open with one player picked (the viz API's embeds, lib/viz): a starter,
+   *  or a substitute who came on. The site never passes it. */
+  initialPick?: { side: SideKey; playerId: string } | null;
 }
 
 type SideKey = "home" | "away";
@@ -155,9 +158,21 @@ const at = (m: LineupMoment) => minuteLabel(m);
 
 /* ── Card ─────────────────────────────────────────────────────────────── */
 
-export function MatchLineups({ lineups, home, away, score, matchweek }: Props) {
+export function MatchLineups({ lineups, home, away, score, matchweek, initialPick }: Props) {
   const [hov, setHov] = useState<Active | null>(null);
-  const [sel, setSel] = useState<Active | null>(null);
+  // The pick as a click on it makes it: a substitute is lit through the
+  // player he replaced, exactly as his row in the subs list does.
+  const [sel, setSel] = useState<Active | null>(() => {
+    if (!initialPick) return null;
+    const squad = initialPick.side === "home" ? lineups.home : lineups.away;
+    const p = squad?.players.find((x) => x.player_id_ws === initialPick.playerId);
+    if (!p || !squad) return null;
+    if (p.sub_on) {
+      const replaced = squad.players.find((x) => x.sub_off && x.name === p.sub_on!.for);
+      return { side: initialPick.side, id: replaced?.player_id_ws ?? p.player_id_ws, sub: p };
+    }
+    return { side: initialPick.side, id: p.player_id_ws };
+  });
   const act = hov ?? sel;
   const sideOf = (k: SideKey) => (k === "home" ? home : away);
 

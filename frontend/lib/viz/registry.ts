@@ -10,6 +10,9 @@ import { ATTACK_METRICS, ATTACK_ROUTES, loadMatchAttackRoutes, type AttackRoutes
 import { DOMINANCE_ZONES, ZONE_FILTERS, ZONE_VIEWS, loadMatchZoneDominance, type ZoneDominanceData } from "./match-zone-dominance";
 import { MATCH_SHOT_DOT_SIZES, MATCH_SHOT_OUTCOMES, MATCH_SHOT_TEAMS, loadMatchShotMap, type MatchShotMapData } from "./match-shot-map";
 import { SCATTER_PRESETS, SCATTER_STATS, SCATTER_TEAMS, loadMatchPlayerScatter, type ScatterData } from "./match-player-scatter";
+import { KEY_EVENT_FILTERS, loadMatchKeyEvents, type KeyEventsData } from "./match-key-events";
+import { loadMatchLineups, type LineupsData } from "./match-lineups";
+import { STATS_ROWS, loadMatchExpectedGoals, loadMatchHeader, loadMatchMomentum, loadMatchStats, type ExpectedGoalsData, type HeaderData, type MomentumData, type StatsData } from "./match-static";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -340,6 +343,59 @@ const matchPlayerScatter: VizSpec<ScatterData> = {
   pagePath: (_slug, d) => `/match/${d.match.slug}`,
 };
 
+const matchKeyEvents: VizSpec<KeyEventsData> = {
+  id: "match-key-events",
+  entity: "match",
+  title: "Match key events",
+  description: "Every goal, card and substitution in a match, minute by minute, on one timeline for both sides.",
+  params: [{ name: "filter", description: "As the card's chips; only kinds that happened.", values: KEY_EVENT_FILTERS, default: "all" }],
+  load: (slug, p) => loadMatchKeyEvents(slug, { filter: p.filter }),
+  summarize: (d) => ({ text: `${d.context[0]}: ${d.summary.lines.join("; ")}.`, numbers: { events: d.summary.lines.length } }),
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+};
+
+const matchLineups: VizSpec<LineupsData> = {
+  id: "match-lineups",
+  entity: "match",
+  title: "Match lineups",
+  description: "Both starting XIs on one pitch in their formations, with goals, cards and substitutions marked, down to one player picked with his match.",
+  params: [
+    { name: "player", description: "Pick one player, as tapping him does: a starter, or a substitute who came on. By name (see /v1/options).", default: "none" },
+  ],
+  load: (slug, p) => loadMatchLineups(slug, { player: p.player }),
+  summarize: (d) => {
+    const s = d.summary;
+    return {
+      text: `${d.context[0]}: lineups, ${s.formations.home ?? "?"} against ${s.formations.away ?? "?"}.${s.picked ? ` Picked: ${s.picked.name} (${s.picked.team}), ${s.picked.detail.join(", ")}.` : ""}`,
+      numbers: {},
+    };
+  },
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+};
+
+const plain = <T extends { summary: { text: string }; match: { slug: string } }>(
+  id: string, title: string, description: string, load: VizSpec<T>["load"], params: VizParamDoc[] = [],
+): VizSpec<T> => ({
+  id, entity: "match", title, description, params, load,
+  summarize: (d) => ({ text: d.summary.text, numbers: {} }),
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+});
+const matchHeader = plain<HeaderData>("match-header", "Match header", "The match's score header: both teams, the score, the scorers, kickoff and venue.", (slug) => loadMatchHeader(slug));
+const matchExpectedGoals = plain<ExpectedGoalsData>("match-expected-goals", "Match expected goals", "Both sides' xG, goals against xG, and the quality of their chances.", (slug) => loadMatchExpectedGoals(slug));
+const matchMomentum = plain<MomentumData>(
+  "match-momentum",
+  "Match momentum",
+  "The match's momentum as a territory tide, minute by minute, with the goals marked. The embed plays; the image is the whole match at rest.",
+  (slug) => loadMatchMomentum(slug),
+);
+const matchStats = plain<StatsData>(
+  "match-stats",
+  "Match team stats",
+  "Both teams' stats side by side as bars: possession, shots, passes and more.",
+  (slug, p) => loadMatchStats(slug, { rows: p.rows }),
+  [{ name: "rows", description: "summary is the Summary tab's six stats, all the Stats tab's full set.", values: STATS_ROWS, default: "all" }],
+);
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -351,6 +407,12 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [matchZoneDominance.id]: matchZoneDominance,
   [matchShotMap.id]: matchShotMap,
   [matchPlayerScatter.id]: matchPlayerScatter,
+  [matchKeyEvents.id]: matchKeyEvents,
+  [matchLineups.id]: matchLineups,
+  [matchHeader.id]: matchHeader,
+  [matchExpectedGoals.id]: matchExpectedGoals,
+  [matchMomentum.id]: matchMomentum,
+  [matchStats.id]: matchStats,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

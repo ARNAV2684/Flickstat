@@ -73,6 +73,31 @@ const EXAMPLES = {
     img: "match-shot-map",
     alt: "Every shot in Manchester City 3-3 Chelsea, with Erling Haaland's 52nd-minute goal picked: 0.37 xG, open play, left foot",
   },
+  "match-player-scatter": {
+    slug: "manchester-city-vs-chelsea-2026-12-12",
+    q: "preset=ball-carrying&player=elliot-anderson",
+    say: "Who drove the ball forward for City and Chelsea, with Anderson picked",
+    img: "match-player-scatter",
+    alt: "Every player in Manchester City 3-3 Chelsea on dribbles against progressive passes, with Elliot Anderson picked",
+  },
+  "match-key-events": {
+    slug: "manchester-city-vs-chelsea-2026-12-12",
+    q: "filter=goals",
+    say: "The goals in City 3-3 Chelsea",
+    img: "match-key-events",
+    alt: "The goals in Manchester City 3-3 Chelsea on one timeline",
+  },
+  "match-lineups": {
+    slug: "manchester-city-vs-chelsea-2026-12-12",
+    q: "player=iliman-ndiaye",
+    say: "City and Chelsea's lineups, with Ndiaye picked",
+    img: "match-lineups",
+    alt: "Both lineups in Manchester City 3-3 Chelsea, with Iliman Ndiaye picked: on at 45 minutes for Antoine Semenyo, scored at 61",
+  },
+  "match-header": { slug: "manchester-city-vs-chelsea-2026-12-12", q: "", say: "The City v Chelsea score header", img: "match-header", alt: "The score header of Manchester City 3-3 Chelsea" },
+  "match-expected-goals": { slug: "manchester-city-vs-chelsea-2026-12-12", q: "", say: "Expected goals in City v Chelsea", img: "match-expected-goals", alt: "Expected goals in Manchester City 3-3 Chelsea: 3.63 to 1.53" },
+  "match-momentum": { slug: "manchester-city-vs-chelsea-2026-12-12", q: "", say: "The momentum of City v Chelsea", img: "match-momentum", alt: "The momentum of Manchester City 3-3 Chelsea at full time, with the goals marked" },
+  "match-stats": { slug: "manchester-city-vs-chelsea-2026-12-12", q: "rows=summary", say: "City v Chelsea's key stats", img: "match-stats", alt: "Key team stats for Manchester City 3-3 Chelsea" },
   "player-shot-map": {
     q: "match=manchester-city-vs-fulham-2026-11-21&shot=bsd_1282",
     say: "Anderson's goal against Fulham",
@@ -109,10 +134,10 @@ const cardSection = (c) => {
   <div class="wrap">
     <h2>${esc(c.title)}</h2>
     <p class="lede">${esc(c.description)}</p>
-    ${ex ? `<p class="ask">Ask for it: <q>${esc(ex.say)}</q></p>${code(`${API}/v1/${c.id}/${slugOf(c.id)}.png?${ex.q}`, "image request")}` : ""}
+    ${ex ? `<p class="ask">Ask for it: <q>${esc(ex.say)}</q></p>${code(`${API}/v1/${c.id}/${slugOf(c.id)}.png${ex.q ? `?${ex.q}` : ""}`, "image request")}` : ""}
     <div class="${shotsClass}">${img}${extra}</div>
     <h3>Filters</h3>
-    <p class="dim">Exactly the card's own controls on flickstat.com, with its values. Values that depend on the data (his matches, the zones he has) are listed by <code>/v1/options/${esc(c.id)}/{slug}</code>.</p>
+    <p class="dim">${c.filters.length ? "Exactly" : "This card has none:"} the card's own controls on flickstat.com${c.filters.length ? ", with its values" : ""}. Values that depend on the data (his matches, the zones he has) are listed by <code>/v1/options/${esc(c.id)}/{slug}</code>.</p>
     <table class="stack"><thead><tr><th>Filter</th><th>Values</th><th>Default</th><th>What it does</th></tr></thead><tbody>${rows}</tbody></table>
     <h3>Endpoints</h3>
     <ul class="eps">

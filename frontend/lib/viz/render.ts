@@ -86,7 +86,14 @@ export async function renderEmbedPng(embedUrl: string, size: RenderSize): Promis
     const ua = (await browser.userAgent()).replace("HeadlessChrome", "Chrome");
     await page.setUserAgent(ua);
     await page.setExtraHTTPHeaders({ "accept-language": "en-GB,en;q=0.9" });
-    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
+    // Reduced motion: an image is one still frame, and the cards honour this
+    // by painting their settled state (Momentum paints the finished match
+    // instead of playing from kick-off). The animation wait below stays as a
+    // net for anything that still moves.
+    await page.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "dark" },
+      { name: "prefers-reduced-motion", value: "reduce" },
+    ]);
     // Tall viewport: every image is on screen, so none waits on lazy loading.
     await page.setViewport({ width, height: 2400, deviceScaleFactor: dpr });
 

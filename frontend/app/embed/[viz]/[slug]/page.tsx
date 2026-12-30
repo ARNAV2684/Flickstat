@@ -10,6 +10,12 @@ import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
 import { MatchZoneDominance } from "@/components/match/match-zone-dominance";
 import { ShotMap as MatchShotMap } from "@/components/match/shot-map";
 import { PlayerScatter as MatchPlayerScatter } from "@/components/match/player-scatter";
+import { MatchKeyEvents } from "@/components/match/match-key-events";
+import { MatchLineups } from "@/components/match/match-lineups";
+import { MatchHeader } from "@/components/match/match-header";
+import { MatchExpectedGoals } from "@/components/match/match-expected-goals";
+import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
+import { StatBars } from "@/components/match/stat-bars";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -22,6 +28,9 @@ import type { AttackRoutesData } from "@/lib/viz/match-attack-routes";
 import type { ZoneDominanceData } from "@/lib/viz/match-zone-dominance";
 import type { MatchShotMapData } from "@/lib/viz/match-shot-map";
 import type { ScatterData } from "@/lib/viz/match-player-scatter";
+import type { KeyEventsData } from "@/lib/viz/match-key-events";
+import type { LineupsData } from "@/lib/viz/match-lineups";
+import type { ExpectedGoalsData, HeaderData, MomentumData, StatsData } from "@/lib/viz/match-static";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -122,6 +131,18 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <MatchShotMap {...(data as MatchShotMapData).props} />;
     case "match-player-scatter":
       return <MatchPlayerScatter {...(data as ScatterData).props} />;
+    case "match-key-events":
+      return <MatchKeyEvents {...(data as KeyEventsData).props} />;
+    case "match-lineups":
+      return <MatchLineups {...(data as LineupsData).props} />;
+    case "match-header":
+      return <MatchHeader {...(data as HeaderData).props} />;
+    case "match-expected-goals":
+      return <MatchExpectedGoals {...(data as ExpectedGoalsData).props} />;
+    case "match-momentum":
+      return <MatchMomentumTide {...(data as MomentumData).props} />;
+    case "match-stats":
+      return <StatBars {...(data as StatsData).props} />;
     default:
       return null;
   }
