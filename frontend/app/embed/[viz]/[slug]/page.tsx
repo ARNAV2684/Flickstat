@@ -19,6 +19,7 @@ import { StatBars } from "@/components/match/stat-bars";
 import { TeamPressingZones } from "@/components/team/team-pressing-zones";
 import { TeamPressingBoard } from "@/components/team/team-pressing-board";
 import { TeamFoulBoard } from "@/components/team/team-foul-board";
+import { PassNetwork as TeamPassNetwork } from "@/components/team/pass-network";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -36,6 +37,7 @@ import type { LineupsData } from "@/lib/viz/match-lineups";
 import type { ExpectedGoalsData, HeaderData, MomentumData, StatsData } from "@/lib/viz/match-static";
 import type { PressingZonesData } from "@/lib/viz/team-pressing-zones";
 import type { FoulBoardData, PressingBoardData } from "@/lib/viz/team-boards";
+import type { TeamPassNetworkData } from "@/lib/viz/team-pass-network";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -154,6 +156,8 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <TeamPressingBoard {...(data as PressingBoardData).props} />;
     case "team-foul-board":
       return <TeamFoulBoard {...(data as FoulBoardData).props} />;
+    case "team-pass-network":
+      return <TeamPassNetwork {...(data as TeamPassNetworkData).props} />;
     default:
       return null;
   }

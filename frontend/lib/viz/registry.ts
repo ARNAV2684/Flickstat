@@ -16,6 +16,7 @@ import { KEY_EVENT_FILTERS, loadMatchKeyEvents, type KeyEventsData } from "./mat
 import { loadMatchLineups, type LineupsData } from "./match-lineups";
 import { PRESSING_MODES, PRESSING_THIRDS, PRESSING_TYPES, loadTeamPressingZones, type PressingZonesData } from "./team-pressing-zones";
 import { seasonParamDoc } from "./team-common";
+import { NETWORK_DIRECTIONS, loadTeamPassNetwork, type TeamPassNetworkData } from "./team-pass-network";
 import { FOUL_QUADRANTS, PRESSING_METRICS, loadTeamFoulBoard, loadTeamPressingBoard, type FoulBoardData, type PressingBoardData } from "./team-boards";
 import { STATS_ROWS, loadMatchExpectedGoals, loadMatchHeader, loadMatchMomentum, loadMatchStats, type ExpectedGoalsData, type HeaderData, type MomentumData, type StatsData } from "./match-static";
 
@@ -474,6 +475,32 @@ const teamFoulBoard: VizSpec<FoulBoardData> = {
   pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
 };
 
+const teamPassNetwork: VizSpec<TeamPassNetworkData> = {
+  id: "team-pass-network",
+  entity: "team",
+  title: "Team pass network",
+  description: "A club's passing over a season: each player at his average position, a line for every pair that passed to each other, with a ledger of the strongest pairs, or one player's partners given and received.",
+  params: [
+    seasonParamDoc,
+    { name: "min_passes", description: "The card's Min passes steps: all, or the round numbers it takes from this network's strongest pair (see /v1/options; they differ per club and season).", default: "all" },
+    { name: "direction", description: "Which way a link is read, as the card's toggle.", values: NETWORK_DIRECTIONS, default: "both" },
+    { name: "player", description: "Focus one player, as tapping him does. By name (see /v1/options).", default: "none" },
+  ],
+  load: (slug, p) => loadTeamPassNetwork(slug, { season: p.season, min_passes: p.min_passes, direction: p.direction, player: p.player }),
+  summarize: (d) => {
+    const s = d.summary;
+    return {
+      text:
+        `${d.context.join(", ")}: pass network.` +
+        (s.focus
+          ? ` ${s.focus.player}'s partners: ${s.focus.partners.map((p) => `${p.name} (${p.given} given, ${p.received} received)`).join(", ")}.`
+          : ` Strongest pairs: ${s.topPairs.map((p) => `${p.pair} ${p.passes}`).join("; ")}.`),
+      numbers: {},
+    };
+  },
+  pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -494,6 +521,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [teamPressingZones.id]: teamPressingZones,
   [teamPressingBoard.id]: teamPressingBoard,
   [teamFoulBoard.id]: teamFoulBoard,
+  [teamPassNetwork.id]: teamPassNetwork,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

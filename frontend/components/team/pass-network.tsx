@@ -25,6 +25,9 @@ interface Props {
   teamColour: string | null;
   /** Header competition + season line. Defaults to EPL; WC passes "World Cup 2026". */
   competitionLabel?: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. */
+  initial?: { focusId?: string | null; dir?: Direction; thrIdx?: number };
 }
 
 /**
@@ -278,6 +281,7 @@ export function PassNetwork({
   teamName,
   teamColour,
   competitionLabel = "2025/26 · Premier League",
+  initial,
 }: Props) {
   // Marks take the team colour, held inside the band that reads on both the
   // dark and the light card. Text needs more contrast than a bar does, so
@@ -285,9 +289,9 @@ export function PassNetwork({
   const colour = lightenIfVisible(teamColour ?? "#DA291C");
   const givenText = `color-mix(in srgb, ${colour} 65%, rgb(var(--fs-ink-rgb)))`;
 
-  const [focusId, setFocusId] = useState<string | null>(null);
-  const [dir, setDir] = useState<Direction>("both");
-  const [thrIdx, setThrIdx] = useState(0);
+  const [focusId, setFocusId] = useState<string | null>(initial?.focusId ?? null);
+  const [dir, setDir] = useState<Direction>(initial?.dir ?? "both");
+  const [thrIdx, setThrIdx] = useState(initial?.thrIdx ?? 0);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = useState(DEFAULT_BOX_W);
