@@ -17,6 +17,7 @@ import { loadMatchLineups, type LineupsData } from "./match-lineups";
 import { PRESSING_MODES, PRESSING_THIRDS, PRESSING_TYPES, loadTeamPressingZones, type PressingZonesData } from "./team-pressing-zones";
 import { seasonParamDoc } from "./team-common";
 import { NETWORK_DIRECTIONS, loadTeamPassNetwork, type TeamPassNetworkData } from "./team-pass-network";
+import { CHANCE_LANES, CHANCE_TYPES, CHANCE_VIEWS, CHANCE_ZONES, loadTeamChanceCreation, type ChanceCreationData } from "./team-chance-creation";
 import { FOUL_QUADRANTS, PRESSING_METRICS, loadTeamFoulBoard, loadTeamPressingBoard, type FoulBoardData, type PressingBoardData } from "./team-boards";
 import { STATS_ROWS, loadMatchExpectedGoals, loadMatchHeader, loadMatchMomentum, loadMatchStats, type ExpectedGoalsData, type HeaderData, type MomentumData, type StatsData } from "./match-static";
 
@@ -501,6 +502,32 @@ const teamPassNetwork: VizSpec<TeamPassNetworkData> = {
   pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
 };
 
+const teamChanceCreation: VizSpec<ChanceCreationData> = {
+  id: "team-chance-creation",
+  entity: "team",
+  title: "Team chance creation",
+  description: "Where a club's chances are made over a season: every key pass by where it was played, open play or set piece, by channel and creator, down to one key pass with the shot it made.",
+  params: [
+    seasonParamDoc,
+    { name: "type", description: "As the card's chips: all, open (open play), set (set pieces).", values: CHANCE_TYPES, default: "all" },
+    { name: "view", description: "zones (the grid heat) or dots (every key pass).", values: CHANCE_VIEWS, default: "zones" },
+    { name: "lane", description: "As the card's channel bars.", values: CHANCE_LANES, default: "none" },
+    { name: "zone", description: "One grid cell, as tapping it does. Only cells with chances (see /v1/options).", values: CHANCE_ZONES, default: "none" },
+    { name: "creator", description: "One creator, as tapping him in the list does. By name (see /v1/options).", default: "none" },
+    { name: "chance", description: "ONE key pass, as tapping it in the dots view does: <match slug>/<minute>/<creator> (see /v1/options). Opens the dots view.", default: "none" },
+  ],
+  load: (slug, p) =>
+    loadTeamChanceCreation(slug, { season: p.season, type: p.type, view: p.view, lane: p.lane, zone: p.zone, creator: p.creator, chance: p.chance }),
+  summarize: (d) => {
+    const s = d.summary;
+    return {
+      text: `${d.context.join(", ")}: ${s.chances} chances (of ${s.ofSeason} this season), ${s.goals} goals, ${s.xg} xG.${s.picked ? ` Picked: ${s.picked}.` : ""}`,
+      numbers: { chances: s.chances, goals: s.goals, xg: s.xg },
+    };
+  },
+  pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -522,6 +549,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [teamPressingBoard.id]: teamPressingBoard,
   [teamFoulBoard.id]: teamFoulBoard,
   [teamPassNetwork.id]: teamPassNetwork,
+  [teamChanceCreation.id]: teamChanceCreation,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

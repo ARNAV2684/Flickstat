@@ -34,6 +34,10 @@ interface Props {
   teamColour: string;
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. `picked` is an index
+   *  into data.chances. */
+  initial?: { type?: ChanceType; view?: ChanceView; lane?: number | null; zone?: string | null; creator?: number | null; picked?: number | null };
 }
 
 /**
@@ -59,13 +63,17 @@ export function TeamChanceCreation({
   teamColour,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [type, setType] = useState<ChanceType>("all");
-  const [view, setView] = useState<ChanceView>("zones");
-  const [lane, setLane] = useState<number | null>(null);
-  const [zone, setZone] = useState<string | null>(null);
-  const [creator, setCreator] = useState<number | null>(null);
-  const [picked, setPicked] = useState<Chance | null>(null);
+  const [type, setType] = useState<ChanceType>(initial?.type ?? "all");
+  const [view, setView] = useState<ChanceView>(initial?.view ?? "zones");
+  const [lane, setLane] = useState<number | null>(initial?.lane ?? null);
+  const [zone, setZone] = useState<string | null>(initial?.zone ?? null);
+  const [creator, setCreator] = useState<number | null>(initial?.creator ?? null);
+  // The card's own chance object, so its by-reference checks hold.
+  const [picked, setPicked] = useState<Chance | null>(
+    () => (initial?.picked != null ? data.chances[initial.picked] ?? null : null),
+  );
 
   const filters: Filters = useMemo(
     () => ({ type, lane, zone, creator }),
