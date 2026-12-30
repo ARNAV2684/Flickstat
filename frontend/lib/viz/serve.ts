@@ -3,6 +3,11 @@ import "server-only";
 import { RENDER_SIZES, SITE_ORIGIN, type RenderSize, type VizResult } from "./common";
 import { cleanParams, getViz, vizLinks, type VizSpec, type VizSummary } from "./registry";
 import { readCachedRender, renderEmbedPng, renderKey, writeCachedRender } from "./render";
+import { signImage } from "./sign";
+
+/** The longest filter value any card takes (a chance id: match slug, minute
+ *  and creator slug). Anything longer is refused before it reaches a loader. */
+const MAX_PARAM_LENGTH = 160;
 
 /* What the JSON API and the MCP tools both do with a card request. */
 
@@ -32,11 +37,17 @@ export async function loadViz(
 ): Promise<VizResult<LoadedViz>> {
   const spec = getViz(vizId);
   if (!spec) return { ok: false, status: 404, error: `No card "${vizId}". See /v1/catalog.` };
+  if (slug.length > 120) return { ok: false, status: 400, error: "That slug is too long." };
   const params = cleanParams(spec, raw);
+  const long = Object.keys(params).find((k) => params[k].length > MAX_PARAM_LENGTH);
+  if (long) return { ok: false, status: 400, param: long, error: `${long} is too long.` };
   const result = await spec.load(slug, params);
   if (!result.ok) return result;
   const data = result.data as LoadedViz["data"];
   const links = vizLinks(spec, slug, params, spec.pagePath(slug, data));
+  // A link that opens this one image without the caller's key (sign.ts).
+  const sig = signImage(spec.id, slug, params);
+  links.image_url += `${links.image_url.includes("?") ? "&" : "?"}sig=${sig}`;
   return {
     ok: true,
     data: {

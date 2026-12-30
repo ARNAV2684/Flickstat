@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { renderBypassToken } from "./sign";
 import { existsSync } from "node:fs";
 import puppeteer, { type Browser } from "puppeteer-core";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -86,6 +87,23 @@ export async function renderEmbedPng(embedUrl: string, size: RenderSize): Promis
     const ua = (await browser.userAgent()).replace("HeadlessChrome", "Chrome");
     await page.setUserAgent(ua);
     await page.setExtraHTTPHeaders({ "accept-language": "en-GB,en;q=0.9" });
+    // The firewall challenges headless browsers on www, the renderer
+    // included. It lets a request past on /embed when it carries the bypass
+    // secret, so the renderer adds it, but ONLY to requests for our own
+    // origin: the page also loads crests from other hosts, and a header set
+    // with setExtraHTTPHeaders would go to them too.
+    const bypass = renderBypassToken();
+    if (bypass) {
+      const ours = new URL(embedUrl).origin;
+      await page.setRequestInterception(true);
+      page.on("request", (req) => {
+        if (req.isInterceptResolutionHandled()) return;
+        const headers = new URL(req.url()).origin === ours
+          ? { ...req.headers(), "x-flickstat-render": bypass }
+          : req.headers();
+        void req.continue({ headers });
+      });
+    }
     // Reduced motion: an image is one still frame, and the cards honour this
     // by painting their settled state (Momentum paints the finished match
     // instead of playing from kick-off). The animation wait below stays as a

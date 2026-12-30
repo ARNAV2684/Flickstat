@@ -278,7 +278,8 @@ ${cards.map(cardSection).join("")}
   <div class="wrap">
     <h2>Limits and errors</h2>
     <ul class="rules">
-      <li><b>500 calls a day per account</b>, across every key and surface. It resets at midnight UTC.</li>
+      <li><b>${catalog.daily_limit} calls a day per account</b>, across every key and surface. It resets at midnight UTC.</li>
+      <li><b>Your key goes in the <code>Authorization</code> header only.</b> The <code>image_url</code> a card returns is signed instead: it opens that one image with no key, so it is safe to paste into a post. Change a filter and it stops working.</li>
       <li><b>Images and numbers, not raw data.</b> Results carry the card and the figures it prints. Event listings are capped at 200 and need a match or zone.</li>
       <li><b>Every value is checked against the data.</b> A filter the card would not offer is refused, with the values it does offer.</li>
       <li><b>Image sizes:</b> ${catalog.image_sizes.map((s) => `<code>${esc(s)}</code>`).join(" ")}. Images are cached until the next data update.</li>

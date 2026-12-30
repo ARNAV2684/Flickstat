@@ -252,18 +252,31 @@ Rules every card follows (reviewed 2026-12-30):
   results carry the card's own stat line and links. Single-event listings
   (options) give minute, type, outcome, receiver and coarse zone names,
   capped at 200 per call and only for a match or a zone, never a season.
-- **One daily limit per account** (500 calls), summed over every key the
-  account has had (0177), so regenerating a key gains nothing. At most 10
+- **One daily limit per account** (100 calls; a paid tier can raise it),
+  summed over every key the account has had (0177), so regenerating a key
+  gains nothing. Calls from one account are counted one at a time under a
+  lock (0179), so a parallel burst cannot overshoot it. At most 10
   new keys a day per account; anonymous accounts get none.
 - **Keys** are stored as SHA-256 only; a key is shown once. Every call is
   checked and counted in one round trip (`use_api_key`).
-- **Nothing is shared-cached past the key check**: images are
-  `Cache-Control: private`, JSON is `no-store`.
+- **Keys travel in the `Authorization` header only**, never a query
+  string, which would leak into logs, history and pasted links.
+- **Image links are signed, not keyed** (`lib/viz/sign.ts`): an HMAC over
+  the card, entity and filters opens that one image with no key. Changing
+  any filter breaks it; it works on no other endpoint.
+- **Nothing keyed is shared-cached**: keyed images are
+  `Cache-Control: private`, JSON is `no-store`. A signed image can only
+  ever be that image, so it may be CDN-cached.
+- **Filter values are capped** at 160 characters and slugs at 120.
 - **Every value is validated against the data** before anything runs; a
   slug must be a real player; the renderer only ever loads our own embed
   page (the origin is fixed in production, the path escaped).
 - **Rendering is bounded**: at most 3 pages at once per server instance,
   the Storage cache absorbs repeats, and the account limit caps the total.
+- **The renderer gets past Bot Protection with a secret header**
+  (`x-flickstat-render`, from `VIZ_RENDER_BYPASS_SECRET`), sent only to our
+  own origin, never to the crest hosts the page also loads. The firewall
+  bypass rule must match that header AND the `/embed/` path.
 - **The embed page stays behind Bot Protection.** It carries the full
   season of events the interactive card needs, the same as the player page
   does, so it gets the player page's protection. If the challenge breaks

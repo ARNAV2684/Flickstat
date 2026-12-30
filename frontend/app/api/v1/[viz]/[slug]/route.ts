@@ -1,5 +1,7 @@
 import { checkKey, keyFromRequest } from "@/lib/viz/keys";
 import { jsonError, loadViz, parseSize, renderOrigin, vizPng } from "@/lib/viz/serve";
+import { cleanParams, getViz } from "@/lib/viz/registry";
+import { verifyImage } from "@/lib/viz/sign";
 
 /* ═══════════════════════════════════════════════════════════
    GET /v1/{viz}/{slug}         the card's summary + links (JSON)
@@ -7,6 +9,10 @@ import { jsonError, loadViz, parseSize, renderOrigin, vizPng } from "@/lib/viz/s
 
    Served at api.flickstat.com/v1/... (proxy.ts rewrites it here). The
    query string is the card's own filters; ?size=wide|portrait for images.
+
+   The key goes in the Authorization header. An image link from the API
+   carries &sig= instead: it opens that one image, with exactly those
+   filters, without a key (lib/viz/sign.ts).
    ═══════════════════════════════════════════════════════════ */
 
 export const maxDuration = 60;
@@ -17,8 +23,14 @@ export async function GET(request: Request, ctx: { params: Promise<{ viz: string
   const slug = wantsPng ? rawSlug.slice(0, -4) : rawSlug;
   const sp = new URL(request.url).searchParams;
 
-  const auth = await checkKey(keyFromRequest(request), wantsPng ? "image" : "api", viz);
-  if (!auth.ok) return jsonError(auth);
+  // A signed image link is a capability for one image: no key, not counted.
+  const spec = getViz(viz);
+  const signed =
+    wantsPng && !!spec && verifyImage(viz, slug, cleanParams(spec, sp), sp.get("sig"));
+  if (!signed) {
+    const auth = await checkKey(keyFromRequest(request), wantsPng ? "image" : "api", viz);
+    if (!auth.ok) return jsonError(auth);
+  }
 
   const loaded = await loadViz(viz, slug, sp);
   if (!loaded.ok) return jsonError(loaded);
@@ -33,9 +45,11 @@ export async function GET(request: Request, ctx: { params: Promise<{ viz: string
       headers: {
         "Content-Type": "image/png",
         "Content-Disposition": `inline; filename="flickstat-${viz}-${slug}.png"`,
-        // private: the browser may keep it, no shared cache may. A CDN copy
-        // would be served to the next request without its key being checked.
-        "Cache-Control": "private, max-age=3600",
+        // A keyed request: private, the browser may keep it but no shared
+        // cache may, or the next request would get it without a key check.
+        // A signed link can only ever be this image, so a CDN may hold it,
+        // which also absorbs a link shared widely.
+        "Cache-Control": signed ? "public, max-age=3600, s-maxage=86400" : "private, max-age=3600",
         "X-Flickstat-Render": cached ? "cache" : "fresh",
       },
     });

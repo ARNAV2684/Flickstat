@@ -9,9 +9,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
    the key is shown once, when it is made.
    ═══════════════════════════════════════════════════════════ */
 
-/** Calls per key per day, across every surface. Generous for a creator,
- *  a ceiling for a script. */
-export const DAILY_LIMIT = 500;
+/** Calls per account per day, across every key and surface. Enough for a
+ *  creator's day; a paid tier can raise it later. */
+export const DAILY_LIMIT = 100;
 
 export type Surface = "api" | "image" | "mcp";
 
@@ -26,14 +26,12 @@ export function generateKey(): { key: string; hash: string; prefix: string } {
   return { key, hash: hashKey(key), prefix: key.slice(0, 7) };
 }
 
-/** The key a request carries: `Authorization: Bearer fs_...`, or `?key=`
- *  for a plain image link. */
+/** The key a request carries: `Authorization: Bearer fs_...` only. A key
+ *  in a query string ends up in logs, browser history and pasted links, so
+ *  it is not accepted; image links are signed instead (sign.ts). */
 export function keyFromRequest(request: Request): string | null {
   const auth = request.headers.get("authorization");
-  const bearer = auth?.match(/^Bearer\s+(fs_[A-Za-z0-9_-]+)$/i)?.[1];
-  if (bearer) return bearer;
-  const q = new URL(request.url).searchParams.get("key");
-  return q?.startsWith("fs_") ? q : null;
+  return auth?.match(/^Bearer\s+(fs_[A-Za-z0-9_-]{20,80})$/i)?.[1] ?? null;
 }
 
 export type KeyCheck =

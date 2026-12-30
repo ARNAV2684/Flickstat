@@ -1,5 +1,6 @@
 import { VIZ_REGISTRY } from "@/lib/viz/registry";
 import { RENDER_SIZES } from "@/lib/viz/common";
+import { DAILY_LIMIT } from "@/lib/viz/keys";
 
 /* GET /v1/catalog: every card the API serves, with its filters. Generated
    from the registry, so it cannot drift from what the endpoints accept.
@@ -22,7 +23,8 @@ export function GET() {
         },
       })),
       image_sizes: Object.keys(RENDER_SIZES),
-      auth: "Authorization: Bearer <key>, or ?key=<key>. Get a key at https://www.flickstat.com/account.",
+      auth: "Authorization: Bearer <key>. Get a key at https://www.flickstat.com/account. The image_url a card returns is signed: it opens that one image with no key, so it is safe to paste anywhere.",
+      daily_limit: DAILY_LIMIT,
     },
     { headers: { "Cache-Control": "public, max-age=300" } },
   );
