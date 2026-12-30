@@ -6,6 +6,7 @@ import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type P
 import { DEFENSIVE_OUTCOMES, DEFENSIVE_TYPES, loadPlayerDefensiveMap, type PlayerDefensiveMapData } from "./player-defensive-map";
 import { SHOT_DOT_SIZES, SHOT_FILTERS, SHOT_OUTCOMES, SHOT_ZONES, loadPlayerShotMap, type PlayerShotMapData } from "./player-shot-map";
 import { loadMatchPassNetwork, type PassNetworkData } from "./match-pass-network";
+import { ATTACK_METRICS, ATTACK_ROUTES, loadMatchAttackRoutes, type AttackRoutesData } from "./match-attack-routes";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -236,6 +237,29 @@ const matchPassNetwork: VizSpec<PassNetworkData> = {
   pagePath: (_slug, d) => `/match/${d.match.slug}`,
 };
 
+const matchAttackRoutes: VizSpec<AttackRoutesData> = {
+  id: "match-attack-routes",
+  entity: "match",
+  title: "How they attacked",
+  description:
+    "Where each side's attacks came from in a match: down the left, the centre or the right into the final third, or the ball won up there, by attacks, shots or xG, each set against the side's season so far.",
+  params: [
+    { name: "metric", description: "As the card's metric chips.", values: ATTACK_METRICS, default: "attacks" },
+    { name: "side", description: "Which side: the phone layout's tabs; on the wide card, the side a route spotlight applies to.", values: ["home", "away"], default: "home" },
+    { name: "route", description: "Spotlight one route on that side, as tapping it does.", values: ATTACK_ROUTES, default: "none" },
+  ],
+  load: (slug, p) => loadMatchAttackRoutes(slug, { metric: p.metric, side: p.side, route: p.route }),
+  summarize: (d) => {
+    const s = d.summary;
+    const parts = Object.entries(s.byRoute).map(([k, v]) => `${k} ${v.attacks} attacks (${v.byPass} by pass, ${v.byCarry} by carry), ${v.shots} shots, ${v.xg} xG`);
+    return {
+      text: `${d.context[0]}: how ${s.side} attacked. ${parts.join("; ")}. Set pieces: ${s.setPieces.shots} shots, ${s.setPieces.xg} xG.${s.spotlight ? ` Spotlight: ${s.spotlight}.` : ""}`,
+      numbers: Object.fromEntries(Object.entries(s.byRoute).map(([k, v]) => [`${k}_${d.filters.metric}`, d.filters.metric === "xg" ? v.xg : v[d.filters.metric]])),
+    };
+  },
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -243,6 +267,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerDefensiveMap.id]: playerDefensiveMap,
   [playerShotMap.id]: playerShotMap,
   [matchPassNetwork.id]: matchPassNetwork,
+  [matchAttackRoutes.id]: matchAttackRoutes,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

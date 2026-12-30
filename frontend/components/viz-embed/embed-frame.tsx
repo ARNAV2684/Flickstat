@@ -34,12 +34,15 @@ interface EmbedFrameProps {
 
 export function EmbedFrame({ mode, context, pageUrl, minHeight, children }: EmbedFrameProps) {
   if (mode === "static") {
-    // The export layout, as Shareable builds it: the context line above the
-    // card, the wordmark bottom-left. data-shareable-capture lets a card hide
-    // its on-screen-only hints, exactly as it does in a saved image.
+    // The export layout: the context line above the card, as Shareable
+    // builds it, and the wordmark in its own strip below. Shareable lays the
+    // mark over the card's bottom-left corner, which collides with cards that
+    // keep a footnote there (How They Attacked); a strip of its own can never
+    // cover anything. data-shareable-capture lets a card hide its
+    // on-screen-only hints, exactly as it does in a saved image.
     return (
       <div data-embed-root="" className="bg-bg-primary p-6" style={minHeight ? { minHeight } : undefined}>
-        <div data-embed-capture="" data-shareable-capture="" className="relative">
+        <div data-embed-capture="" data-shareable-capture="">
           <div className="mb-2 flex flex-wrap items-center gap-1.5 text-eyebrow text-text-muted">
             {context.map((c, i) => (
               <span key={i} className="contents">
@@ -49,7 +52,7 @@ export function EmbedFrame({ mode, context, pageUrl, minHeight, children }: Embe
             ))}
           </div>
           {children}
-          <div className="pointer-events-none absolute bottom-5 left-5 z-10 flex items-center">
+          <div className="mt-3 flex items-center">
             <Wordmark />
           </div>
         </div>

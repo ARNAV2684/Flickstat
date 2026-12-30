@@ -6,6 +6,7 @@ import { PassMapFlow } from "@/components/player/pass-map-flow";
 import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
 import { ShotMapFull } from "@/components/player/shot-map-full";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
+import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -14,6 +15,7 @@ import type { PlayerPassMapData } from "@/lib/viz/player-pass-map";
 import type { PlayerDefensiveMapData } from "@/lib/viz/player-defensive-map";
 import type { PlayerShotMapData } from "@/lib/viz/player-shot-map";
 import type { PassNetworkData } from "@/lib/viz/match-pass-network";
+import type { AttackRoutesData } from "@/lib/viz/match-attack-routes";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -106,6 +108,8 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <ShotMapFull {...(data as PlayerShotMapData).props} />;
     case "match-pass-network":
       return <MatchPassNetwork {...(data as PassNetworkData).props} />;
+    case "match-attack-routes":
+      return <MatchAttackRoutes {...(data as AttackRoutesData).props} />;
     default:
       return null;
   }

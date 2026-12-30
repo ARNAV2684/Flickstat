@@ -94,10 +94,26 @@ export async function renderEmbedPng(embedUrl: string, size: RenderSize): Promis
     await page.waitForFunction(
       () =>
         document.documentElement.dataset.vizReady === "1" &&
-        [...document.images].every((i) => i.complete),
+        // Hidden images (the other layout's half of a card) are lazy and never
+        // load; they are not in the picture, so only shown ones count.
+        [...document.images].every((i) => i.complete || i.getClientRects().length === 0),
       { timeout: 20_000 },
     );
     await page.evaluate(() => document.fonts.ready);
+    // Cards animate in (bars grow, arrows draw). Wait for every finite CSS
+    // animation and transition to end, so the image is the settled card,
+    // not a frame from the middle; looping ones are left running.
+    await page.evaluate(async () => {
+      // Some cards start only once they scroll into view; let that land.
+      await new Promise((r) => setTimeout(r, 300));
+      const finite = document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity);
+      await Promise.race([
+        Promise.allSettled(finite.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 5000)),
+      ]);
+    });
 
     const root = await page.$("[data-embed-root]");
     if (!root) throw new Error("The embed rendered no card.");

@@ -52,6 +52,13 @@ const EXAMPLES = {
     alt: "Manchester City's pass network in their 3-3 draw with Chelsea, focused on Elliot Anderson and his partners",
     extra: { img: "match-pass-network-link", q: "link=marc-guehi,elliot-anderson", caption: "One pair picked: Guéhi and Anderson, 19 passes each way", wide: true },
   },
+  "match-attack-routes": {
+    slug: "manchester-city-vs-chelsea-2026-12-12",
+    q: "metric=xg&side=away&route=left",
+    say: "How City and Chelsea attacked, by xG, with Chelsea's left channel spotlighted",
+    img: "match-attack-routes",
+    alt: "How Manchester City and Chelsea attacked in their 3-3 draw, share of xG by route, Chelsea's left channel spotlighted",
+  },
   "player-shot-map": {
     q: "match=manchester-city-vs-fulham-2026-11-21&shot=bsd_1282",
     say: "Anderson's goal against Fulham",
