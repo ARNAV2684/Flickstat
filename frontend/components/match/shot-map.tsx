@@ -46,6 +46,19 @@ interface Props {
   homeColour: string;
   awayColour: string;
   lineups?: MatchLineupPlayer[] | null;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. */
+  initial?: MatchShotMapInitial;
+}
+
+/** The card's controls on first render, in the card's own terms. */
+export interface MatchShotMapInitial {
+  team?: "all" | Side;
+  /** A legend entry, pinned as tapping it does. */
+  kind?: Kind | null;
+  /** One shot, by its provider shot id. */
+  shotId?: string | null;
+  uniformSize?: boolean;
 }
 
 /**
@@ -92,12 +105,17 @@ const LEGEND_LABEL: Record<Kind, string> = {
   own: "Own goal",
 };
 
-export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lineups }: Props) {
-  const [team, setTeam] = useState<"all" | Side>("all");
-  const [pinnedKind, setPinnedKind] = useState<Kind | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+export function ShotMap({ shots, homeTeam, awayTeam, homeColour, awayColour, lineups, initial }: Props) {
+  const [team, setTeam] = useState<"all" | Side>(initial?.team ?? "all");
+  const [pinnedKind, setPinnedKind] = useState<Kind | null>(initial?.kind ?? null);
+  // Entry ids are positions in `shots`, so the shot id maps to its index.
+  const [selectedId, setSelectedId] = useState<number | null>(() => {
+    if (!initial?.shotId) return null;
+    const i = shots.findIndex((s) => s.shot_id === initial.shotId);
+    return i >= 0 ? i : null;
+  });
   /** Off = radius encodes xG (the default). On = every shot the same size. */
-  const [uniformSize, setUniformSize] = useState(false);
+  const [uniformSize, setUniformSize] = useState(initial?.uniformSize ?? false);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const listRef = useRef<HTMLDivElement>(null);

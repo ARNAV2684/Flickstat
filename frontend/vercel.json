@@ -11,6 +11,10 @@
         {
           "type": "header",
           "key": "authorization"
+        },
+        {
+          "type": "host",
+          "value": "api.flickstat.com"
         }
       ],
       "mitigate": {
@@ -30,6 +34,10 @@
         {
           "type": "header",
           "key": "authorization"
+        },
+        {
+          "type": "host",
+          "value": "api.flickstat.com"
         }
       ],
       "mitigate": {
@@ -49,6 +57,10 @@
         {
           "type": "header",
           "key": "authorization"
+        },
+        {
+          "type": "host",
+          "value": "api.flickstat.com"
         }
       ],
       "mitigate": {
@@ -70,6 +82,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|AdsBot-Google|Mediapartners-Google|APIs-Google|bingbot|BingPreview|msnbot|adidxbot|Applebot|YandexBot|facebookexternalhit|meta-externalagent|Twitterbot|Slackbot|WhatsApp|LinkedInBot|Discordbot|TelegramBot|redditbot|Pinterestbot|Embedly|GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User).*"
+        },
+        {
+          "type": "host",
+          "value": "api.flickstat.com"
         }
       ],
       "mitigate": {

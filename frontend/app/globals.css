@@ -1112,3 +1112,9 @@ body.has-custom-cursor * {
   .mp-dot { animation: none; opacity: 1; }
   .mp-thread { animation: none; stroke-dashoffset: 0; opacity: 0.9; }
 }
+
+/* Embeddable cards (/embed/*): the bottom nav is not rendered there
+   (ChromeGate), so <main> must not keep the room reserved for it. */
+main:has(> [data-embed-root]) {
+  padding-bottom: 0;
+}

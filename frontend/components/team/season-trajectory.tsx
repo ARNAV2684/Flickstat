@@ -38,6 +38,9 @@ interface Props {
   teamMatchNames: string[];
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it. `pinned` is a lens_team_id, `sel` a gameweek. */
+  initial?: { view?: ChartView; pinned?: string | null; sel?: number | null };
 }
 
 /**
@@ -70,18 +73,19 @@ export function SeasonTrajectory({
   teamMatchNames,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [view, setView] = useState<ChartView>("race");
+  const [view, setView] = useState<ChartView>(initial?.view ?? "race");
   /* HOVER AND PINNED ARE SEPARATE, and that is the whole fix for touch.
      With one piece of state driven by both mouseenter and click, a tap fired
      mouseenter (which browsers synthesise for touch), then the click saw the
      club already lit and toggled it straight back off, so nothing ever stayed
      highlighted on a phone. A tap now PINS a club until it is tapped again,
      and hover is only a desktop preview on top of that. */
-  const [pinned, setPinned] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(initial?.pinned ?? null);
   const [hoverTeam, setHoverTeam] = useState<string | null>(null);
   const team = hoverTeam ?? pinned;
-  const [sel, setSel] = useState<number | null>(null);
+  const [sel, setSel] = useState<number | null>(initial?.sel ?? null);
 
   const cards = useMemo(
     () => buildCards(points, upcoming, matchSlug),

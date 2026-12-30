@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountSettings } from "@/components/account/account-settings";
+import { ApiKeyCard } from "@/components/account/api-key-card";
 import { ClubCard } from "@/components/account/club-card";
 import { FavouritesEditor } from "@/components/account/favourites-editor";
 import { FplJourneySection } from "@/components/account/fpl-journey-section";
@@ -15,6 +16,7 @@ import { Skeleton, SkeletonCard } from "@/components/ui/skeleton";
 import { getProfile, getUser } from "@/lib/auth/dal";
 import { getLiveCompetitions } from "@/lib/queries/competitions";
 import { getFavouriteClub, getPickableTeams } from "@/lib/queries/favourites";
+import { getLiveKeyInfo } from "@/lib/viz/keys";
 
 export const metadata: Metadata = {
   title: "Your profile · FlickStat",
@@ -40,10 +42,11 @@ async function AccountContent() {
   const user = await getUser();
   if (!user) redirect("/login?next=/account");
 
-  const [profile, competitions, teams] = await Promise.all([
+  const [profile, competitions, teams, apiKey] = await Promise.all([
     getProfile(),
     getLiveCompetitions(),
     getPickableTeams(),
+    getLiveKeyInfo(user.id),
   ]);
 
   const competitionId = profile?.favourite_competition_id ?? null;
@@ -121,6 +124,9 @@ async function AccountContent() {
             username={profile?.username ?? null}
             hasFplTeam={managerId !== null}
           />
+          <div className="mt-8">
+            <ApiKeyCard prefix={apiKey?.prefix ?? null} createdAt={apiKey?.createdAt ?? null} />
+          </div>
         </div>
       </div>
     </div>

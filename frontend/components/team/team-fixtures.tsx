@@ -28,6 +28,9 @@ interface Props {
   teamMatchNames: string[];
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it. `open` is a lens_match_id whose row is expanded. */
+  initial?: { venue?: VenueFilter; view?: ViewFilter; open?: string | null };
 }
 
 /**
@@ -61,10 +64,11 @@ export function TeamFixtures({
   teamMatchNames,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [venue, setVenue] = useState<VenueFilter>("all");
-  const [view, setView] = useState<ViewFilter>("all");
-  const [open, setOpen] = useState<string | null>(null);
+  const [venue, setVenue] = useState<VenueFilter>(initial?.venue ?? "all");
+  const [view, setView] = useState<ViewFilter>(initial?.view ?? "all");
+  const [open, setOpen] = useState<string | null>(initial?.open ?? null);
 
   const rows = useMemo(
     () => buildRows(matches, teamMatchNames, details),

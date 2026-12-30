@@ -41,6 +41,23 @@ import {
 
 export type ZoneOutcome = "all" | "ok" | "fail";
 
+/** The card's controls as a caller wants them on first render: the same keys
+ *  and values as the card's own controls, nothing it cannot already show.
+ *  Used by the viz API and embeds (lib/viz); the site never passes it, so its
+ *  defaults are unchanged. The mobile card still forces zones on and the
+ *  outcome split off, exactly as it does for a reader. */
+export interface PassMapInitial {
+  filter?: PassFilter;
+  /** A key from matchOptions (`home|away|date`), or "all". */
+  match?: MatchSelection;
+  /** A zone index, 0..23: column + 6 * row, row 0 on the left touchline. */
+  zone?: number | null;
+  zoneOutcome?: ZoneOutcome;
+  zonesOn?: boolean;
+  /** One pass, by its WhoScored event id: picked, as a click on it does. */
+  passId?: string | null;
+}
+
 export interface PassMapModelInput {
   passes: PassEvent[];
   teamColour: string | null;
@@ -56,6 +73,7 @@ export interface PassMapModelInput {
    * machine rather than two.
    */
   variant: "desktop" | "mobile";
+  initial?: PassMapInitial;
 }
 
 /** What both cards take — the switcher hands them the same object. The model
@@ -72,16 +90,22 @@ export function usePassMapModel({
   competitionLabel = "2025/26 · Premier League",
   neutralVenue = false,
   variant,
+  initial,
 }: PassMapModelInput) {
   const isMobile = variant === "mobile";
 
-  const [filter, setFilter] = useState<PassFilter>("all");
-  const [matchSel, setMatchSel] = useState<MatchSelection>("all");
-  const [zone, setZone] = useState<number | null>(null);
+  const [filter, setFilter] = useState<PassFilter>(initial?.filter ?? "all");
+  const [matchSel, setMatchSel] = useState<MatchSelection>(initial?.match ?? "all");
+  const [zone, setZone] = useState<number | null>(initial?.zone ?? null);
   const [hoverZone, setHoverZone] = useState<number | null>(null);
-  const [sel, setSel] = useState<number | null>(null);
-  const [zoneOutcomeRaw, setZoneOutcome] = useState<ZoneOutcome>("all");
-  const [zonesOnRaw, setZonesOn] = useState(true);
+  // shape() ids are list positions, so the event id maps to its index.
+  const [sel, setSel] = useState<number | null>(() => {
+    if (!initial?.passId) return null;
+    const i = passes.findIndex((p) => p.event_id === initial.passId);
+    return i >= 0 ? i : null;
+  });
+  const [zoneOutcomeRaw, setZoneOutcome] = useState<ZoneOutcome>(initial?.zoneOutcome ?? "all");
+  const [zonesOnRaw, setZonesOn] = useState(initial?.zonesOn ?? true);
 
   const zonesOn = isMobile ? true : zonesOnRaw;
   const zoneOutcome: ZoneOutcome = isMobile ? "all" : zoneOutcomeRaw;

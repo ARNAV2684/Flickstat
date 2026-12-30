@@ -310,6 +310,7 @@ export async function getMatchPlayerStats(
  * coordinates and vocabulary, so the map draws both the same way.
  */
 interface MatchShotRow {
+  understat_shot_id: string | null;
   player_id_us: string;
   player_name: string | null;
   side: "h" | "a";
@@ -347,6 +348,7 @@ async function _getMatchShotsCached(wsMatchId: string): Promise<MatchShot[]> {
     player_photo_url: s.player_photo_url ?? undefined,
     source: s.source,
     is_own_goal: s.is_own_goal,
+    shot_id: s.understat_shot_id ?? undefined,
   }));
 }
 

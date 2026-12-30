@@ -44,7 +44,22 @@ export function saveStroke(o: SaveOutcome): string {
   return o === "saved" ? "#ffffffcc" : CONCEDED_COL;
 }
 
+/** The card's controls as a caller wants them on first render (the viz
+ *  API's embeds, lib/viz). The site never passes it. */
+export interface SaveMapInitial {
+  filter?: SaveFilter;
+  /** A key from matchOptions (`home|away|date`), or "all". */
+  match?: MatchSelection;
+  /** A ZONE_ORDER name, pinned as tapping its row does. */
+  zone?: string | null;
+  outcome?: SaveOutcome | null;
+  uniformSize?: boolean;
+  /** One shot faced, by its shot id. */
+  shotId?: string | null;
+}
+
 export interface SaveMapModelInput {
+  initial?: SaveMapInitial;
   shotsFaced: ShotFaced[];
   teamColour: string | null;
   teamName: string | null;
@@ -67,6 +82,7 @@ export function useSaveMapModel({
   teams = [],
   competitionLabel = "Premier League",
   neutralVenue = false,
+  initial,
 }: SaveMapModelInput) {
   const accent = teamColour || "#FF4F38";
 
@@ -76,13 +92,15 @@ export function useSaveMapModel({
     for (const s of shotsFaced) newest = Math.max(newest, seasonStartYear(s.match_date));
     return Number.isFinite(newest) ? newest : "all";
   });
-  const [filter, setFilter] = useState<SaveFilter>("ALL");
-  const [matchSel, setMatchSel] = useState<MatchSelection>("all");
+  const [filter, setFilter] = useState<SaveFilter>(initial?.filter ?? "ALL");
+  const [matchSel, setMatchSel] = useState<MatchSelection>(initial?.match ?? "all");
   const [hoverZone, setHoverZone] = useState<string | null>(null);
-  const [pinnedZone, setPinnedZone] = useState<string | null>(null);
-  const [pinnedOutcome, setPinnedOutcome] = useState<SaveOutcome | null>(null);
-  const [selected, setSelected] = useState<ShotFaced | null>(null);
-  const [uniformSize, setUniformSize] = useState(false);
+  const [pinnedZone, setPinnedZone] = useState<string | null>(initial?.zone ?? null);
+  const [pinnedOutcome, setPinnedOutcome] = useState<SaveOutcome | null>(initial?.outcome ?? null);
+  const [selected, setSelected] = useState<ShotFaced | null>(
+    () => (initial?.shotId ? shotsFaced.find((s) => s.shot_id === initial.shotId) ?? null : null),
+  );
+  const [uniformSize, setUniformSize] = useState(initial?.uniformSize ?? false);
 
   const activeZone = pinnedZone ?? hoverZone;
 
