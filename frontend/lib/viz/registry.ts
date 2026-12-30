@@ -7,6 +7,7 @@ import { DEFENSIVE_OUTCOMES, DEFENSIVE_TYPES, loadPlayerDefensiveMap, type Playe
 import { SHOT_DOT_SIZES, SHOT_FILTERS, SHOT_OUTCOMES, SHOT_ZONES, loadPlayerShotMap, type PlayerShotMapData } from "./player-shot-map";
 import { loadMatchPassNetwork, type PassNetworkData } from "./match-pass-network";
 import { ATTACK_METRICS, ATTACK_ROUTES, loadMatchAttackRoutes, type AttackRoutesData } from "./match-attack-routes";
+import { DOMINANCE_ZONES, ZONE_FILTERS, ZONE_VIEWS, loadMatchZoneDominance, type ZoneDominanceData } from "./match-zone-dominance";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -260,6 +261,33 @@ const matchAttackRoutes: VizSpec<AttackRoutesData> = {
   pagePath: (_slug, d) => `/match/${d.match.slug}`,
 };
 
+const matchZoneDominance: VizSpec<ZoneDominanceData> = {
+  id: "match-zone-dominance",
+  entity: "match",
+  title: "Zone dominance",
+  description:
+    "Who controlled which part of the pitch in a match: nine zones coloured by each side's share of the on-ball actions, or where each side won the ball back, or one side's own touches, for the whole match, a half, or while the score was level or one side led. Keepers left out.",
+  params: [
+    { name: "view", description: "As the card's view tabs: control (who had the ball), regains (where they won it back), home / away (that side's touches).", values: ZONE_VIEWS, default: "control" },
+    { name: "filter", description: "As the card's time chips. The game-state chips exist only when that state lasted a minute or more (see /v1/options).", values: ZONE_FILTERS, default: "all" },
+    { name: "zone", description: "Spotlight one of the nine zones, as tapping it does, named in the home side's direction of play.", values: DOMINANCE_ZONES, default: "none" },
+  ],
+  load: (slug, p) => loadMatchZoneDominance(slug, { view: p.view, filter: p.filter, zone: p.zone }),
+  summarize: (d) => {
+    const s = d.summary;
+    const z = s.zone;
+    return {
+      text:
+        `${d.context[0]}: zone dominance (${d.filters.view}, ${d.filters.filter}).` +
+        (s.fieldTiltHomePct != null ? ` Home side's share of touches in the two final thirds: ${s.fieldTiltHomePct}%.` : "") +
+        ` On-ball actions ${s.totals.homeOnBall} to ${s.totals.awayOnBall}, regains ${s.totals.homeRegains} to ${s.totals.awayRegains}.` +
+        (z ? ` Zone ${z.zone}: ${z.homeOnBall} to ${z.awayOnBall} on the ball, ${z.homeRegains} to ${z.awayRegains} won back.` : ""),
+      numbers: { field_tilt_home_pct: s.fieldTiltHomePct ?? 0, ...s.totals },
+    };
+  },
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -268,6 +296,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerShotMap.id]: playerShotMap,
   [matchPassNetwork.id]: matchPassNetwork,
   [matchAttackRoutes.id]: matchAttackRoutes,
+  [matchZoneDominance.id]: matchZoneDominance,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

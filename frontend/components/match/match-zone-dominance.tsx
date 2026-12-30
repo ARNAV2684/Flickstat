@@ -40,6 +40,17 @@ interface Props {
   away: Side;
   score: { home: number; away: number };
   matchweek: number | null;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. */
+  initial?: ZoneDominanceInitial;
+}
+
+/** The card's controls on first render, in the card's own terms. */
+export interface ZoneDominanceInitial {
+  view?: View;
+  filter?: Filter;
+  /** A zone index, 0..8 (third * 3 + lane, home's frame): spotlighted as tapping it does. */
+  zone?: number | null;
 }
 
 type View = "control" | "regains" | "home" | "away";
@@ -92,10 +103,10 @@ function stateMinutes(goals: MatchZoneControl["goals"]) {
   return out;
 }
 
-export function MatchZoneDominance({ data, home, away, score, matchweek }: Props) {
-  const [view, setView] = useState<View>("control");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [hov, setHov] = useState<number | null>(null);
+export function MatchZoneDominance({ data, home, away, score, matchweek, initial }: Props) {
+  const [view, setView] = useState<View>(initial?.view ?? "control");
+  const [filter, setFilter] = useState<Filter>(initial?.filter ?? "all");
+  const [hov, setHov] = useState<number | null>(initial?.zone ?? null);
 
   const minutes = useMemo(() => stateMinutes(data.goals), [data.goals]);
 

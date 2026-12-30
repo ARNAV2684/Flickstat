@@ -7,6 +7,7 @@ import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
 import { ShotMapFull } from "@/components/player/shot-map-full";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
+import { MatchZoneDominance } from "@/components/match/match-zone-dominance";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -16,6 +17,7 @@ import type { PlayerDefensiveMapData } from "@/lib/viz/player-defensive-map";
 import type { PlayerShotMapData } from "@/lib/viz/player-shot-map";
 import type { PassNetworkData } from "@/lib/viz/match-pass-network";
 import type { AttackRoutesData } from "@/lib/viz/match-attack-routes";
+import type { ZoneDominanceData } from "@/lib/viz/match-zone-dominance";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -110,6 +112,8 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <MatchPassNetwork {...(data as PassNetworkData).props} />;
     case "match-attack-routes":
       return <MatchAttackRoutes {...(data as AttackRoutesData).props} />;
+    case "match-zone-dominance":
+      return <MatchZoneDominance {...(data as ZoneDominanceData).props} />;
     default:
       return null;
   }

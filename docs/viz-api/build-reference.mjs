@@ -59,6 +59,13 @@ const EXAMPLES = {
     img: "match-attack-routes",
     alt: "How Manchester City and Chelsea attacked in their 3-3 draw, share of xG by route, Chelsea's left channel spotlighted",
   },
+  "match-zone-dominance": {
+    slug: "manchester-city-vs-chelsea-2026-12-12",
+    q: "view=regains&filter=h2&zone=attacking-left",
+    say: "Where City and Chelsea won the ball back in the second half, City's attacking left spotlighted",
+    img: "match-zone-dominance",
+    alt: "Zone dominance in Manchester City 3-3 Chelsea: where each side won the ball back in the second half, with City's attacking third on the left spotlighted",
+  },
   "player-shot-map": {
     q: "match=manchester-city-vs-fulham-2026-11-21&shot=bsd_1282",
     say: "Anderson's goal against Fulham",
