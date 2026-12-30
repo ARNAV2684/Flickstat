@@ -24,6 +24,9 @@ interface Props {
   teamColour: string;
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it. `goal` is an index into `goals`, tapped as on the card. */
+  initial?: { view?: GoalView; band?: number; goal?: number | null };
 }
 
 const AGAINST = "#F0584A";
@@ -50,10 +53,12 @@ export function TeamGoalTiming({
   teamColour,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [view, setView] = useState<GoalView>("both");
-  const [band, setBand] = useState(0);
-  const [hover, setHover] = useState<TimelineGoal | null>(null);
+  const [view, setView] = useState<GoalView>(initial?.view ?? "both");
+  const [band, setBand] = useState(initial?.band ?? 0);
+  // The card's own goal object, so its by-reference checks hold.
+  const [hover, setHover] = useState<TimelineGoal | null>(() => (initial?.goal != null ? goals[initial.goal] ?? null : null));
 
   const all = useMemo(() => bands(goals), [goals]);
   const count = useMemo(() => totals(goals), [goals]);

@@ -18,6 +18,7 @@ import { PRESSING_MODES, PRESSING_THIRDS, PRESSING_TYPES, loadTeamPressingZones,
 import { seasonParamDoc } from "./team-common";
 import { NETWORK_DIRECTIONS, loadTeamPassNetwork, type TeamPassNetworkData } from "./team-pass-network";
 import { CHANCE_LANES, CHANCE_TYPES, CHANCE_VIEWS, CHANCE_ZONES, loadTeamChanceCreation, type ChanceCreationData } from "./team-chance-creation";
+import { GOAL_BANDS, GOAL_VIEWS, loadTeamGoalTiming, type GoalTimingData } from "./team-goal-timing";
 import { FOUL_QUADRANTS, PRESSING_METRICS, loadTeamFoulBoard, loadTeamPressingBoard, type FoulBoardData, type PressingBoardData } from "./team-boards";
 import { STATS_ROWS, loadMatchExpectedGoals, loadMatchHeader, loadMatchMomentum, loadMatchStats, type ExpectedGoalsData, type HeaderData, type MomentumData, type StatsData } from "./match-static";
 
@@ -528,6 +529,28 @@ const teamChanceCreation: VizSpec<ChanceCreationData> = {
   pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
 };
 
+const teamGoalTiming: VizSpec<GoalTimingData> = {
+  id: "team-goal-timing",
+  entity: "team",
+  title: "Team goal timing",
+  description: "When a club scores and concedes over a season, in fifteen-minute bands and on a timeline of every goal, down to one goal with its scorer.",
+  params: [
+    seasonParamDoc,
+    { name: "view", description: "both, for (scored) or against (conceded), as the card's toggle.", values: GOAL_VIEWS, default: "both" },
+    { name: "band", description: "One band, as the card's band chips.", values: GOAL_BANDS, default: "0-15" },
+    { name: "goal", description: "ONE goal, as tapping it on the timeline does: <match slug>/<minute> (see /v1/options). Selects its band.", default: "none" },
+  ],
+  load: (slug, p) => loadTeamGoalTiming(slug, { season: p.season, view: p.view, band: p.band, goal: p.goal }),
+  summarize: (d) => {
+    const s = d.summary;
+    return {
+      text: `${d.context.join(", ")}: ${s.scored} scored, ${s.conceded} conceded. ${d.filters.band}: ${s.band.scored} scored, ${s.band.conceded} conceded.${s.goal ? ` Picked: ${s.goal}.` : ""}`,
+      numbers: { scored: s.scored, conceded: s.conceded },
+    };
+  },
+  pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -550,6 +573,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [teamFoulBoard.id]: teamFoulBoard,
   [teamPassNetwork.id]: teamPassNetwork,
   [teamChanceCreation.id]: teamChanceCreation,
+  [teamGoalTiming.id]: teamGoalTiming,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {
