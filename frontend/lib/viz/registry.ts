@@ -5,6 +5,7 @@ import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES, loadPlayerHeatmap
 import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type PlayerPassMapData } from "./player-pass-map";
 import { DEFENSIVE_OUTCOMES, DEFENSIVE_TYPES, loadPlayerDefensiveMap, type PlayerDefensiveMapData } from "./player-defensive-map";
 import { SHOT_DOT_SIZES, SHOT_FILTERS, SHOT_OUTCOMES, SHOT_ZONES, loadPlayerShotMap, type PlayerShotMapData } from "./player-shot-map";
+import { loadMatchPassNetwork, type PassNetworkData } from "./match-pass-network";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -197,12 +198,51 @@ const playerShotMap: VizSpec<PlayerShotMapData> = {
   pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
 };
 
+const matchPassNetwork: VizSpec<PassNetworkData> = {
+  id: "match-pass-network",
+  entity: "match",
+  title: "Match pass network",
+  description:
+    "One team's passing in a match: each player at his average position, sized by passes, with a line for every pair that passed to each other. Thin out the pairs, focus one player and his partners, or pick one pair and its passes each way.",
+  params: [
+    { name: "side", description: "Which team, as the card's team toggle.", values: ["home", "away"], default: "home" },
+    {
+      name: "min_passes",
+      description: "The card's Min passes steps: all, or one of the two steps it computes for that team in that match (see /v1/options; they differ per match and side).",
+      default: "all",
+    },
+    { name: "player", description: "Focus one player and his partners, as tapping him does. By name, as /v1/options lists them (e.g. erling-haaland).", default: "none" },
+    {
+      name: "link",
+      description: "One passing pair, as tapping it does: two players' names, comma-separated (e.g. rodri,erling-haaland). It must be drawn at this min_passes. Not with player.",
+      default: "none",
+    },
+  ],
+  load: (slug, p) => loadMatchPassNetwork(slug, { side: p.side, min_passes: p.min_passes, player: p.player, link: p.link }),
+  summarize: (d) => {
+    const s = d.summary;
+    const extra = s.link
+      ? ` Picked pair: ${s.link.forward}, ${s.link.back}.`
+      : s.focus
+        ? ` ${s.focus.player}'s partners: ${s.focus.partners.map((p) => `${p.name} (${p.to} to, ${p.from} back)`).join(", ")}.`
+        : s.topPairs.length
+          ? ` Busiest: ${s.topPairs.slice(0, 3).map((p) => `${p.pair} ${p.passes}`).join("; ")}.`
+          : "";
+    return {
+      text: `${d.context[0]}: ${s.team}'s pass network, ${s.teamPasses} passes, ${s.pairsShown} pairs shown (min passes ${d.filters.min_passes}).${extra}`,
+      numbers: { team_passes: s.teamPasses, pairs_shown: s.pairsShown },
+    };
+  },
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
   [playerPassMap.id]: playerPassMap,
   [playerDefensiveMap.id]: playerDefensiveMap,
   [playerShotMap.id]: playerShotMap,
+  [matchPassNetwork.id]: matchPassNetwork,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

@@ -44,6 +44,14 @@ const EXAMPLES = {
     img: "player-defensive-map",
     alt: "Elliot Anderson's defensive actions against Hull, with his won tackle in the 69th minute picked",
   },
+  "match-pass-network": {
+    slug: "manchester-city-vs-chelsea-2026-12-12",
+    q: "min_passes=12&player=elliot-anderson",
+    say: "Man City's pass network against Chelsea, focused on Anderson",
+    img: "match-pass-network",
+    alt: "Manchester City's pass network in their 3-3 draw with Chelsea, focused on Elliot Anderson and his partners",
+    extra: { img: "match-pass-network-link", q: "link=marc-guehi,elliot-anderson", caption: "One pair picked: Guéhi and Anderson, 19 passes each way", wide: true },
+  },
   "player-shot-map": {
     q: "match=manchester-city-vs-fulham-2026-11-21&shot=bsd_1282",
     say: "Anderson's goal against Fulham",
@@ -52,6 +60,7 @@ const EXAMPLES = {
   },
 };
 const SLUG = "elliot-anderson";
+const slugOf = (id) => EXAMPLES[id]?.slug ?? SLUG;
 const API = "https://api.flickstat.com";
 const SITE = "https://www.flickstat.com";
 
@@ -71,15 +80,16 @@ const cardSection = (c) => {
     .join("");
   const img = ex && have(ex.img) ? `<figure><img src="img/${ex.img}.webp" alt="${esc(ex.alt)}" loading="lazy"></figure>` : "";
   const extra = ex?.extra && have(ex.extra.img)
-    ? `<figure class="tall"><img src="img/${ex.extra.img}.webp" alt="${esc(ex.extra.caption)}" loading="lazy"><figcaption>${esc(ex.extra.caption)}<br>${code(`${API}/v1/${c.id}/${SLUG}.png?${ex.extra.q}`, "this request")}</figcaption></figure>`
+    ? `<figure class="${ex.extra.wide ? "" : "tall"}"><img src="img/${ex.extra.img}.webp" alt="${esc(ex.extra.caption)}" loading="lazy"><figcaption>${esc(ex.extra.caption)}<br>${code(`${API}/v1/${c.id}/${slugOf(c.id)}.png?${ex.extra.q}`, "this request")}</figcaption></figure>`
     : "";
+  const shotsClass = ex?.extra?.wide ? "shots stacked" : "shots";
   return `
 <section class="band card" id="${esc(c.id)}">
   <div class="wrap">
     <h2>${esc(c.title)}</h2>
     <p class="lede">${esc(c.description)}</p>
-    ${ex ? `<p class="ask">Ask for it: <q>${esc(ex.say)}</q></p>${code(`${API}/v1/${c.id}/${SLUG}.png?${ex.q}`, "image request")}` : ""}
-    <div class="shots">${img}${extra}</div>
+    ${ex ? `<p class="ask">Ask for it: <q>${esc(ex.say)}</q></p>${code(`${API}/v1/${c.id}/${slugOf(c.id)}.png?${ex.q}`, "image request")}` : ""}
+    <div class="${shotsClass}">${img}${extra}</div>
     <h3>Filters</h3>
     <p class="dim">Exactly the card's own controls on flickstat.com, with its values. Values that depend on the data (his matches, the zones he has) are listed by <code>/v1/options/${esc(c.id)}/{slug}</code>.</p>
     <table class="stack"><thead><tr><th>Filter</th><th>Values</th><th>Default</th><th>What it does</th></tr></thead><tbody>${rows}</tbody></table>
@@ -143,7 +153,7 @@ nav.scroll a{padding:8px 14px;border-radius:999px;border:1px solid var(--line);c
 .lede{font-size:17px}
 .ask q{font-style:italic}
 .shots{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.2fr);gap:20px;margin:20px 0;align-items:start}
-.shots:has(figure:only-child){grid-template-columns:minmax(0,1fr)}
+.shots:has(figure:only-child),.shots.stacked{grid-template-columns:minmax(0,1fr)}
 @media(max-width:860px){.shots{grid-template-columns:minmax(0,1fr)}}
 figure{margin:0}figure img{width:100%;display:block;border-radius:12px;border:1px solid var(--line)}
 figure.tall img{max-width:360px}
@@ -170,7 +180,7 @@ footer{color:var(--dim);font-size:14px}
       <div class="mark"><b>flick</b>stat <span class="dim">Viz API</span></div>
       <span class="status">Built, not live yet. Opens at api.flickstat.com</span>
       <h1>Any Flickstat card, by name and filters</h1>
-      <p>Ask for a player's card with the same filters you click on flickstat.com and get that exact card back, with flickstat.com on it: as an image for your post, a live embed for your page, or in Claude and ChatGPT through the connector. Down to a single pass, tackle or shot.</p>
+      <p>Ask for a player's or a match's card with the same filters you click on flickstat.com and get that exact card back, with flickstat.com on it: as an image for your post, a live embed for your page, or in Claude and ChatGPT through the connector. Down to a single pass, tackle, shot or passing pair.</p>
       <p class="dim">${cards.length} cards so far. Free, with one key per account.</p>
     </div>
     <figure>
@@ -183,7 +193,7 @@ footer{color:var(--dim);font-size:14px}
 <section class="band" id="start">
   <div class="wrap">
     <h2>Three ways to use a card</h2>
-    <p>Get your key on your <a href="${SITE}/account">Flickstat account page</a>. One key works for the API and the connector; embeds need none.</p>
+    <p>Get your key on your <a href="${SITE}/account">Flickstat account page</a>. One key works for the API and the connector; embeds need none. Find a player's slug with <code>/v1/resolve?q=elliot anderson</code>, a match's with <code>/v1/resolve?type=match&amp;q=man city chelsea</code>.</p>
     <div class="ways">
       <div class="way"><h3>Image</h3><p>A PNG of the card for X, Instagram or a newsletter. Add <code>size=portrait</code> for the phone layout, 1080 px wide.</p>${code(`${API}/v1/player-pass-map/${SLUG}.png?filter=key&key=YOUR_KEY`, "image URL")}<p class="dim">Or send <code>Authorization: Bearer YOUR_KEY</code>.</p></div>
       <div class="way"><h3>Live embed</h3><p>The interactive card in your blog, Substack or Notion. Readers can keep using its filters.</p>${code(`<iframe src="${SITE}/embed/player-heatmap/${SLUG}?filter=pass" width="100%" height="720" style="border:0"></iframe>`, "embed code")}</div>

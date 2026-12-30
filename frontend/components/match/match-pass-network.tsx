@@ -17,6 +17,20 @@ interface Props {
   /** Optional — when both are present the eyebrow reads "Home 2–1 Away". */
   homeScore?: number | null;
   awayScore?: number | null;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. */
+  initial?: PassNetworkInitial;
+}
+
+/** The card's controls on first render, in the card's own terms. */
+export interface PassNetworkInitial {
+  side?: "home" | "away";
+  /** Index into the side's min-passes steps (0 = All). */
+  minIdx?: number;
+  /** A player_id: focused, as tapping the player does. */
+  player?: string | null;
+  /** A pair key (`<lower id>|<higher id>`): picked, as tapping the pair does. */
+  pair?: string | null;
 }
 
 /* ── Pitch geometry (SVG viewBox units) ──
@@ -234,16 +248,17 @@ function PassNetworkCard({
   awayColour,
   homeScore,
   awayScore,
+  initial,
 }: Props) {
   const [cardRef, cardWidth] = useElementWidth<HTMLDivElement>();
   const [pitchRef, pitchWidth] = useElementWidth<HTMLDivElement>();
   const narrow = cardWidth > 0 && cardWidth < NARROW_PX;
 
-  const [side, setSide] = useState<"home" | "away">("home");
-  const [minIdx, setMinIdx] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [side, setSide] = useState<"home" | "away">(initial?.side ?? "home");
+  const [minIdx, setMinIdx] = useState(initial?.minIdx ?? 0);
+  const [selected, setSelected] = useState<string | null>(initial?.player ?? null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [edgeKey, setEdgeKey] = useState<string | null>(null);
+  const [edgeKey, setEdgeKey] = useState<string | null>(initial?.pair ?? null);
 
   const teams = {
     home: { name: homeTeam, badge: homeBadge, colour: lightenIfVisible(homeColour), data: passNetwork.home },

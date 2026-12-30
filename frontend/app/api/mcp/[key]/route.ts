@@ -3,6 +3,7 @@ import { z } from "zod";
 import { VIZ_REGISTRY, type VizSpec } from "@/lib/viz/registry";
 import { checkKey, hashKey } from "@/lib/viz/keys";
 import { resolvePlayers } from "@/lib/viz/resolve";
+import { resolveMatches } from "@/lib/viz/match-common";
 import { loadViz, parseSize, renderOrigin, vizPng } from "@/lib/viz/serve";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -41,7 +42,7 @@ const fail = (t: string) => ({ content: [{ type: "text" as const, text: t }], is
 const ENTITY_ARG = {
   player: "Player slug from find_player",
   team: "Team slug",
-  match: "Match slug",
+  match: "Match slug from find_match",
 } as const;
 
 /** player-pass-map -> player_pass_map */
@@ -83,6 +84,23 @@ function buildHandler(key: string, request: Request) {
       );
 
       server.registerTool(
+        "find_match",
+        {
+          title: "Find a match",
+          description:
+            "Look a club match up by team names, e.g. \"Barcelona Atletico\" or \"Man City v Chelsea\". Returns match slugs, newest first, with the score and date; pass the slug to a match card tool.",
+          inputSchema: z.object({ teams: z.string().min(3).max(60).describe("One or two team names") }),
+        },
+        async ({ teams }) => {
+          const auth = await checkKey(key, "mcp", "find_match");
+          if (!auth.ok) return fail(auth.error);
+          const matches = await resolveMatches(teams);
+          if (!matches.length) return text(`No match found for "${teams}".`);
+          return text(matches.map((m) => `${m.match} (${m.date}, ${m.competition ?? ""}): slug "${m.slug}"`).join("\n"));
+        },
+      );
+
+      server.registerTool(
         "list_visualizations",
         {
           title: "List Flickstat cards",
@@ -109,7 +127,9 @@ function buildHandler(key: string, request: Request) {
             "The values a card's filters accept for one player: his seasons, his matches (match slugs), the zones and outcomes he has. Give a match (or a zone) to list the single passes, touches, actions or shots the card draws, each with the id its single-event filter takes, plus minute, type and outcome.",
           inputSchema: z.object({
             card: z.enum(Object.keys(VIZ_REGISTRY) as [string, ...string[]]),
-            player: z.string().max(120).describe("Player slug from find_player"),
+            player: z.string().max(120).optional().describe("Player slug from find_player (player cards)"),
+            match_slug: z.string().max(120).optional().describe("Match slug from find_match (match cards)"),
+            side: z.enum(["home", "away"]).optional().describe("Match cards: which team"),
             season: z.string().max(10).optional().describe("Season start year, e.g. 2026"),
             match: z.string().max(120).optional().describe("A match slug, to list that match's single events"),
             filter: z.string().max(40).optional().describe("The card's filter, e.g. key or progressive"),
@@ -117,10 +137,12 @@ function buildHandler(key: string, request: Request) {
             zone: z.string().max(40).optional().describe("A zone, to list what that zone holds"),
           }),
         },
-        async ({ card, player, ...rest }) => {
+        async ({ card, player, match_slug, ...rest }) => {
           const auth = await checkKey(key, "mcp", `options:${card}`);
           if (!auth.ok) return fail(auth.error);
-          const loaded = await loadViz(card, player, rest);
+          const slug = VIZ_REGISTRY[card].entity === "match" ? match_slug : player;
+          if (!slug) return fail(`Give the ${VIZ_REGISTRY[card].entity === "match" ? "match_slug" : "player"}.`);
+          const loaded = await loadViz(card, slug, rest);
           if (!loaded.ok) return fail(loaded.error);
           return text(JSON.stringify(loaded.data.data.options, null, 2));
         },
