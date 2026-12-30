@@ -119,12 +119,25 @@ export function zoneName(a: { x: number; y: number }): string {
   return `${lateral} · ${third}`;
 }
 
+/** The card's controls as a caller wants them on first render: the same
+ *  keys and values as the tiles and chips. Used by the viz API and embeds
+ *  (lib/viz); the site never passes it, so its defaults are unchanged. */
+export interface DefensiveMapInitial {
+  type?: DefensiveFilter;
+  /** A key from matchOptions (`home|away|date`), or "all". */
+  match?: MatchSelection;
+  out?: Outcome;
+  /** One action, by WhoScored event id: picked, as a click on it does. */
+  actionId?: string | null;
+}
+
 export interface DefensiveMapModelInput {
   actions: DefensiveAction[];
   teamName: string | null;
   teams?: TeamBadge[];
   competitionLabel?: string;
   neutralVenue?: boolean;
+  initial?: DefensiveMapInitial;
 }
 
 /**
@@ -138,11 +151,14 @@ export function useDefensiveMapModel({
   teams = [],
   competitionLabel = "2025/26 · Premier League",
   neutralVenue = false,
+  initial,
 }: DefensiveMapModelInput) {
-  const [type, setTypeRaw] = useState<DefensiveFilter>("all");
-  const [matchSel, setMatchRaw] = useState<MatchSelection>("all");
-  const [out, setOutRaw] = useState<Outcome>("all");
-  const [selId, setSelId] = useState<number | null>(null);
+  const [type, setTypeRaw] = useState<DefensiveFilter>(initial?.type ?? "all");
+  const [matchSel, setMatchRaw] = useState<MatchSelection>(initial?.match ?? "all");
+  const [out, setOutRaw] = useState<Outcome>(initial?.out ?? "all");
+  // undefined = the reader has not picked yet, so the caller's pick (if any)
+  // stands; any pick or filter change replaces it with a number or null.
+  const [selIdRaw, setSelId] = useState<number | null | undefined>(undefined);
   const [hovId, setHovId] = useState<number | null>(null);
 
   /* Any filter change invalidates the selection. */
@@ -166,6 +182,15 @@ export function useDefensiveMapModel({
       .sort((a, b) => a.match_date.localeCompare(b.match_date) || a.minute - b.minute)
       .map((a, id) => ({ ...a, id }));
   }, [actions]);
+
+  /** The caller's pick, as an item id: ids are assigned after the sort above,
+   *  so the event id is looked up rather than used as a position. */
+  const initialActionId = initial?.actionId ?? null;
+  const initialSelId = useMemo(
+    () => (initialActionId ? items.find((a) => a.event_id === initialActionId)?.id ?? null : null),
+    [items, initialActionId],
+  );
+  const selId = selIdRaw === undefined ? initialSelId : selIdRaw;
 
   const inMatch = useMemo(() => filterByMatch(items, matchSel), [items, matchSel]);
   /** Match + outcome applied — what the tiles and rings count. */

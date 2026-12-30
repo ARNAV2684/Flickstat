@@ -1,5 +1,6 @@
 import type { Shot } from "@/types/feed";
 import type { TeamBadge } from "./match-filter-strip";
+import type { ShotMapInitial } from "./use-shot-map-model";
 import { ShotMapDesktop } from "./shot-map-desktop";
 import { ShotMapMobile } from "./shot-map-mobile";
 
@@ -13,6 +14,8 @@ interface ShotMapProps {
   competitionLabel?: string;
   /** Hide the (H)/(A) venue tag — WC fixtures are neutral single-legs. */
   neutralVenue?: boolean;
+  /** Open with these controls set (the viz API's embeds). */
+  initial?: ShotMapInitial;
 }
 
 /**
@@ -36,6 +39,7 @@ export function ShotMapFull({
   teams = [],
   competitionLabel = "2025/26 · Premier League",
   neutralVenue = false,
+  initial,
 }: ShotMapProps) {
   if (shots.length === 0) return null;
 
@@ -47,6 +51,7 @@ export function ShotMapFull({
     teams,
     competitionLabel,
     neutralVenue,
+    initial,
   };
 
   return (

@@ -3,6 +3,8 @@ import "server-only";
 import { API_ORIGIN, SITE_ORIGIN, type VizResult } from "./common";
 import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES, loadPlayerHeatmap, type PlayerHeatmapData } from "./player-heatmap";
 import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type PlayerPassMapData } from "./player-pass-map";
+import { DEFENSIVE_OUTCOMES, DEFENSIVE_TYPES, loadPlayerDefensiveMap, type PlayerDefensiveMapData } from "./player-defensive-map";
+import { SHOT_DOT_SIZES, SHOT_FILTERS, SHOT_OUTCOMES, SHOT_ZONES, loadPlayerShotMap, type PlayerShotMapData } from "./player-shot-map";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -123,10 +125,84 @@ const playerPassMap: VizSpec<PlayerPassMapData> = {
   pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
 };
 
+const seasonParam: VizParamDoc = {
+  name: "season",
+  description: "Season start year, as the player page's season switcher (2026 = 2026/27).",
+  default: "his latest season",
+};
+const matchParam: VizParamDoc = {
+  name: "match",
+  description: "One of his matches by match slug (see /v1/options), or all.",
+  default: "all",
+};
+const whenOf = (d: { filters: { match: string }; season: { label: string; competition: string }; options: { match: { value: string; label: string }[] } }) =>
+  d.filters.match === "all"
+    ? `${d.season.label} ${d.season.competition}`
+    : d.options.match.find((m) => m.value === d.filters.match)?.label ?? d.filters.match;
+
+const playerDefensiveMap: VizSpec<PlayerDefensiveMapData> = {
+  id: "player-defensive-map",
+  entity: "player",
+  title: "Player defensive actions map",
+  description:
+    "Every tackle, interception, recovery, aerial and clearance a player made, where on the pitch and whether he won it, for a season or one match, down to a single action.",
+  params: [
+    seasonParam,
+    { name: "type", description: "Action type, as the card's tiles.", values: DEFENSIVE_TYPES, default: "all" },
+    matchParam,
+    { name: "outcome", description: "As the card's outcome chips.", values: DEFENSIVE_OUTCOMES, default: "all" },
+    { name: "action", description: "ONE action by WhoScored event id, picked as clicking it does. List them with /v1/options and a match.", default: "none" },
+  ],
+  load: (slug, p) => loadPlayerDefensiveMap(slug, { season: p.season, type: p.type, match: p.match, outcome: p.outcome, action: p.action }),
+  summarize: (d) => {
+    const sel = d.summary.selected;
+    return {
+      text:
+        `${d.player.name}, ${whenOf(d)}: ${d.summary.actions} defensive actions, ${d.summary.wonPct}% won ` +
+        `(${Object.entries(d.summary.byType).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(", ")}). Showing ${d.summary.shown}.` +
+        (sel ? ` Picked: ${sel.type} at ${sel.minute}, ${sel.outcome}, ${sel.zone}.` : ""),
+      numbers: { actions: d.summary.actions, won_pct: d.summary.wonPct, shown: d.summary.shown, ...d.summary.byType },
+    };
+  },
+  pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
+};
+
+const playerShotMap: VizSpec<PlayerShotMapData> = {
+  id: "player-shot-map",
+  entity: "player",
+  title: "Player shot map",
+  description:
+    "Every shot a player took, where from, its xG and outcome, for a season or one match, down to a single shot.",
+  params: [
+    seasonParam,
+    { name: "filter", description: "As the card's chips; they dim the other shots.", values: SHOT_FILTERS, default: "all" },
+    matchParam,
+    { name: "zone", description: "A zone row, pinned as tapping it does. Only zones he shot from.", values: SHOT_ZONES, default: "none" },
+    { name: "outcome", description: "A legend entry, pinned. Only outcomes he has.", values: SHOT_OUTCOMES, default: "none" },
+    { name: "dot_size", description: "The card's size toggle: xg sizes dots by xG, uniform draws them equal.", values: SHOT_DOT_SIZES, default: "xg" },
+    { name: "shot", description: "ONE shot by its shot id, picked with its detail. /v1/options lists his shots.", default: "none" },
+  ],
+  load: (slug, p) =>
+    loadPlayerShotMap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, outcome: p.outcome, dot_size: p.dot_size, shot: p.shot }),
+  summarize: (d) => {
+    const sel = d.summary.selected;
+    return {
+      text:
+        `${d.player.name}, ${whenOf(d)}: ${d.summary.shots} shots, ${d.summary.goals} goals, ${d.summary.onTarget} on target, ` +
+        `${d.summary.xg} xG, ${d.summary.conversionPct}% converted.` +
+        (sel ? ` Picked: ${sel.minute} ${sel.outcome}, ${sel.xg} xG, ${sel.situation}, ${sel.zone}.` : ""),
+      numbers: { shots: d.summary.shots, goals: d.summary.goals, on_target: d.summary.onTarget, xg: d.summary.xg, conversion_pct: d.summary.conversionPct },
+    };
+  },
+  pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
   [playerPassMap.id]: playerPassMap,
+  [playerDefensiveMap.id]: playerDefensiveMap,
+  [playerShotMap.id]: playerShotMap,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

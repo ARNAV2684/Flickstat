@@ -26,7 +26,23 @@ import {
   type TeamBadge,
 } from "./match-filter-strip";
 
+/** The card's controls as a caller wants them on first render: the same
+ *  keys and values as the card's chips, zone rows and legend. Used by the viz
+ *  API and embeds (lib/viz); the site never passes it. */
+export interface ShotMapInitial {
+  filter?: ShotFilter;
+  /** A key from matchOptions (`home|away|date`), or "all". */
+  match?: MatchSelection;
+  /** A ZONE_ORDER name, pinned as a tap on its row does. */
+  zone?: string | null;
+  outcome?: Outcome | null;
+  uniformSize?: boolean;
+  /** One shot, by its provider shot id: picked, as a click on it does. */
+  shotId?: string | null;
+}
+
 export interface ShotMapModelInput {
+  initial?: ShotMapInitial;
   shots: Shot[];
   teamColour: string | null;
   teamName: string | null;
@@ -50,6 +66,7 @@ export function useShotMapModel({
   teams = [],
   competitionLabel = "Premier League",
   neutralVenue = false,
+  initial,
 }: ShotMapModelInput) {
   const accent = teamColour || "#FF4F38";
 
@@ -63,14 +80,16 @@ export function useShotMapModel({
     for (const s of shots) newest = Math.max(newest, seasonStartYear(s.match_date));
     return Number.isFinite(newest) ? newest : "all";
   });
-  const [filter, setFilter] = useState<ShotFilter>("ALL");
-  const [matchSel, setMatchSel] = useState<MatchSelection>("all");
+  const [filter, setFilter] = useState<ShotFilter>(initial?.filter ?? "ALL");
+  const [matchSel, setMatchSel] = useState<MatchSelection>(initial?.match ?? "all");
   const [hoverZone, setHoverZone] = useState<string | null>(null);
-  const [pinnedZone, setPinnedZone] = useState<string | null>(null);
-  const [pinnedOutcome, setPinnedOutcome] = useState<Outcome | null>(null);
-  const [selected, setSelected] = useState<Shot | null>(null);
+  const [pinnedZone, setPinnedZone] = useState<string | null>(initial?.zone ?? null);
+  const [pinnedOutcome, setPinnedOutcome] = useState<Outcome | null>(initial?.outcome ?? null);
+  const [selected, setSelected] = useState<Shot | null>(
+    () => (initial?.shotId ? shots.find((s) => s.understat_shot_id === initial.shotId) ?? null : null),
+  );
   /** Off = radius encodes xG (the default). On = every shot the same size. */
-  const [uniformSize, setUniformSize] = useState(false);
+  const [uniformSize, setUniformSize] = useState(initial?.uniformSize ?? false);
 
   /** A tapped zone latches; a hovered one clears on exit. */
   const activeZone = pinnedZone ?? hoverZone;

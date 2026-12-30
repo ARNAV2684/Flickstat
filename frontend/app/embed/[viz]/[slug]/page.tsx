@@ -3,11 +3,15 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { HeatmapZones } from "@/components/player/heatmap-zones";
 import { PassMapFlow } from "@/components/player/pass-map-flow";
+import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
+import { ShotMapFull } from "@/components/player/shot-map-full";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
 import type { PlayerHeatmapData } from "@/lib/viz/player-heatmap";
 import type { PlayerPassMapData } from "@/lib/viz/player-pass-map";
+import type { PlayerDefensiveMapData } from "@/lib/viz/player-defensive-map";
+import type { PlayerShotMapData } from "@/lib/viz/player-shot-map";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -69,35 +73,35 @@ async function EmbedContent({ params, searchParams }: PageProps) {
   const size = (raw.size && raw.size in RENDER_SIZES ? raw.size : "wide") as RenderSize;
   const links = vizLinks(spec, slug, filters, spec.pagePath(slug, result.data));
 
-  if (spec.id === "player-heatmap") {
-    const d = result.data as PlayerHeatmapData;
-    return (
-      <EmbedFrame
-        mode={mode}
-        context={[d.player.name, d.player.team, d.player.position].filter((x): x is string => !!x)}
-        pageUrl={links.page_url}
-        minHeight={mode === "static" ? RENDER_SIZES[size].minHeight || undefined : undefined}
-      >
-        <HeatmapZones {...d.props} />
-      </EmbedFrame>
-    );
-  }
+  const card = playerCard(spec.id, result.data);
+  if (!card) notFound();
+  const d = result.data as { player: { name: string; team: string | null; position: string | null } };
+  return (
+    <EmbedFrame
+      mode={mode}
+      context={[d.player.name, d.player.team, d.player.position].filter((x): x is string => !!x)}
+      pageUrl={links.page_url}
+      minHeight={mode === "static" ? RENDER_SIZES[size].minHeight || undefined : undefined}
+    >
+      {card}
+    </EmbedFrame>
+  );
+}
 
-  if (spec.id === "player-pass-map") {
-    const d = result.data as PlayerPassMapData;
-    return (
-      <EmbedFrame
-        mode={mode}
-        context={[d.player.name, d.player.team, d.player.position].filter((x): x is string => !!x)}
-        pageUrl={links.page_url}
-        minHeight={mode === "static" ? RENDER_SIZES[size].minHeight || undefined : undefined}
-      >
-        <PassMapFlow {...d.props} />
-      </EmbedFrame>
-    );
+/** The site's own component for each registry card, with its props. */
+function playerCard(id: string, data: unknown): React.ReactNode | null {
+  switch (id) {
+    case "player-heatmap":
+      return <HeatmapZones {...(data as PlayerHeatmapData).props} />;
+    case "player-pass-map":
+      return <PassMapFlow {...(data as PlayerPassMapData).props} />;
+    case "player-defensive-map":
+      return <DefensiveActionsMap {...(data as PlayerDefensiveMapData).props} />;
+    case "player-shot-map":
+      return <ShotMapFull {...(data as PlayerShotMapData).props} />;
+    default:
+      return null;
   }
-
-  notFound();
 }
 
 function EmbedError({ message }: { message: string }) {
