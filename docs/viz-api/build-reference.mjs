@@ -110,6 +110,7 @@ const EXAMPLES = {
   "team-squad": { slug: "manchester-city", q: "sort=goals", say: "City's squad by goals", img: "team-squad", alt: "Manchester City's squad sorted by goals" },
   "team-header": { slug: "manchester-city", q: "", say: "City's header", img: "team-header", alt: "Manchester City's header: position, points, form" },
   "team-formation": { slug: "manchester-city", q: "", say: "City's latest formation", img: "team-formation", alt: "Manchester City's formation and XI from their latest match" },
+  "player-save-map": { slug: "david-raya", q: "match=arsenal-vs-manchester-city-2026-11-29&shot=bsd_2018", say: "Raya's save from Haaland against City", img: "player-save-map", alt: "David Raya's save map against Manchester City, with his 44th-minute save from Erling Haaland picked" },
   "player-shot-map": {
     q: "match=manchester-city-vs-fulham-2026-11-21&shot=bsd_1282",
     say: "Anderson's goal against Fulham",

@@ -1,4 +1,5 @@
 import type { ShotFaced } from "@/types/player";
+import type { SaveMapInitial } from "./use-save-map-model";
 import type { TeamBadge } from "./match-filter-strip";
 import { SaveMapDesktop } from "./save-map-desktop";
 import { SaveMapMobile } from "./save-map-mobile";
@@ -13,6 +14,8 @@ interface SaveMapProps {
   competitionLabel?: string;
   /** Hide the home/away icon — WC fixtures are neutral single-legs. */
   neutralVenue?: boolean;
+  /** Open with these controls set (the viz API's embeds). */
+  initial?: SaveMapInitial;
 }
 
 /**
@@ -31,10 +34,11 @@ export function SaveMapFull({
   teams = [],
   competitionLabel = "2025/26 · Premier League",
   neutralVenue = false,
+  initial,
 }: SaveMapProps) {
   if (shotsFaced.length === 0) return null;
 
-  const shared = { shotsFaced, playerName, teamColour, teamName, teams, competitionLabel, neutralVenue };
+  const shared = { shotsFaced, playerName, teamColour, teamName, teams, competitionLabel, neutralVenue, initial };
 
   return (
     <div>

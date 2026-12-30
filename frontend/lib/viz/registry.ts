@@ -8,6 +8,7 @@ import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type P
 import { DEFENSIVE_OUTCOMES, DEFENSIVE_TYPES, loadPlayerDefensiveMap, type PlayerDefensiveMapData } from "./player-defensive-map";
 import { SHOT_DOT_SIZES, SHOT_FILTERS, SHOT_OUTCOMES, SHOT_ZONES, loadPlayerShotMap, type PlayerShotMapData } from "./player-shot-map";
 import { loadMatchPassNetwork, type PassNetworkData } from "./match-pass-network";
+import { SAVE_DOT_SIZES, SAVE_FILTERS, SAVE_OUTCOMES, SAVE_ZONES, loadPlayerSaveMap, type PlayerSaveMapData } from "./player-save-map";
 import { ATTACK_METRICS, ATTACK_ROUTES, loadMatchAttackRoutes, type AttackRoutesData } from "./match-attack-routes";
 import { DOMINANCE_ZONES, ZONE_FILTERS, ZONE_VIEWS, loadMatchZoneDominance, type ZoneDominanceData } from "./match-zone-dominance";
 import { MATCH_SHOT_DOT_SIZES, MATCH_SHOT_OUTCOMES, MATCH_SHOT_TEAMS, loadMatchShotMap, type MatchShotMapData } from "./match-shot-map";
@@ -213,6 +214,32 @@ const playerShotMap: VizSpec<PlayerShotMapData> = {
         `${d.summary.xg} xG, ${d.summary.conversionPct}% converted.` +
         (sel ? ` Picked: ${sel.minute} ${sel.outcome}, ${sel.xg} xG, ${sel.situation}, ${sel.zone}.` : ""),
       numbers: { shots: d.summary.shots, goals: d.summary.goals, on_target: d.summary.onTarget, xg: d.summary.xg, conversion_pct: d.summary.conversionPct },
+    };
+  },
+  pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
+};
+
+const playerSaveMap: VizSpec<PlayerSaveMapData> = {
+  id: "player-save-map",
+  entity: "player",
+  title: "Goalkeeper save map",
+  description: "Every shot on target a goalkeeper faced, saved or conceded, where it was taken from, sized by xG, for a season or one match, down to a single shot with its taker.",
+  params: [
+    seasonParam,
+    { name: "filter", description: "As the card's chips; they dim the other shots.", values: SAVE_FILTERS, default: "all" },
+    matchParam,
+    { name: "zone", description: "A zone row, pinned as tapping it does. Only zones shots came from.", values: SAVE_ZONES, default: "none" },
+    { name: "outcome", description: "A legend entry, pinned. Only outcomes he has.", values: SAVE_OUTCOMES, default: "none" },
+    { name: "dot_size", description: "The card's size toggle: xg sizes dots by xG, uniform draws them equal.", values: SAVE_DOT_SIZES, default: "xg" },
+    { name: "shot", description: "ONE shot he faced, by its shot id, picked with its detail. /v1/options lists them.", default: "none" },
+  ],
+  load: (slug, p) =>
+    loadPlayerSaveMap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, outcome: p.outcome, dot_size: p.dot_size, shot: p.shot }),
+  summarize: (d) => {
+    const s = d.summary;
+    return {
+      text: `${d.player.name}, ${whenOf({ filters: { match: String(d.filters.match) }, season: d.season, options: d.options })}: faced ${s.faced} shots on target, saved ${s.saves} (${s.savePct}%), conceded ${s.conceded}, ${s.xgFaced} xG faced, ${s.bigChancesSaved} big chances saved.${s.selected ? ` Picked: ${s.selected}.` : ""}`,
+      numbers: { faced: s.faced, saves: s.saves, conceded: s.conceded, save_pct: s.savePct, xg_faced: s.xgFaced },
     };
   },
   pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
@@ -610,6 +637,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerPassMap.id]: playerPassMap,
   [playerDefensiveMap.id]: playerDefensiveMap,
   [playerShotMap.id]: playerShotMap,
+  [playerSaveMap.id]: playerSaveMap,
   [matchPassNetwork.id]: matchPassNetwork,
   [matchAttackRoutes.id]: matchAttackRoutes,
   [matchZoneDominance.id]: matchZoneDominance,
