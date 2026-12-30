@@ -244,6 +244,34 @@ site and CDN, and "flickstat.com" in the iframe source is the brand.
 - Data sources: all of ours (WhoScored, BSD, FPL, Transfermarkt), as on the
   site.
 
+## 6a. Security: what stops the API being used to copy the data
+
+Rules every card follows (reviewed 2026-12-30):
+
+- **Pictures and printed numbers, never coordinates.** The JSON and MCP
+  results carry the card's own stat line and links. Single-event listings
+  (options) give minute, type, outcome, receiver and coarse zone names,
+  capped at 200 per call and only for a match or a zone, never a season.
+- **One daily limit per account** (500 calls), summed over every key the
+  account has had (0177), so regenerating a key gains nothing. At most 10
+  new keys a day per account; anonymous accounts get none.
+- **Keys** are stored as SHA-256 only; a key is shown once. Every call is
+  checked and counted in one round trip (`use_api_key`).
+- **Nothing is shared-cached past the key check**: images are
+  `Cache-Control: private`, JSON is `no-store`.
+- **Every value is validated against the data** before anything runs; a
+  slug must be a real player; the renderer only ever loads our own embed
+  page (the origin is fixed in production, the path escaped).
+- **Rendering is bounded**: at most 3 pages at once per server instance,
+  the Storage cache absorbs repeats, and the account limit caps the total.
+- **The embed page stays behind Bot Protection.** It carries the full
+  season of events the interactive card needs, the same as the player page
+  does, so it gets the player page's protection. If the challenge breaks
+  iframes, relax only the challenge on `/embed/*`, never the deny rules.
+- **The api host** exempts itself from the browser-only rules (vercel.json)
+  and serves nothing but `/v1` and `/mcp`, so the exemption cannot reach a
+  page. Its own limits: the key, the account quota, and 300/min/IP.
+
 ## 7. Phases: ship one card end to end, then translate
 
 **Ship 1: the player heatmap, every surface.** One card, done completely,

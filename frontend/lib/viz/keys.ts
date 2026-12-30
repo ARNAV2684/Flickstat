@@ -77,9 +77,23 @@ export async function getLiveKeyInfo(userId: string): Promise<ApiKeyInfo | null>
   return data ? { prefix: data.key_prefix, createdAt: data.created_at, lastUsedAt: data.last_used_at } : null;
 }
 
+/** New keys an account may make per day. The daily call limit is per
+ *  account (0177), so regenerating gains nothing; this only stops a script
+ *  filling the table. */
+export const KEYS_PER_DAY = 10;
+
+export class KeyLimitError extends Error {}
+
 /** Revoke the user's live key (if any) and make a new one. */
 export async function issueKey(userId: string): Promise<string> {
   const db = createAdminClient();
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { count } = await db
+    .from("api_keys")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", since);
+  if ((count ?? 0) >= KEYS_PER_DAY) throw new KeyLimitError();
   const { error: revokeError } = await db
     .from("api_keys")
     .update({ revoked_at: new Date().toISOString() })

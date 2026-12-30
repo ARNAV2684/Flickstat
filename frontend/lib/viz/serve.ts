@@ -80,7 +80,10 @@ export async function vizPng(loaded: LoadedViz, size: RenderSize, origin: string
   if (hit) return { png: hit, cached: true };
 
   const qs = new URLSearchParams({ ...loaded.params, render: "static", size });
-  const png = await renderEmbedPng(`${origin}/embed/${loaded.spec.id}/${loaded.response.slug}?${qs}`, size);
+  const png = await renderEmbedPng(
+    `${origin}/embed/${encodeURIComponent(loaded.spec.id)}/${encodeURIComponent(loaded.response.slug)}?${qs}`,
+    size,
+  );
   await writeCachedRender(key, png);
   return { png, cached: false };
 }

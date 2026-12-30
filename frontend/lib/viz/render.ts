@@ -53,9 +53,31 @@ async function getBrowser(): Promise<Browser> {
   return browserPromise;
 }
 
+/* At most MAX_RENDERS pages open per server instance. A render is the one
+ * expensive thing the API does (a browser tab, ~2 s); a burst of uncached
+ * requests, from one key or many, queues here instead of opening a tab per
+ * request. The cache absorbs repeats, and each account's daily limit caps
+ * the total. */
+const MAX_RENDERS = 3;
+let active = 0;
+const waiting: (() => void)[] = [];
+
+async function slot(): Promise<() => void> {
+  if (active >= MAX_RENDERS) await new Promise<void>((resolve) => waiting.push(resolve));
+  active++;
+  return () => {
+    active--;
+    waiting.shift()?.();
+  };
+}
+
 export async function renderEmbedPng(embedUrl: string, size: RenderSize): Promise<Buffer> {
   const { width, dpr } = RENDER_SIZES[size];
-  const browser = await getBrowser();
+  const release = await slot();
+  const browser = await getBrowser().catch((e) => {
+    release();
+    throw e;
+  });
   const page = await browser.newPage();
   try {
     // A headless browser announces itself as HeadlessChrome, which
@@ -83,6 +105,7 @@ export async function renderEmbedPng(embedUrl: string, size: RenderSize): Promis
     return Buffer.from(png);
   } finally {
     await page.close().catch(() => {});
+    release();
   }
 }
 

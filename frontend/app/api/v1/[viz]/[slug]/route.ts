@@ -33,7 +33,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ viz: string
       headers: {
         "Content-Type": "image/png",
         "Content-Disposition": `inline; filename="flickstat-${viz}-${slug}.png"`,
-        "Cache-Control": "public, max-age=3600",
+        // private: the browser may keep it, no shared cache may. A CDN copy
+        // would be served to the next request without its key being checked.
+        "Cache-Control": "private, max-age=3600",
         "X-Flickstat-Render": cached ? "cache" : "fresh",
       },
     });
