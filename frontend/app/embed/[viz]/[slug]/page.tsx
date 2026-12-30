@@ -9,6 +9,7 @@ import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
 import { MatchZoneDominance } from "@/components/match/match-zone-dominance";
 import { ShotMap as MatchShotMap } from "@/components/match/shot-map";
+import { PlayerScatter as MatchPlayerScatter } from "@/components/match/player-scatter";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -20,6 +21,7 @@ import type { PassNetworkData } from "@/lib/viz/match-pass-network";
 import type { AttackRoutesData } from "@/lib/viz/match-attack-routes";
 import type { ZoneDominanceData } from "@/lib/viz/match-zone-dominance";
 import type { MatchShotMapData } from "@/lib/viz/match-shot-map";
+import type { ScatterData } from "@/lib/viz/match-player-scatter";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -118,6 +120,8 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <MatchZoneDominance {...(data as ZoneDominanceData).props} />;
     case "match-shot-map":
       return <MatchShotMap {...(data as MatchShotMapData).props} />;
+    case "match-player-scatter":
+      return <MatchPlayerScatter {...(data as ScatterData).props} />;
     default:
       return null;
   }

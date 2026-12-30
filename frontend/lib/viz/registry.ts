@@ -9,6 +9,7 @@ import { loadMatchPassNetwork, type PassNetworkData } from "./match-pass-network
 import { ATTACK_METRICS, ATTACK_ROUTES, loadMatchAttackRoutes, type AttackRoutesData } from "./match-attack-routes";
 import { DOMINANCE_ZONES, ZONE_FILTERS, ZONE_VIEWS, loadMatchZoneDominance, type ZoneDominanceData } from "./match-zone-dominance";
 import { MATCH_SHOT_DOT_SIZES, MATCH_SHOT_OUTCOMES, MATCH_SHOT_TEAMS, loadMatchShotMap, type MatchShotMapData } from "./match-shot-map";
+import { SCATTER_PRESETS, SCATTER_STATS, SCATTER_TEAMS, loadMatchPlayerScatter, type ScatterData } from "./match-player-scatter";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -313,6 +314,32 @@ const matchShotMap: VizSpec<MatchShotMapData> = {
   pagePath: (_slug, d) => `/match/${d.match.slug}`,
 };
 
+const matchPlayerScatter: VizSpec<ScatterData> = {
+  id: "match-player-scatter",
+  entity: "match",
+  title: "Match player comparison",
+  description: "Every player in a match on two stats at once, sized by minutes, with a story preset (who made the play, who carried the goal threat...) or any two of nine stats, down to one player picked.",
+  params: [
+    { name: "preset", description: "As the card's story chips; each sets both axes.", values: SCATTER_PRESETS, default: "creativity" },
+    { name: "x", description: "The x axis, as the card's picker (overrides the preset's).", values: SCATTER_STATS, default: "the preset's" },
+    { name: "y", description: "The y axis, as the card's picker (overrides the preset's).", values: SCATTER_STATS, default: "the preset's" },
+    { name: "team", description: "As the card's team chips.", values: SCATTER_TEAMS, default: "all" },
+    { name: "player", description: "Pick one player, as tapping his dot does. By name (see /v1/options); he must be in the chosen team.", default: "none" },
+  ],
+  load: (slug, p) => loadMatchPlayerScatter(slug, { preset: p.preset, x: p.x, y: p.y, team: p.team, player: p.player }),
+  summarize: (d) => {
+    const s = d.summary;
+    const lead = s.leaders.map((l) => `${l.stat}: ${l.top.map((t) => `${t.name} ${t.value}`).join(", ")}`).join("; ");
+    return {
+      text:
+        `${d.context[0]}: players on ${d.filters.x} against ${d.filters.y}${d.filters.team === "all" ? "" : ` (${d.filters.team})`}. Leaders, ${lead}.` +
+        (s.picked ? ` Picked: ${s.picked.name}, ${s.picked[d.filters.x]} ${d.filters.x}, ${s.picked[d.filters.y]} ${d.filters.y} in ${s.picked.minutes_played} minutes.` : ""),
+      numbers: {},
+    };
+  },
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -323,6 +350,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [matchAttackRoutes.id]: matchAttackRoutes,
   [matchZoneDominance.id]: matchZoneDominance,
   [matchShotMap.id]: matchShotMap,
+  [matchPlayerScatter.id]: matchPlayerScatter,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {
