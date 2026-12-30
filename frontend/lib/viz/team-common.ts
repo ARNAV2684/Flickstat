@@ -1,5 +1,7 @@
 import "server-only";
 
+import { clubsFor } from "./team-aliases";
+
 import { getTeamBySlug, getTeamSeasons, resolveTeamScope, type TeamScope } from "@/lib/queries/team";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TeamProfile, TeamSeason } from "@/types/team";
@@ -49,12 +51,12 @@ export async function loadTeam(slug: string, seasonParam?: string): Promise<VizR
 
 /** Club teams by name, for find_team and /v1/resolve?type=team. */
 export async function resolveTeams(q: string) {
-  const term = q.trim().replace(/[%,()*\\]/g, " ").trim();
-  if (term.length < 3) return [];
+  const clubs = await clubsFor(q);
+  if (!clubs.length) return [];
   const { data } = await createAdminClient()
     .from("teams")
     .select("name, normalized_name, league")
-    .ilike("name", `%${term}%`)
+    .in("lens_team_id", clubs.slice(0, 50).map((c) => c.id))
     .not("league", "is", null)
     .limit(10);
   return (data ?? []).map((t) => ({ slug: t.normalized_name.replace(/ /g, "-"), name: t.name, league: t.league }));

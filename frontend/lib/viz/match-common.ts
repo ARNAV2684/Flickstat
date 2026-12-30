@@ -1,5 +1,7 @@
 import "server-only";
 
+import { clubsFor, type ClubNames } from "./team-aliases";
+
 import { getMatchBySlug } from "@/lib/queries/match";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { MatchProfile } from "@/types/match";
@@ -46,30 +48,44 @@ export function nameSlug(name: string): string {
 /** Club matches by team names: "barcelona atletico", "man city v chelsea".
  *  Newest first; played and upcoming. */
 export async function resolveMatches(q: string) {
-  const terms = q
-    .toLowerCase()
-    .split(/\s+(?:v|vs|versus|and|against)\s+|,|\s+-\s+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 3)
-    .slice(0, 2);
-  if (!terms.length) return [];
-  // Escaped for PostgREST's or() filter: commas, parentheses and % are syntax.
-  const like = (t: string) => `%${t.replace(/[%,()*\\]/g, " ").trim()}%`;
-  let query = createAdminClient()
+  const sides = await matchSides(q);
+  if (!sides) return [];
+  const list = (c: ClubNames[]) => `(${[...new Set(c.flatMap((x) => x.raw))].map((n) => `"${n.replace(/["\\]/g, "")}"`).join(",")})`;
+  const [a, b] = sides;
+  const filter = b
+    ? `and(home_team.in.${list(a)},away_team.in.${list(b)}),and(home_team.in.${list(b)},away_team.in.${list(a)})`
+    : `home_team.in.${list(a)},away_team.in.${list(a)}`;
+  const { data } = await createAdminClient()
     .from("matches")
     .select("home_team, away_team, match_date, home_score, away_score, competition")
-    .or(`home_team.ilike.${like(terms[0])},away_team.ilike.${like(terms[0])}`)
+    .or(filter)
     .order("match_date", { ascending: false })
-    .limit(terms.length > 1 ? 200 : 10);
-  if (terms[1]) query = query.or(`home_team.ilike.${like(terms[1])},away_team.ilike.${like(terms[1])}`);
-  const { data } = await query;
-  return (data ?? [])
-    .slice(0, 10)
-    .map((m) => ({
-      slug: matchSlug(m.home_team, m.away_team, m.match_date),
-      match: `${m.home_team}${m.home_score != null ? ` ${m.home_score}-${m.away_score} ` : " v "}${m.away_team}`,
-      date: m.match_date,
-      competition: m.competition,
-      played: m.home_score != null,
-    }));
+    .limit(10);
+  return (data ?? []).map((m) => ({
+    slug: matchSlug(m.home_team, m.away_team, m.match_date),
+    match: `${m.home_team}${m.home_score != null ? ` ${m.home_score}-${m.away_score} ` : " v "}${m.away_team}`,
+    date: m.match_date,
+    competition: m.competition,
+    played: m.home_score != null,
+  }));
+}
+
+/** One or two clubs from what was typed. "Man City v Chelsea" splits on the
+ *  v; "barcelona atletico" has no separator, so every split point between
+ *  its words is tried until both halves name a club. One club alone lists
+ *  its matches. Null when nothing matches. */
+async function matchSides(q: string): Promise<[ClubNames[], ClubNames[] | null] | null> {
+  const clean = q.toLowerCase().replace(/[^\p{L}\p{N}' &-]+/gu, " ").trim();
+  const parts = clean.split(/\s+(?:v|vs|versus|and|against)\s+|\s+-\s+/).map((t) => t.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const [a, b] = await Promise.all([clubsFor(parts[0]), clubsFor(parts[1])]);
+    return a.length && b.length ? [a, b] : null;
+  }
+  const whole = await clubsFor(clean);
+  const words = clean.split(/\s+/);
+  for (let i = 1; i < words.length; i++) {
+    const [a, b] = await Promise.all([clubsFor(words.slice(0, i).join(" ")), clubsFor(words.slice(i).join(" "))]);
+    if (a.length && b.length) return [a, b];
+  }
+  return whole.length ? [whole, null] : null;
 }
