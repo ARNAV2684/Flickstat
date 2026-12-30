@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { FoulBoardRow, PressingBoardRow } from "@/types/team";
+
 import { API_ORIGIN, SITE_ORIGIN, type VizResult } from "./common";
 import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES, loadPlayerHeatmap, type PlayerHeatmapData } from "./player-heatmap";
 import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type PlayerPassMapData } from "./player-pass-map";
@@ -14,6 +16,7 @@ import { KEY_EVENT_FILTERS, loadMatchKeyEvents, type KeyEventsData } from "./mat
 import { loadMatchLineups, type LineupsData } from "./match-lineups";
 import { PRESSING_MODES, PRESSING_THIRDS, PRESSING_TYPES, loadTeamPressingZones, type PressingZonesData } from "./team-pressing-zones";
 import { seasonParamDoc } from "./team-common";
+import { FOUL_QUADRANTS, PRESSING_METRICS, loadTeamFoulBoard, loadTeamPressingBoard, type FoulBoardData, type PressingBoardData } from "./team-boards";
 import { STATS_ROWS, loadMatchExpectedGoals, loadMatchHeader, loadMatchMomentum, loadMatchStats, type ExpectedGoalsData, type HeaderData, type MomentumData, type StatsData } from "./match-static";
 
 /* ═══════════════════════════════════════════════════════════
@@ -425,6 +428,52 @@ const teamPressingZones: VizSpec<PressingZonesData> = {
   pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
 };
 
+const clubParam = (what: string): VizParamDoc => ({
+  name: "club",
+  description: `${what}, as tapping its row does. By team slug (see /v1/options).`,
+  default: "none",
+});
+
+const teamPressingBoard: VizSpec<PressingBoardData> = {
+  id: "team-pressing-board",
+  entity: "team",
+  title: "Team pressing board",
+  description: "Every club in the division on how hard it presses (PPDA) and how high (press height), with this club highlighted.",
+  params: [
+    seasonParamDoc,
+    { name: "metric", description: "As the card's toggle: ppda (lower is more intense) or height.", values: PRESSING_METRICS, default: "ppda" },
+    clubParam("Spotlight another club"),
+  ],
+  load: (slug, p) => loadTeamPressingBoard(slug, { season: p.season, metric: p.metric, club: p.club }),
+  summarize: (d) => {
+    const f = d.summary.focus;
+    const c = d.summary.club;
+    const line = (r: PressingBoardRow) => `${r.name} PPDA ${r.ppda.toFixed(1)} (${r.ppda_rank}), press height ${r.press_height?.toFixed(1) ?? "?"} m (${r.height_rank ?? "?"})`;
+    return { text: `${d.context.join(", ")}: ${f ? line(f) : ""}.${c ? ` ${line(c)}.` : ""}`, numbers: (f ? { ppda: f.ppda, ppda_rank: f.ppda_rank } : {}) as Record<string, number> };
+  },
+  pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
+};
+
+const teamFoulBoard: VizSpec<FoulBoardData> = {
+  id: "team-foul-board",
+  entity: "team",
+  title: "Team foul DNA",
+  description: "Every club in the division on how often it fouls and how high up the pitch, in four quadrants (aggressive, clean, physical, passive), with this club highlighted.",
+  params: [
+    seasonParamDoc,
+    { name: "quadrant", description: "As the card's quadrant chips.", values: FOUL_QUADRANTS, default: "none" },
+    clubParam("Pick a club"),
+  ],
+  load: (slug, p) => loadTeamFoulBoard(slug, { season: p.season, quadrant: p.quadrant, club: p.club }),
+  summarize: (d) => {
+    const f = d.summary.focus;
+    const c = d.summary.club;
+    const line = (r: FoulBoardRow) => `${r.name} ${r.fouls_per_match.toFixed(1)} fouls a match (${r.fouls_rank}), ${r.foul_height.toFixed(1)} m up the pitch`;
+    return { text: `${d.context.join(", ")}: ${f ? line(f) : ""}.${c ? ` ${line(c)}.` : ""}`, numbers: (f ? { fouls_per_match: f.fouls_per_match } : {}) as Record<string, number> };
+  },
+  pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -443,6 +492,8 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [matchMomentum.id]: matchMomentum,
   [matchStats.id]: matchStats,
   [teamPressingZones.id]: teamPressingZones,
+  [teamPressingBoard.id]: teamPressingBoard,
+  [teamFoulBoard.id]: teamFoulBoard,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {

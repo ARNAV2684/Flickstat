@@ -17,6 +17,8 @@ import { MatchExpectedGoals } from "@/components/match/match-expected-goals";
 import { MatchMomentumTide } from "@/components/match/match-momentum-tide";
 import { StatBars } from "@/components/match/stat-bars";
 import { TeamPressingZones } from "@/components/team/team-pressing-zones";
+import { TeamPressingBoard } from "@/components/team/team-pressing-board";
+import { TeamFoulBoard } from "@/components/team/team-foul-board";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -33,6 +35,7 @@ import type { KeyEventsData } from "@/lib/viz/match-key-events";
 import type { LineupsData } from "@/lib/viz/match-lineups";
 import type { ExpectedGoalsData, HeaderData, MomentumData, StatsData } from "@/lib/viz/match-static";
 import type { PressingZonesData } from "@/lib/viz/team-pressing-zones";
+import type { FoulBoardData, PressingBoardData } from "@/lib/viz/team-boards";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -147,6 +150,10 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <StatBars {...(data as StatsData).props} />;
     case "team-pressing-zones":
       return <TeamPressingZones {...(data as PressingZonesData).props} />;
+    case "team-pressing-board":
+      return <TeamPressingBoard {...(data as PressingBoardData).props} />;
+    case "team-foul-board":
+      return <TeamFoulBoard {...(data as FoulBoardData).props} />;
     default:
       return null;
   }
