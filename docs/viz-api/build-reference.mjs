@@ -66,6 +66,13 @@ const EXAMPLES = {
     img: "match-zone-dominance",
     alt: "Zone dominance in Manchester City 3-3 Chelsea: where each side won the ball back in the second half, with City's attacking third on the left spotlighted",
   },
+  "match-shot-map": {
+    slug: "manchester-city-vs-chelsea-2026-12-12",
+    q: "shot=bsd_3155",
+    say: "Haaland's goal against Chelsea on the match shot map",
+    img: "match-shot-map",
+    alt: "Every shot in Manchester City 3-3 Chelsea, with Erling Haaland's 52nd-minute goal picked: 0.37 xG, open play, left foot",
+  },
   "player-shot-map": {
     q: "match=manchester-city-vs-fulham-2026-11-21&shot=bsd_1282",
     say: "Anderson's goal against Fulham",

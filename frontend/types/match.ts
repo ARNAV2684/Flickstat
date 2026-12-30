@@ -332,4 +332,7 @@ export interface MatchShot {
   is_own_goal?: boolean;
   /** Which provider the shot (and its xG model) came from. Club shots only. */
   source?: "understat" | "bsd";
+  /** The shot's provider id (club_shots.shot_id): what the viz API addresses
+   *  one shot by. Club shots only. */
+  shot_id?: string;
 }

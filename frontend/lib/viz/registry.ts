@@ -8,6 +8,7 @@ import { SHOT_DOT_SIZES, SHOT_FILTERS, SHOT_OUTCOMES, SHOT_ZONES, loadPlayerShot
 import { loadMatchPassNetwork, type PassNetworkData } from "./match-pass-network";
 import { ATTACK_METRICS, ATTACK_ROUTES, loadMatchAttackRoutes, type AttackRoutesData } from "./match-attack-routes";
 import { DOMINANCE_ZONES, ZONE_FILTERS, ZONE_VIEWS, loadMatchZoneDominance, type ZoneDominanceData } from "./match-zone-dominance";
+import { MATCH_SHOT_DOT_SIZES, MATCH_SHOT_OUTCOMES, MATCH_SHOT_TEAMS, loadMatchShotMap, type MatchShotMapData } from "./match-shot-map";
 
 /* ═══════════════════════════════════════════════════════════
    VIZ REGISTRY: one entry per card the API serves.
@@ -288,6 +289,30 @@ const matchZoneDominance: VizSpec<ZoneDominanceData> = {
   pagePath: (_slug, d) => `/match/${d.match.slug}`,
 };
 
+const matchShotMap: VizSpec<MatchShotMapData> = {
+  id: "match-shot-map",
+  entity: "match",
+  title: "Match shot map",
+  description: "Every shot in a match, both sides on one goal, sized by xG and marked by outcome, down to a single shot with its taker, minute and xG.",
+  params: [
+    { name: "team", description: "As the card's team chips.", values: MATCH_SHOT_TEAMS, default: "all" },
+    { name: "outcome", description: "A legend entry, pinned. Only outcomes that team has (see /v1/options).", values: MATCH_SHOT_OUTCOMES, default: "none" },
+    { name: "dot_size", description: "The card's size toggle: xg sizes dots by xG, uniform draws them equal.", values: MATCH_SHOT_DOT_SIZES, default: "xg" },
+    { name: "shot", description: "ONE shot by its shot id, picked with its detail. /v1/options lists the match's shots.", default: "none" },
+  ],
+  load: (slug, p) => loadMatchShotMap(slug, { team: p.team, outcome: p.outcome, dot_size: p.dot_size, shot: p.shot }),
+  summarize: (d) => {
+    const { home, away, selected } = d.summary;
+    return {
+      text:
+        `${d.context[0]}: ${home.team} ${home.shots} shots (${home.onTarget} on target, ${home.xg} xG), ${away.team} ${away.shots} shots (${away.onTarget} on target, ${away.xg} xG).` +
+        (selected ? ` Picked: ${selected.player ?? selected.team} ${selected.minute}, ${selected.outcome}, ${selected.xg} xG, ${selected.situation}.` : ""),
+      numbers: { home_shots: home.shots, home_xg: home.xg, away_shots: away.shots, away_xg: away.xg },
+    };
+  },
+  pagePath: (_slug, d) => `/match/${d.match.slug}`,
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -297,6 +322,7 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [matchPassNetwork.id]: matchPassNetwork,
   [matchAttackRoutes.id]: matchAttackRoutes,
   [matchZoneDominance.id]: matchZoneDominance,
+  [matchShotMap.id]: matchShotMap,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {
