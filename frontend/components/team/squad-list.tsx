@@ -8,6 +8,8 @@ import type { TeamSquadPlayer } from "@/types/team";
 interface Props {
   players: TeamSquadPlayer[];
   teamColour: string | null;
+  /** Open with this sort (the viz API's embeds, lib/viz). The site never passes it. */
+  initialSort?: SortKey;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -74,9 +76,9 @@ function formatValue(p: TeamSquadPlayer, key: SortKey): string {
 /* ═══════════════════════════════════════════════════════════
    MAIN COMPONENT
    ═══════════════════════════════════════════════════════════ */
-export function SquadList({ players, teamColour }: Props) {
+export function SquadList({ players, teamColour, initialSort }: Props) {
   const colour = teamColour ?? "#888888";
-  const [sortKey, setSortKey] = useState<SortKey>("apps");
+  const [sortKey, setSortKey] = useState<SortKey>(initialSort ?? "apps");
 
   const sorted = useMemo(() => {
     return [...players].sort((a, b) => getValue(b, sortKey) - getValue(a, sortKey));

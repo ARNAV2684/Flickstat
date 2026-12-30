@@ -22,6 +22,12 @@ import { TeamFoulBoard } from "@/components/team/team-foul-board";
 import { PassNetwork as TeamPassNetwork } from "@/components/team/pass-network";
 import { TeamChanceCreation } from "@/components/team/team-chance-creation";
 import { TeamGoalTiming } from "@/components/team/team-goal-timing";
+import { SeasonTrajectory } from "@/components/team/season-trajectory";
+import { TeamStandings } from "@/components/team/team-standings";
+import { TeamFixtures } from "@/components/team/team-fixtures";
+import { SquadList } from "@/components/team/squad-list";
+import { TeamHeader } from "@/components/team/team-header";
+import { FormationPitch } from "@/components/team/formation-pitch";
 import { EmbedFrame } from "@/components/viz-embed/embed-frame";
 import { RENDER_SIZES, type RenderSize } from "@/lib/viz/common";
 import { cleanParams, getViz, vizLinks } from "@/lib/viz/registry";
@@ -42,6 +48,7 @@ import type { FoulBoardData, PressingBoardData } from "@/lib/viz/team-boards";
 import type { TeamPassNetworkData } from "@/lib/viz/team-pass-network";
 import type { ChanceCreationData } from "@/lib/viz/team-chance-creation";
 import type { GoalTimingData } from "@/lib/viz/team-goal-timing";
+import type { FixturesData, FormationData, SquadData, StandingsData as TeamStandingsData, TeamHeaderData, TrajectoryData } from "@/lib/viz/team-more";
 
 /* ═══════════════════════════════════════════════════════════
    /embed/{viz}/{slug}?filters
@@ -166,6 +173,18 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <TeamChanceCreation {...(data as ChanceCreationData).props} />;
     case "team-goal-timing":
       return <TeamGoalTiming {...(data as GoalTimingData).props} />;
+    case "team-season-trajectory":
+      return <SeasonTrajectory {...((data as TrajectoryData).props as unknown as React.ComponentProps<typeof SeasonTrajectory>)} />;
+    case "team-standings":
+      return <TeamStandings {...((data as TeamStandingsData).props as unknown as React.ComponentProps<typeof TeamStandings>)} />;
+    case "team-fixtures":
+      return <TeamFixtures {...((data as FixturesData).props as unknown as React.ComponentProps<typeof TeamFixtures>)} />;
+    case "team-squad":
+      return <SquadList {...((data as SquadData).props as unknown as React.ComponentProps<typeof SquadList>)} />;
+    case "team-header":
+      return <TeamHeader {...((data as TeamHeaderData).props as unknown as React.ComponentProps<typeof TeamHeader>)} />;
+    case "team-formation":
+      return <FormationPitch {...((data as FormationData).props as unknown as React.ComponentProps<typeof FormationPitch>)} />;
     default:
       return null;
   }

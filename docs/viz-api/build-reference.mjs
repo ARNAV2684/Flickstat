@@ -98,6 +98,18 @@ const EXAMPLES = {
   "match-expected-goals": { slug: "manchester-city-vs-chelsea-2026-12-12", q: "", say: "Expected goals in City v Chelsea", img: "match-expected-goals", alt: "Expected goals in Manchester City 3-3 Chelsea: 3.63 to 1.53" },
   "match-momentum": { slug: "manchester-city-vs-chelsea-2026-12-12", q: "", say: "The momentum of City v Chelsea", img: "match-momentum", alt: "The momentum of Manchester City 3-3 Chelsea at full time, with the goals marked" },
   "match-stats": { slug: "manchester-city-vs-chelsea-2026-12-12", q: "rows=summary", say: "City v Chelsea's key stats", img: "match-stats", alt: "Key team stats for Manchester City 3-3 Chelsea" },
+  "team-pressing-zones": { slug: "manchester-city", q: "type=recovery&mode=diff&third=final&zone=final-third-left-wing-1", say: "Where City win the ball back high, against the league", img: "team-pressing-zones", alt: "Manchester City's recoveries against the league average, final third, with the left wing zone picked: 15 against 8.9" },
+  "team-pressing-board": { slug: "manchester-city", q: "metric=height&club=arsenal", say: "How City press compared with every club, Arsenal spotlighted", img: "team-pressing-board", alt: "Every Premier League club's press height, Manchester City highlighted and Arsenal spotlighted" },
+  "team-foul-board": { slug: "manchester-city", q: "quadrant=aggressive&club=arsenal", say: "City's foul DNA, with Arsenal picked", img: "team-foul-board", alt: "Every Premier League club on fouls per match against foul height, aggressive press quadrant on, Arsenal picked" },
+  "team-pass-network": { slug: "manchester-city", q: "player=elliot-anderson&direction=given", say: "Who Anderson passes to most at City this season", img: "team-pass-network", alt: "Manchester City's season pass network focused on Elliot Anderson's passes given" },
+  "team-chance-creation": { slug: "manchester-city", q: "creator=elliot-anderson&chance=manchester-city-vs-chelsea-2026-12-12/46/elliot-anderson", say: "Anderson's key pass against Chelsea, among City's chances", img: "team-chance-creation", alt: "Manchester City's chances created by Elliot Anderson, with his 46th-minute key pass against Chelsea picked" },
+  "team-goal-timing": { slug: "manchester-city", q: "view=for&goal=manchester-city-vs-chelsea-2026-12-12/51", say: "When City score, with Haaland's goal against Chelsea", img: "team-goal-timing", alt: "When Manchester City score, in fifteen-minute bands, with Haaland's 51st-minute goal against Chelsea picked" },
+  "team-season-trajectory": { slug: "manchester-city", q: "view=pace&club=arsenal", say: "City's points race against Arsenal", img: "team-season-trajectory", alt: "Manchester City's points pace through the season against Arsenal" },
+  "team-standings": { slug: "manchester-city", q: "view=near", say: "The table around City", img: "team-standings", alt: "The Premier League table around Manchester City" },
+  "team-fixtures": { slug: "manchester-city", q: "view=results&match=manchester-city-vs-chelsea-2026-12-12", say: "City's results, with the Chelsea draw opened", img: "team-fixtures", alt: "Manchester City's results, with the 3-3 against Chelsea expanded" },
+  "team-squad": { slug: "manchester-city", q: "sort=goals", say: "City's squad by goals", img: "team-squad", alt: "Manchester City's squad sorted by goals" },
+  "team-header": { slug: "manchester-city", q: "", say: "City's header", img: "team-header", alt: "Manchester City's header: position, points, form" },
+  "team-formation": { slug: "manchester-city", q: "", say: "City's latest formation", img: "team-formation", alt: "Manchester City's formation and XI from their latest match" },
   "player-shot-map": {
     q: "match=manchester-city-vs-fulham-2026-11-21&shot=bsd_1282",
     say: "Anderson's goal against Fulham",
@@ -226,7 +238,7 @@ footer{color:var(--dim);font-size:14px}
       <div class="mark"><b>flick</b>stat <span class="dim">Viz API</span></div>
       <span class="status">Built, not live yet. Opens at api.flickstat.com</span>
       <h1>Any Flickstat card, by name and filters</h1>
-      <p>Ask for a player's or a match's card with the same filters you click on flickstat.com and get that exact card back, with flickstat.com on it: as an image for your post, a live embed for your page, or in Claude and ChatGPT through the connector. Down to a single pass, tackle, shot or passing pair.</p>
+      <p>Ask for a player's, a match's or a club's card with the same filters you click on flickstat.com and get that exact card back, with flickstat.com on it: as an image for your post, a live embed for your page, or in Claude and ChatGPT through the connector. Down to a single pass, tackle, shot or passing pair.</p>
       <p class="dim">${cards.length} cards so far. Free, with one key per account.</p>
     </div>
     <figure>
@@ -239,7 +251,7 @@ footer{color:var(--dim);font-size:14px}
 <section class="band" id="start">
   <div class="wrap">
     <h2>Three ways to use a card</h2>
-    <p>Get your key on your <a href="${SITE}/account">Flickstat account page</a>. One key works for the API and the connector; embeds need none. Find a player's slug with <code>/v1/resolve?q=elliot anderson</code>, a match's with <code>/v1/resolve?type=match&amp;q=man city chelsea</code>.</p>
+    <p>Get your key on your <a href="${SITE}/account">Flickstat account page</a>. One key works for the API and the connector; embeds need none. Find a player's slug with <code>/v1/resolve?q=elliot anderson</code>, a match's with <code>/v1/resolve?type=match&amp;q=man city chelsea</code>, a club's with <code>/v1/resolve?type=team&amp;q=man city</code>.</p>
     <div class="ways">
       <div class="way"><h3>Image</h3><p>A PNG of the card for X, Instagram or a newsletter. Add <code>size=portrait</code> for the phone layout, 1080 px wide.</p>${code(`${API}/v1/player-pass-map/${SLUG}.png?filter=key&key=YOUR_KEY`, "image URL")}<p class="dim">Or send <code>Authorization: Bearer YOUR_KEY</code>.</p></div>
       <div class="way"><h3>Live embed</h3><p>The interactive card in your blog, Substack or Notion. Readers can keep using its filters.</p>${code(`<iframe src="${SITE}/embed/player-heatmap/${SLUG}?filter=pass" width="100%" height="720" style="border:0"></iframe>`, "embed code")}</div>

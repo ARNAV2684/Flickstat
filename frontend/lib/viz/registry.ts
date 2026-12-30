@@ -19,6 +19,11 @@ import { seasonParamDoc } from "./team-common";
 import { NETWORK_DIRECTIONS, loadTeamPassNetwork, type TeamPassNetworkData } from "./team-pass-network";
 import { CHANCE_LANES, CHANCE_TYPES, CHANCE_VIEWS, CHANCE_ZONES, loadTeamChanceCreation, type ChanceCreationData } from "./team-chance-creation";
 import { GOAL_BANDS, GOAL_VIEWS, loadTeamGoalTiming, type GoalTimingData } from "./team-goal-timing";
+import {
+  FIXTURE_VENUES, FIXTURE_VIEWS, SQUAD_SORTS, STANDINGS_VIEWS, TRAJECTORY_VIEWS,
+  loadTeamFixtures, loadTeamFormation, loadTeamHeader, loadTeamSquad, loadTeamStandings, loadTeamTrajectory,
+  type FixturesData, type FormationData, type SquadData, type StandingsData as TeamStandingsData, type TeamHeaderData, type TrajectoryData,
+} from "./team-more";
 import { FOUL_QUADRANTS, PRESSING_METRICS, loadTeamFoulBoard, loadTeamPressingBoard, type FoulBoardData, type PressingBoardData } from "./team-boards";
 import { STATS_ROWS, loadMatchExpectedGoals, loadMatchHeader, loadMatchMomentum, loadMatchStats, type ExpectedGoalsData, type HeaderData, type MomentumData, type StatsData } from "./match-static";
 
@@ -551,6 +556,54 @@ const teamGoalTiming: VizSpec<GoalTimingData> = {
   pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
 };
 
+const teamCard = <T extends { summary: { text: string }; season: { startYear: number } }>(
+  id: string, title: string, description: string, params: VizParamDoc[], load: VizSpec<T>["load"],
+): VizSpec<T> => ({
+  id, entity: "team", title, description, params: [seasonParamDoc, ...params], load,
+  summarize: (d) => ({ text: d.summary.text, numbers: {} }),
+  pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
+});
+const teamTrajectory = teamCard<TrajectoryData>(
+  "team-season-trajectory", "Team season trajectory",
+  "A club's season as it unfolded: its league position (race) or points (pace) after every game against its nearest rivals, with a card for each match.",
+  [
+    { name: "view", description: "race (position) or pace (points), as the card's toggle.", values: TRAJECTORY_VIEWS, default: "race" },
+    { name: "club", description: "Pin a rival's line, as tapping it does. By team slug (see /v1/options).", default: "none" },
+    { name: "game", description: "Select one match card, by gameweek (see /v1/options).", default: "the latest" },
+  ],
+  (slug, p) => loadTeamTrajectory(slug, { season: p.season, view: p.view, club: p.club, game: p.game }),
+);
+const teamStandings = teamCard<TeamStandingsData>(
+  "team-standings", "Team standings", "The league table with this club highlighted, in full, by form, or only the clubs around it.",
+  [
+    { name: "view", description: "full, form or near (the clubs around this one), as the card's tabs.", values: STANDINGS_VIEWS, default: "full" },
+    { name: "club", description: "Expand one club's row, as tapping it does. By name slug (see /v1/options).", default: "none" },
+  ],
+  (slug, p) => loadTeamStandings(slug, { season: p.season, view: p.view, club: p.club }),
+);
+const teamFixtures = teamCard<FixturesData>(
+  "team-fixtures", "Team fixtures", "A club's season fixture by fixture, results and what is to come, home or away, with a match's goals and stats when expanded.",
+  [
+    { name: "venue", description: "As the card's venue chips.", values: FIXTURE_VENUES, default: "all" },
+    { name: "view", description: "all, results or upcoming, as the card's tabs.", values: FIXTURE_VIEWS, default: "all" },
+    { name: "match", description: "Expand one fixture, as tapping it does. By match slug (see /v1/options).", default: "none" },
+  ],
+  (slug, p) => loadTeamFixtures(slug, { season: p.season, venue: p.venue, view: p.view, match: p.match }),
+);
+const teamSquad = teamCard<SquadData>(
+  "team-squad", "Team squad", "A club's squad with appearances, minutes, goals and assists.",
+  [{ name: "sort", description: "As the card's sort control.", values: SQUAD_SORTS, default: "apps" }],
+  (slug, p) => loadTeamSquad(slug, { season: p.season, sort: p.sort }),
+);
+const teamHeader = teamCard<TeamHeaderData>(
+  "team-header", "Team header", "A club's header: crest, league position, form and season record.", [],
+  (slug, p) => loadTeamHeader(slug, { season: p.season }),
+);
+const teamFormation = teamCard<FormationData>(
+  "team-formation", "Team formation", "A club's formation and starting XI from its latest match.", [],
+  (slug, p) => loadTeamFormation(slug, { season: p.season }),
+);
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerHeatmap.id]: playerHeatmap,
@@ -574,6 +627,12 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [teamPassNetwork.id]: teamPassNetwork,
   [teamChanceCreation.id]: teamChanceCreation,
   [teamGoalTiming.id]: teamGoalTiming,
+  [teamTrajectory.id]: teamTrajectory,
+  [teamStandings.id]: teamStandings,
+  [teamFixtures.id]: teamFixtures,
+  [teamSquad.id]: teamSquad,
+  [teamHeader.id]: teamHeader,
+  [teamFormation.id]: teamFormation,
 };
 
 export function getViz(id: string): VizSpec<unknown> | null {
