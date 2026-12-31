@@ -15,6 +15,7 @@ import {
   priceForecast,
   sortByLikelihood,
   type PriceFilters,
+  PRICE_BATCH,
 } from "@/lib/utils/fpl-prices";
 import { PRICE_GRID, PriceRow } from "./price-row";
 import { LinkTeamCta, PriceSummary } from "./price-summary";
@@ -27,7 +28,7 @@ import { LinkTeamCta, PriceSummary } from "./price-summary";
  * drawing them and loading their photos, so that is what "Show more" meters.
  */
 
-const BATCH = 30;
+const BATCH = PRICE_BATCH;
 const PATH = "/fantasy/fpl-price-changes";
 const POSITIONS = [
   ["GKP", "Goalkeepers"],
@@ -51,6 +52,8 @@ export function PriceBoard({
   initialWatchlist,
   squad,
   initialView,
+  initial,
+  readOnly = false,
 }: {
   board: FplPriceBoard;
   /** The server's clock, so both renders agree on which update is next. */
@@ -60,10 +63,16 @@ export function PriceBoard({
   initialWatchlist: number[] | null;
   squad: PriceSquad;
   initialView: PriceView;
+  /** Open with these filters set and this many rows shown (the viz API's
+   *  embeds, lib/viz/fpl-price-board.ts). The site never passes it. */
+  initial?: { filters?: Partial<PriceFilters>; visible?: number };
+  /** The viz API's board: every player, no squad block, no view tabs, no
+   *  stars. Those belong to a signed-in reader, not a shared picture. */
+  readOnly?: boolean;
 }) {
   const [view, setView] = useState<PriceView>(initialView);
-  const [filters, setFilters] = useState<PriceFilters>(NO_PRICE_FILTERS);
-  const [visible, setVisible] = useState(BATCH);
+  const [filters, setFilters] = useState<PriceFilters>(() => ({ ...NO_PRICE_FILTERS, ...initial?.filters }));
+  const [visible, setVisible] = useState(initial?.visible ?? BATCH);
   const [watched, setWatched] = useState(() => new Set(initialWatchlist ?? []));
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -181,10 +190,11 @@ export function PriceBoard({
         now={now}
         cutoff={cutoff}
         rows={board.rows}
-        squad={squad.state === "ok" ? { state: "ok", rows: squadRows } : squad}
+        squad={readOnly ? { state: "none" } : squad.state === "ok" ? { state: "ok", rows: squadRows } : squad}
       />
 
       <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        {readOnly ? <span /> : (
         <div
           role="group"
           aria-label="Which players"
@@ -216,6 +226,7 @@ export function PriceBoard({
             </button>
           ))}
         </div>
+        )}
 
         <label className="flex min-h-11 items-center gap-2 rounded-full border border-text-primary/[0.1] px-4 focus-within:border-text-primary/30 md:w-72">
           <Search aria-hidden="true" className="size-4 shrink-0 text-text-primary/50" />
@@ -348,6 +359,7 @@ export function PriceBoard({
                   watched={watched.has(row.code)}
                   onToggleWatch={signedIn ? toggleWatch : null}
                   signInHref={signInHref}
+                  readOnly={readOnly}
                 />
               ))}
             </ul>

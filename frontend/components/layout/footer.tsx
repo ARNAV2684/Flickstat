@@ -54,6 +54,9 @@ export function Footer() {
               <li>
                 <Link href="/terms" className={footerLinkClass}>Terms of Service</Link>
               </li>
+              <li>
+                <Link href="/developers" className={footerLinkClass}>API and Connector</Link>
+              </li>
             </ul>
           </div>
           <div>

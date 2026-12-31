@@ -116,14 +116,24 @@ export async function renderEmbedPng(embedUrl: string, size: RenderSize): Promis
     await page.setViewport({ width, height: 2400, deviceScaleFactor: dpr });
 
     await page.goto(embedUrl, { waitUntil: "load", timeout: 30_000 });
-    await page.waitForFunction(
-      () =>
-        document.documentElement.dataset.vizReady === "1" &&
-        // Hidden images (the other layout's half of a card) are lazy and never
-        // load; they are not in the picture, so only shown ones count.
-        [...document.images].every((i) => i.complete || i.getClientRects().length === 0),
-      { timeout: 20_000 },
-    );
+    // Lazy images below the window never start loading, and the wait below
+    // would hold on them: a card taller than the window (the price board, a
+    // long squad) timed out. An image is one frame, so load every image now.
+    await page.evaluate(() => {
+      for (const img of document.querySelectorAll("img[loading=lazy]")) (img as HTMLImageElement).loading = "eager";
+    });
+    // The card must be ready: no card, no image.
+    await page.waitForFunction(() => document.documentElement.dataset.vizReady === "1", { timeout: 20_000 });
+    // Its images get a fair wait, but a slow photo must not cost the whole
+    // image: a board of thirty player photos can outlast it, and a missing
+    // headshot beats no picture, so a timeout here is not an error. Hidden
+    // images (the other layout's half of a card) never load and do not count.
+    await page
+      .waitForFunction(
+        () => [...document.images].every((i) => i.complete || i.getClientRects().length === 0),
+        { timeout: 20_000 },
+      )
+      .catch(() => {});
     await page.evaluate(() => document.fonts.ready);
     // Cards animate in (bars grow, arrows draw). Wait for every finite CSS
     // animation and transition to end, so the image is the settled card,

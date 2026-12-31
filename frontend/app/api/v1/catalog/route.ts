@@ -24,6 +24,15 @@ export function GET() {
         },
       })),
       image_sizes: Object.keys(RENDER_SIZES),
+      fpl_data: {
+        description: "FPL numbers rather than pictures, from FPL's own published data. GET /v1/fpl/{tool} with the same key.",
+        tools: {
+          injuries: { filters: ["position", "club"] },
+          price_changes: { filters: ["days (1-30, default 7)", "direction (all, rise, fall)", "position", "club"] },
+          fixtures: { filters: ["gameweeks (1-8, default 5)", "club"] },
+          set_pieces: { filters: ["position", "club"] },
+        },
+      },
       auth: "Authorization: Bearer <key>. Get a key at https://www.flickstat.com/account. The image_url a card returns is signed: it opens that one image with no key, so it is safe to paste anywhere.",
       daily_limit: DAILY_LIMIT,
     },

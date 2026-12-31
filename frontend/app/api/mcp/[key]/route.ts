@@ -7,6 +7,7 @@ import { resolvePlayers } from "@/lib/viz/resolve";
 import { resolveMatches } from "@/lib/viz/match-common";
 import { resolveTeams } from "@/lib/viz/team-common";
 import { cardOptions, loadViz, parseSize, renderOrigin, vizPng } from "@/lib/viz/serve";
+import { FPL_POSITIONS, fplData, type FplDataTool } from "@/lib/viz/fpl-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /* ═══════════════════════════════════════════════════════════
@@ -45,6 +46,7 @@ const ENTITY_ARG = {
   player: "Player slug from find_player",
   team: "Team slug from find_team",
   match: "Match slug from find_match",
+  league: "The league: premier-league",
 } as const;
 
 /** player-pass-map -> player_pass_map */
@@ -174,13 +176,47 @@ function buildHandler(key: string, request: Request) {
           const auth = await checkKey(key, "mcp", `options:${card}`);
           if (!auth.ok) return fail(auth.error);
           const entity = VIZ_REGISTRY[card].entity;
-          const slug = entity === "match" ? match_slug : entity === "team" ? team_slug : player;
+          const slug = entity === "league" ? "premier-league" : entity === "match" ? match_slug : entity === "team" ? team_slug : player;
           if (!slug) return fail(`Give the ${entity === "match" ? "match_slug" : entity === "team" ? "team_slug" : "player"}.`);
           const result = await cardOptions(card, slug, { ...(filters ?? {}), ...rest });
           if (!result.ok) return fail(result.error);
           return text(JSON.stringify(result.data, null, 2));
         },
       );
+
+      /* FPL numbers for creators (lib/viz/fpl-data.ts). Lists, not pictures:
+         the cards above (player_fpl, fpl_price_board) are the pictures. */
+      const fplPosition = z.enum(FPL_POSITIONS).optional().describe("GKP, DEF, MID or FWD");
+      const fplClub = z.string().max(40).optional().describe("A club: FPL short name (ARS) or its name");
+      const fplTool = (
+        name: string,
+        tool: FplDataTool,
+        title: string,
+        description: string,
+        shape: Record<string, z.ZodType>,
+      ) =>
+        server.registerTool(name, { title, description, inputSchema: z.object(shape) }, async (input: Record<string, unknown>) => {
+          const auth = await checkKey(key, "mcp", `fpl:${tool}`);
+          if (!auth.ok) return fail(auth.error);
+          const p = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v == null ? undefined : String(v)]));
+          const result = await fplData(tool, p);
+          if (!result.ok) return fail(result.error);
+          const d = result.data;
+          return text(`${d.summary}${d.truncated ? ` Showing the first ${d.rows.length} of ${d.truncated}; narrow with position or club.` : ""}\n\n${JSON.stringify(d.rows, null, 1)}`);
+        });
+
+      fplTool("fpl_injuries", "injuries", "FPL injuries and news",
+        "Every Premier League player FPL has flagged (injured, doubtful, suspended), most-owned first, with FPL's news text, when it was added and the chance of playing next round. From FPL's own data, refreshed nightly.",
+        { position: fplPosition, club: fplClub });
+      fplTool("fpl_price_changes", "price_changes", "FPL price changes",
+        "Real FPL price rises and falls over the last N days (default 7), newest first, with old and new price and ownership. For tonight's likely changes use fpl_price_board.",
+        { days: z.number().int().min(1).max(30).optional().describe("1 to 30, default 7"), direction: z.enum(["all", "rise", "fall"]).optional(), position: fplPosition, club: fplClub });
+      fplTool("fpl_fixtures", "fixtures", "FPL fixture difficulty",
+        "Each Premier League club's next N gameweeks (default 5) with FPL's difficulty rating, easiest run first.",
+        { gameweeks: z.number().int().min(1).max(8).optional().describe("1 to 8, default 5"), club: fplClub });
+      fplTool("fpl_set_pieces", "set_pieces", "FPL set-piece takers",
+        "First and second choice penalty, free-kick and corner takers at every club, as FPL publishes them.",
+        { position: fplPosition, club: fplClub });
 
       for (const spec of Object.values(VIZ_REGISTRY)) {
         server.registerTool(

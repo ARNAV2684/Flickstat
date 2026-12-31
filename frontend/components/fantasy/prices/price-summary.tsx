@@ -70,7 +70,9 @@ export function PriceSummary({
   squad:
     | { state: "unlinked" }
     | { state: "unavailable"; message: string }
-    | { state: "ok"; rows: FplPriceRow[] };
+    | { state: "ok"; rows: FplPriceRow[] }
+    /** No squad block at all: the viz API's read-only board. */
+    | { state: "none" };
 }) {
   // Null until mounted, which is also what keeps the reader's own time zone
   // out of the server render.
@@ -153,6 +155,7 @@ export function PriceSummary({
         </p>
       )}
 
+      {squad.state !== "none" && (
       <div className="border-t border-text-primary/[0.06] px-4 py-4 md:px-6">
         <h2 className="mb-2.5 flex items-center gap-1.5 text-label-small text-text-primary/80">
           <Users aria-hidden="true" className="size-3.5" />
@@ -166,6 +169,7 @@ export function PriceSummary({
           <SquadMovers rows={squad.rows} cutoff={cutoff} />
         )}
       </div>
+      )}
     </section>
   );
 }
