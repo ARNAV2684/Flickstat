@@ -1,6 +1,6 @@
 import "server-only";
 
-import { clubsFor } from "./team-aliases";
+import { clubMatches } from "./team-aliases";
 
 import { getTeamBySlug, getTeamSeasons, resolveTeamScope, type TeamScope } from "@/lib/queries/team";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -51,15 +51,21 @@ export async function loadTeam(slug: string, seasonParam?: string): Promise<VizR
 
 /** Club teams by name, for find_team and /v1/resolve?type=team. */
 export async function resolveTeams(q: string) {
-  const clubs = await clubsFor(q);
+  // A team lookup lists every club the name could mean, exact first:
+  // "deportivo" is Deportivo A Coruña and Deportivo Alavés.
+  const { exact, partial } = await clubMatches(q);
+  const clubs = [...exact, ...partial];
   if (!clubs.length) return [];
   const { data } = await createAdminClient()
     .from("teams")
-    .select("name, normalized_name, league")
+    .select("lens_team_id, name, normalized_name, league")
     .in("lens_team_id", clubs.slice(0, 50).map((c) => c.id))
     .not("league", "is", null)
     .limit(10);
-  return (data ?? []).map((t) => ({ slug: t.normalized_name.replace(/ /g, "-"), name: t.name, league: t.league }));
+  const rank = new Map(clubs.map((c, i) => [c.id, i]));
+  return (data ?? [])
+    .sort((a, b) => (rank.get(a.lens_team_id) ?? 99) - (rank.get(b.lens_team_id) ?? 99))
+    .map((t) => ({ slug: t.normalized_name.replace(/ /g, "-"), name: t.name, league: t.league }));
 }
 
 export const seasonParamDoc = {

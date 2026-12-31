@@ -1,4 +1,5 @@
 import { checkKey, keyFromRequest } from "@/lib/viz/keys";
+import { apiJson } from "@/lib/viz/common";
 import { jsonError, loadViz, parseSize, renderOrigin, vizPng } from "@/lib/viz/serve";
 import { cleanParams, getViz } from "@/lib/viz/registry";
 import { verifyImage } from "@/lib/viz/sign";
@@ -36,7 +37,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ viz: string
   if (!loaded.ok) return jsonError(loaded);
 
   if (!wantsPng) {
-    return Response.json(loaded.data.response, { headers: { "Cache-Control": "no-store" } });
+    return apiJson(loaded.data.response, { headers: { "Cache-Control": "no-store" } });
   }
 
   try {

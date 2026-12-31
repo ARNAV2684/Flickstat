@@ -235,13 +235,17 @@ export async function getTeamMatches(
 /**
  * Get full 20-team league standings
  */
-async function _getLeagueStandingsCached(competitionCode: string): Promise<StandingsRow[]> {
+async function _getLeagueStandingsCached(competitionCode: string, seasonStartYear: number | null): Promise<StandingsRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
+  // A season reads that season's matches; none means the display season
+  // (migration 0182). A past-season team page must pass its season, or it
+  // shows this season's table under last season's name.
   const { data, error } = await supabase.rpc("get_league_standings", {
     p_competition_code: competitionCode,
+    ...(seasonStartYear != null ? { p_season_start_year: seasonStartYear } : {}),
   });
 
   if (error) throw new Error(`getLeagueStandings RPC failed: ${error.message}`);
@@ -250,9 +254,10 @@ async function _getLeagueStandingsCached(competitionCode: string): Promise<Stand
 
 export async function getLeagueStandings(
   competitionCode = "EPL",
+  seasonStartYear: number | null = null,
 ): Promise<StandingsRow[]> {
   return safeFallback(
-    () => _getLeagueStandingsCached(competitionCode),
+    () => _getLeagueStandingsCached(competitionCode, seasonStartYear),
     [],
     "getLeagueStandings",
   );
@@ -261,13 +266,17 @@ export async function getLeagueStandings(
 /**
  * Last-5 form for every team, sorted by form points descending.
  */
-async function _getTeamFormTableCached(competitionCode: string): Promise<FormTableRow[]> {
+async function _getTeamFormTableCached(competitionCode: string, seasonStartYear: number | null): Promise<FormTableRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
+  // A season reads that season's matches; none means the display season
+  // (migration 0182). A past-season team page must pass its season, or it
+  // shows this season's table under last season's name.
   const { data, error } = await supabase.rpc("get_team_form_table", {
     p_competition_code: competitionCode,
+    ...(seasonStartYear != null ? { p_season_start_year: seasonStartYear } : {}),
   });
 
   if (error) throw new Error(`getTeamFormTable RPC failed: ${error.message}`);
@@ -276,9 +285,10 @@ async function _getTeamFormTableCached(competitionCode: string): Promise<FormTab
 
 export async function getTeamFormTable(
   competitionCode = "EPL",
+  seasonStartYear: number | null = null,
 ): Promise<FormTableRow[]> {
   return safeFallback(
-    () => _getTeamFormTableCached(competitionCode),
+    () => _getTeamFormTableCached(competitionCode, seasonStartYear),
     [],
     "getTeamFormTable",
   );

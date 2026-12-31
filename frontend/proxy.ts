@@ -97,7 +97,7 @@ function rewriteApiHost(request: NextRequest): NextResponse {
   else {
     return NextResponse.json(
       { error: "Not found. See https://api.flickstat.com/ for what this host serves." },
-      { status: 404, headers: { "Cache-Control": "no-store" } },
+      { status: 404, headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" } },
     );
   }
   return NextResponse.rewrite(url);

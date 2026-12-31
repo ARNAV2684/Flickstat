@@ -38,3 +38,15 @@ export type RenderSize = keyof typeof RENDER_SIZES;
 
 /** Bump when a card's design changes, so cached images re-render. */
 export const RENDER_VERSION = "1";
+
+/** A JSON response that says it is UTF-8. Response.json() sends a bare
+ *  `application/json`, and some clients (Windows PowerShell 5.1) then read
+ *  the body as Latin-1: "Atlético" comes out "AtlÃ©tico". */
+export function apiJson(body: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  return new Response(JSON.stringify(body), { ...init, headers });
+}
+
+/** "Arsenal's", "Wolverhampton Wanderers'", "Lamine Yamal's". */
+export const poss = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);

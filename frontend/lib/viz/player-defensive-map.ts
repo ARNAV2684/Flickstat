@@ -1,5 +1,6 @@
 import "server-only";
 
+import { choosePlayerClub, onlyClub, type ClubOption } from "./player-club";
 import {
   getPlayerBySlug,
   getPlayerDefensiveActions,
@@ -59,8 +60,9 @@ export interface ActionListing {
 export interface PlayerDefensiveMapData {
   player: { slug: string; name: string; team: string | null; position: string | null };
   season: { startYear: number; label: string; competition: string; competitionCode: string };
-  filters: { season: number; type: string; match: string; outcome: string; action: string | null };
-  options: {
+  clubNote: string | null;
+  filters: { club: string | null; season: number; type: string; match: string; outcome: string; action: string | null };
+  options: { club: ClubOption[];
     season: { value: number; label: string; competition: string }[];
     type: string[];
     match: { value: string; label: string; date: string }[];
@@ -87,6 +89,8 @@ export interface PlayerDefensiveMapData {
 }
 
 export interface PlayerDefensiveMapParams {
+  /** One club: a club slug he played for that season (default: his current club). */
+  club?: string;
   season?: string;
   type?: string;
   match?: string;
@@ -119,13 +123,18 @@ export async function loadPlayerDefensiveMap(
   const outcome = (params.outcome ?? "all") as (typeof DEFENSIVE_OUTCOMES)[number];
   if (!DEFENSIVE_OUTCOMES.includes(outcome)) return bad("outcome", outcome, DEFENSIVE_OUTCOMES);
 
-  const [raw, teams] = await Promise.all([
+  const [rawAllClubs, teams] = await Promise.all([
     getPlayerDefensiveActions(identity.lens_player_id, scope),
     getTeamsForBadges(),
   ]);
+  /* One club per card (lib/viz/player-club.ts). */
+  const clubPick = await choosePlayerClub(identity, scope, active.season_label, params.club);
+  if (!clubPick.ok) return clubPick;
+  const club = clubPick.data;
+  const raw = onlyClub(rawAllClubs, club);
   // The card draws its five known types only.
   const actions = raw.filter((a) => a.event_type in PARAM_BY_TYPE);
-  if (actions.length === 0) return { ok: false, status: 404, error: `${identity.name} has no defensive actions in ${active.season_label}.` };
+  if (actions.length === 0) return { ok: false, status: 404, error: `${identity.name} has no defensive actions${club.options.length > 1 ? ` for ${club.name}` : ""} in ${active.season_label}.` };
 
   const byKey = new Map<string, { key: string; value: string; label: string; date: string }>();
   for (const a of actions) {
@@ -146,7 +155,7 @@ export async function loadPlayerDefensiveMap(
 
   const listingOf = (a: DefensiveAction): ActionListing => ({
     action: a.event_id ?? "",
-    minute: `${a.minute}'${a.second != null ? String(a.second).padStart(2, "0") : ""}`,
+    minute: a.second != null ? `${a.minute}:${String(a.second).padStart(2, "0")}` : `${a.minute}'`,
     type: PARAM_BY_TYPE[a.event_type],
     outcome: won(a) ? "won" : "lost",
     zone: zoneOf(a),
@@ -174,10 +183,11 @@ export async function loadPlayerDefensiveMap(
   return {
     ok: true,
     data: {
-      player: { slug, name: identity.name, team: active.team_name ?? identity.team_name ?? null, position: identity.position ?? null },
+      player: { slug, name: identity.name, team: club.name || (active.team_name ?? identity.team_name ?? null), position: identity.position ?? null },
       season: { startYear: active.season_start_year, label: active.season_label, competition: active.competition_name, competitionCode: active.competition_code },
-      filters: { season: active.season_start_year, type: typeParam, match: chosenMatch?.value ?? "all", outcome, action: picked?.event_id ?? null },
-      options: {
+      clubNote: club.note,
+      filters: { club: club.slug || null, season: active.season_start_year, type: typeParam, match: chosenMatch?.value ?? "all", outcome, action: picked?.event_id ?? null },
+      options: { club: club.options,
         season: seasonOptions,
         type: DEFENSIVE_TYPES,
         match: matches.map(({ value, label, date }) => ({ value, label, date })),
@@ -199,7 +209,7 @@ export async function loadPlayerDefensiveMap(
       props: {
         actions: raw,
         playerName: identity.name,
-        teamName: active.team_name ?? identity.team_name ?? null,
+        teamName: club.name || (active.team_name ?? identity.team_name ?? null),
         teams,
         competitionLabel: `${active.season_label} · ${active.competition_name}`,
         initial: { type, match: chosenMatch?.key ?? "all", out: outcome, actionId: picked?.event_id ?? null },

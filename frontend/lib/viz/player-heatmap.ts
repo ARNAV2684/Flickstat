@@ -1,5 +1,6 @@
 import "server-only";
 
+import { choosePlayerClub, onlyClub, type ClubOption } from "./player-club";
 import {
   getPlayerBySlug,
   getPlayerSeasons,
@@ -43,6 +44,8 @@ const COLS = ["own-box", "def-third", "own-half", "opp-half", "att-third", "opp-
 export const HEATMAP_ZONES: string[] = ROWS.flatMap((r) => COLS.map((c) => `${r}-${c}`));
 
 export interface PlayerHeatmapParams {
+  /** One club: a club slug he played for that season (default: his current club). */
+  club?: string;
   season?: string;
   filter?: string;
   match?: string;
@@ -78,9 +81,10 @@ export interface PlayerHeatmapData {
   };
   season: { startYear: number; label: string; competition: string; competitionCode: string };
   /** What the card is opened with, in the API's vocabulary. */
-  filters: { season: number; filter: HeatmapFilter; match: string; zone: string | null; zone_action: string | null; touch: string | null };
+  clubNote: string | null;
+  filters: { club: string | null; season: number; filter: HeatmapFilter; match: string; zone: string | null; zone_action: string | null; touch: string | null };
   /** Every value each filter accepts for THIS player. */
-  options: {
+  options: { club: ClubOption[];
     season: { value: number; label: string; competition: string }[];
     filter: readonly string[];
     match: { value: string; label: string; date: string }[];
@@ -133,10 +137,15 @@ export async function loadPlayerHeatmap(
   const filter = (params.filter ?? "all") as HeatmapFilter;
   if (!HEATMAP_FILTERS.includes(filter)) return bad("filter", params.filter!, HEATMAP_FILTERS);
 
-  const [touchEvents, teams] = await Promise.all([
+  const [touchEventsAllClubs, teams] = await Promise.all([
     getPlayerTouchEvents(identity.lens_player_id, scope),
     getTeamsForBadges(),
   ]);
+  /* One club per card (lib/viz/player-club.ts). */
+  const clubPick = await choosePlayerClub(identity, scope, active.season_label, params.club);
+  if (!clubPick.ok) return clubPick;
+  const club = clubPick.data;
+  const touchEvents = onlyClub(touchEventsAllClubs, club);
 
   /* His matches, newest first, the order the card's chips use. */
   const byKey = new Map<string, { value: string; label: string; date: string; key: string }>();
@@ -224,7 +233,7 @@ export async function loadPlayerHeatmap(
           .slice(0, 200)
           .map((t) => ({
             touch: t.event_id ?? "",
-            minute: `${t.minute}'${t.second != null ? String(t.second).padStart(2, "0") : ""}`,
+            minute: t.second != null ? `${t.minute}:${String(t.second).padStart(2, "0")}` : `${t.minute}'`,
             action: t.event_type,
             outcome: t.outcome,
             match: matchSlug(t.home_team ?? "", t.away_team ?? "", t.match_date ?? ""),
@@ -239,7 +248,7 @@ export async function loadPlayerHeatmap(
       player: {
         slug,
         name: identity.name,
-        team: active.team_name ?? identity.team_name ?? null,
+        team: club.name || (active.team_name ?? identity.team_name ?? null),
         position: identity.position ?? null,
         photoUrl: identity.photo_url ?? null,
       },
@@ -249,7 +258,8 @@ export async function loadPlayerHeatmap(
         competition: active.competition_name,
         competitionCode: active.competition_code,
       },
-      filters: {
+      clubNote: club.note,
+      filters: { club: club.slug || null,
         season: active.season_start_year,
         filter,
         match: chosenMatch?.value ?? "all",
@@ -257,7 +267,7 @@ export async function loadPlayerHeatmap(
         zone_action: actParam,
         touch: pickedTouch?.event_id ?? null,
       },
-      options: { season: seasonOptions, filter: HEATMAP_FILTERS, match: matches.map(({ value, label, date }) => ({ value, label, date })), zone: HEATMAP_ZONES, zone_action: zoneActions, touch: zoneTouches },
+      options: { club: club.options, season: seasonOptions, filter: HEATMAP_FILTERS, match: matches.map(({ value, label, date }) => ({ value, label, date })), zone: HEATMAP_ZONES, zone_action: zoneActions, touch: zoneTouches },
       summary: {
         touches: stats.total,
         mainZone: stats.total ? stats.mainZone : "none",
@@ -268,7 +278,7 @@ export async function loadPlayerHeatmap(
         touchEvents,
         playerName: identity.name,
         isGoalkeeper,
-        teamName: active.team_name ?? identity.team_name ?? null,
+        teamName: club.name || (active.team_name ?? identity.team_name ?? null),
         teams,
         competitionLabel,
         initial: { filter, match: chosenMatch?.key ?? "all", zone: zoneIdx, act: actParam as ZoneAction | null, touchId: pickedTouch?.event_id ?? null },

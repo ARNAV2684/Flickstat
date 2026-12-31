@@ -1,5 +1,6 @@
 import "server-only";
 
+import { choosePlayerClub, onlyClub, type ClubOption } from "./player-club";
 import {
   getPlayerBySlug,
   getPlayerPasses,
@@ -53,8 +54,13 @@ const zoneSlug = (cell: number) => PASS_ZONES[cell];
 
 export interface PassListing {
   pass: string;
+  /** Match clock, minute:second (13:45). */
   minute: string;
+  /** The pass's main label: corner, else key pass, else progressive. A pass
+   *  can be both a key pass and progressive; the two flags below say so. */
   type: "corner" | "key pass" | "progressive" | "pass";
+  progressive: boolean;
+  key_pass: boolean;
   outcome: "completed" | "unsuccessful";
   receiver: string | null;
   zone: string;
@@ -66,7 +72,8 @@ export interface PassListing {
 export interface PlayerPassMapData {
   player: { slug: string; name: string; team: string | null; position: string | null };
   season: { startYear: number; label: string; competition: string; competitionCode: string };
-  filters: {
+  clubNote: string | null;
+  filters: { club: string | null;
     season: number;
     filter: PassFilter;
     match: string;
@@ -75,7 +82,7 @@ export interface PlayerPassMapData {
     zones: "on" | "off";
     pass: string | null;
   };
-  options: {
+  options: { club: ClubOption[];
     season: { value: number; label: string; competition: string }[];
     filter: string[];
     match: { value: string; label: string; date: string }[];
@@ -115,6 +122,8 @@ export interface PlayerPassMapData {
 }
 
 export interface PlayerPassMapParams {
+  /** One club: a club slug he played for that season (default: his current club). */
+  club?: string;
   season?: string;
   filter?: string;
   match?: string;
@@ -144,11 +153,16 @@ export async function loadPlayerPassMap(
   const active = seasons.find((s) => s.season_start_year === scope?.seasonStartYear);
   if (!scope || !active) return { ok: false, status: 404, error: `${identity.name} has no event data yet.` };
 
-  const [passes, teams] = await Promise.all([
+  const [passesAllClubs, teams] = await Promise.all([
     getPlayerPasses(identity.lens_player_id, scope),
     getTeamsForBadges(),
   ]);
-  if (passes.length === 0) return { ok: false, status: 404, error: `${identity.name} has no passes in ${active.season_label}.` };
+  /* One club per card (lib/viz/player-club.ts). */
+  const clubPick = await choosePlayerClub(identity, scope, active.season_label, params.club);
+  if (!clubPick.ok) return clubPick;
+  const club = clubPick.data;
+  const passes = onlyClub(passesAllClubs, club);
+  if (passes.length === 0) return { ok: false, status: 404, error: `${identity.name} has no passes${club.options.length > 1 ? ` for ${club.name}` : ""} in ${active.season_label}.` };
 
   /* The card's own shaping: the same ids, cells, corner test and flags. */
   const all = shape(passes);
@@ -230,8 +244,10 @@ export async function loadPlayerPassMap(
   const drawn = !zonesOn ? layer : zoneIdx !== null ? zoneAll.filter((p) => zoneOutcome === "all" || p.ok === (zoneOutcome === "ok")) : layer.length <= RAW_LAYER_MAX ? layer : [];
   const listingOf = (p: Shaped): PassListing => ({
     pass: p.raw.event_id ?? "",
-    minute: `${p.raw.minute}'${p.raw.second != null ? String(p.raw.second).padStart(2, "0") : ""}`,
+    minute: p.raw.second != null ? `${p.raw.minute}:${String(p.raw.second).padStart(2, "0")}` : `${p.raw.minute}'`,
     type: p.corner ? "corner" : p.keyP ? "key pass" : p.prog ? "progressive" : "pass",
+    progressive: !!p.prog,
+    key_pass: !!p.keyP,
     outcome: p.ok ? "completed" : "unsuccessful",
     receiver: p.raw.receiver_name ?? null,
     zone: zoneSlug(p.cell),
@@ -249,9 +265,10 @@ export async function loadPlayerPassMap(
   return {
     ok: true,
     data: {
-      player: { slug, name: identity.name, team: active.team_name ?? identity.team_name ?? null, position: identity.position ?? null },
+      player: { slug, name: identity.name, team: club.name || (active.team_name ?? identity.team_name ?? null), position: identity.position ?? null },
       season: { startYear: active.season_start_year, label: active.season_label, competition: active.competition_name, competitionCode: active.competition_code },
-      filters: {
+      clubNote: club.note,
+      filters: { club: club.slug || null,
         season: active.season_start_year,
         filter,
         match: chosenMatch?.value ?? "all",
@@ -260,7 +277,7 @@ export async function loadPlayerPassMap(
         zones: zonesOn ? "on" : "off",
         pass: picked?.raw.event_id ?? null,
       },
-      options: {
+      options: { club: club.options,
         season: seasonOptions,
         filter: filterOptions,
         match: matches.map(({ value, label, date }) => ({ value, label, date })),
@@ -285,8 +302,8 @@ export async function loadPlayerPassMap(
       props: {
         passes,
         playerName: identity.name,
-        teamColour: identity.colour_primary ?? null,
-        teamName: active.team_name ?? identity.team_name ?? null,
+        teamColour: club.colour ?? identity.colour_primary ?? null,
+        teamName: club.name || (active.team_name ?? identity.team_name ?? null),
         teams,
         competitionLabel,
         initial: { filter, match: chosenMatch?.key ?? "all", zone: zoneIdx, zoneOutcome, zonesOn, passId: picked?.raw.event_id ?? null },

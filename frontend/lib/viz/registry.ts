@@ -1,8 +1,9 @@
 import "server-only";
+import { ordinal } from "@/components/team/season-trajectory-model";
 
 import type { FoulBoardRow, PressingBoardRow } from "@/types/team";
 
-import { API_ORIGIN, SITE_ORIGIN, type VizResult } from "./common";
+import { API_ORIGIN, SITE_ORIGIN, type VizResult, poss } from "./common";
 import { HEATMAP_FILTERS, HEATMAP_ZONE_ACTIONS, HEATMAP_ZONES, loadPlayerHeatmap, type PlayerHeatmapData } from "./player-heatmap";
 import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type PlayerPassMapData } from "./player-pass-map";
 import { DEFENSIVE_OUTCOMES, DEFENSIVE_TYPES, loadPlayerDefensiveMap, type PlayerDefensiveMapData } from "./player-defensive-map";
@@ -87,7 +88,7 @@ const playerHeatmap: VizSpec<PlayerHeatmapData> = {
     },
   ],
   load: (slug, p) =>
-    loadPlayerHeatmap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, zone_action: p.zone_action, touch: p.touch }),
+    loadPlayerHeatmap(slug, { club: p.club, season: p.season, filter: p.filter, match: p.match, zone: p.zone, zone_action: p.zone_action, touch: p.touch }),
   summarize: (d) => {
     const what = d.filters.filter === "all" ? "touches" : `${d.filters.filter} touches`;
     const when = d.filters.match === "all" ? `${d.season.label} ${d.season.competition}` : d.options.match.find((m) => m.value === d.filters.match)?.label ?? d.filters.match;
@@ -124,7 +125,7 @@ const playerPassMap: VizSpec<PlayerPassMapData> = {
     },
   ],
   load: (slug, p) =>
-    loadPlayerPassMap(slug, {
+    loadPlayerPassMap(slug, { club: p.club,
       season: p.season, filter: p.filter, match: p.match, zone: p.zone, zone_outcome: p.zone_outcome, zones: p.zones, pass: p.pass,
     }),
   summarize: (d) => {
@@ -175,7 +176,7 @@ const playerDefensiveMap: VizSpec<PlayerDefensiveMapData> = {
     { name: "outcome", description: "As the card's outcome chips.", values: DEFENSIVE_OUTCOMES, default: "all" },
     { name: "action", description: "ONE action by WhoScored event id, picked as clicking it does. List them with /v1/options and a match.", default: "none" },
   ],
-  load: (slug, p) => loadPlayerDefensiveMap(slug, { season: p.season, type: p.type, match: p.match, outcome: p.outcome, action: p.action }),
+  load: (slug, p) => loadPlayerDefensiveMap(slug, { club: p.club, season: p.season, type: p.type, match: p.match, outcome: p.outcome, action: p.action }),
   summarize: (d) => {
     const sel = d.summary.selected;
     return {
@@ -205,7 +206,7 @@ const playerShotMap: VizSpec<PlayerShotMapData> = {
     { name: "shot", description: "ONE shot by its shot id, picked with its detail. /v1/options lists his shots.", default: "none" },
   ],
   load: (slug, p) =>
-    loadPlayerShotMap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, outcome: p.outcome, dot_size: p.dot_size, shot: p.shot }),
+    loadPlayerShotMap(slug, { club: p.club, season: p.season, filter: p.filter, match: p.match, zone: p.zone, outcome: p.outcome, dot_size: p.dot_size, shot: p.shot }),
   summarize: (d) => {
     const sel = d.summary.selected;
     return {
@@ -234,7 +235,7 @@ const playerSaveMap: VizSpec<PlayerSaveMapData> = {
     { name: "shot", description: "ONE shot he faced, by its shot id, picked with its detail. /v1/options lists them.", default: "none" },
   ],
   load: (slug, p) =>
-    loadPlayerSaveMap(slug, { season: p.season, filter: p.filter, match: p.match, zone: p.zone, outcome: p.outcome, dot_size: p.dot_size, shot: p.shot }),
+    loadPlayerSaveMap(slug, { club: p.club, season: p.season, filter: p.filter, match: p.match, zone: p.zone, outcome: p.outcome, dot_size: p.dot_size, shot: p.shot }),
   summarize: (d) => {
     const s = d.summary;
     return {
@@ -271,12 +272,12 @@ const matchPassNetwork: VizSpec<PassNetworkData> = {
     const extra = s.link
       ? ` Picked pair: ${s.link.forward}, ${s.link.back}.`
       : s.focus
-        ? ` ${s.focus.player}'s partners: ${s.focus.partners.map((p) => `${p.name} (${p.to} to, ${p.from} back)`).join(", ")}.`
+        ? ` ${poss(s.focus.player)} partners: ${s.focus.partners.map((p) => `${p.name} (${p.to} to, ${p.from} back)`).join(", ")}.`
         : s.topPairs.length
           ? ` Busiest: ${s.topPairs.slice(0, 3).map((p) => `${p.pair} ${p.passes}`).join("; ")}.`
           : "";
     return {
-      text: `${d.context[0]}: ${s.team}'s pass network, ${s.teamPasses} passes, ${s.pairsShown} pairs shown (min passes ${d.filters.min_passes}).${extra}`,
+      text: `${d.context[0]}: ${poss(s.team)} pass network, ${s.teamPasses} passes, ${s.pairsShown} pairs shown (min passes ${d.filters.min_passes}).${extra}`,
       numbers: { team_passes: s.teamPasses, pairs_shown: s.pairsShown },
     };
   },
@@ -483,7 +484,8 @@ const teamPressingBoard: VizSpec<PressingBoardData> = {
   summarize: (d) => {
     const f = d.summary.focus;
     const c = d.summary.club;
-    const line = (r: PressingBoardRow) => `${r.name} PPDA ${r.ppda.toFixed(1)} (${r.ppda_rank}), press height ${r.press_height?.toFixed(1) ?? "?"} m (${r.height_rank ?? "?"})`;
+    const line = (r: PressingBoardRow) =>
+      `${r.name} PPDA ${r.ppda.toFixed(1)} (${ordinal(r.ppda_rank)} most intense), press height ${r.press_height?.toFixed(1) ?? "?"} m${r.height_rank != null ? ` (${ordinal(r.height_rank)} highest)` : ""}`;
     return { text: `${d.context.join(", ")}: ${f ? line(f) : ""}.${c ? ` ${line(c)}.` : ""}`, numbers: (f ? { ppda: f.ppda, ppda_rank: f.ppda_rank } : {}) as Record<string, number> };
   },
   pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
@@ -503,7 +505,7 @@ const teamFoulBoard: VizSpec<FoulBoardData> = {
   summarize: (d) => {
     const f = d.summary.focus;
     const c = d.summary.club;
-    const line = (r: FoulBoardRow) => `${r.name} ${r.fouls_per_match.toFixed(1)} fouls a match (${r.fouls_rank}), ${r.foul_height.toFixed(1)} m up the pitch`;
+    const line = (r: FoulBoardRow) => `${r.name} ${r.fouls_per_match.toFixed(1)} fouls a match (${ordinal(r.fouls_rank)} most), ${r.foul_height.toFixed(1)} m up the pitch (${ordinal(r.height_rank)} highest)`;
     return { text: `${d.context.join(", ")}: ${f ? line(f) : ""}.${c ? ` ${line(c)}.` : ""}`, numbers: (f ? { fouls_per_match: f.fouls_per_match } : {}) as Record<string, number> };
   },
   pagePath: (slug, d) => `/team/${slug}?season=${d.season.startYear}`,
@@ -527,7 +529,7 @@ const teamPassNetwork: VizSpec<TeamPassNetworkData> = {
       text:
         `${d.context.join(", ")}: pass network.` +
         (s.focus
-          ? ` ${s.focus.player}'s partners: ${s.focus.partners.map((p) => `${p.name} (${p.given} given, ${p.received} received)`).join(", ")}.`
+          ? ` ${poss(s.focus.player)} partners: ${s.focus.partners.map((p) => `${p.name} (${p.given} given, ${p.received} received)`).join(", ")}.`
           : ` Strongest pairs: ${s.topPairs.map((p) => `${p.pair} ${p.passes}`).join("; ")}.`),
       numbers: {},
     };
@@ -576,7 +578,14 @@ const teamGoalTiming: VizSpec<GoalTimingData> = {
   summarize: (d) => {
     const s = d.summary;
     return {
-      text: `${d.context.join(", ")}: ${s.scored} scored, ${s.conceded} conceded. ${d.filters.band}: ${s.band.scored} scored, ${s.band.conceded} conceded.${s.goal ? ` Picked: ${s.goal}.` : ""}`,
+      text:
+        `${d.context.join(", ")}: ${s.scored} scored, ${s.conceded} conceded.` +
+        (s.band
+          ? ` ${s.band.label} min: ${s.band.scored} scored, ${s.band.conceded} conceded.`
+          : s.busiest
+            ? ` Busiest window${d.filters.view === "for" ? " for scoring" : d.filters.view === "against" ? " for conceding" : ""}: ${s.busiest.label} min, ${s.busiest.goals} goals.`
+            : "") +
+        (s.goal ? ` Picked: ${s.goal}.` : ""),
       numbers: { scored: s.scored, conceded: s.conceded },
     };
   },
@@ -631,13 +640,37 @@ const teamFormation = teamCard<FormationData>(
   (slug, p) => loadTeamFormation(slug, { season: p.season }),
 );
 
+/* One club per player card (lib/viz/player-club.ts): every player card takes
+   `club`, and names the club in its summary. Added here once so the five
+   cards cannot drift apart. */
+const clubParamDoc: VizParamDoc = {
+  name: "club",
+  description:
+    "One club only. A player who changed club this season gets his current club by default; give an earlier club (a slug from /v1/options, e.g. crystal-palace) for his matches there. Never mixes two clubs.",
+  default: "his current club",
+};
+function withClub<T extends { player: { name: string; team: string | null }; clubNote: string | null }>(spec: VizSpec<T>): VizSpec<T> {
+  const params = [...spec.params];
+  const at = params.findIndex((x) => x.name === "season");
+  params.splice(at + 1, 0, clubParamDoc);
+  return {
+    ...spec,
+    params,
+    summarize: (d) => {
+      const s = spec.summarize(d);
+      const named = d.player.team && s.text.startsWith(d.player.name) ? `${d.player.name} (${d.player.team})${s.text.slice(d.player.name.length)}` : s.text;
+      return { ...s, text: d.clubNote ? `${named} ${d.clubNote}` : named };
+    },
+  };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
-  [playerHeatmap.id]: playerHeatmap,
-  [playerPassMap.id]: playerPassMap,
-  [playerDefensiveMap.id]: playerDefensiveMap,
-  [playerShotMap.id]: playerShotMap,
-  [playerSaveMap.id]: playerSaveMap,
+  [playerHeatmap.id]: withClub(playerHeatmap),
+  [playerPassMap.id]: withClub(playerPassMap),
+  [playerDefensiveMap.id]: withClub(playerDefensiveMap),
+  [playerShotMap.id]: withClub(playerShotMap),
+  [playerSaveMap.id]: withClub(playerSaveMap),
   [matchPassNetwork.id]: matchPassNetwork,
   [matchAttackRoutes.id]: matchAttackRoutes,
   [matchZoneDominance.id]: matchZoneDominance,

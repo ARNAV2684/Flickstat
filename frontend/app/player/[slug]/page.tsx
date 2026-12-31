@@ -6,6 +6,8 @@ import { SeasonSwitcher } from "@/components/season-switcher";
 import { getCompareCandidatePool } from "@/lib/queries/compare";
 import { calculateDerivedStats } from "@/lib/utils/stats";
 import { classifyPosition, longToShort } from "@/lib/utils/position";
+import { ClubSwitcher } from "@/components/player/club-switcher";
+import { loadClubGroups } from "@/lib/viz/player-club";
 import { PlayerHeader } from "@/components/player/player-header";
 import { CompareButton } from "@/components/compare/compare-button";
 import { SeasonStatsTable } from "@/components/player/season-stats-table";
@@ -40,8 +42,10 @@ import { FplPanel } from "@/components/player/fpl/fpl-panel";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
-  /** ?season=2025 — which season's data every panel below is scoped to. */
-  searchParams: Promise<{ season?: string }>;
+  /** ?season=2025 — which season's data every panel below is scoped to.
+   *  ?club=crystal-palace — for a player with two clubs that season, which
+   *  club the maps show (default: his current club). */
+  searchParams: Promise<{ season?: string; club?: string }>;
 }
 
 // LAZY / ON-DEMAND ISR (deliberate — kept for the live club-football era, not just cold
@@ -94,7 +98,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PlayerPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
-  const { season } = await searchParams;
+  const { season, club } = await searchParams;
   const identity = await getPlayerBySlug(slug);
 
   if (!identity) {
@@ -215,8 +219,31 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
         ])
       : [[], []];
 
-  const gkSaves = gkEvents.filter((e) => e.event_type === "Save");
-  const gkSweepers = gkEvents.filter((e) => e.event_type === "KeeperSweeper");
+  // ONE CLUB PER MAP. A player who played for two clubs this season gets a
+  // club switcher, and the maps (save, shot, heat, pass, defensive) draw one
+  // club's matches, his current club by default: a defender's actions for two
+  // different sides on one pitch describe neither. The season totals above
+  // the maps still cover both clubs, and say so. lib/viz/player-club.ts holds
+  // the grouping, shared with the viz API.
+  const clubGroups = scope ? await loadClubGroups(player.lens_player_id, scope) : [];
+  const mapClub =
+    clubGroups.length >= 2
+      ? clubGroups.find((g) => g.slug === club) ??
+        clubGroups.find((g) => g.slug === identity.team_slug) ??
+        clubGroups[0]
+      : null;
+  const forMaps = <T extends { home_team?: string | null; away_team?: string | null; match_date?: string | null }>(rows: T[]): T[] =>
+    mapClub ? rows.filter((r) => mapClub.keys.has(`${r.home_team}|${r.away_team}|${r.match_date}`)) : rows;
+  const mapShots = forMaps(shots);
+  const mapTouch = forMaps(touchEvents);
+  const mapPasses = forMaps(passes);
+  const mapDefensive = forMaps(defensiveActions);
+  const mapShotsFaced = forMaps(shotsFaced);
+  const mapGk = forMaps(gkEvents);
+  const mapGkSaves = mapGk.filter((e) => e.event_type === "Save");
+  const mapGkSweepers = mapGk.filter((e) => e.event_type === "KeeperSweeper");
+  const mapTeamName = mapClub?.name ?? player.team_name;
+  const mapColour = mapClub?.colour ?? player.colour_primary;
 
   const derivedStats = calculateDerivedStats(player, shots);
 
@@ -306,6 +333,24 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           activeYear={scope?.seasonStartYear ?? 0}
           className="mt-3"
         />
+
+        {/* Two clubs this season: say so, and which one the maps show. The
+            totals above the maps are the season's, across both clubs. */}
+        {mapClub && scope && (
+          <div className="mt-3 space-y-2">
+            <p className="text-body-small text-text-primary/45">
+              <span className="text-label-small text-text-primary/70">
+                {activeSeason?.season_label ?? "This season"}: two clubs.
+              </span>{" "}
+              The season totals cover both ({clubGroups.map((g) => `${g.name} ${g.keys.size} ${g.keys.size === 1 ? "match" : "matches"}`).join(", ")}). The maps show one club at a time.
+            </p>
+            <ClubSwitcher
+              clubs={clubGroups.map((g) => ({ slug: g.slug, name: g.name, matches: g.keys.size }))}
+              activeSlug={mapClub.slug}
+              seasonYear={scope.seasonStartYear}
+            />
+          </div>
+        )}
 
         {/* Former-club notice.
             Everything below this point belongs to ONE competition-season, and
@@ -515,7 +560,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
         {/* Save map: every on-target shot faced, with the shooter. Falls back
             to the old goal-frame card while get_goalkeeper_shots_faced
             (migration 0162) returns nothing, e.g. before it is applied. */}
-        {positionCategory === "Goalkeeper" && shotsFaced.length > 0 ? (
+        {positionCategory === "Goalkeeper" && mapShotsFaced.length > 0 ? (
           <Shareable
             id="savemap"
             filename={`flickstat-savemap-${slug}`}
@@ -526,22 +571,22 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               <>
                 <span>{player.name}</span>
                 <span>·</span>
-                <span>{player.team_name}</span>
+                <span>{mapTeamName}</span>
               </>
             }
           >
-            <SaveMapFull shotsFaced={shotsFaced} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} competitionLabel={vizLabel} />
+            <SaveMapFull shotsFaced={mapShotsFaced} playerName={player.name} teamColour={mapColour} teamName={mapTeamName} teams={teams} competitionLabel={vizLabel} />
           </Shareable>
         ) : (
-          positionCategory === "Goalkeeper" && gkSaves.length > 0 && (
-            <GkSaveMap saves={gkSaves} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
+          positionCategory === "Goalkeeper" && mapGkSaves.length > 0 && (
+            <GkSaveMap saves={mapGkSaves} playerName={player.name} teamColour={mapColour} competitionLabel={vizLabel} />
           )
         )}
         {positionCategory === "Goalkeeper" && eventStats && (
           <GkActionBreakdown eventStats={eventStats} />
         )}
-        {positionCategory === "Goalkeeper" && gkSweepers.length > 0 && (
-          <GkSweeperMap sweepers={gkSweepers} playerName={player.name} teamColour={player.colour_primary} competitionLabel={vizLabel} />
+        {positionCategory === "Goalkeeper" && mapGkSweepers.length > 0 && (
+          <GkSweeperMap sweepers={mapGkSweepers} playerName={player.name} teamColour={mapColour} competitionLabel={vizLabel} />
         )}
 
         {/* Visualizations — stacked full-width so the shot/heat/pass/defensive
@@ -553,7 +598,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           {/* Shot map — conditional based on position. Wrapped in Shareable
               so users can save/share the current filter state as a watermarked
               PNG. Context header on export shows player + team + position. */}
-          {showShotMap && shots.length > 0 && (
+          {showShotMap && mapShots.length > 0 && (
             <Shareable
               id="shotmap"
               filename={`flickstat-shotmap-${slug}`}
@@ -567,7 +612,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 <>
                   <span>{player.name}</span>
                   <span>·</span>
-                  <span>{player.team_name}</span>
+                  <span>{mapTeamName}</span>
                   {player.position && (
                     <>
                       <span>·</span>
@@ -577,7 +622,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 </>
               }
             >
-              <ShotMapFull shots={shots} playerName={player.name} teamColour={player.colour_primary} teamName={player.team_name} teams={teams} competitionLabel={vizLabel} />
+              <ShotMapFull shots={mapShots} playerName={player.name} teamColour={mapColour} teamName={mapTeamName} teams={teams} competitionLabel={vizLabel} />
             </Shareable>
           )}
 
@@ -594,7 +639,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               <>
                 <span>{player.name}</span>
                 <span>·</span>
-                <span>{player.team_name}</span>
+                <span>{mapTeamName}</span>
                 {player.position && (
                   <>
                     <span>·</span>
@@ -605,10 +650,10 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             }
           >
             <HeatmapZones
-              touchEvents={touchEvents}
+              touchEvents={mapTouch}
               playerName={player.name}
               isGoalkeeper={positionCategory === "Goalkeeper"}
-              teamName={player.team_name}
+              teamName={mapTeamName}
               teams={teams}
               competitionLabel={vizLabel}
             />
@@ -616,7 +661,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
 
           {/* Pass map — shown for all outfield positions. Wrapped in Shareable;
               same export-context shape as the shot map above. */}
-          {passes.length > 0 && (
+          {mapPasses.length > 0 && (
             <Shareable
               id="passmap"
               filename={`flickstat-passmap-${slug}`}
@@ -628,7 +673,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 <>
                   <span>{player.name}</span>
                   <span>·</span>
-                  <span>{player.team_name}</span>
+                  <span>{mapTeamName}</span>
                   {player.position && (
                     <>
                       <span>·</span>
@@ -639,10 +684,10 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               }
             >
               <PassMapFlow
-                passes={passes}
+                passes={mapPasses}
                 playerName={player.name}
-                teamColour={player.colour_primary}
-                teamName={player.team_name}
+                teamColour={mapColour}
+                teamName={mapTeamName}
                 teams={teams}
                 competitionLabel={vizLabel}
               />
@@ -652,7 +697,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           {/* Defensive actions map — conditional based on position + threshold.
               Wrapped in Shareable so the user's selected action-type filter
               and match filter state are captured in the shared image. */}
-          {showDefensiveMap && defensiveActions.length > 0 && (
+          {showDefensiveMap && mapDefensive.length > 0 && (
             <Shareable
               id="defensive"
               filename={`flickstat-defensive-${slug}`}
@@ -662,7 +707,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
                 <>
                   <span>{player.name}</span>
                   <span>·</span>
-                  <span>{player.team_name}</span>
+                  <span>{mapTeamName}</span>
                   {player.position && (
                     <>
                       <span>·</span>
@@ -673,9 +718,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
               }
             >
               <DefensiveActionsMap
-                actions={defensiveActions}
+                actions={mapDefensive}
                 playerName={player.name}
-                teamName={player.team_name}
+                teamName={mapTeamName}
                 teams={teams}
                 competitionLabel={vizLabel}
               />

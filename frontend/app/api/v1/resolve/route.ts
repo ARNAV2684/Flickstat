@@ -1,4 +1,5 @@
 import { checkKey, keyFromRequest } from "@/lib/viz/keys";
+import { apiJson } from "@/lib/viz/common";
 import { jsonError } from "@/lib/viz/serve";
 import { resolvePlayers } from "@/lib/viz/resolve";
 import { resolveMatches } from "@/lib/viz/match-common";
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   if (type !== "player" && type !== "match" && type !== "team") {
     return jsonError({ status: 400, error: "type is player, match or team.", param: "type", allowed: ["player", "match", "team"] });
   }
-  return Response.json(
+  return apiJson(
     type === "match"
       ? { query: q, matches: await resolveMatches(q) }
       : type === "team"

@@ -40,6 +40,13 @@ async function base(slug: string) {
   return { ok: true as const, data: loaded.data };
 }
 
+/** Cards with nothing to show before kickoff say so, rather than drawing
+ *  zeros and nulls. The header still works: it is the fixture's card too. */
+const notPlayed = (m: MatchProfile) =>
+  m.home_score == null
+    ? { ok: false as const, status: 404, error: `${m.home_team} v ${m.away_team} has not been played yet (${m.match_date}). Only match_header works before kickoff.` }
+    : null;
+
 const scoreLine = (m: MatchProfile) => (m.home_score != null ? `${m.home_team} ${m.home_score}-${m.away_score} ${m.away_team}` : `${m.home_team} v ${m.away_team}`);
 
 /* ── Header ── */
@@ -79,6 +86,8 @@ export async function loadMatchExpectedGoals(slug: string): Promise<VizResult<Ex
   const b = await base(slug);
   if (!b.ok) return b;
   const { match, context } = b.data;
+  const unplayed = notPlayed(match);
+  if (unplayed) return unplayed;
   if (!match.ws_match_id) return { ok: false, status: 404, error: "This match has no shot data." };
   const [shots, header] = await Promise.all([getMatchShots(match.ws_match_id), getMatchHeader(match.lens_match_id)]);
   if (shots.length === 0) return { ok: false, status: 404, error: "This match has no shots yet." };
@@ -98,6 +107,16 @@ export async function loadMatchExpectedGoals(slug: string): Promise<VizResult<Ex
 }
 
 /* ── Momentum ── */
+/** Who had the upper hand in each half, by the key passes and successful
+ *  take-ons the momentum line is built from. */
+function momentumLine(events: MatchMomentumEvent[], home: string, away: string): string {
+  const half = (lo: number, hi: number) => {
+    const h = events.filter((e) => e.minute >= lo && e.minute < hi && e.side === "home").length;
+    const a = events.filter((e) => e.minute >= lo && e.minute < hi && e.side === "away").length;
+    return h === a ? `level (${h}-${a})` : `${h > a ? home : away} on top (${Math.max(h, a)}-${Math.min(h, a)})`;
+  };
+  return `First half ${half(0, 46)}; second half ${half(46, 200)}.`;
+}
 export interface MomentumData extends Base {
   props: {
     shots: MatchShot[];
@@ -115,6 +134,8 @@ export async function loadMatchMomentum(slug: string): Promise<VizResult<Momentu
   const b = await base(slug);
   if (!b.ok) return b;
   const { match, context } = b.data;
+  const unplayed = notPlayed(match);
+  if (unplayed) return unplayed;
   if (!match.ws_match_id) return { ok: false, status: 404, error: "This match has no event data." };
   const [shots, keyEvents, momentumEvents] = await Promise.all([
     getMatchShots(match.ws_match_id),
@@ -133,7 +154,7 @@ export async function loadMatchMomentum(slug: string): Promise<VizResult<Momentu
       match: { slug: b.data.slug },
       filters: {},
       options: {},
-      summary: { text: `${scoreLine(match)}: the match's momentum, minute by minute.` },
+      summary: { text: `${scoreLine(match)}: momentum, minute by minute, from key passes and take-ons. ${momentumLine(momentumEvents, match.home_team, match.away_team)}` },
       props: {
         shots,
         keyEvents,
@@ -170,6 +191,8 @@ export async function loadMatchStats(slug: string, params: { rows?: string }): P
   const b = await base(slug);
   if (!b.ok) return b;
   const { match, context } = b.data;
+  const unplayed = notPlayed(match);
+  if (unplayed) return unplayed;
   if (!match.ws_match_id) return { ok: false, status: 404, error: "This match has no stats." };
   const stats = await getMatchTeamStats(match.ws_match_id);
   if (!stats) return { ok: false, status: 404, error: "This match has no team stats yet." };
@@ -180,7 +203,11 @@ export async function loadMatchStats(slug: string, params: { rows?: string }): P
       match: { slug: b.data.slug },
       filters: { rows },
       options: { rows: STATS_ROWS },
-      summary: { text: `${scoreLine(match)}: team stats.` },
+      summary: {
+        text:
+          `${scoreLine(match)}: possession ${stats.possession_home}%-${stats.possession_away}%, shots ${stats.shots_home}-${stats.shots_away} (${stats.shots_on_target_home}-${stats.shots_on_target_away} on target), ` +
+          `passes ${stats.passes_home}-${stats.passes_away} (${stats.pass_accuracy_home}%-${stats.pass_accuracy_away}% accurate), corners ${stats.corners_home}-${stats.corners_away}, fouls ${stats.fouls_home}-${stats.fouls_away}.`,
+      },
       props: {
         stats,
         variant: rows === "summary" ? "compact" : "full",

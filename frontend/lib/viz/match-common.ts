@@ -55,13 +55,18 @@ export async function resolveMatches(q: string) {
   const filter = b
     ? `and(home_team.in.${list(a)},away_team.in.${list(b)}),and(home_team.in.${list(b)},away_team.in.${list(a)})`
     : `home_team.in.${list(a)},away_team.in.${list(a)}`;
-  const { data } = await createAdminClient()
-    .from("matches")
-    .select("home_team, away_team, match_date, home_score, away_score, competition")
-    .or(filter)
-    .order("match_date", { ascending: false })
-    .limit(10);
-  return (data ?? []).map((m) => ({
+  // Played matches first, newest first, then fixtures still to come, soonest
+  // first: "Barcelona v Real Madrid" means the one that has data to draw.
+  // Two queries, or a club's next forty fixtures crowd out every result.
+  const cols = "home_team, away_team, match_date, home_score, away_score, competition";
+  const db = createAdminClient();
+  const [pastQ, nextQ] = await Promise.all([
+    db.from("matches").select(cols).or(filter).not("home_score", "is", null).order("match_date", { ascending: false }).limit(10),
+    db.from("matches").select(cols).or(filter).is("home_score", null).order("match_date", { ascending: true }).limit(10),
+  ]);
+  const played = pastQ.data ?? [];
+  const upcoming = nextQ.data ?? [];
+  return [...played, ...upcoming].slice(0, 10).map((m) => ({
     slug: matchSlug(m.home_team, m.away_team, m.match_date),
     match: `${m.home_team}${m.home_score != null ? ` ${m.home_score}-${m.away_score} ` : " v "}${m.away_team}`,
     date: m.match_date,
