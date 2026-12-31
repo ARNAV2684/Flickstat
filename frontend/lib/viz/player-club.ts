@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getPlayerMatchClubs } from "@/lib/queries/player";
 import type { VizResult } from "./common";
 
 /* ═══════════════════════════════════════════════════════════
@@ -38,21 +38,13 @@ export function currentSeasonStartYear(now = new Date()): number {
   return now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
 }
 
-export async function choosePlayerClub(
-  identity: { lens_player_id: string; name: string; team_name?: string | null; team_slug?: string | null; colour_primary?: string | null },
-  scope: { competitionCode: string; seasonStartYear: number },
-  seasonLabel: string,
-  clubParam: string | undefined,
-): Promise<VizResult<ClubChoice>> {
-  const { data, error } = await createAdminClient().rpc("get_player_match_clubs", {
-    p_lens_player_id: identity.lens_player_id,
-    p_competition_code: scope.competitionCode,
-    p_season_start_year: scope.seasonStartYear,
-  });
-  if (error) throw new Error(`get_player_match_clubs failed: ${error.message}`);
-  const rows = (data ?? []) as { home_team: string; away_team: string; match_date: string; club_slug: string | null; club_name: string | null; club_colour: string | null }[];
+export interface ClubGroup { slug: string; name: string; colour: string | null; keys: Set<string>; last: string }
 
-  const groups = new Map<string, { slug: string; name: string; colour: string | null; keys: Set<string>; last: string }>();
+/** His clubs in one competition-season, the most recent first, each with
+ *  the matches he played for it. Shared by the viz API and the player page. */
+export async function loadClubGroups(lensPlayerId: string, scope: { competitionCode: string; seasonStartYear: number }): Promise<ClubGroup[]> {
+  const rows = await getPlayerMatchClubs(lensPlayerId, scope);
+  const groups = new Map<string, ClubGroup>();
   for (const r of rows) {
     if (!r.club_slug || !r.club_name) continue;
     const g = groups.get(r.club_slug) ?? { slug: r.club_slug, name: r.club_name, colour: r.club_colour, keys: new Set<string>(), last: "" };
@@ -60,7 +52,17 @@ export async function choosePlayerClub(
     if (r.match_date > g.last) g.last = r.match_date;
     groups.set(r.club_slug, g);
   }
-  const ordered = [...groups.values()].sort((a, b) => b.last.localeCompare(a.last));
+  return [...groups.values()].sort((a, b) => b.last.localeCompare(a.last));
+}
+
+export async function choosePlayerClub(
+  identity: { lens_player_id: string; name: string; team_name?: string | null; team_slug?: string | null; colour_primary?: string | null },
+  scope: { competitionCode: string; seasonStartYear: number },
+  seasonLabel: string,
+  clubParam: string | undefined,
+): Promise<VizResult<ClubChoice>> {
+  const ordered = await loadClubGroups(identity.lens_player_id, scope);
+  const groups = new Map(ordered.map((g) => [g.slug, g]));
   const options = ordered.map((g) => ({ value: g.slug, label: g.name, matches: g.keys.size }));
 
   if (ordered.length === 0) {

@@ -17,7 +17,6 @@ import { bad, matchSlug, type VizResult, poss } from "./common";
 import type { StandingsRow } from "@/types/team";
 import { loadTeam, type LoadedTeam } from "./team-common";
 import { nameSlug } from "./match-common";
-import { currentSeasonStartYear } from "./player-club";
 
 /* ═══════════════════════════════════════════════════════════
    The rest of the team page's cards, each with every control it shows:
@@ -83,7 +82,7 @@ export async function loadTeamTrajectory(slug: string, p: { season?: string; vie
     getTeamPositionHistory(t.team.lens_team_id, t.scope),
     getLeagueRace(t.team.lens_team_id, t.scope),
     getTeamMatches(t.team.lens_team_id, t.scope),
-    getLeagueStandings(t.scope.competitionCode),
+    getLeagueStandings(t.scope.competitionCode, t.scope.seasonStartYear),
   ]);
   if (points.length === 0) return { ok: false, status: 404, error: `${t.team.name} has no matches in ${t.seasonLabel}.` };
   const clubs = race.teams.filter((r) => r.series?.length).map((r) => ({ v: slugOf(r.normalized_name), id: r.lens_team_id }));
@@ -120,17 +119,6 @@ export async function loadTeamTrajectory(slug: string, p: { season?: string; vie
 }
 
 
-/** The league table is only kept for the season under way: a past season's
- *  table card would otherwise show this season's table under last season's
- *  name (the standings queries take no season). */
-function pastTable(t: LoadedTeam): VizResult<never> | null {
-  if (t.season.season_start_year >= currentSeasonStartYear()) return null;
-  return {
-    ok: false, status: 400, param: "season",
-    error: `The league table is only kept for the season under way; ${poss(t.team.name)} ${t.seasonLabel} is a past season. For that season use team_season_trajectory (position and points after every game), team_fixtures or team_goal_timing.`,
-  };
-}
-
 /* ── Standings ── */
 export const STANDINGS_VIEWS = ["full", "form", "near"] as const satisfies readonly TableView[];
 export interface StandingsData extends Base {
@@ -140,11 +128,9 @@ export async function loadTeamStandings(slug: string, p: { season?: string; view
   const l = await loadTeam(slug, p.season);
   if (!l.ok) return l;
   const t = l.data;
-  const past = pastTable(t);
-  if (past) return past;
   const view = (p.view ?? "full") as TableView;
   if (!STANDINGS_VIEWS.includes(view)) return bad("view", view, STANDINGS_VIEWS);
-  const [standings, formTable] = await Promise.all([getLeagueStandings(t.scope.competitionCode), getTeamFormTable(t.scope.competitionCode)]);
+  const [standings, formTable] = await Promise.all([getLeagueStandings(t.scope.competitionCode, t.scope.seasonStartYear), getTeamFormTable(t.scope.competitionCode, t.scope.seasonStartYear)]);
   if (standings.length === 0) return { ok: false, status: 404, error: "No table for this season." };
   const clubs = standings.map((r) => ({ v: nameSlug(r.team_name), id: r.lens_team_id, name: r.team_name }));
   const club = p.club ? clubs.find((c) => c.v === p.club) ?? null : null;
@@ -180,7 +166,7 @@ export async function loadTeamFixtures(slug: string, p: { season?: string; venue
   const [matches, details, standings] = await Promise.all([
     getTeamMatches(t.team.lens_team_id, t.scope),
     getTeamFixtureDetails(t.team.lens_team_id, t.scope),
-    getLeagueStandings(t.scope.competitionCode),
+    getLeagueStandings(t.scope.competitionCode, t.scope.seasonStartYear),
   ]);
   if (matches.length === 0) return { ok: false, status: 404, error: `${t.team.name} has no fixtures in ${t.seasonLabel}.` };
   const rows = buildRows(matches, t.team.match_names ?? [t.team.name], details)
@@ -242,9 +228,7 @@ export async function loadTeamHeader(slug: string, p: { season?: string }): Prom
   const l = await loadTeam(slug, p.season);
   if (!l.ok) return l;
   const t = l.data;
-  const past = pastTable(t);
-  if (past) return past;
-  const [standings, matches] = await Promise.all([getLeagueStandings(t.scope.competitionCode), getTeamMatches(t.team.lens_team_id, t.scope)]);
+  const [standings, matches] = await Promise.all([getLeagueStandings(t.scope.competitionCode, t.scope.seasonStartYear), getTeamMatches(t.team.lens_team_id, t.scope)]);
   return {
     ok: true,
     data: {
