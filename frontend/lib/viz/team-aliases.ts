@@ -61,15 +61,36 @@ export async function allClubs(): Promise<ClubNames[]> {
   return cache.clubs;
 }
 
-/** The clubs a typed name means. A name a club is known by exactly wins;
- *  otherwise every club with a name containing it ("man" is too short to
- *  reach here: callers need 3+ characters). */
-export async function clubsFor(term: string): Promise<ClubNames[]> {
+/** Nicknames no data provider uses, by the slug of the club they mean. Short
+ *  and unambiguous only: "real", "united" and "city" stay ambiguous. */
+const NICKNAMES: Record<string, string[]> = {
+  barcelona: ["barca", "barça", "blaugrana"],
+  "atletico-de-madrid": ["atleti"],
+  "real-sociedad": ["la real"],
+  "manchester-united": ["man u", "man utd"],
+  "tottenham-hotspur": ["spurs"],
+  "wolverhampton-wanderers": ["wolves"],
+  "nottingham-forest": ["forest"],
+  "crystal-palace": ["palace"],
+  "real-betis-balompie": ["betis"],
+};
+
+/** The clubs a typed name means. `exact`: clubs known by exactly that name
+ *  (or a nickname). `partial`: clubs with a name word starting with it. */
+export async function clubMatches(term: string): Promise<{ exact: ClubNames[]; partial: ClubNames[] }> {
   const t = fold(term);
-  if (t.length < 3) return [];
+  if (t.length < 3) return { exact: [], partial: [] };
   const clubs = await allClubs();
-  const exact = clubs.filter((c) => c.folded.includes(t));
-  if (exact.length) return exact;
+  const nick = Object.entries(NICKNAMES).filter(([, names]) => names.some((n) => fold(n) === t)).map(([slug]) => slug);
+  const exact = clubs.filter((c) => c.folded.includes(t) || c.raw.some((r) => nick.includes(r.replace(/ /g, "-").toLowerCase())));
   const wordStart = new RegExp(`(^| )${t.replace(/[^a-z0-9 ]/g, "")}`);
-  return clubs.filter((c) => c.folded.some((n) => wordStart.test(n)));
+  const partial = clubs.filter((c) => !exact.includes(c) && c.folded.some((n) => wordStart.test(n)));
+  return { exact, partial };
+}
+
+/** For a match query: a club known exactly by the name wins outright, so
+ *  "deportivo" in "deportivo barcelona" is the club WhoScored calls that. */
+export async function clubsFor(term: string): Promise<ClubNames[]> {
+  const { exact, partial } = await clubMatches(term);
+  return exact.length ? exact : partial;
 }

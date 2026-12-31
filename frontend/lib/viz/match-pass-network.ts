@@ -2,7 +2,7 @@ import "server-only";
 
 import { getMatchPassNetwork } from "@/lib/queries/match";
 import type { MatchPassNetwork, PassNetworkConnection, PassNetworkPlayer } from "@/types/match";
-import { bad, type VizResult } from "./common";
+import { bad, type VizResult, poss } from "./common";
 import { loadMatch, nameSlug } from "./match-common";
 
 /* ═══════════════════════════════════════════════════════════
@@ -155,7 +155,7 @@ export async function loadMatchPassNetwork(slug: string, params: PassNetworkPara
     const names = params.link.split(",").map((s) => s.trim()).filter(Boolean);
     const [p1, p2] = names.map((n) => cur.handle.get(n));
     if (names.length !== 2 || !p1 || !p2) {
-      return { ok: false, status: 400, param: "link", error: `link takes two of ${side === "home" ? match.home_team : match.away_team}'s players, comma-separated. Drawn pairs: ${shown.slice(0, 12).map((p) => `${handleOf(p.a)},${handleOf(p.b)}`).join("; ")}` };
+      return { ok: false, status: 400, param: "link", error: `link takes two of ${poss(side === "home" ? match.home_team : match.away_team)} players, comma-separated. Drawn pairs: ${shown.slice(0, 12).map((p) => `${handleOf(p.a)},${handleOf(p.b)}`).join("; ")}` };
     }
     const [lo, hi] = p1.player_id < p2.player_id ? [p1.player_id, p2.player_id] : [p2.player_id, p1.player_id];
     pair = shown.find((p) => p.key === `${lo}|${hi}`) ?? null;

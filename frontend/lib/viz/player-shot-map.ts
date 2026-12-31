@@ -1,5 +1,6 @@
 import "server-only";
 
+import { choosePlayerClub, onlyClub, type ClubOption } from "./player-club";
 import {
   getPlayerBySlug,
   getPlayerSeasons,
@@ -68,8 +69,9 @@ export interface ShotListing {
 export interface PlayerShotMapData {
   player: { slug: string; name: string; team: string | null; position: string | null };
   season: { startYear: number; label: string; competition: string; competitionCode: string };
-  filters: { season: number; filter: string; match: string; zone: string | null; outcome: string | null; dot_size: string; shot: string | null };
-  options: {
+  clubNote: string | null;
+  filters: { club: string | null; season: number; filter: string; match: string; zone: string | null; outcome: string | null; dot_size: string; shot: string | null };
+  options: { club: ClubOption[];
     season: { value: number; label: string; competition: string }[];
     filter: string[];
     match: { value: string; label: string; date: string }[];
@@ -93,6 +95,8 @@ export interface PlayerShotMapData {
 }
 
 export interface PlayerShotMapParams {
+  /** One club: a club slug he played for that season (default: his current club). */
+  club?: string;
   season?: string;
   filter?: string;
   match?: string;
@@ -122,8 +126,13 @@ export async function loadPlayerShotMap(slug: string, params: PlayerShotMapParam
   const dotSize = params.dot_size ?? "xg";
   if (!SHOT_DOT_SIZES.includes(dotSize as (typeof SHOT_DOT_SIZES)[number])) return bad("dot_size", dotSize, SHOT_DOT_SIZES);
 
-  const [shots, teams] = await Promise.all([getPlayerShots(identity.lens_player_id, scope), getTeamsForBadges()]);
-  if (shots.length === 0) return { ok: false, status: 404, error: `${identity.name} has no shots in ${active.season_label}.` };
+  const [shotsAllClubs, teams] = await Promise.all([getPlayerShots(identity.lens_player_id, scope), getTeamsForBadges()]);
+  /* One club per card (lib/viz/player-club.ts). */
+  const clubPick = await choosePlayerClub(identity, scope, active.season_label, params.club);
+  if (!clubPick.ok) return clubPick;
+  const club = clubPick.data;
+  const shots = onlyClub(shotsAllClubs, club);
+  if (shots.length === 0) return { ok: false, status: 404, error: `${identity.name} has no shots${club.options.length > 1 ? ` for ${club.name}` : ""} in ${active.season_label}.` };
 
   const byKey = new Map<string, { key: string; value: string; label: string; date: string }>();
   for (const s of shots) {
@@ -177,10 +186,11 @@ export async function loadPlayerShotMap(slug: string, params: PlayerShotMapParam
   return {
     ok: true,
     data: {
-      player: { slug, name: identity.name, team: active.team_name ?? identity.team_name ?? null, position: identity.position ?? null },
+      player: { slug, name: identity.name, team: club.name || (active.team_name ?? identity.team_name ?? null), position: identity.position ?? null },
       season: { startYear: active.season_start_year, label: active.season_label, competition: active.competition_name, competitionCode: active.competition_code },
-      filters: { season: active.season_start_year, filter: filterParam, match: chosenMatch?.value ?? "all", zone: zoneParam, outcome: outcomeParam, dot_size: dotSize, shot: picked?.understat_shot_id ?? null },
-      options: {
+      clubNote: club.note,
+      filters: { club: club.slug || null, season: active.season_start_year, filter: filterParam, match: chosenMatch?.value ?? "all", zone: zoneParam, outcome: outcomeParam, dot_size: dotSize, shot: picked?.understat_shot_id ?? null },
+      options: { club: club.options,
         season: seasonOptions,
         filter: SHOT_FILTERS,
         match: matches.map(({ value, label, date }) => ({ value, label, date })),
@@ -200,8 +210,8 @@ export async function loadPlayerShotMap(slug: string, params: PlayerShotMapParam
       props: {
         shots,
         playerName: identity.name,
-        teamColour: identity.colour_primary ?? null,
-        teamName: active.team_name ?? identity.team_name ?? null,
+        teamColour: club.colour ?? identity.colour_primary ?? null,
+        teamName: club.name || (active.team_name ?? identity.team_name ?? null),
         teams,
         competitionLabel: `${active.season_label} · ${active.competition_name}`,
         initial: {

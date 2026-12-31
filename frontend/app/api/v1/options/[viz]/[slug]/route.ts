@@ -1,5 +1,6 @@
 import { checkKey, keyFromRequest } from "@/lib/viz/keys";
-import { jsonError, loadViz } from "@/lib/viz/serve";
+import { apiJson } from "@/lib/viz/common";
+import { cardOptions, jsonError } from "@/lib/viz/serve";
 
 /* GET /v1/options/{viz}/{slug}: every value each of the card's filters
    accepts for this entity (his seasons, his matches, ...). The values the
@@ -10,18 +11,10 @@ export async function GET(request: Request, ctx: { params: Promise<{ viz: string
   const auth = await checkKey(keyFromRequest(request), "api", `options:${viz}`);
   if (!auth.ok) return jsonError(auth);
 
-  const sp = new URL(request.url).searchParams;
   // The filters given narrow what the others offer: a season changes his
   // matches, a zone lists its actions and touches, a match or zone lists
-  // the passes the card would draw. The single-event picks are not options.
-  const params = new URLSearchParams(sp);
-  params.delete("pass");
-  params.delete("touch");
-  const loaded = await loadViz(viz, slug, params);
-  if (!loaded.ok) return jsonError(loaded);
-
-  return Response.json(
-    { viz, slug, options: loaded.data.data.options },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  // the single events the card would draw (lib/viz/serve.ts cardOptions).
+  const result = await cardOptions(viz, slug, new URL(request.url).searchParams);
+  if (!result.ok) return jsonError(result);
+  return apiJson(result.data, { headers: { "Cache-Control": "no-store" } });
 }

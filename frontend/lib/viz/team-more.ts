@@ -12,10 +12,12 @@ import {
 } from "@/lib/queries/team";
 import { buildRows, type VenueFilter, type ViewFilter } from "@/components/team/team-fixtures-model";
 import type { TableView } from "@/components/team/team-standings-model";
-import type { ChartView } from "@/components/team/season-trajectory-model";
-import { bad, matchSlug, type VizResult } from "./common";
+import { ordinal, type ChartView } from "@/components/team/season-trajectory-model";
+import { bad, matchSlug, type VizResult, poss } from "./common";
+import type { StandingsRow } from "@/types/team";
 import { loadTeam, type LoadedTeam } from "./team-common";
 import { nameSlug } from "./match-common";
+import { currentSeasonStartYear } from "./player-club";
 
 /* ═══════════════════════════════════════════════════════════
    The rest of the team page's cards, each with every control it shows:
@@ -49,6 +51,23 @@ const base = (t: LoadedTeam) => ({
 const seasonsOf = (t: LoadedTeam) => t.seasons.map((s) => s.season_start_year);
 const slugOf = (n: string) => n.replace(/ /g, "-");
 
+/** "2nd on 35 points from 18 (W10 D5 L3), 3 behind leaders Arsenal" */
+function placeLine(standings: StandingsRow[], teamId: string): string | null {
+  const me = standings.find((r) => r.lens_team_id === teamId);
+  if (!me) return null;
+  const top = standings.find((r) => r.position === 1);
+  const gap =
+    me.position === 1
+      ? (() => {
+          const second = standings.find((r) => r.position === 2);
+          return second ? `, ${me.points - second.points} clear of ${second.team_name}` : "";
+        })()
+      : top
+        ? `, ${top.points - me.points} behind leaders ${top.team_name}`
+        : "";
+  return `${ordinal(me.position)} on ${me.points} points from ${me.played} (W${me.won} D${me.drawn} L${me.lost}, ${me.gd > 0 ? "+" : ""}${me.gd})${gap}`;
+}
+
 /* ── Season trajectory ── */
 export const TRAJECTORY_VIEWS = ["race", "pace"] as const satisfies readonly ChartView[];
 export interface TrajectoryData extends Base {
@@ -80,7 +99,15 @@ export async function loadTeamTrajectory(slug: string, p: { season?: string; vie
       ...base(t),
       filters: { season: t.season.season_start_year, view, club: club?.v ?? null, game: p.game ?? null },
       options: { season: seasonsOf(t), view: TRAJECTORY_VIEWS, club: clubs.map((c) => c.v), game: games },
-      summary: { text: `${t.context.join(", ")}: after gameweek ${pt.gameweek}, ${pt.goals_for}-${pt.goals_against} ${pt.is_home ? "v" : "at"} ${pt.opponent}.` },
+      summary: {
+        text:
+          `${t.context.join(", ")}: after game ${pt.gameweek}, ${ordinal(pt.position)} on ${pt.points} points (W${pt.won} D${pt.drawn} L${pt.lost}).` +
+          ` ${p.game ? "That game" : "Latest"}: ${pt.result} ${pt.goals_for}-${pt.goals_against} ${pt.is_home ? "v" : "at"} ${pt.opponent}.` +
+          (() => {
+            const r = club ? race.teams.find((x) => x.lens_team_id === club.id) : null;
+            return r ? ` Pinned: ${r.name}, ${ordinal(r.position)} on ${r.points} points.` : "";
+          })(),
+      },
       props: {
         points, race, upcoming, standings,
         teamName: t.team.name, teamColour: t.colour, teamMatchNames: t.team.match_names ?? [t.team.name],
@@ -89,6 +116,18 @@ export async function loadTeamTrajectory(slug: string, p: { season?: string; vie
       },
       dataVersion: `${points.length}:${race.teams.length}`,
     },
+  };
+}
+
+
+/** The league table is only kept for the season under way: a past season's
+ *  table card would otherwise show this season's table under last season's
+ *  name (the standings queries take no season). */
+function pastTable(t: LoadedTeam): VizResult<never> | null {
+  if (t.season.season_start_year >= currentSeasonStartYear()) return null;
+  return {
+    ok: false, status: 400, param: "season",
+    error: `The league table is only kept for the season under way; ${poss(t.team.name)} ${t.seasonLabel} is a past season. For that season use team_season_trajectory (position and points after every game), team_fixtures or team_goal_timing.`,
   };
 }
 
@@ -101,6 +140,8 @@ export async function loadTeamStandings(slug: string, p: { season?: string; view
   const l = await loadTeam(slug, p.season);
   if (!l.ok) return l;
   const t = l.data;
+  const past = pastTable(t);
+  if (past) return past;
   const view = (p.view ?? "full") as TableView;
   if (!STANDINGS_VIEWS.includes(view)) return bad("view", view, STANDINGS_VIEWS);
   const [standings, formTable] = await Promise.all([getLeagueStandings(t.scope.competitionCode), getTeamFormTable(t.scope.competitionCode)]);
@@ -115,7 +156,7 @@ export async function loadTeamStandings(slug: string, p: { season?: string; view
       ...base(t),
       filters: { season: t.season.season_start_year, view, club: club?.v ?? null },
       options: { season: seasonsOf(t), view: STANDINGS_VIEWS, club: clubs.map((c) => c.v) },
-      summary: { text: `${t.context.join(", ")}: the table${me ? `, ${t.team.name} ${(me as unknown as { position?: number }).position ?? ""}` : ""}.` },
+      summary: { text: `${t.context.join(", ")}: ${t.team.name} ${placeLine(standings, t.team.lens_team_id) ?? "not in the table"}.${club ? ` Expanded: ${club.name}.` : ""}` },
       props: { standings, formTable, teamId: t.team.lens_team_id, teamName: t.team.name, seasonLabel: t.seasonLabel, competitionName: t.competitionName, initial: { view, open: club?.id ?? null } },
       dataVersion: `${standings.length}:${formTable.length}`,
     },
@@ -186,7 +227,7 @@ export async function loadTeamSquad(slug: string, p: { season?: string; sort?: s
       ...base(t),
       filters: { season: t.season.season_start_year, sort },
       options: { season: seasonsOf(t), sort: SQUAD_SORTS },
-      summary: { text: `${t.team.name}'s squad, ${players.length} players, by ${sort}.` },
+      summary: { text: `${poss(t.team.name)} squad, ${players.length} players, by ${sort}.` },
       props: { players, teamColour: t.colour, initialSort: sort },
       dataVersion: `${players.length}`,
     },
@@ -201,6 +242,8 @@ export async function loadTeamHeader(slug: string, p: { season?: string }): Prom
   const l = await loadTeam(slug, p.season);
   if (!l.ok) return l;
   const t = l.data;
+  const past = pastTable(t);
+  if (past) return past;
   const [standings, matches] = await Promise.all([getLeagueStandings(t.scope.competitionCode), getTeamMatches(t.team.lens_team_id, t.scope)]);
   return {
     ok: true,
@@ -208,7 +251,7 @@ export async function loadTeamHeader(slug: string, p: { season?: string }): Prom
       ...base(t),
       filters: { season: t.season.season_start_year },
       options: { season: seasonsOf(t) },
-      summary: { text: `${t.context.join(", ")}.` },
+      summary: { text: `${t.context.join(", ")}: ${placeLine(standings, t.team.lens_team_id) ?? "no league position yet"}.` },
       props: {
         team: t.team,
         standing: standings.find((s) => s.lens_team_id === t.team.lens_team_id),
@@ -235,7 +278,7 @@ export async function loadTeamFormation(slug: string, p: { season?: string }): P
       ...base(t),
       filters: { season: t.season.season_start_year },
       options: { season: seasonsOf(t) },
-      summary: { text: `${t.team.name}'s latest match formation: ${formation.formation}.` },
+      summary: { text: `${poss(t.team.name)} latest match formation: ${formation.formation}.` },
       props: { formation: formation.formation, players: formation.players, teamColour: t.colour },
       dataVersion: formation.players.map((x) => (x as { name?: string }).name ?? "").join("|"),
     },

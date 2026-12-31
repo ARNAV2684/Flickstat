@@ -22,7 +22,10 @@ export interface GoalTimingData {
   season: { startYear: number };
   filters: { season: number; view: GoalView; band: string; goal: string | null };
   options: { season: number[]; view: readonly string[]; band: string[]; goal: { value: string; scorer: string | null; opponent: string; for: boolean }[] };
-  summary: { scored: number; conceded: number; band: { scored: number; conceded: number }; goal: string | null };
+  /** `band` is the selected band's split, when the caller chose one (a band
+   *  or a goal). `busiest` is the season's busiest band for the view, which
+   *  is what a summary of the untouched card should say. */
+  summary: { scored: number; conceded: number; band: { label: string; scored: number; conceded: number } | null; busiest: { label: string; goals: number } | null; goal: string | null };
   props: { goals: TimelineGoal[]; teamName: string; teamColour: string; seasonLabel: string; competitionName: string; initial: { view: GoalView; band: number; goal: number | null } };
   dataVersion: string;
 }
@@ -51,6 +54,12 @@ export async function loadTeamGoalTiming(
     bandIdx = bandOf(g);
   }
   const b = bands(goals, "both")[bandIdx];
+  const chose = !!params.band || !!params.goal;
+  const count = (x: { scored: number; conceded: number }) => (view === "for" ? x.scored : view === "against" ? x.conceded : x.scored + x.conceded);
+  const busiest = bands(goals, view).reduce<{ label: string; goals: number } | null>(
+    (best, x) => (count(x) > (best?.goals ?? 0) ? { label: x.label, goals: count(x) } : best),
+    null,
+  );
   const all = totals(goals);
   const picked = goalIdx === null ? null : goals[goalIdx];
 
@@ -70,7 +79,8 @@ export async function loadTeamGoalTiming(
       summary: {
         scored: all.scored,
         conceded: all.conceded,
-        band: { scored: b?.scored ?? 0, conceded: b?.conceded ?? 0 },
+        band: chose ? { label: GOAL_BANDS[bandIdx], scored: b?.scored ?? 0, conceded: b?.conceded ?? 0 } : null,
+        busiest,
         goal: picked ? `${picked.is_for ? "Scored" : "Conceded"} ${picked.minute}' v ${picked.opponent}${picked.scorer ? `, ${picked.scorer}` : ""}${picked.is_own_goal ? " (own goal)" : ""}` : null,
       },
       props: { goals, teamName: t.team.name, teamColour: t.colour, seasonLabel: t.seasonLabel, competitionName: t.competitionName, initial: { view, band: bandIdx, goal: goalIdx } },

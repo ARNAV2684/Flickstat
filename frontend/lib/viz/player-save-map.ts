@@ -1,5 +1,6 @@
 import "server-only";
 
+import { choosePlayerClub, onlyClub, type ClubOption } from "./player-club";
 import {
   getGoalkeeperShotsFaced,
   getPlayerBySlug,
@@ -9,6 +10,7 @@ import {
   type TeamBadgeInfo,
 } from "@/lib/queries/player";
 import { classifyZone } from "@/lib/utils/shot-map";
+import { classifyPosition } from "@/lib/utils/position";
 import { BIG_CHANCE_XG, ZONE_ORDER } from "@/lib/utils/shot-map-view";
 import type { ShotFaced } from "@/types/player";
 import { bad, matchSlug, type VizResult } from "./common";
@@ -42,8 +44,9 @@ const keyOf = (s: ShotFaced) => `${s.home_team}|${s.away_team}|${s.match_date}`;
 export interface PlayerSaveMapData {
   player: { slug: string; name: string; team: string | null; position: string | null };
   season: { startYear: number; label: string; competition: string };
+  clubNote: string | null;
   filters: Record<string, string | number | null>;
-  options: {
+  options: { club: ClubOption[];
     season: { value: number; label: string }[];
     filter: string[];
     match: { value: string; label: string; date: string }[];
@@ -67,10 +70,16 @@ export interface PlayerSaveMapData {
 
 export async function loadPlayerSaveMap(
   slug: string,
-  params: { season?: string; filter?: string; match?: string; zone?: string; outcome?: string; dot_size?: string; shot?: string },
+  params: { club?: string; season?: string; filter?: string; match?: string; zone?: string; outcome?: string; dot_size?: string; shot?: string },
 ): Promise<VizResult<PlayerSaveMapData>> {
   const identity = await getPlayerBySlug(slug);
   if (!identity) return { ok: false, status: 404, error: `No player with slug "${slug}". Use find_player / /v1/resolve to look one up.` };
+  // A goalkeeper's card, as on the site (the player page only shows it for
+  // keepers). For anyone else the shots "faced" are just his team's while he
+  // was on the pitch, which would read as a save record he does not have.
+  if (classifyPosition(identity.positions_ws, identity.position) !== "Goalkeeper") {
+    return { ok: false, status: 400, param: "player", error: `The save map is a goalkeeper's card, and ${identity.name} is not a goalkeeper. Try player_shot_map or player_defensive_map.` };
+  }
   const seasons = (await getPlayerSeasons(identity.lens_player_id)).filter((s) => s.has_events);
   if (params.season && !seasons.some((s) => String(s.season_start_year) === params.season)) {
     return bad("season", params.season, seasons.map((s) => String(s.season_start_year)));
@@ -84,9 +93,14 @@ export async function loadPlayerSaveMap(
   const dotSize = params.dot_size ?? "xg";
   if (!SAVE_DOT_SIZES.includes(dotSize as (typeof SAVE_DOT_SIZES)[number])) return bad("dot_size", dotSize, SAVE_DOT_SIZES);
 
-  const [shots, teams] = await Promise.all([getGoalkeeperShotsFaced(identity.lens_player_id, scope), getTeamsForBadges()]);
+  const [shotsAllClubs, teams] = await Promise.all([getGoalkeeperShotsFaced(identity.lens_player_id, scope), getTeamsForBadges()]);
+  /* One club per card (lib/viz/player-club.ts). */
+  const clubPick = await choosePlayerClub(identity, scope, active.season_label, params.club);
+  if (!clubPick.ok) return clubPick;
+  const club = clubPick.data;
+  const shots = onlyClub(shotsAllClubs, club);
   if (shots.length === 0) {
-    return { ok: false, status: 404, error: `${identity.name} faced no shots on target in ${active.season_label} (the save map is a goalkeeper's card).` };
+    return { ok: false, status: 404, error: `${identity.name} faced no shots on target${club.options.length > 1 ? ` for ${club.name}` : ""} in ${active.season_label} (the save map is a goalkeeper's card).` };
   }
 
   const byKey = new Map<string, { key: string; value: string; label: string; date: string }>();
@@ -125,10 +139,11 @@ export async function loadPlayerSaveMap(
   return {
     ok: true,
     data: {
-      player: { slug, name: identity.name, team: active.team_name ?? identity.team_name ?? null, position: identity.position ?? null },
+      player: { slug, name: identity.name, team: club.name || (active.team_name ?? identity.team_name ?? null), position: identity.position ?? null },
       season: { startYear: active.season_start_year, label: active.season_label, competition: active.competition_name },
-      filters: { season: active.season_start_year, filter: filterParam, match: chosen?.value ?? "all", zone: params.zone ?? null, outcome, dot_size: dotSize, shot: picked?.shot_id ?? null },
-      options: {
+      clubNote: club.note,
+      filters: { club: club.slug || null, season: active.season_start_year, filter: filterParam, match: chosen?.value ?? "all", zone: params.zone ?? null, outcome, dot_size: dotSize, shot: picked?.shot_id ?? null },
+      options: { club: club.options,
         season: seasons.map((s) => ({ value: s.season_start_year, label: s.season_label })),
         filter: SAVE_FILTERS,
         match: matches.map(({ value, label, date }) => ({ value, label, date })),
@@ -149,8 +164,8 @@ export async function loadPlayerSaveMap(
       props: {
         shotsFaced: shots,
         playerName: identity.name,
-        teamColour: identity.colour_primary ?? null,
-        teamName: active.team_name ?? identity.team_name ?? null,
+        teamColour: club.colour ?? identity.colour_primary ?? null,
+        teamName: club.name || (active.team_name ?? identity.team_name ?? null),
         teams,
         competitionLabel: `${active.season_label} · ${active.competition_name}`,
         initial: {

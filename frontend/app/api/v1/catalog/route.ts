@@ -1,4 +1,5 @@
 import { VIZ_REGISTRY } from "@/lib/viz/registry";
+import { apiJson } from "@/lib/viz/common";
 import { RENDER_SIZES } from "@/lib/viz/common";
 import { DAILY_LIMIT } from "@/lib/viz/keys";
 
@@ -7,7 +8,7 @@ import { DAILY_LIMIT } from "@/lib/viz/keys";
    No key needed: it is the documentation. */
 
 export function GET() {
-  return Response.json(
+  return apiJson(
     {
       cards: Object.values(VIZ_REGISTRY).map((s) => ({
         id: s.id,
