@@ -25,7 +25,7 @@
  *     `crossOrigin="anonymous"` + `unoptimized` were set on the live <img>.
  *     Pre-inlining bypasses that whole category of bug.
  *
- *   - Watermark: a bottom-left "flickstat.com" in the brand wordmark
+ *   - Watermark: bottom-left, the mark and "flickstat.com" in the wordmark
  *     style (flick in accent, stat + .com in white). Injected into the
  *     clone only — never lives in the on-screen DOM.
  *
@@ -44,6 +44,7 @@ import { toPng } from "html-to-image";
 
 import { Download, Share2, Link2 } from "lucide-react";
 
+import { LogoMark } from "@/lib/brand/logo-mark";
 import { cardUrl, shareLink } from "@/lib/utils/share";
 
 interface ShareableProps {
@@ -474,6 +475,9 @@ function buildCaptureClone(
   watermark.className =
     "absolute bottom-5 left-5 flex items-center pointer-events-none select-none z-10";
   watermark.innerHTML =
+    '<span class="flex mr-1.5">' +
+    renderToStaticMarkup(<LogoMark width={22} />) +
+    "</span>" +
     '<span class="text-orange-500 font-black tracking-tight text-[13px] leading-none">flick</span>' +
     '<span class="text-text-primary font-black tracking-tight text-[13px] leading-none -ml-[2px]">stat</span>' +
     '<span class="text-text-primary font-black tracking-tight text-[13px] leading-none">.com</span>';

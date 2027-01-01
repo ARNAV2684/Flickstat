@@ -6,6 +6,8 @@ import { DesktopSearch } from "./desktop-search";
 import { AccountNav, AccountNavFallback } from "./account-nav";
 import { HeaderLeagueChip } from "./header-league-chip";
 import { HeaderLeagueAccent } from "./header-league-accent";
+import logoDark from "@/public/logo.png";
+import logoLight from "@/public/logo-light.png";
 
 export function Header() {
   // No longer self-sticky — the parent wrapper in app/layout.tsx (ticker +
@@ -19,11 +21,14 @@ export function Header() {
       <div className="flex items-center gap-3">
         <Link href="/" data-cursor="wrap" className="flex items-center">
           {/* Theme-aware logo swap via pure CSS (no JS/hydration flash) — the
-              "S" is a light cream fill in the original artwork (fine on the
-              dark header) but disappears on the light header, so logo-light.png
-              recolors just that glyph to ink; the accent "F" stays identical. */}
-          <Image src="/logo.png" alt="FlickStat" width={38} height={38} priority className="dark:block hidden" />
-          <Image src="/logo-light.png" alt="FlickStat" width={38} height={38} priority className="dark:hidden block" />
+              upper pitch panel is cream in logo.png (fine on the dark header)
+              but disappears on the light header, so logo-light.png recolors
+              just that panel to ink; the coral eye stays identical.
+              Imported, not referenced by path: next/image caches by URL, and
+              an import puts the file's hash in it, so a changed logo shows up
+              straight away. */}
+          <Image src={logoDark} alt="FlickStat" width={38} height={38} priority className="dark:block hidden" />
+          <Image src={logoLight} alt="FlickStat" width={38} height={38} priority className="dark:hidden block" />
         </Link>
         <HeaderLeagueChip />
       </div>

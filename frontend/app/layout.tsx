@@ -65,7 +65,7 @@ export const metadata: Metadata = {
     // so Google fell back to a generic placeholder in search results.
     // app/favicon.ico is auto-served at /favicon.ico by Next 16.
     icon: [
-      { url: "/favicon.ico", sizes: "32x32 48x48", type: "image/vnd.microsoft.icon" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/vnd.microsoft.icon" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon.png", sizes: "512x512", type: "image/png" },
     ],

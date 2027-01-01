@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { LogoMark } from "@/lib/brand/logo-mark";
 import { WC_THEME } from "@/lib/constants/wc";
 
 export const size = { width: 1200, height: 630 };
@@ -72,6 +73,9 @@ export default function OpengraphImage() {
               marginBottom: "28px",
             }}
           >
+            <div style={{ display: "flex", marginRight: "8px" }}>
+              <LogoMark width={64} />
+            </div>
             <span style={{ fontSize: "22px", fontWeight: 800, color: "#FF4F38" }}>flick</span>
             <span style={{ fontSize: "22px", fontWeight: 800, color: "rgba(255,255,255,0.9)" }}>
               stat
