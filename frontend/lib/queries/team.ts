@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
+import { getCompetitions } from "./competitions";
+import { getTeamPastSeason } from "./team-past-season";
 import type {
   TeamProfile,
   TeamSquadPlayer,
@@ -130,7 +132,32 @@ async function _getTeamSquadCached(lensTeamId: string): Promise<TeamSquadPlayer[
   return data ?? [];
 }
 
-export async function getTeamSquad(lensTeamId: string): Promise<TeamSquadPlayer[]> {
+/**
+ * Is this season over? The squad and formation RPCs only know the season
+ * under way, so a past one is rebuilt from its own matches instead
+ * (team-past-season.ts). "Under way" is the database's own display season,
+ * the one those RPCs read.
+ */
+async function isPastSeason(scope: TeamScope): Promise<boolean> {
+  const current = (await getCompetitions()).find(
+    (c) => c.code === scope.competitionCode,
+  )?.current_season_year;
+  return current != null && scope.seasonStartYear < current;
+}
+
+/** The squad of one season; without a scope, today's. */
+export async function getTeamSquad(
+  lensTeamId: string,
+  scope: TeamScope | null = null,
+): Promise<TeamSquadPlayer[]> {
+  if (scope && (await isPastSeason(scope))) {
+    return safeFallback(
+      async () =>
+        (await getTeamPastSeason(lensTeamId, scope.competitionCode, scope.seasonStartYear)).squad,
+      [],
+      "getTeamSquad",
+    );
+  }
   return safeFallback(() => _getTeamSquadCached(lensTeamId), [], "getTeamSquad");
 }
 
@@ -152,9 +179,19 @@ async function _getTeamFormationCached(
   return data ?? null;
 }
 
+/** The last lineup of one season; without a scope, the latest there is. */
 export async function getTeamFormation(
   lensTeamId: string,
+  scope: TeamScope | null = null,
 ): Promise<TeamFormationData | null> {
+  if (scope && (await isPastSeason(scope))) {
+    return safeFallback(
+      async () =>
+        (await getTeamPastSeason(lensTeamId, scope.competitionCode, scope.seasonStartYear)).formation,
+      null,
+      "getTeamFormation",
+    );
+  }
   return safeFallback(
     () => _getTeamFormationCached(lensTeamId),
     null,

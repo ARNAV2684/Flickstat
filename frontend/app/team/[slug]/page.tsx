@@ -172,8 +172,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     pressingBoard,
     foulBoard,
   ] = await Promise.all([
-    getTeamSquad(team.lens_team_id),
-    getTeamFormation(team.lens_team_id),
+    getTeamSquad(team.lens_team_id, scope),
+    getTeamFormation(team.lens_team_id, scope),
     scope ? getTeamMatches(team.lens_team_id, scope) : Promise.resolve([]),
     // Was getLeagueStandings() with no argument, which defaults to "EPL" — so
     // a La Liga page rendered the Premier League table, and the header's
@@ -285,7 +285,9 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                 {formation && formation.players.length > 0 && (
                   <div>
                     <p className="text-eyebrow text-text-primary/45 mb-3.5">
-                      Latest Match Formation
+                      {activeSeason && activeSeason !== seasons[0]
+                        ? `Last Match Formation · ${seasonLabel}`
+                        : "Latest Match Formation"}
                     </p>
                     <FormationPitch
                       formation={formation.formation}

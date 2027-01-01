@@ -205,7 +205,7 @@ export async function loadTeamSquad(slug: string, p: { season?: string; sort?: s
   const t = l.data;
   const sort = (p.sort ?? "apps") as (typeof SQUAD_SORTS)[number];
   if (!SQUAD_SORTS.includes(sort)) return bad("sort", sort, SQUAD_SORTS);
-  const players = await getTeamSquad(t.team.lens_team_id);
+  const players = await getTeamSquad(t.team.lens_team_id, t.scope);
   if (players.length === 0) return { ok: false, status: 404, error: `${t.team.name} has no squad listed.` };
   return {
     ok: true,
@@ -215,7 +215,9 @@ export async function loadTeamSquad(slug: string, p: { season?: string; sort?: s
       options: { season: seasonsOf(t), sort: SQUAD_SORTS },
       summary: { text: `${poss(t.team.name)} squad, ${players.length} players, by ${sort}.` },
       props: { players, teamColour: t.colour, initialSort: sort },
-      dataVersion: `${players.length}`,
+      // The numbers, not only the head count: an image keyed on the count
+      // alone kept its old appearances and goals until somebody signed.
+      dataVersion: `${players.length}:${players.reduce((n, x) => n + x.minutes, 0)}:${players.reduce((n, x) => n + x.goals + x.assists, 0)}`,
     },
   };
 }
@@ -254,7 +256,7 @@ export async function loadTeamFormation(slug: string, p: { season?: string }): P
   const l = await loadTeam(slug, p.season);
   if (!l.ok) return l;
   const t = l.data;
-  const formation = await getTeamFormation(t.team.lens_team_id);
+  const formation = await getTeamFormation(t.team.lens_team_id, t.scope);
   if (!formation || formation.players.length === 0) return { ok: false, status: 404, error: `${t.team.name} has no recent lineup.` };
   return {
     ok: true,
@@ -262,7 +264,7 @@ export async function loadTeamFormation(slug: string, p: { season?: string }): P
       ...base(t),
       filters: { season: t.season.season_start_year },
       options: { season: seasonsOf(t) },
-      summary: { text: `${poss(t.team.name)} latest match formation: ${formation.formation}.` },
+      summary: { text: `${poss(t.team.name)} ${t.season === t.seasons[0] ? "latest match formation" : `last match formation of ${t.seasonLabel}`}: ${formation.formation}.` },
       props: { formation: formation.formation, players: formation.players, teamColour: t.colour },
       dataVersion: formation.players.map((x) => (x as { name?: string }).name ?? "").join("|"),
     },

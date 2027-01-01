@@ -191,7 +191,7 @@ export default async function WcComparePage({ params }: PageProps) {
                 shotsB={shotsB}
                 colourA={cA}
                 colourB={cB}
-                standings={[]}
+                badges={[]}
               />
             </Shareable>
           )}
@@ -208,7 +208,7 @@ export default async function WcComparePage({ params }: PageProps) {
                 playerB={profB}
                 eventsA={touchesA}
                 eventsB={touchesB}
-                standings={[]}
+                badges={[]}
               />
             </Shareable>
           )}

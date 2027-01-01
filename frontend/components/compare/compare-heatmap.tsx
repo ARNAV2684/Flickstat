@@ -9,7 +9,8 @@ interface CompareHeatmapProps {
   playerB: PlayerProfile;
   eventsA: TouchEvent[];
   eventsB: TouchEvent[];
-  standings: StandingsRow[];
+  /** Every club's crest under each name a provider uses for it. */
+  badges: Pick<StandingsRow, "team_name" | "badge_url">[];
 }
 
 /* ─── Constants from TouchHeatmap ─── */
@@ -199,7 +200,7 @@ function HeatmapPitch({
   );
 }
 
-export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }: CompareHeatmapProps) {
+export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, badges }: CompareHeatmapProps) {
   const [opponentFilter, setOpponentFilter] = useState<string>("all");
   const [isOpponentMenuOpen, setIsOpponentMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -231,7 +232,7 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
       "Leicester": "Leicester City", // Just in case
     };
 
-    standings.forEach(s => {
+    badges.forEach(s => {
       // 1. Map the full name
       map[s.team_name] = s.badge_url || "";
       
@@ -256,7 +257,7 @@ export function CompareHeatmap({ playerA, playerB, eventsA, eventsB, standings }
     });
 
     return map;
-  }, [standings]);
+  }, [badges]);
 
   // Get all unique opponents played against by either player
   const uniqueOpponents = useMemo(() => {

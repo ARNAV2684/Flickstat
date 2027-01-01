@@ -12,10 +12,10 @@ import {
   getPlayerShots,
   getPlayerSeasons,
   resolvePlayerScope,
+  getTeamsForBadges,
 } from "@/lib/queries/player";
 import type { PlayerSeason, PlayerScope } from "@/lib/queries/player";
 import { calculateDerivedStats } from "@/lib/utils/stats";
-import { getLeagueStandings } from "@/lib/queries/team";
 import { classifyPosition } from "@/lib/utils/position";
 import { resolveCompareColours } from "@/lib/utils/compare-colours";
 import { CompareBackLink } from "@/components/compare/compare-back-link";
@@ -270,7 +270,7 @@ export default async function ComparePage({ params }: PageProps) {
     appearanceB,
     shotsA,
     shotsB,
-    _standings,
+    teams,
   ] = await Promise.all([
     scopeA ? getPlayerRadar(profileA.lens_player_id, scopeA) : Promise.resolve(null),
     scopeB ? getPlayerRadar(profileB.lens_player_id, scopeB) : Promise.resolve(null),
@@ -290,7 +290,7 @@ export default async function ComparePage({ params }: PageProps) {
     scopeB ? getPlayerAppearanceStats(profileB.lens_player_id, scopeB) : Promise.resolve(null),
     scopeA ? getPlayerShots(profileA.lens_player_id, scopeA) : Promise.resolve([]),
     scopeB ? getPlayerShots(profileB.lens_player_id, scopeB) : Promise.resolve([]),
-    getLeagueStandings(),
+    getTeamsForBadges(),
   ]);
 
   // Derived stats need the shots array — used for headed-shot count,
@@ -298,7 +298,11 @@ export default async function ComparePage({ params }: PageProps) {
   const derivedA = calculateDerivedStats(profileA, shotsA);
   const derivedB = calculateDerivedStats(profileB, shotsB);
 
-  const standings = _standings || [];
+  // Crests for the opponent filters. This read the league table with no league
+  // named, which is the Premier League's, so La Liga opponents had none.
+  const badges = teams.flatMap((t) =>
+    [t.name, ...t.aliases].map((name) => ({ team_name: name, badge_url: t.badge_url })),
+  );
 
   // Resolve the two display colours up front — Player A keeps their
   // team primary, Player B falls back to their secondary (or a
@@ -564,7 +568,7 @@ export default async function ComparePage({ params }: PageProps) {
             playerB={profileB}
             eventsA={touchEventsA}
             eventsB={touchEventsB}
-            standings={standings}
+            badges={badges}
           />
 
           {/* Shot map comparison — placed between heatmap and stat table.
@@ -583,7 +587,7 @@ export default async function ComparePage({ params }: PageProps) {
                 shotsB={shotsB}
                 colourA={cA}
                 colourB={cB}
-                standings={standings}
+                badges={badges}
               />
             </Shareable>
           )}
