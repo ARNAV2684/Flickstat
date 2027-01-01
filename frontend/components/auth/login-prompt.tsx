@@ -17,6 +17,8 @@ import {
   type PromptState,
 } from "@/lib/login-prompt/rules";
 import { LoginPromptArt } from "./login-prompt-art";
+import logoDark from "@/public/logo.png";
+import logoLight from "@/public/logo-light.png";
 
 /**
  * The sign-in prompt for visitors who aren't signed in. Mounted from the root
@@ -139,8 +141,8 @@ function FormPanel({ next }: { next: string }) {
         className="pointer-events-none absolute inset-0 -z-10 hidden bg-radial-[ellipse_90%_70%_at_0%_75%] from-orange-500/5 to-transparent to-70% md:block dark:from-orange-500/10"
       />
 
-      <Image src="/logo.png" alt="" width={40} height={40} className="hidden dark:block" />
-      <Image src="/logo-light.png" alt="" width={40} height={40} className="block dark:hidden" />
+      <Image src={logoDark} alt="" width={40} height={40} className="hidden dark:block" />
+      <Image src={logoLight} alt="" width={40} height={40} className="block dark:hidden" />
 
       <Dialog.Title className="mt-4 text-h1 text-text-primary md:mt-5">
         Join FlickStat
