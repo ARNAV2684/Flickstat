@@ -9,6 +9,8 @@ import { PASS_FILTERS, PASS_ZONE_OUTCOMES, PASS_ZONES, loadPlayerPassMap, type P
 import { DEFENSIVE_OUTCOMES, DEFENSIVE_TYPES, loadPlayerDefensiveMap, type PlayerDefensiveMapData } from "./player-defensive-map";
 import { SHOT_DOT_SIZES, SHOT_FILTERS, SHOT_OUTCOMES, SHOT_ZONES, loadPlayerShotMap, type PlayerShotMapData } from "./player-shot-map";
 import { loadMatchPassNetwork, type PassNetworkData } from "./match-pass-network";
+import { loadPlayerFpl, type PlayerFplData } from "./player-fpl";
+import { PRICE_DIRECTIONS, PRICE_POSITIONS, loadFplPriceBoard, type FplPriceBoardData } from "./fpl-price-board";
 import { SAVE_DOT_SIZES, SAVE_FILTERS, SAVE_OUTCOMES, SAVE_ZONES, loadPlayerSaveMap, type PlayerSaveMapData } from "./player-save-map";
 import { ATTACK_METRICS, ATTACK_ROUTES, loadMatchAttackRoutes, type AttackRoutesData } from "./match-attack-routes";
 import { DOMINANCE_ZONES, ZONE_FILTERS, ZONE_VIEWS, loadMatchZoneDominance, type ZoneDominanceData } from "./match-zone-dominance";
@@ -54,7 +56,7 @@ export interface VizSummary {
 
 export interface VizSpec<T> {
   id: string;
-  entity: "player" | "team" | "match";
+  entity: "player" | "team" | "match" | "league";
   title: string;
   description: string;
   params: VizParamDoc[];
@@ -640,6 +642,40 @@ const teamFormation = teamCard<FormationData>(
   (slug, p) => loadTeamFormation(slug, { season: p.season }),
 );
 
+const playerFpl: VizSpec<PlayerFplData> = {
+  id: "player-fpl",
+  entity: "player",
+  title: "Player FPL card",
+  description:
+    "A Premier League player's Fantasy Premier League card, as on his Flickstat page: price, ownership, form and points, availability and news, set-piece duties, the next five fixtures with difficulty, the season's underlying numbers for his position, DefCon payouts and gameweek-by-gameweek form.",
+  params: [
+    { name: "season", description: "Season start year. The full card is the season under way; FPL publishes past seasons as one summary row.", default: "the season under way" },
+  ],
+  load: (slug, p) => loadPlayerFpl(slug, { season: p.season }),
+  summarize: (d) => d.summary,
+  pagePath: (slug, d) => `/player/${slug}?season=${d.season.startYear}`,
+};
+
+const fplPriceBoard: VizSpec<FplPriceBoardData> = {
+  id: "fpl-price-board",
+  entity: "league",
+  title: "FPL price board",
+  description:
+    "Every Premier League player's progress towards the next FPL price change, sorted by how likely it is, as on Flickstat's price tracker: who is set to rise or fall tonight, who is locked, by position and club.",
+  params: [
+    { name: "direction", description: "As the board's chips.", values: PRICE_DIRECTIONS, default: "all" },
+    { name: "likely", description: "Only players very likely or set to change.", values: ["on", "off"], default: "off" },
+    { name: "locked", description: "Only players whose price is locked until a deadline.", values: ["on", "off"], default: "off" },
+    { name: "position", description: "As the board's position filter.", values: PRICE_POSITIONS, default: "every position" },
+    { name: "club", description: "A club's FPL short name, e.g. ARS (see /v1/options).", default: "every club" },
+    { name: "search", description: "A player's name, as the board's search box.", default: "none" },
+    { name: "show", description: "Rows shown, in the board's batches of 30 (its show-more button).", default: "30" },
+  ],
+  load: (slug, p) => loadFplPriceBoard(slug, { direction: p.direction, likely: p.likely, locked: p.locked, position: p.position, club: p.club, search: p.search, show: p.show }),
+  summarize: (d) => d.summary,
+  pagePath: () => "/fantasy/fpl-price-changes",
+};
+
 /* One club per player card (lib/viz/player-club.ts): every player card takes
    `club`, and names the club in its summary. Added here once so the five
    cards cannot drift apart. */
@@ -671,6 +707,8 @@ export const VIZ_REGISTRY: Record<string, VizSpec<any>> = {
   [playerDefensiveMap.id]: withClub(playerDefensiveMap),
   [playerShotMap.id]: withClub(playerShotMap),
   [playerSaveMap.id]: withClub(playerSaveMap),
+  [playerFpl.id]: playerFpl,
+  [fplPriceBoard.id]: fplPriceBoard,
   [matchPassNetwork.id]: matchPassNetwork,
   [matchAttackRoutes.id]: matchAttackRoutes,
   [matchZoneDominance.id]: matchZoneDominance,

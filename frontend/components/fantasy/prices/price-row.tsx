@@ -60,6 +60,7 @@ export function PriceRow({
   watched,
   onToggleWatch,
   signInHref,
+  readOnly = false,
 }: {
   row: FplPriceRow;
   /** The next update, in epoch ms. */
@@ -68,6 +69,8 @@ export function PriceRow({
   /** Null when signed out: the star is then a link to sign in. */
   onToggleWatch: ((code: number, watched: boolean) => void) | null;
   signInHref: string;
+  /** No star: the viz API's board is a picture, with nobody to track for. */
+  readOnly?: boolean;
 }) {
   const forecast = priceForecast(row, cutoff);
   const locked = isPriceLocked(row, cutoff);
@@ -85,7 +88,9 @@ export function PriceRow({
         row.slug && "hover:bg-text-primary/[0.025]",
       )}
     >
-      {onToggleWatch ? (
+      {readOnly ? (
+        <span aria-hidden="true" />
+      ) : onToggleWatch ? (
         <button
           type="button"
           aria-pressed={watched}

@@ -6,6 +6,8 @@ import { PassMapFlow } from "@/components/player/pass-map-flow";
 import { DefensiveActionsMap } from "@/components/player/defensive-actions-map";
 import { ShotMapFull } from "@/components/player/shot-map-full";
 import { SaveMapFull } from "@/components/player/save-map-full";
+import { FplPlayerCard } from "@/components/player/fpl/fpl-player-card";
+import { PriceBoard } from "@/components/fantasy/prices/price-board";
 import { MatchPassNetwork } from "@/components/match/match-pass-network";
 import { MatchAttackRoutes } from "@/components/match/match-attack-routes";
 import { MatchZoneDominance } from "@/components/match/match-zone-dominance";
@@ -37,6 +39,8 @@ import type { PlayerPassMapData } from "@/lib/viz/player-pass-map";
 import type { PlayerDefensiveMapData } from "@/lib/viz/player-defensive-map";
 import type { PlayerShotMapData } from "@/lib/viz/player-shot-map";
 import type { PlayerSaveMapData } from "@/lib/viz/player-save-map";
+import type { PlayerFplData } from "@/lib/viz/player-fpl";
+import type { FplPriceBoardData } from "@/lib/viz/fpl-price-board";
 import type { PassNetworkData } from "@/lib/viz/match-pass-network";
 import type { AttackRoutesData } from "@/lib/viz/match-attack-routes";
 import type { ZoneDominanceData } from "@/lib/viz/match-zone-dominance";
@@ -143,6 +147,12 @@ function cardFor(id: string, data: unknown): React.ReactNode | null {
       return <ShotMapFull {...(data as PlayerShotMapData).props} />;
     case "player-save-map":
       return <SaveMapFull {...(data as PlayerSaveMapData).props} />;
+    case "player-fpl":
+      return <FplPlayerCard profile={(data as PlayerFplData).props.profile} />;
+    case "fpl-price-board": {
+      const { board, now, initial } = (data as FplPriceBoardData).props;
+      return <PriceBoard board={board} now={now} signedIn={false} initialWatchlist={null} squad={{ state: "unlinked" }} initialView="all" initial={initial} readOnly />;
+    }
     case "match-pass-network":
       return <MatchPassNetwork {...(data as PassNetworkData).props} />;
     case "match-attack-routes":

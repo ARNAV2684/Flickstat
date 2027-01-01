@@ -47,9 +47,13 @@ const COL = {
 const LABEL = "text-eyebrow text-text-primary/20";
 
 /* The pinned cell has to be opaque or the scrolling columns show through it.
-   `bg-bg-primary` is the page colour token, so this follows the light/dark
-   theme instead of hardcoding a hex. Dropped at md, where nothing sticks. */
-const STICKY_BG = "bg-bg-primary dark:bg-greys-900 md:bg-transparent dark:md:bg-transparent";
+   The card behind it is the page colour with a 1.8% `text-primary` wash
+   (`bg-text-primary/[0.018]`), so the pinned cell is that same blend made
+   opaque. Plain `bg-bg-primary` rendered a visibly darker strip on phones.
+   Both tokens follow the light/dark theme. Dropped at md, where nothing
+   sticks. If the card's wash changes, change the 1.8% here to match. */
+const STICKY_BG =
+  "bg-[color-mix(in_srgb,var(--color-text-primary)_1.8%,var(--color-bg-primary))] md:bg-transparent";
 
 interface Props {
   standings: StandingsRow[];
