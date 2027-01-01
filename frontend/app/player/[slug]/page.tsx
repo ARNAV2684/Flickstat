@@ -232,6 +232,18 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
         clubGroups.find((g) => g.slug === identity.team_slug) ??
         clubGroups[0]
       : null;
+  // The club this season's numbers were earned at, for the former-club notice.
+  // It comes from the matches he played, not from activeSeason.team_name:
+  // that is one provider row per season, and for a player who moved mid-season
+  // it can still name the club he left (Daniel Muñoz, 15 of 16 matches for
+  // Nottingham Forest, was "stats are for Crystal Palace"). It is only the
+  // fallback for a season with no match-by-match record. Null when his current
+  // club is among them: the two-clubs note already says everything.
+  const formerClub = clubGroups.some((g) => g.slug === identity.team_slug)
+    ? null
+    : clubGroups.length > 0
+      ? clubGroups.map((g) => g.name).join(" and ")
+      : (activeSeason?.team_name ?? null);
   const forMaps = <T extends { home_team?: string | null; away_team?: string | null; match_date?: string | null }>(rows: T[]): T[] =>
     mapClub ? rows.filter((r) => mapClub.keys.has(`${r.home_team}|${r.away_team}|${r.match_date}`)) : rows;
   const mapShots = forMaps(shots);
@@ -367,13 +379,14 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
             name strings — reported 532 of 730 players as transferred purely
             because Understat writes "Brentford" and we write "Brentford
             FC". */}
-        {activeSeason?.team_name &&
+        {activeSeason &&
+          formerClub &&
           identity.team_name &&
-          activeSeason.team_name !== identity.team_name && (
+          formerClub !== identity.team_name && (
             <p className="mt-3 text-body-small text-text-primary/45">
               <span className="text-text-primary/70 text-label-small">
                 {activeSeason.season_label} stats are for{" "}
-                {activeSeason.team_name}.
+                {formerClub}.
               </span>{" "}
               {identity.name} is now at {identity.team_name}
               {seasons.length === 1
@@ -583,7 +596,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps) {
           )
         )}
         {positionCategory === "Goalkeeper" && eventStats && (
-          <GkActionBreakdown eventStats={eventStats} />
+          <GkActionBreakdown eventStats={eventStats} competitionLabel={vizLabel} />
         )}
         {positionCategory === "Goalkeeper" && mapGkSweepers.length > 0 && (
           <GkSweeperMap sweepers={mapGkSweepers} playerName={player.name} teamColour={mapColour} competitionLabel={vizLabel} />

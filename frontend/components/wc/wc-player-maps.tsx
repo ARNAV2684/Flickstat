@@ -101,7 +101,7 @@ export async function WcPlayerMaps({ player }: { player: WcPlayerProfile }) {
             )
           )}
 
-          {eventStats && <GkActionBreakdown eventStats={eventStats} />}
+          {eventStats && <GkActionBreakdown eventStats={eventStats} competitionLabel={WC_LABEL} />}
 
           {gkSweepers.length > 0 && (
             <Shareable filename={`${fileBase}-sweeper`} shareTitle={`${name} — World Cup Sweeper Map`} exportContext={context}>

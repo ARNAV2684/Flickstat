@@ -183,7 +183,15 @@ export default async function MatchPage({ params }: PageProps) {
     },
   };
 
+  // First, not with the rest: it names the competition the rest depends on.
+  const header = await getMatchHeader(match.lens_match_id);
+
   // JSON-LD structured data for search engines
+  const seasonYear = Number(match.season);
+  const competitionSeason = [
+    match.competition ?? header?.competition.name,
+    seasonYear ? `${seasonYear}/${String((seasonYear + 1) % 100).padStart(2, "0")}` : null,
+  ].filter(Boolean).join(" ");
   const scoreText = played
     ? `${match.home_team} ${match.home_score}-${match.away_score} ${match.away_team}`
     : `${match.home_team} vs ${match.away_team}`;
@@ -193,23 +201,25 @@ export default async function MatchPage({ params }: PageProps) {
     name: scoreText,
     url: `https://www.flickstat.com/match/${slug}`,
     startDate: match.match_date,
-    description: `${scoreText} — Premier League 2025/26 match stats, shot map, and analysis.`,
+    description: `${scoreText} — ${competitionSeason} match stats, shot map, and analysis.`,
     homeTeam: { "@type": "SportsTeam", name: match.home_team },
     awayTeam: { "@type": "SportsTeam", name: match.away_team },
     location: {
       "@type": "Place",
-      name: "Premier League Stadium",
+      name: header?.venue ?? `${match.home_team} home ground`,
     },
   };
 
   /* ── UPCOMING MATCH: fetch preview data ── */
   if (!played) {
-    const [homeTeamProfile, awayTeamProfile, standings, formTable, header] = await Promise.all([
+    // This match's own league: with none named, both default to the Premier
+    // League, and a La Liga preview lost its table and form comparison.
+    const competitionCode = header?.competition.code ?? "EPL";
+    const [homeTeamProfile, awayTeamProfile, standings, formTable] = await Promise.all([
       getTeamBySlug(match.home_team_slug),
       getTeamBySlug(match.away_team_slug),
-      getLeagueStandings(),
-      getTeamFormTable(),
-      getMatchHeader(match.lens_match_id),
+      getLeagueStandings(competitionCode),
+      getTeamFormTable(competitionCode),
     ]);
 
     // Fetch formations and squads in parallel (need lens_team_id first)
@@ -289,7 +299,7 @@ export default async function MatchPage({ params }: PageProps) {
   }
 
   /* ── PLAYED MATCH: fetch stats data ── */
-  const [keyEvents, shots, momentumEvents, teamStats, attackRoutes, zoneControl, passNetwork, playerStats, highlight, header, lineups] = await Promise.all([
+  const [keyEvents, shots, momentumEvents, teamStats, attackRoutes, zoneControl, passNetwork, playerStats, highlight, lineups] = await Promise.all([
     match.ws_match_id ? getMatchKeyEvents(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchShots(match.ws_match_id) : Promise.resolve([]),
     match.ws_match_id ? getMatchMomentumEvents(match.ws_match_id) : Promise.resolve([]),
@@ -299,7 +309,6 @@ export default async function MatchPage({ params }: PageProps) {
     match.ws_match_id ? getMatchPassNetwork(match.ws_match_id) : Promise.resolve(null),
     match.ws_match_id ? getMatchPlayerStats(match.ws_match_id) : Promise.resolve([]),
     getMatchHighlight(match.lens_match_id),
-    getMatchHeader(match.lens_match_id),
     match.ws_match_id ? getMatchLineups(match.ws_match_id) : Promise.resolve(null),
   ]);
 

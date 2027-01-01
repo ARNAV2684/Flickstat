@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { LineupMoment, LineupPlayer, LineupSide, MatchLineups as MatchLineupsData } from "@/types/match";
 import { minuteLabel } from "@/lib/utils/match-minute";
+import { pitchName } from "@/lib/utils/pitch-name";
 import sizing from "./lineup-labels.module.css";
 
 // These badges sit on a 30px player photo. Keep their type inside the marker.
@@ -146,12 +147,6 @@ function place(side: LineupSide, key: SideKey): Placed[] {
     });
   });
   return out;
-}
-
-/** Surname for the pitch label: "Gabriel Jesus" is "Jesus", "Pedri" stays. */
-function pitchName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return parts[parts.length - 1];
 }
 
 const at = (m: LineupMoment) => minuteLabel(m);

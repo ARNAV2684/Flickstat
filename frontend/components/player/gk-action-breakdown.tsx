@@ -28,9 +28,11 @@ function getValue(key: string, stats: PlayerEventStats): number {
 
 interface GkActionBreakdownProps {
   eventStats: PlayerEventStats;
+  /** Season and competition the numbers cover, e.g. "2026/27 · Premier League". */
+  competitionLabel?: string;
 }
 
-export function GkActionBreakdown({ eventStats }: GkActionBreakdownProps) {
+export function GkActionBreakdown({ eventStats, competitionLabel }: GkActionBreakdownProps) {
   const data = BARS.map((b) => ({
     ...b,
     value: getValue(b.key, eventStats),
@@ -47,7 +49,7 @@ export function GkActionBreakdown({ eventStats }: GkActionBreakdownProps) {
         className="rounded-[var(--radius-card)] border border-white/[0.06] p-4"
         style={{ background: "#0a0a0a" }}
       >
-        <p className="text-white/20 text-body-small mb-4">Season Total · 2025/26</p>
+        <p className="text-white/20 text-body-small mb-4">Season Total{competitionLabel ? ` · ${competitionLabel}` : ""}</p>
 
         <div className="space-y-2.5">
           {data.map((d) => {
