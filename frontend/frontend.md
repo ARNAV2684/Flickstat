@@ -488,52 +488,48 @@ Reuse its rhythm:
 
 ## 10. Logo and wordmark
 
-### The monogram (primary mark)
+### The mark: Angled Pitch
 
-- **Form:** a lowercase geometric-sans **"f"** overlapped by a lowercase **"s"**. The "s" sits across the f's crossbar and stem. The strokes are monoline, with flat terminals.
-- **Colours,** sampled from the files:
+- **Form:** an open eye drawn as one even line, tilted slightly upwards to the right. Inside it, a football panel is cut in two by a diagonal line, like a pitch seen at an angle. It replaced the "fs" monogram in January 2027.
+- **Colours:**
 
   | Part | Colour |
   |---|---|
-  | "f" | coral **`#FF4D2D`** |
-  | "s", dark-ground version | cream **`#F0EADC`** |
-  | "s", light-ground version | ink **`#17151A`** (renders about `#141418`) |
-  | App-icon tile | **`#202020`** |
+  | Eye and lower panel | coral **`#FF4F38`**, the same in both versions |
+  | Upper panel, dark-ground version | cream **`#F7EBDF`** |
+  | Upper panel, light-ground version | ink **`#17151A`** |
+  | App-icon tile | **`#202020`**, flat, no glow |
 
-- **App-icon detail:** the icon adds a soft drop shadow or glow behind the letters.
-- **Files** (all 1000×1000 PNG; there is no SVG master yet):
+- **Vector masters:** `logo-exploration/round-13/01N-angled-pitch-coral-eye-two-colour.svg` (dark grounds) and `…-two-colour-light.svg` (light grounds). Use these for print and anything large.
+- **Files the site uses:**
 
   | File | Use |
   |---|---|
-  | `public/logo.png` | Transparent; cream "s", for dark grounds |
-  | `public/logo-light.png` | Transparent; ink "s", for light grounds |
-  | `public/icon.png` | Mark on a `#202020` square tile: PWA, Apple, social avatar |
+  | `public/logo.png` | 1000 px, transparent; cream panel, for dark grounds |
+  | `public/logo-light.png` | 1000 px, transparent; ink panel, for light grounds |
+  | `public/icon.png` | 1000 px, mark on a `#202020` square tile: PWA, Apple, social avatar |
   | `public/icon-192.png` | 192 px tile |
-  | `app/favicon.ico` | 32 px and 48 px |
+  | `app/favicon.ico` | 16, 32 and 48 px; rounded tile with a larger mark |
   | `public/icon.jpeg`, `public/apple-icon.jpeg` | JPEG copies of the tile; not referenced |
+  | `lib/brand/logo-mark.tsx` | The mark as SVG code, for OG images and the export watermark |
 
-- **Padding:** the glyphs fill only about 33% of the canvas. The bounding box is about x 332–660, y 328–672 (roughly 328 × 344 px).
-  - In the header the PNG is drawn at 38 × 38 px, so the *visible* mark is about 13 px.
-  - When placing the mark in an asset, **crop to the glyph box first**, then size it.
-- **How the header swaps it:** pure CSS, with no JS. `logo.png` is `dark:block hidden` and `logo-light.png` is `dark:hidden block`.
-- **About the two corals.**
-  - The logo's coral `#FF4D2D` and the UI accent `#FF4F38` are the same brand colour rendered twice.
-  - Use **`#FF4F38`** for everything you draw.
-  - **Don't recolour the logo files**, and don't sample the PNG for the brand hex.
+- **Padding:** in the SVGs and the two logo PNGs the mark is about 83% of the canvas wide and 60% high. At the header's 38 × 38 px it shows at about 31 × 23 px. On the icon tile it is about 62% of the width, inside Android's maskable safe zone.
+- **How the site swaps it:** pure CSS, with no JS. `logo.png` is `dark:block hidden` and `logo-light.png` is `dark:hidden block`.
+- **Changing the files:**
+  - Import the logo PNGs (`import logoDark from "@/public/logo.png"`); don't pass the path as a string. `next/image` caches by URL, so a path keeps serving the old picture.
+  - If `icon.png` changes, raise the `?v=` number in `public/manifest.json`. Installed apps only pick up a new icon when its URL changes.
 - **Rules for the mark:**
-  - **Clear space** (▸ Guidance): at least the height of the "s" on all sides.
-  - **Minimum size** (▸ Guidance): 16 px visible glyph height on screen; 24 px for anything printed or compressed (social avatars).
+  - **Clear space** (▸ Guidance): at least half the mark's height on all sides.
+  - **Minimum size** (▸ Guidance): 16 px wide on screen; 24 px for anything printed or compressed (social avatars). Below about 24 px the cut in the panel starts to close up.
   - **Allowed grounds:** `#1A1819`, `#202020`, `#0A0A0A` and `#242122` with the cream version; `#FAF8F5` and `#FFFFFF` with the ink version.
   - **On photos:** place it on a dark scrim of at least 60% opacity.
   - **Never:**
-    - recolour the "f" in a league or team colour;
+    - recolour the eye in a league or team colour;
     - put the mark on coral;
     - outline, stretch, rotate or add 3D;
-    - separate the letters;
+    - use the eye or the panel on its own;
     - add a gradient;
     - set the cream version on a light ground.
-
-▸ **Guidance:** commission a vector (SVG) master of the monogram before producing print or large-format work. The PNGs are not enough above about 600 px.
 
 ### The text wordmark
 
@@ -572,8 +568,7 @@ When writing code, consume colours through their Tailwind classes (`bg-accent`, 
 | Coral, light tint | `#FF7B5C` | (literal) | Disabled custom cursor; a usable lighter tint |
 | Coral, pale | `#FFD5CE` | (literal) | Stroke round a goal dot |
 | Coral glow | `rgba(255,79,56,0.8)` → `0.16` | (literal) | Conic border-glow; chip glow `0 0 20px rgba(255,79,56,.16)` |
-| Logo "f" (artwork only) | `#FF4D2D` | — | Never use for new drawing |
-| Logo cream "s" (artwork only) | `#F0EADC` | — | Belongs to the mark |
+| Logo cream | `#F7EBDF` | — | Upper panel of the mark on dark grounds |
 | Icon tile / browser chrome | `#202020` | `viewport.themeColor`, manifest `theme_color` | |
 
 **Coral in practice:**
@@ -859,7 +854,7 @@ WCAG ratios, computed:
 | `#17151A` on `#FAF8F5` | 17.10 | ✅ |
 | `#6B6875` on `#FAF8F5` | 5.13 | ✅ |
 | `#9B98A3` on `#FAF8F5` | 2.67 | ❌ Decorative only |
-| Cream `#F0EADC` on `#202020` | 13.58 | ✅ |
+| Cream `#F7EBDF` on `#202020` | 13.89 | ✅ |
 | Premier League violet `#963CFF` on `#1A1819` | 3.69 | ⚠️ Large text and UI only |
 | Premier League pink `#E90052` on `#1A1819` / `#FAF8F5` | 3.86 / 4.32 | ⚠️ |
 | Mint `#00FF85` on purple `#38003C` | 12.68 | ✅ |
@@ -1187,7 +1182,7 @@ Any loader an agent generates must meet all of these:
 | **Colour** | Ink parts use `currentColor` (or ink at 10–40% alpha). **Exactly one** coral `#FF4F38` element, the thing your eye follows |
 | **Ground** | Transparent. Must read on `#1A1819`, `#FAF8F5` and `#0A0A0A` |
 | **Loop** | 1.2–1.6 s, seamless, `ease-in-out` (or linear for pure rotation) |
-| **Reduced motion** | A meaningful **static** frame, e.g. the complete monogram at full opacity. No pulse |
+| **Reduced motion** | A meaningful **static** frame, e.g. the complete mark at full opacity. No pulse |
 | **Format** | Inline SVG + CSS keyframes first (≤ 5 KB). Lottie only if the team asks. No GIF |
 | **Text** | None by default. On splash screens, the wordmark plus the tagline at ink 30%, like the existing league loading screen |
 | **Accessibility** | `role="status"` and an `aria-label` such as "Loading" |
@@ -1197,8 +1192,8 @@ Any loader an agent generates must meet all of these:
 1. **xG dots.** Three circles of increasing size, as on a shot map, fade in one after another.
    - The first two are ink at 25–40%; the last and largest is **coral**, the goal.
    - This echoes the WC hub's mini-scatter pulse (2200 ms cycle, delays of 0 / 500 / 1000 ms).
-2. **Monogram trace.**
-   - The coral "f" draws on as a stroke, then the "s" draws in ink.
+2. **Logo trace.**
+   - The coral eye draws on as a stroke, then the two panels fade in.
    - Hold for 300 ms, then fade and loop.
    - Static fallback: the finished mark.
 3. **Pass line.**
@@ -1278,7 +1273,7 @@ Full build guide: `frontend/visualization.md`.
 - Rendered off-screen at **3× pixel ratio**, minimum width 420 px.
 - Background is `#0A0A0A` for player charts, `#0A0A0F` for team charts, and `#1A1819` by default.
 - **Header:** one context line, e.g. `player · team · position`, at 10 px uppercase, `tracking-widest`, semibold, muted.
-- **Watermark** at bottom-left (`bottom-5 left-5`): `flickstat.com` at 13 px Black, `tracking-tight`, `flick` in coral and the rest in white.
+- **Watermark** at bottom-left (`bottom-5 left-5`): the mark at 22 px wide, then `flickstat.com` at 13 px Black, `tracking-tight`, `flick` in coral and the rest in white.
 - On phones it opens the native share sheet; on desktop it downloads a PNG.
 
 ### Link preview / OG images (1200 × 630)
@@ -1288,7 +1283,7 @@ Generated by Satori in `lib/og/frame.tsx` and `app/api/og/*`. Layout:
 1. A `#0A0A0A` canvas with a 135° team-colour glow from the top-left (`${accent}30`).
 2. An inset panel: 24 px inset, radius 24, border white at 6%, fill white at 1.8%.
 3. **Footer:**
-   - left: `flick` (coral) + `stat` (white 85%), 16 px weight 800, plus a mono eyebrow (11 px, tracking 2 px, white 28%);
+   - left: the mark at 34 px wide, then `flick` (coral) + `stat` (white 85%), 16 px weight 800, plus a mono eyebrow (11 px, tracking 2 px, white 28%);
    - right: `flickstat.com` (13 px, white 20%);
    - a **3 px bottom rule** in the team colour at 31%.
 4. Content by type:
@@ -1420,7 +1415,7 @@ For light-theme variants, swap in a `#FAF8F5` ground, `#17151A` text, `#6B6875` 
 
 ### Recipe: app icon or avatar
 
-Use `public/icon.png` (the `#202020` tile) as it is. For new sizes, crop to the glyph box and centre it at about 55–60% of the tile, with the same soft glow. Don't redraw it.
+Use `public/icon.png` (the `#202020` tile) as it is. For new sizes, centre the SVG master on the tile with the mark at about 62% of its width. Don't redraw it.
 
 ### Recipe: email header
 
@@ -1434,7 +1429,7 @@ Use `public/icon.png` (the `#202020` tile) as it is. For new sizes, crop to the 
 - 1080 × 1920, dark ground. Open on the chart within 1 second.
 - Entrances: 8–12 px rise, 0.4 s `ease-out`, staggered 80 ms.
 - Shot dots pop in smallest-first, with the goal last in coral.
-- End card: the monogram, then `flickstat.com`, then "Stats that hit different." at 30% ink.
+- End card: the mark, then `flickstat.com`, then "Stats that hit different." at 30% ink.
 - No stock music claims, no crests as hero.
 
 ### Pre-flight checklist
@@ -1445,7 +1440,7 @@ Run through this before handing anything over:
 - [ ] Ground is `#1A1819`, `#0A0A0A` or `#FAF8F5`, not blue-black, not `#000`
 - [ ] Fonts are Geist and Geist Mono only; numbers are tabular mono
 - [ ] Wordmark is lowercase `flick`/`stat` with the coral on "flick"; prose says "FlickStat"
-- [ ] Logo is unaltered, cropped to its glyph box, with clear space respected
+- [ ] Logo is unaltered, in the right version for its ground, with clear space respected
 - [ ] League colours appear only on league-specific content, with dark-mode lifts applied
 - [ ] Contrast checked against §11.10: no small coral text on light, no small white text on coral, no gold on light
 - [ ] Every number is real and traceable to a FlickStat page, or is a marked placeholder
@@ -1497,7 +1492,7 @@ The code has stale spots. Don't treat them as brand guidance.
 | World Cup theme (`WC_THEME`) | `frontend/lib/constants/wc/index.ts` |
 | Grade tiers and colours | `frontend/lib/utils/wc/grades.ts` |
 | Team-colour lifting and clash logic | `frontend/lib/utils/match-colors.ts`, `lib/utils/compare-colours.ts` |
-| Logo rendering | `frontend/components/layout/header.tsx`, `footer.tsx` |
+| Logo rendering | `frontend/components/layout/header.tsx`, `lib/brand/logo-mark.tsx` (OG images, watermark), `footer.tsx` (wordmark) |
 | Logo and icon files | `frontend/public/logo.png`, `logo-light.png`, `icon.png`, `icon-192.png`, `app/favicon.ico` |
 | League crests | `frontend/public/leagues/*.svg` |
 | Skeletons and loaders | `frontend/components/ui/skeleton.tsx`, `app/**/loading.tsx` |
