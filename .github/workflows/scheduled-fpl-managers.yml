@@ -1,0 +1,111 @@
+name: Scheduled Pipeline — FPL Manager History (daily)
+
+# Saves settled gameweeks for every linked manager, plus every player's points:
+# scrapers/fpl_managers.py. /fantasy/team reads finished gameweeks from there,
+# and falls back to the newest saved one when FPL does not answer.
+#
+#   POST https://api.github.com/repos/ARNAV2684/Flickstat/actions/workflows/scheduled-fpl-managers.yml/dispatches
+#   Body: {"ref":"main"}
+#
+# WHY IT CANNOT BE SKIPPED. FPL answers 403 to our Vercel functions, so a
+# gameweek that is not saved here does not show on the site at all. GitHub's
+# runners are not refused (checked 2027-01-02).
+#
+# SCHEDULE IT DAILY, ~09:00 UTC. Mini-league ranks are only served between a
+# gameweek being settled and the next deadline, and are lost after that. The
+# gap moves every week, so a fixed weekday would miss some. 09:00 is late enough
+# for the night before to be settled and ahead of the earliest Saturday deadline.
+# On a day with nothing new it makes three requests per manager and saves nothing
+# but a changed team name.
+#
+# THIS REPO IS PUBLIC, SO THESE LOGS ARE TOO. The script prints team ids, and in
+# a dry run points and ranks. Its output goes to a file, and the run step prints
+# only the totals listed there. Do not print that file or upload it as an
+# artifact. To see a failure in full, run the script locally with --dry-run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run ("true" = fetch and report, no DB writes)'
+        required: false
+        default: "false"
+        # String, not boolean — external API callers send strings and
+        # workflow_dispatch does not coerce them.
+        type: string
+
+permissions:
+  contents: read
+
+# Its own group: it shares no table with the other FPL jobs. Serialised against
+# itself so two runs cannot record the same gameweek twice.
+concurrency:
+  group: fpl-managers
+  cancel-in-progress: false
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    # About two minutes for 13 managers, one request a second. A newly linked
+    # manager adds one request per gameweek played so far.
+    timeout-minutes: 30
+
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      # The fantasy package has no default for this one (config/settings.py).
+      PL_BASE_URL: https://fantasy.premierleague.com/api
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # No cache refresh afterwards: the site reads squads uncached, and an
+      # unsaved gameweek's player points are cached for a minute at most.
+      - name: Save settled gameweeks
+        working-directory: backend
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          ARGS=""
+          if [ "$DRY_RUN" = "true" ]; then ARGS="--dry-run"; fi
+          echo "Running: python -m scrapers.fpl_managers $ARGS"
+          LOG="$RUNNER_TEMP/fpl_managers.log"
+          code=0
+          python -m scrapers.fpl_managers $ARGS > "$LOG" 2>&1 || code=$?
+
+          # Totals only. Every pattern here must be free of ids, names and points.
+          totals() { grep -oE "$1" "$LOG" | sort -V | uniq -c || true; }
+          echo "--- player points"
+          totals "Player points \| [0-9]+ gameweeks already saved, [0-9]+ to fetch"
+          totals "GW[0-9]+: [0-9]+ players"
+          echo "--- managers"
+          totals "latest settled GW[0-9]+ \| [0-9]+ gameweeks already saved, [0-9]+ to fetch"
+          totals "mini-league ranks skipped"
+          echo "--- problems"
+          totals "(403|404|429|5[0-9]{2}) (Client Error|Server Error|Not Found|rate limited)"
+          totals "GW[0-9]+ (player points )?failed"
+          totals "\b[A-Za-z]+(Error|Exception)\b"
+          echo "--- result"
+          totals "Done \| [0-9]+ managers \| [0-9]+ gameweeks (saved|found) \| [0-9]+ failed"
+          totals "No settled gameweek yet this season"
+          exit $code
+
+      # Red means something is missing, not that nothing was saved: whatever could
+      # be saved has been, and the next run retries the rest.
+      - name: Summary
+        if: always()
+        run: echo "FPL manager history finished with status ${{ job.status }}"

@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
  * Finished FPL gameweeks, read from our own tables (migration 0174) and handed
  * over in FPL's own shapes, so `fpl-team.ts` can treat both sources alike.
  *
- * `backend/scrapers/fpl_managers.py` fills these once per gameweek, by hand.
+ * `backend/scrapers/fpl_managers.py` fills these daily, once a gameweek is settled.
  * Anything it has not covered yet is simply absent here, and `fpl-team.ts`
  * asks FPL instead.
  *
