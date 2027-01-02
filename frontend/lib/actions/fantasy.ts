@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { getUser } from "@/lib/auth/dal";
 import { FplApiError, getEntry } from "@/lib/fpl";
 import { createClient } from "@/lib/supabase/server";
@@ -25,6 +26,26 @@ function extractManagerId(raw: string): string {
   const input = raw.trim();
   const fromUrl = input.match(/\/entry\/(\d+)/);
   return (fromUrl?.[1] ?? input).replace(/^\/+|\/+$/g, "");
+}
+
+/**
+ * Make this browser forget where `/fantasy` leads. Call after a successful
+ * write to `fpl_manager_id`.
+ *
+ * `proxy.ts` redirects `/fantasy` by whether a team is linked, and the client
+ * router remembers a prefetched redirect for five minutes. Without this, the
+ * next tap on Fantasy after linking opens on the connect page's skeleton before
+ * the server corrects it. `router.refresh()` is no help: it keeps remembered
+ * routes and drops only the data inside them.
+ *
+ * The tag is on no cache entry, on purpose. Expiring ANY tag in a Server Action
+ * tells the browser to drop its whole router cache, which is the part we need.
+ * `revalidatePath("/fantasy")` would do that too, but it would also expire the
+ * prerendered pitch and its carousel for every visitor each time anybody links
+ * a team.
+ */
+function forgetFantasyRedirect(userId: string) {
+  updateTag(`fpl-link-${userId}`);
 }
 
 /**
@@ -90,6 +111,7 @@ export async function saveFplManagerId(
     .eq("id", user.id);
 
   if (error) return { ok: false, error: error.message };
+  forgetFantasyRedirect(user.id);
   return { ok: true };
 }
 
@@ -105,5 +127,6 @@ export async function clearFplManagerId(): Promise<ManagerIdResult> {
     .eq("id", user.id);
 
   if (error) return { ok: false, error: error.message };
+  forgetFantasyRedirect(user.id);
   return { ok: true };
 }
