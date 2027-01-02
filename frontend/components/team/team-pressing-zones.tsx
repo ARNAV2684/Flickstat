@@ -28,6 +28,19 @@ interface Props {
   pressRank: number;
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. */
+  initial?: PressingZonesInitial;
+}
+
+/** The card's controls on first render, in the card's own terms. */
+export interface PressingZonesInitial {
+  type?: ActionType;
+  mode?: Mode;
+  /** 0 own, 1 middle, 2 final. */
+  third?: number | null;
+  /** A cell, picked as clicking it does. */
+  zone?: { col: number; row: number } | null;
 }
 
 type Mode = "team" | "diff";
@@ -56,11 +69,15 @@ export function TeamPressingZones({
   pressRank,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [type, setType] = useState<ActionType>("all");
-  const [mode, setMode] = useState<Mode>("team");
-  const [third, setThird] = useState<number | null>(null);
-  const [zone, setZone] = useState<PressingCell | null>(null);
+  const [type, setType] = useState<ActionType>(initial?.type ?? "all");
+  const [mode, setMode] = useState<Mode>(initial?.mode ?? "team");
+  const [third, setThird] = useState<number | null>(initial?.third ?? null);
+  // The card's own cell object, so its by-reference checks hold.
+  const [zone, setZone] = useState<PressingCell | null>(() =>
+    initial?.zone ? data.cells.find((c) => c.col === initial.zone!.col && c.row === initial.zone!.row) ?? null : null,
+  );
   const [hover, setHover] = useState<PressingCell | null>(null);
 
   const cells = data.cells;

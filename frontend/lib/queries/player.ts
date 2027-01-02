@@ -646,3 +646,34 @@ export function resolvePlayerScope(
     seasonStartYear: chosen.season_start_year,
   };
 }
+
+/** Which club a player played for in each of his matches of one
+ *  competition-season (migration 0181). Splits a mid-season mover's maps by
+ *  club on the player page and in the viz API (lib/viz/player-club.ts). */
+export interface PlayerMatchClub {
+  home_team: string;
+  away_team: string;
+  match_date: string;
+  club_id: string | null;
+  club_name: string | null;
+  club_slug: string | null;
+  club_colour: string | null;
+}
+
+async function _getPlayerMatchClubsCached(lensPlayerId: string, scope: PlayerScope): Promise<PlayerMatchClub[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag("player");
+
+  const { data, error } = await supabase.rpc("get_player_match_clubs", {
+    p_lens_player_id: lensPlayerId,
+    p_competition_code: scope.competitionCode,
+    p_season_start_year: scope.seasonStartYear,
+  });
+  if (error) throw new Error(`getPlayerMatchClubs RPC failed: ${error.message}`);
+  return (data ?? []) as PlayerMatchClub[];
+}
+
+export async function getPlayerMatchClubs(lensPlayerId: string, scope: PlayerScope): Promise<PlayerMatchClub[]> {
+  return safeFallback(() => _getPlayerMatchClubsCached(lensPlayerId, scope), [], "getPlayerMatchClubs");
+}

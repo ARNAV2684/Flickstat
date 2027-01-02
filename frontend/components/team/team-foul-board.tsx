@@ -24,6 +24,9 @@ interface Props {
   teamColour: string;
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it. `club` picks a club, as tapping it does. */
+  initial?: { quadrant?: FoulQuadrant | null; club?: string | null };
 }
 
 const QUADRANT_ORDER: FoulQuadrant[] = [
@@ -53,9 +56,10 @@ export function TeamFoulBoard({
   teamColour,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const [quadrant, setQuadrant] = useState<FoulQuadrant | null>(null);
+  const [picked, setPicked] = useState<string | null>(initial?.club ?? null);
+  const [quadrant, setQuadrant] = useState<FoulQuadrant | null>(initial?.quadrant ?? null);
 
   const heightExtent = useMemo(() => extent(rows, byHeight), [rows]);
   const rateExtent = useMemo(() => extent(rows, byRate), [rows]);

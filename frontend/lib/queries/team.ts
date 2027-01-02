@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 import { safeFallback } from "./safe-cache";
+import { getCompetitions } from "./competitions";
+import { getTeamPastSeason } from "./team-past-season";
 import type {
   TeamProfile,
   TeamSquadPlayer,
@@ -130,7 +132,32 @@ async function _getTeamSquadCached(lensTeamId: string): Promise<TeamSquadPlayer[
   return data ?? [];
 }
 
-export async function getTeamSquad(lensTeamId: string): Promise<TeamSquadPlayer[]> {
+/**
+ * Is this season over? The squad and formation RPCs only know the season
+ * under way, so a past one is rebuilt from its own matches instead
+ * (team-past-season.ts). "Under way" is the database's own display season,
+ * the one those RPCs read.
+ */
+async function isPastSeason(scope: TeamScope): Promise<boolean> {
+  const current = (await getCompetitions()).find(
+    (c) => c.code === scope.competitionCode,
+  )?.current_season_year;
+  return current != null && scope.seasonStartYear < current;
+}
+
+/** The squad of one season; without a scope, today's. */
+export async function getTeamSquad(
+  lensTeamId: string,
+  scope: TeamScope | null = null,
+): Promise<TeamSquadPlayer[]> {
+  if (scope && (await isPastSeason(scope))) {
+    return safeFallback(
+      async () =>
+        (await getTeamPastSeason(lensTeamId, scope.competitionCode, scope.seasonStartYear)).squad,
+      [],
+      "getTeamSquad",
+    );
+  }
   return safeFallback(() => _getTeamSquadCached(lensTeamId), [], "getTeamSquad");
 }
 
@@ -152,9 +179,19 @@ async function _getTeamFormationCached(
   return data ?? null;
 }
 
+/** The last lineup of one season; without a scope, the latest there is. */
 export async function getTeamFormation(
   lensTeamId: string,
+  scope: TeamScope | null = null,
 ): Promise<TeamFormationData | null> {
+  if (scope && (await isPastSeason(scope))) {
+    return safeFallback(
+      async () =>
+        (await getTeamPastSeason(lensTeamId, scope.competitionCode, scope.seasonStartYear)).formation,
+      null,
+      "getTeamFormation",
+    );
+  }
   return safeFallback(
     () => _getTeamFormationCached(lensTeamId),
     null,
@@ -235,13 +272,17 @@ export async function getTeamMatches(
 /**
  * Get full 20-team league standings
  */
-async function _getLeagueStandingsCached(competitionCode: string): Promise<StandingsRow[]> {
+async function _getLeagueStandingsCached(competitionCode: string, seasonStartYear: number | null): Promise<StandingsRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
+  // A season reads that season's matches; none means the display season
+  // (migration 0182). A past-season team page must pass its season, or it
+  // shows this season's table under last season's name.
   const { data, error } = await supabase.rpc("get_league_standings", {
     p_competition_code: competitionCode,
+    ...(seasonStartYear != null ? { p_season_start_year: seasonStartYear } : {}),
   });
 
   if (error) throw new Error(`getLeagueStandings RPC failed: ${error.message}`);
@@ -250,9 +291,10 @@ async function _getLeagueStandingsCached(competitionCode: string): Promise<Stand
 
 export async function getLeagueStandings(
   competitionCode = "EPL",
+  seasonStartYear: number | null = null,
 ): Promise<StandingsRow[]> {
   return safeFallback(
-    () => _getLeagueStandingsCached(competitionCode),
+    () => _getLeagueStandingsCached(competitionCode, seasonStartYear),
     [],
     "getLeagueStandings",
   );
@@ -261,13 +303,17 @@ export async function getLeagueStandings(
 /**
  * Last-5 form for every team, sorted by form points descending.
  */
-async function _getTeamFormTableCached(competitionCode: string): Promise<FormTableRow[]> {
+async function _getTeamFormTableCached(competitionCode: string, seasonStartYear: number | null): Promise<FormTableRow[]> {
   "use cache";
   cacheLife("max");
   cacheTag("standings");
 
+  // A season reads that season's matches; none means the display season
+  // (migration 0182). A past-season team page must pass its season, or it
+  // shows this season's table under last season's name.
   const { data, error } = await supabase.rpc("get_team_form_table", {
     p_competition_code: competitionCode,
+    ...(seasonStartYear != null ? { p_season_start_year: seasonStartYear } : {}),
   });
 
   if (error) throw new Error(`getTeamFormTable RPC failed: ${error.message}`);
@@ -276,9 +322,10 @@ async function _getTeamFormTableCached(competitionCode: string): Promise<FormTab
 
 export async function getTeamFormTable(
   competitionCode = "EPL",
+  seasonStartYear: number | null = null,
 ): Promise<FormTableRow[]> {
   return safeFallback(
-    () => _getTeamFormTableCached(competitionCode),
+    () => _getTeamFormTableCached(competitionCode, seasonStartYear),
     [],
     "getTeamFormTable",
   );

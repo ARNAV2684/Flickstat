@@ -1,5 +1,6 @@
 import type { PassEvent } from "@/types/player";
 import type { TeamBadge } from "./match-filter-strip";
+import type { PassMapInitial } from "./use-pass-map-model";
 import { PassMapDesktop } from "./pass-map-desktop";
 import { PassMapMobile } from "./pass-map-mobile";
 
@@ -13,6 +14,8 @@ interface PassMapFlowProps {
   competitionLabel?: string;
   /** Hide the (H)/(A) venue tag — neutral single-leg fixtures. */
   neutralVenue?: boolean;
+  /** Open with these controls set (the viz API's embeds). */
+  initial?: PassMapInitial;
 }
 
 /**
@@ -39,6 +42,7 @@ export function PassMapFlow({
   teams = [],
   competitionLabel = "2025/26 · Premier League",
   neutralVenue = false,
+  initial,
 }: PassMapFlowProps) {
   if (passes.length === 0) return null;
 
@@ -50,6 +54,7 @@ export function PassMapFlow({
     teams,
     competitionLabel,
     neutralVenue,
+    initial,
   };
 
   return (

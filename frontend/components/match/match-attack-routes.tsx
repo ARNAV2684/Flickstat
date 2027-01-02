@@ -52,6 +52,18 @@ interface Props {
   away: Side;
   score: { home: number; away: number };
   matchweek: number | null;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. */
+  initial?: AttackRoutesInitial;
+}
+
+/** The card's controls on first render, in the card's own terms. */
+export interface AttackRoutesInitial {
+  metric?: Metric;
+  /** The phone layout's side tabs. */
+  tab?: "home" | "away";
+  /** One route spotlighted on one side, as tapping it does. */
+  spot?: { side: "home" | "away"; route: Route } | null;
 }
 
 const EMPTY: AttackRoute = { attacks: 0, by_pass: 0, by_carry: 0, shots: 0, xg: 0 };
@@ -62,10 +74,10 @@ function shares(r: AttackRoutesSide["routes"], m: Metric): Record<Route, number>
   return Object.fromEntries(ROUTES.map((k) => [k, total > 0 ? (v(k) / total) * 100 : 0])) as Record<Route, number>;
 }
 
-export function MatchAttackRoutes({ routes, home, away, score, matchweek }: Props) {
-  const [metric, setMetric] = useState<Metric>("attacks");
-  const [tab, setTab] = useState<"home" | "away">("home");
-  const [hov, setHov] = useState<{ side: "home" | "away"; route: Route } | null>(null);
+export function MatchAttackRoutes({ routes, home, away, score, matchweek, initial }: Props) {
+  const [metric, setMetric] = useState<Metric>(initial?.metric ?? "attacks");
+  const [tab, setTab] = useState<"home" | "away">(initial?.tab ?? "home");
+  const [hov, setHov] = useState<{ side: "home" | "away"; route: Route } | null>(initial?.spot ?? null);
   const [info, setInfo] = useState(false);
   const infoBtn = useRef<HTMLButtonElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);

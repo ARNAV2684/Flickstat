@@ -50,10 +50,13 @@ interface Props {
   away: Side;
   score: { home: number; away: number };
   matchweek: number | null;
+  /** Open with the filter set (the viz API's embeds, lib/viz): g goals,
+   *  c cards, s subs, null all. The site never passes it. */
+  initialFilter?: Kind | null;
 }
 
-export function MatchKeyEvents({ events, home, away, score, matchweek }: Props) {
-  const [filter, setFilter] = useState<Kind | null>(null);
+export function MatchKeyEvents({ events, home, away, score, matchweek, initialFilter }: Props) {
+  const [filter, setFilter] = useState<Kind | null>(initialFilter ?? null);
   const [hov, setHov] = useState(-1);
   const side = (s: "home" | "away") => (s === "home" ? home : away);
 

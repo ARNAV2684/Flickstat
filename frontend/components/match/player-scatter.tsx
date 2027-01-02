@@ -16,6 +16,18 @@ interface Props {
   awayColour: string;
   homeScore: number | null;
   awayScore: number | null;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it, so its defaults are unchanged. */
+  initial?: ScatterInitial;
+}
+
+/** The card's controls on first render, in the card's own terms. */
+export interface ScatterInitial {
+  x?: StatKey;
+  y?: StatKey;
+  team?: TeamFilter;
+  /** An index into `players`: picked, as tapping the dot does. */
+  player?: number | null;
 }
 
 /* ── Metrics + story presets ── */
@@ -138,15 +150,15 @@ export function PlayerScatter(props: Props) {
   return <ScatterCard {...props} />;
 }
 
-function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, homeScore, awayScore }: Props) {
+function ScatterCard({ players, homeTeam, awayTeam, homeColour, awayColour, homeScore, awayScore, initial }: Props) {
   const [cardRef, cardWidth] = useElementWidth<HTMLDivElement>();
   const [chartRef, chartWidth] = useElementWidth<HTMLDivElement>();
   const narrow = cardWidth > 0 && cardWidth < NARROW_PX;
 
-  const [xKey, setXKey] = useState<StatKey>(PRESETS[0].x);
-  const [yKey, setYKey] = useState<StatKey>(PRESETS[0].y);
-  const [team, setTeam] = useState<TeamFilter>("all");
-  const [selected, setSelected] = useState<number | null>(null);
+  const [xKey, setXKey] = useState<StatKey>(initial?.x ?? PRESETS[0].x);
+  const [yKey, setYKey] = useState<StatKey>(initial?.y ?? PRESETS[0].y);
+  const [team, setTeam] = useState<TeamFilter>(initial?.team ?? "all");
+  const [selected, setSelected] = useState<number | null>(initial?.player ?? null);
   const [hovered, setHovered] = useState<number | null>(null);
 
   const home = lightenIfVisible(homeColour);

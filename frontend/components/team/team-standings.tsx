@@ -25,6 +25,9 @@ interface Props {
   teamName: string;
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it. `open` is a lens_team_id whose row is expanded. */
+  initial?: { view?: TableView; open?: string | null };
 }
 
 /**
@@ -53,9 +56,10 @@ export function TeamStandings({
   teamName,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [view, setView] = useState<TableView>("full");
-  const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<TableView>(initial?.view ?? "full");
+  const [open, setOpen] = useState<string | null>(initial?.open ?? null);
 
   const rows = useMemo(
     () => buildTable(standings, formTable, teamId),

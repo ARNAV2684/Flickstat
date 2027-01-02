@@ -26,6 +26,9 @@ interface Props {
   teamColour: string;
   seasonLabel: string;
   competitionName: string;
+  /** Open with these controls set (the viz API's embeds, lib/viz). The site
+   *  never passes it. `club` spotlights a row, as tapping it does. */
+  initial?: { metric?: Metric; club?: string | null };
 }
 
 /**
@@ -53,9 +56,10 @@ export function TeamPressingBoard({
   teamColour,
   seasonLabel,
   competitionName,
+  initial,
 }: Props) {
-  const [metric, setMetric] = useState<Metric>("ppda");
-  const [hover, setHover] = useState<string | null>(null);
+  const [metric, setMetric] = useState<Metric>(initial?.metric ?? "ppda");
+  const [hover, setHover] = useState<string | null>(initial?.club ?? null);
 
   const heightExtent = useMemo(() => extent(rows, "height"), [rows]);
   const ppdaExtent = useMemo(() => extent(rows, "ppda"), [rows]);

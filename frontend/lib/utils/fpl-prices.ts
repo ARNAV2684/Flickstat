@@ -121,6 +121,9 @@ export function sortByLikelihood(
 
 export type PriceDirectionFilter = "all" | "rising" | "falling";
 
+/** Rows per "show more" on the price board (and the viz API's `show` steps). */
+export const PRICE_BATCH = 30;
+
 export interface PriceFilters {
   direction: PriceDirectionFilter;
   likelyOnly: boolean;

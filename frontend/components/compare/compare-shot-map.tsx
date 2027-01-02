@@ -179,11 +179,12 @@ interface CompareShotMapProps {
   shotsB: Shot[];
   colourA: string;
   colourB: string;
-  standings: StandingsRow[];
+  /** Every club's crest under each name a provider uses for it. */
+  badges: Pick<StandingsRow, "team_name" | "badge_url">[];
 }
 
 export function CompareShotMap({
-  playerA, playerB, shotsA, shotsB, colourA, colourB, standings,
+  playerA, playerB, shotsA, shotsB, colourA, colourB, badges,
 }: CompareShotMapProps) {
   const [opponentFilter, setOpponentFilter] = useState<string>("all");
   const [isOpponentMenuOpen, setIsOpponentMenuOpen] = useState(false);
@@ -214,7 +215,7 @@ export function CompareShotMap({
       Newcastle: "Newcastle United",
       Leicester: "Leicester City",
     };
-    standings.forEach(s => {
+    badges.forEach(s => {
       map[s.team_name] = s.badge_url || "";
       const simple = s.team_name
         .replace(/ FC$/i, "").replace(/^AFC /i, "")
@@ -226,7 +227,7 @@ export function CompareShotMap({
       if (map[full] && !map[short]) map[short] = map[full];
     });
     return map;
-  }, [standings]);
+  }, [badges]);
 
   // Unique opponents (union of both players, excluding own teams)
   const uniqueOpponents = useMemo(() => {

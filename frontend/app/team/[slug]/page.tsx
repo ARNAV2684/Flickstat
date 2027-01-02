@@ -74,7 +74,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const seasons = await getTeamSeasons(team.lens_team_id);
   const current = resolveTeamScope(seasons, undefined);
   const standing = current
-    ? (await getLeagueStandings(current.competitionCode)).find(
+    ? (await getLeagueStandings(current.competitionCode, current.seasonStartYear)).find(
         (s) => s.lens_team_id === team.lens_team_id,
       )
     : undefined;
@@ -172,13 +172,15 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     pressingBoard,
     foulBoard,
   ] = await Promise.all([
-    getTeamSquad(team.lens_team_id),
-    getTeamFormation(team.lens_team_id),
+    getTeamSquad(team.lens_team_id, scope),
+    getTeamFormation(team.lens_team_id, scope),
     scope ? getTeamMatches(team.lens_team_id, scope) : Promise.resolve([]),
     // Was getLeagueStandings() with no argument, which defaults to "EPL" — so
     // a La Liga page rendered the Premier League table, and the header's
     // position lookup missed entirely.
-    getLeagueStandings(scope?.competitionCode ?? "EPL"),
+    // And the season's own table: without the season it was always the one
+    // under way, so a past-season page showed this season's table (0182).
+    getLeagueStandings(scope?.competitionCode ?? "EPL", scope?.seasonStartYear ?? null),
     scope ? getTeamAnalytics(team.lens_team_id, scope) : Promise.resolve(null),
     getTrendingForTeam(team.lens_team_id),
     scope ? getTeamPositionHistory(team.lens_team_id, scope) : Promise.resolve([]),
@@ -188,7 +190,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // Last-five form for every club in the table. Cached under the same
     // "standings" tag as the table itself, so the two can never show a
     // different set of matches, and measured at 4 ms (migration 0096).
-    getTeamFormTable(scope?.competitionCode ?? "EPL"),
+    getTeamFormTable(scope?.competitionCode ?? "EPL", scope?.seasonStartYear ?? null),
     // This club's season line plus its nearest rivals, and the top four as it
     // stood after each game. One call; the division-wide maths happens in SQL.
     scope
@@ -283,7 +285,9 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                 {formation && formation.players.length > 0 && (
                   <div>
                     <p className="text-eyebrow text-text-primary/45 mb-3.5">
-                      Latest Match Formation
+                      {activeSeason && activeSeason !== seasons[0]
+                        ? `Last Match Formation · ${seasonLabel}`
+                        : "Latest Match Formation"}
                     </p>
                     <FormationPitch
                       formation={formation.formation}

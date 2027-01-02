@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { LogoMark } from "@/lib/brand/logo-mark";
-import { getPlayerBySlug } from "@/lib/queries/player";
+import { getPlayerBySlug, getPlayerSeasons, getPlayerSeasonStats, resolvePlayerScope } from "@/lib/queries/player";
 import { formatMarketValue } from "@/lib/utils/stats";
 
 export async function GET(
@@ -8,11 +8,23 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const player = await getPlayerBySlug(slug);
+  const identity = await getPlayerBySlug(slug);
 
-  if (!player) {
+  if (!identity) {
     return new Response("Player not found", { status: 404 });
   }
+
+  // His newest season, the one his page opens on, for the numbers and the
+  // caption alike. The profile's own numbers are blank for a player with none
+  // in the season under way, so Jarrod Bowen's image had no stats on it.
+  const seasons = await getPlayerSeasons(identity.lens_player_id);
+  const scope = resolvePlayerScope(seasons);
+  const season = seasons.find(
+    (s) => s.competition_code === scope?.competitionCode && s.season_start_year === scope?.seasonStartYear,
+  );
+  const seasonStats = scope ? await getPlayerSeasonStats(identity.lens_player_id, scope) : null;
+  const player = seasonStats ? { ...identity, ...seasonStats } : identity;
+  const seasonCaption = season ? `${season.competition_name} ${season.season_label}` : "";
 
   const colour = player.colour_primary ?? "#2e2b2c";
   const colourSecondary = player.colour_secondary ?? "#ffffff";
@@ -250,7 +262,7 @@ export async function GET(
                   textTransform: "uppercase",
                 }}
               >
-                EPL 2025/26
+                {seasonCaption}
               </span>
             </div>
             <span

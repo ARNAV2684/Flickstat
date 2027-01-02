@@ -74,6 +74,36 @@ function clientIp(request: NextRequest): string | null {
   );
 }
 
+/** api.flickstat.com, or api.localhost in development. */
+function isApiHost(request: NextRequest): boolean {
+  return (request.headers.get("host") ?? "").startsWith("api.");
+}
+
+/**
+ * The api host's URL space, mapped onto the app's routes:
+ *
+ *   /               -> /api/v1/catalog   (what this host serves)
+ *   /v1/...         -> /api/v1/...       (cards, options, resolve)
+ *   /mcp/{key}      -> /api/mcp/{key}    (the MCP connector)
+ *
+ * Anything else is a 404: the site's pages are not served on this host, so
+ * the host's firewall rule (no browser challenge, key required) can never
+ * be used to reach them.
+ */
+function rewriteApiHost(request: NextRequest): NextResponse {
+  const path = request.nextUrl.pathname;
+  const url = request.nextUrl.clone();
+  if (path === "/" || path === "/v1" || path === "/v1/") url.pathname = "/api/v1/catalog";
+  else if (path.startsWith("/v1/") || path.startsWith("/mcp/")) url.pathname = `/api${path}`;
+  else {
+    return NextResponse.json(
+      { error: "Not found. See https://api.flickstat.com/ for what this host serves." },
+      { status: 404, headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" } },
+    );
+  }
+  return NextResponse.rewrite(url);
+}
+
 export async function proxy(request: NextRequest) {
   // The World Cup area is switched off: every /worldcup URL shows the site's
   // 404 page. A rewrite to a route that doesn't exist keeps the URL in the
@@ -114,10 +144,15 @@ export async function proxy(request: NextRequest) {
     });
   }
 
-  // Rate-limit ONLY the write/abuse surface (/api/*). Page and auth
-  // navigations must never be throttled — a 429 on /auth/callback would drop
-  // the session cookie and sign the user out. See the limiter note above.
-  if (request.nextUrl.pathname.startsWith("/api/")) {
+  // api.flickstat.com serves the viz API and the MCP connector only
+  // (docs/VIZ_API_MCP_PLAN.md). It has no pages and no session.
+  const apiHost = isApiHost(request);
+
+  // Rate-limit ONLY the write/abuse surface (/api/*, and everything on the
+  // api host). Page and auth navigations must never be throttled — a 429 on
+  // /auth/callback would drop the session cookie and sign the user out. See
+  // the limiter note above.
+  if (apiHost || request.nextUrl.pathname.startsWith("/api/")) {
     cleanup();
 
     // Get client IP — Vercel provides this via x-forwarded-for
@@ -145,6 +180,8 @@ export async function proxy(request: NextRequest) {
       }
     }
   }
+
+  if (apiHost) return rewriteApiHost(request);
 
   // Refresh the Supabase auth session (keeps session cookies in sync) and take
   // the user it already resolved. Runs for every matched request. See

@@ -11,7 +11,7 @@ import {
   MatchChips,
   ThirdsBar,
 } from "./defensive-map-parts";
-import { LOST, WON, useDefensiveMapModel } from "./use-defensive-map-model";
+import { LOST, WON, useDefensiveMapModel, type DefensiveMapInitial } from "./use-defensive-map-model";
 
 const ink = (a: number) => `rgba(var(--fs-ink-rgb),${a})`;
 const rule = `1px solid ${ink(0.05)}`;
@@ -25,6 +25,8 @@ interface DefensiveActionsMapProps {
   competitionLabel?: string;
   /** Hide the home/away icon — WC fixtures are neutral single-legs. */
   neutralVenue?: boolean;
+  /** Open with these controls set (the viz API's embeds). */
+  initial?: DefensiveMapInitial;
 }
 
 /**
@@ -44,7 +46,7 @@ export function DefensiveActionsMap(props: DefensiveActionsMapProps) {
 
   return (
     <div>
-      <h2 className="text-eyebrow text-text-muted mb-3">
+      <h2 className="text-title-small text-text-muted mb-3">
         Defensive Actions Map
       </h2>
 

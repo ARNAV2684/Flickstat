@@ -1,27 +1,10 @@
-import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
 import { Shareable } from "@/components/ui/shareable";
-import { dossierLayout } from "@/components/fantasy/dossier/metrics";
 import {
   getFplPlayerProfile,
   type FplProfileCurrent,
   type FplProfilePast,
 } from "@/lib/queries/fpl-profile";
-import { MIN_MINUTES_FOR_PER_90 } from "@/lib/utils/fpl-stats";
-import { FplDefconTracker } from "./fpl-defcon";
-import { FplFixtureRun } from "./fpl-fixture-run";
-import { FplGwForm } from "./fpl-gw-form";
-import {
-  formHistory,
-  minutesRead,
-  positionLens,
-  signals,
-  type Signal,
-  type Tip,
-} from "./fpl-insights";
-import { FplMetricBlock } from "./fpl-metric-block";
-import { SectionLabel, TIP_CUE } from "./fpl-section-label";
-import { StatTip } from "./fpl-stat-tip";
+import { FplPlayerCard } from "./fpl-player-card";
 
 /**
  * The Fantasy Premier League panel, beneath the Flickstat Grade.
@@ -96,182 +79,10 @@ function statusTone(status: string): { label: string; className: string } | null
 
 // ─── The card ───────────────────────────────────────────────────────────────
 
-/** One of the four headline figures. The unit is set smaller than the number. */
-function HeadlineStat({
-  label,
-  value,
-  unitBefore,
-  unitAfter,
-  sub,
-  tip,
-}: {
-  label: string;
-  value: string;
-  unitBefore?: string;
-  unitAfter?: string;
-  sub: string;
-  /** Only where the label needs decoding — Price and Pts/G explain themselves. */
-  tip?: Tip;
-}) {
-  return (
-    // The negative margin gives the hover wash room around the figures
-    // without moving them; the grid gap is wide enough that neighbours touch
-    // at most.
-    <StatTip tip={tip} className="-m-1.5 min-w-0 rounded-[var(--radius-badge)] p-1.5">
-      <dt className={`text-eyebrow text-text-primary/55 ${tip ? TIP_CUE : ""}`}>
-        {label}
-      </dt>
-      <dd className="m-0 mt-1">
-        <span className="block whitespace-nowrap text-stat-medium text-text-primary">
-          {unitBefore && <span className="text-[0.7em] font-semibold text-text-primary/70">{unitBefore}</span>}
-          {value}
-          {unitAfter && <span className="text-[0.7em] font-semibold text-text-primary/70">{unitAfter}</span>}
-        </span>
-        <span className="mt-1 block truncate text-body-small text-text-primary/55">
-          {sub}
-        </span>
-      </dd>
-    </StatTip>
-  );
-}
 
-/**
- * Price, form, minutes, points: the four numbers that decide most transfers
- * outright, at the largest size on the card. Fixtures are the fifth, and get
- * their own row because they are five values, not one.
- */
-function Headline({ profile }: { profile: FplProfileCurrent }) {
-  const { row } = profile;
-  const mins = minutesRead(profile);
 
-  return (
-    <dl className="m-0 grid grid-cols-4 gap-x-3 @sm:gap-x-5">
-      <HeadlineStat
-        label="Price"
-        unitBefore="£"
-        value={row.price.toFixed(1)}
-        unitAfter="m"
-        sub={row.ownership == null ? "—" : `${row.ownership.toFixed(1)}% own`}
-      />
-      <HeadlineStat
-        label="Form"
-        value={row.form == null ? "—" : row.form.toFixed(1)}
-        sub="30-day avg"
-      />
-      <HeadlineStat
-        label="Mins"
-        value={mins.perStart == null ? "—" : String(Math.round(mins.perStart))}
-        unitAfter={mins.perStart == null ? undefined : "′"}
-        sub={
-          mins.played == null || mins.historyStarts == null
-            ? `${mins.starts} starts`
-            : `${mins.historyStarts}/${mins.played} starts`
-        }
-      />
-      <HeadlineStat
-        label="Pts/G"
-        value={row.points_per_game == null ? "—" : row.points_per_game.toFixed(1)}
-        sub={`${row.total_points} total`}
-      />
-    </dl>
-  );
-}
 
-function SignalChips({ items }: { items: Signal[] }) {
-  if (items.length === 0) return null;
-  return (
-    <ul aria-label="Signals" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-      {items.map((s) => (
-        <StatTip
-          as="li"
-          key={s.key}
-          tip={s.tip}
-          slop
-          className={`flex items-center gap-1 rounded-[var(--radius-pill)] px-2 py-1 text-label-small ${
-            s.tone === "up"
-              ? "bg-league-secondary/[0.12] text-league-secondary"
-              : "bg-result-loss/15 text-orange-300"
-          }`}
-        >
-          <span aria-hidden="true" className="text-[10px]">
-            {s.tone === "up" ? "▲" : "▼"}
-          </span>
-          {s.tip ? <span className={TIP_CUE}>{s.label}</span> : s.label}
-        </StatTip>
-      ))}
-    </ul>
-  );
-}
 
-function PositionLensBlock({ profile }: { profile: FplProfileCurrent }) {
-  const lens = positionLens(profile);
-  if (!lens) return null;
-  return (
-    <section aria-label={lens.heading} className="min-w-0">
-      <SectionLabel>{lens.heading}</SectionLabel>
-      <dl className="m-0 mt-2 grid grid-cols-3 gap-1.5">
-        {lens.stats.map((s) => (
-          <StatTip
-            key={s.key}
-            tip={s.tip}
-            className="min-w-0 rounded-[var(--radius-badge)] bg-text-primary/[0.035] px-2.5 py-2.5 @sm:px-3"
-          >
-            <dt className={`truncate text-eyebrow tracking-normal text-text-primary/55 ${s.tip ? TIP_CUE : ""}`}>
-              {s.label}
-            </dt>
-            <dd className="m-0">
-              <span className="mt-1 block text-stat-medium text-text-primary">
-                {s.value}
-              </span>
-              <span className="mt-1 block truncate text-body-small text-text-primary/55">
-                {s.sub}
-              </span>
-            </dd>
-          </StatTip>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-function CurrentCard({ profile }: { profile: FplProfileCurrent }) {
-  const { row, position, defcon } = profile;
-  const history = formHistory(profile);
-
-  return (
-    // Two columns once the CARD (not the viewport) is wide enough, so the
-    // share image is landscape on a desktop and a phone screen tall on a
-    // phone, from the same markup. Left: the decision and the position read.
-    // Right: the evidence over time. On a phone the two simply stack.
-    //
-    // FLEX GAPS, NOT `space-y`: several children carry `m-0` to reset UA
-    // margins on dl/ul/p, and `space-y` is a margin, so it would lose.
-    <div className="grid gap-4 @3xl:grid-cols-2 @3xl:gap-x-8">
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-col gap-3">
-          <Headline profile={profile} />
-          <SignalChips items={signals(profile)} />
-        </div>
-        <FplFixtureRun fixtures={row.fixtures} />
-        <PositionLensBlock profile={profile} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-4">
-        {/* A keeper gets no DefCon row and a forward no tracker — see
-            FplDefconTracker for why. */}
-        {defcon && (position === "DEF" || position === "MID") && (
-          <FplDefconTracker
-            defcon={defcon}
-            position={position}
-            minutes={row.minutes}
-            defensiveContribution={row.defensive_contribution}
-            history={history}
-          />
-        )}
-        <FplGwForm history={history} roundsHit={defcon?.roundsHit ?? []} />
-      </div>
-    </div>
-  );
-}
 
 /** A completed season: totals only, and it says so. */
 function PastSeasonBody({ profile }: { profile: FplProfilePast }) {
@@ -372,55 +183,7 @@ function StatusLine({ profile }: { profile: FplProfileCurrent | FplProfilePast }
 
 // ─── The breakdown ──────────────────────────────────────────────────────────
 
-/**
- * Everything else, folded away. The registry's position block and spine, as
- * before — the card above is a reading of these numbers, not a replacement
- * for them, and a reader who wants BPS or transfers-in should still get them.
- */
-function Breakdown({ profile }: { profile: FplProfileCurrent }) {
-  const { row, position } = profile;
-  const { spine, block } = dossierLayout(position);
-  const source = { row };
 
-  return (
-    <div className="space-y-6">
-      {block && <FplMetricBlock section={block} source={source} columns={3} />}
-      <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
-        {spine
-          // The fixture run is the card's; drawing the registry's too would
-          // print the same five fixtures twice.
-          .filter((section) => section.key !== "fixtures")
-          .map((section) => (
-            <FplMetricBlock key={section.key} section={section} source={source} />
-          ))}
-      </div>
-      {row.minutes < MIN_MINUTES_FOR_PER_90 && (
-        <p className="m-0 text-body-small text-text-primary/55">
-          Per-90 rates appear once he has played {MIN_MINUTES_FOR_PER_90}{" "}
-          minutes — three full matches — so a small sample cannot print the
-          loudest number on the page.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
-  return (
-    <details className="group mt-3 overflow-hidden rounded-[var(--radius-card)] border border-(--league-hairline) bg-(--league-wash)">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-label-medium text-text-primary/80 transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-league-secondary sm:px-5 [&::-webkit-details-marker]:hidden">
-        {summary}
-        <ChevronDown
-          size={16}
-          strokeWidth={2}
-          aria-hidden="true"
-          className="shrink-0 text-text-primary/55 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-        />
-      </summary>
-      <div className="border-t border-(--league-hairline) p-4 sm:p-5">{children}</div>
-    </details>
-  );
-}
 
 // ─── The panel ──────────────────────────────────────────────────────────────
 
@@ -443,27 +206,49 @@ export async function FplPanel({
   const profile = await getFplPlayerProfile(lensPlayerId, seasonStartYear);
   if (!profile) return null;
 
+  const exportContext = (
+    <>
+      <span>{playerName}</span>
+      {teamName && (
+        <>
+          <span>·</span>
+          <span>{teamName}</span>
+        </>
+      )}
+      <span>·</span>
+      <span>{profile.position}</span>
+    </>
+  );
+
+  // THE CURRENT SEASON IS THE FANTASY FLOW'S DOSSIER (fpl-player-card.tsx), so
+  // this card and the team page's "About the player" panel are one design, and
+  // the viz API serves the same component. Its spine and position block are
+  // the full metric registry, which is why the old "Full FPL breakdown" below
+  // the card is gone: it listed the same metrics a second time.
+  if (profile.mode === "current") {
+    return (
+      <section>
+        <Shareable
+          filename={`flickstat-fpl-${slug}`}
+          shareTitle={`${playerName}, Fantasy Premier League`}
+          bgColor="#0b0b0b"
+          exportContext={exportContext}
+        >
+          <h1 className="mb-3 text-eyebrow text-text-muted">Fantasy Premier League</h1>
+          <FplPlayerCard profile={profile} />
+        </Shareable>
+      </section>
+    );
+  }
+
+  // A past season: FPL publishes one summary row, which the league card shows.
   return (
     <section className="league-premier-league">
       <Shareable
         filename={`flickstat-fpl-${slug}`}
-        shareTitle={`${playerName} — Fantasy Premier League`}
-        // greys-950, as hex: html-to-image paints this onto a canvas, which
-        // cannot read a CSS custom property. Matches the card's `bg-greys-950`.
+        shareTitle={`${playerName}, Fantasy Premier League`}
         bgColor="#0b0b0b"
-        exportContext={
-          <>
-            <span>{playerName}</span>
-            {teamName && (
-              <>
-                <span>·</span>
-                <span>{teamName}</span>
-              </>
-            )}
-            <span>·</span>
-            <span>{profile.position}</span>
-          </>
-        }
+        exportContext={exportContext}
       >
         <h1 className="mb-3 text-eyebrow text-text-muted">
           Fantasy Premier League
@@ -476,41 +261,16 @@ export async function FplPanel({
 
           <div className="bg-(--league-wash) px-4 pt-4 @sm:px-5 @sm:pt-5">
             <StatusLine profile={profile} />
-            {profile.mode === "current" ? (
-              <CurrentCard profile={profile} />
-            ) : (
-              <PastSeasonBody profile={profile} />
-            )}
+            <PastSeasonBody profile={profile} />
 
-            {/* The foot. Its height is the share button's (bottom-right, on
-                screen) and the export watermark's (bottom-left, in the image)
-                — neither may sit on data. The stamp says how fresh the image
-                is, which a screenshot shared on a Tuesday needs. */}
+            {/* The foot: the share button's height on screen and the export
+                watermark's in the image, so neither sits on data. */}
             <div className="flex h-12 flex-col items-center justify-center gap-1 text-eyebrow text-text-primary/45">
-              {/* How to get at the explanations, said once and on screen only:
-                  in a posted image there is nothing to tap. Worded for the
-                  reader's own pointer. */}
-              {profile.mode === "current" && (
-                <span className="text-body-small normal-case text-text-primary/55 [[data-shareable-capture]_&]:hidden">
-                  <span className="pointer-coarse:hidden">Hover</span>
-                  <span className="hidden pointer-coarse:inline">Tap</span> an underlined stat to see what it means
-                </span>
-              )}
-              <span>
-                {profile.mode === "current"
-                  ? `FPL data · after GW${profile.event}`
-                  : `FPL data · ${profile.seasonLabel}`}
-              </span>
+              <span>FPL data · {profile.seasonLabel}</span>
             </div>
           </div>
         </div>
       </Shareable>
-
-      {profile.mode === "current" && (
-        <Disclosure summary="Full FPL breakdown">
-          <Breakdown profile={profile} />
-        </Disclosure>
-      )}
     </section>
   );
 }

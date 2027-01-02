@@ -122,19 +122,35 @@ function Shell({
 export function FplDossierBody({
   dossier,
   showReplacements = true,
+  showProfileLink = true,
+  children,
 }: {
   dossier: FplPlayerDossier;
   showReplacements?: boolean;
+  /** Off on the player page itself, where "Profile" would link to the page
+   *  the reader is already on. */
+  showProfileLink?: boolean;
+  /** Extra sections, drawn inside the same card after the position block:
+   *  the player page adds its gameweek form chart here. */
+  children?: React.ReactNode;
 }) {
-  return <Dossier dossier={dossier} showReplacements={showReplacements} />;
+  return (
+    <Dossier dossier={dossier} showReplacements={showReplacements} showProfileLink={showProfileLink}>
+      {children}
+    </Dossier>
+  );
 }
 
 function Dossier({
   dossier,
   showReplacements = true,
+  showProfileLink = true,
+  children,
 }: {
   dossier: FplPlayerDossier;
   showReplacements?: boolean;
+  showProfileLink?: boolean;
+  children?: React.ReactNode;
 }) {
   const { row, player } = dossier;
   const fullName = row.player_name ?? row.web_name;
@@ -177,7 +193,7 @@ function Dossier({
           </p>
         </div>
 
-        {row.slug && (
+        {showProfileLink && row.slug && (
           <Link
             href={`/player/${row.slug}`}
             className="shrink-0 cursor-pointer text-eyebrow text-text-primary/45 transition-colors duration-150 hover:text-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 motion-reduce:transition-none"
@@ -251,6 +267,8 @@ function Dossier({
           Everything above it came from one cached read; the table costs a
           squad merge and two band queries, so it waits to be asked for. See
           the button, and `FplSelectionProvider` for the flag it sets. */}
+      {children}
+
       {showReplacements && <FplSeeReplacementsButton playerName={row.web_name} />}
     </Shell>
   );

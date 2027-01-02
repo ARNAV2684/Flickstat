@@ -41,6 +41,10 @@ export interface Shot {
   is_own_goal?: boolean;
   /** Which provider the shot (and its xG model) came from. Club shots only. */
   source?: "understat" | "bsd";
+  /** The shot's id from that provider (club_shots.shot_id): what the viz API
+   *  addresses one shot by. Club shots only. A match shown from BSD switches
+   *  to Understat's shots (and ids) once Understat has it. */
+  understat_shot_id?: string;
 }
 
 export interface HeadToHeadCard {
