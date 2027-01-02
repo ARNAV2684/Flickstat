@@ -4,15 +4,20 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getProfile, getUser } from "@/lib/auth/dal";
 import { FantasyShowcase } from "@/components/fantasy/showcase/fantasy-showcase";
+import { ShowcaseSkeleton } from "@/components/fantasy/skeletons/showcase-skeleton";
 
 /**
  * Fantasy — a signpost for signed-in users, the pitch for everyone else.
  *
- * FOR A SIGNED-IN USER THIS PAGE IS NEVER SEEN. Tapping Fantasy in the nav
+ * A SIGNED-IN USER NORMALLY NEVER REACHES THIS PAGE. Tapping Fantasy in the nav
  * should land on the thing they came for, not on a page about the thing:
  *
  *   linked FPL team  →  /fantasy/team
  *   no linked team   →  /fantasy/connect
+ *
+ * `proxy.ts` makes that redirect, before anything here renders.
+ * `SignedInRedirect` below repeats it for the one case the proxy lets through,
+ * a failed profile read.
  *
  * SIGNED-OUT USERS STILL GET THE PITCH, and that is deliberate rather than an
  * oversight in the redirect. `proxy.ts` documents why `/fantasy` is the one
@@ -21,14 +26,11 @@ import { FantasyShowcase } from "@/components/fantasy/showcase/fantasy-showcase"
  * throw that away. A signed-out user has no profile row to read a manager id
  * from, so there is nothing to route on anyway.
  *
- * THE WHOLE PAGE SITS INSIDE ONE `<Suspense>`, WHICH IS A `cacheComponents`
- * REQUIREMENT AND NOT A STYLE CHOICE. The session and profile are uncached
- * reads; touching them in the page body makes the whole route block and fails
- * the build with "Uncached data was accessed outside of <Suspense>". Wrapping
- * only the CTA — which is what this page used to do — is not enough once the
- * REDIRECT depends on that read, because the decision has to be made before
- * any of the copy is worth showing. Hence one boundary around everything, with
- * a fallback that commits to no content.
+ * THE PITCH IS STATIC, SO IT IS IN THE FIRST BYTES OF THE RESPONSE. Nothing in
+ * the page body may read the session: the whole page used to wait on that read
+ * behind an empty fallback, and all anyone saw meanwhile was the footer. The
+ * read now sits alone in its own `<Suspense>`, which `cacheComponents` requires
+ * of any uncached read, and it holds up nothing.
  *
  * THE PITCH IS A CAROUSEL OF THE REAL THING. A squad on the pitch, a
  * head-to-head and a player dossier, rendered from live data by the same
@@ -60,50 +62,32 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * The backstop behind the redirect in `proxy.ts`. Renders nothing.
+ *
+ * A signed-in user who gets this far sees the pitch until the read lands. That
+ * is the accepted cost of a rare path: hiding the pitch until the session is
+ * known is what used to leave the page blank for everyone.
+ *
+ * `redirect()` THROWS, so it must not be wrapped in a try/catch —
+ * `NEXT_REDIRECT` would be swallowed as an error and the user would silently
+ * stay on the wrong page. There is no catch here, and there should not be one.
+ */
+async function SignedInRedirect() {
+  const user = await getUser();
+  if (!user) return null;
+
+  const profile = await getProfile();
+  redirect(profile?.fpl_manager_id ? "/fantasy/team" : "/fantasy/connect");
+}
+
 export default function FantasyPage() {
   return (
-    <Suspense fallback={<PitchFallback />}>
-      <FantasyGate />
-    </Suspense>
-  );
-}
-
-/**
- * Reserves the page while the session is read.
- *
- * COMMITS TO NO CONTENT ON PURPOSE. A signed-in user is about to be redirected
- * away, so anything rendered here is something they see and then lose — and
- * the signed-out pitch flashing at a user who has a squad linked is worse
- * than a blank moment. It keeps only the outer spacing, so a signed-out user
- * gets no layout jump when the pitch resolves into the same box.
- */
-function PitchFallback() {
-  return <main className="mx-auto max-w-lg px-4 py-14 md:max-w-5xl md:px-8" />;
-}
-
-/**
- * Routes a signed-in user to where they actually wanted to go.
- *
- * `redirect()` THROWS, so nothing below it runs and the pitch never renders
- * for a signed-in user. That also means it must not be wrapped in a try/catch
- * — `NEXT_REDIRECT` would be swallowed as an error and the user would silently
- * land on the wrong page. There is no catch here, and there should not be one.
- */
-async function FantasyGate() {
-  const user = await getUser();
-
-  if (user) {
-    const profile = await getProfile();
-    redirect(profile?.fpl_manager_id ? "/fantasy/team" : "/fantasy/connect");
-  }
-
-  return <FantasyPitch />;
-}
-
-/** The signed-out pitch. Never reached by a signed-in user — see FantasyGate. */
-function FantasyPitch() {
-  return (
     <main className="mx-auto max-w-lg px-4 py-14 md:max-w-5xl md:px-8">
+      <Suspense fallback={null}>
+        <SignedInRedirect />
+      </Suspense>
+
       <div className="text-center">
         <p className="mb-3 text-eyebrow text-orange-300 dark:text-orange-500/80">
           Fantasy
@@ -129,10 +113,10 @@ function FantasyPitch() {
       </div>
 
       {/* Its own boundary: the headline and the button paint immediately, and
-          the carousel streams in beneath them. The fallback holds roughly the
-          carousel's height so the page does not jump when it lands. */}
+          the carousel streams in beneath them. The skeleton copies the
+          carousel's boxes so the page does not jump when it lands. */}
       <div className="mt-12">
-        <Suspense fallback={<div className="h-[560px] md:h-[520px]" />}>
+        <Suspense fallback={<ShowcaseSkeleton />}>
           <FantasyShowcase />
         </Suspense>
       </div>
