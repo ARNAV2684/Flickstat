@@ -1462,8 +1462,6 @@ The code has stale spots. Don't treat them as brand guidance.
   - the footer line "Advanced Premier League data visualisations"
   - the `/search` description
   - `public/llms.txt` (says the World Cup is the "current focus")
-  - the root `layout.tsx` metadata ("Spain's title run")
-  - the site-wide **`app/opengraph-image.tsx`**: every page without its own preview image unfurls as "World Cup 2026 — Spain Champions"
 
   The truth is in §3.
 - **`frontend/CLAUDE.md`** says `/` is the World Cup hub and the Premier League is in cold storage. Both are no longer true.
@@ -1497,7 +1495,7 @@ The code has stale spots. Don't treat them as brand guidance.
 | League crests | `frontend/public/leagues/*.svg` |
 | Skeletons and loaders | `frontend/components/ui/skeleton.tsx`, `app/**/loading.tsx` |
 | Share export and watermark | `frontend/components/ui/shareable.tsx`, `components/ui/shared-card-arrival.tsx` |
-| OG images | `frontend/lib/og/frame.tsx`, `app/api/og/*`, `app/opengraph-image.tsx` |
+| OG images | `frontend/lib/og/frame.tsx`, `app/api/og/*`; static cards `app/opengraph-image.png` and `app/fantasy/opengraph-image.png`, drawn from `docs/design/share-cards/` |
 | Viz rules | `frontend/visualization.md`, `lib/utils/shot-map-view.ts`, `components/player/*` |
 | FPL UI colours | `frontend/components/fantasy/fpl-fixture-pill.tsx`, `components/fantasy/cells.tsx` |
 | Hub sections and copy | `frontend/app/leagues/[competition]/home-content.tsx`, `app/page.tsx` |

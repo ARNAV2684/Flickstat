@@ -39,13 +39,25 @@ import { FantasyShowcase } from "@/components/fantasy/showcase/fantasy-showcase"
  * tools do, never whose fantasy game they serve.
  *
  * noindex because there is nothing here worth ranking, and an indexed empty
- * page is worse than no page.
+ * page is worse than no page. Link previews ignore that, so the share copy
+ * below still matters: it is what a shared /fantasy link shows. Its picture is
+ * opengraph-image.png in this folder, drawn from docs/design/share-cards.
  */
+const TITLE = "Fantasy football, decided by data";
+const DESCRIPTION =
+  "See your whole squad on the pitch, compare any two players, and check form, fixtures, price and xG before the deadline.";
+
 export const metadata: Metadata = {
-  title: "Fantasy | FlickStat",
-  description:
-    "Fantasy football tools built on the same data behind the rest of FlickStat: your squad, head-to-heads and every player in detail.",
+  title: `${TITLE} | FlickStat`,
+  description: DESCRIPTION,
   robots: { index: false },
+  openGraph: {
+    title: `${TITLE} — FlickStat`,
+    description: DESCRIPTION,
+    type: "website",
+    url: "/fantasy",
+    siteName: "FlickStat",
+  },
 };
 
 export default function FantasyPage() {
