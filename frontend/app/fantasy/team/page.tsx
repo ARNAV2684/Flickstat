@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense, type CSSProperties } from "react";
+import { Suspense } from "react";
 import { TrendingUp } from "lucide-react";
 import { FplDeadlineCard } from "@/components/fantasy/aside/fpl-deadline-card";
 import { FplChipRail } from "@/components/fantasy/fpl-chip-rail";
@@ -27,21 +27,24 @@ import { FplDossierProvider } from "@/components/fantasy/dossier/dossier-context
 import { FplGameweekPanel } from "@/components/fantasy/fpl-gameweek-panel";
 import { FplGameweekSwitcher } from "@/components/fantasy/fpl-gameweek-switcher";
 import { FplManagerBar } from "@/components/fantasy/fpl-manager-bar";
-import {
-  FPL_PITCH_ASPECT,
-  FPL_PITCH_RATIO,
-  FplPitch,
-} from "@/components/fantasy/fpl-pitch";
+import { FplPitch } from "@/components/fantasy/fpl-pitch";
 import { FplRetryButton } from "@/components/fantasy/fpl-retry-button";
 import { FplSquadBench, FplSquadXI } from "@/components/fantasy/fpl-squad-layout";
 // import { FplSquadNotes } from "@/components/fantasy/fpl-squad-notes";
 import { FplStateNotice } from "@/components/fantasy/fpl-state-notice";
+import {
+  GRID_TRACKS,
+  PANEL_WIDTH,
+  PITCH_WIDTH,
+} from "@/components/fantasy/fpl-team-grid";
 import { FplTransfersPanel } from "@/components/fantasy/fpl-transfers-panel";
 import { FplReplacementsSection } from "@/components/fantasy/replacements/replacements-section";
 import { FplSelectionProvider } from "@/components/fantasy/replacements/selection-context";
+import { SquadSkeleton } from "@/components/fantasy/skeletons/squad-skeleton";
 import { FplTeamViews } from "@/components/fantasy/workspace/fpl-team-views";
 import { FplWorkspace } from "@/components/fantasy/workspace/fpl-workspace";
 import { getProfile } from "@/lib/auth/dal";
+import { preloadSavedTeam } from "@/lib/queries/fpl-saved";
 import { getFplSquad } from "@/lib/queries/fpl-team";
 
 /**
@@ -59,10 +62,10 @@ import { getFplSquad } from "@/lib/queries/fpl-team";
  *   ok              the pitch
  *
  * THE PITCH IS CAPPED BY HEIGHT, NOT WIDTH. It is a 400:468 portrait, bench
- * included, so width is what makes it tall. `PITCH_W` below is the width whose
- * derived height fits what is left after the header, the summary bar and the
- * gaps, with a floor for type size and two caps. It reads the ratio from the
- * pitch itself, so the two cannot disagree.
+ * included, so width is what makes it tall. `PITCH_W` (`fpl-team-grid.ts`) is the
+ * width whose derived height fits what is left after the header, the summary bar
+ * and the gaps, with a floor for type size and two caps. It reads the ratio from
+ * the pitch itself, so the two cannot disagree.
  *
  * Widening the page does not mean a bigger pitch — the room goes to the player
  * rail beside it and, at `xl`, the deadline/chips/recap column on its left.
@@ -73,8 +76,10 @@ import { getFplSquad } from "@/lib/queries/fpl-team";
  * are rendered here on the server and handed over as nodes. The whole layout
  * and flow are written up in docs/FANTASY_UI_UX.md §4–7.
  *
- * STREAMING: the shell paints immediately and everything that needs FPL is
- * inside one `<Suspense>`. It is one boundary rather than three because the
+ * STREAMING: `SquadSkeleton` paints immediately, in the loaded page's own
+ * layout, and everything that needs FPL is inside one `<Suspense>`. The skeleton
+ * is at least a screen tall, so the site footer is never in view while the squad
+ * loads. It is one boundary rather than three because the
  * summary bar, the pitch and the side panels all come from the same await —
  * splitting them would add boundaries without adding parallelism, and would
  * make the page assemble in visible stages.
@@ -108,103 +113,6 @@ interface SearchParams {
   st?: string;
 }
 
-/**
- * The left column's width at `xl`. It was a flat 220px, which left a transfer
- * row 26px for a name ("H…") while the rail beside it had 500 to spare. 264 is
- * where "Calvert-Lewin" and his price fit in half of it; 336 is where more room
- * stops buying anything.
- */
-const ASIDE_W = "clamp(264px, 20.5vw, 336px)";
-
-/**
- * The pitch's own width, as a CSS expression — used TWICE, and that is the
- * point.
- *
- * `(100dvh - 14rem) * FPL_PITCH_RATIO` is the aspect ratio worked backwards:
- * the ratio is W/H of the pitch box (400/468, imported from the pitch so the two
- * cannot drift), so this is the width at which the whole thing — grass plus
- * bench band — fits the viewport without scrolling.
- *
- * 580px IS THE FLOOR AND IT IS ABOUT TYPE SIZE. The cards' type is `2.15cqw`
- * (`pitch-type.module.css`), and 580 is where that keeps names, scores and
- * fixture codes all at 12px or more without a clamp doing the work.
- *
- * ABOVE THE FLOOR IT GROWS WITH THE SCREEN, via the height-fitted term. That is
- * ~578px on a 900px-tall laptop, so the whole pitch just fits there at the
- * floor, and it grows on anything taller. Two caps hold it back:
- *
- *   720px            protects the PLAYER RAIL: this column is subtracted from
- *                    the page before the rail beside it gets anything.
- *   100vw − aside    keeps the three `xl` columns inside the page. The 470px
- *     − 470px        is the rail's floor (320), two gaps (48), the page
- *                    padding (64), ~17px for a classic scrollbar and some
- *                    slack. Without it a 1280×900 screen asked for more than
- *                    it had and ran off the right edge. At `lg` the floor wins
- *                    anyway.
- *
- * The floor is applied LAST, so neither cap can take the type under 12px.
- *
- * THE GRID TRACK USES THE SAME EXPRESSION, so the column is exactly as wide as
- * the pitch inside it and the dossier absorbs everything else. Giving the
- * pitch a fraction of the page instead — it had two fifths — hands it a track
- * it cannot fill, because its width is decided by HEIGHT: on a 1080p screen
- * the pitch wants ~440px and was sitting centred in a ~685px track with 120px
- * of dead space either side, which is exactly the gap visible beside it in the
- * screenshot. If you change this, change it in one place; the two must agree
- * or the dead space comes back.
- *
- * THE SPACES AROUND THE MINUS ARE MANDATORY AND ARE NOT A STYLE CHOICE. CSS
- * `calc()` requires whitespace around `+` and `-`; `calc((100dvh-14rem)*...)`
- * is invalid and the browser drops it. That exact string appears in Tailwind
- * arbitrary values all over this repo and works there ONLY because Tailwind
- * parses and re-emits the arithmetic itself — `calc((100dvh-13rem)*2/3)` ships
- * as `66.6667dvh - 8.66667rem`. This is a plain inline style, so nothing
- * normalises it and it has to be written correctly by hand.
- *
- * When it was written the compact way, `var(--fpl-pitch-w)` resolved to
- * nonsense, which made `grid-template-columns` invalid at computed-value time.
- * That does NOT fall back to the `grid-cols-1` rule underneath — it falls back
- * to the property's initial value, `none` — so the whole page silently
- * collapsed into one implicit column with the pitch full width and the panels
- * stacked below it.
- */
-const PITCH_W = `max(580px, min(720px, calc(100vw - 470px - ${ASIDE_W}), calc((100dvh - 14rem) * ${FPL_PITCH_RATIO.toFixed(4)})))`;
-
-/** Both track widths, for the real grid and for its skeleton. */
-const GRID_TRACKS = {
-  "--fpl-pitch-w": PITCH_W,
-  "--fpl-aside-w": ASIDE_W,
-} as CSSProperties;
-
-/**
- * Below `lg` the tracks stack and the pitch is capped and centred like any
- * other block. From `lg` up its track is already exactly `PITCH_W`, so the cap
- * is removed and it simply fills — `mx-0` because centring inside a track that
- * fits it precisely is a no-op that only confuses the next reader.
- */
-const PITCH_WIDTH = "mx-auto w-full max-w-[560px] lg:mx-0 lg:max-w-none";
-
-/**
- * The side column FILLS its track. There is no cap any more.
- *
- * IT WAS CAPPED AT 560 FOR A GOOD REASON THAT NO LONGER HOLDS. Every row in
- * every panel used to be a label hard left and a number hard right, and at
- * 900px wide "Your score" and "78" are most of a foot apart with nothing
- * pairing them. So the column was capped and centred, which is what left the
- * gap between the dossier's right edge and the manager bar's.
- *
- * Both panels are grids now, and every grid in them is driven by a CONTAINER
- * query rather than the viewport — so width buys COLUMNS, not leader lines.
- * The dossier goes two, three, then five across; the gameweek panel goes two
- * then three. Wider is now strictly shorter, which is the whole reason to fill
- * the track.
- *
- * If a panel is ever added here that is still a plain list of label/number
- * rows, it needs the same treatment before it goes in — not a cap put back on
- * this column, which would re-introduce the dead space for everyone.
- */
-const PANEL_WIDTH = "w-full min-w-0";
-
 async function Squad({
   searchParams,
 }: {
@@ -221,6 +129,9 @@ async function Squad({
   const { gw } = await searchParams;
   const gameweek = gw === undefined ? undefined : Number.parseInt(gw, 10);
 
+  // Started before the profile read, not after it, so the two run side by side.
+  // The saved-team reads find the team from the session and need no manager id.
+  preloadSavedTeam();
   const profile = await getProfile();
   const managerId = profile?.fpl_manager_id ?? null;
 
@@ -498,44 +409,6 @@ async function Squad({
 }
 
 /**
- * Reserves the shape of the loaded page so nothing jumps when the squad lands.
- *
- * The pitch's box is reserved by aspect ratio rather than a pixel height,
- * because its height is derived from a width that is itself viewport-dependent
- * — a fixed height here would be right at exactly one screen size.
- */
-function SquadFallback() {
-  return (
-    <div className="animate-pulse">
-      <div className="h-[152px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-      {/* The deadline strip's slot, so the pitch does not drop when it lands.
-          Phone only — on a desktop the countdown lives inside the bar. */}
-      <div className="mt-3 h-[66px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015] lg:hidden" />
-      {/* Tracks must match the real grid above, or the pitch jumps sideways
-          the moment the squad resolves. */}
-      <div
-        className="mt-4 grid grid-cols-1 items-start gap-4 md:mt-6 lg:grid-cols-[var(--fpl-pitch-w)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[var(--fpl-aside-w)_var(--fpl-pitch-w)_minmax(320px,1fr)] xl:gap-4 min-[1400px]:gap-6"
-        style={GRID_TRACKS}
-      >
-        <div className={`${PITCH_WIDTH} xl:col-start-2 xl:row-start-1`}>
-          <div
-            className="rounded-[14px] border border-text-primary/[0.04] bg-text-primary/[0.015]"
-            style={{ aspectRatio: FPL_PITCH_ASPECT }}
-          />
-        </div>
-        <div className={`hidden lg:block ${PANEL_WIDTH} xl:col-start-3 xl:row-start-1`}>
-          <div className="h-[420px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-        </div>
-        <div className="hidden xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col xl:gap-4">
-          <div className="h-[360px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-          <div className="h-[260px] rounded-[14px] border border-text-primary/[0.06] bg-text-primary/[0.015]" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
  * THE SEARCH PARAMS PROMISE IS PASSED IN UNAWAITED, AND THAT IS LOAD-BEARING.
  *
  * `searchParams` is uncached data. Awaiting it here — outside the boundary —
@@ -606,7 +479,7 @@ export default function FantasyTeamPage({
             the answers away. */}
         <FplAffordableCacheProvider>
           <div className="py-6 md:py-8">
-            <Suspense fallback={<SquadFallback />}>
+            <Suspense fallback={<SquadSkeleton />}>
               <Squad searchParams={searchParams} />
             </Suspense>
 

@@ -10,7 +10,8 @@ import { redirectWithSession, updateSession } from "@/lib/supabase/middleware";
  * it does, and the CTA — should be readable by someone who has never signed
  * in, because that page is what convinces them to. The gate starts where the
  * feature starts asking for their data: linking an FPL team writes to their
- * profile row, so it needs an account to write to.
+ * profile row, so it needs an account to write to. Signed-IN users do get sent
+ * on from `/fantasy`, by `proxy()` below.
  *
  * `/account` is not listed because it already redirects in the page itself and
  * has no public shell to protect; this list is for routes where the signed-out
@@ -185,7 +186,7 @@ export async function proxy(request: NextRequest) {
   // Refresh the Supabase auth session (keeps session cookies in sync) and take
   // the user it already resolved. Runs for every matched request. See
   // lib/supabase/middleware.ts.
-  const { response, user } = await updateSession(request);
+  const { getResponse, supabase, user } = await updateSession(request);
 
   // Gate the signed-in-only routes. Doing it here rather than only in the page
   // means the redirect happens before any of the page renders, and one list
@@ -200,10 +201,38 @@ export async function proxy(request: NextRequest) {
     // URL leaks into the login page's own params.
     url.search = "";
     url.searchParams.set("next", `${pathname}${search}`);
-    return redirectWithSession(url, response);
+    return redirectWithSession(url, getResponse());
   }
 
-  return response;
+  // `/fantasy` is only a signpost for a signed-in user, so send them on here
+  // rather than from the page. A redirect in the page arrives after its shell
+  // has painted, and costs a second navigation. In production it also lets the
+  // nav link prefetch the right skeleton: <Link> prefetches follow a proxy
+  // redirect, but cannot see one that happens during render.
+  //
+  // The only database read in this file. It is one column of one row by primary
+  // key, and it must stay behind this exact path: everything else on the site
+  // passes through here too. If it fails, fall through: the page makes the same
+  // decision itself. GET only, so a Server Action posted from the page is never
+  // redirected.
+  if (user && pathname === "/fantasy" && request.method === "GET") {
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("fpl_manager_id")
+      .eq("id", user.id)
+      .maybeSingle<{ fpl_manager_id: number | null }>();
+
+    if (!error) {
+      const url = request.nextUrl.clone();
+      url.pathname = profile?.fpl_manager_id
+        ? "/fantasy/team"
+        : "/fantasy/connect";
+      url.search = "";
+      return redirectWithSession(url, getResponse());
+    }
+  }
+
+  return getResponse();
 }
 
 // Only run on pages and API routes — skip static files, images, etc.

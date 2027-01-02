@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { LogoMark } from "@/lib/brand/logo-mark";
 import { getPlayerBySlug, getPlayerSeasons, getPlayerSeasonStats, resolvePlayerScope } from "@/lib/queries/player";
 import { formatMarketValue } from "@/lib/utils/stats";
 
@@ -246,6 +247,9 @@ export async function GET(
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <div style={{ display: "flex", marginRight: "4px" }}>
+                <LogoMark width={34} />
+              </div>
               <span style={{ fontSize: "16px", fontWeight: 800, color: "#FF4F38" }}>flick</span>
               <span style={{ fontSize: "16px", fontWeight: 800, color: "rgba(255,255,255,0.85)" }}>stat</span>
               <span

@@ -16,6 +16,8 @@
  */
 import type { ReactNode } from "react";
 
+import { LogoMark } from "@/lib/brand/logo-mark";
+
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
@@ -91,6 +93,9 @@ export function OgFrame({ accent, eyebrow, children }: OgFrameProps) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <div style={{ display: "flex", marginRight: "4px" }}>
+              <LogoMark width={34} />
+            </div>
             <span style={{ fontSize: "16px", fontWeight: 800, color: BRAND_ACCENT }}>flick</span>
             <span style={{ fontSize: "16px", fontWeight: 800, color: "rgba(255,255,255,0.85)" }}>stat</span>
             {eyebrow ? (

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ManagerIdForm } from "@/components/fantasy/manager-id-form";
 import { FantasyShowcase } from "@/components/fantasy/showcase/fantasy-showcase";
+import { ConnectSkeleton } from "@/components/fantasy/skeletons/connect-skeleton";
+import { ShowcaseSkeleton } from "@/components/fantasy/skeletons/showcase-skeleton";
 import { getProfile, getUser } from "@/lib/auth/dal";
 
 /**
@@ -39,7 +41,7 @@ export default function ConnectPage({
 }) {
   return (
     <main className="mx-auto max-w-sm px-5 py-16 md:max-w-5xl md:px-8">
-      <Suspense fallback={<div className="mx-auto h-72 max-w-sm" />}>
+      <Suspense fallback={<ConnectSkeleton />}>
         <ConnectContent searchParams={searchParams} />
       </Suspense>
     </main>
@@ -71,7 +73,7 @@ async function ConnectContent({ searchParams }: { searchParams: SearchParams }) 
           form alone, exactly as before. */}
       {!linked && (
         <div className="mb-12">
-          <Suspense fallback={<div className="h-[560px] md:h-[520px]" />}>
+          <Suspense fallback={<ShowcaseSkeleton />}>
             <FantasyShowcase />
           </Suspense>
         </div>

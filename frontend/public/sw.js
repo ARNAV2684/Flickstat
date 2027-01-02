@@ -2,7 +2,7 @@
 // FlickStat is data-heavy and always needs fresh stats,
 // so we intentionally avoid aggressive caching.
 
-const CACHE_NAME = "flickstat-v1";
+const CACHE_NAME = "flickstat-v2";
 
 // Cache only the app shell (icons, fonts) on install
 self.addEventListener("install", (event) => {

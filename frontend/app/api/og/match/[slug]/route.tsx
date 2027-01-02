@@ -7,7 +7,7 @@ import { BRAND_ACCENT, OG_HEIGHT, OG_WIDTH, OgFrame } from "@/lib/og/frame";
  * The preview a match link shows in a group chat.
  *
  * Until now every match link unfurled with the one generic site image from
- * `app/opengraph-image.tsx`, so a shared Arsenal game and a shared Everton game
+ * `app/opengraph-image.png`, so a shared Arsenal game and a shared Everton game
  * looked identical and neither looked worth opening.
  */
 export async function GET(

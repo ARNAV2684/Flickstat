@@ -1,0 +1,161 @@
+<!doctype html>
+<!--
+  Source for the two static link-preview cards:
+
+    ?card=fantasy  ->  frontend/app/fantasy/opengraph-image.png
+    ?card=home     ->  frontend/app/opengraph-image.png
+
+  Edit this file, then run render.sh next to it to redraw both PNGs.
+
+  WHY STATIC PNGs AND NOT opengraph-image.tsx. vercel.json only lets preview
+  bots through to /api/og/*, /opengraph-image* and static file extensions, so a
+  generated /fantasy/opengraph-image would get a 403 (docs/BOT_PROTECTION.md
+  §10). A .png is exempt. It also lets the cards use the site's real typefaces,
+  which next/og cannot read from next/font's woff2 files.
+
+  KEEP THE BOTTOM-LEFT CLEAR. X prints the page title over that corner.
+  NO GAME BRAND NAME on the fantasy card: same rule as app/fantasy/page.tsx.
+  Everything drawn is illustrative: no real players, clubs or figures.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FlickStat share cards</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500&family=Outfit:wght@800&family=Space+Grotesk:wght@700&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; }
+  #card { position: relative; width: 1200px; height: 630px; overflow: hidden; }
+  #scene { position: absolute; inset: 0; }
+  .copy { position: absolute; left: 64px; top: 56px; color: #F7EBDF; }
+  .brand { display: flex; align-items: center; gap: 14px; font: 800 34px/1 Outfit, sans-serif; letter-spacing: -0.02em; }
+  .brand b { color: #FF4F38; font-weight: 800; }
+  h1 { margin-top: 58px; font: 700 88px/0.98 "Space Grotesk", sans-serif; letter-spacing: -0.045em; }
+  p { margin-top: 26px; width: 400px; font: 500 27px/1.36 "DM Sans", sans-serif; color: rgba(247,235,223,.78); }
+</style>
+</head>
+<body>
+<div id="card">
+  <svg id="scene" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="copy">
+    <div class="brand">
+      <svg width="62" height="45" viewBox="22 50.5 212 155">
+        <path fill-rule="evenodd" fill="#FF4F38" d="M22.36 150.45A114.74 114.74 0 0 1 233.64 105.55A114.74 114.74 0 0 1 22.36 150.45ZM43.89 145.88A94.72 94.72 0 0 1 212.11 110.12A94.72 94.72 0 0 1 43.89 145.88ZM165.48 127.72L152.5 161.47L97.65 173.13L96.13 167.76Z"/>
+        <path fill="#F7EBDF" d="M131.12 86.12L173.18 107.69L171.19 112.88L93.31 157.84L84.44 126.56Z"/>
+      </svg>
+      <span><b>flick</b>stat</span>
+    </div>
+    <h1 id="headline"></h1>
+    <p id="sub"></p>
+  </div>
+</div>
+<script>
+const kind = new URLSearchParams(location.search).get("card") === "home" ? "home" : "fantasy";
+const COPY = {
+  fantasy: ["Fantasy,<br>decided<br>by data", "Your squad, your fixtures<br>and every player in detail."],
+  home: ["Stats that<br>hit different", "Shot maps, xG, heatmaps<br>and Flickstat Grades."],
+}[kind];
+headline.innerHTML = COPY[0];
+sub.innerHTML = COPY[1];
+
+/* One camera for both cards, in metres. x runs across the pitch, z from the far
+   goal line (0) toward the viewer, y up. */
+const CAM = kind === "fantasy"
+  ? { x: 0, y: 34, z: 82, tilt: 0.60, f: 1010, cx: 826, cy: 314 }
+  : { x: 0, y: 24, z: 62, tilt: 0.50, f: 1420, cx: 876, cy: 372 };
+const sin = Math.sin(CAM.tilt), cos = Math.cos(CAM.tilt);
+function P(x, z, y = 0) {
+  const dx = x - CAM.x, dy = y - CAM.y, dz = CAM.z - z;
+  const depth = dz * cos - dy * sin, up = dz * sin + dy * cos;
+  const s = CAM.f / depth;
+  return [CAM.cx + dx * s, CAM.cy - up * s, s];
+}
+const pt = (x, z, y) => P(x, z, y).slice(0, 2).map(n => n.toFixed(1)).join(" ");
+const path = pts => "M" + pts.map(p => pt(...p)).join("L");
+const arc = (cx, cz, r, a, b) => Array.from({ length: 49 }, (_, i) => {
+  const t = a + (b - a) * i / 48; return [cx + r * Math.cos(t), cz + r * Math.sin(t)];
+});
+const out = [];
+const add = s => out.push(s);
+
+/* Ground */
+const green = kind === "fantasy";
+add(`<defs>
+  <linearGradient id="ground" x1="0" x2="1"><stop offset="0" stop-color="${green ? "#0c2416" : "#0b0b0b"}"/><stop offset=".34" stop-color="${green ? "#123621" : "#0b0b0b"}"/><stop offset=".72" stop-color="${green ? "#2a7040" : "#1a1a1a"}"/><stop offset="1" stop-color="${green ? "#215a34" : "#1a1a1a"}"/></linearGradient>
+  <linearGradient id="mow" x1="0" x2="1"><stop offset=".1" stop-color="#fff" stop-opacity=".012"/><stop offset=".6" stop-color="#fff" stop-opacity="${green ? .075 : .022}"/></linearGradient>
+  <linearGradient id="chalk" gradientUnits="userSpaceOnUse" x1="${green ? 420 : 560}" x2="${green ? 600 : 720}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${green ? .62 : .3}"/></linearGradient>
+  <linearGradient id="fold" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<rect width="1200" height="630" fill="url(#ground)"/>`);
+for (let z = -33; z < 66; z += 11)
+  add(`<path d="${path([[-120, z], [120, z], [120, z + 5.5], [-120, z + 5.5]])}Z" fill="url(#mow)"/>`);
+
+/* Markings, real pitch dimensions */
+const line = (pts, w = 2.4) => add(`<path d="${path(pts)}" fill="none" stroke="url(#chalk)" stroke-width="${w}" stroke-linejoin="round"/>`);
+line([[-34, 64], [-34, 0], [34, 0], [34, 64]]);
+line([[-20.16, 0], [-20.16, 16.5], [20.16, 16.5], [20.16, 0]]);
+line([[-9.16, 0], [-9.16, 5.5], [9.16, 5.5], [9.16, 0]]);
+const d = Math.asin(5.5 / 9.15);
+line(arc(0, 11, 9.15, d, Math.PI - d));
+line([[-34, 52.5], [34, 52.5]]);
+line(arc(0, 52.5, 9.15, 0, Math.PI * 2));
+
+/* Goal, with just enough net to read as one */
+const G = 3.66, GH = 2.44;
+for (let i = -6; i <= 6; i++) add(`<path d="${path([[i * G / 6, 0, GH], [i * G / 6, -2, 0]])}" stroke="#fff" stroke-opacity=".2" stroke-width="1" fill="none"/>`);
+for (let i = 0; i <= 4; i++) add(`<path d="${path([[-G, -2 * i / 4, GH * (1 - i / 4)], [G, -2 * i / 4, GH * (1 - i / 4)]])}" stroke="#fff" stroke-opacity=".2" stroke-width="1" fill="none"/>`);
+add(`<path d="${path([[-G, 0, 0], [-G, 0, GH], [G, 0, GH], [G, 0, 0]])}" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" fill="none"/>`);
+
+if (kind === "fantasy") {
+  /* The eleven: [x, z, next three fixtures], e(asy) / m(edium) / h(ard) */
+  const XI = [
+    [0, 5, "emh"],
+    [-20.5, 18.5, "mee"], [-7, 18.5, "ehm"], [7, 18.5, "hem"], [20.5, 18.5, "eme"],
+    [-14.5, 34, "hme"], [0, 34, "eem"], [14.5, 34, "mhe"],
+    [-12.2, 50, "eme"], [12.2, 50, "ehe"], [0, 50, "eee", true],
+  ];
+  const FDR = { e: "#4CAF50", m: "#727272", h: "#F44336" };
+  const SHIRT = "M40 8L22 15L3 44L22 56L31 46V110Q60 117 89 110V46L98 56L117 44L98 15L80 8Q60 24 40 8Z";
+  for (const [x, z, fx, captain] of XI) {
+    const [sx, sy, s] = P(x, z);
+    const w = s * (captain ? 8.4 : 6.5), k = w / 120;
+    const body = captain ? "#FF4F38" : "#F7EBDF";
+    const ph = w * 0.2, pw = w * 0.84, gap = w * 0.02;
+    /* The armband is clipped to the sleeve, so it wraps it rather than sitting on it. */
+    add(`<ellipse cx="${sx}" cy="${sy + ph * 1.1}" rx="${w * .52}" ry="${w * .13}" fill="#04140a" opacity=".5" filter="url(#soft)"/>`);
+    add(`<g transform="translate(${sx - w / 2} ${sy - w * 0.98}) scale(${k})">
+      <path d="${SHIRT}" fill="${body}" stroke="${body}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="${SHIRT}" fill="url(#fold)"/>
+      <path d="M40 8Q60 24 80 8" fill="none" stroke="${captain ? "#F7EBDF" : "#1a472a"}" stroke-width="5" stroke-linecap="round"/>
+      ${captain ? `<clipPath id="sleeve"><path d="M90 11L98 15L117 44L98 56L89 46Z"/></clipPath><g clip-path="url(#sleeve)"><rect x="-10" y="-30" width="20" height="60" transform="translate(101.5 38.5) rotate(58)" fill="#F7EBDF"/></g><text x="101.5" y="44.5" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="17" fill="#1a1a1a">C</text>` : ""}
+    </g>`);
+    add(`<rect x="${sx - pw / 2}" y="${sy}" width="${pw}" height="${ph}" rx="${ph * .28}" fill="#0b0b0b"/>`);
+    const cw = (pw - gap * 4) / 3;
+    [...fx].forEach((c, i) => add(`<rect x="${sx - pw / 2 + gap + i * (cw + gap)}" y="${sy + gap}" width="${cw}" height="${ph - gap * 2}" rx="${ph * .18}" fill="${FDR[c]}"/>`));
+  }
+} else {
+  /* Shots: [x, z, xG, outcome, height at the line, x at the line] */
+  const C = { goal: "#FF4F38", saved: "#4A90D9", missed: "#606078", blocked: "#E8A838" };
+  const SHOTS = [
+    [-2.6, 6.5, .62, "goal", .5, -2.7], [4.6, 9.5, .38, "goal", 1.8, 2.9], [-8.6, 15.5, .14, "goal", 1.9, .9], [8.6, 23.5, .06, "goal", 2.0, -1.2],
+    [1.4, 13.5, .24, "saved", 1.0, .4], [-9.6, 9, .1, "saved", .5, -1.8], [7.4, 16.5, .09, "saved", 1.2, 1.8], [-4.6, 24.5, .05, "saved", 1.4, -.6],
+    [-10, 22, .05, "missed"], [10.4, 13.5, .06, "missed"], [1.2, 29, .04, "missed"], [-2, 18.6, .12, "missed"], [9.6, 5.5, .15, "missed"],
+    [5, 22.5, .05, "blocked"], [-6.4, 19.8, .07, "blocked"], [-5.4, 11.2, .2, "blocked"],
+  ];
+  const shots = SHOTS.sort((a, b) => (a[3] === "goal") - (b[3] === "goal") || a[1] - b[1]);
+  for (const [x, z, , o, h, gx] of shots) if (gx !== undefined) {
+    const goal = o === "goal", peak = .3 + z * .035;
+    const pts = Array.from({ length: 41 }, (_, i) => { const t = i / 40; return [x + (gx - x) * t, z * (1 - t), h * t + peak * 4 * t * (1 - t) * .7]; });
+    add(`<path d="${path(pts)}" fill="none" stroke="${C[o]}" stroke-opacity="${goal ? .95 : .35}" stroke-width="${goal ? 4 : 2}" stroke-linecap="round"/>`);
+    if (goal) { const [ex, ey] = P(gx, 0, h); add(`<circle cx="${ex}" cy="${ey}" r="6" fill="#F7EBDF"/>`); }
+  }
+  for (const [x, z, xg, o] of shots) {
+    const [sx, sy, s] = P(x, z), r = s * (0.4 + Math.sqrt(xg) * 1.35), goal = o === "goal";
+    add(`<ellipse cx="${sx}" cy="${sy}" rx="${r}" ry="${r * .62}" fill="${C[o]}" fill-opacity="${goal ? 1 : .32}" stroke="${C[o]}" stroke-width="2.5"/>`);
+  }
+}
+scene.innerHTML = out.join("");
+</script>
+</body>
+</html>

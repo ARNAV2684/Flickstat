@@ -57,7 +57,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.flickstat.com"),
   title: "FlickStat — Stats that hit different.",
   description:
-    "FlickStat's 2026 FIFA World Cup hub: Spain's title run, all 12 groups, the full knockout bracket, squads, legends, and match analysis.",
+    "Shot maps, xG, heatmaps, Flickstat Grades and match analysis for the Premier League and La Liga.",
   manifest: "/manifest.json",
   icons: {
     // Google Search needs a /favicon.ico at the site root AND an icon
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
     // so Google fell back to a generic placeholder in search results.
     // app/favicon.ico is auto-served at /favicon.ico by Next 16.
     icon: [
-      { url: "/favicon.ico", sizes: "32x32 48x48", type: "image/vnd.microsoft.icon" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/vnd.microsoft.icon" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon.png", sizes: "512x512", type: "image/png" },
     ],
@@ -78,10 +78,12 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "FlickStat",
   },
+  // The link preview for every page that doesn't set its own `openGraph`.
+  // The picture is app/opengraph-image.png, drawn from docs/design/share-cards.
   openGraph: {
-    title: "FlickStat — World Cup 2026",
+    title: "FlickStat — Premier League & La Liga Analytics",
     description:
-      "Spain's title run, groups, bracket, squads, legends and match analysis for the 2026 FIFA World Cup.",
+      "Shot maps, xG, heatmaps, Flickstat Grades and match analysis for the Premier League and La Liga.",
     type: "website",
   },
   verification: {

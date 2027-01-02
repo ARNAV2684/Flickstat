@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import type { User } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 /**
  * Refreshes the Supabase auth session on each request and propagates the
@@ -10,15 +10,22 @@ import type { User } from "@supabase/supabase-js";
  * reuse the `getUser()` this already performs, rather than paying for a second
  * round trip to Supabase on every request.
  *
+ * The client comes back too, for the one route in `proxy.ts` that has to read a
+ * profile row before it can route. A query may rotate the token, which replaces
+ * the response, so the response is handed over as a getter: call `getResponse()`
+ * at the moment of returning, never before a query.
+ *
  * IMPORTANT (per @supabase/ssr docs): do not run any logic between
  * `createServerClient` and `supabase.auth.getUser()`, and return the
  * `supabaseResponse` object as-is so the session cookies stay in sync. If a
  * caller redirects instead of returning it, it must copy the cookies across —
  * see `redirectWithSession` below.
  */
-export async function updateSession(
-  request: NextRequest,
-): Promise<{ response: NextResponse; user: User | null }> {
+export async function updateSession(request: NextRequest): Promise<{
+  getResponse: () => NextResponse;
+  supabase: SupabaseClient;
+  user: User | null;
+}> {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -47,7 +54,7 @@ export async function updateSession(
     data: { user },
   } = await supabase.auth.getUser();
 
-  return { response: supabaseResponse, user };
+  return { getResponse: () => supabaseResponse, supabase, user };
 }
 
 /**

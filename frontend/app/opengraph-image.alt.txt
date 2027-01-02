@@ -1,0 +1,1 @@
+FlickStat: a shot map in front of goal, with shots sized by xG and goals in coral.

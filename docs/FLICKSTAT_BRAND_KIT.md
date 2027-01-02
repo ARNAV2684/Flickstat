@@ -58,22 +58,16 @@ Contact: flickstat@gmail.com
 
 ## 2. Current logo
 
-The current mark is a lowercase **"fs" monogram**. The **f** is in Electric Coral, and its crossbar runs into an overlapping **s**. The letterforms are a clean geometric sans with a thin, even stroke.
+The mark is **Angled Pitch**: an open eye drawn as one even coral line, with a football panel inside it that is cut in two by a diagonal line. It replaced the "fs" monogram in January 2027.
 
-| File | Use | f colour | s colour | Background |
+| File | Use | Eye and lower panel | Upper panel | Background |
 |---|---|---|---|---|
-| `frontend/public/logo.png` | Dark theme header | coral | cream | transparent |
-| `frontend/public/logo-light.png` | Light theme header | coral | near-black | transparent |
-| `frontend/public/icon.png` | App icon / favicon source | coral | cream | `#202020` |
+| `frontend/public/logo.png` | Dark theme header | coral `#FF4F38` | cream `#F7EBDF` | transparent |
+| `frontend/public/logo-light.png` | Light theme header | coral `#FF4F38` | ink `#17151A` | transparent |
+| `frontend/public/icon.png` | App icon, social avatar | coral `#FF4F38` | cream `#F7EBDF` | `#202020` |
+| `frontend/app/favicon.ico` | Browser tab | coral `#FF4F38` | cream `#F7EBDF` | `#202020`, rounded |
 
-Colours **sampled from the logo PNGs** (they are raster files, so these were measured, not taken from a token):
-
-| Part | Sampled hex | Closest token |
-|---|---|---|
-| "f" (coral) | `#FF4D2D` | `--color-accent` `#FF4F38`. Slightly off; new logo work should use `#FF4F38` |
-| "s" on dark (cream) | `#F7EBDF` | No token yet, but an official brand colour (see 3.3) |
-| "s" on light (ink) | `#17151A` | `--fs-text-primary` (light) `#17151A`, an exact match |
-| App icon background | `#202020` | `themeColor` in `app/layout.tsx`. Not in `globals.css` |
+Vector masters for print and large sizes are in `logo-exploration/round-13/`: `01N-angled-pitch-coral-eye-two-colour.svg` (dark grounds) and `01N-angled-pitch-coral-eye-two-colour-light.svg` (light grounds). Usage rules are in `frontend/frontend.md`, section 10.
 
 The text wordmark on the About page reads **flick** in the accent colour and **stat** in the primary text colour, set in heavy weight (`font-black`) with tight tracking and written in lowercase.
 
@@ -191,7 +185,7 @@ These belong to the leagues and FIFA, not to FlickStat. Use them only when an as
 | `--color-laliga-coral` | **`#FF4B44`** | LaLiga coral red |
 | `--color-laliga-black` | **`#000000`** | Wordmark black |
 
-> Note: LaLiga coral `#FF4B44` is very close to FlickStat coral `#FF4F38`. On LaLiga content, separate the FlickStat brand some other way (logo placement, the cream/ink "s") so the two don't blur together.
+> Note: LaLiga coral `#FF4B44` is very close to FlickStat coral `#FF4F38`. On LaLiga content, separate the FlickStat brand some other way (logo placement, the cream or ink panel) so the two don't blur together.
 
 ### 6.3 Serie A
 | Token | Hex | Name |
@@ -319,10 +313,10 @@ Win #4CAF50 · Draw #FFC107 · Loss #F44336
 What a new mark should keep or consider:
 
 1. **Coral `#FF4F38` is the brand.** It is the one colour that never changes between themes, and it's also the "goal" colour on shot maps, so coral already means "the moment that matters".
-2. **It must work on both grounds:** the warm near-black `#1A1819` and the warm off-white `#FAF8F5`. The current logo handles this by swapping only the "s" (cream on dark, ink `#17151A` on light) while the coral "f" stays fixed.
+2. **It must work on both grounds:** the warm near-black `#1A1819` and the warm off-white `#FAF8F5`. The current logo handles this by swapping only the upper panel (cream on dark, ink `#17151A` on light) while the coral eye stays fixed.
 3. **It must survive small sizes:** favicon (32/48px), a 38px header slot, and the PWA app icon (192px and 512px, maskable, so keep the mark inside the safe zone).
 4. **Stay neutral of league colours.** The UI re-skins itself in Premier League purple, LaLiga red, Serie A blue and so on, so the FlickStat mark must hold up next to all of them. LaLiga's `#FF4B44` is the closest clash.
-5. **Themes worth exploring:** the "flick" (a quick touch, a flick-on, a flick through stats), data points and shot dots, pitch geometry, the f + s monogram, and "hit different" energy.
+5. **Themes worth exploring:** the "flick" (a quick touch, a flick-on, a flick through stats), data points and shot dots, pitch geometry, and "hit different" energy.
 6. **Avoid:** gambling or betting cues, official league or FIFA marks, and cool tech-blue as a primary colour (the old cyan `#00E5FF` in `lib/constants/colors.ts` is a legacy value and is no longer the brand).
 
 ---
@@ -397,4 +391,4 @@ There was no rule, so this is a starting spec:
 - Social handles for X, Instagram and video channels (not recorded here yet).
 - Add cream `#F7EBDF` to `globals.css` as a token, and fix the outdated graphite comment.
 - Hashtag policy and posting cadence.
-- Logo: the current "fs" mark is felt to be **not distinctive** and to carry **no football or data feel**. Exploration covers three routes: an evolved fs monogram, a fresh symbol, and a wordmark-led option.
+- Logo: replace the old "fs" mark on the social profiles and anywhere else outside the website.

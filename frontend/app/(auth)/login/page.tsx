@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
 import { getUser } from "@/lib/auth/dal";
+import logoDark from "@/public/logo.png";
+import logoLight from "@/public/logo-light.png";
 
 export const metadata: Metadata = {
   title: "Sign in · FlickStat",
@@ -25,12 +27,23 @@ export default function LoginPage({
             aria-label="FlickStat home"
             className="mb-6 inline-flex items-center justify-center"
           >
+            {/* Same theme swap as the header: the cream panel in logo.png
+                disappears on a light page. */}
             <Image
-              src="/logo.png"
+              src={logoDark}
               alt="FlickStat"
               width={56}
               height={56}
               priority
+              className="hidden dark:block"
+            />
+            <Image
+              src={logoLight}
+              alt="FlickStat"
+              width={56}
+              height={56}
+              priority
+              className="block dark:hidden"
             />
           </Link>
           <h1 className="text-title-large text-text-primary">

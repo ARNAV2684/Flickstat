@@ -7,6 +7,8 @@ import { getProfile, getUser } from "@/lib/auth/dal";
 import { getLiveCompetitions } from "@/lib/queries/competitions";
 import { getPickableTeams } from "@/lib/queries/favourites";
 import { FavouritesForm } from "@/components/auth/favourites-form";
+import logoDark from "@/public/logo.png";
+import logoLight from "@/public/logo-light.png";
 
 /**
  * Onboarding.
@@ -71,7 +73,10 @@ async function WelcomeContent({
           aria-label="FlickStat home"
           className="mb-6 inline-flex items-center justify-center"
         >
-          <Image src="/logo.png" alt="FlickStat" width={56} height={56} priority />
+          {/* Same theme swap as the header: the cream panel in logo.png
+              disappears on a light page. */}
+          <Image src={logoDark} alt="FlickStat" width={56} height={56} priority className="hidden dark:block" />
+          <Image src={logoLight} alt="FlickStat" width={56} height={56} priority className="block dark:hidden" />
         </Link>
         <h1 className="text-title-large text-text-primary">
           Make it yours
