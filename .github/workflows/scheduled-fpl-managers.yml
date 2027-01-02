@@ -7,9 +7,9 @@ name: Scheduled Pipeline — FPL Manager History (daily)
 #   POST https://api.github.com/repos/ARNAV2684/Flickstat/actions/workflows/scheduled-fpl-managers.yml/dispatches
 #   Body: {"ref":"main"}
 #
-# WHY IT CANNOT BE SKIPPED. FPL answers 403 to our Vercel functions, so a
-# gameweek that is not saved here does not show on the site at all. GitHub's
-# runners are not refused (checked 2027-01-02).
+# WHY IT CANNOT BE SKIPPED. FPL answers 403 to our Vercel functions some of the
+# time, and then the page can only show what is saved here. GitHub's runners
+# were not refused when checked (2027-01-02).
 #
 # SCHEDULE IT DAILY, ~09:00 UTC. Mini-league ranks are only served between a
 # gameweek being settled and the next deadline, and are lost after that. The

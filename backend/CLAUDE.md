@@ -926,8 +926,9 @@ and manager name, plus every player's points (`fpl_player_gameweeks`). `/fantasy
 reads finished gameweeks from here, so it works while FPL is down.
 `.github/workflows/scheduled-fpl-managers.yml`, daily ~09:00 UTC, from cron-job.org.
 
-- **FPL answers 403 to Vercel, not to GitHub** (seen since 2026-10-05). So on the live
-  site an unsaved gameweek is a missing one: if this job stops, `/fantasy/team` sticks.
+- **FPL answers 403 to Vercel some of the time** (seen since 2026-10-05; on 2027-01-02 it
+  refused one visit and answered another 30 minutes later). `/fantasy/team` then shows the
+  newest saved gameweek, so if this job stops, that gets older every week.
 - **A gameweek must be saved before the next deadline.** Later still works, but its
   mini-league ranks are then lost for good.
 - **The repo's Actions logs are public.** The workflow prints totals only; keep team
