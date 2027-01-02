@@ -16,9 +16,9 @@ and for every manager linked on a profile, new ones included:
     fpl_manager_memberships        opened as 'linked' the first time we see them
     fpl_ingest_runs / _failures    what this run did, and what it could not get
 
-RUN IT BY HAND, ONCE PER GAMEWEEK, from about a day after the last match and
-BEFORE THE NEXT DEADLINE. It works after the deadline too, but by then FPL no
-longer serves that gameweek's mini-league ranks, and they are lost.
+RUNS DAILY from .github/workflows/scheduled-fpl-managers.yml. A gameweek has to
+be saved BEFORE THE NEXT DEADLINE: it can be saved later too, but by then FPL no
+longer serves its mini-league ranks, and they are lost.
 
 Each run saves every settled gameweek that is not saved yet, so the first run
 backfills the season, later runs add one gameweek, and a missed or half-failed

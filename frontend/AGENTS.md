@@ -143,7 +143,7 @@ Text sizes are fixed too:
 read from our own tables and only the rest from the FPL API.
 
 - **Saved gameweek:** `lib/queries/fpl-saved.ts`, our tables only. They are
-  filled by `backend/scrapers/fpl_managers.py`, run by hand once per gameweek.
+  filled by `backend/scrapers/fpl_managers.py`, run daily on GitHub.
 - **Current gameweek, or one not saved yet:** the FPL API, through `lib/fpl`.
 - **FPL not answering:** the newest saved gameweek, with `FplSquad.awaiting`
   naming the missing one. Nothing saved: the `unavailable` notice.
