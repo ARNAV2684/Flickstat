@@ -91,7 +91,7 @@ export function Footer() {
 
       <div className="relative z-20 border-t border-greys-700/60 bg-greys-950/80">
         <div className="mx-auto flex max-w-400 flex-col gap-1 px-6 py-4 text-body-small text-greys-300 sm:text-body-medium md:flex-row md:justify-between lg:px-14">
-          <p>&copy; 2026 FlickStat</p>
+          <p>&copy; 2027 FlickStat</p>
           <p className="text-greys-500">Data from Transfermarkt, WhoScored, Understat, BSD &amp; TheSportsDB</p>
         </div>
       </div>
