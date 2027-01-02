@@ -401,8 +401,9 @@ const QUICK: FplRequestOptions = { budgetMs: 3_000 };
  * gameweek to fall back on, and false when waiting is all there is.
  *
  * Null means FPL did not answer a quick request. That is REMEMBERED for half a
- * minute, so an outage costs one reader the wait rather than all of them. This
- * is the first FPL call of every squad, so the rest are not tried either.
+ * minute, so an outage costs one reader the wait rather than all of them. Each
+ * reader still sends FPL the calls `fromFpl` starts alongside this one, but
+ * after a null nobody waits for their answers.
  */
 async function _getEventsCached(quick: boolean): Promise<FplEvent[] | null> {
   "use cache";
@@ -702,14 +703,30 @@ function resolveChips(
 
 // ─── Entry point ────────────────────────────────────────────────────────────
 
+/**
+ * For a read started before it is certain to be needed. If it is abandoned, its
+ * failure is not an unhandled rejection; if it is awaited, it still throws.
+ */
+function startEarly<T>(read: Promise<T>): Promise<T> {
+  read.catch(() => {});
+  return read;
+}
+
+interface SquadNames {
+  teamName: string | null;
+  managerName: string | null;
+}
+
 /** One manager-gameweek, wherever it was read from. Input to `build`. */
 interface SquadSource {
   gameweek: FplEvent;
   latestGameweekId: number;
   nextEvent: FplEvent | null;
   awaiting: string | null;
-  teamName: string | null;
-  managerName: string | null;
+  /** Still on its way for a saved gameweek; `build` awaits it. */
+  names: SquadNames | Promise<SquadNames>;
+  /** Every player's points. Needs only the gameweek, so the source starts it. */
+  live: Promise<FplLivePlayerPoints[]>;
   picks: FplPick[];
   activeChip: string | null;
   /** This gameweek's row, and every one the season has so far. */
@@ -734,10 +751,12 @@ async function assemble(
   managerId: number,
   requestedGameweek?: number,
 ): Promise<FplSquadResult> {
-  // The saved team first: it reads the session, which is what allows
-  // `getSavedGameweeks` to look at the clock.
-  const saved = await getSavedTeam(managerId);
-  const events = await getSavedGameweeks();
+  // `getSavedGameweeks` looks at the clock, which is allowed only once the
+  // session has been read. Every caller has: it is where `managerId` is from.
+  const [saved, events] = await Promise.all([
+    getSavedTeam(managerId),
+    getSavedGameweeks(),
+  ]);
   const latest = pickCurrentEvent(events);
   // No gameweek list of ours, so nothing saved can be placed in the season.
   if (!latest) return fromFpl(managerId, requestedGameweek, false);
@@ -747,7 +766,7 @@ async function assemble(
   // Both halves, or FPL is asked for the week: a squad without its players'
   // points is worth showing only when there is nothing better.
   if (ours && (await getSavedPlayerPoints(target)).length > 0) {
-    return build(await fromSaved(managerId, saved, ours, events, latest));
+    return build(fromSaved(managerId, saved, ours, events, latest));
   }
 
   // Only the current gameweek may be replaced by an older one. Someone who
@@ -760,7 +779,7 @@ async function assemble(
     return await fromFpl(managerId, requestedGameweek, true);
   } catch (e) {
     console.error("getFplSquad: showing a saved gameweek instead:", e);
-    const source = await fromSaved(managerId, saved, fallback, events, latest);
+    const source = fromSaved(managerId, saved, fallback, events, latest);
     return build({ ...source, awaiting: fallback === ours ? null : latest.name });
   }
 }
@@ -786,25 +805,31 @@ function clampGameweek(requested: number | undefined, latest: number): number {
     : Math.min(Math.max(Math.trunc(requested), 1), latest);
 }
 
-/** A finished gameweek from our own tables. */
-async function fromSaved(
+/**
+ * A finished gameweek from our own tables. Not async, so that the names and the
+ * points it starts run alongside the reads in `build`.
+ */
+function fromSaved(
   managerId: number,
   saved: SavedTeam,
   week: SavedGameweek,
   events: FplEvent[],
   latest: FplEvent,
-): Promise<SquadSource> {
-  const names = await getFplNames(managerId);
+): SquadSource {
   const event = events.find((e) => e.id === week.event) ?? latest;
+  // Only final gameweeks are ever saved, but the gameweek list is a nightly
+  // copy and can be a day behind on that.
+  const gameweek = { ...event, finished: true, data_checked: true };
   return {
-    // Only final gameweeks are ever saved, but the gameweek list is a nightly
-    // copy and can be a day behind on that.
-    gameweek: { ...event, finished: true, data_checked: true },
+    gameweek,
     latestGameweekId: latest.id,
     nextEvent: events.find((e) => e.is_next) ?? null,
     awaiting: null,
-    teamName: names?.teams[0]?.teamName ?? null,
-    managerName: names?.managerName ?? null,
+    names: getFplNames(managerId).then((names) => ({
+      teamName: names?.teams[0]?.teamName ?? null,
+      managerName: names?.managerName ?? null,
+    })),
+    live: getLivePoints(gameweek),
     picks: week.picks,
     activeChip: week.activeChip,
     row: week.row,
@@ -823,9 +848,15 @@ async function fromFpl(
   requestedGameweek: number | undefined,
   quick: boolean,
 ): Promise<FplSquadResult> {
-  // Resolved first and on its own, because it is the key everything else is
-  // cached under. FPL's own flags rather than our clock: for a while after a
-  // deadline FPL still serves the old gameweek, and only it knows when that ends.
+  // Neither is keyed on the gameweek, so neither waits for the list below. If
+  // that fails they are abandoned, and the caller falls back without them.
+  const metaRead = startEarly(_getManagerMetaCached(managerId, quick));
+  const transfersRead = startEarly(_getTransfersCached(managerId, quick));
+
+  // The picks do have to wait: this is the key they are cached under, and a
+  // wrong guess would store "not locked yet" for hours. FPL's own flags rather
+  // than our clock: for a while after a deadline FPL still serves the old
+  // gameweek, and only it knows when that ends.
   const allEvents = await _getEventsCached(quick);
   if (!allEvents) throw new Error("FPL is not answering");
   const latest = pickCurrentEvent(allEvents);
@@ -841,10 +872,11 @@ async function fromFpl(
   const target = clampGameweek(requestedGameweek, latest.id);
   const gameweek = allEvents.find((e) => e.id === target) ?? latest;
 
+  const live = startEarly(getLivePoints(gameweek));
   const [meta, picks, transfers] = await Promise.all([
-    _getManagerMetaCached(managerId, quick),
+    metaRead,
     _getPicksCached(managerId, gameweek.id, quick),
-    _getTransfersCached(managerId, quick),
+    transfersRead,
   ]);
 
   if (!meta) return { state: "unknown_manager" };
@@ -861,8 +893,11 @@ async function fromFpl(
     // manager is up against.
     nextEvent: allEvents.find((e) => e.is_next) ?? null,
     awaiting: null,
-    teamName: entry.name,
-    managerName: `${entry.player_first_name} ${entry.player_last_name}`,
+    names: {
+      teamName: entry.name,
+      managerName: `${entry.player_first_name} ${entry.player_last_name}`,
+    },
+    live,
     picks: picks.picks,
     activeChip: picks.active_chip,
     // THE SCOREBOARD COMES FROM `history`, NOT FROM `picks.entry_history`.
@@ -915,11 +950,12 @@ async function build(source: SquadSource): Promise<FplSquadResult> {
   // The pill window: this gameweek and the next two.
   const events = [gameweek.id, gameweek.id + 1, gameweek.id + 2];
 
-  const [rows, ticker, chipDefs, live] = await Promise.all([
+  const [rows, ticker, chipDefs, live, names] = await Promise.all([
     getFplPlayersByElementIds(elementIds),
     getFplFixtureTicker(events[0], events[events.length - 1]),
     getFplChips(),
-    getLivePoints(gameweek),
+    source.live,
+    source.names,
   ]);
 
   const liveByElement = new Map(live.map((l) => [l.element, l]));
@@ -1055,8 +1091,8 @@ async function build(source: SquadSource): Promise<FplSquadResult> {
           }
         : null,
       awaiting: source.awaiting,
-      teamName: source.teamName,
-      managerName: source.managerName,
+      teamName: names.teamName,
+      managerName: names.managerName,
       formation,
       xi,
       bench,

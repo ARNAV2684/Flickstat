@@ -203,8 +203,12 @@ function toSavedGameweek(r: ManagerGameweekRow): SavedGameweek {
   };
 }
 
-export const getSavedTeam = cache(
-  async (managerId: number): Promise<SavedTeam> => {
+/** The session's team as the database returns it. */
+const readSavedTeam = cache(
+  async (): Promise<{
+    gameweeks: ManagerGameweekRow[];
+    transfers: TransferRow[];
+  }> => {
     const db = await createClient();
     const [gameweeks, transfers] = await Promise.all([
       db.rpc("get_my_fpl_gameweeks"),
@@ -216,12 +220,33 @@ export const getSavedTeam = cache(
       return { gameweeks: [], transfers: [] };
     }
     return {
-      gameweeks: ((gameweeks.data ?? []) as ManagerGameweekRow[])
+      gameweeks: gameweeks.data ?? [],
+      transfers: transfers.data ?? [],
+    };
+  },
+);
+
+/**
+ * Start reading the saved team before the manager id is known, so that
+ * `getSavedTeam` finds it already on its way. Call it from a page only: outside
+ * a render `cache()` remembers nothing, and this would be a second read.
+ */
+export function preloadSavedTeam(): void {
+  // `getSavedTeam` still sees a failure. A page that never gets that far (no
+  // team linked, or a prerender, which stops at the cookies) ignores it.
+  readSavedTeam().catch(() => {});
+}
+
+export const getSavedTeam = cache(
+  async (managerId: number): Promise<SavedTeam> => {
+    const { gameweeks, transfers } = await readSavedTeam();
+    return {
+      gameweeks: gameweeks
         // The caller's id and the session's should be the same team. If they
         // are not, someone relinked mid-request, and this is the wrong squad.
         .filter((r) => r.manager_id === managerId)
         .map(toSavedGameweek),
-      transfers: ((transfers.data ?? []) as TransferRow[]).map((t) => ({
+      transfers: transfers.map((t) => ({
         element_in: t.element_in ?? 0,
         element_in_cost: t.price_in,
         element_out: t.element_out ?? 0,
